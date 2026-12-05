@@ -4988,11 +4988,16 @@ mod tests {
         let asked = Rc::new(Cell::new(0));
         let mut left = LOOKED_THROUGH;
         let listing = left_out_once(&asked);
-        let children = Tree::of(procs.path()).children_with(58, &mut left, &mut None, listing);
+        let mut untold = None;
+        let children = Tree::of(procs.path()).children_with(58, &mut left, &mut untold, listing);
         assert_eq!(
             children,
             vec![(70, "bash".to_owned())],
             "the thread left out once is listed again, and its child found"
+        );
+        assert_eq!(
+            untold, None,
+            "and the thread gone since one listing named it is no doubt"
         );
         assert_eq!(asked.get(), 3, "listed until two listings running agree");
         assert_eq!(
@@ -5080,7 +5085,7 @@ mod tests {
         assert_eq!(
             below(&|procs| {
                 fs::write(procs.join("58/task/59/children"), "70 72 ").expect("told");
-                fs::create_dir(procs.join("72")).expect("another child");
+                fs::create_dir_all(procs.join("72")).expect("another child");
                 fs::write(procs.join("72/status"), b"Name:\t\xff\xfe\nPPid:\t58\n")
                     .expect("named in no text");
                 fs::remove_dir_all(procs.join("71")).expect("the bubblewrap ends");
@@ -5116,6 +5121,17 @@ mod tests {
             untold(&spent, "more would have to be read than a look may"),
             "one that read as much as it may: {spent:?}"
         );
+        // As the look itself runs out, in a pi's threads or at a child.
+        for most in [1, 2, 3] {
+            let spent = Tree::of(procs.path()).fences_with(58, |tree, parent, left, doubt| {
+                *left = (*left).min(most);
+                tree.children_with(parent, left, doubt, threads_of)
+            });
+            assert!(
+                untold(&spent, "more would have to be read than a look may"),
+                "one that may make {most} reads at each process: {spent:?}"
+            );
+        }
     }
 
     #[test]
@@ -5293,6 +5309,69 @@ mod tests {
         );
     }
 
+    // Council 20261205T184151163-000003: the one place where a doubt
+    // reaches another session than the one looked below, which nothing
+    // drove.
+    #[test]
+    fn a_pi_below_a_session_whose_look_below_cant_tell_isnt_read_unfenced() {
+        // Pi 80 owns `s-below` and was started from a shell of pi 58,
+        // which owns `s-own` and began with `environ`; no bubblewrap
+        // runs between them, and 80's own environment names no fence.
+        let below = |environ: &str| {
+            let running = fenced_pi(
+                environ,
+                &[(70, "bash", 58), (80, "pi", 70), (72, "bash", 58)],
+            );
+            started(running.0.path(), 80, "pi", 800);
+            fs::write(
+                running.0.path().join("80").join("environ"),
+                "HOME=/home/jsama\0",
+            )
+            .expect("its environment is written");
+            holds_log(running.0.path(), 80, running.1.path(), "s-below");
+            tells_children(running.0.path());
+            running
+        };
+        // What is told of `s-below`: by the look kept, then by a carry's.
+        let looks = |running: &(tempfile::TempDir, tempfile::TempDir, tempfile::TempDir)| {
+            let claims = [
+                claim("s-below", 80, Some(800), None),
+                claim("s-own", 58, Some(500), None),
+            ];
+            let processes = folder(running.0.path());
+            let (hosts, logs) = (running.2.path(), running.1.path());
+            let kept = shown_fences(&claims, &processes, hosts, logs, &Began::default());
+            (
+                kept.get("s-below").copied(),
+                shown_fence(&claims, &processes, hosts, logs, "s-below"),
+            )
+        };
+        let loose = below("HOME=/home/jsama\0");
+        assert_eq!(
+            looks(&loose),
+            (Some(Kind::None), Ok(Kind::None)),
+            "all below the pi above it read, and no fence there"
+        );
+        unread(&loose.0.path().join("72").join("status"));
+        let (kept, told) = looks(&loose);
+        assert_eq!(kept, None, "the session above in doubt leaves it out");
+        assert!(
+            told.as_ref().is_err_and(|why| why.starts_with(
+                "the line above process 80 holds a session whose fence can't be told"
+            )),
+            "and a carry of it is refused: {told:?}"
+        );
+        // A session above that shows a fence otherwise holds the one
+        // below to it whatever the look below its process tells.
+        let fenced = below("PI_SANDBOX=fence\0");
+        unread(&fenced.0.path().join("72").join("status"));
+        assert_eq!(
+            looks(&fenced),
+            (Some(Kind::Fence), Ok(Kind::Fence)),
+            "held to the fence the session above began in"
+        );
+    }
+
     #[test]
     fn a_look_lists_no_more_of_a_processs_threads_than_it_may_read() {
         let procs = a_pi_of_two_threads();
@@ -5382,9 +5461,11 @@ mod tests {
         };
         let by = Instant::now() + Duration::from_secs(10);
         let mut asks = 0_u32;
+        let mut doubts = Vec::new();
         let children = loop {
-            let mut left = LOOKED_THROUGH;
-            let children = asked.children_of(me, &mut left, &mut None);
+            let (mut left, mut untold) = (LOOKED_THROUGH, None);
+            let children = asked.children_of(me, &mut left, &mut untold);
+            doubts.extend(untold);
             asks += 1;
             if told(&children) || Instant::now() >= by {
                 break children;
@@ -5395,6 +5476,14 @@ mod tests {
         let _ = sleeping.wait();
         if asks > 1 {
             eprintln!("the kernel told {child} at the {asks}th ask");
+        }
+        // The tests beside this one end threads and children of this
+        // process meanwhile, which a look takes as gone and no doubt.
+        // What it couldn't read otherwise is said and fails nothing
+        // here, since a test beside this one out of descriptors would
+        // be such a read.
+        for why in &doubts {
+            eprintln!("a look below {me} couldn't tell: {why}");
         }
         assert!(
             told(&children),
