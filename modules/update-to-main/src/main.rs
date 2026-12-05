@@ -384,22 +384,8 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                             (line, false)
                         }
                     };
-                    // Only an ending the daemon gave holds a system back,
-                    // since one it never heard judged nothing.
                     if let Some(system) = &system {
-                        built_elsewhere.refused.answered(
-                            &heads,
-                            system,
-                            reached.then_some(&ending),
-                            Instant::now(),
-                        );
-                        if at != heads {
-                            built_elsewhere.refused.answered_behind(
-                                system,
-                                reached.then_some(&ending),
-                                Instant::now(),
-                            );
-                        }
+                        built_elsewhere.answered(&heads, &at, system, reached.then_some(&ending));
                     }
                     answered(&config, &mut follower, heads, &at, &ending);
                 }
@@ -453,6 +439,19 @@ struct Elsewhere {
 }
 
 impl Elsewhere {
+    /// Keeps how an ask at a look at `heads`, for `system` built at `at`,
+    /// ended, where the daemon gave `ending`: only an ending it gave holds
+    /// a system back, since one it never heard judged nothing. One behind
+    /// the heads is held by its path too, since the command names it again
+    /// at each landing.
+    fn answered(&mut self, heads: &Followed, at: &Followed, system: &str, ending: Option<&Line>) {
+        let now = Instant::now();
+        self.refused.answered(heads, system, ending, now);
+        if at != heads {
+            self.refused.answered_behind(system, ending, now);
+        }
+    }
+
     /// Has a system built elsewhere at `heads` while a switch spaces the
     /// next ask, once at each heads, so the ask that follows finds it
     /// here; what it would ask is said and dropped until then.
