@@ -38,7 +38,21 @@ impl Client {
 
     /// Sends `request` and reads the node's reply.
     pub fn ask(&mut self, request: &Request) -> io::Result<Reply> {
-        self.write(request)?;
+        self.say(request)?;
+        self.hear()
+    }
+
+    /// Sends `request` and reads nothing, for an asker that must tell
+    /// a request the node never had whole from one it had and left
+    /// unanswered: a write that fails reached the node as no line.
+    pub fn say(&mut self, request: &Request) -> io::Result<()> {
+        self.write(request)
+    }
+
+    /// Reads the node's reply to what [`Self::say`] sent. One is
+    /// there to read behind a request that broke off, where the node
+    /// refused it unread before it hung up.
+    pub fn hear(&mut self) -> io::Result<Reply> {
         self.read()
     }
 
@@ -80,6 +94,15 @@ impl Client {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "the node hung up",
+            ));
+        }
+        // A node ends every answer's line, so one with no end is the
+        // start of an answer it went part way through, and no JSON to
+        // fail to read.
+        if !line.ends_with('\n') {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "the node hung up part way through its answer",
             ));
         }
         serde_json::from_str(&line).map_err(io::Error::other)
