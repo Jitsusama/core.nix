@@ -1381,19 +1381,41 @@ or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
 leaves there what the other machine needs to start. A worker is sent no
-scratch file over 16 MiB but one a carry names: a file in
-`handover/<machine>/` that a done file beside it, `<session>.done.json`,
-says is its session's file or the bundle or patch of one of its trees,
-or one the worker holds as this end does: one it said it holds, or a
-gate's bundle it sent here, which the node enters as held by it once
-a look finds the file, since the worker's own word of it came before
-this end held it. A done file over 1 MiB, or one that isn't JSON, names
-nothing. One withheld so is said once in the node's log for as long as
-it is, with each done file beside it that names nothing and why, and
-once more when it is withheld no longer; it is never said to the
-worker nor sent it for a `Want`, and is said to it once a carry names
-it, which is judged as a done file beside it changes or the link
-starts again, or once the worker asks for it by name. A worker's
+scratch file over 16 MiB but one a carry it may yet need names: a file
+in `handover/<machine>/` that a done file beside it,
+`<session>.done.json`, says is its session's file or the bundle or patch
+of one of its trees, unless `<session>.started` beside it, of at most
+1,024 bytes and no older than that done file, names in its second line
+a machine other than the worker, by the name it goes by in the realm,
+and in its third the hash of that done file as this end holds it. A
+handover keeps every carry made through it; a mark is made before the
+session arriving has read its bundle, so one naming the worker
+withholds nothing from it; a session carried again writes its done file
+afresh, which the mark of its start before is older than and names no
+longer; and a mark of one line, naming no machine, withholds nothing,
+as does one this end's ledger doesn't hold or one that isn't a plain
+file of that length as it is read, which is without waiting or
+following a link, so a pipe under a mark's name holds nothing. A
+worker is also
+sent one it holds as this end does: one it said it holds, or a gate's
+bundle it sent here, which the node enters as held by it once a look
+finds the file, since the worker's own word of it came before this end
+held it. A done file over
+1 MiB, or one that isn't JSON, names nothing. One withheld so is said
+once in the node's log for as long as it is, with each done file
+beside it that names nothing and why, and once more when it is
+withheld no longer; it is never said to the worker nor sent it for a
+`Want`, and is said to it once a carry names it, which is judged as a
+done file or a start's mark beside it is written or the link starts
+again, or once the worker asks for it by name. One said to a worker
+before its carry's start elsewhere was
+marked is judged again as a look finds the mark's words changed, and
+withheld from then: what the worker asks of it is answered nothing
+for as long as it is withheld. A mark written again with the words it
+had is found by no look, so a file said since it was first written is
+still not sent when asked, but with no line in the log. The mark's
+and the done file's times are this machine's own, so on a machine
+the handover crossed to they are when each arrived. A worker's
 `Name` of a path in the scratch that the link carries, a file there
 or not, has that file said to it and sent whatever its size while the
 link stands, which the node's log says with the worker and the file.
@@ -3499,9 +3521,19 @@ where none does, as its node was started (`--unattended`, see The
 Socket): the node alone knows it, and nothing else a machine says
 tells it, not what it costs, when it leaves or who lent it. It is
 absent from a machine only measured and from a node too old to say,
-and absent reads as untold, never as either. It tells a node carrying
-a session there whose the arrival is judged to be: the person's where
-one works, and an agent's where none does.
+and absent reads as untold, never as either; so does `null`, and a
+word that is neither `true` nor `false`, which costs a record only
+the word. A link's end that measures alone, as while its node
+restarts, says the machine without it, so it goes untold until the
+node next answers. It tells a node carrying a session there whose
+the arrival is judged to be: the person's where one works, and an
+agent's where none does. It says how the node was started, not what
+it will make of an arrival: a node a person works at still refuses
+a carry whose link's end it judges an agent's (see The Socket). It
+doesn't change while the node runs, says nothing of whether anyone
+is at the keyboard, and is unrelated to the `attended` host a session
+is moved to. A worker's is its own word, as all it says of itself
+is, and it is said to every end that takes facts, a worker's too.
 
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a

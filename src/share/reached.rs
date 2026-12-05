@@ -157,15 +157,17 @@ pub fn holds_here(
     quest: &str,
     machine: &str,
 ) -> io::Result<BTreeMap<String, State>> {
-    Ok(here(places, quest, machine)?.0)
+    Ok(here(places, quest, machine, None)?.0)
 }
 
-/// What [`holds_here`] says, and which of those files a worker is never
-/// sent for their size ([`too_large_for_worker`]), by key.
+/// What [`holds_here`] says, and which of those files `worker`, where
+/// one is named, is never sent for their size
+/// ([`too_large_for_worker`]), by key.
 fn here(
     places: &Places,
     quest: &str,
     machine: &str,
+    worker: Option<&str>,
 ) -> io::Result<(BTreeMap<String, State>, Vec<String>)> {
     // Copied and let go, never kept: a change entered here would be one
     // the link's look finds nothing new in, and so never says.
@@ -181,11 +183,10 @@ fn here(
         })
         .map(|(key, entry)| (key.clone(), entry.state()))
         .collect();
-    let large = held
-        .keys()
-        .filter(|key| too_large_for_worker(&shared, &ledger, key))
-        .cloned()
-        .collect();
+    let too_large = |key: &&String| {
+        worker.is_some_and(|worker| too_large_for_worker(&shared, &ledger, key, worker))
+    };
+    let large = held.keys().filter(too_large).cloned().collect();
     Ok((held, large))
 }
 
@@ -270,7 +271,7 @@ pub fn reach(
     within: Duration,
     watching: &mut impl Watching,
 ) -> io::Result<Reached> {
-    let counted = Counted::of(places, quest, machine)?;
+    let counted = Counted::of(places, quest, (machine, to))?;
     let large = &counted.large;
     let scratch: Vec<String> = places
         .ledgers()
@@ -502,10 +503,11 @@ struct Counted {
 }
 
 impl Counted {
-    /// What a wait for `quest`, shared from `machine`, may count.
-    fn of(places: &Places, quest: &str, machine: &str) -> io::Result<Self> {
+    /// What a wait for `quest`, shared from `machine`, to reach `to`
+    /// may count, `large` being what `to` is never sent if a worker.
+    fn of(places: &Places, quest: &str, (machine, to): (&str, &str)) -> io::Result<Self> {
         let whole = awaited(places, quest, machine)?;
-        let (own, large) = here(places, quest, machine)?;
+        let (own, large) = here(places, quest, machine, Some(to))?;
         let small = |files: &BTreeMap<String, State>| {
             let mut sent = files.clone();
             sent.retain(|key, _| !large.contains(key));
