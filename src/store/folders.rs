@@ -114,6 +114,18 @@ const ENDINGS_KEPT: i64 = 24 * 60 * 60 * 1000;
 /// here, ends with, after the machine's name.
 const GONE: &str = ".gone";
 
+/// The name, beside the claims, of the folder each machine's sessions
+/// gone are written to as well ([`gone_told`]): a link, made there by
+/// whoever makes the machine, to a folder those who may not open the
+/// claims may. No machine's mark is named so, as each opens with its
+/// machine's name, and every store opened over the claims finds it,
+/// the node's and that of a link that runs apart from it alike.
+const GONE_TOLD: &str = ".gone-told";
+
+/// Who may open a file of sessions gone written to that folder: the
+/// node's account, and its group to read.
+const GONE_TOLD_MODE: rustix::fs::RawMode = 0o640;
+
 /// How long a session another machine ran is kept once let go, in
 /// milliseconds: a week, as long as the mesh keeps its messages, so one
 /// ended any time its talk is still read can be judged by who ran it.
@@ -510,7 +522,9 @@ impl Folders {
     /// Keeps `body`, the presence of `session` that `machine` ran, among
     /// those gone, letting go of any kept past [`GONE_KEPT`]. Written
     /// whole: a machine ending a few hundred sessions a week keeps the
-    /// file to a few hundred presences.
+    /// file to a few hundred presences. Written so to the folder the
+    /// claims name too ([`gone_told`]); one that can't be is said, and
+    /// in the way of nothing.
     fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
         let file = format!("{}{GONE}", safe(machine)?);
         let at = now();
@@ -518,7 +532,14 @@ impl Folders {
         gone.retain(|_, one| one.at > at - GONE_KEPT);
         gone.insert(session.to_owned(), Gone { at, presence: body });
         let body = serde_json::to_value(gone).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)
+        write_whole(&self.claims, &file, &body)?;
+        if let Err(error) = gone_told(&self.claims, &file) {
+            said!(
+                "couldn't write sessions gone to the folder {GONE_TOLD} names beside the \
+                 claims as well: {error}"
+            );
+        }
+        Ok(())
     }
 
     /// When each link with `machine` kept here ended, oldest first; none
@@ -2439,6 +2460,108 @@ fn write_whole(dir: &Path, file: &str, body: &Value) -> io::Result<()> {
         // A staged file left behind is only clutter, which the mesh's own
         // sweep clears; the write's own error is the one worth telling.
         let _ = fs::remove_file(&staged);
+    }
+    written
+}
+
+/// Writes `file`, a machine's sessions gone as `claims` holds them, to
+/// the folder [`GONE_TOLD`] names beside them as well, where it names
+/// one: where the claims are the node's account's alone, as a room's
+/// are, a session reads from there which sessions elsewhere ended.
+/// Each other machine's that the folder lacks, or holds a copy of that
+/// is behind the claims', is written with it: a folder made anew, as
+/// one a restart empties, holds them all once one session more is let
+/// go, and a copy a failed write left short, or one of two writing at
+/// once put back, is mended by the next. The folder is its maker's,
+/// who says by
+/// its mode who may read there, so none is made here; and it is
+/// written in only while it is this account's and no other may write
+/// in it, since what stands at a name there could else be another's.
+///
+/// # Errors
+///
+/// When the folder named can't be opened, another account may write
+/// in it, the claims can't be listed, or a file can't be written: the
+/// first such, naming its file, each other file tried all the same.
+fn gone_told(claims: &Path, file: &str) -> io::Result<()> {
+    use rustix::fs::{AtFlags, Mode, OFlags};
+    let named = claims.join(GONE_TOLD);
+    if fs::symlink_metadata(&named).is_err() {
+        return Ok(());
+    }
+    let told = rustix::fs::open(
+        &named,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let found = rustix::fs::fstat(&told)?;
+    if found.st_uid != rustix::process::geteuid().as_raw()
+        || Mode::from_raw_mode(found.st_mode).intersects(Mode::WGRP | Mode::WOTH)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "it isn't this account's alone to write in",
+        ));
+    }
+    // Behind the claims': not there, of another size, or written
+    // before it. A link at the name is never the size, so it is
+    // written over.
+    let behind = |name: &str| {
+        let Ok(kept) = rustix::fs::stat(claims.join(name)) else {
+            return true;
+        };
+        !rustix::fs::statat(&told, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|copy| {
+            copy.st_size == kept.st_size
+                && (copy.st_mtime, copy.st_mtime_nsec) >= (kept.st_mtime, kept.st_mtime_nsec)
+        })
+    };
+    let mut first = Ok(());
+    for name in fs::read_dir(claims)?
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.ends_with(GONE) && (name == file || behind(name)))
+    {
+        let written = read_plain(&claims.join(&name))
+            .and_then(|bytes| write_told(&told, &name, &bytes))
+            .map_err(|error| io::Error::new(error.kind(), format!("{name}: {error}")));
+        if first.is_ok() {
+            first = written;
+        }
+    }
+    first
+}
+
+/// Writes `bytes` as `name` in the folder `told`, whole, for its group
+/// to read whatever this process masks ([`GONE_TOLD_MODE`]): staged
+/// under a name made new, so nothing there is written through, made
+/// its account's alone and opened to its group after, then renamed
+/// into place over whatever had the name, a link included, never
+/// through it.
+fn write_told(told: &std::os::fd::OwnedFd, name: &str, bytes: &[u8]) -> io::Result<()> {
+    use io::Write as _;
+    use rustix::fs::{AtFlags, Mode, OFlags};
+    let staged = format!(
+        ".{name}.{}.{}.mycelium.tmp",
+        std::process::id(),
+        STAGED.fetch_add(1, Ordering::Relaxed)
+    );
+    let written = rustix::fs::openat(
+        told,
+        staged.as_str(),
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::RUSR | Mode::WUSR,
+    )
+    // No mask is in the way of this, as one is of the mode a file is
+    // made with.
+    .and_then(|file| rustix::fs::fchmod(&file, Mode::from_raw_mode(GONE_TOLD_MODE)).map(|()| file))
+    .map_err(io::Error::from)
+    .and_then(|file| fs::File::from(file).write_all(bytes))
+    .and_then(|()| {
+        rustix::fs::renameat(told, staged.as_str(), told, name).map_err(io::Error::from)
+    });
+    if written.is_err() {
+        // Left behind, a staged file there is swept by nothing.
+        let _ = rustix::fs::unlinkat(told, staged.as_str(), AtFlags::empty());
     }
     written
 }
