@@ -1701,6 +1701,48 @@ mod tests {
         );
     }
 
+    /// An hour that judged the heavy runs keeps where it stopped, a
+    /// moment before it read the record, and one that couldn't leaves
+    /// the last stop standing, so the next counts from it.
+    #[test]
+    fn the_hour_keeps_where_it_stopped_counting_heavy_runs_only_once_it_judged_them() {
+        let read = 1_796_459_200;
+        let mut kept = Kept::default();
+        let mut measures = Vec::new();
+        let judged = Outcomes {
+            text: Some(String::new()),
+            at: read,
+        };
+        heavy_runs(&mut measures, &judged, &[], &mut kept, Some("ORCH"));
+        let stopped = kept.heavy_through;
+        assert!(
+            stopped.is_some_and(|at| at < read && at > read - 60),
+            "an hour that judged the heavy runs kept no stop a moment before its read: \
+             {stopped:?}"
+        );
+        let unread = Outcomes {
+            text: None,
+            at: read + 3600,
+        };
+        heavy_runs(&mut measures, &unread, &[], &mut kept, None);
+        assert_eq!(
+            kept.heavy_through, stopped,
+            "an hour that couldn't judge the heavy runs moved or forgot the last stop"
+        );
+        let shown: Vec<(&str, Option<f64>, &str)> = measures
+            .iter()
+            .map(|m| (m.key.as_str(), m.target, m.owner.as_str()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (measures::heavy::KEY, Some(0.0), "ORCH"),
+                (measures::heavy::KEY, None, ""),
+            ],
+            "the heavy runs weren't shown each hour, judged or not, laid to its orchestrator"
+        );
+    }
+
     #[test]
     fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
         let by = |over: &str| -> Option<String> {

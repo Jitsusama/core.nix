@@ -2992,14 +2992,21 @@ mod tests {
              own: {told:?}"
         );
         // A look by hand names no orchestrator, so a cell is told the
-        // orchestrator rules, by no address.
-        let mut unowned = heavy_runs(&["AAAAAA ran nix build for 2 min to 08:26 · AAAAAA"]);
+        // orchestrator rules, by no address, and a run laid to no one
+        // isn't asked of as the orchestrator's.
+        let mut unowned = heavy_runs(&[
+            "AAAAAA ran nix build for 2 min to 08:26 · AAAAAA",
+            "a session the record doesn't name ran make for 2 min to 08:26 · ",
+        ]);
         unowned.owner = String::new();
+        let asked = filed(&unowned, None);
         assert!(
-            filed(&unowned, None)[0]
-                .text
-                .contains("says why to the orchestrator, who rules on that one case."),
-            "a cell asked by an hour with no orchestrator was sent to no one"
+            asked.len() == 2
+                && asked.iter().all(|one| one
+                    .text
+                    .contains("says why to the orchestrator, who rules on that one case.")),
+            "an hour with no orchestrator sent a cell to no one, or asked of a run laid to \
+             no one as an orchestrator's"
         );
     }
 
