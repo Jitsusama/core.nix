@@ -46,15 +46,18 @@
   # a machine running four gates beside a round of VM tests held 46 to 55
   # connections at a door left at that default; one was refused, and a
   # gate's evaluation ended "cannot open connection to remote store ...
-  # Broken pipe" nine minutes in, with no check of the change's run.
+  # Broken pipe" nine minutes in, with no check of the change's run. The
+  # bound is held from above as well: it is all that stops a sandbox
+  # starting daemons outside itself, each some 18 MB and 18 tasks in the
+  # account's own slice, and 1024 of them hold 18 GB.
   the-sandboxes-door-takes-many-callers =
     let
       door = workstation.config.systemd.user.sockets.nix-untrusted.socketConfig;
       most = door.MaxConnections or 64;
     in
     holds "the-sandboxes-door-takes-many-callers"
-      "The Nix daemon's door for sandboxes takes ${toString most} connections at once, not the 1024 that leave several gates room."
-      (most >= 1024);
+      "The Nix daemon's door for sandboxes takes ${toString most} connections at once: fewer than 128 refuses gates that reached 55, and more than 256 lets a sandbox hold over 4.5 GB outside itself."
+      (most >= 128 && most <= 256);
 
   # Nix's builds yield to the person's programs only if their slice sits beside
   # user.slice, at a lower weight. A dash in its name nests it in a parent at
