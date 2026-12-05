@@ -914,7 +914,9 @@ The lines are:
     holds one as a link opens. One it asks for again within the
     link, for a reply that left its copy short, is carried on with
     from where it asked; where the file holds such a stage before
-    there, only until a look finds all the file holds carried.
+    there, only until a look finds all the file holds carried. The
+    file is read up to there for the stage by the first look whose
+    reads of it work.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1385,7 +1387,9 @@ Three seams shape a link:
   the link stands; while the writing in a talk fails the next ask
   for that talk waits a look, then two, doubling to eight, counted
   for 64 talks a link: one more takes the place of the one whose
-  wait is up soonest. It is asked for so though the copy holds a
+  wait is up soonest, which is asked for at the next look, so
+  while the writing fails in more than 64 talks a look still asks
+  for one or two. It is asked for so though the copy holds a
   `replied` or `failed` stage, and the other end, whose file holds
   that stage, then carries what the copy lacks and follows the talk
   no further. A link

@@ -6206,7 +6206,9 @@ impl<S: Store> End<S> {
     /// Counted by the talk, so one that writes neither clears another's
     /// wait nor is held back by it, for [`UNFOLLOWED_MOST`] talks: one
     /// past them takes the place of the one whose wait is up soonest,
-    /// which has the least of its wait to lose.
+    /// which has the least of its wait to lose and is asked for at
+    /// the next look. So while the writing fails in more talks than
+    /// are counted, a look still asks for one or two of them.
     fn keep_replies(&mut self, replies: &Replies) {
         let Some(inboxes) = self.inboxes.as_deref() else {
             return;

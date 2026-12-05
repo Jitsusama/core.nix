@@ -42,7 +42,8 @@ struct Carried {
     /// before where it was taken up from.
     ended: bool,
     /// Whether what its file held before where it was taken up from
-    /// has yet to be read for such a stage, which its next look does.
+    /// has yet to be read for such a stage, which the next look whose
+    /// reads work does.
     unjudged: bool,
     /// How its reads have failed since one last worked, where the last
     /// did.
@@ -213,9 +214,12 @@ impl Following {
     /// after. No more of a talk is looked for once a stage has ended it
     /// and a look finds all its file holds carried, or once nothing has
     /// been written to it for [`steer::FOLLOWED_FOR`]. A talk taken up
-    /// from within its file is read here once, up to there, for a
-    /// stage that ended it, away from the link's own work as every
-    /// look is. A file that can't be
+    /// from within its file is read here up to there for a stage that
+    /// ended it, away from the link's own work as every look is, by
+    /// the first look whose reads work: one that fails leaves it to
+    /// the next, so no talk is taken as open for a read that failed,
+    /// nor let go as ended before a read of what it is owed has
+    /// worked. A file that can't be
     /// read is looked at again next time, until then too, with nothing
     /// of it carried meanwhile. That is said as it first fails, each
     /// hour of looks it still does and as it fails another way
@@ -227,13 +231,22 @@ impl Following {
             let Some(path) = steer::replies(inboxes, address, id) else {
                 return false;
             };
-            if std::mem::take(&mut talk.unjudged) {
-                talk.ended = steer::ended_within(&path, talk.bytes);
-            }
+            let judged = if talk.unjudged {
+                match steer::ended_within(&path, talk.bytes) {
+                    Ok(ended) => Some(ended),
+                    Err(error) => return talk.failed((address, id), &path, &error),
+                }
+            } else {
+                None
+            };
             let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
                 Err(error) => return talk.failed((address, id), &path, &error),
             };
+            if let Some(ended) = judged {
+                talk.ended = ended;
+                talk.unjudged = false;
+            }
             // A read that works, whatever it carries.
             talk.unread = None;
             if lines.is_empty() {
