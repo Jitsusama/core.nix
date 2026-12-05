@@ -5678,7 +5678,9 @@ talk reads the same wherever its session runs. Where it can't be opened
 there, a steer for a session on that machine fails, saying so; one for a
 session on another machine goes all the same, the log saying once it
 is told that its talk didn't open: what it answers is kept there only
-where that file stands all the same.
+where that file stands all the same. A talk that opened here onto
+what is no file that stands is said in the log too, wherever its
+session runs.
 An `act` of `wake`, alone, as the launcher's Wake asks, puts nothing in
 the inbox, since the harness has no such act, and only wakes the session
 there, so the launcher wakes one without starting a program to write its
@@ -7999,7 +8001,10 @@ talk of their own are given one, its id `said-<milliseconds>-<eight
 hex>`, so their session says what became of them. Only a talk's
 delivered line marks them taken up: a session's presence is written for
 more than its turns, and a park, which carries only its act, `at` and
-`from`, opens no talk, so it is never marked taken up. It changes with
+`from`, opens no talk, so it is never marked taken up. A word whose
+talk didn't open here, or opened onto what is no file that stands,
+as it was kept holds no `talk` under its id, so nothing marks it. It
+changes with
 the sessions, so a talk written while no session changes shows with
 the next one that does; a talk is read again only once its file's
 length or time written moves. The node keeps them in `said.jsonl` in
