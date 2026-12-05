@@ -7050,6 +7050,28 @@ the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
 restart it.
 
+`mycelium receptors wants`, `receptors found` and `sensed` ask the
+worker socket by the same rule: no socket named, no node's socket
+there, and `MYCELIUM_REALM` naming the realm asked. A room's reader
+runs in no hold, so its node tells it neither variable and what starts
+it names both; one told the socket and not the realm looks for a
+node's socket, which a room's worker account has none of. `found` says
+eight sayings a connection, the most the socket answers, and what is
+left on a fresh one. A reading cut short after the node took some of
+it, or may have, ends 1 and prints no sum. It says how many lines the
+node took and what became of them, its refusals with their reasons;
+whether the last saying may be taken too, as one the node went on or
+answered with no count may be and one it refused isn't; how many more
+were not taken, refused whole or never said; and how many were no
+JSON, which are never said.
+Lines taken are told to cells already, and said again they are found
+as they were. Where the node wasn't started with `--worker-senses`, or
+is from before it took these there, `wants` ends 1, `found` with a
+line to say ends 1 and `sensed` ends 69, each saying which; one from
+before is told to be restarted, its own words after. A node that
+hangs up on the cover, before its answer or part way through it, or
+says nothing within four seconds, is told as that.
+
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
 and was stamped within a minute of the node's clock, its `at` is its
@@ -8641,21 +8663,24 @@ set back, is counted as said now, so the bounds hold across the step
 and nothing waits longer than a minute for it.
 
 A receptor asks the cover of its source with `mycelium receptors wants
-SOURCE`, which asks the node's own socket for the kind and prints the
-cover of that source's units, each on a line, and nothing of which cell
-wants it. They come in the order units sort by, which is by their parts
+SOURCE`, which asks the node's own socket for the kind, or on a room
+the worker socket it is told for the cover, and prints the cover of
+that source's units, each on a line, and nothing of which cell wants
+it. They come in the order units sort by, which is by their parts
 and so not always the order their lines sort in as text.
 
 A receptor takes the units only of a run that ended 0. One that ended
 otherwise says nothing of what is wanted, whatever it printed, so an
 ask that failed is never taken for nothing being wanted. A word that
 can't be a source ends 64 before any node is asked. No node, a node
-that doesn't answer within four seconds, one too old to hold the kind,
-and an answer that holds no list of records or a unit that is none each
-end 1, and print nothing. No line and an end of 0 mean no sense of that
-source is taken on this machine as the node last gathered them: none
-said, none open, or a word no unit opens with, since no list of sources
-is kept and a misspelt one reads as one nothing is wanted of.
+that doesn't answer within four seconds or hangs up unanswered, one
+too old to hold the kind, one not started to say the cover through its
+worker socket, and an answer that holds no list of records or a unit
+that is none each end 1, and print nothing. No line and an end of 0
+mean no sense of that source is taken on this machine as the node last
+gathered them: none said, none open, or a word no unit opens with,
+since no list of sources is kept and a misspelt one reads as one
+nothing is wanted of.
 
 Each unit is read by the grammar again before any is printed, and what
 is printed is the cover of what the node said, so what a receptor is
@@ -8831,7 +8856,8 @@ presence here goes by that address. An address is no secret, so naming
 one proves nothing, and any other session, and any agent's process
 that is none, is told why it holds none and nothing of the cell; the
 command then ends 77. It ends 69 where no node answers, or one of a
-build before this does.
+build before this does, or on a room one not started with
+`--worker-senses`.
 
 The person's own login reads any cell's tray on its machine, as it
 alone says what a receptor found: run from a terminal, `mycelium

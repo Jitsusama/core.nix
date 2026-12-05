@@ -250,7 +250,12 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
   that cell and to the person's own login alone, so no cell reads the
   source itself, and with `--wait SECONDS` waits for something of the
-  cell's to move.
+  cell's to move. On a room, where the reader and every lane run as
+  one account with no node's socket, each of the three asks the worker
+  socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
+  names the realm asked of), which answers them only where the node
+  was started with `--worker-senses`, and what a reader says there is
+  told as that account's word, a pointer and never proof.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

@@ -23,19 +23,9 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::{Shared, started_at, write};
 use super::{Asked, own, reads};
+use crate::sense::{MOST_SAYINGS, WORKER_SOCKET_SHUT};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
-
-/// What a node not started to take or say what its cells sense
-/// answers.
-const NOT_STARTED_TO: &str =
-    "this node wasn't started to take or say what its cells sense through its worker socket";
-
-/// The most sayings of what was found one connection is answered:
-/// twice what a node holds, at the most lines a saying takes, so no
-/// process of the account keeps the node reading for as long as it
-/// stays.
-const MOST_SAYINGS: usize = 8;
 
 /// What a reader found of a source, a line a unit.
 #[derive(Debug, Deserialize)]
@@ -73,7 +63,7 @@ pub(super) async fn keep<S: Store>(
     // Judged first, so nothing a worker says is weighed where the node
     // was never started to answer.
     if !opens {
-        let _ = write(&mut writing, &Reply::Err(NOT_STARTED_TO.to_owned())).await;
+        let _ = write(&mut writing, &Reply::Err(WORKER_SOCKET_SHUT.to_owned())).await;
         return;
     }
     let (read, within) = match first {
