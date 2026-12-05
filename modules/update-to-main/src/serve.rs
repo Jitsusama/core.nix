@@ -49,9 +49,11 @@ pub const AT: &str = "at";
 
 /// The follower's ask: an update like any other, except that once built
 /// its switch waits while someone is at the machine. A person asking
-/// meanwhile joins it and ends the wait. As `follow at INPUT COMMIT ...
-/// system PATH`, it names a system built elsewhere at those heads, as a
-/// person's `update at` does.
+/// meanwhile at the same commits joins it and ends the wait. As `follow at
+/// INPUT COMMIT ... system PATH`, it names a system built elsewhere at
+/// those heads, as a person's `update at` does, so only an ask naming the
+/// same system joins it; a plain `update` is refused until it ends, as any
+/// ask at other commits is.
 pub const FOLLOW: &str = "follow";
 
 /// What a person sends to stop an update still fetching or building, one
@@ -394,12 +396,21 @@ fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
 }
 
 /// The heads the follower's ask names: none for `follow`, each pair's for
-/// `follow at INPUT COMMIT ... system PATH`, as `asked_at` reads them;
-/// nothing when the ask is another.
+/// `follow at INPUT COMMIT ... system PATH`, as `asked_at` reads them,
+/// which must name a system, since the follower names commits only for
+/// one built elsewhere; nothing when the ask is another.
 fn followed_at(ask: &str) -> Option<Result<Followed, String>> {
     match ask.split_whitespace().collect::<Vec<_>>().as_slice() {
         [FOLLOW] => Some(Ok(Followed::new())),
-        [FOLLOW, AT, pairs @ ..] => Some(at_pairs(pairs)),
+        [FOLLOW, AT, pairs @ ..] => Some(at_pairs(pairs).and_then(|at| {
+            if at.contains_key(SYSTEM) {
+                Ok(at)
+            } else {
+                Err(format!(
+                    "`{FOLLOW} {AT}` names commits only beside {SYSTEM}, a system built elsewhere"
+                ))
+            }
+        })),
         _ => None,
     }
 }
@@ -711,7 +722,11 @@ mod tests {
             ]))),
             "the follower's ask at heads with a built system wasn't read as it was said"
         );
-        for ask in ["follow at", &format!("follow at system {system}/bin")] {
+        for ask in [
+            "follow at",
+            &format!("follow at system {system}/bin"),
+            &format!("follow at self {commit}"),
+        ] {
             assert!(
                 followed_at(ask).is_some_and(|at| at.is_err()),
                 "{ask:?} wasn't refused"
@@ -785,6 +800,21 @@ mod tests {
         assert!(
             joins(&running(at("a")), &Followed::new()).is_err(),
             "a plain ask joined an update at a named commit"
+        );
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let built = Followed::from([
+            ("self".to_owned(), "a".repeat(40)),
+            ("system".to_owned(), system.clone()),
+        ]);
+        assert!(
+            joins(&running(built.clone()), &built).is_ok(),
+            "an ask for a system built elsewhere didn't join one for the same"
+        );
+        let plain = joins(&running(built), &Followed::new())
+            .expect_err("a plain ask joined the follower's ask for a system built elsewhere");
+        assert!(
+            plain.contains(&format!("with system at {system}")),
+            "the refusal didn't name the system running: {plain}"
         );
     }
 

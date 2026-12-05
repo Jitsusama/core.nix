@@ -440,14 +440,15 @@ pub struct Deleted {
     /// The paths Nix called alive, which it will refuse until they die
     /// again, as a listing would say.
     pub alive: Vec<String>,
-    /// Whether it gave the batch up as stale, more than [`REVIVALS`] of
-    /// its paths alive, which [`gave_up`] says; those it met are still
+    /// Whether it gave the batch up as stale, more of its paths alive than
+    /// it goes on past, which [`gave_up`] says; those it met are still
     /// named, so they're held out as any other that came alive.
     pub stale: bool,
 }
 
 /// Whether a delete failed because the listing its batch came from is
-/// stale, which only listing the store again mends.
+/// stale, which only listing the store again mends, unless the batch held
+/// only what came alive before, which is held longer.
 pub fn stale(why: &str) -> bool {
     why.ends_with(STALE)
 }

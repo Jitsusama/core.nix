@@ -48,6 +48,19 @@ impl Guard {
         }
     }
 
+    /// Sets every hold on what Nix called alive back to the first, from its
+    /// last refusal, as an indirect root whose target went or a process
+    /// that ended may be what kept it alive: only those two are heard, and
+    /// a link a build points elsewhere or a generation removed by hand go
+    /// unheard and wait the hold out. The first hold stays a floor, so
+    /// roots coming and going all day cost each path a look at most every
+    /// [`REVIVED_HOLD`], as before holds grew.
+    pub(super) fn alive_let_go(&mut self) {
+        for held in self.revived.values_mut() {
+            held.1 = 0;
+        }
+    }
+
     /// The paths Nix called alive that are still held out at `now`.
     pub(super) fn alive_held(&self, now: f64) -> impl Iterator<Item = &String> {
         let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);

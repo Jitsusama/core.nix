@@ -3256,6 +3256,302 @@ onLinux {
         && !unknown.success
       );
 
+  # The person's table of which units of outside sources this machine's
+  # cells may sense reaches every realm's node from the store, as the
+  # stimuli table does, since the node shuts every unit where any account
+  # but root could write the file. A machine opening nothing names no file,
+  # and what is no unit by mycelium's grammar is refused as the machine is
+  # built: the node would shut the whole table over it, with nothing failing.
+  # Each list stays an option of its own, a list of strings by its type,
+  # which a repository built on core reads before it sets one.
+  mycelium-node-reads-its-senses-from-the-store =
+    holds "mycelium-node-reads-its-senses-from-the-store"
+      "A node of a machine opening units to its cells' senses, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding its three lists, one opening nothing is given a file, what mycelium reads as no unit is taken, or a list is no longer an option of its own typed a list of strings."
+      (
+        let
+          opened = {
+            open = [ "changes/git.example/jsama/tern" ];
+            fenced = [ "changes/git.example/jsama" ];
+            unfenced = [ "changes/forge.example" ];
+          };
+          machine = {
+            linux = sensingOn bareNixos self.nixosModules.workstation;
+            mac = sensingOn bareDarwin self.darwinModules.workstation;
+          };
+          sensingOn =
+            bare: role:
+            bare [
+              role
+              {
+                home-manager.users.someone.jitsusama.mycelium = both // {
+                  senses = opened;
+                };
+              }
+            ];
+          home = lib.mapAttrs (_: account) machine;
+          onLinux = home.linux.systemd.user.services;
+          onMac = home.mac.launchd.agents;
+          # The word after --senses, as the unit has it.
+          given =
+            words:
+            let
+              at = lib.lists.findFirstIndex (word: word == "--senses") null words;
+            in
+            if at == null then null else builtins.elemAt words (at + 1);
+          linuxWords = service: lib.splitString " " (toString service.Service.ExecStart);
+          # The store file, built as the machine's own, holding the lists.
+          holding =
+            system: "${machine.${system}.pkgs.writeText "mycelium-senses.json" (builtins.toJSON opened)}";
+          # Whether a machine opening SAID to the unfenced is refused, by
+          # the assertion that names it.
+          refused =
+            said:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.senses names what mycelium reads as no unit" check.message
+              && lib.hasInfix ": ${said}. " check.message
+            ) (linux (both // { senses.unfenced = [ said ]; })).assertions;
+          # The lists as a repository built on core finds them: it sets one
+          # only where it is declared an option under `senses` whose type
+          # says it is a list of strings, so a table declared as one option
+          # would leave that repository's units shut with nothing failing.
+          lists = (machine.linux.options.home-manager.users.type.getSubOptions [ ]).jitsusama.mycelium.senses;
+        in
+        lib.all
+          (list: lib.isOption (lists.${list} or null) && lists.${list}.type.description == "list of string")
+          [
+            "open"
+            "fenced"
+            "unfenced"
+          ]
+        && given (linuxWords onLinux.mycelium) == holding "linux"
+        && given (linuxWords onLinux.mycelium-other) == holding "linux"
+        && given onMac.mycelium.config.ProgramArguments == holding "mac"
+        && given onMac.mycelium-other.config.ProgramArguments == holding "mac"
+        && given (linuxWords bothLinux.mycelium) == null
+        && given (linuxWords bothLinux.mycelium-other) == null
+        && given macNode == null
+        # A source alone, a part of only dots, one opening with a dash, a
+        # source of other than lowercase letters, a part of nothing, a ninth
+        # part and a 257th byte are each no unit to mycelium.
+        && lib.all refused [
+          "changes"
+          "changes/.."
+          "changes/-tern"
+          "Changes/git.example"
+          "changes/git.example/"
+          "changes/a/b/c/d/e/f/g/h/i"
+          "changes/${lib.concatStringsSep "/" (lib.genList (_: lib.fixedWidthString 84 "a" "") 3)}"
+        ]
+        && !refused "changes/a/b/c/d/e/f/g/h"
+      );
+
+  # What reads each host's changes is the machine's to say, in a shape the
+  # repositories built on core set, so the shape is held: a host names its
+  # programs and may name a credential and how often it is read, a round is
+  # never under a minute, and a host no unit could hold is refused, since a
+  # reader told of one would never be asked for it.
+  mycelium-changes-reader-takes-its-programs =
+    holds "mycelium-changes-reader-takes-its-programs"
+      "jitsusama.mycelium.readers.changes doesn't take a host naming its programs alone with no credential and a minute between reads, takes a round under a minute, a program by a relative path or a host no unit can hold, or its options changed their types."
+      (
+        let
+          program = pkgs.writeShellScript "forge-changes-1.0" "exit 2";
+          reading =
+            changes:
+            linux (
+              both
+              // {
+                readers.changes = changes;
+              }
+            );
+          told =
+            (reading {
+              hosts."git.example".programs = [ "${program}" ];
+              hosts.forge = {
+                programs = [
+                  "${program}"
+                  "/run/current-system/sw/bin/forge-advice"
+                ];
+                credential = "forge-token";
+                every = 300;
+              };
+            }).jitsusama.mycelium.readers.changes;
+          # Refused by the option's type, forced whole.
+          typeRefuses =
+            changes:
+            let
+              read = (reading changes).jitsusama.mycelium.readers.changes;
+            in
+            !(builtins.tryEval (builtins.deepSeq read read)).success;
+          # Refused by the assertion that names the host.
+          refusesHost =
+            name:
+            lib.any
+              (
+                check:
+                !check.assertion
+                && lib.hasPrefix "jitsusama.mycelium.readers.changes.hosts names a host no unit can hold: ${name}. " check.message
+              )
+              (reading {
+                hosts.${name}.programs = [ "${program}" ];
+              }).assertions;
+          # What each option's type says it is, which a repository built on
+          # core reads before setting one.
+          options =
+            ((bareNixos [ self.nixosModules.workstation ]).options.home-manager.users.type.getSubOptions [ ])
+            .jitsusama.mycelium.readers.changes;
+          host = options.hosts.type.getSubOptions [ ];
+        in
+        told.every == 60
+        &&
+          told.hosts."git.example" == {
+            programs = [ "${program}" ];
+            credential = null;
+            every = 60;
+          }
+        && told.hosts.forge.credential == "forge-token"
+        && told.hosts.forge.every == 300
+        && lib.length told.hosts.forge.programs == 2
+        && removeAttrs (reading { }).jitsusama.mycelium.readers.changes.hosts [ "github.com" ] == { }
+        &&
+          lib.all (check: check.assertion)
+            (reading { hosts."git.example".programs = [ "${program}" ]; }).assertions
+        && typeRefuses { every = 59; }
+        && !typeRefuses { every = 60; }
+        && typeRefuses { hosts.forge.programs = [ "bin/forge-changes" ]; }
+        && typeRefuses {
+          hosts.forge = {
+            programs = [ ];
+            every = 0;
+          };
+        }
+        && typeRefuses {
+          hosts.forge = {
+            programs = [ ];
+            credential = "../forge";
+          };
+        }
+        && lib.all refusesHost [
+          "Git.example"
+          ".."
+          "-forge"
+          "forge:8443"
+        ]
+        && options.every.type.description == "integer between 60 and 86400 (both inclusive)"
+        && options.hosts.type.description == "attribute set of (submodule)"
+        && host.programs.type.description == "list of absolute path"
+        &&
+          host.credential.type.description == "null or string matching the pattern [A-Za-z0-9][A-Za-z0-9._-]*"
+        && host.every.type.description == "positive integer, meaning >0"
+      );
+
+  # The reader makes its rounds from a timer, on a Linux machine that opens
+  # a change to a cell's senses: while none is open no node takes a sense
+  # of one, so nothing is read and no machine carries a unit it can't use.
+  # The reader is told its hosts from the store, asks every realm's node,
+  # and runs outside every slice agents run in, since a node takes what
+  # was found from the person's own login alone. A host's credential is
+  # loaded by name, never written anywhere, and GitHub's own program comes
+  # first for github.com wherever the machine has the broker it asks
+  # through. The timer counts from a round's end, so a host due every
+  # round is never a moment early for one.
+  mycelium-changes-reader-makes-its-rounds =
+    holds "mycelium-changes-reader-makes-its-rounds"
+      "A Linux machine opening a change to its cells' senses has no reader on a timer counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, or a machine opening no change, or a Mac, has a reader."
+      (
+        let
+          forge = "/run/current-system/sw/bin/forge-changes";
+          sensing = both // {
+            senses.open = [ "changes/git.example/jsama" ];
+            readers.changes = {
+              every = 120;
+              hosts.forge = {
+                programs = [ forge ];
+                credential = "forge-token";
+              };
+              hosts."git.example".credential = "forge-token";
+              hosts."github.com".programs = [ forge ];
+            };
+          };
+          # The machine whole, for its own pkgs, and its account.
+          machine = bareNixos [
+            self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = sensing; }
+          ];
+          home = account machine;
+          inherit (home.systemd.user) services timers;
+          service = services.sense-reader-changes.Service;
+          built = path: lib.getExe (machine.pkgs.callPackage path { });
+          github = built ./changes-github/package.nix;
+          hosts = home.jitsusama.mycelium.readers.changes.hosts;
+          told = machine.pkgs.writeText "sense-reader-changes.json" (
+            builtins.toJSON {
+              hosts = {
+                forge = {
+                  programs = [ forge ];
+                  credential = "forge-token";
+                  every = 60;
+                };
+                "git.example" = {
+                  programs = [ ];
+                  credential = "forge-token";
+                  every = 60;
+                };
+                "github.com" = {
+                  programs = [
+                    github
+                    forge
+                  ];
+                  credential = null;
+                  every = 60;
+                };
+              };
+            }
+          );
+          unread = settings: (linux settings).systemd.user;
+          hasReader =
+            user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+        in
+        home.systemd.user.sockets ? github-broker
+        &&
+          lib.splitString " " (toString service.ExecStart) == [
+            (built ./sense-reader/package.nix)
+            "changes"
+            "--hosts"
+            "${told}"
+            "--mycelium"
+            (lib.getExe (lockedFor machine.pkgs.stdenv.hostPlatform.system))
+            "--realm"
+            "home"
+            "--realm"
+            "other"
+          ]
+        &&
+          hosts."github.com".programs == [
+            github
+            forge
+          ]
+        && service.Type == "oneshot"
+        && service.LoadCredential == [ "forge-token" ]
+        && service.StateDirectory == "sense-reader/changes"
+        && service.StateDirectoryMode == "0700"
+        && service.Slice == "background.slice"
+        # Two realms' nodes to ask and tell, and three programs to run.
+        && service.TimeoutStartSec == "315s"
+        && timers.sense-reader-changes.Timer.OnUnitInactiveSec == "120s"
+        && timers.sense-reader-changes.Install.WantedBy == [ "timers.target" ]
+        && !(services.sense-reader-changes ? Install)
+        # Nothing of `changes` open, or another source's units alone.
+        && !hasReader (unread both)
+        && !hasReader (unread (both // { senses.unfenced = [ "mail/inbox" ]; }))
+        && hasReader (unread (both // { senses.fenced = [ "changes/forge" ]; }))
+        # A Mac runs no reader, so GitHub's program isn't named on one.
+        && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
+        && !((mac sensing).launchd.agents ? sense-reader-changes)
+      );
+
   # What a machine lends reaches its home realm's node from the store, as the
   # declaration does: an agent runs as the account, so a file in its config
   # folder could raise a machine's cap or send its requests elsewhere. Its
