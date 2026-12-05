@@ -300,13 +300,14 @@ hello that is admitted and then send a line that never ends. Nor does
 the reading wait on admission: lines after the first are read as they
 come, until an end turned away has its reading dropped.
 
-No line after the first has a most length yet. Three frames an end
-sends as it should have no largest: a `Have`, which names every
-message in reach; a `Holds`, which a look cuts at 4 MiB of keys and
-states, but which is longer where one file's state is, where it
-answers with the deletions an end took, and where a worker's settled
-versions are joined into it; and a `Replies`, which says in one line
-all a talk wrote since it was last read. A `File` sent whole, to an
+No line after the first has a most length yet. Two frames an end
+sends as it should have no largest: a `Have`, which names no more
+than 48 MiB of message ids, but every session living on its machine;
+and a `Holds`, which a look cuts at 4 MiB of keys and states, but
+which is longer where one file's state is, where it answers with the
+deletions an end took, and where a worker's settled versions are
+joined into it. A `Replies` says no more than 4 MiB of a talk at a
+look, the rest at the looks after. A `File` sent whole, to an
 end built before files crossed in pieces, carries no more than 32 MiB
 of the file, so its line is under 45 MiB but for the file's state,
 which is as long as the machines its version names. A most over every
@@ -375,8 +376,9 @@ The lines are:
    no `--machine` goes by the node's name. A name that isn't a mesh name
    (letters, digits, `-`, `_` and `@`), as a guest's `(none)` isn't, is
    refused, saying to pass `--machine`.
-2. `{"Have": {"messages": [ids], "living": [sessions]}}`: every message
-   the end holds within the link's reach, and its machine's living
+2. `{"Have": {"messages": [ids], "living": [sessions]}}`: the messages
+   the end holds within the link's reach, all of them up to a most
+   said below, and its machine's living
    sessions, with, to an end saying `parks`, those parked this boot: a
    park whose presence names an earlier boot has no holder left to wake
    it, and one naming no boot is taken as this one's. A hosted session
@@ -400,6 +402,32 @@ The lines are:
    first link reaches back to nothing, since a
    session takes every message that arrives as new, and a week of talk
    from before the machines were linked was never its to hear.
+   A `Have` names at most 48 MiB of message ids, over a million as
+   the mesh writes them: the newest that fit, by the time each id
+   says it was sent, an id counted at the most it could take written
+   escaped, and one stamped more than ten minutes ahead of the end's
+   clock taken as the oldest. The rest go unnamed, and the end's log
+   says how many, and how many it took as the oldest for their
+   stamps. Below the most nothing changes.
+
+   Past it the cost is this. An end sends each message in its reach
+   that the other's `Have` didn't name and that the other can use,
+   whole, in the order its store gives them, before it takes the
+   other's next frame. So each end sends the other what it holds that
+   the other left unnamed, though the other holds it, and each is
+   kept no second time. Both send at once, so each holds what the
+   other sent in memory until it has written its own. That comes
+   again at each opening until the reach moves on, which it does once
+   a catch-up has crossed and the link has stood a minute past it; a
+   link that drops sooner sends them again. An id stamped far ahead
+   is in the reach for as long as its message is held, so past the
+   most that message is sent again at every opening. And a `Have` at
+   the most has to cross inside the three minutes any line has, some
+   270 KiB a second, so a slower link to a machine that holds as much
+   doesn't open, as it didn't before there was a most.
+
+   The sessions a `Have` names as living have no most: they are as
+   many as the machine runs.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or

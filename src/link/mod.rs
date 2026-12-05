@@ -123,6 +123,19 @@ use tally::Counted;
 /// so a link never hands back a message the other end has already let go.
 const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// The most a `Have` names of messages, in the bytes their ids take
+/// in its line, which is longer by the living sessions it names and
+/// the little that wraps them: over a million ids as the mesh writes
+/// them. The newest that fit are named and the oldest left
+/// ([`newest_that_fit`]), so the line no longer grows with all a
+/// machine holds. It is set high, since each message left unnamed is
+/// one the other end sends again whole where it holds it. A line of
+/// that length has to cross inside [`SILENT_AFTER`], as every line
+/// does, which is some 270 KiB a second: a slower link to a machine
+/// that holds as much doesn't open, as it didn't before there was a
+/// most.
+const HAVE_LARGEST: usize = 48 << 20;
+
 /// How long, by when it was sent, a message held back from the other end
 /// stays held and kept for the next link: an hour. A worker's link holds
 /// back nearly every message, about 25,000 a day on a busy machine, so a
@@ -273,8 +286,9 @@ const UNSETTLED_SAID_EVERY: u32 = 450;
 pub enum Frame {
     /// Who this end is; always first.
     Hello(Hello),
-    /// The ids of every message this end holds within reach, and of its
-    /// machine's living sessions.
+    /// The ids of the messages this end holds within reach, the newest
+    /// that fit where they are past a most ([`HAVE_LARGEST`]), and of
+    /// its machine's living sessions.
     Have {
         /// Their ids.
         messages: Vec<String>,
@@ -3572,7 +3586,19 @@ impl<S: Store> End<S> {
     /// this end's machine, the carries its node ordered, its sessions and
     /// the talks it follows.
     async fn open(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        let messages = self.store.message_ids(self.reach);
+        let held = self.store.message_ids(self.reach);
+        let (messages, left, ahead) = newest_that_fit(held, HAVE_LARGEST, now());
+        if left > 0 {
+            said!(
+                "{} is told of {} messages held within reach, the newest by their stamps that \
+                 fit a Have of {HAVE_LARGEST} bytes of ids; the rest left unnamed: {left}, each \
+                 of which it sends again whole where it holds it, to be kept no second time; \
+                 taken as the oldest for a stamp over {} minutes ahead of this clock: {ahead}",
+                self.other,
+                messages.len(),
+                store::NOTED_WITHIN / 60_000
+            );
+        }
         let living = Some(self.living().await?.into_keys().collect());
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
@@ -8275,6 +8301,54 @@ fn reach_start(store: &impl Store, machine: &str) -> i64 {
         .max(week)
 }
 
+/// The newest of `ids` that fit `most` bytes of a `Have`'s line, by
+/// when each says it was sent, how many older are left out, and how
+/// many were taken as the oldest for a stamp ahead of `now`; all of
+/// them, as they came, where they fit. The newest are taken until one
+/// doesn't fit, so each named is newer than every one left, or of its
+/// millisecond and before it as they came. One whose id says it was
+/// sent more than [`store::NOTED_WITHIN`] after `now` is taken as sent
+/// long ago, as one that says no time is: an id is whatever an end
+/// said, and one stamped far ahead would else hold a newer one's
+/// place for good. Up to that far ahead it is the newest still, since
+/// two machines' clocks read a little apart. An id counts as the most
+/// bytes it could take in the line, its quotes and comma with it: six
+/// a byte where any of it is written escaped.
+fn newest_that_fit(mut ids: Vec<String>, most: usize, now: i64) -> (Vec<String>, usize, usize) {
+    let takes = |id: &String| {
+        let escaped = |byte: u8| byte < 0x20 || byte == b'"' || byte == b'\\';
+        let each = if id.bytes().any(escaped) { 6 } else { 1 };
+        id.len().saturating_mul(each).saturating_add(3)
+    };
+    let all = ids
+        .iter()
+        .fold(0_usize, |sum, id| sum.saturating_add(takes(id)));
+    if all <= most {
+        return (ids, 0, 0);
+    }
+    let ahead = now.saturating_add(store::NOTED_WITHIN);
+    let sent = |id: &String| store::folders::sent_at(id);
+    let stamped_ahead = ids
+        .iter()
+        .filter(|id| sent(id).is_some_and(|at| at > ahead))
+        .count();
+    ids.sort_by_cached_key(|id| std::cmp::Reverse(sent(id).filter(|at| *at <= ahead)));
+    let mut room = most;
+    let fit = ids
+        .iter()
+        .take_while(|id| {
+            let fits = takes(id) <= room;
+            if fits {
+                room -= takes(id);
+            }
+            fits
+        })
+        .count();
+    let left = ids.len() - fit;
+    ids.truncate(fit);
+    (ids, left, stamped_ahead)
+}
+
 fn now() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
@@ -10598,6 +10672,222 @@ mod tests {
         assert!(
             waited.is_ok(),
             "the link didn't carry it within {PATIENCE:?}"
+        );
+    }
+
+    /// What skiff, holding a message of each of `ids` within its reach,
+    /// names in the `Have` it opens a link to kestrel with, and what
+    /// its log says of those it left unnamed.
+    async fn named_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let skiff = Memory::default();
+        for id in ids {
+            skiff.send_here(id, json!({"text": "said"}));
+        }
+        // A first link reaches back to nothing, so this is no first,
+        // and one long enough ago that a slow test's ids stay in reach.
+        skiff
+            .mark_linked("kestrel", now() - 60 * 60_000)
+            .expect("a memory store marks");
+        let before = crate::lines::said().len();
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
+        says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        // A Have at its most is 48 MiB through a small pipe, so it is
+        // given longer than a line is elsewhere.
+        let have = tokio::time::timeout(PATIENCE * 4, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff says its Have");
+                if let Ok(Frame::Have { messages, .. }) = serde_json::from_str(&line) {
+                    return messages;
+                }
+            }
+        })
+        .await;
+        let said = crate::lines::said().into_iter().skip(before);
+        (
+            have.expect("skiff says its Have in time"),
+            said.filter(|line| line.contains("left unnamed")).collect(),
+        )
+    }
+
+    /// A message id stamped `at`, `long` bytes in all, with `tag` after
+    /// its stamp.
+    fn long_id(at: i64, tag: &str, long: usize) -> String {
+        let id = format!("{at}-{tag}");
+        format!("{id}{}", "x".repeat(long - id.len()))
+    }
+
+    /// How many bytes of a `Have`'s line an id is counted as, where
+    /// none of it is written escaped: itself, its quotes and a comma.
+    const fn counted(id: usize) -> usize {
+        id + 3
+    }
+
+    /// A mebibyte.
+    const MIB: usize = 1 << 20;
+
+    // The ruling on a most for every line (KP0L6A, 5 December): a
+    // frame with no largest is bounded where it is made first. A Have
+    // named every message held within the week's reach in one line,
+    // so the line grew with what the machine held. The most is 48 MiB
+    // of ids, held here to the byte from both sides: ids counted at
+    // 48 MiB are all named, and a byte more leaves the oldest.
+    #[tokio::test]
+    async fn a_have_names_all_the_ids_that_fit_its_most_and_past_it_leaves_the_oldest() {
+        let first = now() - 60_000;
+        let mut ids: Vec<String> = (1..=48).map(|n| long_id(first + n, "p", MIB - 3)).collect();
+        // The newest is 18 bytes short, and the oldest is counted 18.
+        ids[47].truncate(MIB - 3 - 18);
+        ids.insert(0, format!("{first}-b"));
+        assert_eq!(
+            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
+            48 * MIB
+        );
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids that fit the most are all named, as the store gave them: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+
+        // The oldest a byte longer is a byte past the most.
+        ids[0] = format!("{first}-bb");
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "a byte past the most the newest that fit are named and the oldest left: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+        assert!(
+            said[0].contains("is told of 48 messages")
+                && said[0].contains("the rest left unnamed: 1,"),
+            "with how many it named and how many it left: {said:?}"
+        );
+    }
+
+    // Our council on the most of a Have: nothing held the order the
+    // ids are taken in, which two ends must cut alike, and an id
+    // stamped ahead of now took a newer one's place for good. One
+    // stamped up to ten minutes ahead, as a clock that runs fast
+    // stamps it, is the newest still; one past that is the oldest.
+    #[tokio::test]
+    async fn a_have_past_its_most_names_by_when_each_was_sent_until_one_does_not_fit() {
+        let (at, minute) = (now() - 60_000, 60_000);
+        // Oldest first, as sent: two short ones; two of one
+        // millisecond, the second a byte too long to be the 48th MiB;
+        // 44 of a MiB; the newest sent by now, spelled to sort before
+        // them all; one stamped nine minutes from now; and two past
+        // the ten, at eleven minutes and at a day.
+        let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
+        let tied = [
+            long_id(at + 2, "ta", MIB - 3),
+            long_id(at + 2, "tb", MIB - 2),
+        ];
+        let plain: Vec<String> = (0..44).map(|n| long_id(at + 3 + n, "p", MIB - 3)).collect();
+        let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
+        let soon = long_id(now() + 9 * minute, "n", MIB - 3);
+        let ahead = [
+            long_id(now() + 11 * minute, "a1", MIB - 3),
+            long_id(now() + 24 * 60 * minute, "a2", MIB - 3),
+        ];
+        let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
+            .concat()
+            .into_iter()
+            .chain([newest.clone(), soon.clone()])
+            .collect();
+
+        let (named, said) = named_in_a_have(&ids).await;
+        let named: BTreeSet<&String> = named.iter().collect();
+        assert!(
+            named.contains(&newest),
+            "the newest by its stamp is named, however its id is spelled"
+        );
+        assert!(
+            named.contains(&soon),
+            "as is one stamped nine minutes from now, which a fast clock may stamp"
+        );
+        assert!(
+            plain.iter().all(|id| named.contains(id)),
+            "and those sent after the cut"
+        );
+        assert!(
+            named.contains(&tied[0]) && !named.contains(&tied[1]),
+            "of two sent in one millisecond the first as the store gives them is taken first"
+        );
+        assert!(
+            !short.iter().any(|id| named.contains(id)),
+            "none older than the first that doesn't fit is named, though it would fit"
+        );
+        assert!(
+            !named.contains(&ahead[0]) && !named.contains(&ahead[1]),
+            "and one stamped eleven minutes from now, or a day, is taken as the oldest"
+        );
+        assert_eq!(named.len(), 47, "so 47 are named");
+        assert!(
+            said.len() == 1 && said[0].contains("the rest left unnamed: 5,"),
+            "and five said to be left: {said:?}"
+        );
+        assert!(
+            said[0].contains("ahead of this clock: 2"),
+            "two of them for their stamps, so a clock that is wrong shows: {said:?}"
+        );
+    }
+
+    // The same round: nothing held that an id written escaped is
+    // counted at the most it could take, or that the count stays over
+    // what is written. Eight ids all of a control byte past their
+    // stamps, each written six bytes a byte, are counted 24 bytes
+    // under the most, and written within a KiB of it.
+    #[tokio::test]
+    async fn a_have_counts_an_id_written_escaped_at_the_most_it_could_take() {
+        let at = now() - 60_000;
+        let escaped: Vec<String> = (1..=8)
+            .map(|n| {
+                let stamp = format!("{}-", at + n);
+                format!("{stamp}{}", "\u{1}".repeat(MIB - 1 - stamp.len()))
+            })
+            .collect();
+        let counted_escaped = |id: &String| 6 * id.len() + 3;
+        assert_eq!(
+            escaped.iter().map(counted_escaped).sum::<usize>(),
+            48 * MIB - 24
+        );
+        // An older id counted 24 is the last byte of the most.
+        let mut ids = vec![long_id(at, "f", 21)];
+        ids.extend(escaped);
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids counted at the most are all named: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+        let written = serde_json::to_string(&named).expect("ids are written");
+        assert!(
+            written.len() <= 48 * MIB && written.len() > 48 * MIB - 1024,
+            "what is written of them is under the count, and within a KiB of it: {}",
+            written.len()
+        );
+
+        // That older id a byte longer is left, for what the escaped
+        // could take.
+        ids[0] = long_id(at, "l", 22);
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "a byte more leaves the oldest: {} of {} named",
+            named.len(),
+            ids.len()
+        );
+        assert!(
+            said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
+            "which the log says: {said:?}"
         );
     }
 
