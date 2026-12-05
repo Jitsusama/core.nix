@@ -36,9 +36,10 @@ pub const NEEDS_HOLD: &str = "switching would change";
 
 /// How a refusal of a system built elsewhere for the system or the ask
 /// itself opens (its key, its machine, its commits, what the ask names),
-/// rather than for being busy, a pause, a hold or a held change: no call
-/// or pause ending lifts it, so the follower tells it once the machine has
-/// taken none for an hour (`crate::tell::NOT_TAKEN_TOLD_AFTER`).
+/// rather than for being busy, a pause, a hold, a held change or a system
+/// no newer than what runs: no call or pause ending lifts it, so the
+/// follower tells it once the machine has taken none for an hour
+/// (`crate::tell::NOT_TAKEN_TOLD_AFTER`).
 pub const NOT_TAKEN: &str = "the system built elsewhere isn't taken: ";
 
 /// Why the machine boots what it booted before while a boot check runs,
@@ -523,6 +524,26 @@ fn judge_built(
     // Descending from what runs, and signed where main is trusted by its
     // signature, as a head is before it's built.
     match untrusted(config, &main, Some(floor), &said.commit) {
+        // One from a commit older than what runs, with every input at what
+        // runs, is no newer, as a system built at a hosted main's folder
+        // head is once a person's update took main's head past it: main's
+        // next change to the folder lifts that, so the follower isn't told
+        // it took nothing. Only the descent refusal is so, never one at
+        // what runs, which is its signature's.
+        Some(Line::Refused { .. })
+            if said.commit != floor
+                && said.followed == ran
+                && no_newer(config, &main, floor, &said.commit) =>
+        {
+            return Err(Line::Refused {
+                commit: last(),
+                why: format!(
+                    "{shown} was built from {}, which what this machine runs descends from, \
+                     so it isn't newer; ask without a {SYSTEM}",
+                    git::short(&said.commit)
+                ),
+            });
+        }
         Some(Line::Refused { why, .. }) => return Err(refused(why)),
         Some(ending) => return Err(ending),
         None => {}
@@ -562,6 +583,38 @@ fn judge_built(
         return Err(unchanged(said.commit, said.followed));
     }
     Ok(said)
+}
+
+/// Whether a system from `commit` is no newer than what runs at `floor`:
+/// `floor` descends from it, and main's head still holds `floor`, so main
+/// wasn't taken back past what runs nor went another way. Where either
+/// can't be read it isn't, so the refusal stands as the system's own, and
+/// the log says which read failed.
+fn no_newer(config: &Config, main: &Repo<'_>, floor: &str, commit: &str) -> bool {
+    let descends = match &config.hosted {
+        Some(_) => hosted::descends(config, commit, floor),
+        None => git::descends(main, commit, floor),
+    };
+    let unread = |what: &str, failure: Failure| {
+        eprintln!(
+            "whether {what} couldn't be read, so the refusal stands as the system's own: {}",
+            failure.why
+        );
+        false
+    };
+    match descends {
+        Ok(true) => {}
+        Ok(false) => return false,
+        Err(failure) => {
+            let what = format!("{} descends from {}", git::short(floor), git::short(commit));
+            return unread(&what, failure);
+        }
+    }
+    match main_head(config, main, Some(floor), Some(floor)) {
+        Ok(Ok(_)) => true,
+        Ok(Err(_)) => false,
+        Err(failure) => unread(&format!("main holds {}", git::short(floor)), failure),
+    }
 }
 
 /// Why a system built elsewhere is refused for a hold, if one stands: any

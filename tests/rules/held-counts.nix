@@ -23,7 +23,12 @@
 # at-the-machine mark kept right as its watcher is killed, restarted,
 # stopped beside the mark's unit and gone with its session: what systemd
 # does at each, and what swayidle does at the signal that ends it, which
-# only a VM's user manager, compositor and swayidle show together, and
+# only a VM's user manager, compositor and swayidle show together, and by
+# 38 more that day for a switch's new pace reaching a node that runs on,
+# unrestarted: the activation that writes the file, the unit a switch
+# leaves be and the node's own read of it, which only a VM's switch shows
+# together, then by 26 for that test saying what failed and switching once
+# more to no pace, which takes the file from under the node, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
@@ -37,15 +42,21 @@
 # and core has no builder the crates share to say them once.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
-# checks.nix holds core to `held` at each change, and the flake gives both
-# to a reader of core's hourly figures as `core.lib.heldCounts`, so the
-# hour holds core where its own check does rather than at a copy that a
-# raise here leaves behind.
+# checks.nix holds core to `held` at each change, and code-health's hour
+# reads both from this file as the ref it counts holds it, where a
+# machine names it as the repository's `heldIn`, so the hour holds core
+# where its own check does from the hour a raise here is merged. Given
+# only as `core.lib.heldCounts`, they reached the hour as a copy from the
+# machine's last build, which a raise here left behind. code-health reads
+# the file line by line rather than as Nix does, so each figure and day
+# stays on a line of its own, `name = value;`, inside its block; the
+# code-health-reads-held-counts-as-the-flake-does check fails on a form
+# it would misread.
 {
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45882;
+    vm-test-lines = 45946;
   };
   setOn = {
     duplicated-lines = "2026-12-05";

@@ -459,7 +459,14 @@ or launchd, and [`home.nix`][2] the account's.
   refuses doesn't stop it. A guard a switch stops mid-freeze thus
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed with room as any other, rather than
-  left stopped with nothing ever thawing it. Any
+  left stopped with nothing ever thawing it. A freeze's or a thaw's
+  journal line the disk refuses is told of and the step goes on, as a
+  pass's lines are, so a thaw keeps every writer it left frozen. A step
+  that changes what's frozen saves at once, and a save refused is told
+  of and tried again at each step until one lands, not five minutes on,
+  while the status, kept off that disk, and the desktop's notice name
+  the writer meanwhile. A guard a switch stops while the disk refuses
+  every save of a freeze leaves no record of it. Any
   other writer in a scope of the guard's was frozen and thawed, and is left
   alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
