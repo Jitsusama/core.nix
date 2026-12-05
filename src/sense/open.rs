@@ -15,13 +15,16 @@
 //! reaches less than an unfenced one, and a strictly fenced one least.
 //! So the table may open more to the less fenced, under `fenced` for a
 //! cell not strictly fenced and under `unfenced` for one in no fence,
-//! each a list as `open` is. A cell is judged by the strictest fence it
-//! was ever seen in, which its node keeps and it can't lower.
+//! each a list as `open` is. A cell is judged by the strictest of the
+//! fence its process shows and any it was seen in before, which its
+//! node keeps and it can't lower. A cell never seen fenced is not
+//! thereby one seen unfenced: whoever asks hands the strict fence for a
+//! cell whose process it hasn't looked at or can't tell.
 
 use std::path::Path;
 
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::Unit;
 use crate::declared::Kind;
@@ -60,7 +63,9 @@ impl Open {
     /// `declarers` can change it, as what a machine declares is
     /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
     /// one thing that is no unit in any of its lists, every unit is
-    /// shut, and why is said, for the node to say as it starts.
+    /// shut, and why is said, for the node to say as it starts. It is
+    /// read once then, so a change to the file holds from the node's
+    /// next start, as a change to what a machine declares does.
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
         let Some(file) = file else {
@@ -68,8 +73,14 @@ impl Open {
         };
         let taken = crate::declared::sealed(file, declarers)
             .and_then(|()| std::fs::read(file).map_err(|error| error.to_string()))
+            // Its lists are told apart by name alone: a list of lists
+            // would be read by place, saying nowhere which fence each is
+            // for. Then read whole from its text, where a name said twice
+            // is refused, which an object once read no longer shows.
             .and_then(|text| {
-                serde_json::from_slice::<Written>(&text).map_err(|error| error.to_string())
+                serde_json::from_slice::<Map<String, Value>>(&text)
+                    .and_then(|_| serde_json::from_slice::<Written>(&text))
+                    .map_err(|error| error.to_string())
             })
             .and_then(|written| {
                 [
@@ -105,6 +116,11 @@ impl Open {
     /// may be told of `unit`: whether the table names it, or a unit it
     /// is beneath, in a list open to a cell so fenced. A unit above one
     /// the table names is shut, since it holds what was never opened.
+    ///
+    /// `fence` is the strictest of what the cell's process shows now and
+    /// any it was seen in, and `Kind::Strict` where neither can be told.
+    /// A node's record of the fences it saw says unfenced for a session
+    /// it never looked at, so that record alone is not it.
     #[must_use]
     pub fn opens(&self, unit: &Unit, fence: Kind) -> bool {
         self.units
