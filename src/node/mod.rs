@@ -37982,9 +37982,8 @@ esac
     #[tokio::test]
     async fn a_fence_declaring_it_holds_no_agent_refuses_the_agents_start() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let (link, fenced) = a_room_opening_nothing(dir.path());
         let given = dir.path().join("given");
-        link.fences_held = false;
         declares_no_agent_held(&link.declared, "strict");
         let strict = |command: Vec<String>| Start {
             work: Work {
@@ -37998,10 +37997,15 @@ esac
             ..fenced.clone()
         };
         let words = |words: &[&str]| words.iter().map(|&word| word.to_owned()).collect();
-        let agents: [Vec<String>; 3] = [
+        // Named by its path too, as a room's relays name its kit's pi,
+        // which the room itself holds strict where it can't tell what
+        // it opens (council 000021 F1).
+        let agents: [Vec<String>; 5] = [
             words(&["pi"]),
             words(&["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "sh", "-c", "pi"]),
             sprout::command("hello", None),
+            words(&[PERSONS_PI, "tidy the docs"]),
+            words(&["/tmp/skiff/pi", "tidy the docs"]),
         ];
         for command in agents {
             let said = command.join(" ");
@@ -38017,6 +38021,10 @@ esac
                 "`{said}` is refused in one line, naming the fence: {refused}"
             );
             assert!(!refused.contains('\n'), "in one line: {refused}");
+            assert!(
+                !refused.contains("another fence"),
+                "it sends no asker to a looser fence, which an agent can't ask: {refused}"
+            );
             let why = relayed_why(&refused, "skiff").unwrap_or(&refused);
             assert!(
                 began_nothing_here(why, "skiff", None),
@@ -38037,6 +38045,100 @@ esac
             fenced_as(&link, &given, true, agent).await,
             Some("FENCED=fence"),
             "and the agent is still held in a fence that declares no such thing"
+        );
+    }
+
+    // Council 000021 (F1, F5): what a fence holding no agent refuses is
+    // told wide, since telling one only refuses: the program by its file
+    // name, whatever path names it, and a carried session's arrival, but
+    // never the arrival of a quest's own trees, which starts no session.
+    #[test]
+    fn a_fence_holding_no_agent_tells_the_agent_by_any_path_and_no_trees_arrival() {
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let arrival = |session: &str, ordered: bool| {
+            let ordered = ordered.then(|| crate::carry::Ordered {
+                by: "WCJQSG".to_owned(),
+                why: "to spread load".to_owned(),
+            });
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            crate::carry::arriving(
+                "QEST-20261107-HARBOR",
+                "tern",
+                "skiff",
+                &one,
+                ordered.as_ref(),
+            )
+            .command
+        };
+        for agents in [
+            words(&[PERSONS_PI]),
+            words(&["/nix/store/0kit-pi/bin/pi", "--session", "s-wren"]),
+            words(&["env", "PI_SPAWNER=x", "/tmp/skiff/pi", "tidy the docs"]),
+            words(&["sh", "-c", "/usr/bin/pi --session s-wren"]),
+            arrival("s-harbour", false),
+            arrival("s-harbour", true),
+        ] {
+            assert!(
+                starts_the_agent(&agents, "pi"),
+                "starts the agent: {agents:?}"
+            );
+        }
+        assert!(
+            starts_the_agent(&words(&["/opt/bin/codex", "resume"]), "codex"),
+            "the realm's own agent by a path"
+        );
+        assert!(
+            starts_the_agent(&words(&["codex"]), "/opt/bin/codex"),
+            "and bare where the realm names it by one"
+        );
+        for commands in [
+            arrival("QEST-20261107-HARBOR", false),
+            arrival("QEST-20261107-HARBOR", true),
+            words(&["pix"]),
+            words(&["/usr/bin/pi-carry", "where"]),
+            words(&["/usr/bin/pi/tool"]),
+            words(&["echo", "pi"]),
+            words(&["sh", "-c", "echo pi"]),
+            words(&["sleep", "60"]),
+            Vec::new(),
+        ] {
+            assert!(
+                !starts_the_agent(&commands, "pi"),
+                "a command, which the fence still holds: {commands:?}"
+            );
+        }
+    }
+
+    // Council 000021 (F17): a start a room raised from no fence to its
+    // agent fence, refused there as holding no agent, says the fence the
+    // asker named and that the room raised it, as each refusal past the
+    // raise does, never a fence nobody asked for.
+    #[tokio::test]
+    async fn a_start_raised_to_a_fence_holding_no_agent_is_refused_as_unfenced() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, _theirs) = skiff_apart(dir.path(), true);
+        declares_agent_fence(&link.declared, |_| {});
+        declares_no_agent_held(&link.declared, "fence");
+        let asked = unfenced_pi(vec![Need::Machine("skiff".to_owned())], None);
+        let refused = link
+            .relayed("tern", asked)
+            .await
+            .expect_err("a fence holding no agent starts none");
+        assert!(
+            refused.contains(
+                "skiff can't start this held session unfenced: its sessions run as an \
+                 account of their own, so it starts an unfenced one in its agent fence, \
+                 and it declares that no agent's session starts in that fence there"
+            ),
+            "refused as the asker named it, saying the room raised it: {refused}"
+        );
+        assert!(!refused.contains('\n'), "in one line: {refused}");
+        assert!(
+            !dir.path().join("given").exists(),
+            "its holder was given nothing"
         );
     }
 
