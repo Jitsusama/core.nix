@@ -15,8 +15,18 @@ use super::Unit;
 /// each source's cover, one after another.
 #[must_use]
 pub fn cover<'a>(wanted: impl IntoIterator<Item = &'a Unit>) -> Vec<Unit> {
-    let _ = wanted.into_iter().count();
-    Vec::new()
+    let mut sorted: Vec<&Unit> = wanted.into_iter().collect();
+    sorted.sort_unstable();
+    // A unit sorts just ahead of everything beneath it, so each one
+    // already covered follows the unit that covers it, with nothing but
+    // others it covers between.
+    let mut cover: Vec<Unit> = Vec::new();
+    for unit in sorted {
+        if !cover.last().is_some_and(|last| last.holds(unit)) {
+            cover.push(unit.clone());
+        }
+    }
+    cover
 }
 
 #[cfg(test)]

@@ -13,12 +13,22 @@
 
 use std::path::Path;
 
+use serde::Deserialize;
+
 use super::Unit;
 
 /// The person's table of the units a machine's cells may sense.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Open {
     units: Vec<Unit>,
+}
+
+/// The table as its file holds it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    #[serde(default)]
+    open: Vec<String>,
 }
 
 impl Open {
@@ -35,8 +45,35 @@ impl Open {
     /// for the node to say as it starts.
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
-        let _ = (file, declarers);
-        (Self::shut(), None)
+        let Some(file) = file else {
+            return (Self::shut(), None);
+        };
+        let taken = crate::declared::sealed(file, declarers)
+            .and_then(|()| std::fs::read(file).map_err(|error| error.to_string()))
+            .and_then(|text| {
+                serde_json::from_slice::<Written>(&text).map_err(|error| error.to_string())
+            })
+            .and_then(|written| {
+                written
+                    .open
+                    .iter()
+                    .enumerate()
+                    .map(|(at, said)| {
+                        Unit::parse(said)
+                            .map_err(|why| format!("its unit {} is none: {why}", at + 1))
+                    })
+                    .collect::<Result<Vec<Unit>, String>>()
+            });
+        match taken {
+            Ok(units) => (Self { units }, None),
+            Err(why) => (
+                Self::shut(),
+                Some(format!(
+                    "no unit is open to sense, since {} isn't taken: {why}",
+                    file.display()
+                )),
+            ),
+        }
     }
 
     /// Whether a cell of this machine may be told of `unit`: whether
