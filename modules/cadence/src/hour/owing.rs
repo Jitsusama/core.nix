@@ -3,18 +3,16 @@
 //! filed before closed once it is back in and, but for those with a rule
 //! of their own, its fix is shown (`shown`).
 //!
-//! Long because each kind of drag, Joel's misses, a merge's rounds, dates
-//! told late, his asks landed unproven, the work system's findings, the
-//! worst queue, claims of his rule with nothing behind them and each
-//! measure's lines by owner, is filed and closed by rules of its own, and
-//! its tests sit beside them.
+//! Long because each kind of drag, Joel's misses, a merge's rounds, the
+//! work system's findings, the worst queue, claims of his rule with
+//! nothing behind them and each measure's lines by owner, is filed and
+//! closed by rules of its own, and its tests sit beside them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::DAY;
 use crate::findings::Entry;
 use crate::owe::{self, Owed};
-use crate::tracking::Tracking;
 
 pub mod shown;
 
@@ -24,9 +22,9 @@ use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
-    BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, SLIPS, UNRUN, UNSEEN,
-    UNTAKEN, UNTESTED, apps, at_risk, causes, childless_of, held_for_good, held_unseen, holds,
-    rounds, ruled, site, spared, told_late, unproven, wear, worst,
+    BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
+    UNTESTED, apps, causes, childless_of, held_for_good, held_unseen, rounds, ruled, site, spared,
+    wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -62,26 +60,18 @@ pub(super) const RULED_HOURLY: usize = 6;
 /// send up to its cap again.
 const RULED_SPELL: i64 = 50 * 60;
 
-/// How many owners of slipped dates, dates at risk and holds one hour
-/// newly asks, across those measures, the oldest line's owner first, the
-/// rest left to the hours after. Split by owner, the first hour after
-/// the split went live would wake every owner of a day's backlog at once,
-/// and pass each ended one's ask to the same orchestrator, one question
-/// each (#7532's whole round, F61, F86 and F87). Counted from the asks
-/// the ledger holds over a [`RULED_SPELL`], as [`RULED_HOURLY`] is, so a
-/// second run in the hour asks only what is left of the cap.
-pub(super) const OWNERS_HOURLY: usize = 6;
-
 /// How many owners of the cells' own lines one hour newly asks, but the
 /// hour's own orchestrator, the rest left to the hours after: each is a
 /// question of its own that starts a turn, whether it falls to the cell
 /// it is about, a parked cell of its quest or a cell above, and idle.rs
 /// holds those to `WAKE_AT_MOST` a tick for the memory a host's worth of
-/// turns takes at once. Counted from the ledger over a [`RULED_SPELL`],
-/// as [`OWNERS_HOURLY`] is, and by the owner a line was laid to, never
-/// by what the line reads as: counted within one run and by a line's
-/// first word, a second run in the hour asked four more, and a quest's
-/// line to its own parked cell under another address took no place.
+/// turns takes at once. Counted from the asks the ledger holds over a
+/// [`RULED_SPELL`], as [`RULED_HOURLY`] is, so a second run in the hour
+/// asks only what is left of the cap, and by the owner a line was laid
+/// to, never by what the line reads as: counted within one run and by a
+/// line's first word, a second run in the hour asked four more, and a
+/// quest's line to its own parked cell under another address took no
+/// place.
 const WOKEN_HOURLY: usize = 4;
 
 /// What opens the key of each measure of the quests no cell runs.
@@ -170,18 +160,15 @@ const OPENS_WITH_CELL: [&str; 3] = ["cells-idle", "cells-parked-done", "map-cell
 
 /// Whether `m` is filed as a red line, which nothing but its being past
 /// its target asks, so those go late as one count. One that leads or
-/// names its owner's own miss, finding, date, rounds, queue, class of
-/// cause, ask unproven or one of his apps under load keeps its own late
-/// line.
+/// names its owner's own miss, finding, rounds, queue, class of cause or
+/// one of his apps under load keeps its own late line.
 fn red(m: &Measure, lead: bool) -> bool {
     let named = lead
         || matches!(m.class, Class::Miss | Class::Apps)
         || [FINDINGS, UNTESTED].contains(&m.key.as_str())
         || m.key.starts_with(rounds::FRUITLESS)
-        || m.key.starts_with(told_late::KEY)
         || m.key.starts_with(QUEUE)
-        || m.key.starts_with(causes::KEY)
-        || m.key == unproven::KEY;
+        || m.key.starts_with(causes::KEY);
     !named
 }
 
@@ -190,14 +177,12 @@ pub(super) fn is_asked(entry: &Entry) -> bool {
     entry.kind.as_deref() == Some(DRAG)
 }
 
-/// Whether `entry` asks about what `asking` asks no one of: a slipped date
-/// or one at risk, a cite for a time told Joel, and one of Joel's misses.
+/// Whether `entry` asks about what `asking` asks no one of: a cite for a
+/// time told Joel, and one of Joel's misses.
 fn asks_of_no_one(entry: &Entry, asking: spared::Asking) -> bool {
     let key = entry.key.strip_prefix("hour:");
-    let date = key.is_some_and(spared::of_dates_key);
     let cite = key.is_some_and(spared::of_cites_key);
-    !asking.dates && entry.axis == Class::Slip.name() && date
-        || !asking.dates && entry.axis == Class::Cells.name() && cite
+    !asking.dates && entry.axis == Class::Cells.name() && cite
         || !asking.misses && asks_of_a_miss(entry)
 }
 
@@ -412,18 +397,12 @@ fn misses_filed(m: &Measure) -> Vec<Filed> {
 }
 
 /// The asks of a measure other than a miss or fruitless rounds, by what
-/// kind of line it is: a date told late, the findings, the worst queue,
+/// kind of line it is: a class of cause, the findings, the worst queue,
 /// the untested misses, a routed line for each owner, or the measure's
 /// own line, with `says` its figure against its target.
 fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
-    if m.key.starts_with(told_late::KEY) {
-        return told_late_asked(m, &says);
-    }
     if m.key == causes::KEY {
         return causes_asked(m);
-    }
-    if m.key == unproven::KEY {
-        return unproven_asked(m, &says);
     }
     if m.key == FINDINGS {
         return findings_filed(m);
@@ -437,24 +416,7 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
     if let Some(what) = on_the_way(&m.key) {
         return vec![on_the_way_asked(m, &what, says)];
     }
-    let mut owners: Vec<(String, Vec<String>)> = by_owner(m).into_iter().collect();
-    // A slip's, a date at risk's or a hold's lines come oldest first, so
-    // their owners are asked in that order under [`OWNERS_HOURLY`], each
-    // by the first line [`by_owner`] gave them: by its owner, as two
-    // owners' lines can read alike (#7554's round, F2).
-    if by_line(m) {
-        let first = |owner: &str| {
-            m.behind
-                .iter()
-                .position(|line| {
-                    line.rsplit_once(" · ").is_some_and(|(_, by)| {
-                        (if by.is_empty() { m.owner.as_str() } else { by }) == owner
-                    })
-                })
-                .unwrap_or(usize::MAX)
-        };
-        owners.sort_by_key(|(owner, _)| first(owner));
-    }
+    let owners = by_owner(m);
     let (is, yours) = told_as(rank);
     if !owners.is_empty() {
         return owners
@@ -474,8 +436,6 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                         ("quests", "none of them is left")
                     }
                     (Class::Cells, _) => ("cells", "none of them is left"),
-                    (Class::Slip, holds::KEY) => ("holds", "none of them is left"),
-                    (Class::Slip, _) => ("dates", "none of them is left"),
                     _ => ("files", "its figure is back in"),
                 };
                 Filed {
@@ -577,31 +537,6 @@ fn fruitless_asked(m: &Measure, says: String) -> Filed {
     }
 }
 
-/// The ask to its owner about each date moved too late to warn whoever
-/// waited, each line naming its owner last as the misses' do; filed move
-/// by move, so a later move of an owner whose ask is open is still told.
-/// A move can't be taken back, so its figure never comes in by steering:
-/// it closes once its line is gone, a day after the move.
-fn told_late_asked(m: &Measure, says: &str) -> Vec<Filed> {
-    m.behind
-        .iter()
-        .filter_map(|line| line.rsplit_once(" · "))
-        .map(|(date, owner)| Filed {
-            key: format!("hour:{}:{owner}:{date}", m.key),
-            says: format!("{says}, yours: {date}"),
-            names: vec![date.to_owned()],
-            text: format!(
-                "cadence hour: {says}, and this move is yours: {}. A date moved this \
-                 late leaves whoever waits on it no time to plan round it. Please reply \
-                 with what held the word back and what tells the next move sooner. It \
-                 closes by itself a day after the move.",
-                quoted(date)
-            ),
-            owner: owner.to_owned(),
-        })
-        .collect()
-}
-
 /// The ask to its sender about each message claiming a rule or wish of
 /// Joel's with no word of his behind it, filed message by message, each
 /// line opening with the message's short id in brackets and naming its
@@ -697,56 +632,6 @@ fn causes_asked(m: &Measure) -> Vec<Filed> {
         .collect()
 }
 
-/// The ask to the cell answering for each of his asks landed with no probe
-/// passing since, each line naming the ask and when it was asked before its
-/// state, and its cell last; filed ask by ask, so each cell hears of its
-/// own. It closes once the ask's line is gone from the measure, read: its
-/// probe passed, he confirmed it, or it left the week. The week's asks
-/// naming no probe are one line, its keeper's, asked to write them. A line
-/// only cadence's own sight holds is the hour's to mend, so it isn't put to
-/// the cell.
-fn unproven_asked(m: &Measure, says: &str) -> Vec<Filed> {
-    m.behind
-        .iter()
-        .filter(|line| !unproven::blind(line))
-        .filter_map(|line| line.rsplit_once(" · "))
-        .filter_map(|(ask, owner)| Some((ask.rsplit_once("; ")?, owner)))
-        .map(|((ask, state), owner)| {
-            let key = format!("hour:{}:{owner}:{ask}", m.key);
-            // His words are in the key, so it's quoted to stay one word,
-            // and nothing in it runs, when pasted.
-            let done = causes::shell_quoted(&key);
-            Filed {
-                says: format!("{says}, yours: {ask}; {state}"),
-                text: if ask == unproven::UNNAMED {
-                    format!(
-                        "cadence hour: {says}, and these are yours to write probes for: \
-                         {ask}; {state}. No cell can prove what it was asked without one. \
-                         Please write each one's probe, or say why they can't have one with \
-                         `cadence owe --done {done} WHY`, which holds until their count \
-                         grows. It closes by itself once none is left."
-                    )
-                } else {
-                    format!(
-                        "cadence hour: {says}, and this one's result is yours: {ask}; \
-                         {state}. A merge isn't done until he has what he asked for. Please \
-                         run its probe, as the asks list names it, and fix what it shows, or \
-                         say why it can't pass yet \
-                         with `cadence owe --done {done} WHY`, which holds until its state \
-                         moves. It closes by itself once its probe passes here, or once it's \
-                         a week landed and left to the backfill."
-                    )
-                },
-                key,
-                owner: owner.to_owned(),
-                // Its key is one ask's already, and its cell's why, not
-                // the day, holds it.
-                names: Vec::new(),
-            }
-        })
-        .collect()
-}
-
 /// Each owner's ask for a test that runs to catch their misses again, in
 /// the orchestrator's ruling (23 November): every miss gets a check that
 /// runs. It closes once none of the measure's lines names them.
@@ -819,20 +704,12 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
     }
 }
 
-/// A routed measure's lines, a clean measure's files, a cell measure's
-/// cells, a slipped date or a hold, by the owner each is said with; empty
-/// for every other class. A slip's or hold's line naming no owner goes to
-/// the measure's own, as the whole list did before its lines were split:
-/// filed to no owner, it would be put to nobody (#7532's round, F2).
+/// A routed measure's lines, a clean measure's files or a cell measure's
+/// cells, by the owner each is said with; empty for every other class.
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
         for (file, owner) in m.behind.iter().filter_map(|line| line.rsplit_once(" · ")) {
-            let owner = if owner.is_empty() && by_line(m) {
-                m.owner.as_str()
-            } else {
-                owner
-            };
             owners
                 .entry(owner.to_owned())
                 .or_default()
@@ -844,27 +721,9 @@ pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
 
 /// Whether a measure's lines each name their own owner, after ` · `, so
 /// its drag is filed with each of them rather than with the measure's
-/// owner: a clean file's, a cell's, and a slipped date's or a hold's,
-/// whose count spans every owner on the asks list or the mesh, so none is
-/// put to the oldest's owner alone (ISXEG8, 29 November).
+/// owner: a clean file's and a cell's.
 fn routed(m: &Measure) -> bool {
-    matches!(m.class, Class::Clean | Class::Cells) || by_line(m)
-}
-
-/// Whether `m` is a slip measure whose lines each name their owner, and
-/// whose owner's ask closes once none of its lines names them, as a
-/// cell's does.
-/// Only the slips and the dates at risk of each kind are: not the parked
-/// asks' count, whose lines are rulings, whatever its key opens with
-/// (#7532's round, F3). Filed whole, the soonest date's owner was asked
-/// of every other owner's (#7532's whole round, F85). No hour counts the
-/// carried kind yet; it's named so one that does isn't filed whole again
-/// (#7532's whole round, F68).
-fn by_line(m: &Measure) -> bool {
-    let slips = [Tracking::His, Tracking::Derived, Tracking::Carried]
-        .into_iter()
-        .any(|which| m.key == which.key(SLIPS) || m.key == which.key(at_risk::KEY));
-    m.class == Class::Slip && (slips || m.key == holds::KEY)
+    matches!(m.class, Class::Clean | Class::Cells)
 }
 
 /// Whether the class of cause `class` is back in: it's its owner's until
@@ -909,36 +768,6 @@ fn claim_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
     )
 }
 
-/// Whether the ask unproven filed as `key`, an hour's key with its
-/// `hour:` taken off, its owner and its ask after the measure's key, is
-/// back in, or none when `key` is no such ask. It's its cell's until its
-/// line, whatever its state now, is gone from the measure, read;
-/// unjudged, it stays open, unless only cadence's sight of the lines left
-/// unjudges it, since a line gone is still known gone. A line only
-/// cadence's own sight holds still stands, as what it can't see for an
-/// hour hasn't passed, so neither the ask nor the why its cell gave is let
-/// go. It answers none rather than a bool, as [`claim_back_in`] does, so
-/// [`back_in`] stays within clippy's hundred lines.
-fn unproven_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
-    let rest = key.strip_prefix(unproven::KEY)?.strip_prefix(':')?;
-    let Some((owner, ask)) = rest.split_once(':') else {
-        return Some(false);
-    };
-    let (opens, ends) = (format!("{ask}; "), format!(" · {owner}"));
-    Some(
-        measures
-            .iter()
-            .find(|m| m.key == unproven::KEY)
-            .is_some_and(|m| {
-                (m.target.is_some() || unproven::sightless(m))
-                    && !m
-                        .behind
-                        .iter()
-                        .any(|line| line.starts_with(&opens) && line.ends_with(&ends))
-            }),
-    )
-}
-
 /// Whether the switch hold's ask filed as `key`, an hour's key with its
 /// `hour:` taken off, is back in, or none when `key` is no such ask: its
 /// holder's own line read and within its target, whoever else holds now.
@@ -961,8 +790,7 @@ fn hold_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
 /// unless the rounds measure couldn't read the review record. A figure of
 /// his apps gone from an hour that read their file whole was renamed or
 /// dropped by its owner, so it's back in, as nothing would bring it back.
-/// An ask unproven is back in as `unproven_back_in` says, and a class of
-/// cause as `cause_back_in` does.
+/// A class of cause is back in as `cause_back_in` says.
 fn back_in(key: &str, measures: &[Measure]) -> bool {
     let key = key.strip_prefix("hour:").unwrap_or(key);
     if key.starts_with(rounds::FRUITLESS) {
@@ -974,23 +802,7 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
     {
         return cause_back_in(class, measures);
     }
-    // A date told late is its owner's until its line is gone from the
-    // measure, read; with the asks list unread it says nothing, so stays
-    // open.
-    let late = measures.iter().find_map(|m| {
-        let moved = key.strip_prefix(m.key.as_str())?.strip_prefix(':')?;
-        m.key.starts_with(told_late::KEY).then_some((m, moved))
-    });
-    if let Some((m, moved)) = late {
-        let line = moved
-            .split_once(':')
-            .map(|(owner, date)| format!("{date} · {owner}"));
-        return m.target.is_some() && line.is_none_or(|line| !m.behind.contains(&line));
-    }
-    if let Some(back) = claim_back_in(key, measures)
-        .or_else(|| unproven_back_in(key, measures))
-        .or_else(|| hold_back_in(key, measures))
-    {
+    if let Some(back) = claim_back_in(key, measures).or_else(|| hold_back_in(key, measures)) {
         return back;
     }
     if gone(key, measures) {
@@ -1044,22 +856,12 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
                 return Some((m, None));
             }
             let owner = key.strip_prefix(m.key.as_str())?.strip_prefix(':')?;
-            routed(m).then_some((m, (m.class == Class::Cells || by_line(m)).then_some(owner)))
+            routed(m).then_some((m, (m.class == Class::Cells).then_some(owner)))
         })
         .is_some_and(|(m, owner)| {
-            let owners = by_owner(m);
-            // A slip measure past its target with no line naming an owner
-            // read nothing it could split, as holds with no mesh to read,
-            // so it says no owner's lines are gone (#7532's round, F1).
-            let unread = by_line(m) && m.past().is_some() && owners.is_empty();
-            // A slip measure's whole-list ask, filed before its dates went
-            // to their owners or while none named one, closes once they do.
-            let to_each = owner.is_none() && by_line(m) && !owners.is_empty();
             m.target.is_some()
-                && !unread
                 && (m.past().is_none()
-                    || to_each
-                    || owner.is_some_and(|owner| !owners.contains_key(owner)))
+                    || owner.is_some_and(|owner| !by_owner(m).contains_key(owner)))
         })
 }
 
@@ -1095,9 +897,10 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
 /// ask if the measure comes back. A source that made none this hour, as
 /// code health's file unread, closes nothing, and nor does a measure that
 /// is a source of its own, as one cadence stopped making, which its owner
-/// closes with `cadence owe --done`. A key with a rule of its own for an
-/// hour that couldn't look (rounds, a date told late, his apps, a miss or
-/// a finding) is left to that rule, and a switch hold's holder's line to
+/// closes with `cadence owe --done`, save one cadence retired, which the
+/// hour closes itself (see `retired`). A key with a rule of its own for
+/// an hour that couldn't look (rounds, his apps, a miss or a finding) is
+/// left to that rule, and a switch hold's holder's line to
 /// [`hold_forgotten`].
 fn vanished(key: &str, entry: &Entry, measures: &[Measure]) -> bool {
     if shown::hold_holder(key).is_some() {
@@ -1106,7 +909,6 @@ fn vanished(key: &str, entry: &Entry, measures: &[Measure]) -> bool {
     let owner = entry.owner.as_deref();
     let own_rule = [
         rounds::FRUITLESS,
-        told_late::KEY,
         apps::FIGURE,
         FINDINGS,
         "miss:",
@@ -1191,144 +993,6 @@ fn asked_lately(ledger: &[Entry], owner: &str, now: i64) -> bool {
         .any(|e| e.key.starts_with(&keyed) && e.last_to > now - DAY)
 }
 
-/// Whether the ask unproven filed as `one` was closed by its cell, with
-/// `cadence owe --done KEY WHY`, while its line said what it says now: the
-/// cell has said why it can't pass yet, so it isn't asked again until the
-/// line's state moves. A bare `--done`, which says no why, holds nothing;
-/// nor does a close the hour made as its line went, or one whose line has
-/// gone since (`unheld`), so a pass then the same failure is asked again;
-/// nor does the measure's figure, which moves with every other ask, nor
-/// cadence's note that it can't tell what runs now (`own_state`).
-fn held(ledger: &[Entry], one: &Filed) -> bool {
-    ledger
-        .iter()
-        .rev()
-        .find(|e| e.key == one.key)
-        .is_some_and(|e| {
-            let (was, now) = (own_state(&e.words), own_state(&one.says));
-            // The keeper's count of asks naming no probe holds while it
-            // isn't past what its why was given against, since one falling
-            // is a probe written or the clock.
-            let same = match (unnamed_count(&e.words), unnamed_count(&one.says)) {
-                (Some(was), Some(now)) => now <= was,
-                _ => was == now,
-            };
-            !e.open && e.closed.is_some() && e.fixed.is_some() && same
-        })
-}
-
-/// Whether a cell closed the ask unproven filed as `one` with a why since
-/// the hour last told it, and so the close is taken to hold what the line
-/// says now: a cell that ran its probe, which moved the line, then said
-/// why it can't pass, said it of the line as it moved. Taken once, as the
-/// hour tells it, so a move after is asked again.
-fn adopted(ledger: &mut [Entry], one: &Filed, now: i64) -> bool {
-    // The keeper's count is held against the count its why was given
-    // against, never the next hour's, or a fall would lower the bar.
-    if unnamed_count(&one.says).is_some() {
-        return false;
-    }
-    let Some(entry) = ledger.iter_mut().rev().find(|e| e.key == one.key) else {
-        return false;
-    };
-    let since =
-        !entry.open && entry.fixed.is_some() && entry.closed.is_some_and(|at| at > entry.last_to);
-    if since {
-        // A move only cadence's sight made keeps the state the why was
-        // given on.
-        if own_state(&entry.words) != own_state(&one.says) {
-            one.says.clone_into(&mut entry.words);
-        }
-        entry.last_to = now;
-    }
-    since
-}
-
-/// The state of an ask unproven that `says` holds as its cell's own, after
-/// `, yours: `, with cadence's note that it can't tell whether the switch
-/// running now carries it taken off: that note comes and goes with the
-/// hour's sight, never with the ask, so a why given on the state holds
-/// through it.
-fn own_state(says: &str) -> Option<&str> {
-    let (_, own) = says.split_once(", yours: ")?;
-    Some(own.strip_suffix(unproven::THOUGH).unwrap_or(own))
-}
-
-/// How many of the week's asks name no probe, when `says` is the keeper's
-/// line of them.
-fn unnamed_count(says: &str) -> Option<u64> {
-    says.split_once(", yours: ")?
-        .1
-        .strip_prefix(unproven::UNNAMED)?
-        .strip_prefix("; ")?
-        .strip_suffix(" of them")?
-        .parse()
-        .ok()
-}
-
-/// Lets go each cell's close of an ask unproven whose line is gone from
-/// the measure, read: its probe passed, or it left the week, so what it
-/// said no longer holds, and the same failure after is asked again.
-fn unheld(ledger: &mut [Entry], measures: &[Measure]) {
-    let ours = format!("hour:{}:", unproven::KEY);
-    for entry in ledger.iter_mut() {
-        if !entry.open
-            && entry.closed.is_some()
-            && entry.key.starts_with(&ours)
-            && back_in(&entry.key, measures)
-        {
-            entry.closed = None;
-        }
-    }
-}
-
-/// Keeps each cell's open ask unproven whose line only cadence's own sight
-/// holds now saying what the line says, and its clock stopped while it
-/// does: what the hour can't see isn't the cell's to mend, so the time
-/// since the hour last read it isn't counted against the cell, and the
-/// late ask the hubs show, once sight is back, reads as it stands rather
-/// than as it was filed. Only that time is given back, so a blind hour
-/// now and then doesn't keep an ask from ever going late; one already
-/// late keeps its date, as the hubs were told it. An hour the measure
-/// can't read at all, its runs, switches or asks unread, is its keeper's
-/// to mend, so every open ask's clock stops through it the same way.
-fn blinded(ledger: &mut [Entry], measures: &[Measure], now: i64) {
-    let Some(m) = measures.iter().find(|m| m.key == unproven::KEY) else {
-        return;
-    };
-    if m.target.is_none() && !unproven::sightless(m) {
-        let unproven = format!("hour:{}:", m.key);
-        for entry in ledger
-            .iter_mut()
-            .filter(|e| e.open && e.key.starts_with(&unproven))
-        {
-            if !entry.late {
-                entry.due += now - entry.last_to.min(now);
-            }
-            entry.last_to = now;
-        }
-        return;
-    }
-    for line in m.behind.iter().filter(|line| unproven::blind(line)) {
-        let Some((own, owner)) = line.rsplit_once(" · ") else {
-            continue;
-        };
-        let Some((ask, _)) = own.rsplit_once("; ") else {
-            continue;
-        };
-        let key = format!("hour:{}:{owner}:{ask}", m.key);
-        for entry in ledger.iter_mut().filter(|e| e.open && e.key == key) {
-            if let Some((says, _)) = entry.words.split_once(", yours: ") {
-                entry.words = format!("{says}, yours: {own}");
-            }
-            if !entry.late {
-                entry.due += now - entry.last_to.min(now);
-            }
-            entry.last_to = now;
-        }
-    }
-}
-
 /// What `one`'s owner heard of it within the day, by each thing it names,
 /// or none when it isn't asked now. It is owed once while open, and each
 /// thing it names asked at most once a day from when it was last asked,
@@ -1343,20 +1007,8 @@ fn blinded(ledger: &mut [Entry], measures: &[Measure], now: i64) {
 /// its owner closed with `cadence owe --done` isn't held by the day, nor
 /// one the hour ended on a fall while back (`shown::close`): a
 /// bare close holds nothing, and a cause whose fix its owner named this
-/// week is held by that. An ask unproven keeps its open line's state as
-/// it moves, so the late ask the hubs show reads as it stands, and is held
-/// by its cell's why rather than the day, so a pass then the same failure
-/// is asked again (`unheld`).
-fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i64>> {
-    let unproven = one.key.starts_with(&format!("hour:{}:", unproven::KEY));
-    if let Some(open) = ledger
-        .iter_mut()
-        .find(|e| unproven && e.open && e.key == one.key)
-    {
-        open.words.clone_from(&one.says);
-        open.last_to = now;
-        return None;
-    }
+/// week is held by that.
+fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i64>> {
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
     // A run its owner closed holds nothing by the day, and nor does one
     // the hour ended on a fall while back, since what was said of its fix
@@ -1378,11 +1030,9 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
     } else {
         one.names.iter().all(|n| heard.contains_key(n))
     };
-    let owed_already = under.iter().any(|e| e.open)
-        || (held_by_day && !unproven)
-        || fixed_lately(ledger, &one.key, now);
-    let held_by_why = unproven && (adopted(ledger, one, now) || held(ledger, one));
-    (!owed_already && !held_by_why).then_some(heard)
+    let owed_already =
+        under.iter().any(|e| e.open) || held_by_day || fixed_lately(ledger, &one.key, now);
+    (!owed_already).then_some(heard)
 }
 
 /// The keys of `filings` whose open line moves to a new owner this hour:
@@ -1390,8 +1040,7 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
 /// its key's filings names while all of them name one other, and not moved
 /// within a day. So two filings of one key naming two owners move nothing,
 /// rather than swapping the line and asking both each hour, and an owner
-/// read that flaps moves it, and asks again, once a day. An ask unproven
-/// keeps its line as it stands (`unheard`).
+/// read that flaps moves it, and asks again, once a day.
 fn moving(ledger: &[Entry], filings: &[(&Measure, Filed)], now: i64) -> BTreeSet<String> {
     let mut owners: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (_, one) in filings {
@@ -1400,12 +1049,10 @@ fn moving(ledger: &[Entry], filings: &[(&Measure, Filed)], now: i64) -> BTreeSet
             .or_default()
             .insert(one.owner.as_str());
     }
-    let unproven = format!("hour:{}:", unproven::KEY);
     owners
         .into_iter()
         .filter(|(key, named)| {
             named.len() == 1
-                && !key.starts_with(&unproven)
                 && ledger.iter().any(|e| {
                     e.open
                         && e.key == *key
@@ -1427,7 +1074,7 @@ fn moving(ledger: &[Entry], filings: &[(&Measure, Filed)], now: i64) -> BTreeSet
 /// hear of it only once it closed with the old, and who has heard nothing
 /// of it yet. Its key leaves `moves`, so a second filing of it is owed.
 fn heard_or_moved(
-    ledger: &mut [Entry],
+    ledger: &[Entry],
     one: &Filed,
     moves: &mut BTreeSet<String>,
     now: i64,
@@ -1436,18 +1083,6 @@ fn heard_or_moved(
         return Some((BTreeMap::new(), true));
     }
     unheard(ledger, one, now).map(|heard| (heard, false))
-}
-
-/// The owner an ask `key` of `m` is put to, for the asks an hour holds
-/// to a cap of owners; none for any other.
-type Capped = for<'k> fn(&Measure, &'k str) -> Option<&'k str>;
-
-/// The owner a slip's, a date at risk's or a hold's ask `key` of `m` is
-/// put to, or none when `m` isn't split by line or `key` isn't its.
-fn owner_in<'k>(m: &Measure, key: &'k str) -> Option<&'k str> {
-    by_line(m)
-        .then(|| key.strip_prefix(&format!("hour:{}:", m.key)))
-        .flatten()
 }
 
 /// The owner an ask `key` of `m` wakes: whom a line of the cells' own
@@ -1463,30 +1098,29 @@ fn woken_in<'k>(m: &Measure, key: &'k str) -> Option<&'k str> {
         .filter(|owner| !owner.eq_ignore_ascii_case(&m.owner))
 }
 
-/// Which of `filings`' asks that `capped` holds to a cap go out this
-/// hour, by key: at most `most` owners in a [`RULED_SPELL`], those asked
-/// already within it counted. They're taken in turns across measures,
-/// each in the order its measure files them, a slip's, a date at risk's
-/// and a hold's oldest first, so a backlog of one kind can't starve a
-/// hold that lasts two hours, nor a host of cells idle a quest parked
-/// past its start, and an owner already counted takes no second place
-/// (#7554's round, F1, F3).
+/// Which of `filings`' asks that wake an owner of the cells' lines go
+/// out this hour, by key: at most [`WOKEN_HOURLY`] owners in a
+/// [`RULED_SPELL`], those asked already within it counted. They're taken
+/// in turns across measures, each in the order its measure files them,
+/// so a host of cells idle can't starve a quest parked past its start,
+/// and an owner already counted takes no second place (#7554's round,
+/// F1, F3).
 fn owners_asked(
-    ledger: &mut [Entry],
+    ledger: &[Entry],
     measures: &[Measure],
     filings: &[(&Measure, Filed)],
-    (capped, most, now): (Capped, usize, i64),
+    now: i64,
 ) -> BTreeSet<String> {
     let mut counted: BTreeSet<String> = ledger
         .iter()
         .filter(|e| is_asked(e) && e.last_to > now - RULED_SPELL)
-        .filter_map(|e| measures.iter().find_map(|m| capped(m, &e.key)))
+        .filter_map(|e| measures.iter().find_map(|m| woken_in(m, &e.key)))
         .map(str::to_owned)
         .collect();
     let mut turns: BTreeMap<&str, usize> = BTreeMap::new();
     let mut owned: Vec<(usize, usize, &Filed, &str)> = Vec::new();
     for (at, (m, one)) in filings.iter().enumerate() {
-        if let Some(owner) = capped(m, &one.key) {
+        if let Some(owner) = woken_in(m, &one.key) {
             let turn = turns.entry(m.key.as_str()).or_default();
             owned.push((*turn, at, one, owner));
             *turn += 1;
@@ -1498,7 +1132,7 @@ fn owners_asked(
         if unheard(ledger, one, now).is_none() {
             continue;
         }
-        if counted.contains(owner) || counted.len() < most {
+        if counted.contains(owner) || counted.len() < WOKEN_HOURLY {
             counted.insert(owner.to_owned());
             asked.insert(one.key.clone());
         }
@@ -1506,28 +1140,44 @@ fn owners_asked(
     asked
 }
 
-/// The keys of `filings` that wait for a later hour: an ask of an owner
-/// of a slip, a date at risk or a hold past [`OWNERS_HOURLY`], and an
-/// ask that wakes an owner of the cells' lines past [`WOKEN_HOURLY`]
-/// (see `owners_asked`), each cap counting its own.
+/// The keys of `filings` that wait for a later hour: an ask that wakes
+/// an owner of the cells' lines past [`WOKEN_HOURLY`] (see
+/// `owners_asked`).
 fn waiting(
-    ledger: &mut [Entry],
+    ledger: &[Entry],
     measures: &[Measure],
     filings: &[(&Measure, Filed)],
     now: i64,
 ) -> BTreeSet<String> {
-    let caps: [(Capped, usize); 2] = [(owner_in, OWNERS_HOURLY), (woken_in, WOKEN_HOURLY)];
-    let mut waits = BTreeSet::new();
-    for (capped, most) in caps {
-        let asked = owners_asked(ledger, measures, filings, (capped, most, now));
-        waits.extend(
-            filings
-                .iter()
-                .filter(|(m, one)| capped(m, &one.key).is_some() && !asked.contains(&one.key))
-                .map(|(_, one)| one.key.clone()),
-        );
-    }
-    waits
+    let asked = owners_asked(ledger, measures, filings, now);
+    filings
+        .iter()
+        .filter(|(m, one)| woken_in(m, &one.key).is_some() && !asked.contains(&one.key))
+        .map(|(_, one)| one.key.clone())
+        .collect()
+}
+
+/// The measures cadence made from the asks list until nobody kept it:
+/// its slips, its dates at risk and told late, its undated holds, the
+/// time from an ask to its first slice and the asks unproven.
+const RETIRED: [&str; 6] = [
+    "slips",
+    "dates-at-risk",
+    "dates-told-late",
+    "holds-undated",
+    "ask-to-first-slice",
+    "asks-unproven",
+];
+
+/// Whether `key`, filed without its `hour:`, asks of a measure cadence
+/// retired: one of [`RETIRED`] itself, or one with an owner, a line or a
+/// kind after it. No hour makes those again, and each was a source of
+/// its own, so nothing else would close its ask (see `vanished`).
+fn retired(key: &str) -> bool {
+    RETIRED.iter().any(|gone| {
+        key.strip_prefix(gone)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))
+    })
 }
 
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
@@ -1544,10 +1194,9 @@ fn waiting(
 /// though one whose measure names a new owner moves to it and is asked of
 /// it at once, at most once a day (`moving`). An hour newly wakes at most
 /// [`WOKEN_HOURLY`] owners of the cells' lines (`waiting`).
-/// Nobody keeps the dates or the asks list since 29 November, so a line
-/// left to their keeper is asked of no one; nor, unless `asking` says so,
-/// is a slipped date, a date at risk or a miss, and an ask about one still
-/// open closes. The card counts them all.
+/// Unless `asking` says so, no one is asked of a miss or of a cite for a
+/// time told Joel, and an ask about one still open closes; the card
+/// counts them all. An ask of a measure cadence retired closes too.
 pub fn file_asking(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
@@ -1563,6 +1212,13 @@ pub fn file_asking(
         let back = |e: &Entry| back_in(&e.key, measures);
         match e.key.strip_prefix("hour:") {
             _ if asks_of_no_one(e, asking) => e.open = false,
+            Some(key) if retired(key) => {
+                eprintln!(
+                    "cadence: {} asks of a measure cadence makes no more, so it is closed",
+                    e.key
+                );
+                e.open = false;
+            }
             Some(key) if key.starts_with(QUEUE) => e.open = !queues::answered(key, measures),
             // An ask about a claim of his rule closes once its claim is out
             // of the count, or a day after it went, answered or not, since
@@ -1579,8 +1235,6 @@ pub fn file_asking(
             _ => e.open = !back(e),
         }
     }
-    unheld(ledger, measures);
-    blinded(ledger, measures, now);
     let first: Vec<String> = worst(measures, FIRST_WORK)
         .into_iter()
         .map(|m| m.key.clone())
@@ -1603,9 +1257,9 @@ pub fn file_asking(
     // among them, its hearer telling each, isn't.
     let mut dragging: Vec<&Measure> = worst(measures, 1);
     // A measure filed twice is owed once, as the ledger holds it open. A
-    // cause found again and again, his asks unproven, a miss with no test
-    // that runs, the findings and each count past its ceiling of the way
-    // the calls go out are filed with the rest. The claims of his rule are
+    // cause found again and again, a miss with no test that runs, the
+    // findings and each count past its ceiling of the way the calls go
+    // out are filed with the rest. The claims of his rule are
     // asked of their senders apart, by [`ask_claims`], which holds them to
     // their cap. A worn drive isn't asked of anyone, as only replacing it
     // moves it, so it stays red on the card.
@@ -1624,7 +1278,7 @@ pub fn file_asking(
     let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
-        .filter(|(m, one)| one.owner != unproven::KEEPER && asking.of(m))
+        .filter(|(m, _)| asking.of(m))
         .collect();
     let mut moves = moving(ledger, &filings, now);
     let waits = waiting(ledger, measures, &filings, now);
@@ -1871,9 +1525,9 @@ mod tests {
             m.owner = owner.to_owned();
             m
         };
-        let slips = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let drift = measure("drift", Class::Slip, 3.0, Some(0.0));
         let hour = [
-            slips.clone(),
+            drift.clone(),
             queue("world-walks", 180.0, "WALKS"),
             queue("sends", 90.0, "SENDS"),
         ];
@@ -1890,7 +1544,7 @@ mod tests {
         // measure, not that its owner typed `cadence owe`.
         let evidence: Vec<&str> = ledger.iter().map(|e| e.evidence.as_str()).collect();
         assert!(
-            evidence.contains(&"filed by cadence's hour from its slips measure")
+            evidence.contains(&"filed by cadence's hour from its drift measure")
                 && evidence
                     .iter()
                     .all(|said| said.starts_with("filed by cadence's hour from its ")),
@@ -1915,7 +1569,7 @@ mod tests {
         );
         // Later that day another queue is the worst; one ask a day is all.
         let later = [
-            slips,
+            drift,
             queue("world-walks", 30.0, "WALKS"),
             queue("sends", 90.0, "SENDS"),
         ];
@@ -2254,7 +1908,7 @@ mod tests {
         let docs = "stale docs: on 3 changes in a week, core.nix#1, #2, #3 · AAAAAA";
         let racy = "racy test: on 4 changes in a week, core.nix#4, #5 · BBBBBB";
         let worse = [
-            measure("slips", Class::Slip, 3.0, Some(0.0)),
+            measure("drift", Class::Slip, 3.0, Some(0.0)),
             recurring(&[racy, docs]),
         ];
         let mut ledger = Vec::new();
@@ -2386,7 +2040,7 @@ mod tests {
     #[test]
     fn a_worn_drive_is_asked_of_no_one() {
         let mut ledger = Vec::new();
-        let lead = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let lead = measure("drift", Class::Slip, 3.0, Some(0.0));
         let mut worn = measure(wear::WORN, Class::Functional, 95.0, Some(80.0));
         worn.owner = "WORN01".to_owned();
         let told = file(&mut ledger, &[lead, worn], "2026-11-26", 1000);
@@ -2402,7 +2056,7 @@ mod tests {
     #[test]
     fn every_measure_past_its_target_is_filed_with_its_owner_not_only_the_lead() {
         let mut ledger = Vec::new();
-        let lead = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let lead = measure("drift", Class::Slip, 3.0, Some(0.0));
         let mut ship = measure("ship", Class::Ship, 9.0, Some(4.0));
         ship.owner = "SHIP01".to_owned();
         let mut quiet = measure("quiet", Class::Ship, 1.0, Some(4.0));
@@ -2691,8 +2345,8 @@ mod tests {
 
     #[test]
     fn an_owners_other_cell_gone_red_within_the_day_is_asked_and_its_names_quoted() {
-        // The slips lead, so the cells are filed only for being red.
-        let lead = measure("slips", Class::Slip, 4.0, Some(0.0));
+        // The drift leads, so the cells are filed only for being red.
+        let lead = measure("drift", Class::Slip, 4.0, Some(0.0));
         let red = |cells: &[&str]| {
             let mut m = measure("cells-idle", Class::Cells, 3.0, Some(0.0));
             m.behind = cells.iter().map(|c| format!("{c} · PN2VZC")).collect();
@@ -2795,7 +2449,7 @@ mod tests {
                     "for you this morning: {item}, naming no owner's message · WCJQSG"
                 )];
             }
-            [measure("slips", Class::Slip, 4.0, Some(0.0)), m]
+            [measure("drift", Class::Slip, 4.0, Some(0.0)), m]
         };
         let to_writer =
             |told: Vec<(String, String)>| told.iter().filter(|(to, _)| to == "WCJQSG").count();
@@ -2820,7 +2474,7 @@ mod tests {
                 .iter()
                 .map(|c| format!("{c} idle 30 min: go · PN2VZC"))
                 .collect();
-            [measure("slips", Class::Slip, 4.0, Some(0.0)), m]
+            [measure("drift", Class::Slip, 4.0, Some(0.0)), m]
         };
         let asked = |told: Vec<(String, String)>| told.iter().any(|(to, _)| to == "PN2VZC");
         let mut ledger = Vec::new();
@@ -2863,7 +2517,7 @@ mod tests {
                 .iter()
                 .map(|c| format!("{c} idle 30 min: go · PN2VZC"))
                 .collect();
-            [measure("slips", Class::Slip, 4.0, Some(0.0)), m]
+            [measure("drift", Class::Slip, 4.0, Some(0.0)), m]
         };
         let asked = |told: Vec<(String, String)>| told.iter().any(|(to, _)| to == "PN2VZC");
         let hour = 3600;
@@ -2906,13 +2560,13 @@ mod tests {
 
     #[test]
     fn a_routed_red_line_gone_late_that_comes_to_lead_is_said_again_by_name() {
-        let cells = |slips: f64| {
+        let cells = |drift: f64| {
             let mut m = measure("cells-idle", Class::Cells, 3.0, Some(0.0));
             m.behind = vec![
                 "AAAAAA idle 30 min: go · PN2VZC".to_owned(),
                 "BBBBBB idle 30 min: go · WM4KSZ".to_owned(),
             ];
-            [measure("slips", Class::Slip, slips, Some(0.0)), m]
+            [measure("drift", Class::Slip, drift, Some(0.0)), m]
         };
         let mut ledger = Vec::new();
         file(&mut ledger, &cells(4.0), "2026-11-26", 1000);
@@ -3015,7 +2669,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_naming_its_owners_own_miss_finding_date_rounds_queue_cause_or_ask_stays_late() {
+    fn a_line_naming_its_owners_own_miss_finding_rounds_queue_cause_or_app_stays_late() {
         let named = [
             measure("a miss", Class::Miss, 1.0, Some(0.0)),
             measure(FINDINGS, Class::Functional, 1.0, Some(0.0)),
@@ -3023,12 +2677,6 @@ mod tests {
             measure(
                 &format!("{}core.nix", rounds::FRUITLESS),
                 Class::Ship,
-                1.0,
-                Some(0.0),
-            ),
-            measure(
-                &format!("{}:J7XHQN", told_late::KEY),
-                Class::Slip,
                 1.0,
                 Some(0.0),
             ),
@@ -3050,7 +2698,6 @@ mod tests {
                 3.0,
                 Some(2.0),
             ),
-            measure(unproven::KEY, Class::Functional, 1.0, Some(0.0)),
         ];
         let folded: Vec<&str> = named
             .iter()
@@ -3071,10 +2718,10 @@ mod tests {
 
     #[test]
     fn a_red_line_that_comes_to_lead_keeps_its_own_late_line() {
-        let slips = measure("slips", Class::Slip, 9.0, Some(0.0));
+        let drift = measure("drift", Class::Slip, 9.0, Some(0.0));
         let ship = measure("ship", Class::Ship, 5.0, Some(4.0));
         let mut ledger = Vec::new();
-        file(&mut ledger, &[slips, ship.clone()], "2026-11-26", 1000);
+        file(&mut ledger, &[drift, ship.clone()], "2026-11-26", 1000);
         let red_now = |ledger: &[Entry]| {
             ledger
                 .iter()
@@ -3159,277 +2806,6 @@ mod tests {
         assert!(
             ledger.iter().all(|e| !e.open),
             "back in closes every owner's"
-        );
-    }
-
-    /// On 29 November the list's own slips counted 106 dates of many
-    /// owners' asks, and the whole count went to the oldest one's owner,
-    /// who held six; the other owners were never told.
-    #[test]
-    fn slipped_dates_go_to_each_ones_owner_and_close_once_theirs_are_gone() {
-        let mut slips = measure("slips-derived", Class::Slip, 3.0, Some(0.0));
-        slips.owner = "OLDEST".to_owned();
-        slips.behind = vec![
-            "land the guard, due 2 days ago · OLDEST".to_owned(),
-            "merge the fix · LATER1".to_owned(),
-            "answer the round · LATER1".to_owned(),
-        ];
-        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
-        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[slips.clone(), holds], "2026-11-29", 1000);
-        let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
-        assert_eq!(
-            owners,
-            ["OLDEST", "LATER1", "HOLDER"],
-            "each slipped date's and hold's owner wasn't told, or the oldest's owner took all"
-        );
-        assert!(
-            told[1]
-                .1
-                .contains("these of its dates are yours: \"merge the fix\", \"answer the round\"")
-                && !told[1].1.contains("land the guard"),
-            "an owner heard of another's dates: {}",
-            told[1].1
-        );
-        // A holder hears of its holds, not dates (#7532's whole round, F83).
-        assert!(
-            told[2]
-                .1
-                .contains("these of its holds are yours: \"[0000000a] hold the switch\""),
-            "a holder wasn't told its holds as holds: {}",
-            told[2].1
-        );
-        // OLDEST lands its ask; LATER1's two still slip, so only its own
-        // ask stays open.
-        slips.now = 2.0;
-        slips.behind.remove(0);
-        file(&mut ledger, &[slips], "2026-11-29", 4600);
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open && e.key.starts_with("hour:slips-derived"))
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open,
-            ["hour:slips-derived:LATER1"],
-            "an owner whose dates are gone wasn't let go, or one still slipping was"
-        );
-    }
-
-    /// `slips()` names the asks list's keeper for an ask with no owner, so
-    /// this line, ending at its mark, is `by_owner`'s guard for any routed
-    /// line naming none, as a hand-written or older card's might: filed to
-    /// no owner, it was put to nobody (#7532's rounds, F2, F53, F79).
-    #[test]
-    fn a_slipped_date_naming_no_owner_goes_to_the_measures_owner() {
-        let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
-        slips.owner = "OLDEST".to_owned();
-        slips.behind = vec![
-            "land the guard · ".to_owned(),
-            "merge the fix · LATER1".to_owned(),
-        ];
-        let mut ledger = Vec::new();
-        let told = file(
-            &mut ledger,
-            std::slice::from_ref(&slips),
-            "2026-11-29",
-            1000,
-        );
-        let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
-        assert_eq!(
-            owners,
-            ["OLDEST", "LATER1"],
-            "a date naming no owner wasn't told to the measure's owner: {told:?}"
-        );
-        assert!(
-            told[0].1.contains("\"land the guard\""),
-            "the measure's owner wasn't told of the date naming none: {}",
-            told[0].1
-        );
-        file(&mut ledger, &[slips], "2026-11-29", 4600);
-        assert!(
-            ledger
-                .iter()
-                .any(|e| e.open && e.key == "hour:slips:OLDEST"),
-            "the ask for a date naming no owner closed while it still slipped: {ledger:?}"
-        );
-    }
-
-    /// Each Slip measure the hour files, by its key: the slipped, parked,
-    /// at-risk and told-late dates' in each kind, and the holds
-    /// (#7532's whole round, F82).
-    #[test]
-    fn only_each_kinds_slips_and_the_holds_are_split_by_owner() {
-        let split = |key: &str| {
-            let mut m = measure(key, Class::Slip, 1.0, Some(0.0));
-            m.behind = vec!["a line · OWNER1".to_owned()];
-            !by_owner(&m).is_empty()
-        };
-        let routed: Vec<&str> = [
-            "slips",
-            "slips-derived",
-            "slips-carried",
-            holds::KEY,
-            "slips-parked",
-            "slips-parked-derived",
-            "slips-parked-carried",
-            at_risk::KEY,
-            "dates-at-risk-derived",
-            "dates-at-risk-carried",
-            told_late::KEY,
-            "dates-told-late-carried",
-        ]
-        .into_iter()
-        .filter(|key| split(key))
-        .collect();
-        assert_eq!(
-            routed,
-            [
-                "slips",
-                "slips-derived",
-                "slips-carried",
-                holds::KEY,
-                at_risk::KEY,
-                "dates-at-risk-derived",
-                "dates-at-risk-carried",
-            ],
-            "a slip measure other than each kind's slips and dates at risk and the holds \
-             was split by owner, or one of those wasn't"
-        );
-    }
-
-    /// With no mesh to read, holds-undated is past its target on one line
-    /// naming its keeper's reason, not a holder (holds.rs `read`); each
-    /// holder's ask then read as gone (#7532's round, F1).
-    #[test]
-    fn an_hour_that_cant_read_the_holds_closes_no_holders_ask() {
-        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
-        holds.owner = "HOLDER".to_owned();
-        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
-        let mut ledger = Vec::new();
-        file(&mut ledger, &[holds], "2026-11-29", 1000);
-        // As `read` makes it, so a line naming its keeper as owners are
-        // named would fail here (#7532's whole round, F81).
-        let home = tempfile::tempdir().expect("a home with no mesh");
-        let blind = holds::read(home.path(), "", 4600);
-        file(&mut ledger, &[blind], "2026-11-29", 4600);
-        assert!(
-            ledger
-                .iter()
-                .any(|e| e.open && e.key == "hour:holds-undated:HOLDER"),
-            "an hour that couldn't read the mesh closed a holder's ask: {ledger:?}"
-        );
-    }
-
-    /// Taken in measure order, eight slips' owners would spend the cap
-    /// before the hold, which lasts two hours (#7554's round, F1).
-    #[test]
-    fn an_hour_newly_asks_at_most_six_owners_of_dates_and_holds_in_turns_the_oldest_first() {
-        let mut slips = measure("slips", Class::Slip, 8.0, Some(0.0));
-        // Named so the oldest date's owner comes last by name.
-        slips.owner = "OWNER8".to_owned();
-        slips.behind = (1..=8)
-            .map(|n| format!("date {n} · OWNER{}", 9 - n))
-            .collect();
-        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
-        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
-        let both = [slips, holds];
-        let mut ledger = Vec::new();
-        let asked = |told: &[(String, String)]| -> Vec<String> {
-            told.iter().map(|(to, _)| to.clone()).collect()
-        };
-        let first = asked(&file(&mut ledger, &both, "2026-11-29", 1000));
-        assert_eq!(
-            first,
-            ["OWNER8", "OWNER7", "OWNER6", "OWNER5", "OWNER4", "HOLDER"],
-            "the first hour didn't ask the holder in its turn and the five oldest dates' \
-             owners, oldest first"
-        );
-        let again = asked(&file(&mut ledger, &both, "2026-11-29", 1600));
-        assert!(
-            again.is_empty(),
-            "a second run in the hour asked past the cap: {again:?}"
-        );
-        let next = asked(&file(&mut ledger, &both, "2026-11-29", 4600));
-        assert_eq!(
-            next,
-            ["OWNER3", "OWNER2", "OWNER1"],
-            "the next hour didn't ask the owners the cap left"
-        );
-    }
-
-    /// The cap counts owners, not asks (#7554's round, F3).
-    #[test]
-    fn an_owner_asked_of_a_date_and_a_hold_takes_one_place_under_the_cap() {
-        let mut slips = measure("slips", Class::Slip, 6.0, Some(0.0));
-        slips.behind = (1..=6).map(|n| format!("date {n} · OWNER{n}")).collect();
-        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
-        holds.behind = vec!["[0000000a] hold the switch · OWNER1".to_owned()];
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[slips, holds], "2026-11-29", 1000);
-        let open = |key: &str| ledger.iter().any(|e| e.open && e.key == key);
-        assert!(
-            told.len() == 7 && open("hour:holds-undated:OWNER1") && open("hour:slips:OWNER6"),
-            "six owners' seven asks weren't all filed, as if each ask took a place: {told:?}"
-        );
-    }
-
-    /// Two owners' lines can read alike; each is ordered by its own
-    /// (#7554's round, F2).
-    #[test]
-    fn owners_of_lines_reading_alike_are_asked_by_their_own_lines_age() {
-        let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
-        slips.behind = vec!["land it · ZED".to_owned(), "land it · ALPHA".to_owned()];
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[slips], "2026-11-29", 1000);
-        let to: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
-        assert_eq!(
-            to,
-            ["ZED", "ALPHA"],
-            "the owner of the older of two lines reading alike wasn't asked first"
-        );
-    }
-
-    #[test]
-    fn a_whole_lists_slips_ask_closes_once_its_dates_go_to_their_owners() {
-        // Filed whole, as before the dates were routed, or as an hour
-        // whose lines named no owner files it.
-        let mut slips = measure("slips-derived", Class::Slip, 2.0, Some(0.0));
-        slips.owner = "OLDEST".to_owned();
-        slips.behind = vec!["land the guard".to_owned(), "merge the fix".to_owned()];
-        let mut ledger = Vec::new();
-        file(
-            &mut ledger,
-            std::slice::from_ref(&slips),
-            "2026-11-29",
-            1000,
-        );
-        // Else its closing below proves nothing (#7532's whole round, F58).
-        let whole: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            whole,
-            ["hour:slips-derived"],
-            "an hour whose lines named no owner didn't file the whole list's ask alone"
-        );
-        slips.behind = vec![
-            "land the guard · OLDEST".to_owned(),
-            "merge the fix · LATER1".to_owned(),
-        ];
-        file(&mut ledger, &[slips], "2026-11-29", 4600);
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open,
-            ["hour:slips-derived:OLDEST", "hour:slips-derived:LATER1"],
-            "the whole list's ask stayed open beside each owner's, or an owner's wasn't filed"
         );
     }
 
@@ -3593,7 +2969,7 @@ mod tests {
 
     #[test]
     fn each_untested_miss_is_asked_of_its_owner_beside_the_drag_until_its_test_runs() {
-        let lead = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let lead = measure("drift", Class::Slip, 3.0, Some(0.0));
         let mut untested = measure(UNTESTED, Class::Cells, 2.0, Some(0.0));
         untested.behind = vec![
             "cat waits (2026-11-14T17:24:00-05:00), naming no test · XY9H5C".to_owned(),
@@ -3840,15 +3216,15 @@ mod tests {
 
     #[test]
     fn each_owners_findings_are_filed_as_findings_whatever_leads() {
-        let slips = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let drift = measure("drift", Class::Slip, 3.0, Some(0.0));
         let mut found = measure(FINDINGS, Class::Cells, 1.0, Some(0.0));
         found.behind = vec!["ab12 from IKQ63G: the slots · A2VLJN".to_owned()];
-        let told = file(&mut Vec::new(), &[slips, found], "2026-11-21", 1000);
+        let told = file(&mut Vec::new(), &[drift, found], "2026-11-21", 1000);
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
             ["OWNER", "A2VLJN"],
-            "a finding's owner wasn't filed while slips led the drag"
+            "a finding's owner wasn't filed while another measure led the drag"
         );
         assert_ordered(&told);
         assert!(
@@ -4009,15 +3385,15 @@ mod tests {
         let passing = measure("apps:freezes", Class::Apps, 0.0, Some(0.0));
         let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
         misses.behind = vec!["History paused · RCTRF8".to_owned()];
-        let slips = measure("slips", Class::Slip, 3.0, Some(0.0));
+        let drift = measure("drift", Class::Slip, 3.0, Some(0.0));
         let mut ledger = Vec::new();
-        let all = [apps, launcher, passing, misses, slips];
+        let all = [apps, launcher, passing, misses, drift];
         let told = file(&mut ledger, &all, "2026-11-19", 1000);
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
             ["APPS", "LAUNCHER", "RCTRF8", "OWNER"],
-            "each figure past its target, the misses and the slips behind them weren't filed"
+            "each figure past its target, the misses and the drift behind them weren't filed"
         );
         assert_eq!(ledger[2].axis, Class::Miss.name(), "filed as a miss");
     }
@@ -4068,53 +3444,47 @@ mod tests {
         );
     }
 
+    /// Each measure made from the asks list was a source of its own, so
+    /// once cadence made none nothing closed an ask of one but its owner,
+    /// who can't move a measure that is gone.
     #[test]
-    fn slipped_dates_and_dates_at_risk_are_asked_of_no_one_and_their_asks_close() {
-        let mut slips = measure(SLIPS, Class::Slip, 1.0, Some(0.0));
-        slips.behind = vec!["his own · Y2YBTS".to_owned()];
-        let mut risk = measure("dates-at-risk", Class::Slip, 1.0, Some(0.0));
-        risk.behind = vec!["a fix, 30 min before its date · RCTRF8".to_owned()];
-        let mut held = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
-        held.owner = "KNURBN".to_owned();
-        // The net's quarantined tests with no date aren't the asks list's
-        // dates, so their owner is still asked.
-        let mut quarantined = measure("quarantine-undated", Class::Slip, 1.0, Some(0.0));
-        quarantined.owner = "Q4RNET".to_owned();
-        let mut all = [slips, risk, held, quarantined];
-        let dates_off = spared::Asking {
-            misses: true,
-            dates: false,
-        };
-        spared::spared(&mut all, dates_off);
-        assert!(
-            drag(&all).is_some_and(|m| m.key == holds::KEY),
-            "a dates count no one is asked of led the drag, or the undated holds didn't"
-        );
+    fn an_ask_of_a_measure_cadence_retired_closes_at_the_next_hour() {
+        let lasting = measure("merge-to-on", Class::Ship, 9.0, Some(4.0));
         let mut ledger = Vec::new();
-        let asked = file_asking(&mut ledger, &all, "2026-11-29", 1000, dates_off);
-        assert_eq!(
-            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
-            ["KNURBN", "Q4RNET"],
-            "a slipped date or one at risk was asked of its owner, or a hold or the net's \
-             undated quarantine wasn't"
+        file(
+            &mut ledger,
+            std::slice::from_ref(&lasting),
+            "2026-12-05",
+            1000,
         );
-        // An ask about a date, filed before no one kept them, closes, so
-        // it never goes late; the hold's stays open.
-        let mut date = ledger[0].clone();
-        date.key = format!("hour:{SLIPS}:Y2YBTS");
-        date.axis = Class::Slip.name().to_owned();
-        date.owner = Some("Y2YBTS".to_owned());
-        ledger.push(date);
-        file_asking(&mut ledger, &all, "2026-11-29", 4600, dates_off);
+        let retired = [
+            "hour:slips:OWNER",
+            "hour:slips-parked",
+            "hour:dates-at-risk-derived:OWNER",
+            "hour:dates-told-late:OWNER:a fix, moved 6 min before its date",
+            "hour:holds-undated:OWNER",
+            "hour:ask-to-first-slice",
+            "hour:asks-unproven:OWNER:0000000a",
+            "hour:asks-unproven-runs-unread",
+        ];
+        // Keys no retired measure filed, though they open as one does.
+        let alike = ["hour:slipshod", "hour:holds-undatedly"];
+        for key in retired.iter().chain(&alike) {
+            let mut one = ledger[0].clone();
+            (*key).clone_into(&mut one.key);
+            ledger.push(one);
+        }
+        file(&mut ledger, &[lasting], "2026-12-05", 4600);
         let open: Vec<&str> = ledger
             .iter()
             .filter(|e| e.open)
-            .map(|e| e.owner.as_deref().unwrap_or_default())
+            .map(|e| e.key.as_str())
             .collect();
         assert_eq!(
             open,
-            ["KNURBN", "Q4RNET"],
-            "an ask about a date stayed open to go late, or the hold's or the quarantine's closed"
+            ["hour:merge-to-on", "hour:slipshod", "hour:holds-undatedly"],
+            "an ask of a retired measure stayed open with nothing to close it, or one of a \
+             measure still made, or of a key only opening alike, closed"
         );
     }
 
@@ -4210,73 +3580,6 @@ mod tests {
         assert!(alone[0].open, "closed though the review record went unread");
         file(&mut alone, &[median], "2026-11-20", 90_000);
         assert!(!alone[0].open, "never closed once the merge left the day");
-    }
-
-    #[test]
-    fn a_date_told_late_goes_to_its_owner_move_by_move_and_closes_once_its_line_is_gone() {
-        let mut late = measure(told_late::KEY, Class::Slip, 2.0, Some(0.0));
-        late.behind = vec![
-            "a fix, moved 6 min before its date · J7XHQN".to_owned(),
-            "a switch, moved in its last minute · 16V6F4".to_owned(),
-        ];
-        let median = measure(rounds::KEY, Class::Ship, 2.0, Some(rounds::TARGET));
-        let both = [median, late.clone()];
-        assert!(drag(&both).is_none(), "a date told late led the drag");
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &both, "2026-11-25", 1000);
-        let mut owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
-        owners.sort_unstable();
-        assert_eq!(
-            owners,
-            ["16V6F4", "J7XHQN"],
-            "a date told late wasn't put to each owner"
-        );
-        let fix = told
-            .iter()
-            .find(|(to, _)| to == "J7XHQN")
-            .map(|(_, text)| text.as_str())
-            .unwrap_or_default();
-        assert!(
-            fix.contains("this move is yours: \"a fix, moved 6 min before its date\"."),
-            "the owner wasn't told which move was theirs: {fix}"
-        );
-        let mut unread = late.clone();
-        unread.behind.clear();
-        unread.target = None;
-        file(&mut ledger, &[unread], "2026-11-25", 4600);
-        assert!(
-            ledger.iter().all(|e| e.open),
-            "a move closed while the asks list went unread"
-        );
-        late.behind.remove(1);
-        late.behind
-            .push("a deploy, moved 2 min before its date · J7XHQN".to_owned());
-        let told = file(&mut ledger, &[late], "2026-11-25", 8200);
-        assert!(
-            told.iter()
-                .any(|(to, text)| to == "J7XHQN" && text.contains("a deploy, moved 2 min")),
-            "a later move of an owner with an ask open went untold: {told:?}"
-        );
-        let mut open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        open.sort_unstable();
-        assert_eq!(
-            open,
-            [
-                format!(
-                    "hour:{}:J7XHQN:a deploy, moved 2 min before its date",
-                    told_late::KEY
-                ),
-                format!(
-                    "hour:{}:J7XHQN:a fix, moved 6 min before its date",
-                    told_late::KEY
-                ),
-            ],
-            "a move closed while its line stood, or stayed open once it was gone"
-        );
     }
 
     /// On 26 November two cells passed a caution on as Joel's rule, with
@@ -4629,671 +3932,6 @@ mod tests {
             keys(&ledger),
             ["hour:miss:the map had no network"],
             "the claims' asking kept a spent ask, or dropped another kind of line"
-        );
-    }
-
-    #[test]
-    fn an_ask_unproven_goes_to_its_cell_whatever_leads_and_closes_once_its_line_is_gone() {
-        let card = "don't show the card, asked 2026-11-26T09:00:00Z";
-        let map = "fix the map, asked 2026-11-26T08:00:00Z";
-        let mut unproven = measure(unproven::KEY, Class::Functional, 2.0, Some(0.0));
-        unproven.behind = vec![
-            format!("{card}; its probe hasn't run since it landed · 1JQPPC"),
-            format!("{map}; its probe failed · Y2YBTS"),
-        ];
-        let miss = measure("misses", Class::Miss, 1.0, Some(0.0));
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[miss, unproven.clone()], "2026-11-26", 1000);
-        let card_told = told
-            .iter()
-            .find(|(to, _)| to == "1JQPPC")
-            .map(|(_, text)| text.as_str())
-            .unwrap_or_default();
-        assert!(
-            card_told.contains(&format!(
-                "yours: {card}; its probe hasn't run since it landed."
-            )),
-            "the cell wasn't told which ask was theirs, while a miss led: {told:?}"
-        );
-        assert!(
-            card_told.contains(&format!(
-                "`cadence owe --done 'hour:{}:1JQPPC:don'\\''t show the card, asked \
-                 2026-11-26T09:00:00Z' WHY`",
-                unproven::KEY
-            )),
-            "the cell wasn't told how to close it: {card_told}"
-        );
-        assert!(
-            told.iter().any(|(to, _)| to == "Y2YBTS"),
-            "each ask's cell wasn't asked apart: {told:?}"
-        );
-        let mut unread = unproven.clone();
-        unread.behind.clear();
-        unread.target = None;
-        file(&mut ledger, &[unread], "2026-11-26", 4600);
-        assert!(
-            ledger.iter().all(|e| e.open),
-            "an ask closed while the measure went unjudged"
-        );
-        // Its probe ran and failed: the same ask, its state moved on.
-        unproven.behind[0] = format!("{card}; its probe failed after switch 1200 · 1JQPPC");
-        unproven.behind.remove(1);
-        unproven.now = 1.0;
-        let told = file(
-            &mut ledger,
-            std::slice::from_ref(&unproven),
-            "2026-11-26",
-            8200,
-        );
-        assert!(
-            told.is_empty(),
-            "an ask whose state moved was asked again: {told:?}"
-        );
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open,
-            [format!("hour:{}:1JQPPC:{card}", unproven::KEY)],
-            "an ask closed while its line stood, or stayed open once it was gone"
-        );
-    }
-
-    #[test]
-    fn a_cells_close_with_its_why_holds_while_its_line_stands_and_no_longer() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        let failed = format!("{card}; its probe failed · 1JQPPC");
-        let other = "fix the map, asked 2026-11-26T08:00:00Z; its probe failed · Y2YBTS";
-        let with = |lines: &[&str]| {
-            let mut m = measure(unproven::KEY, Class::Functional, 1.0, Some(0.0));
-            m.behind = lines.iter().map(|&line| line.to_owned()).collect();
-            m.now = f64::from(u32::try_from(lines.len()).unwrap_or(u32::MAX));
-            m
-        };
-        let asked = |told: &[(String, String)]| told.iter().any(|(to, _)| to == "1JQPPC");
-        let mut ledger = Vec::new();
-        let hour = |ledger: &mut Vec<Entry>, lines: &[&str], at: i64| {
-            file(ledger, &[with(lines)], "2026-11-26", at)
-        };
-        assert!(
-            asked(&hour(&mut ledger, &[&failed], 1000)),
-            "it wasn't asked"
-        );
-        // A bare close says no why, so holds nothing.
-        let bare = owe::done(&mut ledger, &key, None, 2000).map_err(|f| f.exit);
-        assert!(bare.is_ok(), "its cell couldn't close it: {bare:?}");
-        assert!(
-            asked(&hour(&mut ledger, &[&failed], 4600)),
-            "a bare close held it"
-        );
-        // Closed with its why, it holds while its line says the same,
-        // whatever other asks do to the figure.
-        let why = owe::done(&mut ledger, &key, Some("needs his login"), 5000);
-        assert!(
-            why.is_ok(),
-            "its cell couldn't close it: {:?}",
-            why.err().map(|f| f.exit)
-        );
-        let told = hour(&mut ledger, &[&failed, other], 8200);
-        assert!(
-            !asked(&told),
-            "a close with its why was asked again: {told:?}"
-        );
-        // Its state moves, so it is asked again.
-        let moved = format!("{card}; its probe failed after switch 1201 · 1JQPPC");
-        assert!(
-            asked(&hour(&mut ledger, &[&moved], 11800)),
-            "a close held once its state moved"
-        );
-        // Closed again with its why, then its probe passes and the same
-        // failure comes back: what it said no longer holds.
-        let again = owe::done(&mut ledger, &key, Some("needs his login"), 12000);
-        assert!(again.is_ok(), "its cell couldn't close it again");
-        hour(&mut ledger, &[other], 15400);
-        let told = hour(&mut ledger, &[&moved], 19000);
-        assert!(
-            asked(&told),
-            "a cell's close held through a pass, so the same failure went unasked: {told:?}"
-        );
-        // Closed by the hour as its line went, a why given after holds
-        // nothing, so the same failure coming back is asked.
-        hour(&mut ledger, &[other], 22600);
-        let late = owe::done(&mut ledger, &key, Some("needs his login"), 23000).map_err(|f| f.exit);
-        assert!(
-            late.as_ref()
-                .is_ok_and(|said| said.contains("nothing is held")),
-            "a why given after the hour closed it was taken as a hold: {late:?}"
-        );
-        assert!(
-            asked(&hour(&mut ledger, &[&moved], 26200)),
-            "a why given after a pass held the same failure after it"
-        );
-    }
-
-    #[test]
-    fn a_why_given_after_a_bare_close_or_a_quiet_move_holds_what_the_line_says_now() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        let unrun = format!("{card}; its probe hasn't run since it landed · 1JQPPC");
-        let failed = format!("{card}; its probe failed after switch 1200 · 1JQPPC");
-        let hour = |ledger: &mut Vec<Entry>, line: &str, at: i64| {
-            let mut m = measure(unproven::KEY, Class::Functional, 1.0, Some(0.0));
-            m.behind = vec![line.to_owned()];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        assert_eq!(hour(&mut ledger, &unrun, 1000).len(), 1, "it wasn't asked");
-        // Its state moves while open, unsaid; a why then holds the state
-        // its line says now.
-        assert!(
-            hour(&mut ledger, &failed, 4600).is_empty(),
-            "a move while open asked again"
-        );
-        // A bare close isn't told it's done, and a why after it, before
-        // the next hour, is taken.
-        let bare = owe::done(&mut ledger, &key, None, 5000).map_err(|f| f.exit);
-        assert!(
-            bare.as_ref()
-                .is_ok_and(|said| said.contains("asked again next hour")),
-            "a bare close was told it's done: {bare:?}"
-        );
-        let again = owe::done(&mut ledger, &key, None, 5050).map_err(|f| f.exit);
-        assert!(
-            again
-                .as_ref()
-                .is_ok_and(|said| said.contains("asked again next hour")),
-            "a bare close again was refused as unfiled: {again:?}"
-        );
-        let why = owe::done(&mut ledger, &key, Some("needs his login"), 5100).map_err(|f| f.exit);
-        assert!(
-            why.as_ref().is_ok_and(|said| said.contains("now held by")),
-            "a why after a bare close was dropped: {why:?}"
-        );
-        let told = hour(&mut ledger, &failed, 8200);
-        assert!(
-            told.is_empty(),
-            "a why on the state its line says was asked again: {told:?}"
-        );
-        // Restated while it holds, its why is taken again, not refused.
-        let restated = owe::done(
-            &mut ledger,
-            &key,
-            Some("needs his login and a switch"),
-            8300,
-        )
-        .map_err(|f| f.exit);
-        assert!(
-            restated
-                .as_ref()
-                .is_ok_and(|said| said.contains("now held by")),
-            "a restated why was refused as though its line had gone: {restated:?}"
-        );
-    }
-
-    #[test]
-    fn an_ask_only_cadences_sight_holds_isnt_put_to_its_cell_nor_lets_go_of_one_put() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        // A card holding only a line cadence can't judge reads unjudged, as
-        // the measure has it.
-        let hour = |ledger: &mut Vec<Entry>, state: &str, at: i64| {
-            let line = format!("{card}; its probe {state} · 1JQPPC");
-            let judged = !unproven::blind(&line);
-            let (now, target) = if judged {
-                (1.0, Some(0.0))
-            } else {
-                (0.0, None)
-            };
-            let mut m = measure(unproven::KEY, Class::Functional, now, target);
-            if !judged {
-                m.says = "his asks (cadence can't tell whether 1 of them are live)".to_owned();
-            }
-            assert_eq!(
-                unproven::sightless(&m),
-                !judged,
-                "the stand-in isn't as unproven has it"
-            );
-            m.behind = vec![line];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        let blind = format!("hasn't run since it landed{}", unproven::BLIND);
-        assert!(
-            hour(&mut ledger, &blind, 1000).is_empty(),
-            "what only the hour can mend was put to the cell"
-        );
-        let failed = "failed after switch 1200";
-        assert_eq!(
-            hour(&mut ledger, failed, 4600).len(),
-            1,
-            "a failure on what carries it wasn't put to the cell"
-        );
-        // What cadence can't see for an hour hasn't passed, so the ask stands.
-        hour(&mut ledger, &blind, 8200);
-        assert!(
-            ledger.iter().any(|e| e.open && e.key == key),
-            "the cell's ask was let go while only the hour's sight held its line"
-        );
-        // Nor is the why its cell gave let go by a blind hour.
-        let why = owe::done(&mut ledger, &key, Some("needs his login"), 9000).map_err(|f| f.exit);
-        assert!(why.is_ok(), "its cell couldn't close it: {why:?}");
-        // The hour takes the why, then a blind hour comes, so what holds it
-        // after is the why as the hour took it.
-        let told = hour(&mut ledger, failed, 10000);
-        assert!(
-            told.is_empty(),
-            "the why its cell gave wasn't taken: {told:?}"
-        );
-        hour(&mut ledger, &blind, 11800);
-        let told = hour(&mut ledger, failed, 15400);
-        assert!(
-            told.is_empty(),
-            "an hour cadence couldn't see dropped the why its cell gave: {told:?}"
-        );
-        // A failure on what carries it is the cell's, though cadence can't
-        // tell what runs now.
-        let though = "failed after switch 1201, though cadence can't tell whether the switch \
-                      running now carries it";
-        assert_eq!(
-            hour(&mut ledger, though, 19000).len(),
-            1,
-            "a failure on what carries it wasn't put to the cell, as cadence can't see what runs"
-        );
-    }
-
-    #[test]
-    fn an_ask_whose_line_went_blind_stays_its_cells_reads_as_it_stands_and_isnt_due() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        // Another cell's line beside it keeps the card judged.
-        let other = "fix the bar, asked 2026-11-26T10:00:00Z; its probe failed · B";
-        let hour = |ledger: &mut Vec<Entry>, state: &str, at: i64| {
-            let mut m = measure(unproven::KEY, Class::Functional, 1.0, Some(0.0));
-            m.behind = vec![
-                format!("{card}; its probe {state} · 1JQPPC"),
-                other.to_owned(),
-            ];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        assert_eq!(
-            hour(&mut ledger, "failed after switch 1200", 1000).len(),
-            2,
-            "both cells weren't asked"
-        );
-        let blind = format!("passed on a switch cadence can't judge{}", unproven::BLIND);
-        let later = 1000 + 2 * DAY;
-        hour(&mut ledger, &blind, later);
-        let own = ledger.iter().find(|e| e.key == key);
-        assert!(
-            own.is_some_and(|e| e.open && e.due > later && e.words.ends_with(&blind)),
-            "a cell's ask whose line only the hour's sight held was let go, went due on the \
-             cell, or kept the words it was filed with: {own:?}"
-        );
-        let theirs = ledger.iter().find(|e| e.key != key);
-        assert!(
-            theirs.is_some_and(|e| e.open && e.due < later),
-            "a line cadence can judge stopped going due: {theirs:?}"
-        );
-    }
-
-    #[test]
-    fn an_ask_passed_beside_one_only_cadences_sight_holds_closes_and_the_blind_one_waits() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let bar = "fix the bar, asked 2026-11-26T10:00:00Z";
-        let blind = format!("passed on a switch cadence can't judge{}", unproven::BLIND);
-        let key = |ask: &str, cell: &str| format!("hour:{}:{cell}:{ask}", unproven::KEY);
-        let mut both = measure(unproven::KEY, Class::Functional, 2.0, Some(0.0));
-        both.behind = vec![
-            format!("{card}; its probe failed · 1JQPPC"),
-            format!("{bar}; its probe failed · B"),
-        ];
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[both], "2026-11-26", 1000);
-        assert_eq!(told.len(), 2, "both cells weren't asked: {told:?}");
-        // The card's probe passes, while only cadence's sight holds the
-        // bar's line, so the card goes unjudged, as `unproven` says it.
-        let mut left = measure(unproven::KEY, Class::Functional, 0.0, None);
-        left.says = "his asks (cadence can't tell whether 1 of them are live)".to_owned();
-        left.behind = vec![format!("{bar}; its probe {blind} · B")];
-        assert!(unproven::sightless(&left), "the stand-in isn't sightless");
-        file(&mut ledger, &[left.clone()], "2026-11-26", 4600);
-        let card_entry = ledger.iter().find(|e| e.key == key(card, "1JQPPC"));
-        assert!(
-            card_entry.is_some_and(|e| !e.open),
-            "an ask proven beside a blind line stayed open on its cell: {card_entry:?}"
-        );
-        // The blind one's clock stops for the time it can't be seen,
-        // however long, but not for the time before.
-        file(&mut ledger, &[left.clone()], "2026-11-26", 4600 + 2 * DAY);
-        let bar_entry = ledger.iter().find(|e| e.key == key(bar, "B"));
-        assert!(
-            bar_entry.is_some_and(|e| e.open && e.due == 1000 + DAY + 2 * DAY + 3600),
-            "a blind ask's clock ran on, or stopped for more than it was blind: {bar_entry:?}"
-        );
-        // One already late keeps the date the hubs were told.
-        let due = bar_entry.map(|e| e.due);
-        for e in ledger.iter_mut().filter(|e| e.key == key(bar, "B")) {
-            e.late = true;
-        }
-        file(&mut ledger, &[left], "2026-11-26", 4600 + 3 * DAY);
-        let late = ledger.iter().find(|e| e.key == key(bar, "B"));
-        assert_eq!(
-            late.map(|e| (e.late, e.due)),
-            due.map(|due| (true, due)),
-            "a late ask's date moved while it was blind, unsaid: {late:?}"
-        );
-    }
-
-    #[test]
-    fn the_measures_own_line_goes_to_its_cell_waits_out_an_unread_day_and_closes_on_a_pass() {
-        let now = "2026-11-26T12:00:00Z"
-            .parse::<jiff::Timestamp>()
-            .expect("a time")
-            .as_second();
-        let asks = r#"{"id":"card","at":"2026-11-25T09:00:00Z","words":"show the card",
-            "owner":"J7XHQN","answers":"1JQPPC","landed":"2026-11-26T09:00:00Z",
-            "probe":{"cmd":"true"}}"#
-            .replace('\n', "");
-        let run = |passed: bool, at: &str| {
-            format!(r#"{{"ask":"card","at":"{at}","passed":{passed},"switch":1200}}"#)
-        };
-        let hour = |probes: Result<&str, &str>, at: i64| {
-            unproven::unproven(&asks, probes, Ok(""), &|_, _, _| Some(true), at)
-        };
-        let mut ledger = Vec::new();
-        let failed = run(false, "2026-11-26T11:00:00Z");
-        let told = file(&mut ledger, &[hour(Ok(&failed), now)], "2026-11-26", now);
-        assert!(
-            told.iter().any(|(to, _)| to == "1JQPPC"),
-            "the measure's own line wasn't put to its cell: {told:?}"
-        );
-        // A day its runs can't be read is the keeper's, so the cell's clock
-        // stops through it.
-        let due = ledger.iter().find(|e| e.open).map(|e| e.due);
-        let unread = hour(Err("line 3 won't parse"), now + DAY);
-        file(&mut ledger, &[unread], "2026-11-27", now + DAY);
-        let open = ledger.iter().find(|e| e.open);
-        assert_eq!(
-            open.map(|e| e.due),
-            due.map(|due| due + DAY),
-            "an unread day ran the cell's clock, or let its ask go: {open:?}"
-        );
-        let passed = format!("{failed}\n{}", run(true, "2026-11-27T11:30:00Z"));
-        file(
-            &mut ledger,
-            &[hour(Ok(&passed), now + DAY + 3600)],
-            "2026-11-27",
-            now + DAY + 3600,
-        );
-        assert!(
-            ledger.iter().all(|e| !e.open),
-            "an ask whose probe passed stayed open on its cell: {ledger:?}"
-        );
-    }
-
-    #[test]
-    fn a_why_given_after_its_cell_ran_the_probe_holds_the_state_the_run_left() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        let hour = |ledger: &mut Vec<Entry>, state: &str, at: i64| {
-            let mut m = measure(unproven::KEY, Class::Functional, 1.0, Some(0.0));
-            m.behind = vec![format!("{card}; its probe {state} · 1JQPPC")];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        let unrun = "hasn't run since it landed";
-        assert_eq!(hour(&mut ledger, unrun, 1000).len(), 1, "it wasn't asked");
-        // Its cell runs the probe, which fails, then says why before the
-        // next hour reads the failure, in a why holding a line break and
-        // an escape no terminal may be shown.
-        let why =
-            owe::done(&mut ledger, &key, Some("needs his\nlogin\u{1b}"), 2000).map_err(|f| f.exit);
-        assert!(why.is_ok(), "its cell couldn't close it: {why:?}");
-        let failed = "failed after switch 1200";
-        let told = hour(&mut ledger, failed, 4600);
-        assert!(
-            told.is_empty(),
-            "a why given after its own run was asked again: {told:?}"
-        );
-        // A bare close of it now changes nothing, and says so.
-        let bare = owe::done(&mut ledger, &key, None, 5000).map_err(|f| f.exit);
-        assert!(
-            bare.as_ref()
-                .is_ok_and(|said| said.contains("is held by needs his login;")),
-            "a bare close of a held ask was refused, said otherwise or showed its why raw: \
-             {bare:?}"
-        );
-        assert!(
-            hour(&mut ledger, failed, 8200).is_empty(),
-            "a held ask was asked again while its line stood"
-        );
-        // Another cell's ask beside it is that cell's, and asks only it.
-        let mut both = measure(unproven::KEY, Class::Functional, 2.0, Some(0.0));
-        both.behind = vec![
-            format!("{card}; its probe {failed} · 1JQPPC"),
-            "run the gate, asked 2026-11-26T10:00:00Z; its probe failed · 80ECO2".to_owned(),
-        ];
-        let told = file(&mut ledger, &[both], "2026-11-26", 9000);
-        assert_eq!(
-            told.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
-            ["80ECO2"],
-            "a held ask was asked again beside another's"
-        );
-        assert_eq!(
-            hour(&mut ledger, "failed after switch 1201", 11800).len(),
-            1,
-            "a move after the why was taken was held too"
-        );
-    }
-
-    #[test]
-    fn a_why_holds_through_cadences_note_that_it_cant_tell_what_runs_now() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        let hour = |ledger: &mut Vec<Entry>, state: &str, at: i64| {
-            let mut m = measure(unproven::KEY, Class::Functional, 1.0, Some(0.0));
-            m.behind = vec![format!("{card}; its probe {state} · 1JQPPC")];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        let failed = "failed after switch 6";
-        assert_eq!(hour(&mut ledger, failed, 1000).len(), 1, "it wasn't asked");
-        let why = owe::done(&mut ledger, &key, Some("needs his login"), 2000).map_err(|f| f.exit);
-        assert!(why.is_ok(), "its cell couldn't close it: {why:?}");
-        // Cadence loses sight of what runs, then has it back, then loses it
-        // again: the state its why was given on never moved.
-        let though = format!("{failed}{}", unproven::THOUGH);
-        let told = [
-            hour(&mut ledger, &though, 4600),
-            hour(&mut ledger, failed, 8200),
-            hour(&mut ledger, &though, 11800),
-        ];
-        assert!(
-            told.iter().all(Vec::is_empty),
-            "cadence's note on what runs moved the state its cell's why was given on: {told:?}"
-        );
-        let own = ledger.iter().find(|e| e.key == key);
-        assert!(
-            own.is_some_and(|e| !e.open && e.fixed.as_deref() == Some("needs his login")),
-            "the why its cell gave wasn't kept: {own:?}"
-        );
-    }
-
-    #[test]
-    fn a_judged_hour_between_filing_and_a_blind_one_leaves_only_the_blind_time_added() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let key = format!("hour:{}:1JQPPC:{card}", unproven::KEY);
-        // Another cell's line beside it keeps the card judged.
-        let other = "fix the bar, asked 2026-11-26T10:00:00Z; its probe failed · B";
-        let hour = |ledger: &mut Vec<Entry>, state: &str, at: i64| {
-            let mut m = measure(unproven::KEY, Class::Functional, 2.0, Some(0.0));
-            m.behind = vec![
-                format!("{card}; its probe {state} · 1JQPPC"),
-                other.to_owned(),
-            ];
-            file(ledger, &[m], "2026-11-26", at)
-        };
-        let mut ledger = Vec::new();
-        let failed = "failed after switch 1200";
-        assert_eq!(
-            hour(&mut ledger, failed, 1000).len(),
-            2,
-            "both cells weren't asked"
-        );
-        hour(&mut ledger, failed, 4600);
-        let blind = format!("passed on a switch cadence can't judge{}", unproven::BLIND);
-        hour(&mut ledger, &blind, 8200);
-        let own = ledger.iter().find(|e| e.key == key);
-        assert_eq!(
-            own.map(|e| (e.open, e.due)),
-            Some((true, 1000 + DAY + 3600)),
-            "its clock stopped for more than the blind hour, or not for it: {own:?}"
-        );
-    }
-
-    #[test]
-    fn a_sightless_measure_of_an_asks_list_not_read_whole_keeps_every_open_ask_open() {
-        let card = "show the card, asked 2026-11-26T09:00:00Z";
-        let bar = "fix the bar, asked 2026-11-26T10:00:00Z";
-        let mut both = measure(unproven::KEY, Class::Functional, 2.0, Some(0.0));
-        both.behind = vec![
-            format!("{card}; its probe failed · 1JQPPC"),
-            format!("{bar}; its probe failed · B"),
-        ];
-        let mut ledger = Vec::new();
-        assert_eq!(
-            file(&mut ledger, &[both], "2026-11-26", 1000).len(),
-            2,
-            "both cells weren't asked"
-        );
-        // The card's line is gone and only cadence's sight holds the bar's,
-        // but the list wasn't read whole, so a line gone isn't known gone.
-        let mut left = measure(unproven::KEY, Class::Functional, 0.0, None);
-        left.says = "his asks (cadence can't tell whether 1 of them are live)".to_owned();
-        let blind = format!("passed on a switch cadence can't judge{}", unproven::BLIND);
-        left.behind = vec![format!("{bar}; its probe {blind} · B")];
-        assert!(unproven::sightless(&left), "the stand-in isn't sightless");
-        let mut all = [left];
-        super::super::ledger::unless_whole(&mut all, Some("it holds 3 asks"));
-        assert!(
-            !unproven::sightless(&all[0]),
-            "a measure of a list not read whole read as knowing which lines are gone: {}",
-            all[0].says
-        );
-        file(&mut ledger, &all, "2026-11-26", 4600);
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open.len(),
-            2,
-            "an ask was let go while the asks list couldn't be read whole: {ledger:?}"
-        );
-    }
-
-    #[test]
-    fn lines_left_to_no_keeper_are_asked_of_no_one() {
-        let keeper = unproven::KEEPER;
-        let mut probes = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
-        probes.owner = keeper.to_owned();
-        probes.behind = vec![format!("{}; 2 of them · {keeper}", unproven::UNNAMED)];
-        let mut idle = measure("cells-idle", Class::Cells, 2.0, Some(0.0));
-        idle.owner = "Y2YBTS".to_owned();
-        let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[probes, idle], "2026-11-29", 1000);
-        assert_eq!(
-            told.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
-            ["Y2YBTS"],
-            "a line left to no keeper was asked of someone, or an owner's own wasn't"
-        );
-        assert!(
-            ledger.iter().all(|e| e.owner.as_deref() != Some(keeper)),
-            "a line left to no keeper was filed as owed: {ledger:?}"
-        );
-    }
-
-    #[test]
-    fn the_weeks_asks_naming_no_probe_are_their_keepers_to_write_once_while_any_is_left() {
-        let mut unproven = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
-        // Nobody keeps the list since 29 November, so a cell keeping it
-        // again stands in for its keeper.
-        let keeper = "PROBES";
-        unproven.behind = vec![
-            format!("{}; 2 of them · {keeper}", unproven::UNNAMED),
-            format!("9 older than a week, left to the probes' backfill · {keeper}"),
-        ];
-        let mut ledger = Vec::new();
-        let told = file(
-            &mut ledger,
-            std::slice::from_ref(&unproven),
-            "2026-11-26",
-            1000,
-        );
-        assert_eq!(
-            told.iter()
-                .map(|(to, text)| {
-                    let close = format!(
-                        "`cadence owe --done 'hour:{}:{keeper}:{}' WHY`",
-                        unproven::KEY,
-                        unproven::UNNAMED
-                    );
-                    (
-                        to.as_str(),
-                        text.contains("write probes for") && text.contains(&close),
-                    )
-                })
-                .collect::<Vec<_>>(),
-            [(keeper, true)],
-            "the keeper wasn't asked to write the probes once, or the backfill was filed"
-        );
-        let mut hour = |count: u32, at: i64| {
-            unproven.behind[0] = format!("{}; {count} of them · {keeper}", unproven::UNNAMED);
-            file(
-                &mut ledger,
-                std::slice::from_ref(&unproven),
-                "2026-11-26",
-                at,
-            )
-        };
-        let told = hour(3, 4600);
-        assert!(told.is_empty(), "a count moving asked again: {told:?}");
-        let key = format!("hour:{}:{keeper}:{}", unproven::KEY, unproven::UNNAMED);
-        let why = owe::done(&mut ledger, &key, Some("the list has none"), 5000);
-        assert!(why.is_ok(), "its keeper couldn't say why");
-        // Falling, as a probe is written or an ask leaves the week, it
-        // holds, and so does growing back to what its why was given
-        // against; only a count grown past that is news.
-        let mut hour = |count: u32, at: i64| {
-            unproven.behind[0] = format!("{}; {count} of them · {keeper}", unproven::UNNAMED);
-            file(
-                &mut ledger,
-                std::slice::from_ref(&unproven),
-                "2026-11-26",
-                at,
-            )
-        };
-        assert!(hour(2, 8200).is_empty(), "its why wasn't taken");
-        assert!(hour(1, 11800).is_empty(), "a count falling asked again");
-        assert!(
-            hour(3, 15400).is_empty(),
-            "a count back at what its why was given against asked again"
-        );
-        assert_eq!(
-            hour(4, 19000).len(),
-            1,
-            "a count grown past what its why was given against wasn't asked"
-        );
-        unproven.behind.remove(0);
-        file(&mut ledger, &[unproven], "2026-11-26", 22600);
-        assert!(
-            ledger.iter().all(|e| !e.open),
-            "the ask stayed open once every probe was written"
         );
     }
 

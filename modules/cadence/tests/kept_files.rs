@@ -9,8 +9,7 @@
 //! fails too, so the list stays true and each name leaves it once fixed.
 //! It pins where a name is spelled, not who opens the file: a module that
 //! takes the name from the keeper's constant and reads the file its own way
-//! passes, as unproven.rs does with probes.jsonl and switches.jsonl
-//! (#6959's round, F171).
+//! passes (#6959's round, F171).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -184,7 +183,7 @@ fn test_code_names_no_reader() {
             "{path}, a test's file, is read as cadence's code"
         );
     }
-    for path in ["hour.rs", "hour/measures/slips.rs", "main.rs"] {
+    for path in ["hour.rs", "hour/measures/misses.rs", "main.rs"] {
         assert!(
             !is_test(path, &tests),
             "{path}, cadence's code, is left out as a test's file"

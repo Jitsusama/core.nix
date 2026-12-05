@@ -311,13 +311,13 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Whether the hour asks owners of their slipped dates and dates at
-        risk, and the orchestrator for a cite on each time it tells Joel.
-        Off by default since 29 November, when the dates' keeper left, the
-        orchestrator named none and suspended the cite ledger with them.
-        Off, the card still counts them and asks no one, and the asks
-        already open close at the next hour; an undated hold is still asked
-        of its holder.
+        Whether the hour asks the orchestrator for a cite on each time it
+        tells Joel. Off by default since 29 November, when the orchestrator
+        suspended the cite ledger with the dates the asks list kept, which
+        cadence measures no more; the option keeps the dates' name, as the
+        machines set it by that. Off, the card still counts the lines
+        citing no one's word and asks no one, and the asks already open
+        close at the next hour.
       '';
     };
     path = lib.mkOption {
@@ -381,7 +381,7 @@ in
       text = "";
       force = true;
     };
-    # And the asks of slipped dates and dates at risk, the same way.
+    # And the asks for a cite on each time Joel is told, the same way.
     xdg.configFile."cadence/dates-asks-off" = lib.mkIf (!cfg.askDates) {
       text = "";
       force = true;

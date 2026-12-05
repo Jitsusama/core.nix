@@ -1,5 +1,5 @@
 //! Every date an ask in the orchestrator's `asks.jsonl` was given, read for
-//! the slips measure.
+//! the day's Asked For axis.
 //!
 //! The list's keeper writes each date as an entry of the ask's `promised`,
 //! oldest first: `expected`, when it was due, and `given`, when it was set,

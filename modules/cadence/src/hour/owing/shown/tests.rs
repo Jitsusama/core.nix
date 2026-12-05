@@ -551,18 +551,9 @@ fn a_line_with_a_rule_of_its_own_or_routed_to_each_owner_still_closes_by_it() {
             class.name()
         );
     }
-    for key in [
-        "hour:slips",
-        "hour:slips-carried:ABC123",
-        "hour:holds-undated:ABC123",
-    ] {
-        assert!(
-            !held_to_a_fix(key, slip),
-            "{key}, a date or hold routed to each owner, was held to a fix shown"
-        );
-    }
     assert!(
         held_to_a_fix("hour:drift", slip)
+            && held_to_a_fix("hour:quarantine-undated", slip)
             && held_to_a_fix("hour:relay-x", Class::Functional.name()),
         "a drag or red line wasn't held to a fix shown"
     );
