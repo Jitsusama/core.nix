@@ -8361,7 +8361,9 @@ impl<S: Store> Shared<S> {
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
+            Request::Turn { .. } | Request::TurnTold { .. } => {
+                Err("a turn is answered by `take_turn`".to_owned())
+            }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
@@ -15465,7 +15467,11 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Turn { session }) = request {
-            take_turn(&shared, &session, lines, writing).await;
+            take_turn(&shared, &session, false, lines, writing).await;
+            return;
+        }
+        if let Ok(Request::TurnTold { session }) = request {
+            take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
         if let Ok(Request::SensedWithin {
@@ -16208,10 +16214,14 @@ async fn keep_watching<S: Store>(
 
 /// Answers a holder's ask for a turn once it may resume `session`,
 /// looking at the turns each [`turns::LOOKS_EVERY`] while it waits. A holder that
-/// hangs up first leaves the queue.
+/// hangs up first leaves the queue. One that asked to be `told` hears
+/// at each look that its turn waits, the first as its wait begins, so
+/// its node's silence is never its queue; one that can't be told has
+/// gone, and leaves the queue too.
 async fn take_turn<S: Store>(
     shared: &Shared<S>,
     session: &str,
+    told: bool,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
@@ -16220,7 +16230,14 @@ async fn take_turn<S: Store>(
         loop {
             tokio::select! {
                 _ = &mut go => break,
-                _ = look.tick() => shared.pass_turns(),
+                _ = look.tick() => {
+                    shared.pass_turns();
+                    let waits = Reply::Ok(Response::Waits);
+                    if told && write(&mut writing, &waits).await.is_err() {
+                        shared.lock().turns.leave(ticket);
+                        return;
+                    }
+                }
                 // A waiting holder says nothing; anything it does send,
                 // or its hanging up, ends its wait.
                 _ = lines.next_line() => {

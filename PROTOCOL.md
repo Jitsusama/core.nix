@@ -9386,6 +9386,14 @@ The queue is the node's memory only: a node that restarts, isn't
 there, or doesn't know turns answers or hangs up, and the program
 starts at once, as before.
 
+A holder may ask `{"TurnTold": {"session"}}` instead, and is given
+its turn the same way, told while it waits: where its turn isn't
+given at once the node answers `"Waits"` as the wait begins and again
+each second, and then `"Turn"`. A node that took the ask and says
+nothing for longer than that won't answer, which a holder asking
+`"Turn"` can't tell from its place in the queue. A holder the node
+can't tell has gone, and leaves the queue as one that hangs up does.
+
 A parked program (below) that `<id>.wake` or a steer wakes asks for
 its turn the same way before it starts, where the command it starts
 with resumes a session, and stays `parked` in its record until then:

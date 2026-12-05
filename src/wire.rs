@@ -315,6 +315,15 @@ pub enum Request {
         /// The session its program resumes, by id.
         session: String,
     },
+    /// A turn as [`Self::Turn`] asks one, for a holder that is told
+    /// while it waits: where the turn isn't given at once, the node
+    /// says [`Response::Waits`] at once and again each second or so
+    /// until it answers the turn, so a holder that hears nothing for
+    /// longer knows its node won't answer and starts its program.
+    TurnTold {
+        /// The session its program resumes, by id.
+        session: String,
+    },
     /// What a receptor of `source` found its units hold now, a line a
     /// unit as the source says one, taken only from the person's own
     /// login and only of a unit some cell here senses. The node keeps
@@ -948,6 +957,9 @@ pub enum Response {
     Health(Option<crate::own_health::Health>),
     /// The session asked about may start now.
     Turn,
+    /// The turn asked for waits in the node's queue: said to a holder
+    /// that asked to be told, and again for as long as it waits.
+    Waits,
     /// What became of the lines a receptor found.
     Found {
         /// Units that moved, or were first read.
