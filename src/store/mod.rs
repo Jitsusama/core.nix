@@ -385,6 +385,14 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// another link holds it.
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>>;
 
+    /// The machines whose claim this store, as it was opened, and each
+    /// copy of it hold now ([`Self::claim`]). A link holds its machine's
+    /// claim while it runs, so these are the machines linked by the
+    /// process that opened this store, and never one linked by a link
+    /// another process runs over the same folders, as the end of a link
+    /// another machine dialled does.
+    fn claimed_here(&self) -> BTreeSet<String>;
+
     /// Asks the link holding `machine`'s claim to let it go, for a newer
     /// link with it, as of now, or a millisecond past the last ask where
     /// that is as late, so each ask's mark is later than the one before.
@@ -448,7 +456,8 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// the message `id`: `sent` there by that link, or held there
     /// already, as one that came from there or that it listed is.
     /// Kept in memory, and only of a message sent lately, by this
-    /// store as it was opened and each copy of it ([`far`]).
+    /// store as it was opened and each copy of it ([`far`]), so a
+    /// link another process runs notes nothing its node can read.
     fn note_far_has(&self, machine: &str, id: &str, sent: bool);
 
     /// The far ends a link noted as having the message `id`

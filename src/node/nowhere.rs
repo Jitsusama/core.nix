@@ -5,7 +5,7 @@
 //! is. Its sender heard nothing of that, and waited on an answer that
 //! could not come. So the node looks at each such line
 //! [`TOLD_AFTER`] it kept it: where no link sent it on, no far end
-//! holds it and no session living here answers to whom it names, it
+//! holds it and no session standing here answers to whom it names, it
 //! tells the sender, as a finding answering the line, and says which
 //! it is by what this node knows.
 //!
@@ -14,6 +14,17 @@
 //! that sent it on says nothing, and two nodes it ended at each tell
 //! once. A line is judged whole, so one that reached any of those it
 //! names is not told.
+//!
+//! Its own links are those it runs itself, whose notes of what each
+//! far end has it can read. On a machine another dialled, its end of
+//! that link runs in a process of its own, and what it sent is kept
+//! there: on 5 December our round on this found that such a
+//! machine's node would tell the sender of every line that link had
+//! delivered that no link had sent it. So where a line is bound past
+//! this store over a link the node doesn't run, it can't know and
+//! tells nobody ([`why`]). Every dialled machine tells nothing of
+//! such a line, each room among them, and the node that dialled it,
+//! whose end of the link is its own, tells of one that ends there.
 //!
 //! What is told is bounded, since any session can send to an address
 //! nobody holds. Only a line whose every target is an address, or a
@@ -26,7 +37,7 @@
 //! once a minute: the lines of its that went the same way meanwhile
 //! are counted, and the next telling says how many.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -34,6 +45,7 @@ use tokio::time::Instant;
 
 use super::Shared;
 use crate::group::Group;
+use crate::link;
 use crate::mesh;
 use crate::record::Intent;
 use crate::store::{self, FarEnds, Presence, Store};
@@ -141,11 +153,36 @@ fn peers_own(to: &str) -> Option<&str> {
     lead.eq_ignore_ascii_case("#peer").then_some(address)
 }
 
+/// The machines in reach that the sessions of `presences` are on.
+fn in_reach<'a>(presences: impl IntoIterator<Item = &'a Presence>) -> BTreeSet<&'a str> {
+    (presences.into_iter())
+        .filter(|one| one.unreachable_since.is_none())
+        .filter_map(|one| one.elsewhere.as_deref())
+        .collect()
+}
+
 /// Why a line for `address` reached nobody, as `presences` and the
-/// `far` ends that have it say; none where a session living here
-/// answers to the address, or the far end of the link to its session's
-/// machine holds the line already, as one that came from there does.
-fn why(address: &str, presences: &[Presence], far: &FarEnds) -> Option<String> {
+/// `far` ends that have it say; none where it reached somebody, or
+/// where this node, which runs the links with the machines of `own`
+/// and no other, can't know.
+///
+/// It reached somebody where a session standing here answers to the
+/// address, as a link reads one ([`link::stands`]), so one parked for
+/// its holder to start again does, or where the far end of the link
+/// to its session's machine holds the line already, as one that came
+/// from there does.
+///
+/// The node can't know where the line is bound past its store over a
+/// link it doesn't run: to its session's machine, in reach by such a
+/// link; or, where no session here ever went by the address, to any
+/// machine in reach by one, since a link not a worker's sends on a
+/// line for an address it finds named nowhere.
+fn why(
+    address: &str,
+    presences: &[Presence],
+    far: &FarEnds,
+    own: &BTreeSet<String>,
+) -> Option<String> {
     let answers = |presence: &&Presence| {
         let listed = presence.body.get("addresses").and_then(Value::as_array);
         (listed.into_iter().flatten())
@@ -153,26 +190,25 @@ fn why(address: &str, presences: &[Presence], far: &FarEnds) -> Option<String> {
             .any(|one| one.eq_ignore_ascii_case(address))
     };
     let known: Vec<&Presence> = presences.iter().filter(answers).collect();
-    if known.iter().any(|one| one.elsewhere.is_none() && one.lives) {
+    if (known.iter()).any(|one| one.elsewhere.is_none() && link::stands(one)) {
         return None;
     }
-    let on = |reached: bool| {
-        (known.iter())
-            .filter(|one| one.unreachable_since.is_none() == reached)
-            .filter_map(|one| one.elsewhere.as_deref())
-            .min()
-    };
-    let held_there = |machine: &str| far.iter().any(|(has, _)| has == machine);
-    if let Some(machine) = on(true) {
-        let held = (known.iter())
-            .filter(|one| one.unreachable_since.is_none())
-            .filter_map(|one| one.elsewhere.as_deref())
-            .any(held_there);
-        return (!held).then(|| {
+    let ours = |machines: &BTreeSet<&str>| machines.iter().all(|one| own.contains(*one));
+    let there = in_reach(known.iter().copied());
+    if let Some(machine) = there.first() {
+        let held = (there.iter()).any(|one| far.iter().any(|(has, _)| has == one));
+        return (!held && ours(&there)).then(|| {
             format!("its session's machine, {machine}, is in reach and no link has sent it there")
         });
     }
-    Some(match on(false) {
+    let was_here = known.iter().any(|one| one.elsewhere.is_none());
+    if !was_here && !ours(&in_reach(presences)) {
+        return None;
+    }
+    let away = (known.iter())
+        .filter_map(|one| one.elsewhere.as_deref())
+        .min();
+    Some(match away {
         Some(machine) => format!("its session's machine, {machine}, is out of reach"),
         None if known.is_empty() => "no session is known by that address".to_owned(),
         None => "the session known by that address here has ended".to_owned(),
@@ -273,11 +309,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Judges each of `due`, and tells the sender of one that reached
     /// nobody: no link sent it on, it is none that stays on this
-    /// machine, and none it names is answered to here or holds it
-    /// already ([`why`]). One whose far ends the store can't say is
-    /// passed over, and so said.
+    /// machine, and none it names is answered to here, holds it
+    /// already or lies past a link this node doesn't run ([`why`]).
+    /// One whose far ends the store can't say is passed over, and so
+    /// said.
     fn tell_of(&self, due: &[Line]) {
         let presences = self.store.presences();
+        let own = self.store.claimed_here();
         let mut unsaid = 0;
         for line in due {
             let Some(far) = self.store.far_has(&line.id) else {
@@ -293,7 +331,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 continue;
             }
             let whys: Option<Vec<String>> = (line.to.iter())
-                .map(|address| why(address, &presences, &far))
+                .map(|address| why(address, &presences, &far, &own))
                 .collect();
             if let Some(whys) = whys {
                 self.tell_sender(line, &whys);

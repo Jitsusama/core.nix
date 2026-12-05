@@ -7040,7 +7040,7 @@ fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::
 /// Whether `presence` stands for a session: one living, or one parked this
 /// boot, here or, as its machine says, on another, or one its pi host
 /// here woke ([`woken_here`]).
-fn stands(presence: &store::Presence) -> bool {
+pub(crate) fn stands(presence: &store::Presence) -> bool {
     let boot = store::folders::boot_id();
     presence.lives || parked_in(&presence.body, boot.as_deref()) || woken_here(presence)
 }
