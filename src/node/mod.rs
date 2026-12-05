@@ -9066,9 +9066,10 @@ impl<S: Store> Shared<S> {
                     };
                     let barred = (held, &self.machine[..]);
                     let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
-                    // As they stand now, past the records' reads above
-                    // and the jobs', which is the older of the two by as
-                    // long as it took to read.
+                    // The sessions as they stand now, past the records'
+                    // reads above. The jobs were read just before, so
+                    // what they say is the older by as long as that read
+                    // waited and took.
                     let now = self.lock().state.sessions();
                     let inboxes = (self.steers.as_path(), working.as_ref());
                     if let Err(why) = orphan_barred(barred, &orphaned, &now, inboxes) {
@@ -9160,6 +9161,7 @@ impl<S: Store> Shared<S> {
         }
         if let Some(orphaned) = orphaned {
             let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+            // The sessions past that read, as an end asked here has them.
             let sessions = self.lock().state.sessions();
             let inboxes = self.steers.clone();
             // The book here names no starter of a relayed start, since the

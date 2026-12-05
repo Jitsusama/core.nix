@@ -74,7 +74,9 @@ const KEPT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 const LISTED_MOST: usize = 20;
 
 /// The most a harness's note of a session's jobs may hold and be read:
-/// a mebibyte, far past any the harness writes.
+/// a mebibyte. The harness is not in this tree; where its notes were
+/// looked at, each was a plain file of a few hundred bytes, one line
+/// for each job out.
 const NOTE_MOST: u64 = 1 << 20;
 
 /// A lane's idle stretch: its session and when its last turn ended.
