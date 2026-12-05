@@ -10944,6 +10944,91 @@ mod tests {
         );
     }
 
+    // A worker was told the fence of each of this machine's own
+    // sessions, whole or as a stub, so a lent machine learned which
+    // of them run unfenced, where a word of its own would land
+    // hardest. Nothing on a worker reads another machine's fence (the
+    // security desk's ruling on the stub fence row, its second half).
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_is_told_no_fence_of_this_machines_sessions() {
+        let skiff = Memory::default();
+        let hub = |fence: &str| json!({"session": "hub", "groups": ["#quest/a"], "fence": fence, "doing": "x"});
+        let far = |fence: &str| json!({"session": "far", "groups": ["#quest/z"], "fence": fence});
+        skiff.start_here("hub", hub("none"), true);
+        skiff.start_here("far", far("none"), true);
+        let (_terns_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let mut said = opening("tern").to_vec();
+        said.push(Frame::Presence {
+            session: "lane".to_owned(),
+            body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        });
+        says(&mut far_writing, &said).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "hub" && body.get("doing").is_some())
+        })
+        .await;
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "far")),
+            "the worker heard the stub too: {heard:?}"
+        );
+        // A body's field, as it prints: the machine's word names its
+        // own fences, which are no session's.
+        let fence = "\"fence\"";
+        assert!(
+            !format!("{heard:?}").contains(fence),
+            "a worker was told a fence of this machine's sessions: {heard:?}"
+        );
+
+        // A fence that moves alone sends a worker nothing, of the
+        // session it hears whole or of the stub. One started with the
+        // moves sorts after both, so a pass that said either said it
+        // before this one.
+        skiff.start_here("hub", hub("strict"), true);
+        skiff.start_here("far", far("strict"), true);
+        skiff.start_here("zed", json!({"session": "zed"}), true);
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+        let told = format!("{heard:?}");
+        assert!(
+            !told.contains(fence) && !told.contains("\"hub\"") && !told.contains("\"far\""),
+            "a fence moving alone sent a worker something: {told}"
+        );
+        // Nor does one that moved as its session ended: the end is
+        // said, and no last body before it.
+        skiff.start_here("far", far("none"), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "far"),
+        )
+        .await;
+        assert!(
+            !heard.iter().any(|frame| presence_of(frame, "far")),
+            "a fence moving as its session ended sent a worker its body: {heard:?}"
+        );
+
+        // A lasting machine is told each as before.
+        let (_kestrels_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        says(&mut far_writing, &opening("kestrel")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "hub")).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Presence { body, .. }) if body["fence"] == "strict"),
+            "a lasting machine wasn't told the fence: {heard:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
