@@ -1768,6 +1768,11 @@ pub struct Given {
     /// whatever else runs there, so a node standing in for another
     /// machine, as a test's does on its builder, leaves it unsaid.
     pub counts_busy: bool,
+    /// The queue's record another account than its own keeps, as a
+    /// room's worker does, read for what its machine's queue would start
+    /// now ([`facts::Sources::told_queue`]); none where its own account
+    /// keeps the queue.
+    pub queue_record: Option<PathBuf>,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -3753,6 +3758,15 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
     }
 }
 
+/// The queue's record a node is told of, which another account than its
+/// own keeps, and the fault with it the node last said.
+struct ToldQueue {
+    file: PathBuf,
+    /// Why it couldn't be read when the node last looked, as said on
+    /// its log; none while it reads or nobody keeps it.
+    fault: Mutex<Option<String>>,
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3874,6 +3888,9 @@ struct Shared<S> {
     fences_held: bool,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
+    /// The queue's record it was told of, which another account than
+    /// its own keeps ([`Given::queue_record`]).
+    queue_record: Option<Arc<ToldQueue>>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4141,6 +4158,7 @@ impl<S: Clone> Clone for Shared<S> {
             starter: self.starter.clone(),
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
+            queue_record: self.queue_record.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -5846,6 +5864,7 @@ impl<S: Store> Shared<S> {
             starter,
             fences_held,
             counts_busy,
+            queue_record,
             refusals,
             steers,
             waiting,
@@ -5974,6 +5993,12 @@ impl<S: Store> Shared<S> {
             starter: starter.map(Arc::new),
             fences_held,
             counts_busy,
+            queue_record: queue_record.map(|file| {
+                Arc::new(ToldQueue {
+                    file,
+                    fault: Mutex::default(),
+                })
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -7525,12 +7550,52 @@ impl<S: Store> Shared<S> {
         Some(there(&session.machine, &words))
     }
 
+    /// Says why the queue's record this node is told of can't be read
+    /// ([`facts::Sources::told_fault`]) where that has changed since it
+    /// last said, but for its numbers, which the record's writer picks,
+    /// and that it reads again once it does. Its room takes
+    /// none through any fault, as it does where nobody keeps the queue,
+    /// so the node's log is the one place a file told wrong shows.
+    fn say_told_fault(&self) {
+        let Some(told) = &self.queue_record else {
+            return;
+        };
+        let fault = self.sources().told_fault(jiff::Timestamp::now());
+        // The fault as it is held against the last: with no digit, so
+        // one whose numbers the record decides, as where it stops
+        // reading or the shape it claims, is the same fault while only
+        // they move.
+        let kind = fault.as_deref().map(|why| {
+            let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+            lettered.collect::<String>()
+        });
+        let mut said = told
+            .fault
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == kind {
+            return;
+        }
+        match &fault {
+            Some(why) => said!(
+                "the queue's record this node is told of can't be read, so its room takes \
+                 none: {why}"
+            ),
+            None => said!(
+                "the queue's record this node is told of reads again: {}",
+                told.file.display()
+            ),
+        }
+        *said = kind;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
+            told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7639,13 +7704,15 @@ impl<S: Store> Shared<S> {
     /// What the node does each minute: it measures this machine, hands its
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
-    /// wants it, tells its links of its carries, judges which tree and
+    /// wants it, says where the queue's record it is told of stops or
+    /// starts reading, tells its links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
+        self.say_told_fault();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
@@ -16636,6 +16703,7 @@ mod tests {
             fences_held: false,
             // So is how busy its processors are.
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -17066,6 +17134,7 @@ mod tests {
             starter,
             fences_held: false,
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -37612,6 +37681,129 @@ exec sleep 30 >/dev/null 2>&1
             to_dial,
         );
         assert!(tern.sources().busy, "the running node counts its load");
+    }
+
+    /// A node on a calm machine named tern, told of the queue's record
+    /// `queue.json` in `home`, which nobody keeps yet, and that file.
+    fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let procs = home.join("proc");
+        fs::create_dir_all(procs.join("pressure")).expect("its pressure");
+        let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
+                    full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n";
+        for felt in ["cpu", "memory", "io"] {
+            fs::write(procs.join("pressure").join(felt), calm).expect("its kernel says it");
+        }
+        fs::write(
+            procs.join("meminfo"),
+            "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
+        )
+        .expect("its kernel says it");
+        let told = home.join("queue.json");
+        let given = Given {
+            queue_record: Some(told.clone()),
+            processes: Processes::Folder(procs),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "tern".to_owned(),
+        };
+        let (tern, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        (tern, told)
+    }
+
+    // On 5 December every room said it took no build while its queue
+    // would start 84: its worker keeps the queue where its node can't
+    // read, and nothing told the node where else to look. A file told
+    // wrong read the same, so the node says once why it can't read it.
+    #[tokio::test]
+    async fn a_node_told_of_a_queue_s_record_measures_by_it_and_says_why_it_can_t() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let takes = || {
+            tern.measure()
+                .room
+                .map(|room| (room.takes.builds, room.takes.vm_tests))
+        };
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("isn't there")),
+            "a record that isn't there is said once, however many minutes pass: {said:?}"
+        );
+        assert_eq!(takes(), Some((0, 0)), "and its room takes none meanwhile");
+        let kept = serde_json::json!({
+            "v": 1,
+            "at": "2026-11-26T07:30:00.000Z",
+            "heartbeat": jiff::Timestamp::now().as_second(),
+            "machine": {"cores": 16, "availableGib": 4096.0,
+                "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0}, "vms": 0,
+                "over": []},
+            "room": {"vms": 6, "builds": 84}
+        });
+        fs::write(&told, kept.to_string()).expect("its worker keeps the record");
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, again] if again.contains("reads again")),
+            "once it reads the node says so: {said:?}"
+        );
+        assert_eq!(
+            takes(),
+            Some((84, 6)),
+            "and its room takes what the queue would start"
+        );
+    }
+
+    // A fault said with a number the record decides, as where it stops
+    // reading or the shape it claims, is one fault while only the number
+    // moves: a record gaining a digit ahead of what can't be read would
+    // otherwise be said every minute, and its writer is a session.
+    #[tokio::test]
+    async fn a_fault_whose_numbers_move_is_said_once() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let heartbeat = jiff::Timestamp::now().as_second();
+        for free in ["4.0", "40.0", "400.0"] {
+            let unread = format!(
+                r#"{{"v":1,"machine":{{"availableGib":{free}}},"heartbeat":{heartbeat},"room":{{"vms":"six","builds":84}}}}"#
+            );
+            fs::write(&told, unread).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("stops reading")),
+            "a record unread at a place that moves is said once: {said:?}"
+        );
+        for shape in [2, 3, 40] {
+            fs::write(&told, format!(r#"{{"v":{shape}}}"#)).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, newer] if newer.contains("is of shape 2")),
+            "and one of another shape once, whatever shape it says next: {said:?}"
+        );
     }
 
     #[tokio::test]

@@ -136,12 +136,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   ending badly, in the state folder it was given; one started beside
   the node that serves leaving a build on trial alone; and a node
   reading the key it takes mycelium by, that its unit counted its
-  start and its unit's own build from its environment, and keeping
-  each from what it starts; one given what is no key starting all the
-  same and taking no mycelium; one that stood linked proving itself
-  only once a link stands again; and one whose unit's own build is
-  newer than the build its link names letting the link go and ending
-  badly
+  start, its unit's own build and its queue's record from its
+  environment, and keeping each from what it starts; one given what is
+  no key starting all the same and taking no mycelium; one that stood
+  linked proving itself only once a link stands again; and one whose
+  unit's own build is newer than the build its link names letting the
+  link go and ending badly
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`

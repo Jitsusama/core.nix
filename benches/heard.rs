@@ -170,6 +170,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 starter: None,
                 fences_held: false,
                 counts_busy: false,
+                queue_record: None,
                 refusals: Refusals::default(),
                 steers,
                 waiting: "/nowhere/waiting".into(),

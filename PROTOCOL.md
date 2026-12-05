@@ -467,7 +467,8 @@ same code, each line a JSON value:
    each line it keeps as a change, not one read as it starts, a
    minute after keeping it, where every target is a peer's address
    or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
-   sender is no node and the line was stamped within five minutes.
+   sender is no node and the line was stamped within five minutes
+   of the node's clock, before or after.
    Where no link of this node sent it on, no far end is known to
    hold it, and no session standing here, living or parked,
    answers to an address it
@@ -476,10 +477,32 @@ same code, each line a JSON value:
    which it is: no presence anywhere in the realm names it; the
    session known by it here has ended; its session's machine isn't
    in reach; or its session's machine is in reach and no link has
-   sent it there. The line stays kept, and a link still sends it on
-   if a session where it leads comes to answer within the hour. A
-   sender is told at most once a minute, the next telling counting
-   the lines that went untold; a node that can no longer say what
+   sent it there. A line is judged by who stands at the minute, and
+   on one machine nothing marks it as read. So a node's look, each
+   five seconds, notes of every line it watches which addresses a
+   session standing here answers to. Where one stood at any look
+   and none does at the minute, the finding says the session
+   has ended since and may have read the line, and that no session
+   is left to answer it, never that it reached nobody. Where the
+   node can say neither, it tells nobody: of a line whose first
+   look read the presences short or came over ten seconds late,
+   for an address a session known here no longer stands for; and
+   of a line for an address one stood for here, or may have, that
+   a session on a machine in reach now answers to. The line
+   stays kept, and a link still sends it on if a session where it
+   leads comes to answer within the hour. A sender is told at most
+   once a minute by each node, in one finding, and of every line:
+   its lines judged at one look are told together, the finding's
+   `re` the first of them, and those judged within the minute after
+   are held and told together once it is up, whether or not the
+   sender says more. A held line is judged again as it is told, so
+   one a session came to answer meanwhile is told of to nobody. A
+   finding names eight lines, each with its own reasons, and counts
+   the rest, of which it says only that they wait as the first does.
+   A line that ends at two nodes is told of by each. A node
+   watches 1,024 lines at once and paces 256 senders;
+   a line past either is told of to nobody, and the node's log says
+   how many were. A node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
    for fifteen minutes. A line that stays on its machine is never
    told of, nor one a node says itself.
@@ -4177,17 +4200,36 @@ from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
-node in a container says its host's. Where the node is told of a
-queue's record another account keeps, as a room's worker does, the room
+node in a container says its host's. A node is told of a queue's
+record another account keeps, as a room's worker keeps one, by
+`mycelium node --queue-record FILE`, the file named whole from the
+root or the node refuses to start. A build from before the flag
+refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD` in
+the node's environment instead, which such a build reads past; a
+node given it there starts itself again with it as the flag and
+without the variable, as with a key below, so nothing the node starts
+is told of the record. Either left empty tells the node of none, and
+so does a name not whole from the root in the variable, which the
+node says in its log and starts: a node kept down before its start is
+counted could be mended by no take.
+Where it is told of one, the room
 is still its kernel's and only `takes` is the record's, of none where
 nobody keeps it: the record is a session's word, so its memory,
 pressure and limits are never read. Such a record is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
 either way. One that isn't there, can't be read, is no record or is of
-another shape takes none too. A node told of such a record no longer reads its
+another shape takes none too, and the node says why in its log, once
+when that begins or changes and once when the record reads again; a
+fault that differs from the last only in its numbers, as where the
+record stops reading, is the same fault. A
+node told of such a record no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
+A link another machine dialled measures by itself while the node
+doesn't answer it within five seconds, as while it restarts, and is
+told of no record: for that minute it says the room by its own
+login's, of none on a room.
 Untold, the room is `null` where its own login's record is of another
 shape or unwritten for two minutes, since a harness that stopped is a
 fault no reading should hide; told or not, where the

@@ -10,8 +10,9 @@
 //! before.
 //!
 //! What is kept is bounded three ways. Only a message whose id says
-//! it was sent within [`NOTED_WITHIN`] is noted, so a link catching
-//! up, or a far end listing all it holds, notes almost none. Each is
+//! it was sent within [`NOTED_WITHIN`] of now, before or after, is
+//! noted, so a link catching up, or a far end listing all it holds
+//! or ids of a time to come, notes almost none. Each is
 //! forgotten [`KEPT_FOR`] after it was first noted. And no more than
 //! [`MOST`] are kept: past that the oldest goes before its time, and
 //! for as long as one so lost could still be asked after, nothing is
@@ -24,10 +25,11 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-/// How long before now, in milliseconds, a message's id may say it
-/// was sent and still be noted: twice what the node asks after
-/// ([`crate::node`] tells of no line older), so the two clocks'
-/// reading a moment apart leaves none it asks after unnoted.
+/// How long before or after now, in milliseconds, a message's id may
+/// say it was sent and still be noted: twice what the node asks
+/// after ([`crate::node`] tells of no line stamped further from now),
+/// so the two clocks' reading a moment apart leaves none it asks
+/// after unnoted.
 pub const NOTED_WITHIN: i64 = 10 * 60 * 1000;
 
 /// How long a message's far ends are kept from when it was first
@@ -76,8 +78,9 @@ impl Noted {
     /// message `id`, `sent` there by that link or held there already.
     /// One sent stays sent, whatever is noted of it after.
     pub(super) fn note(&self, machine: &str, id: &str, sent: bool) {
-        let since = jiff::Timestamp::now().as_millisecond() - NOTED_WITHIN;
-        if !super::folders::sent_since(id, since) {
+        let wall = jiff::Timestamp::now().as_millisecond();
+        let near = |sent: i64| sent.abs_diff(wall) <= NOTED_WITHIN.unsigned_abs();
+        if !super::folders::sent_at(id).is_some_and(near) {
             return;
         }
         let now = Instant::now();
@@ -114,5 +117,82 @@ impl Noted {
             return None;
         }
         Some(notes.by_id.get(id).cloned().unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An id saying it was sent `ahead` milliseconds after now, apart
+    /// from every other by its `tail`.
+    fn id_at(ahead: i64, tail: usize) -> String {
+        let at = jiff::Timestamp::now().as_millisecond() + ahead;
+        format!("{at}-OWN001-1-{tail:08x}")
+    }
+
+    // The node asks after no line stamped far from now, on either
+    // side, so nothing else need be noted: one stamped well ahead was,
+    // and a far end listing ids of the future filled what is kept.
+    // The rest holds what the module's opening says of it: one sent
+    // stays sent, one stamped long ago isn't noted, each is forgotten
+    // in its time, and past the most kept nothing is answered for as
+    // long as one lost could be asked after.
+    #[tokio::test(start_paused = true)]
+    async fn only_what_the_node_asks_after_is_noted_and_kept_within_bounds() {
+        let noted = Noted::default();
+        let ends = |id: &str| noted.has(id).expect("what is kept can say");
+        let minute = 60 * 1000;
+
+        let id = id_at(0, 0);
+        noted.note("kestrel", &id, true);
+        noted.note("kestrel", &id, false);
+        noted.note("osprey", &id, false);
+        assert_eq!(
+            ends(&id),
+            vec![("kestrel".to_owned(), true), ("osprey".to_owned(), false)],
+            "one sent stays sent, and each far end is kept once"
+        );
+        assert!(ends(&id_at(0, 1)).is_empty(), "none where no link noted");
+
+        let near = [
+            id_at(minute - NOTED_WITHIN, 2),
+            id_at(NOTED_WITHIN - minute, 3),
+        ];
+        let far = [
+            id_at(-NOTED_WITHIN - minute, 4),
+            id_at(NOTED_WITHIN + minute, 5),
+        ];
+        for id in near.iter().chain(&far) {
+            noted.note("kestrel", id, true);
+        }
+        assert!(
+            near.iter().all(|id| !ends(id).is_empty()),
+            "one stamped within ten minutes of now is noted"
+        );
+        assert!(ends(&far[0]).is_empty(), "one stamped long ago isn't");
+        assert!(ends(&far[1]).is_empty(), "nor one stamped well ahead");
+
+        let nearly = KEPT_FOR.saturating_sub(Duration::from_secs(1));
+        tokio::time::advance(nearly).await;
+        assert!(!ends(&id).is_empty(), "kept until its time");
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert!(ends(&id).is_empty(), "and forgotten at it");
+
+        let most: Vec<String> = (0..=MOST).map(|tail| id_at(0, 10 + tail)).collect();
+        for id in &most {
+            noted.note("kestrel", id, false);
+        }
+        assert!(
+            noted.has(&most[MOST]).is_none(),
+            "past the most kept, nothing is answered for any"
+        );
+        tokio::time::advance(nearly).await;
+        assert!(
+            noted.has(&most[MOST]).is_none(),
+            "for as long as one lost could be asked after"
+        );
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert!(noted.has(&most[MOST]).is_some(), "and no longer");
     }
 }

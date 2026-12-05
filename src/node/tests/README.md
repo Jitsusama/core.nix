@@ -10,4 +10,5 @@ module of its `tests` that shares its helpers:
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
-  sender is told once a minute, with how many went untold.
+  sender is told once a minute, of every line; and a line passed over
+  at a bound is said in the log.
