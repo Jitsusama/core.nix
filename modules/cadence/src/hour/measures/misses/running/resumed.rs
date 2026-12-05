@@ -76,8 +76,18 @@ pub fn hosts_resumed(now: i64) -> Option<Vec<(String, i64)>> {
                     asked.extend(["-p", property]);
                 }
                 asked.push(unit);
-                let at = resumed(&command("systemctl", &asked).ok()?, now)?;
-                Some((host.to_owned(), at))
+                // A host systemd won't answer for reads as not resuming,
+                // so the journal says which, rather than its sessions
+                // reading as gone with nothing to say why.
+                let shown = command("systemctl", &asked)
+                    .inspect_err(|err| {
+                        eprintln!(
+                            "cadence: when {unit} last resumed couldn't be asked, so it \
+                             reads as not resuming: {err}"
+                        );
+                    })
+                    .ok()?;
+                Some((host.to_owned(), resumed(&shown, now)?))
             })
             .collect(),
     )

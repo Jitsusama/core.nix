@@ -138,6 +138,22 @@ pub struct Question {
     pub text: String,
 }
 
+/// How the gone watcher starts again, for the orchestrator: by its
+/// session, and where, when it was last on another machine, since a
+/// session starts again where its log is; nothing when none is known.
+fn restart(s: &Snapshot) -> String {
+    match (&s.watcher_session, &s.watcher_on) {
+        (Some(session), None) => {
+            format!(" Its session is {session}, which `pi --session` starts again.")
+        }
+        (Some(session), Some(on)) => format!(
+            " Its session is {session}, last on {on}: `pi --session` starts it again there, \
+             not on this machine."
+        ),
+        (None, _) => String::new(),
+    }
+}
+
 /// One tick: what to ask whom, given the snapshot and what was asked
 /// before. Each question to the watcher or the switcher is remembered by
 /// its key once it has gone, with [`State::asked_as`], so its answer can
@@ -162,12 +178,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     } else {
         let down = *state.down_since.get_or_insert(s.now);
         if s.now - down >= DOWN_FOR {
-            let restart = s
-                .watcher_session
-                .as_ref()
-                .map_or_else(String::new, |session| {
-                    format!(" Its session is {session}, which `pi --session` starts again.")
-                });
+            let restart = restart(s);
             escalate(
                 state,
                 format!("down:{down}"),
@@ -863,20 +874,26 @@ mod tests {
 
     #[test]
     fn a_watcher_gone_ten_minutes_is_told_to_the_orchestrator_with_its_session() {
-        let mut state = State::default();
-        let mut s = calm(100_000);
-        s.watcher_alive = false;
-        s.watcher_session = Some("01a1ae37".into());
-        assert_eq!(tick(&s, &mut state), [] as [Question; 0]);
-        s.now += DOWN_FOR;
-        s.last_card = Some(s.now);
-        let asked = tick(&s, &mut state);
-        assert_eq!(asked.len(), 1);
-        assert_eq!(asked[0].to, To::Orchestrator);
-        assert!(
-            asked[0].text.contains("01a1ae37"),
-            "the gone watcher's session wasn't named: {}",
-            asked[0].text
-        );
+        let here = " Its session is 01a1ae37, which `pi --session` starts again. The latest";
+        let there = " Its session is 01a1ae37, last on a-room: `pi --session` starts it again \
+                     there, not on this machine. The latest";
+        for (on, said) in [(None, here), (Some("a-room"), there)] {
+            let mut state = State::default();
+            let mut s = calm(100_000);
+            s.watcher_alive = false;
+            s.watcher_session = Some("01a1ae37".into());
+            s.watcher_on = on.map(str::to_owned);
+            assert_eq!(tick(&s, &mut state), [] as [Question; 0]);
+            s.now += DOWN_FOR;
+            s.last_card = Some(s.now);
+            let asked = tick(&s, &mut state);
+            assert_eq!(asked.len(), 1);
+            assert_eq!(asked[0].to, To::Orchestrator);
+            assert!(
+                asked[0].text.contains(said),
+                "the gone watcher's session, or where it starts again, wasn't said: {}",
+                asked[0].text
+            );
+        }
     }
 }
