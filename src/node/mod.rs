@@ -24470,14 +24470,16 @@ esac
     // KP0L6A b07715eb, toward packing: a room's carried session keeps
     // its hold here until the machine it went to holds it. Its harness
     // marks the hold parked as it leaves (XL4N3E 4c0686c8), and the
-    // node lets that hold go only once the session is seen running
-    // there; nothing ended it before, so a room kept every such hold.
+    // node lets that hold go only once the session is held there;
+    // nothing ended it before, so a room kept every such hold.
     // Round 000019: held there is the other node's word that a holder
-    // keeps it, with the session's own that it left and no presence of
-    // it standing anywhere else; a look says what it lets go on the
-    // node's loop, so what a look keeps is read without a wait.
+    // keeps it, with the session's own that it left; a look says what
+    // it lets go on the node's loop, so what a look keeps is read
+    // without a wait. Round 000021: the one presence the node keeps
+    // of the session is that machine's, and no other session stands
+    // here in the hold.
     #[tokio::test]
-    async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_runs_there() {
+    async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_is_held_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut stand_ins = LetGo::default();
         a_desk_names_no_hold_in_its_carry(dir.path(), &mut stand_ins).await;
@@ -24509,15 +24511,21 @@ esac
             let_go_said().len()
         };
         let at = jiff::Timestamp::now().to_string();
-        let there = |held: Option<&str>| {
+        let there = |machine: &str, held: Option<&str>| {
             let mut there = json!({"session": "s-harbour", "addresses": ["harbor"],
                                    "groups": [], "at": at});
             if let Some(held) = held {
                 there[mesh::HELD_AS] = json!(held);
             }
-            store.start_elsewhere("s-harbour", "tern", there);
+            store.start_elsewhere("s-harbour", machine, there);
         };
-        let ended = json!({"session": "s-harbour"});
+        let here = |session: &str, hold: &str| {
+            let here = json!({"session": session, "addresses": [session], "groups": [],
+                              "busy": false, "state": "listening", "at": at,
+                              "owner": {"pid": 7003, "startTicks": started_at(7003)},
+                              "wake": hold::wake(&held, hold)});
+            store.start_here(session, here, true);
+        };
         let (left, refusal) = (
             handover.join("s-harbour.done.json"),
             handover.join("s-harbour.refused.json"),
@@ -24525,30 +24533,40 @@ esac
         // Parked, left and ended here, but not yet seen where it went.
         records(&held, "5e551011", None);
         writes_since(&left, "{}");
-        store.start_here("s-harbour", ended.clone(), false);
+        store.start_here("s-harbour", json!({"session": "s-harbour"}), false);
         assert_eq!(looks(), 0, "its hold is kept until it is held there");
-        there(None);
+        there("tern", None);
         assert_eq!(looks(), 0, "seen on tern, whose node says no holder");
-        there(Some("e0d4"));
+        there("tern", Some("e0d4"));
         records(&held, "5e551011", Some(program));
         assert_eq!(looks(), 0, "a hold whose program runs is never ended");
         records(&held, "5e551011", None);
         fs::remove_file(&left).expect("its done file is taken away");
         assert_eq!(looks(), 0, "nor one whose session never said it left");
         writes_since(&left, "{}");
-        let again = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
-                           "busy": false, "state": "listening", "at": at,
-                           "owner": {"pid": 7003, "startTicks": started_at(7003)}});
-        store.start_here("s-harbour-again", again, true);
-        assert_eq!(looks(), 0, "nor while the session stands here too");
-        store.start_here("s-harbour-again", ended, false);
+        // Held, but not where its carry sent it: on another machine,
+        // or back here in another hold. The node keeps one presence
+        // of a session, so each of these is all it sees of it (round
+        // 000021, F2, F3).
+        there("osprey", Some("e0d4"));
+        assert_eq!(looks(), 0, "nor one held on a machine it wasn't sent to");
+        here("s-harbour", "5e552022");
+        assert_eq!(looks(), 0, "nor one back here, held in another hold");
+        there("tern", Some("e0d4"));
+        // A hold outlives a conversation: another session standing
+        // here in the hold the line names keeps it (F9, F12).
+        here("s-quay", "5e551011");
+        assert_eq!(looks(), 0, "nor a hold another session stands in here");
+        store.start_here("s-quay", json!({"session": "s-quay"}), false);
         let refused = json!({"session": "s-harbour", "why": "a push is running", "at": at});
         writes_since(&refusal, &refused.to_string());
         assert_eq!(looks(), 0, "nor one whose session refused the carry");
         fs::remove_file(&refusal).expect("its refusal is taken away");
 
-        // Woken between a look and its end: the end reads for itself,
-        // keeps the hold, and the next look takes it up again.
+        // A wake said between a look and its end, and not yet taken by
+        // its holder: the end reads for itself, keeps the hold, and
+        // the next look takes it up again. This stand-in holder never
+        // takes the wake; a real one does within a second (F1, F10).
         let wake = hold::wake(&held, "5e551011");
         fs::write(&wake, "").expect("a wake is said beside it");
         let record = held.join("5e551011.json");
@@ -24559,7 +24577,7 @@ esac
         };
         tokio::time::timeout(PATIENCE, kept)
             .await
-            .expect("a hold woken before its end is kept and looked at again");
+            .expect("a hold with a wake beside it is kept and looked at again");
         assert!(runs(holder) && record.exists(), "kept while a wake stands");
         fs::remove_file(&wake).expect("the wake is taken");
         let gone = async {
