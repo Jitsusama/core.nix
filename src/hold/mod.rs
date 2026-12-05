@@ -450,23 +450,50 @@ fn recorded(path: &Path) -> Option<Held> {
     use std::io::Read as _;
     let file = open_small(path).ok()?;
     let looked = file.metadata().ok()?;
+    if !looked.is_file() {
+        return None;
+    }
     // Its length is asked first, so one that goes on costs no read;
     // the read is bounded all the same, since a file may grow.
-    if !looked.is_file() || looked.len() > RECORD_MOST {
+    if looked.len() > RECORD_MOST {
+        say_longer(path);
         return None;
     }
     let mut said = Vec::new();
     let read = file.take(RECORD_MOST + 1).read_to_end(&mut said).ok()?;
     if u64::try_from(read).is_ok_and(|read| read > RECORD_MOST) {
+        say_longer(path);
         return None;
     }
     serde_json::from_slice(&said).ok()
 }
 
+/// Says in the log that the record at `path` is passed over as longer
+/// than is read, once for each path while this process runs, since
+/// what is held is read again and again: a hold whose holder may well
+/// run then stands in no list, which nothing else would say.
+fn say_longer(path: &Path) {
+    use std::collections::HashSet;
+    use std::sync::{LazyLock, Mutex, PoisonError};
+    static SAID: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
+    let first = SAID
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(path.to_owned());
+    if first {
+        crate::lines::say(&format!(
+            "the record {} is longer than the {RECORD_MOST} bytes read of one, so its hold \
+             is in no list while it is, though its holder may run; this is said once",
+            path.display()
+        ));
+    }
+}
+
 /// Every session held in `dir` whose holder still runs, oldest first.
 /// A record that is a pipe, a link or a file that goes on is passed
 /// over as one that doesn't parse is, so nothing left among them
-/// holds up whoever reads what is held.
+/// holds up whoever reads what is held; one passed over for its
+/// length is said in the log, once.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
     let Ok(entries) = fs::read_dir(dir) else {
