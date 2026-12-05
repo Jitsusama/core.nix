@@ -10,5 +10,6 @@
   heard, keeping beside it what was told while shut, and walks nowhere once a key took the
   cursor; and sessions come while it was shut are wrapped a few rows a frame once home is
   drawn, each share in a frame of its own or on the fallback's timer by what the shell says,
-  the word typed after them making no row
+  the run asked as a kept opening's whose frame is drawn already, and the word typed after
+  them making no row
 ''

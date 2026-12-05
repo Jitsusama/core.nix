@@ -1,12 +1,13 @@
 // Which of Agents' rows a frame wraps ahead of the key that would pay for
 // them, run in Qt's own JavaScript engine, the one the shell runs it in:
-// a few a frame, each frame asked of what's owed then, the run ended once
-// the launcher shuts or leaves who asked, and how it's said once it ends.
-// The `agents-wraps-a-few-rows-a-frame-ahead` check copies
-// modules/quickshell/launcher/WrapAhead.js and tests/lib/Expect.js beside
-// this file and runs it offscreen. A launcher stood in holds each frame
-// asked for until the case runs it, so every case holds counts and orders,
-// none a time.
+// a few a turn, each turn asked of what's owed then and run by the frame
+// the launcher draws next or the fallback beside it, once between them,
+// the run ended once the launcher shuts or leaves who asked, and how it's
+// said once it ends. The `agents-wraps-a-few-rows-a-frame-ahead` check
+// copies modules/quickshell/launcher/WrapAhead.js and tests/lib/Expect.js
+// beside this file and runs it offscreen. A launcher stood in holds each
+// frame asked for until the case draws it, and the fallback until the
+// case fires it, so every case holds counts and orders, none a time.
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/WrapAhead.js" as WrapAhead
@@ -15,48 +16,70 @@ QtObject {
     Component.onCompleted: Expect.run(cases)
 
     // A launcher and Agents' rows stood in, as Agents.qml gives them to a
-    // run that takes `most` rows a frame: `soon` holds the frame asked for
-    // until `step` runs it, numbered as the launcher numbers its frames,
-    // the tree owes each of `keys` not in `wrapped`, and at home the top
-    // level each of `tops` not made, worked out only when asked for
-    // (`topsAsked`). It notes each frame asked, what each wrapped, and how
-    // the run ended.
+    // run that takes `most` rows a turn. What waits on a frame is held
+    // until `step` draws one, numbered as the launcher numbers its frames,
+    // and the fallback is armed or not as the run asks, run only when
+    // `fire` finds it armed. The tree owes each of `keys` not in `wrapped`,
+    // the closed orchestrators each of `closed`, and home alone each of
+    // `tops`, the lists after the tree's worked out only when asked for
+    // (`topsAsked`). A turn's share is read as Agents.qml reads it, a list
+    // for the tree, the closed and home each. It notes each frame asked,
+    // what each turn wrapped, and how the run ended. A key in `sticks` is
+    // taken and never wrapped, as a row its wrapping leaves owed.
     function stood(keys, tops, most) {
-        const there = { shown: false, home: true, keys, tops, wrapped: [], asks: 0, frame: 100,
-            waiting: null, ends: [], topsAsked: 0, throws: null, atOnce: false };
+        const there = { shown: false, home: true, keys, closed: [], tops, wrapped: [], asks: 0,
+            frame: 100, framed: [], armed: false, ends: [], topsAsked: 0, throws: null,
+            atOnce: false, sticks: [] };
         there.run = WrapAhead.none();
+        const owes = from => from.filter(key => !there.wrapped.includes(key));
         there.ways = {
+            most,
+            turns: WrapAhead.turns(),
             shown: () => there.shown,
             home: () => there.home,
-            owed: home => [there.keys.filter(key => !there.wrapped.includes(key)), () => {
-                    there.topsAsked += 1;
-                    return home ? there.tops.filter(key => !there.wrapped.includes(key)) : [];
-                }],
-            wrap: now => now.forEach(each => each.forEach(key => {
+            owed: () => ({ shown: [owes(there.keys), () => owes(there.closed)], home: [() => {
+                        there.topsAsked += 1;
+                        return owes(there.tops);
+                    }] }),
+            wrap: now => [now[0], now[1], now[2]].forEach(each => each.forEach(key => {
                     if (key === there.throws)
                         throw new Error(`${key} can't be wrapped`);
-                    there.wrapped.push(key);
+                    if (!there.sticks.includes(key))
+                        there.wrapped.push(key);
                 })),
-            soon: () => {
+            // A shut launcher runs what waits on a frame at once, given
+            // nothing, as Launcher.qml's afterFrame does.
+            frame: then => {
                 there.asks += 1;
-                there.frame += 1;
-                const at = there.frame;
-                there.waiting = () => WrapAhead.frame(there.run, there.ways, most, at);
                 if (there.atOnce)
-                    there.step();
+                    then();
+                else
+                    there.framed.push(then);
             },
+            wait: armed => {
+                there.armed = armed;
+            },
+            felt: work => work(),
             ended: (said, run, left) => there.ends.push({ said, left,
                 reported: WrapAhead.reported(run, most, left) })
         };
-        // Runs the frame asked for, as the launcher does once one is drawn;
-        // false where none is.
+        // Draws a frame, as the launcher does: everything that waited on
+        // one runs, given its number; false where nothing waited.
         there.step = () => {
-            const frame = there.waiting;
-            there.waiting = null;
-            frame?.();
-            return frame !== null;
+            const waited = there.framed;
+            there.framed = [];
+            there.frame += waited.length > 0 ? 1 : 0;
+            waited.forEach(then => then(0, there.frame));
+            return waited.length > 0;
         };
-        // Runs every frame asked for until none is.
+        // The fallback's timer running out; false where it isn't armed.
+        there.fire = () => {
+            const armed = there.armed;
+            if (armed)
+                WrapAhead.timed(there.run, there.ways);
+            return armed;
+        };
+        // Draws frames until nothing waits on one.
         there.stepAll = () => {
             for (let at = 0; there.step(); at += 1)
                 Expect.expect("the run ends", at < 100, JSON.stringify(there.run));
@@ -65,50 +88,51 @@ QtObject {
     }
 
     function wholeRuns() {
-        const whole = stood(["a", "b", "c"], ["top:a", "top:b"], 2);
-        WrapAhead.ask(whole.run, "typing", whole.ways);
+        const whole = stood(["a", "b", "c", "d", "e"], ["top:a", "top:b"], 2);
+        WrapAhead.ask(whole.run, "typing", whole.ways, "undrawn");
         Expect.same("asking wraps nothing until its frame runs", whole.wrapped, []);
         whole.stepAll();
-        Expect.same("a run at home wraps the tree's rows, then the top level's, a frame's count"
-            + " at a time", whole.wrapped, ["a", "b", "c", "top:a", "top:b"]);
-        Expect.same("and ends whole, saying each frame's count and where it ran", whole.ends,
-            [{ said: "agents wrapped 5 rows ahead in 3 frames, at most 2 a frame", left: false,
-                reported: "2@101 2@102 1@103 of 5 at most 2" }]);
-        Expect.same("one frame asked for each", whole.asks, 3);
+        Expect.same("a run at home wraps the tree's rows, then the top level's, a turn's count"
+            + " at a time", whole.wrapped, ["a", "b", "c", "d", "e", "top:a", "top:b"]);
+        Expect.same("and ends whole, saying each turn's count and where it ran", whole.ends,
+            [{ said: "agents wrapped 7 rows ahead in 4 frames, at most 2 a frame", left: false,
+                reported: "2@101 2@102 2@103 1@104 of 7 at most 2 undrawn" }]);
+        Expect.same("one frame asked for each", whole.asks, 4);
         Expect.same("the top level's rows read as the run begins, to count what's owed, then only"
-            + " once a frame has room for them", whole.topsAsked, 3);
+            + " by a turn with room for them: not the second, which the tree's rows more than"
+            + " fill", whole.topsAsked, 3);
 
         const twenty = Array.from({ length: 20 }, (_, at) => `row:${at}`);
         const eights = stood(twenty, [], WrapAhead.EACH);
-        WrapAhead.ask(eights.run, "typing", eights.ways);
+        WrapAhead.ask(eights.run, "typing", eights.ways, "undrawn");
         eights.stepAll();
-        Expect.same("twenty rows are wrapped a frame's count at a time, in their order",
+        Expect.same("twenty rows are wrapped a turn's count at a time, in their order",
             [eights.run.counts, eights.wrapped], [[8, 8, 4], twenty]);
         const some = stood(twenty, [], 8);
         some.wrapped.push("row:0", "row:9", "row:19");
-        WrapAhead.ask(some.run, "typing", some.ways);
+        WrapAhead.ask(some.run, "typing", some.ways, "undrawn");
         some.stepAll();
         Expect.same("and rows wrapped before are left alone", some.run.counts, [8, 8, 1]);
 
         // A run after one ended begins anew, its counts its own, and one
         // with nothing owed says nothing.
-        whole.keys.push("d");
-        WrapAhead.ask(whole.run, "typing", whole.ways);
+        whole.keys.push("f");
+        WrapAhead.ask(whole.run, "typing", whole.ways, "undrawn");
         whole.stepAll();
         Expect.same("a run after another counts only its own", whole.ends[1],
             { said: "agents wrapped 1 row ahead in 1 frame, at most 2 a frame", left: false,
-                reported: "1@104 of 1 at most 2" });
-        WrapAhead.ask(whole.run, "typing", whole.ways);
+                reported: "1@105 of 1 at most 2 undrawn" });
+        WrapAhead.ask(whole.run, "typing", whole.ways, "undrawn");
         whole.stepAll();
         Expect.same("a run with nothing owed says nothing", whole.ends[2].said, null);
     }
 
     function leftRuns() {
-        // The launcher shut, or stepped into a place, between two frames:
+        // The launcher shut, or stepped into a place, between two turns:
         // the next ends the run, wraps nothing more and says the rest was
         // left.
         const left = stood(["a", "b", "c", "d", "e"], ["top:a"], 2);
-        WrapAhead.ask(left.run, "typing", left.ways);
+        WrapAhead.ask(left.run, "typing", left.ways, "undrawn");
         left.step();
         left.home = false;
         left.step();
@@ -116,38 +140,43 @@ QtObject {
         Expect.same("and says the rest was left, of how many", left.ends,
             [{ said: "agents wrapped 2 of 6 rows owed ahead in 1 frame, at most 2 a frame, the"
                 + " rest left as the launcher moved on", left: true,
-                reported: "2@101 of 6 at most 2 and left" }]);
-        Expect.same("asking no frame after it", left.step(), false);
+                reported: "2@101 of 6 at most 2 undrawn and left" }]);
+        Expect.same("asking no frame after it, the fallback stopped",
+            [left.step(), left.armed], [false, false]);
 
-        // A key that reads every row between two frames leaves the next
+        // A key that reads every row between two turns leaves the next
         // none owed: the run ends whole, saying how few of those owed it
         // wrapped.
         const read = stood(["a", "b", "c", "d", "e"], [], 2);
-        WrapAhead.ask(read.run, "typing", read.ways);
+        WrapAhead.ask(read.run, "typing", read.ways, "undrawn");
         read.step();
         read.wrapped.push("c", "d", "e");
         read.stepAll();
         Expect.same("a run a key read the rest of says how many it wrapped of those owed",
             read.ends, [{ said: "agents wrapped 2 of 5 rows owed ahead in 1 frame, at most 2 a"
-                + " frame", left: false, reported: "2@101 of 5 at most 2" }]);
+                + " frame", left: false, reported: "2@101 of 5 at most 2 undrawn" }]);
 
+        // While Agents is shown and home isn't, its tree's rows and the
+        // closed orchestrators' are wrapped, which the rows shown read, and
+        // the top level's aren't, which only home's typing finds.
         const shown = stood(["a"], ["top:a"], 2);
+        shown.closed = ["shut:a"];
         shown.home = false;
         shown.shown = true;
-        WrapAhead.ask(shown.run, "shown", shown.ways);
+        WrapAhead.ask(shown.run, "shown", shown.ways, "");
         shown.stepAll();
-        Expect.same("a run for Agents shown wraps no row of the top level's", shown.wrapped,
-            ["a"]);
+        Expect.same("a run for Agents shown wraps the tree's rows and the closed orchestrators',"
+            + " no row of the top level's", shown.wrapped, ["a", "shut:a"]);
     }
 
     function askedAgain() {
-        // Asked again while its frame waits, by a placing or an opening,
+        // Asked again while its turn waits, by a placing or an opening,
         // a run asks no second frame and goes on from what isn't wrapped.
         const twice = stood(["a", "b", "c"], [], 2);
-        WrapAhead.ask(twice.run, "typing", twice.ways);
+        WrapAhead.ask(twice.run, "typing", twice.ways, "undrawn");
         twice.step();
-        WrapAhead.ask(twice.run, "shown", twice.ways);
-        WrapAhead.ask(twice.run, "typing", twice.ways);
+        WrapAhead.ask(twice.run, "shown", twice.ways, "");
+        WrapAhead.ask(twice.run, "typing", twice.ways, "undrawn");
         Expect.same("a run asked again mid-run asks no second frame", twice.asks, 2);
         twice.home = false;
         twice.shown = true;
@@ -155,29 +184,111 @@ QtObject {
         Expect.same("and whoever asked since keeps it going, no row wrapped twice",
             [twice.wrapped, twice.run.counts], [["a", "b", "c"], [2, 1]]);
 
-        // A placing between frames lets a wrapped row go and brings a new
-        // one: the frames go on from what isn't wrapped, the row let go
+        // A placing between turns lets a wrapped row go and brings a new
+        // one: the turns go on from what isn't wrapped, the row let go
         // wrapped once more, no other twice, and none begun again from the
         // top.
         const placed = stood(["a", "b", "c", "d", "e"], [], 2);
-        WrapAhead.ask(placed.run, "typing", placed.ways);
+        WrapAhead.ask(placed.run, "typing", placed.ways, "undrawn");
         placed.step();
         placed.wrapped.splice(placed.wrapped.indexOf("a"), 1);
         placed.keys.push("f");
-        WrapAhead.ask(placed.run, "shown", placed.ways);
+        WrapAhead.ask(placed.run, "shown", placed.ways, "");
         placed.stepAll();
-        Expect.same("a placing between frames is taken up by the frames after it",
+        Expect.same("a placing between turns is taken up by the turns after it",
             [placed.wrapped, placed.run.counts],
             [["b", "a", "c", "d", "e", "f"], [2, 2, 2, 1]]);
     }
 
+    function fallbacks() {
+        // Niri sends no frame to a surface it needn't draw: every turn of
+        // a placing's run is then the fallback's, the run ends as it would
+        // by frames, and the frames that come at last run nothing.
+        const twenty = Array.from({ length: 20 }, (_, at) => `row:${at}`);
+        const held = stood(twenty, [], 8);
+        held.shown = true;
+        WrapAhead.ask(held.run, "shown", held.ways, "");
+        Expect.same("a placing's run arms the fallback beside its first frame", held.armed, true);
+        const fired = [held.fire(), held.fire(), held.fire(), held.fire()];
+        Expect.same("with no frame drawn the fallback runs every turn, and is stopped once the"
+            + " run ends", [fired, held.wrapped.length, held.armed],
+            [[true, true, true, false], 20, false]);
+        Expect.same("the run saying which turns no frame was drawn for", held.ends,
+            [{ said: "agents wrapped 20 rows ahead in 3 turns, 3 with no frame drawn, at most 8 a"
+                + " turn", left: false,
+                reported: "8@timer 8@timer 4@timer of 20 at most 8 placed" }]);
+        Expect.same("the frames asked for, drawn at last, wrap nothing and ask nothing",
+            [held.step(), held.wrapped.length, held.ends.length, held.framed.length],
+            [true, 20, 1, 0]);
+
+        // A frame drawn runs its turn and stops the fallback beside it, so
+        // a turn is run once between them, and the next arms it again.
+        // Enough rows that a turn is left after the frame's: a frame that
+        // ran the fallback's turn again would take two shares.
+        const more = Array.from({ length: 28 }, (_, at) => `row:${at}`);
+        const both = stood(more, [], 8);
+        both.shown = true;
+        WrapAhead.ask(both.run, "shown", both.ways, "");
+        both.step();
+        Expect.same("a frame drawn runs its turn, the next turn's fallback armed",
+            [both.run.counts, both.armed], [[8], true]);
+        both.fire();
+        both.step();
+        Expect.same("a turn the fallback ran isn't run again by its frame, which runs nothing;"
+            + " the turn after is that frame's, and one more is asked",
+            [both.run.counts, both.run.at, both.ends.length, both.framed.length],
+            [[8, 8, 8], [101, "timer", 102], 0, 1]);
+        both.stepAll();
+        Expect.same("and the run says the turn no frame was drawn for", both.ends,
+            [{ said: "agents wrapped 28 rows ahead in 4 turns, 1 with no frame drawn, at most 8 a"
+                + " turn", left: false,
+                reported: "8@101 8@timer 8@102 4@103 of 28 at most 8 placed" }]);
+
+        // A kept opening fills once its first frame is drawn, so home is on
+        // screen as its run is asked, and the frame after the fill is one
+        // niri may not send: its first turn has the fallback beside it.
+        const kept = stood(twenty, [], 8);
+        WrapAhead.ask(kept.run, "typing", kept.ways, "drawn");
+        Expect.same("an opening drawn already arms the fallback beside its first frame, which"
+            + " runs that turn where no frame comes",
+            [kept.armed, kept.fire(), kept.run.counts, kept.run.at],
+            [true, true, [8], ["timer"]]);
+        kept.fire();
+        kept.fire();
+        Expect.same("its run said as an opening's that was drawn", kept.ends[0].reported,
+            "8@timer 8@timer 4@timer of 20 at most 8 drawn");
+
+        // The first turn of a run asked by an opening not yet drawn waits
+        // on the opening's own frame alone, so a slow opening wraps no row
+        // before home is drawn; every turn after it has the fallback
+        // beside it.
+        const opened = stood(twenty, [], 8);
+        WrapAhead.ask(opened.run, "typing", opened.ways, "undrawn");
+        Expect.same("an opening not yet drawn arms no fallback beside its first frame, so none"
+            + " runs before it", [opened.armed, opened.fire(), opened.wrapped.length],
+            [false, false, 0]);
+        opened.step();
+        Expect.same("and arms it beside every frame after", [opened.run.counts, opened.armed],
+            [[8], true]);
+        Expect.same("a placing's ask while an opening's first turn waits arms none either",
+            (() => {
+                const first = stood(twenty, [], 8);
+                first.shown = true;
+                WrapAhead.ask(first.run, "typing", first.ways, "undrawn");
+                WrapAhead.ask(first.run, "shown", first.ways, "");
+                return first.armed;
+            })(), false);
+    }
+
     function mishaps() {
-        // A row that throws ends its frame and so its run, nothing said;
+        // A row that throws ends its turn and so its run, nothing said;
         // the run asked again begins anew and asks its frame, rather than
         // waiting for ever on one that was never asked.
         const thrown = stood(["a", "b", "c"], [], 2);
         thrown.throws = "b";
-        WrapAhead.ask(thrown.run, "typing", thrown.ways);
+        thrown.shown = true;
+        WrapAhead.ask(thrown.run, "shown", thrown.ways, "");
+        Expect.same("a placing's turn has the fallback beside it", thrown.armed, true);
         let threw = "";
         try {
             thrown.step();
@@ -186,32 +297,55 @@ QtObject {
         }
         Expect.same("a row that throws is thrown to the launcher, which says it", threw,
             "b can't be wrapped");
-        Expect.same("leaving no frame asked", [thrown.run.asked, thrown.waiting], [false, null]);
+        Expect.same("leaving no turn asked, no frame waited on and no fallback armed",
+            [thrown.run.asked, thrown.framed.length, thrown.armed], [false, 0, false]);
         thrown.throws = null;
-        WrapAhead.ask(thrown.run, "typing", thrown.ways);
+        WrapAhead.ask(thrown.run, "shown", thrown.ways, "");
         thrown.stepAll();
         Expect.same("and the run asked again begins anew and wraps what's owed",
             [thrown.wrapped, thrown.run.counts, thrown.ends.length], [["a", "b", "c"], [2], 1]);
 
-        // A launcher that runs what waits on a frame at once, as a shut
-        // one does: every frame runs inside the ask, each row wrapped once,
-        // and the run is left asking nothing, so the next ask begins one.
+        // A launcher that runs what waits on a frame at once, given no
+        // frame, as a shut one does: every turn runs inside the ask, each
+        // row wrapped once and said as run in no frame, and the run is left
+        // asking nothing, so the next ask begins one.
         const atOnce = stood(["a", "b", "c"], [], 2);
         atOnce.atOnce = true;
-        WrapAhead.ask(atOnce.run, "typing", atOnce.ways);
+        WrapAhead.ask(atOnce.run, "typing", atOnce.ways, "undrawn");
         Expect.same("a frame run at once runs the run to its end, each row wrapped once",
-            [atOnce.wrapped, atOnce.run.counts, atOnce.run.asked, atOnce.ends.length],
-            [["a", "b", "c"], [2, 1], false, 1]);
+            [atOnce.wrapped, atOnce.run.counts, atOnce.run.asked, atOnce.armed],
+            [["a", "b", "c"], [2, 1], false, false]);
+        Expect.same("its turns said as run with no frame drawn", atOnce.ends,
+            [{ said: "agents wrapped 3 rows ahead in 2 turns, 2 with no frame drawn, at most 2 a"
+                + " turn", left: false, reported: "2@? 1@? of 3 at most 2 undrawn" }]);
         atOnce.keys.push("d");
-        WrapAhead.ask(atOnce.run, "typing", atOnce.ways);
+        WrapAhead.ask(atOnce.run, "typing", atOnce.ways, "undrawn");
         Expect.same("and the next ask begins another", [atOnce.wrapped.length, atOnce.asks],
             [4, 3]);
+
+        // Rows a turn takes and their wrapping leaves owed are taken again
+        // every turn: the run stops past its bound, said so, rather than
+        // turning for as long as home stands.
+        const stuck = stood(["a", "b", "c"], [], 2);
+        stuck.sticks = ["a", "b"];
+        WrapAhead.ask(stuck.run, "typing", stuck.ways, "undrawn");
+        stuck.stepAll();
+        Expect.same("a run whose rows stay owed stops past its bound, wrapping nothing more",
+            [stuck.run.counts.length, stuck.wrapped, stuck.ends.length, stuck.ends[0].left],
+            [WrapAhead.bound(3, 2), [], 1, "stuck"]);
+        Expect.same("and says that it stopped, and after how many turns",
+            [stuck.ends[0].said, stuck.ends[0].reported.endsWith(" undrawn and stuck")],
+            ["agents stopped wrapping ahead after 13 turns for 3 rows owed, some still owed"
+                + " however often they were wrapped", true]);
+        Expect.same("asking no frame after it, the fallback stopped",
+            [stuck.step(), stuck.armed], [false, false]);
     }
 
     function cases() {
         wholeRuns();
         leftRuns();
         askedAgain();
+        fallbacks();
         mishaps();
 
         Expect.same("what's owed leaves out what's done, a fold after every session",
@@ -219,16 +353,16 @@ QtObject {
                 key => key === "fold" || key === "other"), ["a", "b", "c", "fold", "other"]);
         Expect.same("nothing owed is none", WrapAhead.owed(["a"], () => true, () => false), []);
 
-        Expect.same("a frame takes its count from the lists in their order",
+        Expect.same("a turn takes its count from the lists in their order",
             WrapAhead.sliced([["a", "b"], ["c", "d"], ["e"]], 3),
             { now: [["a", "b"], ["c"], []], more: true });
-        Expect.same("the frame that takes the last says none is left",
+        Expect.same("the turn that takes the last says none is left",
             WrapAhead.sliced([["a", "b"], [], ["e"]], 3),
             { now: [["a", "b"], [], ["e"]], more: false });
-        Expect.same("a frame its first list fills says whether the next holds any",
+        Expect.same("a turn its first list fills says whether the next holds any",
             [WrapAhead.sliced([["a", "b"], ["c"]], 2).more, WrapAhead.sliced([["a", "b"], []], 2)
                 .more], [true, false]);
-        Expect.same("a frame with nothing owed takes none",
+        Expect.same("a turn with nothing owed takes none",
             WrapAhead.sliced([[], []], 3), { now: [[], []], more: false });
         Expect.same("a count under one, or none, still takes a row, so a run always ends",
             [WrapAhead.sliced([["a", "b"]], 0), WrapAhead.sliced([["a", "b"]], undefined)],
@@ -238,13 +372,27 @@ QtObject {
             asked += 1;
             return ["z"];
         };
-        Expect.same("a list after one that more than fills the frame isn't worked out",
+        Expect.same("a list after one that more than fills the turn isn't worked out",
             [WrapAhead.sliced([["a", "b", "c"], later], 2), asked],
             [{ now: [["a", "b"], []], more: true }, 0]);
 
         Expect.same("a run not begun was asked by nobody and wrapped nothing", WrapAhead.none(),
-            { asked: false, shown: false, typing: false, owed: -1, counts: [], at: [] });
-        Expect.same("a frame wraps at home what an opening asked",
+            { asked: false, shown: false, typing: false, opening: "", turns: 0, owed: -1,
+                counts: [], at: [] });
+        Expect.same("a kept opening filled once its frame was drawn is drawn; one made whole,"
+            + " or filled before its frame, is not yet",
+            ["frame", "presented", "unpresented", "", "key", "click", "share", undefined]
+                .map(by => WrapAhead.opened(by)),
+            ["drawn", "drawn", "drawn", "undrawn", "undrawn", "undrawn", "undrawn", "undrawn"]);
+        const here = WrapAhead.addressed([{ address: "A1" }, { address: 7 }, {}, null,
+            { address: "constructor" }]);
+        Expect.same("a session is held by its address only where that's a string, and by no"
+            + " name every object has",
+            [Object.keys(here), "7" in here, "undefined" in here, "toString" in here],
+            [["A1", "constructor"], false, false, false]);
+        Expect.same("a run may take twice the turns its rows need and a few more",
+            [WrapAhead.bound(20, 8), WrapAhead.bound(3, 2), WrapAhead.bound(0, 0)], [14, 12, 8]);
+        Expect.same("a turn wraps at home what an opening asked",
             WrapAhead.still({ shown: false, typing: true }, false, true), { home: true });
         Expect.same("and the tree's alone while Agents is shown for a placing",
             WrapAhead.still({ shown: true, typing: false }, true, true), { home: false });
@@ -253,7 +401,7 @@ QtObject {
         Expect.same("nor for a placing once Agents isn't shown",
             WrapAhead.still({ shown: true, typing: false }, false, true), null);
 
-        const ran = (counts, owed) => ({ counts, owed, at: counts.map(() => "timer") });
+        const ran = (counts, owed) => ({ counts, owed, at: counts.map((_, nth) => 101 + nth) });
         Expect.same("a run that wrapped nothing says nothing",
             [WrapAhead.said(ran([], 0), 8, false), WrapAhead.said(ran([], 9), 8, true)],
             [null, null]);
@@ -262,13 +410,11 @@ QtObject {
         Expect.same("more than were owed at first, as a placing mid-run brings, are said plain",
             WrapAhead.said(ran([8, 3], 9), 8, false),
             "agents wrapped 11 rows ahead in 2 frames, at most 8 a frame");
-        Expect.same("a frame the fallback ran is reported as the timer's",
-            WrapAhead.reported(ran([8, 1], 9), 8, false), "8@timer 1@timer of 9 at most 8");
         Expect.same("a run is written in the journal where an opening asked it or it took more"
-            + " than a frame, a placing's one frame not",
-            [WrapAhead.written({ typing: true, counts: [1] }),
-                WrapAhead.written({ typing: false, counts: [8, 2] }),
-                WrapAhead.written({ typing: false, counts: [1] })], [true, true, false]);
+            + " than a turn, a placing's one turn not",
+            [WrapAhead.written({ opening: "drawn", counts: [1] }),
+                WrapAhead.written({ opening: "", counts: [8, 2] }),
+                WrapAhead.written({ opening: "", counts: [1] })], [true, true, false]);
 
         // A frame and the fallback beside it run a turn once between them.
         const taken = WrapAhead.turns();
