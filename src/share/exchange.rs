@@ -12741,6 +12741,89 @@ mod tests {
         );
     }
 
+    // Our council on the third cut, 5 December: a file refused for its
+    // path's length was asked for, crossed, and dropped with a line in
+    // the log, waited on by nothing, so a leaving worker was let go
+    // with a file only it held: the loss the cut before closed for a
+    // full quest.
+    #[test]
+    fn a_file_whose_path_is_too_long_is_waited_on_and_never_asked_for() {
+        let (_skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+
+        let asked = near.written_by_worker(QUEST, &named);
+
+        assert_eq!(
+            asked,
+            Vec::new(),
+            "what would be refused once it came is never asked for"
+        );
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "and the worker is waited on for it, never let go holding it"
+        );
+        let told = near.findings();
+        assert_eq!(told.len(), 1, "the quest's sessions are told: {told:?}");
+        assert!(
+            told.iter().all(|draft| !draft.text.contains("xxxx")),
+            "never in the worker's words: {told:?}"
+        );
+        near.written_by_worker(QUEST, &named);
+        assert_eq!(
+            (near.findings().len(), near.waiting_on().0),
+            (0, 1),
+            "said again, it is waited on still, and the sessions told no more"
+        );
+    }
+
+    // The same council: the file a full quest waits on was waited on
+    // whatever became of the writing, so taking the writing back, which
+    // let a held worker go before, let it go no longer.
+    #[test]
+    fn a_quest_whose_writing_is_taken_back_holds_its_worker_no_longer() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        assert!(
+            near.waiting_on().0 >= 1,
+            "a worker at its bound is waited on for what was refused"
+        );
+
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given to read alone");
+
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "one that may write the quest no longer is waited on for nothing it wrote"
+        );
+    }
+
+    // The same council: a Mac takes 1,024 bytes of a whole path, the
+    // record's own included, so a path of that length under a record
+    // made its folders there before the write of its file failed.
+    #[test]
+    fn a_workers_path_is_short_of_what_any_disk_here_takes() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let record = skiff.places.quests.join(QUEST);
+
+        tern_sends(&mut near, &format!("{}f.txt", "e/".repeat(300)), "x");
+
+        assert!(
+            !record.join("attachments/e").exists(),
+            "a path of some six hundred bytes makes no folder"
+        );
+    }
+
     // F18 too: a README's sessions are joined each against every other,
     // so a worker's README of many thousands held the quest's ledger for
     // as long as the worker cared to make it. Where either copy is past
