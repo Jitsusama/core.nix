@@ -282,3 +282,47 @@ it("bows a line to one side of the straight way, by a share of its length", () =
   assert.deepEqual(control([0, 0], [10, 0], 0.5), [5, 5], "a line along x should bow down");
   assert.deepEqual(control([0, 0], [10, 0], 0), [5, 0], "an unbowed line should stay straight");
 });
+
+// A family's head is the cell the rest hang from (weave.ts), so it stands
+// where a network's mark would, at the middle, and the cells that hang
+// from it keep their seeds round it as a network's do.
+it("stands a hub's head at its middle, with no seed, and frees the seed it had", () => {
+  const seeds: Seeds = new Map();
+  const family = (head: string | null, cells: readonly Seeded[]) =>
+    realmOf([hubOf("round", { head, cells })]);
+  const [tern, gull, kite] = ["tern", "gull", "kite"].map((id) => cellOn(id, "round", id));
+  assert.ok(tern && gull && kite);
+  const headed = family("tern", [tern, gull, kite]);
+  sow(seeds, headed);
+  assert.deepEqual(seeds.get("round"), ["gull", "kite"], "the head takes no seed");
+  const layout = layOut(headed, seeds);
+  const pos = placeCells(headed, layout, seeds);
+  assert.deepEqual(pos.get("tern"), where(layout, "round"));
+  assert.notDeepEqual(pos.get("gull"), where(layout, "round"));
+
+  // gull becomes the head: its seed is freed, and tern takes it.
+  const moved = family("gull", [tern, gull, kite]);
+  sow(seeds, moved);
+  assert.deepEqual(seeds.get("round"), ["tern", "kite"]);
+  assert.deepEqual(placeCells(moved, layOut(moved, seeds), seeds).get("gull"), where(layout, "round"));
+});
+
+it("turns the hubs on the ring by their rank, ahead of their machines and names", () => {
+  const hubs = [
+    hubOf("alder", { rank: 2, machine: "kestrel" }),
+    hubOf("birch", { rank: 0, machine: "osprey" }),
+    hubOf("cedar", { rank: 1, machine: "kestrel" }),
+  ];
+  const realm = realmOf(hubs, ["kestrel", "osprey"]);
+  const layout = layOut(realm, new Map());
+  const turn = (key: string): number => {
+    const [x, y] = where(layout, key);
+    // From the top, clockwise, as the ring is walked.
+    return (Math.atan2(y, x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+  };
+  const walked = ["alder", "birch", "cedar"].sort((one, other) => turn(one) - turn(other));
+  assert.deepEqual(walked, ["birch", "cedar", "alder"]);
+  const ranked = realmOf([hubOf("alder", { rank: 0 }), hubOf("birch", { rank: 1 })]);
+  const other = realmOf([hubOf("alder", { rank: 1 }), hubOf("birch", { rank: 0 })]);
+  assert.notEqual(layoutKeyOf(ranked, new Map()), layoutKeyOf(other, new Map()));
+});

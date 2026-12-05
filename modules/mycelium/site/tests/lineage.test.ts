@@ -288,3 +288,50 @@ it("a cell says what it split from only where its start doesn't name it", () => 
   assert.equal(splitSaid("SKIFF1", "SKIFF1"), undefined, "a split from its starter is said once");
   assert.equal(splitSaid(undefined, "SKIFF1"), undefined, "no split, nothing said");
 });
+
+// The map lays its cells out by who made whom (weave.ts), so a maker has
+// to be one: the cell the node's book says asked for the start. A starter
+// read from a presence is the orchestrator a cell's quest hangs under,
+// which is where the quest sits and made nothing.
+it("a cell's maker is the starter its node's book names, never one read from its presence", () => {
+  const cells = [
+    record("TERN01", "kestrel", { started_by: "OSPREY", started_by_from: "book" }),
+    record("GULL01", "kestrel", { started_by: "OSPREY", started_by_from: "presence" }),
+    record("SKIFF1", "skiff", { started_by: "OSPREY" }),
+    record("OSPREY", "kestrel", { started_by: "OSPREY", started_by_from: "book" }),
+  ];
+  const now = nowOf(told(undefined, cells), AT);
+  assert.deepEqual(now.made, [{ cell: "TERN01", by: "OSPREY" }]);
+  assert.equal(now.started.length, 3, "each still names its starter, for its drawer");
+});
+
+it("a forage's lineage names a maker where the record is silent, by its book alone", () => {
+  const forages = [
+    forage("TERN01", { started_by: "OSPREY", started_by_from: "book" }),
+    forage("GULL01", { started_by: "OSPREY", started_by_from: "presence" }),
+    forage("KITE01", { started_by: "HERON1", started_by_from: "book" }),
+  ];
+  const cells = [
+    record("TERN01", "kestrel"),
+    record("GULL01", "kestrel"),
+    record("KITE01", "kestrel", { started_by: "OSPREY", started_by_from: "book" }),
+  ];
+  assert.deepEqual(nowOf(told(forages, cells), AT).made, [
+    { cell: "KITE01", by: "OSPREY" },
+    { cell: "TERN01", by: "OSPREY" },
+  ]);
+});
+
+it("what a cell split from made it too, said once where its start names the same cell", () => {
+  const forages = [
+    forage("TERN01", { started_by: "OSPREY", started_by_from: "book", split_from: "OSPREY" }),
+    forage("GULL01", { started_by: "OSPREY", started_by_from: "presence", split_from: "TERN01" }),
+    forage("SKIFF1", { started_by: "OSPREY", started_by_from: "book", split_from: "TERN01" }),
+  ];
+  assert.deepEqual(nowOf(told(forages, []), AT).made, [
+    { cell: "TERN01", by: "OSPREY" },
+    { cell: "SKIFF1", by: "OSPREY" },
+    { cell: "GULL01", by: "TERN01", split: true },
+    { cell: "SKIFF1", by: "TERN01", split: true },
+  ]);
+});
