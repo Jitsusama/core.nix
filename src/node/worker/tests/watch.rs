@@ -1,6 +1,7 @@
 //! What a watch a worker's session opens is first sent: the latest of
 //! what the session itself may hear, after its marker, however much
-//! the node took for others meanwhile.
+//! the node took for others meanwhile, read while the node answers
+//! everyone else.
 
 use super::*;
 

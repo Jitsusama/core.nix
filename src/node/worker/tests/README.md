@@ -59,4 +59,4 @@ area, each a module of `tests.rs` that shares its helpers:
   on a connection of its own.
 - `watch.rs`: what a watch is first sent. The latest of what its
   session may hear, after its marker, however much the node took for
-  others meanwhile.
+  others meanwhile, read while the node answers everyone else.
