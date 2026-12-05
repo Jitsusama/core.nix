@@ -351,9 +351,12 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
         "the realm it is of is said: {error}"
     );
 
-    // A node that takes the ask and says nothing is given up on within
-    // the time the read allows (#719's fix-after): its client is let
-    // go only once that read has ended, or five seconds on.
+    // A node that takes the ask and says nothing at all is given up on
+    // as the read's time runs out (#719's fix-after), told by the kind
+    // of the error and not by the clock alone: its client is let go
+    // only once that read has ended, or five seconds on, and a read
+    // ended by that hang-up is no timeout. One that says a little at a
+    // time, and never a whole line, isn't bounded so and isn't shown.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("worker.sock");
     let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
@@ -367,14 +370,19 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
     let error = read_here(&socket, "work", std::time::Duration::from_millis(200))
         .expect_err("a node that says nothing is no mycelium");
     let took = began.elapsed();
-    ended
-        .send(())
-        .expect("the silent node still holds its client");
-    silent.join().expect("the silent node's run");
+    assert!(
+        matches!(
+            error.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ),
+        "its read ran out of time, {took:?} on, and wasn't hung up on: {error}"
+    );
     assert!(
         took < std::time::Duration::from_secs(3),
         "it is given up on within its time, not once hung up on: {took:?}, {error}"
     );
+    let _ = ended.send(());
+    silent.join().expect("the silent node's run");
 }
 
 #[test]

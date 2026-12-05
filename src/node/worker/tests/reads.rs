@@ -232,6 +232,9 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
             .is_some_and(|all| all.iter().any(|one| one["name"] == "tern")),
         "the node knows of another machine: {known}"
     );
+    // And has measured its own, as a node that runs has, so the read
+    // keeps one machine and passes over one.
+    let _ = room.keep_measured(&room.measure());
     let clients: Vec<Client> = asks.iter().map(|_| client_of(room)).collect();
     let cells = client_of(room);
     tokio::task::spawn_blocking(move || {
@@ -254,13 +257,13 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
             sessions.iter().all(|one| one["machine"] == "skiff"),
             "no session of another machine's: {read}"
         );
-        let machines = read["Ok"]["Cells"]["machines"]
+        let machines: Vec<&Value> = read["Ok"]["Cells"]["machines"]
             .as_array()
-            .expect("the machines it reads");
-        assert!(
-            machines.iter().all(|one| one["name"] == "skiff"),
-            "no machine but its own: {read}"
-        );
+            .expect("the machines it reads")
+            .iter()
+            .map(|one| &one["name"])
+            .collect();
+        assert_eq!(machines, ["skiff"], "its own machine and no other: {read}");
         whole_for_its_own_alone(sessions);
     })
     .await
