@@ -2514,10 +2514,14 @@ mod tests {
     fn a_told_record_s_fault_says_its_shape_and_never_quotes_it() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let told = home.path().join("told.json");
-        let now = jiff::Timestamp::now().as_second();
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
         let fault = |record: &str| {
             std::fs::write(&told, record).expect("kept");
-            room::told(&told, now).expect_err("a fault")
+            sources.told_fault(now).expect("a fault")
         };
         let long = "x".repeat(60 * 1024);
         let quoted = fault(&format!(
@@ -2547,18 +2551,16 @@ mod tests {
                 "one with {why} is no queue's record"
             );
         }
-        let kept = |heartbeat: i64| {
+        // Read by the clock as it goes, so each is five seconds clear
+        // of the two minutes.
+        let kept = |from_now: i64| {
+            let heartbeat = jiff::Timestamp::now().as_second() + from_now;
             std::fs::write(&told, told_record(heartbeat, 84)).expect("kept");
-            room::told(&told, now).map(|takes| takes.is_some())
+            takes(&sources) == Some((84, 6))
         };
         assert_eq!(
-            (
-                kept(now + 119),
-                kept(now + 120),
-                kept(now - 119),
-                kept(now - 120)
-            ),
-            (Ok(true), Ok(false), Ok(true), Ok(false)),
+            (kept(115), kept(125), kept(-115), kept(-125)),
+            (true, false, true, false),
             "a record lapses at two minutes, ahead as behind"
         );
     }
