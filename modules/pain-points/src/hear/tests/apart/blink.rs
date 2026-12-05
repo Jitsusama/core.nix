@@ -26,11 +26,7 @@ fn a_session_never_named_is_held_while_no_cells_are_named_then_carried_once_othe
         "the budget sheet is broken again",
     )];
     let place = apart_place("never-named", &said);
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-    )
-    .expect("a ledger");
+    place.carrying("the budget sheet is broken again");
     // A blink that began after the pain was said tells nothing of its
     // session, however old the pain (#6842's round, F50).
     run(&place, none, true);
@@ -104,11 +100,7 @@ fn a_pain_held_through_a_blink_is_judged_as_before_once_the_blink_is_past() {
         "held-then-judged",
         &[user("e1", "2026-11-16T19:50:00.000Z", words)],
     );
-    fs::write(
-        place.root.join("asks.jsonl"),
-        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
-    )
-    .expect("a ledger");
+    place.carrying(words);
     let (others, _) = UNPLACED[1];
     run(&place, others, true);
     assert!(
@@ -123,9 +115,7 @@ fn a_pain_held_through_a_blink_is_judged_as_before_once_the_blink_is_past() {
         "a pain held through a blink wasn't carried once it was past: {heard:?}"
     );
     assert!(
-        fs::read_to_string(place.root.join("misses.jsonl"))
-            .unwrap_or_default()
-            .contains(r#""owner":"Y""#),
+        place.pains_ledgered().contains(r#""owner":"Y""#),
         "a pain held through a blink gained no misses line under its carrying owner"
     );
 }
@@ -143,11 +133,7 @@ fn an_ordinary_cells_pain_held_through_a_blink_is_carried_once_its_cell_is_named
         Path::new("/home/j/src"),
         &[user("o1", "2026-11-16T19:55:00.000Z", words)],
     );
-    fs::write(
-        place.root.join("asks.jsonl"),
-        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
-    )
-    .expect("a ledger");
+    place.carrying(words);
     let (none, _) = UNPLACED[0];
     run(&place, none, true);
     assert!(
@@ -190,11 +176,7 @@ fn a_pain_marked_apart_unsent_is_kept_apart_by_its_mark_once_its_session_goes_un
             && heard[0].routed_at.is_none(),
         "the pain wasn't marked apart and left unsent, so this case proves nothing: {heard:?}"
     );
-    fs::write(
-        place.root.join("asks.jsonl"),
-        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
-    )
-    .expect("a ledger");
+    place.carrying(words);
     let (others, _) = UNPLACED[1];
     run_at(&place, others, true, AT + 30 * 60_000);
     let heard = place.heard();
@@ -203,7 +185,7 @@ fn a_pain_marked_apart_unsent_is_kept_apart_by_its_mark_once_its_session_goes_un
         "a ledger carried a pain kept apart by its mark alone: {heard:?}"
     );
     assert_eq!(
-        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+        place.pains_ledgered(),
         "",
         "a pain kept apart by its mark alone was written into the misses ledger"
     );
@@ -219,11 +201,7 @@ fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
             "the budget sheet is broken again",
         )];
         let place = apart_place(&format!("blink-before-apart-{n}"), &said);
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-        )
-        .expect("a ledger");
+        place.carrying("the budget sheet is broken again");
         // Twice, so the second judges a pain already kept, not one new.
         run(&place, cells, true);
         run(&place, cells, true);
@@ -243,7 +221,7 @@ fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
              after: {sent:?}"
         );
         assert_eq!(
-            fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+            place.pains_ledgered(),
             "",
             "a pain kept apart heard while its node {how} was written into the misses ledger"
         );
