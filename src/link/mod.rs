@@ -11747,6 +11747,149 @@ mod tests {
         );
     }
 
+    // The owner's row of 4 December 2026 (b7ebcd4f): a room's seat signed
+    // 66 messages with a name a session at home held. Home took none and
+    // told the seat of the first alone, at the first address it listed,
+    // a quest it was once on, so each send after read as sent and the
+    // seat waited on an answer that could never come. What a lane said
+    // before its link opened comes all at once as the link catches up,
+    // so that is told once for the name; each word it signs so after is
+    // told by its id, once however often it is said, at its session's
+    // own address, and once at an address two sessions share.
+    #[tokio::test]
+    async fn each_word_a_lane_signs_with_a_taken_name_once_linked_is_told_by_its_id() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub, true);
+        let before = [recent(60_000, "QUEST1", 1), recent(60_000, "QUEST1", 2)];
+        let (_skiff_end, _far_reading, mut far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let once_on = |session: &str, own: &[&str]| {
+            let addresses = [&["OLDER1", "QUEST1"], own].concat();
+            Frame::Presence {
+                session: session.to_owned(),
+                body: json!({"session": session, "addresses": addresses}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }
+        };
+        let lanes = [
+            once_on("lane-a5e1c97f", &["A5E1C97F"]),
+            once_on("lane-b", &[]),
+            once_on("lane-c", &[]),
+        ];
+        says(&mut far_writing, &lanes).await;
+        until(&skiff, |store| {
+            let kept = store.presences();
+            ["lane-a5e1c97f", "lane-b", "lane-c"]
+                .iter()
+                .all(|lane| kept.iter().any(|presence| presence.session == *lane))
+        })
+        .await;
+        let since = [recent(0, "QUEST1", 3), recent(0, "QUEST1", 4)];
+        let after = recent(0, "LANE01", 5);
+        let said: Vec<Frame> = (before.iter().chain(&since).chain(&since[..1]))
+            .map(|id| signed(id, "QUEST1"))
+            .chain([signed(&after, "LANE01")])
+            .collect();
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+
+        let mut told: Vec<(String, String)> = [&before[0], &since[0], &since[1]]
+            .into_iter()
+            .flat_map(|id| ["A5E1C97F", "LANE01", "OLDER1"].map(|to| (id.clone(), to.to_owned())))
+            .collect();
+        told.sort();
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST1"),
+            told,
+            "the first from before the link, then each word since, by its id: at each \
+             session's own address, and once at the one two lanes are heard by"
+        );
+        assert!(
+            (before.iter().chain(&since)).all(|id| skiff.message(id).is_none()),
+            "a word signed with a name a session here answers to is taken"
+        );
+    }
+
+    // A worker says what it likes, and each telling is a finding written
+    // at home, so a link writes no more tellings by id in a minute than
+    // words may wait on it at once. Only a telling written counts: a
+    // word nobody is told of, or whose id the mesh doesn't write, spends
+    // none. Past the bound a name is still told once.
+    #[tokio::test]
+    async fn a_link_writes_no_more_tellings_by_id_a_minute_than_its_bound() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1", "QUEST2", "QUEST3"]});
+        skiff.start_here("hub001", hub, true);
+        let (_skiff_end, _far_reading, mut far_writing) =
+            a_lane_saying(&skiff, &["QUEST1", "QUEST3"]).await;
+        let after = recent(0, "LANE01", 0);
+        // QUEST2 is a name lane01 never said, so nobody is told of these.
+        let untold = (1..=3).map(|n| signed(&recent(0, "QUEST2", n), "QUEST2"));
+        let unwritten = signed(&format!("{} not an id", recent(0, "QUEST1", 99)), "QUEST1");
+        let past = [recent(0, "QUEST3", 1), recent(0, "QUEST3", 2)];
+        let said: Vec<Frame> = untold
+            .chain([unwritten])
+            .chain((1..=waiting::MOST + 2).map(|n| signed(&recent(0, "QUEST1", n), "QUEST1")))
+            .chain(past.iter().map(|id| signed(id, "QUEST3")))
+            .chain([signed(&after, "LANE01")])
+            .collect();
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+
+        let told = told_signed_as(&skiff, "QUEST1");
+        assert_eq!(
+            told.len(),
+            waiting::MOST + 1,
+            "once for the name, of the word whose id the mesh doesn't write, then each \
+             word by its id up to the bound and none past it: {told:?}"
+        );
+        assert_eq!(
+            told.iter()
+                .filter(|(id, _)| id == "with an id the mesh doesn't write")
+                .count(),
+            1,
+            "the word with no id to quote is told once for the name, and keeps no place"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST3"),
+            [(past[0].clone(), "LANE01".to_owned())],
+            "past the bound a name is still told once, by the first word signed with it"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST2"),
+            [],
+            "and a word signed with a name no lane was kept without tells nobody"
+        );
+    }
+
+    /// A message `id` a worker's session says, signed `from`.
+    fn signed(id: &str, from: &str) -> Frame {
+        Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        }
+    }
+
+    /// Each of tern's words `store` holds a telling of, that it was
+    /// signed as `name` and went no further, by its id and the address
+    /// told, in order.
+    fn told_signed_as(store: &Memory, name: &str) -> Vec<(String, String)> {
+        let signed = format!(" from tern were signed as {name},");
+        let mut told: Vec<(String, String)> = (store.message_ids(0).iter())
+            .filter_map(|id| store.message(id))
+            .filter_map(|body| {
+                let text = body["text"].as_str()?;
+                let (id, rest) = text.strip_prefix("Words ")?.split_once(&signed)?;
+                let (_, heard) = rest.split_once("you are still heard as ")?;
+                Some((id.to_owned(), heard.split_once(',')?.0.to_owned()))
+            })
+            .collect();
+        told.sort();
+        told
+    }
+
     /// A worker's lane, heard by the address SAK9FZ.
     fn lane() -> Frame {
         Frame::Presence {
@@ -12721,6 +12864,62 @@ mod tests {
             told.text
                 .contains("signed as QUEST1, which a session on another machine answers to"),
             "in the words a lane's harness yields on"
+        );
+    }
+
+    // A lane's harness gives up a name only on a word sent to its
+    // session's own address alone, the last eight of its id, which its
+    // presence lists last, after each older quest's (the harness's
+    // `heldElsewhereIn`). Told at the first address it still listed, a
+    // lane once on another quest was told at that quest's, and went on
+    // signing with the name.
+    #[test]
+    fn a_lane_once_on_another_quest_is_told_at_its_sessions_own_address() {
+        let session = "01a242c5-7204-733d-811e-1e1ca5e1c97f";
+        let lane = |addresses: &[&str]| store::Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({"session": session, "addresses": addresses})),
+            elsewhere: Some("tern".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let stripped: BTreeMap<String, Vec<String>> =
+            [(session.to_owned(), vec!["QUEST1".to_owned()])].into();
+        assert_eq!(
+            refused_to(
+                &stripped,
+                &[lane(&["OLDER1", "A5E1C97F"])],
+                "tern",
+                "QUEST1"
+            ),
+            ["A5E1C97F"],
+            "at its session's address, which its harness yields on"
+        );
+        assert_eq!(
+            refused_to(
+                &stripped,
+                &[lane(&["OLDER1", "a5e1c97f"])],
+                "tern",
+                "QUEST1"
+            ),
+            ["a5e1c97f"],
+            "as its presence spells it"
+        );
+        assert_eq!(
+            refused_to(&stripped, &[lane(&["OLDER1"])], "tern", "QUEST1"),
+            ["OLDER1"],
+            "one that doesn't list it is told at the first it does"
+        );
+        let dashed = store::Presence {
+            session: "lane-a5e1-c97f".to_owned(),
+            ..lane(&["OLDER1", "A5E1C97F"])
+        };
+        let stripped: BTreeMap<String, Vec<String>> =
+            [(dashed.session.clone(), vec!["QUEST1".to_owned()])].into();
+        assert_eq!(
+            refused_to(&stripped, &[dashed], "tern", "QUEST1"),
+            ["A5E1C97F"],
+            "its last eight, dashes aside"
         );
     }
 
