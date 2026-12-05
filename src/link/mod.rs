@@ -470,51 +470,6 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
     exchange
 }
 
-/// Whom an end carries quests with, by what each machine declares of
-/// itself, whichever end dialled. A machine that is a worker, as a room
-/// is, carries them only with an end that has declared itself none, as
-/// the machine it works for does: rooms link with one another, and each
-/// served the others every quest it held, so a quest given to one room
-/// spread to them all. A machine that is no worker carries them with
-/// every end, each given only what is shared with it: an end that
-/// declares itself a worker, or has yet to declare anything, is served
-/// as a worker is ([`Exchange::for_worker`]), so a room that dials its
-/// home takes no more through it than the home gave it.
-///
-/// The other end's word for what it is decides nothing else, since a
-/// worker is one by its way in alone. Here it is bounded: a link is let
-/// in by a key, and an end saying falsely that it is no worker is heard
-/// as the worker's home is, so it reads the quests that worker shares
-/// and writes into them.
-///
-/// Nothing is kept of what the other end says of quests while none is
-/// carried with it. A link that comes to carry them after that, or whose
-/// ends come to carry them otherwise than they began, ends instead, and
-/// is made again: each end then says all it shares anew, where an ask
-/// let go is never asked again and a file said once is said again only
-/// as it changes.
-///
-/// A lasting end waits on nothing where the link is a worker's by its
-/// way in ([`Connection::worker`]), as a maker's link to a room is: that
-/// end is served what it was given from the link's opening, as that way
-/// in served it before this rule, whatever it has yet to declare, and
-/// nothing it comes to declare moves that. A new room's node is often
-/// slow to answer as its first link opens, and the quests given to it
-/// would else wait a keep on it.
-///
-/// Two ends are known by more than what they declare. The end that said
-/// in its hello that it releases this machine made it, so a worker
-/// shares with it though it declares nothing, as a home with no
-/// declaration written does. And an end whose own node has yet to
-/// answer says nothing of a quest for its first keep ([`KEEP_EVERY`]),
-/// while a lasting end waits on it: a node that is only slow as the
-/// link opens answers at that keep, and both then begin as it says,
-/// with nothing let go and no link ended. Past that keep the end speaks
-/// of its quests undeclared, and is served as a worker from its first
-/// word of one. It waits no longer either once the other end speaks of
-/// a quest, as an end on a build before this rule does as the link
-/// opens: let go, that word ended the link at the keep, and again at
-/// each keep after while the node stayed silent.
 /// What the way this end reached the other by makes of that end.
 #[derive(Clone, Copy, Debug)]
 enum Reached {
@@ -567,13 +522,76 @@ enum Earlier {
     Counted,
 }
 
+/// Whom an end carries quests with, by what each machine declares of
+/// itself, whichever end dialled. A machine that is a worker, as a room
+/// is, carries them only with an end that has declared itself none, as
+/// the machine it works for does: rooms link with one another, and each
+/// served the others every quest it held, so a quest given to one room
+/// spread to them all. A machine that is no worker carries them with
+/// every end, each given only what is shared with it: an end that
+/// declares itself a worker, or has yet to declare anything, is served
+/// as a worker is ([`Exchange::for_worker`]), so a room that dials its
+/// home takes no more through it than the home gave it.
+///
+/// The other end's word for what it is decides nothing else, since a
+/// worker is one by its way in alone. Here it is bounded: a link is let
+/// in by a key, and an end saying falsely that it is no worker is heard
+/// as the worker's home is, so it reads the quests that worker shares
+/// and writes into them.
+///
+/// Nothing is kept of what the other end says of quests while none is
+/// carried with it. A link that comes to carry them after that, or whose
+/// ends come to carry them otherwise than they began, ends instead, and
+/// is made again: each end then says all it shares anew, where an ask
+/// let go is never asked again and a file said once is said again only
+/// as it changes.
+///
+/// The way in that made a machine decides at both its ends, whatever
+/// either declares or comes to. An end that reached the other as a
+/// worker ([`Connection::worker`]), as a maker reaches a room, serves
+/// it what it was given from the link's opening, as that way in served
+/// it before this rule: a new room's node is often slow to answer as
+/// its first link opens, and a machine that makes rooms may itself
+/// declare a cost. And the end that said in its hello that it releases
+/// this machine is taken for the one that made it, so a worker's end
+/// shares with it as with its home, though that end declares itself a
+/// worker, or nothing, as a home with no declaration written does. A
+/// machine that is no worker takes no end's hello for that: it goes by
+/// what the two declare, whoever made it, so that word widens nothing
+/// a lasting machine shares. Nor does an end whose node has yet to say
+/// what its machine is, which may be no worker: until that node
+/// answers it shares only with an end a lasting machine would share
+/// as much with, one that declares no worker, or nothing. Every dial
+/// through a provider's program says that word, whichever node made
+/// the machine, so a node given such a way in to a machine another
+/// made is taken for its maker at both ends. A machine the node made
+/// for the person is no worker by its way in, so its maker goes by
+/// what the two declare as well; where that machine declares itself a
+/// worker and its maker a cost, the made end still shares, with a
+/// maker that takes none of it. One state is wider than a lasting
+/// machine's: a worker stays one while its link stands though its
+/// declaration goes ([`Homed::said`]), so on a link with the end that
+/// made it, it shares on whatever either declares until that link
+/// ends.
+///
+/// An end whose own node has yet to answer says nothing of a quest
+/// for its first keep ([`KEEP_EVERY`]),
+/// while a lasting end waits on it: a node that is only slow as the
+/// link opens answers at that keep, and both then begin as it says,
+/// with nothing let go and no link ended. Past that keep the end speaks
+/// of its quests undeclared, and is served as a worker from its first
+/// word of one. It waits no longer either once the other end speaks of
+/// a quest, as an end on a build before this rule does as the link
+/// opens: let go, that word ended the link at the keep, and again at
+/// each keep after while the node stayed silent.
 #[derive(Debug)]
 struct Homed {
     here: Here,
     there: There,
     course: Course,
     /// Whether the other end said in its hello that it releases this
-    /// machine, as only the end that made it does.
+    /// machine, as the end that made it does, and any other whose way
+    /// in is a provider's program.
     made: bool,
     /// What the way in makes of the other end.
     reached: Reached,
@@ -611,9 +629,10 @@ enum Here {
 impl Here {
     /// What an end is as its link opens, with a node `behind` it or
     /// not, linked with the end that `made` its machine or with
-    /// another. A made machine's end waits on no keep: it shares with a
-    /// maker that declares no worker, or nothing, whatever its own node
-    /// comes to say.
+    /// another. A made machine's end waits on no keep: one that says it
+    /// is a worker shares with its maker whatever either declares, and
+    /// until its node says what it is, with a maker that declares no
+    /// worker, or nothing.
     const fn opening(behind: bool, made: bool) -> Self {
         match (behind, made) {
             (false, _) => Self::Unjudged,
@@ -797,10 +816,15 @@ impl Homed {
             (Here::Unjudged, _)
             | (Here::Lasting, There::Lasting | There::Nothing)
             | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
-            (Here::Lasting, _) if matches!(self.reached, Reached::AsAWorker) => {
+            // The way in that made a machine decides at both its ends: a
+            // worker's, where the other end made it, and its maker's. An
+            // end whose node has yet to say what it is may be no worker,
+            // so it takes that word only of an end that declares nothing,
+            // with which a lasting machine shares as much.
+            (Here::Worker, _) | (Here::Unsaid, There::Nothing) if self.made => {
                 Some(Carrying::AsMade)
             }
-            (Here::Unsaid | Here::Worker, There::Nothing) if self.made => Some(Carrying::AsMade),
+            _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
             (Here::Lasting, There::Unheard | There::Awaited)
             | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
@@ -946,7 +970,8 @@ impl Homed {
             ),
             Here::Unsaid => format!(
                 "this machine's node has yet to say what it declares, so its end shares no \
-                 quest with {other}, which hasn't declared itself no worker, until it does"
+                 quest with {other}, which hasn't declared itself no worker, and is judged \
+                 again as that node answers or {other} says what it declares"
             ),
             Here::Lasting => format!(
                 "{other} said its machine with nothing declared, as an end whose node has yet \
@@ -985,18 +1010,29 @@ impl Homed {
     /// was made to.
     fn began_said(&self, carrying: Carrying, other: &str) -> Option<String> {
         let here = match self.here {
-            Here::Unsaid => "whose node has yet to say what this machine declares",
+            Here::Asking | Here::Unsaid => "whose node has yet to say what this machine declares",
             _ => "a worker's",
         };
+        let not_lasting = matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker);
         match (self.here, self.there, carrying) {
-            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
-                "{other} declares itself no worker, so this end, {here}, shares its quests \
-                 with it"
+            _ if not_lasting && matches!(self.reached, Reached::AsAWorker) => Some(format!(
+                "this machine reached {other} by a way in that makes it a worker, as the \
+                 machine that made it does, so this end, {here}, shares with it the quests \
+                 given to it, whatever either declares"
             )),
-            (Here::Unsaid | Here::Worker, ..) => Some(format!(
+            (Here::Worker, ..) if self.made => Some(format!(
+                "{other} said in its hello that it releases this machine, as the end that \
+                 made it does, so this end, a worker's, shares its quests with it, whatever \
+                 either declares"
+            )),
+            (Here::Unsaid, There::Nothing, _) if self.made => Some(format!(
                 "{other} declares nothing and said in its hello that it releases this \
                  machine, as the end that made it does, so this end, {here}, shares its \
                  quests with it"
+            )),
+            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
+                "{other} declares itself no worker, so this end, {here}, shares its quests \
+                 with it"
             )),
             (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
                 "{other} spoke of a quest having said nothing of what its machine declares, \
@@ -6029,7 +6065,11 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         // An end this one carries no quest with has been handed nothing,
-        // and would let the machine go on its word.
+        // and would let the machine go on its word. A worker shares with
+        // the end that made it whatever either declares ([`Homed`]), so
+        // this keeps back only the word of a machine whose link is
+        // ending to begin again, as one that served its maker as a
+        // worker and then came to declare a leaving.
         if self.homed.apart() {
             if self.homed.keeps_back() {
                 said!(
