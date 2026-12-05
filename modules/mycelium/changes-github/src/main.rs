@@ -32,6 +32,7 @@ fn help() -> Help {
         "changes-github",
         "says what GitHub's changes under review hold now, for sense-reader",
     )
+    .group()
     .subcommand(
         Help::new("read", "reads the units on its input, a JSON line each")
             .example(
@@ -139,7 +140,8 @@ fn main() -> ExitCode {
             Err(flags::unknown("argument", more, &[]))
         }
         Some((command, _)) => Err(flags::unknown("command", command, &["read"])),
-        None => Err(Failure::new(Exit::Usage, "it takes read")
-            .try_this("changes-github read < wanted.jsonl")),
+        // Typed bare it is a group, which the kit answers with its help
+        // before this runs.
+        None => Ok(()),
     })
 }
