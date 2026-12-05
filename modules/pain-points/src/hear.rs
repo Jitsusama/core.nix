@@ -59,7 +59,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 use troubles::{
-    CELLLESS_AT_MOST_MS, GivenUp, Hubless, Unkept, cellless_since, hubless_since, troubles,
+    CELLLESS_AT_MOST_MS, GivenUp, Hubless, Unkept, Unnoted, cellless_since, hubless_since, troubles,
 };
 
 /// How far back a first run hears, and how long a pain whose thread was
@@ -613,7 +613,7 @@ pub fn hear_putting(
         &mut guarded,
         &heard_at,
     );
-    note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
+    let late = note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
     // Routes that send nothing keep a mark only from the ledgers; no send
@@ -631,7 +631,7 @@ pub fn hear_putting(
     hour.troubles = troubles(
         &ears.state,
         &routes,
-        (failed, out_of_time, unstarted, given_up),
+        (failed, out_of_time, unstarted, given_up, late),
         hour.cellless_since
             .is_some_and(|since| ears.at - since >= CELLLESS_AT_MOST_MS),
     );
@@ -1309,17 +1309,35 @@ fn route_waiting(
     (unkept, hubless_sent)
 }
 
+/// Whether `pain` is the ledgers' keeper's to be asked of once it is too
+/// old for its owner, its age aside: one sent to no one, with a try of
+/// its keeper's left. A stall is no miss of his, and one a ledger line
+/// carries has nothing for the keeper to steer. One said in a cell kept
+/// apart the keeper never hears of, and one from a session this realm
+/// doesn't know waits, as it would for its owner.
+fn keepers(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
+    !pain.carried
+        && !stalled::is(pain)
+        && !is_apart(pain, cells, routes)
+        && route::owner(&pain.session, pain.void, cells, routes).is_some()
+        && pain.routed_at.is_none()
+        && pain.tries < 2 * SEND_TRIES
+}
+
 /// Asks the ledgers' keeper to steer the pains no owner has, those heard
-/// too late for their owners, and marks each the note names as gone to
-/// the keeper once the note went; one it had no room to name waits for
-/// the next run's note, since only a note naming it joins its thread. A
-/// note that failed spends a try of every pain waiting, named or not: a
-/// keeper that can't be sent this note can't be sent the next, so all
-/// are given up on together and said so, where one waiting untried
-/// behind the named would pass a day old with nothing said of it. Of
-/// a pain an owner was sent it hears nothing: that owner answers it, and
-/// a note of it cost the keeper a turn for words that were another's to
-/// act on. The hour counts those for the card.
+/// too late for their owners: a note for each fifteen, those said longest
+/// ago first, each marking the pains it names as gone to the keeper once
+/// it went, since only a note naming a pain joins its thread. A note the
+/// keeper isn't sent ends the run's notes and spends a try of the pains
+/// it names alone, so a note that fails for what it holds, or a keeper
+/// out for a few runs, costs no pain a try it was never sent with. It
+/// says how many it left unsaid: those waiting behind a note that failed,
+/// and those the keeper is asked of no more, having passed a day old in
+/// the last hour with no note of them sent, which would else go to no
+/// one with nothing said. Of a pain an owner was sent the keeper hears
+/// nothing: that owner answers it, and a note of it cost the keeper a
+/// turn for words that were another's to act on. The hour counts those
+/// for the card.
 fn note_for_keeper(
     ears: &Ears,
     routes: &Routes,
@@ -1327,51 +1345,57 @@ fn note_for_keeper(
     kept: &mut [Heard],
     send: &mut dyn FnMut(&str, &str) -> Sent,
     heard_at: &Path,
-) {
+) -> Unnoted {
     let Some(keeper) = routes.ledgers.as_ref().filter(|_| routes.sends()) else {
-        return;
+        return Unnoted::default();
     };
-    let late: Vec<usize> = (0..kept.len())
-        .filter(|n| {
-            let pain = &kept[*n];
-            // A stall is no miss of his, and one heard late has nothing
-            // for the keeper to steer.
-            // One from a session this realm doesn't know waits, as it
-            // would for its owner.
-            !pain.carried
-                && !stalled::is(pain)
-                && !is_apart(pain, cells, routes)
-                && route::owner(&pain.session, pain.void, cells, routes).is_some()
-                && pain.routed_at.is_none()
-                && pain.tries < 2 * SEND_TRIES
-                && pain.at >= ears.at - DAY_MS
-                && pain.at < ears.at - FRESH_MS
-        })
-        .collect();
-    if late.is_empty() {
-        return;
-    }
-    // A late one went to no owner, so the keeper is asked of it, whoever's
-    // cell it was heard in, and it waits for the next run until the note
-    // goes. It has its keeper's own tries, after any its owner had.
-    let pains: Vec<&Heard> = late.iter().map(|&n| &kept[n]).collect();
-    let note = route::ledger_note(&pains, cells, ears.offset_s);
-    let named: BTreeSet<String> = route::noted(&pains)
+    let day = ears.at - DAY_MS;
+    let aged = kept
         .iter()
-        .map(|pain| pain.key.clone())
+        .filter(|pain| keepers(pain, cells, routes) && !pain.closed())
+        .filter(|pain| (day - HOUR_MS..day).contains(&pain.at))
+        .count();
+    // A late one went to no owner, so the keeper is asked of it, whoever's
+    // cell it was heard in, and it waits for the next run until its note
+    // goes. It has its keeper's own tries, after any its owner had.
+    let mut waiting: Vec<usize> = (0..kept.len())
+        .filter(|&n| keepers(&kept[n], cells, routes))
+        .filter(|&n| kept[n].at >= day && kept[n].at < ears.at - FRESH_MS)
         .collect();
-    let answer = send(keeper, &note);
-    for n in late {
-        match answer {
-            Sent::Went if named.contains(&kept[n].key) => {
-                kept[n].to = Some(keeper.clone());
-                kept[n].routed_at = Some(ears.at);
+    let mut behind = 0;
+    while !waiting.is_empty() {
+        let pains: Vec<&Heard> = waiting.iter().map(|&n| &kept[n]).collect();
+        let note = route::ledger_note(&pains, cells, ears.offset_s);
+        let named: BTreeSet<String> = route::noted(&pains)
+            .iter()
+            .map(|pain| pain.key.clone())
+            .collect();
+        let answer = send(keeper, &note);
+        let (noted, rest): (Vec<usize>, Vec<usize>) = waiting
+            .into_iter()
+            .partition(|&n| named.contains(&kept[n].key));
+        for n in noted {
+            match answer {
+                Sent::Went => {
+                    kept[n].to = Some(keeper.clone());
+                    kept[n].routed_at = Some(ears.at);
+                }
+                Sent::Failed | Sent::Late => kept[n].tries = kept[n].tries.max(SEND_TRIES) + 1,
+                Sent::Held | Sent::OutOfTime | Sent::Unstarted => {}
             }
-            Sent::Failed | Sent::Late => kept[n].tries = kept[n].tries.max(SEND_TRIES) + 1,
-            Sent::Went | Sent::Held | Sent::OutOfTime | Sent::Unstarted => {}
+        }
+        let _ = keep(heard_at, kept);
+        match answer {
+            Sent::Went => waiting = rest,
+            Sent::Failed | Sent::Late => {
+                behind = rest.len();
+                break;
+            }
+            // Not tried, which the hour's troubles say of the send.
+            Sent::Held | Sent::OutOfTime | Sent::Unstarted => break,
         }
     }
-    let _ = keep(heard_at, kept);
+    Unnoted { behind, aged }
 }
 
 /// Each session log, by its file's name, written since `since`.

@@ -1009,6 +1009,7 @@ fn gather(
             aboard: aboard.as_deref(),
         },
         now,
+        &mut kept.sends,
     ));
     Ok((all, outcomes))
 }
