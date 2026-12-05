@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::exchange::{Places, WORKER_LARGEST, too_large_for_worker};
+use super::exchange::{Places, WORKER_LARGEST, home_from_a_reader, too_large_for_worker};
 use super::ledger::shared_of;
 use super::settle::State;
 use super::version::Standing;
@@ -142,7 +142,8 @@ pub trait Watching {
     fn withholds_above(&mut self, machine: &str) -> bool;
     /// Whether this machine's node reached `machine` as a worker, which
     /// its link sends no large scratch file no carry names
-    /// ([`too_large_for_worker`]), so a wait counts none.
+    /// ([`too_large_for_worker`]), so a wait counts none, nor what of a
+    /// quest it only reads it has no use for ([`home_from_a_reader`]).
     fn worker(&mut self, machine: &str) -> bool;
     /// How long since the wait began.
     fn waited(&self) -> Duration;
@@ -263,7 +264,9 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// are waited for only while the link serves them to `to`, so a worker,
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
-/// named as withheld and not waited for.
+/// named as withheld and not waited for. One given the quest only to
+/// read is waited for neither its handover nor an attachment past
+/// [`READER_LARGEST`](super::exchange::READER_LARGEST).
 pub fn reach(
     places: &Places,
     quest: &str,
@@ -285,8 +288,10 @@ pub fn reach(
         let waited = watching.waited();
         let above = !watching.withholds_above(to);
         // The link sends a worker no large scratch file no carry names,
-        // so a wait that counted one would read behind for ever.
-        let worker = !large.is_empty() && watching.worker(to);
+        // and of a quest it only reads neither a large attachment nor
+        // the handover, so a wait that counted one would read behind for
+        // ever.
+        let worker = counted.fewer_for_a_worker() && watching.worker(to);
         let here = counted.by(worker, above);
         let theirs = held_there(places, quest, to, above)?;
         let lacks = lacking(here, theirs.as_ref().unwrap_or(&BTreeMap::new()));
@@ -302,7 +307,7 @@ pub fn reach(
             reason,
             why,
             withheld: withheld(worker, &counted, theirs.as_ref()),
-            larger_than: worker.then_some(WORKER_LARGEST),
+            larger_than: (worker && !large.is_empty()).then_some(WORKER_LARGEST),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -492,8 +497,10 @@ fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, Stri
 
 /// The files a wait counts, by what the link sends the machine waited
 /// for: the quest's own or the READMEs above it as well ([`awaited`]),
-/// and each with or without the scratch files a worker is never sent for
-/// their size, which `large` names.
+/// and each with or without what a worker is never sent: the scratch
+/// files past its size, which `large` names, and, of a quest given to it
+/// only to read, its handover and its large attachments
+/// ([`home_from_a_reader`]).
 struct Counted {
     whole: BTreeMap<String, State>,
     own: BTreeMap<String, State>,
@@ -508,9 +515,16 @@ impl Counted {
     fn of(places: &Places, quest: &str, (machine, to): (&str, &str)) -> io::Result<Self> {
         let whole = awaited(places, quest, machine)?;
         let (own, large) = here(places, quest, machine, Some(to))?;
+        let home = home_from(places, quest, to, &own)?;
+        // Left home for what it is, whatever its size, so not named as
+        // withheld for its size.
+        let large: Vec<String> = large
+            .into_iter()
+            .filter(|key| !home.contains(key))
+            .collect();
         let small = |files: &BTreeMap<String, State>| {
             let mut sent = files.clone();
-            sent.retain(|key, _| !large.contains(key));
+            sent.retain(|key, _| !(large.contains(key) || home.contains(key)));
             sent
         };
         Ok(Self {
@@ -532,6 +546,30 @@ impl Counted {
             (false, false) => &self.own,
         }
     }
+
+    /// Whether a worker is counted fewer files than another machine, so
+    /// a wait need ask whether the machine waited for is one only then.
+    fn fewer_for_a_worker(&self) -> bool {
+        self.own_sent.len() != self.own.len()
+    }
+}
+
+/// The keys of `own`, quest `quest`'s files here, that `to`, were it a
+/// worker, has no use for, having been given the quest only to read
+/// ([`home_from_a_reader`]): none where it was given it to write.
+fn home_from(
+    places: &Places,
+    quest: &str,
+    to: &str,
+    own: &BTreeMap<String, State>,
+) -> io::Result<Vec<String>> {
+    if places.given_to_write(to, quest) {
+        return Ok(Vec::new());
+    }
+    let ledger = places.ledgers().hold(quest)?.ledger;
+    let shared = places.quest(quest, &ledger);
+    let home = |key: &&String| home_from_a_reader(&shared, &ledger, key);
+    Ok(own.keys().filter(home).cloned().collect())
 }
 
 /// The first of the large files `counted` left out that a wait for a
