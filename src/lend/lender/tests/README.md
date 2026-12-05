@@ -12,6 +12,10 @@ a module of `tests.rs` that shares its helpers:
 - `feeding.rs`: the tokens fed beside a lend. Each is minted when none is
   held or the one held runs short, fed only while its own `exp` says it
   stands, and written on a worker for its folder's group alone.
+- `kept.rs`: what a lender was handed, held again by the lender its node
+  makes as it starts. It is kept in one file of the login's runtime
+  folder, only where that folder is kept in memory, and one that fails
+  a check is removed unread. Linux alone, where a folder says so.
 - `spending.rs`: what a model's lend may spend. The machine's cap holds
   through what each request reserves before it is sent, and each request
   is settled to what its answer says it used. Spend-watch's word on the
