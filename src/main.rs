@@ -1923,9 +1923,11 @@ struct SensedAsked {
 /// cell, and one that isn't there to ask, doesn't know the ask or
 /// wasn't started to answer it there, each end by a code of their own
 /// with why on stderr, so a caller tells them from a run that failed.
-/// A node that goes on the ask, or says nothing within a few seconds
-/// of when it should, isn't there to ask either.
-fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
+/// A node that goes on the ask, or hasn't answered whole within a few
+/// seconds of when it should, isn't there to ask either. Where no
+/// node answers at all, `unasked` says first why a worker socket this
+/// process was told wasn't asked.
+fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Result<ExitCode> {
     let ended = |exit: Exit, why: &str| {
         tell!("mycelium: {why}");
         Ok(ExitCode::from(exit.code()))
@@ -1933,9 +1935,12 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
     // A wait is answered when it ends, so it is waited out and then
     // as long as any answer is.
     let within = SWARM_WITHIN + std::time::Duration::from_secs(asked.wait.map_or(0, u64::from));
-    let mut client = match Client::connect_within(socket, within) {
+    let mut client = match Client::connect_whole_within(socket, within, SENSED_AT_MOST) {
         Ok(client) => client,
-        Err(error) => return ended(Exit::Unavailable, &error.to_string()),
+        Err(error) => {
+            say_unasked(&error, unasked);
+            return ended(Exit::Unavailable, &error.to_string());
+        }
     };
     let (cell, after) = (asked.cell, asked.after);
     // A wait is an ask of its own, so a node that can't wait refuses
@@ -1949,13 +1954,16 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         },
         None => Request::Sensed { cell, after },
     };
-    let reply = match client.ask(&request) {
+    let reply = match answered(&mut client, &request) {
         Ok(reply) => reply,
-        Err(error) if node_went(&error) => {
-            let why = waited_out(error, socket, "answer", within);
-            return ended(Exit::Unavailable, &why.to_string());
+        Err(cut) => {
+            let gone = node_went(&cut.error);
+            let why = went(cut, socket, "the ask", within).error;
+            if gone {
+                return ended(Exit::Unavailable, &why.to_string());
+            }
+            return Err(why);
         }
-        Err(error) => return Err(error),
     };
     match reply {
         Ok(Response::Sensed(records)) => {
@@ -2007,6 +2015,14 @@ const FOUND_AT_MOST: u64 = 64 << 20;
 /// one this long silent isn't taking them.
 const FOUND_WITHIN: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// The most bytes a node's answer to a saying is read to: a count and
+/// a few reasons, so one longer is no answer.
+const FOUND_ANSWER_AT_MOST: u64 = 1 << 20;
+
+/// The most bytes a node's answer of what a cell senses is read to: as
+/// much as a node keeps of what every cell on its machine does.
+const SENSED_AT_MOST: u64 = 16 << 20;
+
 /// The deepest a line of what was found may nest its lists and
 /// objects. No source's line nests past a list in its fields, and a
 /// node reads a saying only so deep: a line far deeper, said with the
@@ -2036,26 +2052,60 @@ fn node_went(error: &io::Error) -> bool {
     )
 }
 
-/// `error`, or where it is a wait that ran out, which the system
-/// names without the node or the wait, that the node at `socket`
-/// didn't `act` within `within`.
-fn waited_out(
-    error: io::Error,
-    socket: &Path,
-    act: &str,
-    within: std::time::Duration,
-) -> io::Error {
-    if !matches!(
+/// Whether `error` is a wait that ran out, which the system names
+/// without the node or the wait.
+fn timed_out(error: &io::Error) -> bool {
+    matches!(
         error.kind(),
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-    ) {
-        return error;
+    )
+}
+
+/// The node's answer to `request`, or why none came and whether the
+/// request went whole. One is read even behind a request that broke
+/// off, where the node refused it unread before it hung up and its
+/// refusal is there to read; behind one the node held and never read
+/// whole in time, nothing is.
+fn answered(client: &mut Client, request: &Request) -> Result<Reply, Cut> {
+    let Err(broke) = client.say(request) else {
+        return client.hear().map_err(|error| Cut { error, sent: true });
+    };
+    let unread = |error| Cut { error, sent: false };
+    if timed_out(&broke) {
+        return Err(unread(broke));
     }
-    let waited = format!(
-        "the node at {} didn't {act} within {within:?}",
-        socket.display()
-    );
-    io::Error::new(error.kind(), waited)
+    client.hear().map_err(|_| unread(broke))
+}
+
+/// `cut`, no answer of the node at `socket`, in words that name it:
+/// that it didn't read `what` or answer within `within`, hung up
+/// before it read `what` whole, or hung up unanswered. What the
+/// client itself says of an answer keeps its words, the socket after.
+fn went(cut: Cut, socket: &Path, what: &str, within: std::time::Duration) -> Cut {
+    let Cut { error, sent } = cut;
+    let at = socket.display();
+    let said = match (timed_out(&error), sent) {
+        (true, true) => format!("the node at {at} didn't answer within {within:?}"),
+        (true, false) => format!("the node at {at} didn't read {what} within {within:?}"),
+        (false, false) => format!("the node at {at} hung up before it read {what} whole: {error}"),
+        (false, true) if error.get_ref().is_some() => format!("{error}: it was asked at {at}"),
+        (false, true) => format!("the node at {at} hung up unanswered: {error}"),
+    };
+    Cut {
+        error: io::Error::new(error.kind(), said),
+        sent,
+    }
+}
+
+/// Says `unasked`, why a worker socket this process was told wasn't
+/// asked, where `error`, a run's failure, is no node answering: said
+/// before the failure, which names a node's socket and nothing of the
+/// one told.
+fn say_unasked(error: &io::Error, unasked: Option<&str>) {
+    let none = error.to_string().starts_with("no node answers at");
+    if let Some(unasked) = unasked.filter(|_| none) {
+        tell!("mycelium: {unasked}");
+    }
 }
 
 /// The lines of a reader's input that are never said to a node.
@@ -2094,7 +2144,7 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
             Err(_) => unsaid.unread += 1,
         }
     }
-    let mut client = Client::connect_within(socket, FOUND_WITHIN)?;
+    let mut client = Client::connect_whole_within(socket, FOUND_WITHIN, FOUND_ANSWER_AT_MOST)?;
     let mut took = Took::default();
     let sayings = lines.chunks(mycelium::sense::changes::MOST_AT_ONCE);
     for (said, saying) in sayings.enumerate() {
@@ -2171,7 +2221,9 @@ struct Cut {
 /// no kind that reads as the output's reader having gone.
 fn cut_short(cut: Cut, took: &Took, last: usize, all: usize, unsaid: &Unsaid) -> io::Error {
     let maybe = if cut.sent { last } else { 0 };
-    if took.lines == 0 && maybe == 0 {
+    // A wait that ran out is said with how far it got even where that
+    // is nowhere: a caller that waited it out isn't left to guess.
+    if took.lines == 0 && maybe == 0 && !timed_out(&cut.error) {
         return cut.error;
     }
     let mut far = Vec::new();
@@ -2223,31 +2275,15 @@ fn say_found(
 ) -> Result<(), Cut> {
     let cut = |sent: bool| move |error: io::Error| Cut { error, sent };
     if said > 0 && said.is_multiple_of(mycelium::sense::MOST_SAYINGS) {
-        *client = Client::connect_within(socket, FOUND_WITHIN).map_err(cut(false))?;
+        *client = Client::connect_whole_within(socket, FOUND_WITHIN, FOUND_ANSWER_AT_MOST)
+            .map_err(cut(false))?;
     }
     let found = Request::Found {
         source: source.to_owned(),
         lines: lines.to_vec(),
     };
-    let broke = client.say(&found).err();
-    let reply = match (client.hear(), broke) {
-        (Ok(reply), _) => reply,
-        (Err(_), Some(broke)) => {
-            let unread = waited_out(broke, socket, "read a saying", FOUND_WITHIN);
-            let unread = if node_went(&unread) && unread.get_ref().is_none() {
-                io::Error::other(format!(
-                    "the node at {} hung up before it read a saying whole: {unread}",
-                    socket.display()
-                ))
-            } else {
-                unread
-            };
-            return Err(cut(false)(unread));
-        }
-        (Err(error), None) => {
-            return Err(cut(true)(waited_out(error, socket, "answer", FOUND_WITHIN)));
-        }
-    };
+    let reply =
+        answered(client, &found).map_err(|cut| went(cut, socket, "a saying", FOUND_WITHIN))?;
     match reply {
         Ok(Response::Found {
             moved,
@@ -3006,30 +3042,48 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // A socket standing where the node's would, in the realm this
     // process is held in, is no node's where its own account owns it
     // and the node is another's.
-    let worker = worker_socket_for_reads(named.is_some(), &socket, said.clone()).or_else(|| {
-        let past = named.is_none() && held;
-        past.then(|| worker_socket_past_own(&socket, said))
-            .flatten()
-    });
-    let roomed = worker.as_deref().filter(|_| held);
-    let reads = roomed.unwrap_or(&socket);
-    if let Some(unasked) = worker.as_deref().filter(|_| !held && read_roomed(&action)) {
-        // What follows fails naming a node's socket that isn't there,
-        // and nothing of the socket this process was told.
+    let own = worker_socket_for_reads(named.is_some(), &socket, said.clone());
+    let past = (own.is_none() && named.is_none() && held)
+        .then(|| worker_socket_past_own(&socket, said))
+        .flatten();
+    if let Some(past) = past.as_deref().filter(|_| asks_worker(&action)) {
+        // Said of the commands that ask the worker socket alone: any
+        // other still asks the socket that stands there.
         tell!(
-            "mycelium: the worker socket at {} wasn't asked: it answers for the realm this \
-             process is held in, and MYCELIUM_REALM names {} where {realm} was asked",
-            unasked.display(),
-            told.as_deref().unwrap_or("no realm")
+            "mycelium: the socket at {} is this account's own and the node that holds this \
+             process is another's, so it is passed over for that node's worker socket at {}; \
+             name it with --socket to ask it",
+            socket.display(),
+            past.display()
         );
     }
+    let worker = own.or(past);
+    let roomed = worker.as_deref().filter(|_| held);
+    let reads = roomed.unwrap_or(&socket);
+    // A run that fails on no node answering names a node's socket that
+    // isn't there, and nothing of the socket this process was told.
+    let unasked = worker
+        .as_deref()
+        .filter(|_| !held && read_roomed(&action))
+        .map(|unasked| {
+            format!(
+                "the worker socket at {} wasn't asked: it answers for the realm this process \
+                 is held in, and MYCELIUM_REALM names {} where {realm} was asked",
+                unasked.display(),
+                told.as_deref().unwrap_or("no realm")
+            )
+        });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
         let through = match asked {
             Tree::Machines(_) | Tree::Machine(..) => reads,
             _ => &socket,
         };
-        return in_tree(through, &realm, asked);
+        let ended = in_tree(through, &realm, asked);
+        if let Err(error) = &ended {
+            say_unasked(error, unasked.as_deref());
+        }
+        return ended;
     }
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
@@ -3091,7 +3145,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
-        Action::Sensed(asked) => return sensed(reads, asked),
+        Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
@@ -3169,6 +3223,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         | Action::Again { .. } => unreachable!("each is read as its tree above"),
         Action::KeptPath { .. } => unreachable!("main judges a path before asking a realm"),
     };
+    if let Err(error) = &ran {
+        say_unasked(error, unasked.as_deref());
+    }
     ran.map(|()| ExitCode::SUCCESS)
 }
 
@@ -4829,26 +4886,20 @@ fn worker_socket_for_reads(
     worker.map(PathBuf::from)
 }
 
-/// The `worker` socket told, where it is asked past a socket standing
-/// at `node` that is no node's ([`own_socket_passed_over`]), which is
-/// said; asked of a realm the process is held in, with no socket
-/// named.
+/// The `worker` socket told, where it is asked past what stands at
+/// `node` and is no node's ([`own_socket_passed_over`]); asked of a
+/// realm the process is held in, with no socket named.
 fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Option<PathBuf> {
-    use std::os::unix::fs::MetadataExt as _;
     let worker = PathBuf::from(worker?);
-    let owner = |socket: &Path| std::fs::metadata(socket).ok().map(|found| found.uid());
     let me = rustix::process::geteuid().as_raw();
-    if !own_socket_passed_over(owner(&worker), owner(node), me) {
-        return None;
-    }
-    tell!(
-        "mycelium: the socket at {} is this account's own and the node that holds this \
-         process is another's, so it is passed over for that node's worker socket at {}; \
-         name it with --socket to ask it",
-        node.display(),
-        worker.display()
-    );
-    Some(worker)
+    own_socket_passed_over(holder_of(&worker), placer_of(node), me).then_some(worker)
+}
+
+/// Whether `action` is one that asks the worker socket this process
+/// was told, where it asks one: a read of the realm or of what cells
+/// sense, a machine's cells, or a sprout below its own hold.
+fn asks_worker(action: &Action) -> bool {
+    read_roomed(action) || matches!(action, Action::Cells(_) | Action::Sprout(_))
 }
 
 /// Whether `action` is one asked of a worker socket where the process
@@ -4892,17 +4943,28 @@ fn told_this_realm(realm: &str, told: Option<&str>) -> bool {
 }
 
 /// The account that put what stands at `path` there, or none where
-/// nothing does.
+/// nothing does. A link is its placer's, whatever it points at: read
+/// through, one a lane planted would read as the account of what it
+/// points at, and could be pointed at the lane's own socket once
+/// judged.
 fn placer_of(path: &Path) -> Option<u32> {
-    let _ = path;
-    None
+    use std::os::unix::fs::MetadataExt as _;
+    std::fs::symlink_metadata(path)
+        .ok()
+        .map(|found| found.uid())
 }
 
 /// The account the worker socket at `path` is, or none where it can't
-/// be told.
+/// be told. One that isn't there, as while its node restarts or is
+/// stopped, is its folder's account's, which is the node's alone to
+/// change: so a socket a lane planted is passed over then too, and
+/// the run fails on no node answering.
 fn holder_of(path: &Path) -> Option<u32> {
-    let _ = path;
-    None
+    use std::os::unix::fs::MetadataExt as _;
+    std::fs::metadata(path)
+        .or_else(|_| std::fs::metadata(path.parent().unwrap_or(path)))
+        .ok()
+        .map(|found| found.uid())
 }
 
 /// The node's `reply` to a read of the realm, or what to do where a
