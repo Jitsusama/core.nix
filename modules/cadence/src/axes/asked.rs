@@ -70,9 +70,10 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let (home, state_home, folder) = folders().map_err(failed)?;
     let now = now_ms() / 1000;
     // Read, never written: the hour alone keeps what it saw.
-    let kept = folder.join(crate::hour::KEPT);
-    let hour = Kept::last(&kept);
-    let seen = hour.seen().filter(|_| kept.exists());
+    // An hour that kept nothing yet told nothing fixed and holds nothing
+    // caught, so every pain with a fix named stays, as with one unread.
+    let hour = Kept::last(&folder.join(crate::hour::KEPT));
+    let seen = hour.seen();
     // Read by the hour's own rule: a ledger gone, emptied or torn under
     // the misses the hour last listed open is broken, not empty, so it
     // isn't served as nothing open (#8227's round, F15). With the hour's
