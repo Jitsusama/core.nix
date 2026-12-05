@@ -23407,7 +23407,8 @@ mod tests {
     // comes: a room beside could say any length, or another with each
     // piece, and so stage a file without end. No piece of a file
     // longer than one may be is staged, nor one that says another
-    // length than the file's first did.
+    // length than the file's first did; that one is only dropped,
+    // since a file written as it crosses says another length too.
     #[test]
     fn a_worker_stages_no_file_from_a_worker_beside_it_past_its_size_or_its_first_word() {
         let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
@@ -23455,11 +23456,121 @@ mod tests {
             Some(PIECE),
             "a piece that says another length than the first did isn't"
         );
-        let refused = refused_past(before);
+        let dropped = refused_beside(before);
         assert!(
-            refused.len() == 1 && refused[0].contains("another length"),
-            "and the log says so once: {refused:?}"
+            dropped.len() == 1 && dropped[0].contains("so it isn't staged"),
+            "and the log says so once: {dropped:?}"
         );
+        asked_on_hearing(&mut far, vec![piece_sent(PIECE, 3 * PIECE)]);
+        assert_eq!(
+            session_staged(&far),
+            Some(2 * PIECE),
+            "and the quest is taken on: the next piece as the first said is staged"
+        );
+    }
+
+    // A piece says how long its file is to be, and its file was
+    // weighed by that alone: a piece holding more than it said landed
+    // a file of any size as one of a byte.
+    #[test]
+    fn a_worker_stages_no_piece_from_a_worker_beside_it_that_ends_past_the_length_it_says() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        let before = crate::lines::said().len();
+        let longer = Say::Piece {
+            quest: QUEST.to_owned(),
+            file: LEFT.to_owned(),
+            state: held_as(b"its talk\n"),
+            at: 0,
+            len: 1,
+            body: STANDARD.encode(b"its talk\n"),
+            mode: None,
+        };
+        asked_on_hearing(&mut far, vec![longer]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl"),
+            None,
+            "a piece holding more than its file is said to hold lands nothing"
+        );
+        assert_eq!(session_staged(&far), None, "and none of it is staged");
+        let dropped = refused_beside(before);
+        assert!(
+            dropped.len() == 1 && dropped[0].contains("so it isn't staged"),
+            "and the log says so once: {dropped:?}"
+        );
+        // Eight bytes cross as twelve characters, the last of them
+        // padding, so the piece is measured to the byte.
+        let short = "scratch/handover/skiff/short.txt";
+        let named = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(short.to_owned(), held_as(b"its talk"))]),
+        };
+        let whole = Say::Piece {
+            quest: QUEST.to_owned(),
+            file: short.to_owned(),
+            state: held_as(b"its talk"),
+            at: 0,
+            len: 8,
+            body: STANDARD.encode(b"its talk"),
+            mode: None,
+        };
+        asked_on_hearing(&mut far, vec![named, whole]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/short.txt").as_deref(),
+            Some(&b"its talk"[..]),
+            "one that ends where its file does is taken"
+        );
+    }
+
+    // A room beside is the one writer of its folder of a handover.
+    // A file of it that room wrote again apart from the copy here was
+    // put beside that copy on the end whose name sorts first, where no
+    // bound on the handover counts it, and that end's sessions were
+    // told of it by the name the room chose; on the other end it was
+    // never asked for. It is taken over the copy here on either.
+    #[test]
+    fn a_worker_takes_what_a_worker_beside_it_wrote_again_over_its_own_and_puts_none_beside() {
+        for taker in ["osprey", "tern"] {
+            let (skiff, taking) = (Machine::new("skiff"), Machine::new(taker));
+            taking.write("README.md", "# A Quest\n");
+            let (mut far, _) = marked_hearing((&skiff, &taking), &[LEFT.to_owned()]);
+            asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+            let again = State {
+                hash: Some(content(b"other\n").hash),
+                version: Version::default().changed_on("heron"),
+            };
+            let held = Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(LEFT.to_owned(), again.clone())]),
+            };
+            let asked = asked_on_hearing(&mut far, vec![held]);
+            assert_eq!(
+                asked,
+                BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]),
+                "{taker} asks for the file skiff wrote again apart"
+            );
+            let sent = Say::File {
+                quest: QUEST.to_owned(),
+                file: LEFT.to_owned(),
+                state: again,
+                body: Some(STANDARD.encode(b"other\n")),
+                mode: None,
+            };
+            asked_on_hearing(&mut far, vec![sent]);
+            assert_eq!(
+                in_scratch(&taking, QUEST, "handover/skiff/session.jsonl").as_deref(),
+                Some(&b"other\n"[..]),
+                "skiff's copy is taken over the one {taker} held"
+            );
+            let folder = taking.places.scratch.join(QUEST).join("handover/skiff");
+            let held = fs::read_dir(folder).expect("read").count();
+            assert_eq!(held, 1, "and none is put beside it on {taker}");
+            let told = far.findings();
+            assert!(
+                told.is_empty(),
+                "so no session on {taker} is told a name skiff chose: {told:?}"
+            );
+        }
     }
 
     // A room asks for each file it takes, so one sent unasked is no
@@ -23495,7 +23606,7 @@ mod tests {
             .map(|nth| format!("scratch/handover/skiff/{nth}.jsonl"))
             .collect();
         let before = crate::lines::said().len();
-        let (_far, asked) = marked_hearing((&skiff, &tern), &keys);
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &keys);
         assert!(
             asked.is_empty(),
             "nothing is asked of a handover named as more than {MOST_FILES} files: {} asked",
@@ -23505,6 +23616,23 @@ mod tests {
         assert!(
             refused.len() == 1 && refused[0].contains(&format!("{MOST_FILES} files")),
             "and the log says so once: {refused:?}"
+        );
+        // Its mark still stands, so what skiff says of it after would
+        // read at the next look as a quest marked since.
+        let again = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(LEFT.to_owned(), held_as(b"its talk\n"))]),
+        };
+        asked_on_hearing(&mut far, vec![again, handover_alone(QUEST)]);
+        far.watch.hear_anything();
+        let looked = far.look().expect("tern looks");
+        let asked: Vec<&Say> = looked
+            .iter()
+            .filter(|say| matches!(say, Say::Want { .. }))
+            .collect();
+        assert!(
+            asked.is_empty(),
+            "nor is it asked of at the next look, its shares said again: {asked:?}"
         );
     }
 
