@@ -4901,6 +4901,141 @@ GROVES = (
 )
 
 
+# How many openings may wrap what the one before left before one owes nothing.
+OPENINGS_TRIED = 4
+
+
+def ended_at_home(ended: list[str]) -> Callable[[str], bool]:
+    """Give what keeps a run's last report where it ended with home standing, passing a left one.
+
+    A run still turning as its launcher shut ends a turn later and says it was left, which
+    may be after the next opening's mark. That one is an earlier opening's: an opening that
+    stays at home ends its own otherwise, or takes up the one still turning.
+    """
+
+    def kept(rest: str) -> bool:
+        if rest.endswith(" and left"):
+            return False
+        ended.append(rest)
+        return True
+
+    return kept
+
+
+def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell: Shell) -> None:
+    """An opening at home tells a case its run of wrapping ended, whatever it wrapped.
+
+    A case that holds an arrow at home counts the rows made for nobody only once the opening's
+    own share of Agents' rows is over (vm-desktop-launcher-keeps-up), and waits for that on
+    this report rather than on a time. So it comes for every opening at home: opened again
+    with nothing moved since, one owes no row and still says its run ended, as none of none.
+    An opening before it may wrap what the one before left, so a few are tried.
+    """
+    ended: list[str] = []
+    shell.launcher_closed()
+    launcher_on_niri.warmed(shell)
+    for _ in range(OPENINGS_TRIED):
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        try:
+            shell.launcher_ready()
+            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
+        finally:
+            shell.close_launcher()
+        if ended[-1].startswith("none of 0 "):
+            break
+    assert ended[-1].startswith("none of 0 "), f"every opening owed rows: {ended}"
+
+
+def wrap_quiet_for(shell: Shell, ms: int) -> str:
+    """Set how long after a key a run at home gives way, 0 for the shell's own, and say it."""
+    call = f"qs -p {shell.folder} ipc call agents wrapQuietFor {ms}"
+    return shell.as_account(call).strip()
+
+
+# A quiet no case outlasts, in milliseconds: an hour.
+QUIET_HELD = 3_600_000
+# The shell's own quiet, in milliseconds (WrapAhead.js's QUIET), which it begins with.
+QUIET_OWN = 250
+# How the shell says each, with the keys it counts: its own any key, one held open those since.
+SAID_HELD = f"{QUIET_HELD} ms of keys since"
+SAID_OWN = f"{QUIET_OWN} ms of any key"
+
+
+def wrapped_of(ended: str) -> tuple[int, int]:
+    """Give how many rows a run's last report says it wrapped, and of how many owed."""
+    said = ended.split()
+    shares = sum(int(share.split("@")[0]) for share in said if "@" in share)
+    return shares, int(said[said.index("of") + 1])
+
+
+def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
+    shell: Shell,
+) -> None:
+    """A run of wrapping at home makes no row after an arrow just heard, and all it owed after.
+
+    An arrow held as home opens shared its frames with the opening's wrapping, eight rows a
+    turn (vm-desktop-launcher-keeps-up, 2026-12-05). Whether a key was just heard is read in
+    the view, from the launcher's own clock, where the offscreen check has a stand-in. So the
+    quiet is held open here, no time judged, and held open it counts only keys heard since.
+    A session comes while the launcher is shut, and the opening after, no key heard since the
+    quiet was held, wraps its rows and gives no turn away: the keys before count for nothing.
+    One arrow is pressed there, and the launcher is shut by no key. Another session comes, and
+    the opening after gives its first turn away and says so, on that arrow alone, makes no row
+    of Agents' while the quiet holds, and only with it set back wraps what it owed and ends,
+    saying it gave turns to keys.
+    """
+    ended: list[str] = []
+    listening: Json = {"state": "listening", "busy": False}
+    shell.launcher_closed()
+    launcher_on_niri.warmed(shell)
+    try:
+        arrived_shut(shell, partial(lay, "BROOK", "Brook Quest", listening))
+        held = wrap_quiet_for(shell, QUIET_HELD)
+        assert held == f"quiet for {SAID_HELD}, from {SAID_OWN}", (
+            f"the shell didn't begin with its own quiet, or didn't hold it open: {held}"
+        )
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        try:
+            shell.launcher_ready()
+            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
+            rows = shell.showing()["rows"]
+            assert len(rows) > 1, f"home has no row to arrow down to: {rows}"
+            shell.down_to(rows[1])
+        finally:
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_closed()
+        arrived_shut(shell, partial(lay, "CREEK", "Creek Quest", listening))
+        made, since = made_by_agents(shell), shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        try:
+            shell.launcher_ready()
+            shell.reported("agents wrapping gave a turn to a key", lambda rest: rest == "", since)
+            made_settled(shell)
+            under = made_by_agents(shell) - made
+            assert under == 0, f"{under} of Agents' rows were made under it: {made_lately(shell)}"
+            # Marked again, so the run's end is one that came once the quiet was set back.
+            since = shell.mark()
+            back = wrap_quiet_for(shell, 0)
+            assert back == f"quiet for {SAID_OWN}, from {SAID_HELD}", (
+                f"the quiet wasn't set back to the shell's own: {back}"
+            )
+            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
+        finally:
+            shell.close_launcher()
+    finally:
+        wrap_quiet_for(shell, 0)
+        for name in ("brook", "creek"):
+            (PRESENCE / f"{name}.json").unlink(missing_ok=True)
+            left_the_node(f"s-{name}")
+    assert " given to keys" not in ended[0], f"a key from before the hold counted: {ended}"
+    assert wrapped_of(ended[0])[0] > 0, f"the opening with no key since wrapped no row: {ended}"
+    assert " given to keys" in ended[1], f"the run gave no turn to the arrow: {ended}"
+    wrapped, owed = wrapped_of(ended[1])
+    assert wrapped >= owed > 0, f"the run left rows owed once the quiet was set back: {ended}"
+
+
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
     shell: Shell,
 ) -> None:
@@ -4949,7 +5084,10 @@ def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
         assert all(at == "timer" or at.isdigit() for _, at in shares), (
             f"a share ran outside any frame: {frames}"
         )
-        assert frames[-1] == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
+        # The word after the most a turn takes, whatever the run says past it of turns it gave
+        # to a key.
+        stood = frames[frames.index("most") + 2]
+        assert stood == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
         drawn = [int(at) for _, at in shares if at != "timer"]
         assert drawn == sorted(set(drawn)), f"two shares ran in one frame: {frames}"
         made_settled(shell)

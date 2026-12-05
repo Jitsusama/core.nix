@@ -1,6 +1,7 @@
 //! The desktop, over D-Bus: whether the person has asked to save power,
 //! and the one notice the user daemon keeps them told with.
 
+use crate::dial::Dialler;
 use crate::notices::{Change, Urgency};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -15,8 +16,7 @@ pub(crate) const PATIENCE: Duration = Duration::from_secs(2);
 
 /// Connects as `builder` says, every call giving up after `PATIENCE`.
 /// Every connection the guard makes goes through here. It bounds calls
-/// alone, not the dial; only the freezer's session waits on its dial
-/// so (freezer.rs's `connect`).
+/// alone, not the dial, which dial.rs's `Dialler` bounds.
 pub fn patient(builder: Builder<'_>) -> zbus::Result<Connection> {
     builder.method_timeout(PATIENCE).build()
 }
@@ -60,14 +60,16 @@ pub fn saver(system: &Connection) -> bool {
 const PROFILE_FRESH: Duration = Duration::from_secs(30);
 
 /// The desktop over the real buses: the profile from the system bus, the
-/// notice on the session bus when the config asks for notices. A bus
-/// that can't be reached, or stops answering, is connected afresh when
-/// next needed.
+/// notice on the session bus when the config asks for notices, each
+/// dialled by its own dialler. A bus that can't be reached, or stops
+/// answering the notice, is connected afresh when next needed.
 pub struct Buses {
     system: Option<Connection>,
+    system_dial: Dialler,
     profile: Option<(Instant, bool)>,
     notify: bool,
     notifier: Option<Notifier>,
+    session_dial: Dialler,
 }
 
 /// What the desktop is to its daemon, telling only when `notify`.
@@ -77,11 +79,24 @@ pub fn desk(notify: bool) -> Buses {
 
 impl Buses {
     pub fn new(notify: bool) -> Buses {
+        Buses::by(notify, crate::dial::system_bus, crate::dial::session_bus)
+    }
+
+    /// The desktop over the buses `system` and `session` dial, as a
+    /// test's own, telling only when `notify`.
+    #[must_use]
+    pub fn by(
+        notify: bool,
+        system: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
+        session: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
+    ) -> Buses {
         Buses {
             system: None,
+            system_dial: Dialler::new("the system bus", system),
             profile: None,
             notify,
             notifier: None,
+            session_dial: Dialler::new("the session bus", session),
         }
     }
 }
@@ -94,7 +109,7 @@ impl crate::serve::Desk for Buses {
             return saving;
         }
         if self.system.is_none() {
-            self.system = Builder::system().and_then(patient).ok();
+            self.system = self.system_dial.connect().ok();
         }
         let saving = self.system.as_ref().is_some_and(saver);
         self.profile = Some((Instant::now(), saving));
@@ -106,8 +121,7 @@ impl crate::serve::Desk for Buses {
             return Ok(());
         }
         if self.notifier.is_none() {
-            let session = Builder::session().and_then(patient);
-            self.notifier = Some(Notifier::new(session.map_err(|error| error.to_string())?));
+            self.notifier = Some(Notifier::new(self.session_dial.connect()?));
         }
         let told = self.notifier.as_mut().map(|notifier| notifier.tell(change));
         if let Some(Err(error)) = told {

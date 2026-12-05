@@ -82,20 +82,50 @@ function addressed(sessions) {
 // A run of turns not begun: whether its next turn is asked, who asked for
 // it and how the launcher stood if its opening did (`opened`, "" for a
 // placing), how many turns it ran, how many rows it owed as its first
-// began, none yet, and how many each turn wrapped and where it ran, a
-// frame's number or "timer".
+// began, none yet, how many of its turns it left to a key (`yielded`),
+// and how many each turn wrapped and where it ran, a frame's number or
+// "timer".
 function none() {
     return { asked: false, shown: false, typing: false, opening: "", turns: 0, owed: -1,
-        counts: [], at: [] };
+        yielded: 0, counts: [], at: [] };
+}
+
+// How long after a key an unseen run leaves its turns to the keys, in
+// milliseconds, read by who gives a run its `keyed` (Agents.qml): past
+// the 200 ms a held key waits before it repeats (modules/keyboard's
+// repeat.nix, which a delay raised to this or past it would outrun), so
+// a held arrow's frames are its own from its first press, and a run goes
+// on in the quiet after the last.
+const QUIET = 250;
+
+// Whether a key heard at `heard` is one a turn at `now` gives way to, both
+// read from one clock: heard within `quiet` of it, and no earlier than
+// `from`, the reading a case that holds the quiet open counts keys from,
+// so a key from before it asked stands in for none it then presses. No key
+// heard yet is none, and so is a launcher that times none.
+function justHeard(now, heard, quiet, from) {
+    return heard >= from && now - heard < quiet;
+}
+
+// How a quiet of `quiet` milliseconds counting keys from `from` is said to
+// who asks the shell to hold it open: of any key where it counts from no
+// reading, as the shell's own does, and of keys since where it counts
+// from one. A case reads both halves, so a shell whose own quiet counted
+// from a reading no key reaches, and so gave way to none, fails it.
+function quietOf(quiet, from) {
+    return `${quiet} ms of ${from === -Infinity ? "any key" : "keys since"}`;
 }
 
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
 // and the closed orchestrators' while Agents is shown or home is, and the
 // top level's (`home`) only at home, where typing finds them; null once
 // neither who asked still stands, the launcher shut or gone elsewhere.
+// `seen` says Agents' rows are on screen, where a row wrapped is one Joel
+// reads.
 function still(run, shown, home) {
     const typing = run.typing && home;
-    return typing || (run.shown && shown) ? { home: typing } : null;
+    const seen = run.shown && shown;
+    return typing || seen ? { home: typing, seen } : null;
 }
 
 // Asks a run for `way`, "shown" as a placing does while Agents is shown or
@@ -171,6 +201,13 @@ function turnDue(run, ways, turn, at) {
     ways.felt(() => frame(run, ways, at));
 }
 
+// Asks the turn after one left to a key, of the fallback alone: a frame
+// asked for is a frame drawn, and the frames under a held key are its own.
+function quieter(ways) {
+    turned(ways.turns);
+    ways.wait(true);
+}
+
 // The fallback's turn: the one last asked, where no frame ran it.
 function timed(run, ways) {
     turnDue(run, ways, ways.turns.asked, "timer");
@@ -190,9 +227,18 @@ function bound(rows, most) {
 // One turn of a run, with the launcher's `ways`: `shown()` and `home()` say
 // whether who asked still stands, `owed()` gives the lists owed now, those
 // wrapped wherever Agents' rows are read (`shown`) and those only home
-// reads (`home`), `wrap(now)` wraps a turn's share of each, at most
-// `most`, a list for each owed in their order, and `ended(said, run,
-// left)` hears the run's end. The run ends with the rest left once nobody
+// reads (`home`), `wrap(now)` wraps a turn's
+// share of each, at most `most`, a list for each owed in their order, and
+// `ended(said, run, left)` hears the run's end. A turn takes what is
+// owed then, and while nobody sees Agents' rows, as at home, nothing
+// where a key was just heard (`keyed()`): a row nobody sees is no reason
+// to share a frame a held arrow draws in, as every turn of an opening's
+// run did for the three seconds it took under 300 changing sessions, 706
+// rows for the 414 it owed (a VM of vm-desktop-launcher-keeps-up,
+// 2026-12-05). A turn given so is asked again (`quieter`) and counts for
+// nothing against the bound, and the run's first is told (`gave()`), so
+// a case reads that a run gave way before it lets it go on. The run ends
+// with the rest left once nobody
 // who asked stands (`left` true) or once it has turned past its bound
 // ("stuck"), and whole with the turn that takes the last row owed. Its
 // first turn works out every list, to count what the run owes; each after
@@ -207,6 +253,15 @@ function frame(run, ways, at) {
         ways.ended(said(run, ways.most, true), run, true);
         return;
     }
+    if (!wraps.seen && ways.keyed()) {
+        run.yielded += 1;
+        if (run.yielded === 1) {
+            ways.gave();
+        }
+        run.asked = true;
+        quieter(ways);
+        return;
+    }
     const owes = ways.owed();
     const every = owes.shown.concat(owes.home);
     let lists = wraps.home ? every : owes.shown;
@@ -214,7 +269,7 @@ function frame(run, ways, at) {
         lists = lists.map(listed);
         run.owed = lists.reduce((sum, list) => sum + list.length, 0);
     }
-    if (run.turns > bound(run.owed, ways.most)) {
+    if (run.turns - run.yielded > bound(run.owed, ways.most)) {
         ways.ended(said(run, ways.most, "stuck"), run, "stuck");
         return;
     }
@@ -256,7 +311,8 @@ function said(run, most, left) {
         return null;
     }
     if (left === "stuck") {
-        return `agents stopped wrapping ahead after ${run.turns} turns for ${run.owed} rows owed,`
+        const ran = run.turns - run.yielded;
+        return `agents stopped wrapping ahead after ${ran} turns for ${run.owed} rows owed,`
             + " some still owed however often they were wrapped";
     }
     const undrawn = run.at.filter(at => typeof at !== "number").length;
@@ -265,6 +321,7 @@ function said(run, most, left) {
     return `agents wrapped ${rowsSaid(rows, run.owed)} ahead in ${took}`
         + (undrawn > 0 ? `, ${undrawn} with no frame drawn` : "")
         + `, at most ${most} a ${turn}`
+        + (run.yielded > 0 ? `, ${run.yielded} more given to keys` : "")
         + (left ? ", the rest left as the launcher moved on" : "");
 }
 
@@ -275,17 +332,20 @@ function written(run) {
     return run.opening !== "" || run.counts.length > 1;
 }
 
-// How a run is said to a case: each turn's count at where it ran, how
-// many were owed, how many a turn takes, who began it ("placed", or how
-// the launcher stood as its opening asked), and how it ended where not
-// whole.
+// How a run is said to a case: each turn's count at where it ran, "none"
+// where no turn wrapped any, how many were owed, none for a run left
+// before it counted them, how many a turn takes, who began it ("placed",
+// or how the launcher stood as its opening asked), and how it ended where
+// not whole.
 function reported(run, most, left) {
-    const shares = run.counts.map((count, nth) => `${count}@${run.at[nth]}`).join(" ");
+    const shares = run.counts.map((count, nth) => `${count}@${run.at[nth]}`).join(" ") || "none";
     let ending = "";
     if (left === "stuck") {
         ending = " and stuck";
     } else if (left) {
         ending = " and left";
     }
-    return `${shares} of ${run.owed} at most ${most} ${run.opening || "placed"}${ending}`;
+    const counted = Math.max(0, run.owed);
+    const keyed = run.yielded > 0 ? ` past ${run.yielded} given to keys` : "";
+    return `${shares} of ${counted} at most ${most} ${run.opening || "placed"}${keyed}${ending}`;
 }

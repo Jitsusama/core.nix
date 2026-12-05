@@ -88,6 +88,10 @@ pub struct Kept {
     /// of the sends' record alone, which the last can leave.
     #[serde(default)]
     pub sends: super::measures::queues::Sent,
+    /// Where the last hour that judged the heavy runs started here
+    /// stopped counting them, in seconds, so each is counted once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heavy_through: Option<i64>,
     /// Why what the last hour kept couldn't be read, so this hour says
     /// its hold unread, and Asked For keeps each pain with a fix named
     /// rather than drop it on open misses nobody kept. Never kept: the
@@ -324,6 +328,7 @@ pub fn compose(
         core_held: kept.core_held.clone(),
         cell_less: kept.cell_less.clone(),
         sends: kept.sends,
+        heavy_through: kept.heavy_through,
         unread: None,
         left: false,
     };
@@ -956,10 +961,11 @@ mod tests {
     }
 
     /// What the hour saw of a hold on core's switches, of the quests no
-    /// cell ran, and of when a build last left for a builder, goes on to
-    /// the next through `hour.json`.
+    /// cell ran, of when a build last left for a builder and of where it
+    /// stopped counting heavy runs goes on to the next through
+    /// `hour.json`.
     #[test]
-    fn what_the_hour_saw_of_a_hold_of_cell_less_quests_and_of_sends_is_kept_for_the_next() {
+    fn the_hold_quests_sends_and_heavy_stop_the_hour_saw_are_kept_for_the_next() {
         let kept = Kept {
             core_held: Some(super::super::measures::Hold::standing(
                 super::super::measures::CoreHold {
@@ -975,32 +981,56 @@ mod tests {
                 away: Some(1_796_500_000),
                 since: Some(1_796_000_000),
             },
+            heavy_through: Some(1_796_459_200),
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.core_held, &next.cell_less, next.sends),
-            (&kept.core_held, &kept.cell_less, kept.sends),
+            (
+                &next.core_held,
+                &next.cell_less,
+                next.sends,
+                next.heavy_through
+            ),
+            (
+                &kept.core_held,
+                &kept.cell_less,
+                kept.sends,
+                kept.heavy_through
+            ),
             "the hour forgot what it saw of a hold on core's switches, of the quests no \
-             cell ran, or of when a build last left for a builder"
+             cell ran, of when a build last left for a builder, or where it stopped \
+             counting heavy runs"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            (&read.core_held, &read.cell_less, read.sends),
-            (&kept.core_held, &kept.cell_less, kept.sends),
-            "hour.json lost what the hour saw of a hold, of the quests no cell ran, or of \
-             when a build last left for a builder"
+            (
+                &read.core_held,
+                &read.cell_less,
+                read.sends,
+                read.heavy_through
+            ),
+            (
+                &kept.core_held,
+                &kept.cell_less,
+                kept.sends,
+                kept.heavy_through
+            ),
+            "hour.json lost what the hour saw of a hold, of the quests no cell ran, of \
+             when a build last left for a builder, or where it stopped counting heavy \
+             runs"
         );
         // An hour.json already on the machine still names what the hour
         // once saw of the asks list, which is read past, not refused.
         let on_disk = r#"{"asks":{"most":853,"short_since":1794700000},"cell_less":["Q"]}"#;
         let read: Kept = serde_json::from_str(on_disk).expect("an hour.json as kept");
         assert_eq!(
-            read.cell_less,
-            ["Q"],
-            "an hour.json kept before the asks list left wasn't read"
+            (read.cell_less.as_slice(), read.heavy_through),
+            (["Q".to_owned()].as_slice(), None),
+            "an hour.json kept before the asks list left wasn't read, or one kept before \
+             the hour counted heavy runs gave a stop"
         );
     }
 

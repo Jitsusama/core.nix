@@ -15,6 +15,23 @@ fn by_cell<'a>(pains: impl Iterator<Item = &'a Heard>) -> BTreeMap<String, usize
     count
 }
 
+/// `hour` with each cell it counts by under the address it has now:
+/// `renamed` gives it by each address a live cell went by before
+/// (route.rs), in capitals. A pain keeps the address it was sent to, so
+/// a cell that changed its address since would be named on the card by
+/// one nobody answers at, and twice once it was sent another.
+pub(super) fn at_addresses_now(mut hour: Hour, renamed: &BTreeMap<String, String>) -> Hour {
+    for count in [&mut hour.sent_to, &mut hour.unanswered] {
+        let mut now = BTreeMap::new();
+        for (cell, pains) in std::mem::take(count) {
+            let at = renamed.get(&cell).map_or(cell, |at| at.to_uppercase());
+            *now.entry(at).or_default() += pains;
+        }
+        *count = now;
+    }
+    hour
+}
+
 /// The hour as cadence's card says it. A pain said in the void counts in
 /// none: no cell was asked of it. One not yet fixed counts however old,
 /// until its fix or its owner's word closes it; one sent past a day that nobody took up,
@@ -26,7 +43,9 @@ fn by_cell<'a>(pains: impl Iterator<Item = &'a Heard>) -> BTreeMap<String, usize
 /// an hour ago that nobody has taken up or closed. Those two count the
 /// void's pains too, since one put to a hub's holder or the fallback is
 /// seen nowhere else once sent, and such a one stays unanswered however
-/// old, where another's past a day counts as lost.
+/// old, where another's past a day counts as lost. Neither counts a pain
+/// marked as said in a cell kept apart, since the card goes to the keeper
+/// and the keeper never hears of one, its cell's address included.
 pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
     let in_hour = |t: i64| t >= at - HOUR_MS;
     let said: Vec<&Heard> = kept.iter().filter(|h| !stalled::is(h)).collect();
@@ -47,8 +66,10 @@ pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
         h.closed() && h.closed_at.unwrap_or(h.at) >= at - DAY_MS && !h.carried && !h.void
     };
     let open = |h: &&&Heard| !h.closed() && h.taken_by.is_none() && !lost(h);
+    let told = |h: &&&Heard| h.apart_at.is_none();
     let unanswered = |h: &&&Heard| {
         !h.carried
+            && told(h)
             && !h.closed()
             && h.taken_by.is_none()
             && (h.void || !lost(h))
@@ -77,6 +98,7 @@ pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
         closed: said.iter().filter(closed_today).count(),
         sent_to: by_cell(
             said.iter()
+                .filter(told)
                 .copied()
                 .filter(|h| h.routed_at.is_some_and(in_hour)),
         ),

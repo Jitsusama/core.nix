@@ -665,12 +665,19 @@ Provider {
     // sends no frame to a surface it doesn't need drawn, which held a
     // waking opening's second slice 6,962 ms until a key drew one
     // (Launcher.qml's wakeLater, 2026-11-13), and a run held so would leave
-    // all but its first rows to the first letter.
+    // all but its first rows to the first letter. At home a turn is given
+    // to a key heard within wrapQuiet of it, as the launcher times every
+    // key that acts or moves (its keyHeardAt), so an arrow held there
+    // shares no frame with rows nobody sees; the first a run gives is told
+    // to a case.
     readonly property var wrapWays: ({
         most: WrapAhead.EACH,
         turns: WrapAhead.turns(),
         shown: () => provider.opened() && provider.wanted,
         home: () => provider.atHome(),
+        keyed: () => WrapAhead.justHeard(KeyTimes.now(), provider.launcher.keyHeardAt,
+            provider.wrapQuiet, provider.wrapQuietFrom),
+        gave: () => Report.say("agents wrapping gave a turn to a key"),
         owed: () => provider.wrapOwed(),
         wrap: now => provider.wrapNow(now),
         frame: then => provider.launcher.afterFrame(then),
@@ -683,6 +690,36 @@ Provider {
             wrapFallback.restart();
         else
             wrapFallback.stop();
+    }
+
+    // How long after a key a run at home gives its turns to keys, and what
+    // a case asks of it: the quiet held open however long, so a run after
+    // a key the launcher timed gives way whenever its turn comes, says so,
+    // and goes on once the quiet is set back (0), a case judging no time.
+    // Held open, it counts only keys heard since it was asked
+    // (wrapQuietFrom): the keys that shut the launcher before would give
+    // every later run's turns away, whatever the case then pressed.
+    // Only a shell that reports takes it, as the launcher's
+    // arrowsSayEachMove.
+    property int wrapQuiet: WrapAhead.QUIET
+    property real wrapQuietFrom: -Infinity
+    IpcHandler {
+        target: "agents"
+
+        function wrapQuietFor(ms: int): string {
+            if (!Options.reports) {
+                console.info("launcher: agents wrapQuietFor refused, as this shell doesn't report");
+                return "refused";
+            }
+            // What it was is said too, its length and which keys it
+            // counted, so a case reads the quiet the shell began with,
+            // which nothing else tells it.
+            const was = WrapAhead.quietOf(provider.wrapQuiet, provider.wrapQuietFrom);
+            provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
+            provider.wrapQuietFrom = ms > 0 ? KeyTimes.now() : -Infinity;
+            const held = WrapAhead.quietOf(provider.wrapQuiet, provider.wrapQuietFrom);
+            return `quiet for ${held}, from ${was}`;
+        }
     }
     // Stands in for a frame niri doesn't send, and is no time judged: two
     // frames at 60 Hz, as the launcher's own fallback for a waking opening
@@ -733,12 +770,14 @@ Provider {
     // count and where it ran, and in the journal beside the opening's
     // lines, so a stall of Joel's naming "agents wrapping" says how many
     // rows its turns shared, whether niri held frames back and whether a
-    // key read the rest first.
+    // key read the rest first. An opening's run is said to a case though
+    // it wrapped none, so a case that holds an arrow at home waits on the
+    // opening's own share being over, and on no time
+    // (vm-desktop-launcher-keeps-up).
     function wrapEnded(said, run, left) {
-        if (said === null)
-            return;
-        Report.say(`agents wrapped ahead: ${WrapAhead.reported(run, wrapWays.most, left)}`);
-        if (WrapAhead.written(run))
+        if (said !== null || run.opening !== "")
+            Report.say(`agents wrapped ahead: ${WrapAhead.reported(run, wrapWays.most, left)}`);
+        if (said !== null && WrapAhead.written(run))
             console.info(`launcher: ${said}`);
     }
 
