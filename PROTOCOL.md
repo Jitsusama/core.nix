@@ -6622,21 +6622,28 @@ ninth, or any other ask after the first, is refused and closes it.
 What is said this way is the word of the worker's account, which every
 lane of a room runs as, and never the source's own. So before the
 first such line is read the node marks its tray as one lanes say into,
-and from then on every unit a record tells carries `"by": "worker"`,
-to every reader, whichever saying it holds. The mark rests in
-`sensed.json` as `"lanes": true` and never clears, so a node that
-starts again marks on. A cell told so takes it as a pointer to read
-the source by its own reach, never as proof of what the source holds.
+and from then on every record read, and every unit it tells, carries
+`"by": "worker"`, to every reader, whichever saying it holds: how a
+record stands, ended or not, is that account's word as much as what a
+unit holds. The mark rests in `sensed.json` as `"lanes": true` and
+never clears, so a node that starts again marks on. It holds among
+builds that know it: an older one started over the file writes it
+again without the mark. Only putting that file away while the node is
+down takes it off, and what changes held goes with it. A cell told so
+takes it as a pointer to read the source by its own reach, never as
+proof of what the source holds.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
 cell at that address was told, at once or waiting: `{"Ok": {"Sensed":
 [...]}}`. Who reads is told by the kernel's word and the node's own
 records, never the ask's. The asking process must run in one hold kept
-here, whatever fence that hold was started in, and still be the
-process that connected; the session read is the one whose presence the
-node stamped with that hold's wake and that goes by the address asked.
-Which session a hold runs is that hold's own word, so it reads its own
+here, whatever fence that hold was started in, and be told from any
+that took its number since it connected, so one whose start the node
+couldn't read is refused; the session read is the one whose presence
+the node stamped with that hold's wake and that goes by the address
+asked. Which session a hold runs is that hold's own word, as is the
+address its presence goes by, so it reads its own
 records of units the table opens to every cell, and of senses refused,
 and none of a unit open to some fences only. Any other asker, a reader
 in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
@@ -8444,9 +8451,10 @@ on from that.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 On a node whose worker socket was ever said what a reader found, each
-unit told also carries `"by": "worker"`: what it holds is then the
-word of the worker's account, any lane's, and a pointer to read the
-source by, never proof of what the source holds.
+record, and each unit it tells, also carries `"by": "worker"`: how it
+stands and what it holds are then the word of the worker's account,
+any lane's, and a pointer to read the source by, never proof of what
+the source holds.
 
 `--wait SECONDS` waits for a record of the cell's own to move after
 that count, an hour at most, and prints nothing where none did, so a
@@ -8503,7 +8511,9 @@ new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither
 written through nor followed nor waited on. No cell, sense or record
 rests there. Whether the worker's account ever said into the tray
-rests beside them, as `"lanes": true`, and nothing clears it. A node
+rests beside them, as `"lanes": true`, and nothing clears it but
+putting the file away while the node is down; a build that doesn't
+know the mark writes the file without it. A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
 receptor's lines, so nothing else is taken from that file. Nothing of
