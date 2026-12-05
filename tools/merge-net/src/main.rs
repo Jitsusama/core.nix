@@ -397,6 +397,12 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
+        // The round runs beside the gate, but a finding it marked
+        // critical is decided before the merge (`earlier/critical.rs`).
+        if let Some(said) = earlier::critical::held(commit) {
+            eprintln!("merge-net: {said}");
+            return ExitCode::FAILURE;
+        }
         if let Some(said) = train::gives_way(commit) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;

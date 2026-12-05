@@ -267,7 +267,11 @@ failure in those alone as the net does, and keeps its pass.
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one. When no
 review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. It looks in the rounds
+gate all the same, the round running beside it. A finding marked
+critical holds the head all the same: when a round kept on the machine
+that merges was asked of the head, each critical finding of that change
+stands until `review_draft decide` settles it there, mended or answered.
+For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range
 counts only when its base was given as a commit. Only when no round read

@@ -5,6 +5,7 @@
 //! (`same`), what the harness's rounds say they read (`seen`), and which
 //! heads only pin repos those rounds already review (`pins`).
 
+pub mod critical;
 mod pins;
 pub mod same;
 mod seen;
