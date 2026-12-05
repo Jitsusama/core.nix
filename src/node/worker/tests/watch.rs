@@ -539,13 +539,6 @@ fn leaves_mid_read(worker: &Path, which: &str) {
     );
 }
 
-/// The lines the node said on this thread that start with `start`.
-fn said_starting(start: &str) -> Vec<String> {
-    let mut said = crate::lines::said();
-    said.retain(|line| line.starts_with(start));
-    said
-}
-
 /// The lines the node said on this thread that count watches left
 /// unsaid, whatever their count.
 fn said_counting() -> Vec<String> {

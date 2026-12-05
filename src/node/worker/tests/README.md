@@ -49,7 +49,8 @@ area, each a module of `tests.rs` that shares its helpers:
   it found and a lane reads what its own cell was told, at once or
   waiting, only where the node's start line opens it; every unit so
   told is marked as the worker account's word, and a process in no
-  hold reads no cell's tray.
+  hold reads no cell's tray. A read refused is said on the node's
+  log by its hold and with no word of the ask.
 - `stands.rs`: a session that stands through its program's
   start-again. Where its process ran in a hold the node still keeps,
   its presence and the leases the node wrote stand as its connection

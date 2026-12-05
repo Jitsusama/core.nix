@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::Given;
 use super::super::super::tests::alone_with;
 use super::reads::started;
-use super::{Client, own_uid, worker_within};
+use super::{Client, own_uid, said_starting, worker_within};
 use crate::store::memory::Memory;
 
 /// A change of a repository the node's table opens to every cell, and
@@ -586,29 +586,57 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     node.await.expect("the node ended").expect("it ended well");
 }
 
-/// Each line the node said on this thread that opens with `opening`.
-fn said_opening(opening: &str) -> Vec<String> {
-    (crate::lines::said().into_iter())
-        .filter(|line| line.starts_with(opening))
-        .collect()
+/// Has the node in `dir` hold `id` too, whose program is `pid`, and
+/// its stand-in for `/proc` say this process runs below that program.
+/// The node's memory of what it said this minute is the process's, not
+/// a test's, so a test that counts a line said by a hold names one no
+/// other test's node holds.
+fn held_alone_as(dir: &Path, id: &str, pid: u32) {
+    let keeps = crate::hold::Held {
+        id: id.to_owned(),
+        command: vec!["pi".to_owned()],
+        folder: dir.to_owned(),
+        holder: std::process::id(),
+        pid,
+        parked: false,
+        since: "2026-11-28T06:00:00Z".to_owned(),
+        windows: Vec::new(),
+    };
+    let held = dir.join("held");
+    let record = serde_json::to_vec(&keeps).expect("a record");
+    std::fs::write(held.join(format!("{id}.json")), record).expect("the record is written");
+    std::fs::write(held.join(format!("{id}.sock")), "").expect("its socket stands");
+    let own = dir.join("proc").join(std::process::id().to_string());
+    std::fs::write(own.join("status"), format!("Name:\tpi\nPPid:\t{pid}\n"))
+        .expect("its status is written");
 }
 
 // A read a hold is refused is said on the node's log, by the hold the
-// kernel names and never by a word of the ask: the address asked for
-// is the asker's own text, so the line holds none of it. It is said
-// once a minute, however often it is asked.
+// kernel names and never by a word of the ask: the address and the
+// count asked are the asker's own text, so no line holds either. What
+// the line does say is the node's own: whether a cell that senses
+// here goes by the address, which tells a lane asking after another's
+// cell from one asking before its own stands. Each is said once a
+// minute, however often it is asked.
 #[tokio::test]
 async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
+    let mut anothers = sensing("01a1", "4UHC5Q", &[SKIFF]);
+    anothers["wake"] = json!(crate::hold::wake(&dir.path().join("held"), "b0b0d1ce"));
+    store.start_here("01a1", anothers, true);
     let worker = dir.path().join("worker").join("socket");
-    // Below 4343, so in b0b0d1ce, which no other read here is said by.
-    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4343), true));
+    let given = room(dir.path(), None, true);
+    held_alone_as(dir.path(), "4ef05ed1", 4444);
+    let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
+        covered(&socket, 1);
         for asked in [
-            json!({"Sensed": {"cell": "N0SUCH1"}}),
-            json!({"SensedWithin": {"cell": "N0SUCH1", "within": 30}}),
+            json!({"Sensed": {"cell": "N0SUCH1", "after": 918_273_645}}),
+            json!({"SensedWithin": {"cell": "N0SUCH1", "after": 918_273_645, "within": 30}}),
+            json!({"Sensed": {"cell": "4UHC5Q", "after": 918_273_645}}),
+            json!({"Sensed": {"cell": "4UHC5Q"}}),
         ] {
             let answer = Client::connect(&worker).ask(&asked);
             assert!(
@@ -621,15 +649,19 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
     })
     .await
     .expect("the worker's side ran");
-    let refused = said_opening("b0b0d1ce, held here, asked what a cell senses");
-    assert_eq!(refused.len(), 1, "said once: {refused:?}");
-    assert!(
-        refused[0].ends_with("runs no cell that senses by that address"),
-        "{refused:?}"
+    let refused = said_starting("4ef05ed1, held here, was refused what a cell");
+    assert_eq!(
+        refused,
+        [
+            "4ef05ed1, held here, was refused what a cell senses by an address no cell here \
+             senses by",
+            "4ef05ed1, held here, was refused what a cell here senses that it isn't known to run",
+        ],
+        "each said once, in the order asked"
     );
     let said = crate::lines::said();
     assert!(
-        !said.iter().any(|line| line.contains("N0SUCH1")),
+        !(said.iter()).any(|line| line.contains("N0SUCH1") || line.contains("918273645")),
         "no line holds what the ask said: {said:?}"
     );
     drop(stop);
@@ -637,7 +669,9 @@ async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words(
 }
 
 // A process the node can name no one hold for is refused too, and that
-// is said as the worker account's, with why.
+// is said as the worker account's, with why. No hold tells this line
+// from another test's, so it is counted here only because no other
+// test's process runs in two holds.
 #[tokio::test]
 async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accounts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -661,11 +695,12 @@ async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accou
     })
     .await
     .expect("the worker's side ran");
-    let refused = said_opening("a process of the worker's account asked what a cell senses");
-    assert_eq!(refused.len(), 1, "{refused:?}");
-    assert!(
-        refused[0].ends_with("runs in more than one hold here"),
-        "{refused:?}"
+    assert_eq!(
+        said_starting("a process of the worker's account was refused what a cell senses"),
+        [
+            "a process of the worker's account was refused what a cell senses: this process runs \
+          in more than one hold here"
+        ],
     );
     let said = crate::lines::said();
     assert!(
