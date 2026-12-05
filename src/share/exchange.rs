@@ -217,33 +217,70 @@ impl Places {
                 format!("{id:?} can't be taken back from {worker:?}: name a quest and a machine"),
             ));
         }
-        match fs::remove_file(self.given_to(worker).join(id)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        }
+        let given = fs::remove_file(self.given_to(worker).join(id));
+        // What marks its handover as taken from that machine for a
+        // carry ([`Self::take_for_a_carry`]) goes with it, whichever
+        // of the two stood.
+        let carry = self.carry_from(worker, id);
+        let marked = fs::remove_file(carry.join(CARRY));
+        // The folder holds another's mark too, so it goes only once
+        // empty, and one that stays is let be.
+        let _ = fs::remove_dir(&carry);
+        [given, marked]
+            .into_iter()
+            .find(|taken| {
+                taken
+                    .as_ref()
+                    .is_err_and(|error| error.kind() != io::ErrorKind::NotFound)
+            })
+            .unwrap_or(Ok(()))
     }
 
-    /// Marks quest `id`'s handover as taken from `from` for a carry:
-    /// nothing yet, so the tests of it build and fail on the code as
-    /// it stands.
+    /// Where what stands between this machine and `machine`, a worker as
+    /// this one is, of quest `id` is marked.
+    fn carry_from(&self, machine: &str, id: &str) -> PathBuf {
+        self.state.join("siblings").join(machine).join(id)
+    }
+
+    /// Marks quest `id`'s handover as taken from `from`, a worker as this
+    /// machine is, for a carry: over the two workers' own link this end
+    /// takes what `from` holds under its own folder of the quest's
+    /// handover, and nothing else of that quest or of any other. The
+    /// mark is for the end that made this machine to ask for, never
+    /// `from` itself, and stands until the quest is taken back from
+    /// `from` ([`Self::take_back`]). Marked already, it stands as it is.
     ///
     /// # Errors
     ///
-    /// Never yet.
+    /// When `id` isn't a quest's id or `from` can't be a machine's name,
+    /// so a mark is never written outside the folder of such marks, or
+    /// when it can't be written.
     pub fn take_for_a_carry(&self, from: &str, id: &str) -> io::Result<()> {
-        let _ = (self, from, id);
-        Ok(())
+        if !is_quest(id) || !may_be_machine(from) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "{id:?} can't be taken from {from:?} for a carry: name a quest and a machine"
+                ),
+            ));
+        }
+        let carry = self.carry_from(from, id);
+        fs::create_dir_all(&carry)?;
+        fs::write(carry.join(CARRY), "")
     }
 
-    /// Whether quest `id`'s handover is taken from `from` for a carry:
-    /// never yet.
+    /// Whether quest `id`'s handover is taken from `from` for a carry
+    /// ([`Self::take_for_a_carry`]): never where the names can't be a
+    /// quest's and a machine's, so no mark is read outside their folder.
     ///
     /// # Errors
     ///
-    /// Never yet.
+    /// When the mark can't be looked for.
     pub fn takes_carry(&self, from: &str, id: &str) -> io::Result<bool> {
-        let _ = (self, from, id);
-        Ok(false)
+        if !is_quest(id) || !may_be_machine(from) {
+            return Ok(false);
+        }
+        self.carry_from(from, id).join(CARRY).try_exists()
     }
 
     /// Takes quest `id` back from every worker it was given to, to read
@@ -719,6 +756,10 @@ impl Places {
 /// The folder of a quest's scratch a carry or a spawn leaves for the
 /// machine it goes to, shared whenever it is there.
 pub const HANDOVER: &str = "handover";
+
+/// The name of the mark saying a quest's handover is taken from a
+/// worker for a carry ([`Places::take_for_a_carry`]).
+const CARRY: &str = "carry";
 
 /// The most files a scratch folder named for sharing may hold, so a
 /// folder of bulk data isn't named by mistake.
@@ -1434,6 +1475,11 @@ pub struct Exchange {
     /// it is one ([`Self::for_worker_undeclared`]), so no quest it names
     /// is taken up as one it began.
     undeclared: bool,
+    /// Where the other end is a worker as this machine is, neither
+    /// having made the other ([`Self::for_sibling`]), so only a carry's
+    /// handover crosses between the two: what it said on this link
+    /// that waits on a mark, and what of it was refused.
+    beside: Option<Box<Beside>>,
     /// How the quests shared only for those under them stand with the
     /// other end: withheld, as from a worker, lifted but not yet taken up,
     /// or carried ([`Self::withhold_above`]).
@@ -1573,6 +1619,46 @@ fn asked_after(at: u64, next: u64, stride: u64, ahead: u64) -> impl Iterator<Ite
         )
     };
     (0..count).map(move |piece| from.saturating_add(piece.saturating_mul(stride)))
+}
+
+/// What a worker beside this one did of a quest that this end refuses
+/// ([`Exchange::refuse_stray`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stray {
+    /// It said it shares the quest or holds a file of its handover,
+    /// where this end takes the quest from it for no carry.
+    Said,
+    /// It asked for a file that is none of this machine's handover of
+    /// a quest given to it.
+    Asked,
+}
+
+/// What an end keeps of what a worker beside it said on their link.
+#[derive(Debug, Default)]
+struct Beside {
+    /// The quests it last said it shares, [`MOST_NAMED`] at most, and
+    /// those of them whose handover it shares: kept so one marked as
+    /// taken from it for a carry only after it spoke, or marked no
+    /// longer, is heard as the marks stand at the next look
+    /// ([`Exchange::hear_marked_since`]).
+    shares: Option<(Vec<String>, BTreeSet<String>)>,
+    /// Those of them that were marked when its shares were last heard.
+    taken: BTreeSet<String>,
+    /// What it said it holds of the handover of each it shares that
+    /// wasn't marked then, [`MOST_FILES`] of each at most.
+    holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// The quests it spoke of that this end takes from it for no
+    /// carry, and those it asked a file of that it wasn't given, each
+    /// said once, [`MOST_NAMED`] at most ([`Exchange::refuse_stray`]).
+    strays: BTreeSet<(Stray, String)>,
+}
+
+/// The start of the key of each file under `machine`'s own folder of a
+/// quest's handover, named by the machine's name up to its first dot as
+/// a leaving machine names it ([`crate::carry::through::handover`]).
+fn handover_of(machine: &str) -> String {
+    let folder = crate::carry::through::short_host(machine);
+    format!("scratch/{HANDOVER}/{folder}/")
 }
 
 /// How a link stands with the quests shared only for those under them.
@@ -1737,6 +1823,7 @@ impl Exchange {
             named: BTreeSet::new(),
             worker: false,
             undeclared: false,
+            beside: None,
             above: Above::Carried,
             held_back: BTreeMap::new(),
             ungiven_holds: BTreeMap::new(),
@@ -1769,7 +1856,7 @@ impl Exchange {
     /// ([`Self::for_worker`]) are withheld for good, whatever its machine
     /// says of itself.
     pub fn withhold_above(&mut self, withheld: bool) {
-        self.above = if withheld || self.worker {
+        self.above = if withheld || self.worker || self.sibling() {
             Above::Withheld
         } else if self.above == Above::Withheld {
             Above::Lifted
@@ -1867,11 +1954,37 @@ impl Exchange {
     }
 
     /// This end's talk with a worker as this machine is, neither having
-    /// made the other: as with any machine yet, so the tests of it
-    /// build and fail on the code as it stands.
+    /// made the other: all that crosses is a carry's handover. This end
+    /// says, of each quest given to the other end ([`Places::give`]),
+    /// the files under its own folder of the quest's handover and no
+    /// other, and sends those alone; and takes, of each quest marked
+    /// as taken from the other end for a carry
+    /// ([`Places::take_for_a_carry`]), the files under that end's
+    /// folder of the handover and no other, never a deletion
+    /// ([`Self::heard_of_sibling`], [`Self::said_to_sibling`]). What
+    /// is sent is held to a worker's sizes
+    /// ([`Self::withheld_for_size`]), and every quest shared only for
+    /// those under it is withheld for good.
     #[must_use]
     pub fn for_sibling(self) -> Self {
-        self
+        Self {
+            beside: Some(Box::default()),
+            above: Above::Withheld,
+            ..self
+        }
+    }
+
+    /// Whether the other end is a worker as this machine is, neither
+    /// having made the other ([`Self::for_sibling`]).
+    fn sibling(&self) -> bool {
+        self.beside.is_some()
+    }
+
+    /// Whether quest `id`'s handover is taken from the other end for a
+    /// carry ([`Places::take_for_a_carry`]); not where the mark can't
+    /// be looked for.
+    fn takes_carry(&self, id: &str) -> bool {
+        self.places.takes_carry(&self.other, id).unwrap_or(false)
     }
 
     /// Whether quest `id` was given to the other end, a worker, so a gate
@@ -1882,9 +1995,10 @@ impl Exchange {
         self.worker && self.places.given(&self.other, id) && !self.places.began(&self.other, id)
     }
 
-    /// Whether quest `id` is said and served to the other end.
+    /// Whether quest `id` is said and served to the other end: a
+    /// worker, made by this machine or beside it, only one given to it.
     fn serves(&self, id: &str) -> bool {
-        !self.worker || self.places.given(&self.other, id)
+        !(self.worker || self.sibling()) || self.places.given(&self.other, id)
     }
 
     /// Whether quest `id` was given to the other end, a worker, to write
@@ -2319,6 +2433,11 @@ impl Exchange {
     /// machine's sessions read and act on as their own; a quest given to
     /// it to read is only read there.
     fn takes(&self, id: &str) -> bool {
+        // A worker beside this one says so only of a carry's handover,
+        // which is taken on the mark alone.
+        if self.sibling() {
+            return self.takes_carry(id);
+        }
         if !self.worker || self.writes(id) {
             return true;
         }
@@ -3320,6 +3439,7 @@ impl Exchange {
         let mut turns = self.hear_ungiven_holds();
         turns.extend(self.hear_stopped_holds());
         self.says_let_go();
+        turns.extend(self.hear_marked_since());
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -3328,12 +3448,12 @@ impl Exchange {
         match looked {
             Ok(mut says) => {
                 says.extend(turns);
-                Ok(self.over_theirs(says))
+                Ok(self.outbound(says))
             }
             Err(error) if turns.is_empty() => Err(error),
             Err(error) => {
                 said!("sharing quests with {}: {error}", self.other);
-                Ok(self.over_theirs(turns))
+                Ok(self.outbound(turns))
             }
         }
     }
@@ -4170,7 +4290,7 @@ impl Exchange {
     /// it said it holds as this end does, as a gate's bundle it sent here
     /// is, which it is told is held here as any other.
     fn withheld_for_size(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
-        self.worker
+        (self.worker || self.sibling())
             && !self
                 .by_name
                 .get(id)
@@ -4260,7 +4380,7 @@ impl Exchange {
     /// link for as long as it is and nothing of why changes, and once
     /// more when it is withheld no longer.
     fn withholds_large(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
-        if !self.worker {
+        if !(self.worker || self.sibling()) {
             return false;
         }
         let withheld = self.withheld_for_size(id, quest, ledger, key);
@@ -4424,14 +4544,354 @@ impl Exchange {
     }
 
     /// Takes what the other end said, returning what this end says back,
-    /// to a worker over what it said ([`Self::over_theirs`]).
+    /// to a worker over what it said ([`Self::over_theirs`]). Of what a
+    /// worker beside this one said only a carry's handover is heard
+    /// ([`Self::heard_of_sibling`]), and it is said back nothing else
+    /// ([`Self::said_to_sibling`]).
     ///
     /// # Errors
     ///
     /// As [`Self::answer`] fails.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let say = if self.sibling() {
+            match self.heard_of_sibling(say) {
+                Some(say) => say,
+                None => return Ok(Vec::new()),
+            }
+        } else {
+            say
+        };
         let says = self.answer(say)?;
-        Ok(self.over_theirs(says))
+        Ok(self.outbound(says))
+    }
+
+    /// What of `says` leaves for the other end: to a worker each over
+    /// what it said ([`Self::over_theirs`]), and to a worker beside
+    /// this one only a carry's handover ([`Self::said_to_sibling`]).
+    fn outbound(&self, says: Vec<Say>) -> Vec<Say> {
+        let says = self.over_theirs(says);
+        if self.sibling() {
+            self.said_to_sibling(says)
+        } else {
+            says
+        }
+    }
+
+    /// What of `say`, from a worker beside this one, this end hears,
+    /// or none of it. Of the quests it shares, those marked as taken
+    /// from it for a carry ([`Places::take_for_a_carry`]), each with
+    /// its handover as the one scratch folder shared and no clone, none
+    /// as ended or as shared for those under it; of what it holds, and
+    /// of the files it sends, those under its own folder of such a
+    /// quest's handover, never one deleted there, so a handover it
+    /// sweeps away stays here. A quest it speaks of so that isn't
+    /// marked is refused whole and said once a link
+    /// ([`Self::refuse_stray`]). What it says it holds under this
+    /// machine's own folder of the handover of a quest given to it is
+    /// kept apart as a worker's word is ([`Self::read_by_sibling`]),
+    /// so a carry waiting for the handover to reach it reads it there.
+    /// An ask is heard only for a file under this machine's folder of
+    /// the handover of a quest given to it, any other refused and said
+    /// once a link for its quest; an ask by name never. The quests it
+    /// shares, and what it holds of the handover of one not marked,
+    /// are kept for a mark made after ([`Self::hear_marked_since`]).
+    fn heard_of_sibling(&mut self, say: Say) -> Option<Say> {
+        let theirs = handover_of(&self.other);
+        let ours = handover_of(&self.machine);
+        match say {
+            Say::Shares {
+                quests, scratch, ..
+            } => {
+                let quests: Vec<String> = quests.into_iter().take(MOST_NAMED).collect();
+                let handed = scratch
+                    .into_iter()
+                    .filter(|(id, folders)| quests.contains(id) && folders.contains(HANDOVER))
+                    .map(|(id, _)| id)
+                    .collect();
+                if let Some(beside) = self.beside.as_mut() {
+                    beside.holds.retain(|id, _| quests.contains(id));
+                    beside.shares = Some((quests, handed));
+                }
+                Some(self.shares_of_sibling(true))
+            }
+            Say::Holds { quest, files } => {
+                let (taken, held): (BTreeMap<_, _>, BTreeMap<_, _>) = files
+                    .into_iter()
+                    .filter(|(_, state)| state.hash.is_some())
+                    .partition(|(key, _)| key.starts_with(&theirs));
+                let held: BTreeMap<_, _> = held
+                    .into_iter()
+                    .filter(|(key, _)| key.starts_with(&ours))
+                    .collect();
+                if !held.is_empty() && self.places.given(&self.other, &quest) {
+                    self.read_by_sibling(&quest, held);
+                }
+                if taken.is_empty() {
+                    return None;
+                }
+                if self.takes_from_sibling(&quest) {
+                    return Some(Say::Holds {
+                        quest,
+                        files: taken,
+                    });
+                }
+                self.keep_of_sibling(quest, taken);
+                None
+            }
+            Say::Piece {
+                ref quest,
+                ref file,
+                ..
+            }
+            | Say::File {
+                ref quest,
+                ref file,
+                body: Some(_),
+                ..
+            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => Some(say),
+            Say::Want {
+                ref quest,
+                ref file,
+                ..
+            } => {
+                if file.starts_with(&ours) && self.places.given(&self.other, quest) {
+                    return Some(say);
+                }
+                self.refuse_stray(Stray::Asked, quest);
+                None
+            }
+            Say::Piece { .. } | Say::File { .. } | Say::Name { .. } => None,
+        }
+    }
+
+    /// The shares the other end, a worker beside this one, last said,
+    /// as this end hears them now: the quests of them marked as taken
+    /// from it for a carry, each with its handover as the one scratch
+    /// folder shared where that end shares it. One not marked is said
+    /// so once a link where this `says` ([`Self::refuse_stray`]).
+    fn shares_of_sibling(&mut self, says: bool) -> Say {
+        let said = |beside: &Beside| beside.shares.clone();
+        let (named, handed) = self.beside.as_deref().and_then(said).unwrap_or_default();
+        let marked = |id: &String| {
+            if says {
+                self.takes_from_sibling(id)
+            } else {
+                self.takes_carry(id)
+            }
+        };
+        let quests: Vec<String> = named.into_iter().filter(marked).collect();
+        let scratch = quests
+            .iter()
+            .filter(|id| handed.contains(*id))
+            .map(|id| (id.clone(), BTreeSet::from([HANDOVER.to_owned()])))
+            .collect();
+        if let Some(beside) = self.beside.as_mut() {
+            beside.taken = quests.iter().cloned().collect();
+        }
+        Say::Shares {
+            quests,
+            scratch,
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        }
+    }
+
+    /// Keeps `files`, what the other end, a worker beside this one,
+    /// says it holds of the handover of quest `id`, which isn't marked
+    /// as taken from it for a carry, for a mark made after
+    /// ([`Self::hear_marked_since`]): only of a quest its shares name,
+    /// and [`MOST_FILES`] of it at most.
+    fn keep_of_sibling(&mut self, id: String, files: BTreeMap<String, State>) {
+        let Some(beside) = self.beside.as_mut() else {
+            return;
+        };
+        let named = |(quests, _): &(Vec<String>, BTreeSet<String>)| quests.contains(&id);
+        if !beside.shares.as_ref().is_some_and(named) {
+            return;
+        }
+        let kept = beside.holds.entry(id).or_default();
+        for (file, state) in files {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if full && !kept.contains_key(&file) {
+                continue;
+            }
+            kept.insert(file, state);
+        }
+    }
+
+    /// Hears again, at a look, what the other end, a worker beside
+    /// this one, shares, where a quest it named was marked as taken
+    /// from it for a carry only since, or is marked no longer: its
+    /// shares as the marks stand now, and what it said it holds of the
+    /// handover of each marked since, returning what this end asks for
+    /// of those. The mark is made on the word of the end that made
+    /// this machine, which may come after the other end spoke, and
+    /// that end says nothing twice. What can't be heard is said in the
+    /// log.
+    fn hear_marked_since(&mut self) -> Vec<Say> {
+        let Some(beside) = &self.beside else {
+            return Vec::new();
+        };
+        let Some((named, _)) = &beside.shares else {
+            return Vec::new();
+        };
+        let marked: BTreeSet<String> = named
+            .iter()
+            .filter(|id| self.takes_carry(id))
+            .cloned()
+            .collect();
+        if marked == beside.taken {
+            return Vec::new();
+        }
+        let since: Vec<String> = marked.difference(&beside.taken).cloned().collect();
+        let mut heard = vec![self.shares_of_sibling(false)];
+        for quest in since {
+            let kept = |beside: &mut Beside| beside.holds.remove(&quest);
+            if let Some(files) = self.beside.as_deref_mut().and_then(kept) {
+                heard.push(Say::Holds { quest, files });
+            }
+        }
+        let mut says = Vec::new();
+        for say in heard {
+            match self.answer(say) {
+                Ok(asked) => says.extend(asked),
+                Err(error) => said!(
+                    "hearing again what {} said of a quest marked for a carry since: {error}",
+                    self.other
+                ),
+            }
+        }
+        says
+    }
+
+    /// Whether quest `id`, which the other end, a worker beside this
+    /// one, speaks of, is taken from it for a carry
+    /// ([`Self::takes_carry`]), saying once a link that it isn't
+    /// ([`Self::refuse_stray`]).
+    fn takes_from_sibling(&mut self, id: &str) -> bool {
+        let takes = self.takes_carry(id);
+        if !takes {
+            self.refuse_stray(Stray::Said, id);
+        }
+        takes
+    }
+
+    /// Says in the log, once a link for each way and quest and of
+    /// [`MOST_NAMED`] at most, that what the other end, a worker beside
+    /// this one, said or asked of `quest` is refused, its words escaped
+    /// as in [`untaken_quest`].
+    fn refuse_stray(&mut self, stray: Stray, quest: &str) {
+        let Some(beside) = self.beside.as_mut() else {
+            return;
+        };
+        let strays = &mut beside.strays;
+        if strays.len() >= MOST_NAMED || !strays.insert((stray, quest.to_owned())) {
+            return;
+        }
+        let other = &self.other;
+        let quest = crate::declared::controls_escaped(quest);
+        match stray {
+            Stray::Said => said!(
+                "{other}, a worker as this machine is, spoke of {quest}, whose handover \
+                 this machine takes from it for no carry, so nothing of it is taken"
+            ),
+            Stray::Asked => said!(
+                "{other}, a worker as this machine is, asked for a file of {quest} that \
+                 is none of this machine's handover of a quest given to it, so it isn't \
+                 sent"
+            ),
+        }
+    }
+
+    /// Keeps `files`, what the other end, a worker beside this one,
+    /// says it holds of this machine's handover of quest `id`, apart as
+    /// a worker's word is ([`Ledger::read_by`]): only a file it holds as
+    /// this machine does, and nothing of a quest shared here no longer.
+    /// A ledger that can't be held or kept is said in the log, and the
+    /// word is heard again as that end next says it.
+    fn read_by_sibling(&self, id: &str, files: BTreeMap<String, State>) {
+        let kept = self.places.ledgers().hold_shared(id).and_then(|held| {
+            let Some(mut held) = held else {
+                return Ok(());
+            };
+            if held.ledger.read_by(&self.other, files) {
+                held.keep()?;
+            }
+            Ok(())
+        });
+        if let Err(error) = kept {
+            said!(
+                "couldn't keep what {} holds of {}'s handover: {error}",
+                self.other,
+                crate::declared::controls_escaped(id)
+            );
+        }
+    }
+
+    /// What of `says` is said to a worker beside this one: of the
+    /// quests this end shares, those given to it, each with its
+    /// handover as the one scratch folder shared and no clone, none as
+    /// ended or as shared for those under it; of what this end holds
+    /// and sends, the files under this machine's own folder of such a
+    /// quest's handover, and of what it holds those too under that
+    /// end's folder of the handover of a quest taken from it for a
+    /// carry, which tells it they landed; never a file deleted here;
+    /// and an ask only for a file under that end's folder of the
+    /// handover of a quest taken from it for a carry. Nothing else of
+    /// any quest leaves, whatever the rest of this talk would say.
+    fn said_to_sibling(&self, says: Vec<Say>) -> Vec<Say> {
+        let theirs = handover_of(&self.other);
+        let ours = handover_of(&self.machine);
+        let given = |quest: &str| self.places.given(&self.other, quest);
+        let said = |say: Say| match say {
+            Say::Shares {
+                quests, scratch, ..
+            } => {
+                let quests: Vec<String> = quests.into_iter().filter(|id| given(id)).collect();
+                let scratch = scratch
+                    .into_iter()
+                    .filter(|(id, folders)| quests.contains(id) && folders.contains(HANDOVER))
+                    .map(|(id, _)| (id, BTreeSet::from([HANDOVER.to_owned()])))
+                    .collect();
+                Some(Say::Shares {
+                    quests,
+                    scratch,
+                    clones: BTreeMap::new(),
+                    ended: BTreeSet::new(),
+                    above: BTreeSet::new(),
+                })
+            }
+            Say::Holds { quest, files } => {
+                let (sent, taken) = (given(&quest), self.takes_carry(&quest));
+                let files: BTreeMap<_, _> = files
+                    .into_iter()
+                    .filter(|(_, state)| state.hash.is_some())
+                    .filter(|(key, _)| {
+                        sent && key.starts_with(&ours) || taken && key.starts_with(&theirs)
+                    })
+                    .collect();
+                (!files.is_empty()).then_some(Say::Holds { quest, files })
+            }
+            Say::Piece {
+                ref quest,
+                ref file,
+                ..
+            }
+            | Say::File {
+                ref quest,
+                ref file,
+                body: Some(_),
+                ..
+            } if file.starts_with(&ours) && given(quest) => Some(say),
+            Say::Want {
+                ref quest,
+                ref file,
+                ..
+            } if file.starts_with(&theirs) && self.takes_carry(quest) => Some(say),
+            Say::Piece { .. } | Say::File { .. } | Say::Want { .. } | Say::Name { .. } => None,
+        };
+        says.into_iter().filter_map(said).collect()
     }
 
     /// Takes what the other end said, returning what this end says back.
@@ -4635,8 +5095,15 @@ impl Exchange {
             // A link carrying the README alone never says it holds another
             // file, so no deletion of one waits on it.
             let alone = self.quest(id, &held.ledger).readme_alone;
-            let named = held.ledger.carries_readme_alone(&self.other, alone);
-            if held.ledger.heard(&self.other, files.clone()) || named {
+            // A worker beside this one is no machine a deletion waits
+            // on: its word is kept apart, as a worker's is.
+            let heard = if self.sibling() {
+                held.ledger.read_by(&self.other, files.clone())
+            } else {
+                let named = held.ledger.carries_readme_alone(&self.other, alone);
+                held.ledger.heard(&self.other, files.clone()) || named
+            };
+            if heard {
                 held.keep()?;
             }
             Ok(())
@@ -4721,7 +5188,9 @@ impl Exchange {
             return Ok(true);
         }
         held.ledger.above = above;
-        held.ledger.aside = self.places.record(id).exists();
+        // A worker beside this one sends nothing of the record, so this
+        // machine's own never waits to move aside for its copy.
+        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
@@ -5620,7 +6089,8 @@ impl Exchange {
         // no place in it would have it read whole to be sent, whatever
         // its size, so it is answered from its first piece.
         let seen = quest.seen_of(&shared)?;
-        let large = self.worker && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let apart = self.worker || self.sibling();
+        let large = apart && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
         let at = at.or(large.then_some(0));
         // No other end is sent in pieces a file it didn't ask for so,
         // and none is sent whole one past the most a file crosses whole
@@ -5686,7 +6156,7 @@ impl Exchange {
         // A machine asking holds the quest from now, so a deletion waits
         // for it even if it drops before saying it took the file; a
         // worker's word is kept apart and brings nothing back.
-        let asked = !self.worker
+        let asked = !apart
             && (held.ledger.asked_by(&self.other)
                 | held
                     .ledger
@@ -6705,10 +7175,10 @@ impl Exchange {
         taken: bool,
     ) -> bool {
         let files = BTreeMap::from([(key.to_owned(), theirs.clone())]);
-        if !self.worker {
+        if !self.worker && !self.sibling() {
             return ledger.heard(&self.other, files);
         }
-        if taken {
+        if taken && self.worker {
             said!(
                 "took {} of {} from {}, a worker given it to write",
                 crate::declared::controls_escaped(key),

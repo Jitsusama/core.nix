@@ -807,6 +807,10 @@ enum Carrying {
     AsMade,
     /// As with a worker, whatever the link's way in.
     AsWorker,
+    /// As two workers do, neither having made the other: only a
+    /// carry's handover, of a quest one was given and the other takes
+    /// from it for a carry ([`Exchange::for_sibling`]).
+    ForCarries,
 }
 
 /// Where a link stands in carrying quests.
@@ -927,6 +931,10 @@ impl Homed {
             }
             _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            // Two workers, neither of which made the other, as two rooms
+            // of one home are: a carry from one to the other hands over
+            // between them, and nothing else of any quest crosses.
+            (Here::Worker, There::Worker) => Some(Carrying::ForCarries),
             (Here::Lasting, There::Unheard | There::Awaited)
             | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
         }
@@ -1145,6 +1153,7 @@ impl Homed {
         let carried = |carrying| match carrying {
             Some(Carrying::AsMade) => "as the link was made",
             Some(Carrying::AsWorker) => "as with a worker",
+            Some(Carrying::ForCarries) => "for carries alone",
             None => "with nobody",
         };
         format!(
@@ -1197,6 +1206,12 @@ impl Homed {
                 "{other} declares itself a worker, so it is shared only the quests given to \
                  it, and of what it says of one only what it was given to write is taken, a \
                  quest it began among them"
+            )),
+            (_, _, Carrying::ForCarries) => Some(format!(
+                "this machine and {other} each declare themselves a worker and neither \
+                 made the other, so only a carry's handover crosses between them: of a \
+                 quest given to one, what stands under its own folder of the handover, \
+                 where the other takes the quest from it for a carry"
             )),
             (_, _, Carrying::AsMade) => None,
         }
@@ -7063,6 +7078,9 @@ impl<S: Store> End<S> {
                         Exchange::for_worker_undeclared
                     };
                     self.exchange = self.exchange.take().map(served);
+                }
+                if carrying == Carrying::ForCarries {
+                    self.exchange = self.exchange.take().map(Exchange::for_sibling);
                 }
                 self.homed.began_said(carrying, &self.other)
             }
