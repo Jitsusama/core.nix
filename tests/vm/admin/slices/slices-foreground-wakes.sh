@@ -6,17 +6,47 @@
 # builtin read on a pipe nothing writes to, so no process it starts adds to
 # the lateness it measures; a machine short of memory or CPU shows in it.
 # Its arguments are sleep's path, the count and the file.
+#
+# A wake is late by what the machine kept it waiting, not by what the host
+# beneath took: on a host running dozens of other machines, it can hold a
+# processor of this one for longer than a tenth of a second, and nothing
+# this machine does can wake on time through that. So each wake's lateness
+# is less the most the host took from any one processor while it waited, as
+# the kernel counts it in /proc/stat's steal, in ticks of a hundredth of a
+# second (Linux's USER_HZ on every machine that runs these tests).
 set -u
 # The sleep only holds the pipe open; it never ends, so its status is moot.
 exec 3< <("$1" infinity || true)
+# Each processor's steal, read into the named array by its number, with
+# builtins alone, so reading it starts nothing either.
+stolen() {
+  local -n into=$1
+  local name steal _
+  while read -r name _ _ _ _ _ _ _ steal _; do
+    if [[ ${name} == cpu[0-9]* ]]; then
+      # shellcheck disable=SC2034 # A name for the caller's array, which this fills.
+      into[${name#cpu}]=${steal}
+    fi
+  done < /proc/stat
+}
+declare -a was=() now=()
 worst=0
 for ((i = 0; i < $2; i++)); do
+  stolen was
   before=${EPOCHREALTIME/./}
   read -r -t 0.1 -u 3 || true
   late=$((${EPOCHREALTIME/./} - before - 100000))
+  stolen now
+  took=0
+  for cpu in "${!now[@]}"; do
+    if ((now[cpu] - was[cpu] > took)); then
+      took=$((now[cpu] - was[cpu]))
+    fi
+  done
+  late=$((late - took * 10000))
   if ((late > worst)); then
-    worst=$late
+    worst=${late}
   fi
 done
-echo "$worst" > "$3.tmp"
+echo "${worst}" > "$3.tmp"
 mv "$3.tmp" "$3"
