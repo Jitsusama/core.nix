@@ -8129,7 +8129,13 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let unkept = inner.kits.hear(&machines, now);
-            let decision = placement::decide_newest(work, &machines, &loads, &refused, &inner.kits);
+            // A run is no start kept, so it fills no room.
+            let decide = if counts == Counts::Run {
+                placement::decide_run
+            } else {
+                placement::decide_newest
+            };
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))

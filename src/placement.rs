@@ -670,6 +670,17 @@ impl Weights {
             ..Self::STARTING
         }
     }
+
+    /// What weighs a run: the starting weights, keeping to nothing, so
+    /// it goes to the machine with the most room. No start is kept for
+    /// a run, so nothing counts one against its machine until its room
+    /// shows it, and a burst of them would all fill the tightest.
+    const fn for_a_run() -> Self {
+        Self {
+            keeps: None,
+            ..Self::STARTING
+        }
+    }
 }
 
 impl Default for Weights {
@@ -831,7 +842,9 @@ impl Starts {
                 .get(machine.as_str())
                 .copied()
                 .flatten()
-                .is_some_and(|said| said.duration_since(*at) >= A_START_SHOWS_AFTER);
+                // By this node's clock at the latest, so a room whose
+                // clock leads shows no start the moment it is placed.
+                .is_some_and(|said| said.min(now).duration_since(*at) >= A_START_SHOWS_AFTER);
             !shown && now.duration_since(*at) < STARTS_COUNT_FOR
         });
         let mut loads: Loads = machines
@@ -1167,25 +1180,12 @@ pub fn decide_newest(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
-    let mut draw = |many: usize| {
-        // Each `RandomState` is seeded afresh, so its hash of nothing is a
-        // fresh draw.
-        let draw = RandomState::new().hash_one(());
-        usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
-    };
-    let now = jiff::Timestamp::now();
-    decide_at(
-        work,
-        machines,
-        loads,
-        (refused, kits),
-        now,
-        &mut draw,
-        &Weights::STARTING,
-    )
+    decide_weighing(work, machines, loads, (refused, kits), &Weights::STARTING)
 }
 
-/// As [`decide_newest`], for a run.
+/// As [`decide_newest`], for a run: it goes to the machine with the most
+/// room and fills none ([`Weights::for_a_run`]), which its decision's
+/// weights say by keeping to nothing.
 #[must_use]
 pub fn decide_run(
     work: &Work,
@@ -1194,7 +1194,31 @@ pub fn decide_run(
     refused: &[Miss],
     kits: &Kits,
 ) -> Decision {
-    decide_newest(work, machines, loads, refused, kits)
+    decide_weighing(
+        work,
+        machines,
+        loads,
+        (refused, kits),
+        &Weights::for_a_run(),
+    )
+}
+
+/// Decides now, by a draw of its own, weighed by `weights`.
+fn decide_weighing(
+    work: &Work,
+    machines: &[Machine],
+    loads: &Loads,
+    refused: (&[Miss], &Kits),
+    weights: &Weights,
+) -> Decision {
+    let mut draw = |many: usize| {
+        // Each `RandomState` is seeded afresh, so its hash of nothing is a
+        // fresh draw.
+        let draw = RandomState::new().hash_one(());
+        usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
+    };
+    let now = jiff::Timestamp::now();
+    decide_at(work, machines, loads, refused, now, &mut draw, weights)
 }
 
 /// Places `work` among `machines` as of `now`, with `pick` choosing which
@@ -1320,11 +1344,11 @@ fn decide_at(
             .copied()
             .take_while(|&at| judged[at].headroom >= least)
             .collect();
-        // Only where every machine near the best costs money, so one of
-        // the person's own keeps the share of the draw it had.
+        // Only where every machine near the best is a room to fill, so
+        // one of the person's own keeps the share of the draw it had.
         let packed = weights
             .keeps
-            .filter(|_| near.iter().all(|&at| costs_money(&machines[at])))
+            .filter(|_| near.iter().all(|&at| fills(&machines[at])))
             .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
             .filter(|fits| !fits.is_empty());
         packed.unwrap_or(near)
@@ -1354,15 +1378,19 @@ fn decide_at(
     }
 }
 
-/// Whether `machine` declares that it costs money while it is up.
-fn costs_money(machine: &Machine) -> bool {
-    machine
-        .declared
-        .as_ref()
-        .is_some_and(|declared| declared.costs_money)
+/// Whether `machine` is a room to fill: one held for agents to share
+/// that declares it costs money while it is up. The person's own
+/// machine in the cloud costs money too, and is never emptied and let
+/// go, so filling it would only slow the person.
+fn fills(machine: &Machine) -> bool {
+    machine.held_for == HeldFor::Agents
+        && machine
+            .declared
+            .as_ref()
+            .is_some_and(|declared| declared.costs_money)
 }
 
-/// Of `alike`, the machines that cost money and have room of every kind
+/// Of `alike`, the rooms to fill ([`fills`]) that have room of every kind
 /// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
 /// those within `band` above it, tightest first, then by name. A machine
 /// that costs money is paid for by being up, so work fills the one with
@@ -1380,7 +1408,7 @@ fn tightest(
         .copied()
         .filter(|&at| {
             let one = &judged[at];
-            costs_money(&machines[at]) && one.packs() && one.headroom >= keeps
+            fills(&machines[at]) && one.packs() && one.headroom >= keeps
         })
         .collect();
     fits.sort_by(|&one, &other| {
