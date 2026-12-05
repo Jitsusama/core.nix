@@ -702,8 +702,10 @@ Provider {
         target: "agents"
 
         function wrapQuietFor(ms: int): string {
-            if (!Options.reports)
+            if (!Options.reports) {
+                console.info("launcher: agents wrapQuietFor refused, as this shell doesn't report");
                 return "refused";
+            }
             provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
             return `quiet for ${provider.wrapQuiet} ms`;
         }

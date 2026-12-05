@@ -259,6 +259,23 @@ QtObject {
         Expect.same("turns given to keys count nothing against a run's bound",
             [held.wrapped, held.ends.map(end => end.left), held.asks], [["a", "b"], [false], 1]);
 
+        // One that gave turns to keys and whose rows then stay owed stops
+        // after as many turns of its own as any other: those it gave are
+        // none of the turns it says it stopped after.
+        const jammed = stood(["a", "b", "c"], [], 2);
+        jammed.sticks = ["a", "b"];
+        WrapAhead.ask(jammed.run, "typing", jammed.ways, "undrawn");
+        jammed.keyed = true;
+        jammed.step();
+        jammed.fire();
+        jammed.keyed = false;
+        jammed.fire();
+        jammed.stepAll();
+        Expect.same("a run stuck after turns it gave to keys says the turns it took alone",
+            jammed.ends.map(end => [end.said, end.reported.split(" undrawn")[1]]),
+            [["agents stopped wrapping ahead after 13 turns for 3 rows owed, some still owed"
+                    + " however often they were wrapped", " past 2 given to keys and stuck"]]);
+
         // Agents' rows on screen are rows Joel reads, so a run there
         // goes on under his keys.
         const seen = stood(["a", "b", "c"], [], 2);

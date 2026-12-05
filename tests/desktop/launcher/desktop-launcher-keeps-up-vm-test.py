@@ -460,9 +460,10 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
         # unseen: 444 and 426 before a run gave way to keys, 432 and 272 since, made before
         # the turn's first key and after its last, which here sit further from what the turn
         # reads than the quiet a run waits (2026-12-05). That share is the opening's, asked
-        # for, so the turns begin once its run says it ended, however it did; no row a
-        # change brings after is made unseen.
-        desktop.reported("agents wrapped ahead: ", lambda _: True, since)
+        # for, so the turns begin once its run says it ended with home standing, whole or
+        # stuck; no row a change brings after is made unseen. A run that says it was left is
+        # one still turning as the launcher last shut, and none of this opening's.
+        desktop.reported("agents wrapped ahead: ", lambda said: " and left" not in said, since)
         if where != "home":
             desktop.down_to(where)
             desktop.step_in()

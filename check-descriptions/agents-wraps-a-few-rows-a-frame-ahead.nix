@@ -4,7 +4,8 @@
   row it let go once more, no other twice, and begins nothing again; a turn at home under a
   key just heard wraps nothing, asks the fallback alone for the next and counts nothing
   against the bound, the run telling the first it gives, beginning nothing again where it's
-  asked while it gives way, going on in the quiet after and saying the turns it gave, where
+  asked while it gives way, going on in the quiet after and saying the turns it gave, none
+  of them among those it says it stopped after where its rows then stay owed, where
   one for Agents shown, or for home with its rows seen there, gives none; a list after one
   that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
