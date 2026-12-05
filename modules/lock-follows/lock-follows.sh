@@ -202,7 +202,7 @@ message() {
 # someone's work, an amend of the lock, the tree or the message too, and
 # is never closed, deleted or pushed over.
 ours() {
-  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words
+  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words plain as_green
   git fetch --quiet origin "refs/heads/$branch" || return 75
   theirs=$(git rev-parse FETCH_HEAD) || return 75
   parents=$(git show --no-patch --format=%P "$theirs") || return 0
@@ -228,8 +228,9 @@ ours() {
         | IN("rev", "narHash", "lastModified", "revCount"))))) == $now' \
     >/dev/null || return 0
   words=$(git show --no-patch --format=%B "$theirs") || return 0
-  if [ "$words" = "$(message "$input" "$from" "$rev" newest)" ] ||
-    [ "$words" = "$(message "$input" "$from" "$rev" 'newest green')" ]; then
+  plain=$(message "$input" "$from" "$rev" newest)
+  as_green=$(message "$input" "$from" "$rev" 'newest green')
+  if [ "$words" = "$plain" ] || [ "$words" = "$as_green" ]; then
     echo "$theirs"
   fi
 }

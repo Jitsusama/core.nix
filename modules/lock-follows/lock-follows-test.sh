@@ -682,7 +682,8 @@ git -C "$upstream" commit --quiet --allow-empty --message "a green change"
 greened=$(git -C "$upstream" rev-parse HEAD)
 git -C "$upstream" commit --quiet --allow-empty --message "a change past green"
 git -C "$upstream" branch --quiet --force green "$greened"
-jq --arg at "$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
+at=$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)
+jq --arg at "$at" \
   'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
 mv "$prs.new" "$prs"
 
@@ -694,7 +695,8 @@ if [ "$count" != "11 6" ] || [ "$said" != https://example.com/pull/11 ]; then
 fi
 
 # That one has been open 41 minutes.
-jq --arg at "$(date -u -d '-41 minutes' +%Y-%m-%dT%H:%M:%SZ)" \
+at=$(date -u -d '-41 minutes' +%Y-%m-%dT%H:%M:%SZ)
+jq --arg at "$at" \
   'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
 mv "$prs.new" "$prs"
 green_branch="lock-follows/mycelium-${greened:0:8}"
