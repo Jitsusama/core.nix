@@ -238,6 +238,11 @@ QtObject {
             [Cells.joining(many, crowd, wants, {}).length, read], [5, 5]);
         expect("a notice of a session wanting Joel still joins nothing",
             Cells.joining(many, crowd, [counted("KELP01")], {}).length, 0);
+        // Made, and asked of a notice naming no cell, it reads no session:
+        // only the first notice naming one does.
+        read = 0;
+        expect("a finder asked of no notice naming a cell reads no session",
+            [Cells.raisedBy(crowd)({ cell: null }), read], [null, 0]);
         // Which of `list` a notice naming `address` finds, or -1.
         const whose = list => {
             const among = Cells.raisedBy(list);
@@ -255,7 +260,8 @@ QtObject {
             ["Aaaa01", "ZZZZ09", "kelp01", "KELP01"].map(whose(cased)), [0, 0, 2, 2]);
         // A presence naming one address bare answers to that address whole,
         // none of its letters; one that's neither a name nor a list answers
-        // as whatever it reads as, which no notice names; and a record
+        // as whatever it reads as, a number as its digits and an object as
+        // nothing a notice can name; and a record
         // that's no session is passed over, the sessions after it still
         // found (Y2YBTS, 2026-12-05). Read letter by letter, a bare address
         // answered to none of its own, and a number threw for every notice.

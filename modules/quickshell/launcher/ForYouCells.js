@@ -113,31 +113,36 @@ function cellNamed(notice) {
 // What finds the session among `held` that raised a notice, by any address
 // it answers to, or null: one naming no cell, or a session no longer held,
 // stands among Joel's own. Away mode names a session by its own address,
-// which it keeps whatever its quest. Asked once for a list and then of
-// each notice in it: every address each session answers to is read once,
-// as the first notice naming a cell asks, the first session down `held` to
-// answer to one keeping it, as a search down it finds that one, and each
-// compared as that search did, in capitals, a session's own and then
-// those its presence lists, one name given bare as a list of it. Asked of
-// every session again for each notice, 200 notices under the 170 sessions
-// Joel holds took 30 to 51 ms to join on a builder and take 1 so, inside
-// the 57 to 139 ms his journal gave to "keeping a line from notices"
-// (2026-12-05), whose share of that isn't measured. Made anew by whoever
-// asks and never kept, so a session come or gone since is never missed.
-// Kept in a plain object with no prototype, which Qt's engine fills four
-// times as fast as a Map, each key marked so one all of digits is no
-// index into it.
+// which it keeps whatever its quest.
+//
+// Asked once for a list, then of each notice in it. Every address each
+// session answers to is read once, as the first notice naming a cell
+// asks, so a list with none reads no session. The first session down
+// `held` to answer to an address keeps it. Addresses compare in capitals,
+// a session's own and then those its presence lists; a presence naming
+// one address bare answers to it whole, and a record that's no session is
+// passed over.
+//
+// Whoever asks makes it anew and never keeps it, so a session come or
+// gone since is never missed.
+//
+// Each notice once searched every session again: on a builder, 200
+// notices under the 170 sessions Joel holds took 30 to 51 ms to join so,
+// and take 1 with this. His journal gave 57 to 139 ms to "keeping a line
+// from notices" (2026-12-05), which that join runs inside; its share of
+// that isn't measured.
 function raisedBy(held) {
     let answering = null;
     const keep = session => {
         for (const name of [session?.address].concat(session?.presence?.addresses ?? [])) {
-            const key = `@${String(name ?? "").toUpperCase()}`;
-            if (answering[key] === undefined) {
-                answering[key] = session;
+            const address = String(name ?? "").toUpperCase();
+            if (answering[address] === undefined) {
+                answering[address] = session;
             }
         }
     };
     const read = () => {
+        // No prototype, so an address is never taken for one of Object's own.
         answering = Object.create(null);
         for (const session of Array.isArray(held) ? held : []) {
             keep(session);
@@ -146,7 +151,7 @@ function raisedBy(held) {
     };
     return notice => {
         const address = cellNamed(notice);
-        return address === "" ? null : (answering ?? read())[`@${address}`] ?? null;
+        return address === "" ? null : (answering ?? read())[address] ?? null;
     };
 }
 

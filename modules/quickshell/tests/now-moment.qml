@@ -1991,6 +1991,28 @@ ShellRoot {
             underR?.items.length === 2 && toldUnderK.includes("Session K")
                 && now.cellsTold.includes("Session R") && !now.cellsTold.includes("Session K"),
             JSON.stringify([underR?.items.length ?? null, toldUnderK, now.cellsTold]));
+        // A parked session's notices stand under it as a running one's do:
+        // what joins them reads both, and so must what gathers them.
+        Sessions.running = [];
+        Sessions.parked = [ahead];
+        const underParked = now.cellsOf(now.forYouBands.all).find(group => group.cell === ahead);
+        expect("a parked session's notices are gathered under it",
+            underParked?.items.length === 2 && now.cellsTold.includes("Session R"),
+            JSON.stringify([underParked?.items.length ?? null, now.cellsTold]));
+        Sessions.parked = [];
+        // A list with no notice reads no session to gather it: the
+        // sessions move far oftener than the items.
+        Sessions.running = [{ address: "KELP01", title: "Session K", get presence() {
+                addressReads += 1;
+                return raising.presence;
+            } }];
+        Notices.history = [];
+        const noneUnder = now.forYouBands.all;
+        addressReads = 0;
+        now.cellsOf(noneUnder);
+        expect("a list with no notice, gathered by cell, reads no session",
+            addressReads === 0 && noticed().length === 0,
+            JSON.stringify([addressReads, noticed().length]));
         Sessions.running = [];
         Notices.history = [];
 
