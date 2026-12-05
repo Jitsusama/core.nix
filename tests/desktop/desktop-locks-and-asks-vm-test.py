@@ -268,8 +268,10 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_died(desktop: Desktop)
     A watcher that dies as the compositor goes puts the mark up, which would stand for a
     session that is over. The session's own unit takes the mark down once swayidle-away has
     stopped, and no watcher is left starting for a session that ended. The session's systemd
-    side here is the stand-in compositor's, so stopping that ends it, and starting it and the
-    shell again gives the areas after this one their session back.
+    side here is graphical-session.target, which the stand-in compositor starts and other
+    units go on needing once that has stopped, so the target itself is stopped, as it is
+    when a session ends; starting the compositor and the shell again gives the areas after
+    this one their session back.
     """
     machine = desktop.machine
     try:
@@ -280,7 +282,7 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_died(desktop: Desktop)
         machine.wait_until_succeeds(
             desktop.in_session(f"test -e {HERE}"), timeout=timedelta(seconds=30)
         )
-        desktop.as_account("systemctl --user stop compositor")
+        desktop.as_account("systemctl --user stop graphical-session.target")
         machine.wait_until_fails(
             desktop.in_session("systemctl --user is-active graphical-session.target"),
             timeout=timedelta(seconds=30),
