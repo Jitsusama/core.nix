@@ -426,6 +426,7 @@ pub(super) fn turned<'a>(
     before: &[Session],
     now: &'a [Session],
     (held, machine): (&str, &str),
+    _at: jiff::Timestamp,
 ) -> Option<&'a Session> {
     now.iter().find(|session| {
         session.machine == machine
@@ -1024,8 +1025,9 @@ mod tests {
     fn a_session_turned_between_two_looks_is_one_of_the_hold_not_standing_as_before() {
         let lane = || lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45);
         let (before, held) = ([hub("P9R1KI"), lane()], ("0a1b2c3d", "tern"));
+        let now_at = now();
         let turned_among =
-            |now: &[Session]| turned(&before, now, held).map(|one| one.address.clone());
+            |now: &[Session]| turned(&before, now, held, now_at).map(|one| one.address.clone());
         // A beat writes its presence again, changing nothing it did.
         let beaten = Session {
             at: ago(0),
@@ -1093,8 +1095,8 @@ mod tests {
             ..lane()
         };
         assert!(
-            turned(&[unmarked(ago(1))], &[unmarked(ago(1))], held).is_none()
-                && turned(&[unmarked(ago(1))], &[unmarked(ago(0))], held).is_some(),
+            turned(&[unmarked(ago(1))], &[unmarked(ago(1))], held, now()).is_none()
+                && turned(&[unmarked(ago(1))], &[unmarked(ago(0))], held, now()).is_some(),
             "one saying neither stands only as its presence was written"
         );
         // So does one whose last turn's end reads as no time, as its
@@ -1105,8 +1107,8 @@ mod tests {
             ..lane()
         };
         assert!(
-            turned(&[untimed(ago(1))], &[untimed(ago(1))], held).is_none()
-                && turned(&[untimed(ago(1))], &[untimed(ago(0))], held).is_some(),
+            turned(&[untimed(ago(1))], &[untimed(ago(1))], held, now()).is_none()
+                && turned(&[untimed(ago(1))], &[untimed(ago(0))], held, now()).is_some(),
             "one saying no time stands only as its presence was written"
         );
         // One that stood outside the hold, or on another machine, at the
@@ -1120,8 +1122,8 @@ mod tests {
             ..lane()
         };
         assert!(
-            turned(&[was_unheld], &[lane()], held).is_some()
-                && turned(&[was_elsewhere], &[lane()], held).is_some(),
+            turned(&[was_unheld], &[lane()], held, now()).is_some()
+                && turned(&[was_elsewhere], &[lane()], held, now()).is_some(),
             "one held otherwise or on another machine before didn't stand so"
         );
     }
@@ -1143,14 +1145,106 @@ mod tests {
             turned(
                 &[since_only(&timed, ago(1))],
                 &[since_only(&timed, ago(0))],
-                held
+                held,
+                now()
             )
             .is_none(),
             "a beat of one saying since when as a time turns nothing"
         );
         assert!(
-            turned(&[since_only("", ago(1))], &[since_only("", ago(0))], held).is_some(),
+            turned(
+                &[since_only("", ago(1))],
+                &[since_only("", ago(0))],
+                held,
+                now()
+            )
+            .is_some(),
             "a beat of one saying it in no time is all that tells its turn"
+        );
+    }
+
+    // KP0L6A (d9bf5e11): a harness says a run's start only while it
+    // runs and a turn's end only once a model call has ended, so a lane
+    // idle since it started said neither, and each beat of it between
+    // an end's two looks refused the end.
+    #[test]
+    fn a_lane_saying_when_it_last_changed_is_told_by_that_not_by_its_beat() {
+        let held = ("0a1b2c3d", "tern");
+        // One that ran no turn: it says no turn's end and no since.
+        let says = |changed: &str, at: String| Session {
+            presence: json!({"changed": changed}).into(),
+            at,
+            ..lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)
+        };
+        let started = ago(45);
+        assert!(
+            turned(
+                &[says(&started, ago(1))],
+                &[says(&started, ago(0))],
+                held,
+                now()
+            )
+            .is_none(),
+            "a beat of one idle since it started turns nothing"
+        );
+        assert!(
+            turned(
+                &[says(&started, ago(1))],
+                &[says(&ago(0), ago(1))],
+                held,
+                now()
+            )
+            .is_some(),
+            "a run begun or ended between the looks does, whenever it was written"
+        );
+        assert!(
+            turned(
+                &[says(&ago(0), ago(1))],
+                &[says(&ago(0), ago(0))],
+                held,
+                now()
+            )
+            .is_none(),
+            "one that changed as the node's clock reads is no later than it"
+        );
+        // What says nothing of when it changed leaves it told as
+        // before, by when it was written: no time, or one ahead of the
+        // node's clock, which no change it has seen can have.
+        let ahead = ago(-1);
+        for unsaid in ["", "soon", ahead.as_str()] {
+            assert!(
+                turned(
+                    &[says(unsaid, ago(1))],
+                    &[says(unsaid, ago(0))],
+                    held,
+                    now()
+                )
+                .is_some(),
+                "a beat of one saying {unsaid:?} is all that tells its turn"
+            );
+            assert!(
+                turned(
+                    &[says(unsaid, ago(1))],
+                    &[says(unsaid, ago(1))],
+                    held,
+                    now()
+                )
+                .is_none(),
+                "and one saying {unsaid:?} written once stands"
+            );
+        }
+        // One that says a turn's end too is turned by either.
+        let turns = |changed: &str, ended: &str| Session {
+            presence: json!({"changed": changed, "usage": {"turns": {"last": {"at": ended}}}})
+                .into(),
+            ..lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)
+        };
+        let stood = [turns(&started, &started)];
+        assert!(
+            turned(&stood, &[turns(&started, &started)], held, now()).is_none()
+                && turned(&stood, &[turns(&ago(5), &started)], held, now()).is_some()
+                && turned(&stood, &[turns(&started, &ago(5))], held, now()).is_some(),
+            "one saying both stands only where neither moved"
         );
     }
 
