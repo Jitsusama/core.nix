@@ -8288,6 +8288,75 @@ mod tests {
         );
     }
 
+    // A stub says no `at`. One told with it was kept with it: a number,
+    // as a node of an older build copies one, or a time as a harness
+    // writes it, with which a stub that says an address reads at the
+    // node it lands on as a session of the relaying machine.
+    #[tokio::test]
+    async fn a_stub_told_with_a_time_is_kept_without_one() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let told = |session: &str, body: Value| Frame::Presence {
+            session: session.to_owned(),
+            body,
+            leases: Some(Vec::new()),
+            held: None,
+            started_by: None,
+        };
+        let stub = |session: &str, addresses: &[&str], at: Value| {
+            json!({
+                "session": session, "addresses": addresses, "groups": [],
+                "relayedFrom": "tern", "at": at,
+            })
+        };
+        let written = json!("2026-12-05T02:00:00Z");
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                told("tern01", stub("tern01", &[], json!(1))),
+                told("tern02", stub("tern02", &["T2T2T2"], written.clone())),
+                told("kes001", json!({"session": "kes001", "at": 2})),
+            ],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "kes001", "kestrel")).await;
+
+        let held = |session: &str| {
+            let presences = skiff.presences();
+            let held = presences.iter().find(|held| held.session == session);
+            held.map_or_else(|| panic!("{session} isn't kept"), Clone::clone)
+        };
+        for session in ["tern01", "tern02"] {
+            let stub = held(session).body;
+            assert_eq!(stub["relayedFrom"], "tern", "the stub is kept: {stub}");
+            assert_eq!(stub.get("at"), None, "and says no time: {stub}");
+        }
+        assert_eq!(
+            held("kes001").body["at"],
+            2,
+            "a machine's own word of its session keeps its time"
+        );
+        // What the time would have made of the stub that says an address.
+        let stub = held("tern02");
+        assert!(
+            mesh::session(&stub, "skiff").is_none(),
+            "a stub reads as a session here"
+        );
+        let mut timed = stub;
+        Arc::make_mut(&mut timed.body)["at"] = written;
+        assert_eq!(
+            mesh::session(&timed, "skiff").map(|session| session.machine),
+            Some("kestrel".to_owned()),
+            "kept with its time, it would read as a session of the machine that relayed it"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_end_and_a_new_session_go_at_once() {
         // Proves a new session and one that ended go within the pace of
