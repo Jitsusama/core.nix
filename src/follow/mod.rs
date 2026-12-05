@@ -43,7 +43,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::take::{Kind, LET_GO, POINTED_BACK, TOOK, Take, Taken, UNPROVED};
+use crate::store::folder::Folder;
+use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNPROVED};
 
 #[cfg(test)]
 mod tests;
@@ -66,6 +67,12 @@ pub const ENDINGS: [&str; 4] = [TOOK, POINTED_BACK, UNPROVED, LET_GO];
 /// quarter hour to take clients and five minutes more to link
 /// ([`crate::take::started`]).
 pub const SETTLES_WITHIN: Duration = Duration::from_secs(30 * 60);
+
+/// The gap after a first ask that didn't end.
+const FIRST_GAP: Duration = Duration::from_secs(60);
+
+/// The longest gap between two asks of one path.
+const MOST_GAP: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The build every machine should run, of one kind, as its record
 /// names it. A record says more, which this reads past.
@@ -188,7 +195,48 @@ impl Line {
     /// unread, or an ask the node refused or never answered.
     #[must_use]
     pub fn failed(&self) -> bool {
-        false
+        let ended = self.ended.as_deref();
+        self.did == Did::Unread
+            || (self.did == Did::Asked && matches!(ended, Some(REFUSED | UNANSWERED)))
+    }
+
+    /// A line for `kind` of a run that did `did` with no record read.
+    fn bare(kind: Kind, did: Did, why: String) -> Self {
+        Self {
+            kind,
+            did,
+            sha: None,
+            path: None,
+            asks: None,
+            ended: None,
+            why: Some(why),
+        }
+    }
+
+    /// A line of what a run `did` with `followed`.
+    fn of(did: Did, followed: &Followed) -> Self {
+        Self {
+            kind: followed.kind,
+            did,
+            sha: Some(followed.sha.clone()),
+            path: Some(followed.path.clone()),
+            asks: Some(followed.asks),
+            ended: Some(followed.ended.clone()),
+            why: followed.why.clone(),
+        }
+    }
+
+    /// A line of a run that asked nothing of `record`'s path, for `why`.
+    fn nothing(record: &Record, kept: Option<&Followed>, why: String) -> Self {
+        Self {
+            kind: record.kind,
+            did: Did::Nothing,
+            sha: Some(record.sha.clone()),
+            path: Some(record.path.clone()),
+            asks: kept.map(|kept| kept.asks),
+            ended: kept.map(|kept| kept.ended.clone()),
+            why: Some(why),
+        }
     }
 }
 
@@ -196,16 +244,19 @@ impl Line {
 /// ended, it is asked again: a minute, doubling with each, to a day.
 #[must_use]
 pub fn gap(asks: u32) -> Duration {
-    let _ = asks;
-    Duration::ZERO
+    let doubled = 1_u32
+        .checked_shl(asks.saturating_sub(1))
+        .unwrap_or(u32::MAX);
+    FIRST_GAP.saturating_mul(doubled).min(MOST_GAP)
 }
 
 /// The store path of the build `program` runs from, if it runs from
 /// one: the program's own path, with no link left in it.
 #[must_use]
 pub fn build(program: &Path) -> Option<PathBuf> {
-    let _ = program;
-    None
+    let store = Path::new("/nix/store");
+    let name = program.strip_prefix(store).ok()?.components().next()?;
+    Some(store.join(name))
 }
 
 /// Follows each kind's record, mycelium first, asking `node` to take
@@ -218,7 +269,186 @@ pub fn build(program: &Path) -> Option<PathBuf> {
 /// Where the node doesn't say which machine this is, or what the run
 /// did can't be kept.
 pub fn follow(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
-    // Not written yet: its tests come first.
-    let _ = (given, node.machine()?);
-    Ok(Vec::new())
+    let mut lines = Vec::new();
+    let mut here = None;
+    for kind in [Kind::Mycelium, Kind::Harness] {
+        let record = match record(&given.records, kind) {
+            Ok(Some(record)) => record,
+            Ok(None) => {
+                let why = "no record names one".to_owned();
+                lines.push(Line::bare(kind, Did::Nothing, why));
+                continue;
+            }
+            Err(why) => {
+                lines.push(Line::bare(kind, Did::Unread, why));
+                continue;
+            }
+        };
+        // Asked once, and only where a record names a build.
+        if here.is_none() {
+            here = Some(node.machine()?);
+        }
+        let Some((machine, taken)) = &here else {
+            continue;
+        };
+        let (line, on) = one(given, node, (machine, taken.as_ref()), &record)?;
+        lines.push(line);
+        if !on {
+            break;
+        }
+    }
+    Ok(lines)
+}
+
+/// Follows `record` on `machine`, whose `taken` fact is the second of
+/// the pair: what the run did, and whether it goes on to the next
+/// kind.
+fn one(
+    given: &Given,
+    node: &mut dyn Node,
+    (machine, taken): (&str, Option<&Taken>),
+    record: &Record,
+) -> io::Result<(Line, bool)> {
+    let kept = kept(&given.kept, record)?;
+    let kept = kept.as_ref();
+    let ended = kept.is_some_and(|kept| ENDINGS.contains(&kept.ended.as_str()));
+    if !ended && let Some(said) = taken.filter(|said| speaks(said, record, kept)) {
+        let followed = Followed {
+            asks: kept.map_or(0, |kept| kept.asks),
+            ended: said.ended.clone(),
+            why: said.why.clone(),
+            at: said.at.clone(),
+            ..fresh(record)
+        };
+        keep(&given.kept, &followed)?;
+        return Ok((Line::of(Did::Settled, &followed), true));
+    }
+    let nothing = |why: String| Line::nothing(record, kept, why);
+    // How long ago the last ask was; an ask whose time can't be read,
+    // or is yet to come, was long ago.
+    let since = kept.and_then(|kept| since(&kept.at, given.now));
+    if let Some(kept) = kept {
+        if ended {
+            return Ok((nothing(format!("it {} here", kept.ended)), true));
+        }
+        if kept.ended == RESTARTING && since.is_some_and(|since| since < SETTLES_WITHIN) {
+            let why = "its node hasn't said how its start on it ended";
+            return Ok((nothing(why.to_owned()), false));
+        }
+    }
+    if record.kind == Kind::Mycelium && given.own.as_deref() == Some(record.path.as_path()) {
+        return Ok((nothing("this machine runs it".to_owned()), true));
+    }
+    if let Some(kept) = kept
+        && since.is_some_and(|since| since < gap(kept.asks))
+    {
+        let wait = gap(kept.asks).as_secs() / 60;
+        let why = format!("it is asked again {wait} minutes after its last ask");
+        return Ok((nothing(why), true));
+    }
+    let take = Take {
+        kind: record.kind,
+        path: record.path.clone(),
+    };
+    let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
+    let (ended, why, at, on) = match node.take(machine, &take) {
+        Ok(Answered::Taken(taken)) => {
+            let on = taken.ended != RESTARTING;
+            (taken.ended, taken.why, taken.at, on)
+        }
+        Ok(Answered::Refused(why)) => (REFUSED.to_owned(), Some(why), now.to_string(), true),
+        Err(error) => {
+            let why = Some(error.to_string());
+            (UNANSWERED.to_owned(), why, now.to_string(), false)
+        }
+    };
+    let followed = Followed {
+        asks: kept.map_or(0, |kept| kept.asks).saturating_add(1),
+        ended,
+        why,
+        at,
+        ..fresh(record)
+    };
+    keep(&given.kept, &followed)?;
+    Ok((Line::of(Did::Asked, &followed), on))
+}
+
+/// `record`'s path as nothing has been asked of it yet.
+fn fresh(record: &Record) -> Followed {
+    Followed {
+        kind: record.kind,
+        sha: record.sha.clone(),
+        path: record.path.clone(),
+        asks: 0,
+        ended: String::new(),
+        why: None,
+        at: String::new(),
+    }
+}
+
+/// Whether `said`, a machine's `taken` fact, is how a take of
+/// `record`'s path ended, no earlier than the follower last asked it:
+/// a fact from before that ask is of another take of the same path.
+fn speaks(said: &Taken, record: &Record, kept: Option<&Followed>) -> bool {
+    let read = |at: &str| at.parse::<jiff::Timestamp>().ok();
+    let since_asked = kept
+        .and_then(|kept| read(&kept.at))
+        .is_none_or(|asked| read(&said.at).is_some_and(|ended| ended >= asked));
+    said.kind == record.kind
+        && said.path == record.path
+        && ENDINGS.contains(&said.ended.as_str())
+        && since_asked
+}
+
+/// How long before `now` the time `at` says was; none where it says no
+/// time, or one yet to come.
+fn since(at: &str, now: jiff::Timestamp) -> Option<Duration> {
+    let at = at.parse::<jiff::Timestamp>().ok()?;
+    Duration::try_from(now.duration_since(at)).ok()
+}
+
+/// The record of `kind` in `folder`, if one is there: why not, where
+/// what is there isn't a record this reads.
+fn record(folder: &Path, kind: Kind) -> Result<Option<Record>, String> {
+    let name = format!("{kind}.json");
+    let unread = |why: String| format!("{} isn't read: {why}", folder.join(&name).display());
+    let held = Folder::open(folder, &[])
+        .and_then(|folder| folder.read(&name))
+        .map_err(|error| unread(error.to_string()))?;
+    let Some(held) = held else {
+        return Ok(None);
+    };
+    let record: Record =
+        serde_json::from_slice(&held).map_err(|error| unread(error.to_string()))?;
+    if record.v != VERSION {
+        let why = format!("its version is {}, and this reads {VERSION}", record.v);
+        return Err(unread(why));
+    }
+    if record.kind != kind {
+        return Err(unread(format!("it names a build of {}", record.kind)));
+    }
+    Ok(Some(record))
+}
+
+/// What is kept of `record`'s path in `folder`, if anything is: what
+/// is kept of another path, or can't be read as kept, is nothing, and
+/// the next keeping replaces it.
+fn kept(folder: &Path, record: &Record) -> io::Result<Option<Followed>> {
+    let name = format!("{}.json", record.kind);
+    let held = match Folder::open(folder, &[]) {
+        Ok(folder) => folder.read(&name)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let followed = held.and_then(|held| serde_json::from_slice::<Followed>(&held).ok());
+    Ok(followed.filter(|followed| followed.kind == record.kind && followed.path == record.path))
+}
+
+/// Keeps `followed` in `folder` as its kind's, whole, making the
+/// folder where it isn't there.
+fn keep(folder: &Path, followed: &Followed) -> io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let mut line = serde_json::to_vec(followed)?;
+    line.push(b'\n');
+    Folder::open(folder, &[])?.write_whole(&format!("{}.json", followed.kind), &line)
 }

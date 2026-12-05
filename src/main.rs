@@ -460,6 +460,25 @@ enum Action {
         /// The build's store path.
         path: PathBuf,
     },
+    /// Follows the builds signed for this machine.
+    ///
+    /// Reads each kind's record of the build every machine should run,
+    /// `mycelium.json` and `harness.json` in the folder named, and asks
+    /// this machine's own node to take what one names and the machine
+    /// lacks, mycelium before the harness. It keeps how each went, asks
+    /// a path that ended never again and one that didn't at a gap that
+    /// doubles from a minute to a day, and prints what it did as a JSON
+    /// line a kind. It ends badly where a record can't be read, or its
+    /// node refused a build or didn't answer. A timer runs it.
+    #[command(after_help = "Example:\n  mycelium follow --records /run/takes")]
+    Follow {
+        /// The folder the records are in.
+        #[arg(long, value_name = "DIR")]
+        records: PathBuf,
+        /// Where it keeps how each went, if not in mycelium's own folder.
+        #[arg(long, value_name = "DIR")]
+        kept: Option<PathBuf>,
+    },
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
     /// Stopping holds till resumed, through a restart, and only on this
@@ -1887,6 +1906,70 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
+/// This machine's own node at a socket, as a follower asks it.
+struct OwnNode<'a>(&'a Path);
+
+impl mycelium::follow::Node for OwnNode<'_> {
+    fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
+        match Client::connect(self.0)?.ask(&Request::Machine)? {
+            Ok(Response::Machine(machine)) => {
+                // A fact that isn't how a take ended says nothing of one.
+                let taken = machine
+                    .taken
+                    .and_then(|said| serde_json::from_value(said).ok());
+                Ok((machine.name, taken))
+            }
+            Ok(_) => Err(io::Error::other("the node answered another ask")),
+            Err(why) => Err(io::Error::other(why)),
+        }
+    }
+
+    fn take(
+        &mut self,
+        machine: &str,
+        take: &mycelium::take::Take,
+    ) -> io::Result<mycelium::follow::Answered> {
+        use mycelium::follow::Answered;
+        let request = Request::Take {
+            machine: machine.to_owned(),
+            kind: take.kind,
+            path: take.path.clone(),
+            from: None,
+        };
+        match Client::connect(self.0)?.ask(&request)? {
+            Ok(Response::Taken(said)) => {
+                let taken = serde_json::from_value(said).map_err(io::Error::other)?;
+                Ok(Answered::Taken(taken))
+            }
+            Ok(_) => Err(io::Error::other("the node answered another ask")),
+            Err(why) => Ok(Answered::Refused(why)),
+        }
+    }
+}
+
+/// Follows the records in `records` with the node at `socket`
+/// ([`mycelium::follow`]), printing what it did with each kind as a
+/// line and ending badly where any failed.
+fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<ExitCode> {
+    let program = std::env::current_exe().and_then(std::fs::canonicalize);
+    let given = mycelium::follow::Given {
+        records,
+        kept: kept.unwrap_or_else(|| place::state().join("followed")),
+        own: program.ok().as_deref().and_then(mycelium::follow::build),
+        now: jiff::Timestamp::now(),
+    };
+    let lines = mycelium::follow::follow(&given, &mut OwnNode(socket))?;
+    for line in &lines {
+        print_line(line)?;
+    }
+    let failed = lines.iter().any(mycelium::follow::Line::failed);
+    Ok(if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
 /// Prints what the node at `socket`, its own or the worker socket a
 /// session on a room is told, holds for the cell asked of, a record
 /// a line. A node that won't tell the asker to be that
@@ -2954,6 +3037,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             };
             print_reply(&socket, &take)
         }
+        Action::Follow { records, kept } => return follow(&socket, records, kept),
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();
