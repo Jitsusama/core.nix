@@ -397,6 +397,66 @@ fn a_share_held_up_says_the_writing_by_the_mark_as_it_answers() {
     assert_eq!(writing, "given", "given again since, tern is said to write");
 }
 
+// Council 000084: a --read says as it takes the writing back that the
+// machine only reads from now, and said no more when another gave the
+// writing again before it answered, as a carry waiting on the same
+// ledger does: its stderr promised what its answer's `writing` denied.
+#[test]
+fn a_read_whose_writing_is_given_again_says_so_as_it_answers() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    let held = Ledgers::in_state(&home.join("s/mycelium"))
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let _ = tell.send(share(&at, &[&to_skiff[..], &["--read"]].concat()));
+    });
+
+    // Its writing is taken back while the ledger is held, and given
+    // again before the share answers, ten seconds past its one.
+    let ends = Instant::now() + Duration::from_secs(8);
+    while fs::read(&mark).is_ok_and(|mark| !mark.is_empty()) {
+        assert!(
+            Instant::now() < ends,
+            "no writing was taken back within eight seconds of the share's start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write(&mark, "write\n").expect("given to write again");
+    let said = told.recv_timeout(Duration::from_secs(30));
+    drop(held);
+    asked.join().expect("the share ended");
+    let (ran, line) = said.expect("it says what it found while its ledger is held");
+    assert_eq!(line["writing"], "given", "given again since: {line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    let took = stderr.find("only to read from now");
+    let again = stderr.find("is given to skiff to write again");
+    assert!(
+        took.is_some() && took < again,
+        "what it said as it took the writing back is mended as it answers: {stderr}"
+    );
+    assert!(
+        stderr[again.unwrap_or_default()..].contains("--read"),
+        "with what takes it back: {stderr}"
+    );
+
+    // Asked again, it takes back what was given since, and none gives it.
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    assert_eq!(line["writing"], "taken-back", "{line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        stderr.contains("only to read from now") && !stderr.contains("to write again"),
+        "and a writing that stays taken back is said no more of: {stderr}"
+    );
+}
+
 // 5HJZ8Z 6ae39bcb: a share waits for whoever on its machine holds the
 // quest's ledger, as the node's link does while it reads a handover's
 // bundles, and did so before its clock began, so `--within` bound nothing
