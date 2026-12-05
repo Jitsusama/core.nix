@@ -151,13 +151,15 @@ pub struct Held {
     pub unmoved: u32,
 }
 
-/// The card's line naming the drag, due at `due`, and whom it goes to. The
+/// The card's line naming the drag and whom it goes to, with no date: it
+/// leads the order, which says it's first, and a date would only say when
+/// it may rest (Joel, 4 December). The
 /// queues, and the measures kept apart from the drag, as the claims of his
 /// rule, never lead, so one past isn't the drag, but the line mustn't say
 /// everything is in while one is out. Nor does it say those are asked of
 /// anyone, since the claims of his rule are asked of no one while their
 /// asks are switched off, as their own line then says.
-fn drag_line(measures: &[Measure], due: &str) -> String {
+fn drag_line(measures: &[Measure]) -> String {
     let Some(m) = drag(measures) else {
         let queue = super::measures::queues::worst(measures).is_some();
         let apart = measures
@@ -174,7 +176,7 @@ fn drag_line(measures: &[Measure], due: &str) -> String {
         };
     };
     format!(
-        "Drag: {}, {} against at most {}, to {} by {due}.",
+        "Drag: {}, {} against at most {}, to {}.",
         m.says,
         figure(m.now),
         figure(m.target.unwrap_or_default()),
@@ -220,16 +222,15 @@ fn next_worst_line(measures: &[Measure]) -> Option<String> {
     (!next.is_empty()).then(|| format!("Then, also first work: {}.", next.join("; ")))
 }
 
-/// The hour's card, at `at` and with the drag due at `due`, and what the
-/// next hour is to remember. `said` is each miss in Joel's own words and
-/// when, by its text, for telling him one is fixed.
+/// The hour's card, at `at`, and what the next hour is to remember.
+/// `said` is each miss in Joel's own words and when, by its text, for
+/// telling him one is fixed.
 #[must_use]
 pub fn compose(
     at: &str,
     measures: &[Measure],
     kept: &Kept,
     said: &BTreeMap<String, String>,
-    due: &str,
 ) -> (String, Kept) {
     let mut card = format!("cadence hour at {at}\n");
     for class in [
@@ -253,7 +254,7 @@ pub fn compose(
         }
     }
     let (followed, unmoved) = follow(kept.drag.as_ref(), measures);
-    let _ = writeln!(card, "{}", drag_line(measures, due));
+    let _ = writeln!(card, "{}", drag_line(measures));
     if let Some(next) = next_worst_line(measures) {
         let _ = writeln!(card, "{next}");
     }
@@ -521,26 +522,14 @@ mod tests {
             measure("notes", Class::Clean, 87.0, None),
             measure("lints", Class::Clean, 9.0, None),
         ];
-        let (card, _) = compose(
-            "18:10",
-            &measures,
-            &Kept::default(),
-            &none(),
-            "18:10 tomorrow",
-        );
+        let (card, _) = compose("18:10", &measures, &Kept::default(), &none());
         assert!(
             card.contains(
                 "Clean zones:\n  ✕ long said: 12, at most 10\n  1 more within target, 2 unjudged\n"
             ),
             "a clean measure in or unjudged was listed, or the rest weren't counted: {card}"
         );
-        let (all_in, _) = compose(
-            "18:10",
-            &measures[1..2],
-            &Kept::default(),
-            &none(),
-            "18:10 tomorrow",
-        );
+        let (all_in, _) = compose("18:10", &measures[1..2], &Kept::default(), &none());
         assert!(
             all_in.contains("Clean zones:\n  all 1 within target\n"),
             "a clean zone with nothing past didn't say so: {all_in}"
@@ -560,16 +549,16 @@ mod tests {
             owned("third", 3.0),
             owned("second", 5.0),
         ];
-        let (card, _) = compose("18:10", &measures, &Kept::default(), &none(), "tomorrow");
+        let (card, _) = compose("18:10", &measures, &Kept::default(), &none());
         assert!(
             card.contains(
-                "Drag: first said, 9 against at most 1, to FIRST by tomorrow.\nThen, also first \
+                "Drag: first said, 9 against at most 1, to FIRST.\nThen, also first \
                  work: second said, 5 against at most 1, to SECOND; third said, 3 against at \
                  most 1, to THIRD.\n"
             ),
             "the two worst after the drag weren't named as first work, in order: {card}"
         );
-        let (one, _) = compose("18:10", &measures[1..2], &Kept::default(), &none(), "x");
+        let (one, _) = compose("18:10", &measures[1..2], &Kept::default(), &none());
         assert!(
             !one.contains("Then, also first work"),
             "a card with only the drag named more first work: {one}"
@@ -582,20 +571,14 @@ mod tests {
             measure("merge-to-on", Class::Ship, 37.9, Some(18.0)),
             measure("landed", Class::Ship, 12.0, None),
         ];
-        let (card, next) = compose(
-            "18:10",
-            &measures,
-            &Kept::default(),
-            &none(),
-            "18:10 tomorrow",
-        );
+        let (card, next) = compose("18:10", &measures, &Kept::default(), &none());
         assert!(
             card.contains("✕ merge-to-on said: 37.9, at most 18"),
             "{card}"
         );
         assert!(card.contains("· landed said: 12, unjudged"), "{card}");
         assert!(
-            card.contains("Drag: merge-to-on said, 37.9 against at most 18, to OWNER"),
+            card.contains("Drag: merge-to-on said, 37.9 against at most 18, to OWNER.\n"),
             "{card}"
         );
         assert!(
@@ -603,7 +586,7 @@ mod tests {
             "unread is said: {card}"
         );
         let queue = measure("queue:sends", Class::Queues, 300.0, Some(120.0));
-        let (card, _) = compose("18:10", &[queue], &Kept::default(), &none(), "tomorrow");
+        let (card, _) = compose("18:10", &[queue], &Kept::default(), &none());
         assert!(
             card.contains("Queues:\n  ✕ queue:sends said: 300, at most 120\n"),
             "the queues weren't shown: {card}"
@@ -618,7 +601,7 @@ mod tests {
             2.0,
             Some(0.0),
         );
-        let (card, _) = compose("18:10", &[claims], &Kept::default(), &none(), "tomorrow");
+        let (card, _) = compose("18:10", &[claims], &Kept::default(), &none());
         assert!(
             card.contains("Drag: none leads; every judged measure out is kept apart"),
             "a measure out but kept apart from the drag was said to be in: {card}"
@@ -636,7 +619,7 @@ mod tests {
             measure("merge-to-on", Class::Ship, 37.9, Some(18.0)),
             measure("apps:launcher", Class::Apps, 127.0, Some(50.0)),
         ];
-        let (card, _) = compose("18:10", &measures, &Kept::default(), &none(), "");
+        let (card, _) = compose("18:10", &measures, &Kept::default(), &none());
         assert!(
             card.starts_with(
                 "cadence hour at 18:10\nHis apps under load:\n  ✕ apps:launcher said: 127, \

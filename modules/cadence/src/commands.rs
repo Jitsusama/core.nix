@@ -156,11 +156,15 @@ fn hour() -> Help {
 fn owe() -> Help {
     Help::new(
         "owe",
-        "files a dated must in the loop's ledger, or says one is met",
+        "files a must in the loop's ledger, or says one is met",
+    )
+    .example(
+        "cadence owe K --axis safety --owner A --says WORDS",
+        "files K, A's while A's session runs",
     )
     .example(
         "cadence owe K --axis safety --owner A --due 2026-11-20T18:00 --says WORDS",
-        "files K, due then",
+        "files K to beat an outside time, such as a lender's stop",
     )
     .example("cadence owe --done K", "closes the must K once it's met")
     .example(
@@ -174,7 +178,10 @@ fn owe() -> Help {
     .argument("[key]", "the must's key")
     .option("--axis AXIS", "the axis it reads beside")
     .option("--owner ADDRESS", "who filed it, and closes it")
-    .option("--due WHEN", "when it's due, as 2026-11-20T18:00")
+    .option(
+        "--due WHEN",
+        "only an outside time it must beat, as 2026-11-20T18:00; never a date of the owner's",
+    )
     .option("--says WORDS", "what it says is owed")
     .option("--kind KIND", "what it is; must by default")
     .option(

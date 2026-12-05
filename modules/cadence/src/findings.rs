@@ -6,8 +6,9 @@
 //! alone closes nothing, since a number gone quiet isn't a fix shown: of
 //! 1,282 findings closed by 23 November, 1,088 closed that way.
 //! Each owner is told once a day of what's new for it, in one message,
-//! and a finding still open past its date goes back to its subject's hub
-//! (hubs.rs), or to the orchestrator once where no hub takes it, so
+//! and a finding still open whose owner isn't on it goes back to its
+//! subject's hub (hubs.rs), or to the orchestrator once where no hub
+//! takes it, so
 //! nothing a day found is lost and nobody is asked twice. A must a
 //! quest owes, filed with `cadence owe` (owe.rs), is kept here too, and
 //! stays open until its owner says it's done.
@@ -59,7 +60,7 @@ pub struct Entry {
     /// The date its owner was told of it, so a run again that day tells
     /// nobody twice.
     pub told: Option<String>,
-    /// Whether the orchestrator has been told it's past its date.
+    /// Whether the orchestrator has been told its owner isn't on it.
     pub late: bool,
     /// What a must its owner filed is, such as `hole` for a known exposure
     /// not yet closed; none for a finding of cadence's own.
@@ -434,7 +435,7 @@ pub fn fixed(ledger: &mut [Entry], key: &str, says: &str) -> Option<bool> {
 /// opened is told with the next run that tells. A finding
 /// with no owner goes to `watcher`, when one is given.
 pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(String, String)> {
-    let answer = watcher.map_or_else(|| "please say".to_owned(), |w| format!("please tell {w}"));
+    let answer = watcher.map_or_else(|| "Please say".to_owned(), |w| format!("Please tell {w}"));
     let mut by_owner: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for entry in ledger.iter_mut().filter(|e| e.open && e.told.is_none()) {
         let Some(to) = entry.owner.clone().or_else(|| watcher.map(str::to_owned)) else {
@@ -447,8 +448,8 @@ pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(Str
         };
         let words = match &entry.hub {
             Some(subject) => format!(
-                "{}: {}, open since {} and past its date{back}, put to you as a holder of \
-                 {subject}",
+                "{}: {}, open since {} and its owner not on it{back}, put to you as a holder \
+                 of {subject}",
                 entry.key, entry.words, entry.first
             ),
             // One last found by an earlier day's read, told only now, says
@@ -471,8 +472,9 @@ pub fn tell(ledger: &mut [Entry], date: &str, watcher: Option<&str>) -> Vec<(Str
                 .join("\n");
             let text = format!(
                 "cadence day, {date}: the day's read found {} for you, against the days \
-                 before.\n{found}\nBy tomorrow's 18:00 read, {answer} the cause and the fix, \
-                 or that it's expected and why. Each closes only once you've said what fixed \
+                 before.\n{found}\n{answer} the cause and the fix, or that it's expected and \
+                 why, taking it in his order of importance, never by a date; while your session \
+                 runs, your word keeps it yours. Each closes only once you've said what fixed \
                  it, with `cadence owe --done <its key> <the change, or why it's expected>` \
                  on the machine that found it, and its figure is back two days.",
                 if words.len() == 1 {
@@ -491,9 +493,9 @@ pub(crate) mod tests {
     use super::*;
 
     /// The lines late findings give with no hub standing, as every late
-    /// finding was told before hubs.
+    /// finding was told before hubs, no owner answering.
     pub(crate) fn late(ledger: &mut [Entry], now: i64) -> Vec<String> {
-        hubs::put_late(ledger, &[], |_| true, now).1
+        hubs::put_late(ledger, &[], |_| true, |_| false, now).1
     }
 
     pub(crate) fn found(key: &str) -> Finding {
@@ -1074,7 +1076,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_finding_past_its_date_is_late_once() {
+    fn a_finding_its_owner_isnt_on_past_its_window_is_said_once() {
         let mut ledger = Vec::new();
         update(
             &mut ledger,
@@ -1084,13 +1086,13 @@ pub(crate) mod tests {
         );
         assert!(
             late(&mut ledger, 2 * DAY).is_empty(),
-            "a finding at its date was late"
+            "a finding within its window to answer was said"
         );
         let lines = late(&mut ledger, 2 * DAY + 1);
         assert_eq!(
             lines,
-            vec!["Late: switch.minutes.longest got worse, open since d1, with C"],
-            "a finding past its date wasn't said late with its owner"
+            vec!["Not on it: switch.minutes.longest got worse, open since d1, with C"],
+            "a finding its owner isn't on wasn't said with its owner"
         );
         assert!(
             late(&mut ledger, 3 * DAY).is_empty(),

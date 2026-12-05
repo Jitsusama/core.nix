@@ -30,11 +30,6 @@ pub fn owners(
     running: impl Fn(&Presence) -> bool,
     now: i64,
 ) -> BTreeSet<String> {
-    let said_at = |p: &Presence| {
-        p.at.as_str()
-            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
-            .map(jiff::Timestamp::as_second)
-    };
     let holding = ledger
         .iter()
         .filter(|e| e.open && e.kind.is_none())
@@ -42,19 +37,34 @@ pub fn owners(
     owners
         .values()
         .chain(holding)
-        .filter(|address| {
-            // One with no readable time ranks below every dated one.
-            let newest = presences
-                .iter()
-                .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
-                .max_by_key(|p| said_at(p));
-            newest.is_none_or(|p| {
-                let quiet = said_at(p).is_none_or(|at| now - at > QUIET_AT_MOST);
-                quiet && (p.state == "parked" || !running(p))
-            })
-        })
+        .filter(|address| silent(address, presences, &running, now))
         .cloned()
         .collect()
+}
+
+/// Whether `address` has no session to answer it at `now`, as [`owners`]
+/// reads it: by its newest presence, none at all, or one quiet past
+/// `QUIET_AT_MOST` that is parked or isn't `running`.
+pub fn silent(
+    address: &str,
+    presences: &[Presence],
+    running: &impl Fn(&Presence) -> bool,
+    now: i64,
+) -> bool {
+    let said_at = |p: &Presence| {
+        p.at.as_str()
+            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+            .map(jiff::Timestamp::as_second)
+    };
+    // One with no readable time ranks below every dated one.
+    let newest = presences
+        .iter()
+        .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
+        .max_by_key(|p| said_at(p));
+    newest.is_none_or(|p| {
+        let quiet = said_at(p).is_none_or(|at| now - at > QUIET_AT_MOST);
+        quiet && (p.state == "parked" || !running(p))
+    })
 }
 
 /// Brings `ledger` up to `day` as `update` does, as though the owners in

@@ -64,13 +64,7 @@ pub fn run(mut args: impl Iterator<Item = String>, pen: &Pen) -> Result<(), Fail
     let now = now_ms() / 1000;
     let mut axes = read(&gather(&folder, &state_home, now));
     let sep = format!(" {} ", pen.mark("separator"));
-    open::attach(
-        &mut axes,
-        &open::gather(&folder),
-        now,
-        &TimeZone::system(),
-        &sep,
-    );
+    open::attach(&mut axes, &open::gather(&folder), &sep);
     let zoned = Timestamp::from_second(now).map(|t| t.to_zoned(TimeZone::system()));
     let read_at = zoned
         .as_ref()
@@ -581,8 +575,7 @@ mod tests {
                 name: "scale",
                 findings: vec![open::Open {
                     late: true,
-                    said: "ghosts rose · 85PKB2 · found 2026-11-11 · late since Thu 12 18:00"
-                        .into(),
+                    said: "ghosts rose · 85PKB2 · found 2026-11-11 · its owner not on it".into(),
                 }],
                 readings: vec![
                     Reading::new("{} pi windows", Some(85.0), "", "OSPHT4")
@@ -604,7 +597,7 @@ mod tests {
             Axis {
                 name: "security",
                 findings: Vec::new(),
-                readings: vec![Reading::new("{} musts past their date", None, "", "ISXEG8")],
+                readings: vec![Reading::new("{} musts not on it", None, "", "ISXEG8")],
             },
             Axis {
                 name: "polish",
@@ -670,7 +663,7 @@ mod tests {
     a stand-in, read from our side rather than yours
 
 found worse and not yet fixed
-✕ ghosts rose · 85PKB2 · found 2026-11-11 · late since Thu 12 18:00
+✕ ghosts rose · 85PKB2 · found 2026-11-11 · its owner not on it
 "
         );
         assert_eq!(
@@ -686,7 +679,7 @@ found worse and not yet fixed
             axis_page(&axes[2], "read 19:45", &Pen::plain()),
             "security · read 19:45
 
-◇ musts past their date: no reading yet · ISXEG8
+◇ musts not on it: no reading yet · ISXEG8
 "
         );
     }

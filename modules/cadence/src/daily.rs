@@ -177,10 +177,11 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
     ))
 }
 
-/// Puts each late finding in `ledger` to its subject's hub, as the node
-/// names hubs, and gives back the lines for the orchestrator of those no
-/// hub took, and those put. With no node to ask, every late finding is a
-/// line, and the journal says why.
+/// Puts each late finding in `ledger`, its owner not on it, to its
+/// subject's hub, as the node names hubs, and gives back the lines for the
+/// orchestrator of those no hub took, and those put; an owner with no
+/// session to answer, as `gone` reads it, is on nothing. With no node to
+/// ask, every late finding is a line, and the journal says why.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
@@ -207,7 +208,11 @@ fn put_late(
         .map(String::as_str)
         .filter(|a| mesh.presence(a).is_some_and(|p| running(&p)))
         .collect();
-    let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), now);
+    // An owner answers while it isn't silent as gone reads it, a must's
+    // quest as much as a finding's owner.
+    let presences = mesh.all();
+    let answers = |a: &str| !gone::silent(a, &presences, &running, now);
+    let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), answers, now);
     (late, put)
 }
 
@@ -605,7 +610,7 @@ mod tests {
             None,
             "a day with nothing for the orchestrator to act on still sent it a note"
         );
-        let late = ["unit:pi-relay, a day past its date · 0FX11G".to_owned()];
+        let late = ["unit:pi-relay, its owner not on it · 0FX11G".to_owned()];
         let text = orchestrators(
             "2026-11-29",
             &late,
@@ -615,7 +620,7 @@ mod tests {
         assert_eq!(
             text,
             "cadence day 2026-11-29, yours to act on (the whole note is in cadence's \
-             day/2026-11-29.txt):\n- unit:pi-relay, a day past its date · 0FX11G\n- set \
+             day/2026-11-29.txt):\n- unit:pi-relay, its owner not on it · 0FX11G\n- set \
              unit:pi-relay to a live cell\n",
             "the orchestrator wasn't sent each late finding and the flags, or was sent more"
         );
