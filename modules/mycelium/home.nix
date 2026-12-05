@@ -801,6 +801,10 @@ in
           message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so every machine both match is refused.";
         }
         {
+          assertion = !tells.untold;
+          message = "jitsusama.mycelium.tellsPaid names groups on a machine that tells nothing: it is told on Linux, in a realm.";
+        }
+        {
           assertion = !(cfg.alsoJoins ? balance);
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
@@ -907,7 +911,7 @@ in
     # run reads a file and sends a line, so one held past a minute by a
     # node that never answers is stopped, and the next hour's tells again.
     (lib.mkIf (isLinux && tells.start != null) {
-      systemd.user.services.mycelium-tells-paid = {
+      systemd.user.services.${tells.unit} = {
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried over the hour";
         Service = {
           Type = "oneshot";
@@ -916,7 +920,7 @@ in
           Slice = "agents.slice";
         };
       };
-      systemd.user.timers.mycelium-tells-paid = {
+      systemd.user.timers.${tells.unit} = {
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];

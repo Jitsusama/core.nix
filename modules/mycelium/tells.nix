@@ -3,10 +3,9 @@
 # and the unit and timer that tell them. It changes only when what is
 # told, to whom or how often does, apart from how a node is run.
 #
-# The figure is how much of what is paid for was used: on 5 December 2026
-# a session added it by hand, 454 of 3,360 cores busy across 35 machines,
-# and nothing had said so before somebody asked. A program says it each
-# hour instead, with no session's turn in its path. It reads the lines
+# The figure is how much of what is paid for was used. A session once
+# added it by hand, and nothing had said so before somebody asked. A
+# program says it each hour instead, with no session's turn in its path. It reads the lines
 # `mycelium-balance` keeps each minute, so it asks no node for them, and
 # sends through the machine's own node as any program of the account
 # does.
@@ -20,6 +19,7 @@ let
   cfg = config.jitsusama.mycelium;
   tellsPaid = pkgs.writeShellApplication {
     name = "mycelium-tells-paid";
+    runtimeInputs = [ pkgs.jq ];
     text = builtins.readFile ./tells-paid.sh;
   };
 in
@@ -40,9 +40,11 @@ in
         hour, so a machine in no realm tells nothing. An hour with no
         reading that says it sends nothing and the unit fails, rather than
         a line that reads as an idle hour; so does a mycelium older than
-        `balance --hours`. Every machine keeps the same readings, so each
-        machine that sets this tells them again: set it on one machine of
-        a realm. Linux only. Empty, nothing is told.
+        `balance --hours`, and a line the node didn't send. Each machine
+        that keeps the readings and sets this tells them again: set it on
+        one machine of a realm, one that runs `mycelium-balance`. Linux
+        only, and only in a realm: named elsewhere it is refused, rather
+        than taken and never told. Empty, nothing is told.
       '';
     };
     tellsPaidAs = lib.mkOption {
@@ -55,6 +57,14 @@ in
       '';
     };
   };
+
+  # The unit and timer's name. A unit of the agents' slice named
+  # mycelium-<realm> is taken for that realm's node by what shapes the
+  # machine's traffic, so this one is named apart from every realm.
+  unit = "tells-paid-machines";
+
+  # Whether groups are named where nothing can tell them.
+  untold = cfg.tellsPaid != [ ] && (cfg.realm == null || !pkgs.stdenv.hostPlatform.isLinux);
 
   # The words of the unit: the script, then the program, the realm and the
   # sender it is given, then each group. Null where nothing is told.

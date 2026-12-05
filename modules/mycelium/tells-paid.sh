@@ -8,11 +8,25 @@
 # it is sent from, and each GROUP one it goes to, as `mycelium send` names
 # them. The hour is read whole before anything is sent, so an hour with
 # nothing to say ends here with what mycelium said of it, and nobody is
-# sent an empty line. The line goes in on standard input, never as a word
-# of a command every process here can read.
+# sent an empty line. Only one line is sent: a read that ends well saying
+# nothing, or more than its line, is a fault here and sends nothing. The
+# line goes in on standard input, never as a word of a command every
+# process here can read.
+#
+# `mycelium send` ends well whatever the node answers, and prints the
+# answer: only one saying the message was sent counts, so an hour the
+# node refused or failed ends here as a failure with that answer.
 set -euo pipefail
 
 mycelium=$1 realm=$2 from=$3
 shift 3
 said=$("$mycelium" --realm "$realm" balance --hours 1)
-"$mycelium" --realm "$realm" send --from "$from" --intent fyi --text - "$@" <<<"$said"
+if [[ -z "$said" || "$said" == *$'\n'* ]]; then
+	echo "tells-paid: the hour was read as other than one line, so nothing is sent" >&2
+	exit 1
+fi
+answer=$("$mycelium" --realm "$realm" send --from "$from" --intent fyi --text - "$@" <<<"$said")
+if ! jq -e '.Ok.Sent' >/dev/null 2>&1 <<<"$answer"; then
+	echo "tells-paid: the node didn't send the hour's line: $answer" >&2
+	exit 1
+fi

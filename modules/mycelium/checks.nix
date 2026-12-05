@@ -328,7 +328,7 @@ let
       tellsPaidAs = "FLEET";
     }
   );
-  tellingStart = toString telling.systemd.user.services.mycelium-tells-paid.Service.ExecStart;
+  tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -1242,8 +1242,14 @@ onLinux {
       "A machine naming groups to tell doesn't tell them each hour, from the name it gives, what its home realm's paid machines carried, tells them outside the agents' slice, or one naming none or in no realm has a unit or a timer that tells."
       (
         let
-          service = telling.systemd.user.services.mycelium-tells-paid.Service;
-          timer = telling.systemd.user.timers.mycelium-tells-paid;
+          service = telling.systemd.user.services.tells-paid-machines.Service;
+          timer = telling.systemd.user.timers.tells-paid-machines;
+          # Whether `home` is refused for naming groups nothing can tell.
+          refused =
+            home: lib.any (one: !one.assertion && lib.hasInfix "tellsPaid" one.message) home.assertions;
+          named = {
+            tellsPaid = [ "peer.kelp01" ];
+          };
           words = lib.splitString " " tellingStart;
         in
         lib.hasSuffix "/bin/mycelium-tells-paid" (lib.head words)
@@ -1257,11 +1263,19 @@ onLinux {
           ]
         && service.Type == "oneshot"
         && service.Slice == "agents.slice"
+        && service.TimeoutStartSec == "1min"
         && timer.Timer.OnCalendar == "hourly"
+        && !(timer.Timer ? Persistent)
         && timer.Install.WantedBy == [ "timers.target" ]
-        && !(bothLinux ? mycelium-tells-paid)
-        && !(bothOn.systemd.user.timers ? mycelium-tells-paid)
-        && !((linux { tellsPaid = [ "peer.kelp01" ]; }).systemd.user.services ? mycelium-tells-paid)
+        # No unit of the agents' slice named as a realm's node is.
+        && !(telling.systemd.user.services ? mycelium-tells-paid)
+        && !(bothLinux ? tells-paid-machines)
+        && !(bothOn.systemd.user.timers ? tells-paid-machines)
+        && !refused telling
+        && !refused bothOn
+        && !((linux named).systemd.user.services ? tells-paid-machines)
+        && refused (linux named)
+        && refused (mac (both // named))
       );
 
   # The home realm's node on Linux shows the Nix builders nix-offload's
