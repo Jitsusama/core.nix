@@ -15378,9 +15378,9 @@ mod tests {
             "what was said of lane01: {said:?}"
         );
 
-        // Our round on #891 (F23): both counts are asked of each
-        // presence, so each keeps what it last said and the same list
-        // said again says nothing more.
+        // Our round on #891 (F23): the line is said where either
+        // count rose, and both are remembered as it is, so the same
+        // list said again says nothing more.
         let again = with(lane_of("lane02", &["SAK9G2"]), "groups", json!(["@WCJQSG"]));
         let twice = [again.clone(), again, present("seen-again")];
         says(&mut writing, &twice).await;
@@ -15416,8 +15416,10 @@ mod tests {
     // Our round on #891 (F21): the log remembers 64 sessions, so a node
     // with more of them listing what doesn't count had each forgotten
     // as the next was said, and a line at every presence of every one.
+    // Its second round (F49): they are still said again as their turn
+    // comes round, so the name says the bound that holds, a minute's.
     #[tokio::test]
-    async fn more_sessions_than_the_log_remembers_fill_no_log_with_what_they_list() {
+    async fn more_sessions_than_the_log_remembers_are_said_of_64_times_a_minute() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
@@ -15432,6 +15434,46 @@ mod tests {
         until(&skiff, |store| standing(store, "seen")).await;
         let said = said_of("that a worker's session can't list");
         assert_eq!(said.len(), 64, "what 65 sessions said twice left: {said:?}");
+    }
+
+    // Our second round on #891 (F50): a line says both counts, and a
+    // line one count brought was remembered for that count alone, so
+    // the other brought the same line again a minute on. And F54: the
+    // session's id went into the line whole, the one word of the
+    // worker's there that wasn't cut.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_one_count_brought_is_remembered_for_both() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let four = with(lane(), "groups", json!([1, 2, 3, 4]));
+        says(&mut writing, &[four, present("seen1")]).await;
+        until(&skiff, |store| standing(store, "seen1")).await;
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let six = with(lane(), "groups", json!([1, 2, 3, 4, 5, "@WCJQSG"]));
+        says(&mut writing, &[six.clone(), present("seen2")]).await;
+        until(&skiff, |store| standing(store, "seen2")).await;
+        tokio::time::advance(Duration::from_secs(61)).await;
+        says(&mut writing, &[six, present("seen3")]).await;
+        until(&skiff, |store| standing(store, "seen3")).await;
+        let said = said_of("groups for lane01");
+        assert!(
+            said.len() == 2
+                && said[1].contains("listed 6 groups")
+                && said[1].contains("1 of them a peer's own"),
+            "what was said of lane01: {said:?}"
+        );
+
+        let long = "s".repeat(300);
+        let named = with(lane_of(&long, &["SAK9G3"]), "groups", json!([1]));
+        says(&mut writing, &[named, present("seen4")]).await;
+        until(&skiff, |store| standing(store, "seen4")).await;
+        let said = said_of("listed 1 groups for sss");
+        assert!(
+            said.len() == 1 && said[0].contains("(cut from 300 bytes)") && said[0].len() < 600,
+            "what was said of a session named at length: {said:?}"
+        );
     }
 
     // Our round on #891 (F20): every test of the cut read what was kept
