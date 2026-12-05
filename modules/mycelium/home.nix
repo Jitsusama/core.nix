@@ -101,8 +101,8 @@ let
   # in a crate it builds on included, would otherwise move the declared file
   # and restart the node, though the node runs nothing new. Only root writes
   # that link, as under ~/.nix-profile the account could repoint it, and the
-  # switch that moves it moves the program at once. Share pacing asks it the
-  # same way.
+  # switch that moves it moves the program at once. Share pacing names it the
+  # same way, in settings the account keeps, which pace.nix argues for.
   callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
   declaration = import ./declaration.nix {
     inherit lib callIsOn;
