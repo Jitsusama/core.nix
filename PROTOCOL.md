@@ -3845,10 +3845,14 @@ beside it. One that costs is started only for a start that says it
 `may_cost`. Where none is started the start goes on to a make, and a
 refusal then says too why the stopped machine wasn't started: what
 it costs, that its provider is no longer asked, or its provider's
-words. A machine started so that the start then doesn't begin on is
-left running, never released, since what its lanes left there is why
-it was kept; two starts at once each ask its provider, and the one it
-refuses goes on to a make.
+words. Starts the machine would take meanwhile share the one asking:
+its provider is asked once, apart from the start that began it, so an
+asker that gives up ends nothing, each start waits for the one answer
+and then for the link, and none has it asked again until the time a
+link is waited for has passed since it ended well. A machine started
+so that a start then doesn't begin on is not let go for want of that
+start: it stands as any machine the node keeps does, let go once it
+stands empty or its time is up.
 
 A start that no machine of the realm takes, nor one started again,
 has a machine made for it.
