@@ -35736,6 +35736,7 @@ esac
                 ask(&Request::PlaceToStart(work(nowhere.clone()))),
                 ask(&Request::Place(work(Vec::new()))),
                 ask(&Request::PlaceToStart(work(nowhere))),
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -35752,7 +35753,14 @@ esac
         let skiff = Some("skiff".to_owned());
         assert_eq!(
             placed,
-            [skiff.clone(), skiff.clone(), None, skiff, None],
+            [
+                skiff.clone(),
+                skiff.clone(),
+                None,
+                skiff.clone(),
+                None,
+                skiff
+            ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         let mut records: Vec<placements::Record> = fs::read_dir(&kept)
@@ -35768,9 +35776,12 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, false],
-            "only the ask its asker starts here is kept as a start; each ask to start \
-             is kept, and the plain ask within a minute of the first isn't"
+            [false, true, false, true],
+            "only an ask its asker starts here is kept as a start, each time; one \
+             placed nowhere is kept once a minute, beside the plain asks and not \
+             in their place, so the first is and the one within a minute of it \
+             isn't: a start held for a machine that is gone is asked again each \
+             minute, and each line holds every machine's facts"
         );
         let placed = |record: &placements::Record, machine: &str| {
             record.loads.get(machine).map_or(0, |load| load.placed)
