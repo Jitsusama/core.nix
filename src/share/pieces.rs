@@ -346,11 +346,6 @@ mod tests {
             Staged::Astray,
             "a piece skipping one is passed over"
         );
-        pieces.clear().expect("cleared");
-        assert!(
-            !dir.path().join("pieces/kestrel").exists(),
-            "a link's start clears what an earlier one left"
-        );
     }
 
     // A hash the other end says names the staged file, so one that isn't
