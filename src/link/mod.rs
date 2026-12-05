@@ -1454,18 +1454,21 @@ fn next_unheard(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<F
 /// the shares and where they are passed the facts, or is a run.
 ///
 /// The first frame not `passed` is taken where it is [`heard_ahead`].
-/// Where it is a run that waits behind something, the first frame
+/// Where it is a run that waits behind a share, the first frame
 /// after it that is neither `passed` nor [`stands_with_a_run`] is
 /// taken where it [`passes_a_run`]. No frame further on is looked at,
 /// so whatever else follows a run keeps the order it was said in with
 /// all that does, and nothing passes a start, a carry, a handover, a
 /// `Have`, a hello or a line that couldn't be read.
 ///
-/// A run that waits behind nothing is taken in its turn. Our council
-/// on #963 found one passed there too, where nothing is gained, since
-/// hearing a run only hands it on: on a link fallen behind it began
-/// only once nothing said after it was waiting. One behind shares may
-/// still wait out what is said after it, as those shares do.
+/// A run that waits behind no share is taken in its turn, the facts
+/// before it with it: only a share is an act on the disk a run waits
+/// out. Our council on #963 found one passed there too, where
+/// nothing is gained, since hearing a run only hands it on: on a link
+/// fallen behind it began only once nothing said after it was
+/// waiting, and facts stand before nearly every run. One behind
+/// shares may still wait out what is said after it, as those shares
+/// do.
 fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool) -> usize {
     let waits = |frame: &io::Result<Frame>| !frame.as_ref().is_ok_and(passed);
     let Some(first) = queued.iter().position(waits) else {
@@ -1477,7 +1480,11 @@ fn taken_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool)
     if heard_ahead(frame) {
         return first;
     }
-    if first == 0 || !matches!(frame, Frame::Run { .. }) {
+    let behind_a_share = queued
+        .iter()
+        .take(first)
+        .any(|before| matches!(before, Ok(Frame::Share(_))));
+    if !behind_a_share || !matches!(frame, Frame::Run { .. }) {
         return 0;
     }
     let past_runs = queued
@@ -1629,14 +1636,19 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// never said more than that the run was handed on first, and an
 /// agent that steers on what a run did waits for the run's answer.
 /// The talks followed and the carries told of are said by the link
-/// as they change, in no order an asker gave, and stood behind a kept
-/// run often enough to hold every steer behind it (our council on
-/// #963).
+/// itself, in no order an asker gave: the carries as they change,
+/// which stood behind a kept run often enough to hold every steer
+/// behind it (our council on #963), and the talks as the link opens,
+/// before any run is said over it.
 ///
-/// Every other ask follows the run. What stops it must find it begun,
-/// and an update restarts the link the run would answer over. A take,
-/// an end, a lend and what a machine hands another are asked by
-/// agents as a run is, and keep the order their asker gave them.
+/// Every other ask follows the run, and nothing passes a run that
+/// doesn't pass the shares before it. What stops it must find it
+/// begun, and an update restarts the link the run would answer over.
+/// A take, an end, a lend and what a machine hands another wait out
+/// the shares said before them whether a run is kept there or not, a
+/// person's end and the hand a link says by itself every ten minutes
+/// among them, so a run kept before one costs it nothing more; which
+/// of them may pass shares is not this rule's to say.
 const fn passes_a_run(frame: &Frame) -> bool {
     jumps_shares(frame)
         || matches!(
@@ -1647,8 +1659,9 @@ const fn passes_a_run(frame: &Frame) -> bool {
 
 /// Whether `frame` stands with a run kept behind shares, so that what
 /// [`passes_a_run`] is looked for past it: another run, and what stops
-/// a run or a lend. Those ask nothing new, and none is taken ahead by
-/// this, so each still follows the run or the lend it stops. A run's
+/// a run or a lend. What stops one asks nothing new, and none of the
+/// three is taken ahead by this, so each still follows the run or the
+/// lend said before it. A run's
 /// asker that goes away, as a tool call timing out does, has what
 /// stops the run said right behind it, and until this was looked past
 /// every steer typed after that waited for the shares again (our
