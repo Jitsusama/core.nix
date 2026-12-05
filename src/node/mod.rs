@@ -7986,9 +7986,12 @@ impl<S: Store> Shared<S> {
         if let Some(log) = &self.placements {
             let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
             // An ask of where is kept once a minute, since every look
-            // at where work would go is one; work placed to run or to
-            // start is kept each time.
-            let kept = if counts == Counts::Never {
+            // at where work would go is one, and so is an ask to start
+            // that was placed nowhere, which its asker makes again each
+            // minute while the machine it needs is gone; work placed to
+            // run or to start is kept each time.
+            let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
+            let kept = if counts == Counts::Never || nowhere {
                 log.keep(&record, day)
             } else {
                 log.keep_each(&record, day)
