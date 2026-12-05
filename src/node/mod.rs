@@ -13728,28 +13728,19 @@ impl<S: Store> Shared<S> {
         if launched {
             self.enterable(&machine, &folder)?;
         }
-        let realm = self.realm.clone();
-        let begins = folder.clone();
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791).
         let within =
             cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), (within, launched));
-        let command = asked.command;
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
             .vouched
             .as_ref()
             .is_some_and(|vouched| vouched.sprouted_from.is_some());
-        // Through the login shell, each start of it: the holder has only
-        // the node's environment, where a woken `pi` wouldn't be found.
-        let held = tokio::task::spawn_blocking(move || {
-            starter.start(&realm, &begins, (&within, &command), true, exactly)
-        })
-        .await
-        .map_err(|error| format!("its start stopped: {error}"))?
-        .map_err(|error| format!("it didn't start: {error}"))?;
+        let told = (within, asked.command);
+        let held = self.holds(starter, folder.clone(), told, exactly).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
@@ -13766,6 +13757,36 @@ impl<S: Store> Shared<S> {
             machine,
             held,
         }))
+    }
+
+    /// Has `starter` hold `command` within `within`, begun in `begins`,
+    /// entered `exactly` as it was judged where that is so, and answers
+    /// the hold's id. It then looks, off the answer's path, for the
+    /// program parking soon after its start ([`says_one_parked_early`]),
+    /// unless its command resumes a session: one resuming is recorded
+    /// parked while it waits for its turn, and starts by itself, so it
+    /// isn't looked at.
+    async fn holds(
+        &self,
+        starter: Arc<Starter>,
+        begins: PathBuf,
+        (within, command): (Vec<String>, Vec<String>),
+        exactly: bool,
+    ) -> Result<String, String> {
+        let realm = self.realm.clone();
+        let resumes = hold::turn::resumed(&command).is_some();
+        // Through the login shell, each start of it: the holder has only
+        // the node's environment, where a woken `pi` wouldn't be found.
+        let held = tokio::task::spawn_blocking(move || {
+            starter.start(&realm, &begins, (&within, &command), true, exactly)
+        })
+        .await
+        .map_err(|error| format!("its start stopped: {error}"))?
+        .map_err(|error| format!("it didn't start: {error}"))?;
+        if !resumes {
+            tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
+        }
+        Ok(held)
     }
 
     /// Where a run `by` asks, from machine `far` where another asked it,
@@ -14647,6 +14668,36 @@ impl Inner {
         if sender.try_send(event.clone()).is_err() {
             self.watches.remove(&id);
             self.routes.remove(&id);
+        }
+    }
+}
+
+/// Says on the node's log, once, that the program held as `id` in `held`
+/// parked soon after its start, where it did, off the answer's path. It
+/// looks each time the time a start is watched for passes
+/// ([`start::ENDS_AT_ONCE`]), until [`start::PARKS_EARLY`] is over or the
+/// hold has ended: a launcher finding no room for its session parks
+/// within seconds, and a program quitting unasked is parked only at its
+/// fourth quit, which one look as it began would miss. Such a program
+/// ends nothing: its hold stands, and its start was answered the moment
+/// its holder held, so nothing else tells a session waiting to be woken
+/// from one at work (9R6RA6, 4 Dec). `mycelium holds` says it of one
+/// that parks later, and a node stopped meanwhile looks no more.
+async fn says_one_parked_early(held: PathBuf, id: String) {
+    let began = tokio::time::Instant::now();
+    while began.elapsed() < start::PARKS_EARLY {
+        tokio::time::sleep(start::ENDS_AT_ONCE).await;
+        let (folder, looked) = (held.clone(), id.clone());
+        let fares = tokio::task::spawn_blocking(move || start::parked_early(&folder, &looked));
+        match fares.await {
+            Ok(start::Early::Parked) => {
+                let within = began.elapsed().as_secs();
+                said!("hold {id} parked within {within}s of its start");
+                return;
+            }
+            Ok(start::Early::Stands) => {}
+            // Ended, or the look itself stopped as the node does.
+            Ok(start::Early::Gone) | Err(_) => return,
         }
     }
 }
@@ -34518,6 +34569,131 @@ esac
         match reply {
             Ok(Response::Started(started)) => started.held.clone(),
             other => panic!("it starts: {other:?}"),
+        }
+    }
+
+    /// A holder in `dir` that keeps in `held` the record and socket of
+    /// the hold it was named, as a holder writes its record, and stands
+    /// well past the time a node watches a start for. Its program does
+    /// what the command's last word says once the holder has said it
+    /// holds: `parks` has its record say it parked a moment on, so a
+    /// look as its holder said it holds would miss it, `late` has it
+    /// say so past the node's first look, as a program quitting
+    /// unasked a few times before its holder parks it does, `hangs` leaves
+    /// only the program's own word that it quits to park, `restarts`
+    /// leaves that word beside its own wake, as a program starting
+    /// again by itself does, and any other runs on. One whose command
+    /// resumes a session is recorded parked before the holder says it
+    /// holds, as one waiting for its turn is.
+    fn holder_whose_program_may_park(dir: &Path, held: &Path) -> PathBuf {
+        let holder = dir.join("parking-holder");
+        let script = r#"#!/bin/sh
+while [ $# -gt 1 ] && [ "$1" != --id ]; do shift; done
+id=$2 how=runs
+for word; do case $word in parks | late | hangs | restarts | --session) how=$word ;; esac; done
+say() {
+  printf '{"id":"%s","command":["pi"],"folder":"/","holder":HOLDER,"pid":%s,"since":"2026-12-04T06:00:00Z"}' "$id" "$1" > HELD/."$id".json.tmp
+  mv HELD/."$id".json.tmp HELD/"$id".json
+}
+if [ "$how" = --session ]; then say '0,"parked":true'; else say 5151; fi
+: > HELD/"$id".sock
+echo held
+if [ "$how" = parks ]; then sleep 0.2; say '0,"parked":true'; fi
+if [ "$how" = late ]; then sleep 4; say '0,"parked":true'; fi
+if [ "$how" = hangs ]; then : > HELD/"$id".parked; fi
+if [ "$how" = restarts ]; then : > HELD/"$id".parked; : > HELD/"$id".wake; fi
+exec sleep 30 >/dev/null 2>&1
+"#;
+        crate::stand_in::program(
+            &holder,
+            &script
+                .replace("HOLDER", &std::process::id().to_string())
+                .replace("HELD", &held.display().to_string()),
+        );
+        holder
+    }
+
+    /// Whether the node's log says the program of `hold` parked soon
+    /// after it was started.
+    fn said_parked_early(hold: &str) -> bool {
+        let line = format!("hold {hold} parked within ");
+        crate::lines::said().iter().any(|said| said.contains(&line))
+    }
+
+    /// Waits until the node's log says the program each of `holds`
+    /// parked soon after it was started, as the node says it of a start
+    /// it watches.
+    async fn until_said_parked_early(holds: &[&str]) {
+        // Nothing tells a test when a line is said, so it looks again
+        // every few milliseconds until each is.
+        tokio::time::timeout(PATIENCE, async {
+            while !holds.iter().all(|hold| said_parked_early(hold)) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "the node's log says each parked as it began: {:?}",
+                crate::lines::said()
+            )
+        });
+    }
+
+    // 9R6RA6 (4 Dec): a start whose program parked as it began, as a
+    // launcher that finds no room for its session does, left its hold
+    // standing and nothing said anywhere, so seven lanes on a room
+    // waited to be woken while their asker took them for at work.
+    #[tokio::test]
+    async fn a_start_whose_program_parked_as_it_began_is_said_on_its_nodes_log() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut given = given_beside(&socket, None, None);
+        given.starter = Some(Starter {
+            program: holder_whose_program_may_park(dir.path(), &given.held),
+            scope: start::Scope::None,
+            kit: None,
+            worker_socket: None,
+        });
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        asks_as_person(&socket);
+        let started = |command: &'static [&'static str]| {
+            let socket = socket.clone();
+            async move {
+                let Request::Start(start) = once_here(None) else {
+                    panic!("a start is asked");
+                };
+                let command = command.iter().map(|&word| word.to_owned()).collect();
+                held_by(&ask(socket, Request::Start(Start { command, ..start })).await)
+            }
+        };
+
+        // Those nothing is to be said of are started first, so each is
+        // watched before any the log is waited on for: one that runs, one
+        // resuming a session, recorded parked while it waits for its turn,
+        // and one that quits to start again by itself.
+        let (runs, waits, restarts) = tokio::join!(
+            started(&["pi"]),
+            started(&["pi", "--session", "s-1"]),
+            started(&["pi", "restarts"]),
+        );
+        // One parks as it begins, one hangs as it quits to park, and one
+        // parks past the node's first look at it, which a node looking
+        // once would never say. That last is said at a second look at
+        // the soonest, so by then each started before it has been looked
+        // at too.
+        let (parked, hung, late) = tokio::join!(
+            started(&["pi", "parks"]),
+            started(&["pi", "hangs"]),
+            started(&["pi", "late"]),
+        );
+        until_said_parked_early(&[&parked, &hung, &late]).await;
+        for (hold, what) in [
+            (&runs, "one whose program runs"),
+            (&waits, "one resuming a session, which starts by itself"),
+            (&restarts, "one that quits to start again by itself"),
+        ] {
+            assert!(!said_parked_early(hold), "nothing is said of {what}");
         }
     }
 
