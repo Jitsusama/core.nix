@@ -67,9 +67,8 @@ RISING = dt.timedelta(seconds=90)
 WORK_SCOPE = "jobs-work.slice/work-.*\\.scope$"
 # How many heavy starts come at once, as about thirteen sessions' builds did when a hold ended
 # on 9 November, and how late the foreground may wake beside them, in microseconds: a tenth
-# of a second, past which typing and a call's sound are seen to stall. It holds on a busy host
-# too, since the foreground counts a wake late by what this machine kept it waiting, less what
-# the host beneath took from it (slices-foreground-wakes.sh).
+# of a second, past which typing and a call's sound are seen to stall, less what the host beneath
+# took from the machine meanwhile, so it holds on a busy host too (slices-foreground-wakes.sh).
 STARTS = 13
 LATEST_WAKE = 100_000
 # How many tenths of a second the foreground waits through, while they start and grow.
@@ -159,13 +158,9 @@ class Account:
 
 @pytest.fixture(scope="module")
 def started(driver: Driver) -> None:
-    """Boot both machines at once, so a slow host waits for one boot rather than two.
-
-    Every wait the tests make from here allows for how busy the host is as it starts, since a
-    busy host is slower at everything.
-    """
-    # The machines wait through the driver's machine module's retry, which this replaces; the
-    # globals a script would have had are only somewhere to put the copy it also makes.
+    """Boot both machines at once, so a slow host waits for one boot rather than two."""
+    # Every wait from here allows for how busy the host is as it starts; the globals are only
+    # somewhere to put the copy of the retry it makes, as the machines wait through the driver's.
     vm_helpers.pace_the_driver({})
     driver.start_all()
 
@@ -737,9 +732,7 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
     machine.succeed(f"systemctl -M alice@ --user is-active --quiet grows-{{0..{STARTS - 1}}}")
     assert 0 < grown < STARTS, (grown, resident)
     assert 0 < frozen <= STARTS - grown, (frozen, grown)
-    assert late < LATEST_WAKE, (
-        f"the foreground woke {late} us late, past what the host took from it"
-    )
+    assert late < LATEST_WAKE, f"the foreground woke {late} us late, past what the host took"
     machine.succeed(
         f"for p in $(pgrep -f '{BUILDS}'); do"
         " echo 1 > /sys/fs/cgroup$(sed -n 's/^0:://p' /proc/$p/cgroup)/cgroup.kill; done"
