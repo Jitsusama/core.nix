@@ -2001,7 +2001,7 @@ mod tests {
         unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_cell_that_waits_is_answered_once_a_record_of_its_own_moves() {
         use crate::wire::Response;
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -2031,12 +2031,11 @@ mod tests {
             let shared = shared.clone();
             tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), after, 30).await })
         };
-        // Another cell's record moves, which wakes the wait and tells it
-        // nothing: it is still waiting once the node's thread comes back.
+        settled().await;
+        // Another cell's record moves while it waits, which wakes it to
+        // look and tells it nothing.
         says(&theirs, 2_000);
-        for _ in 0..64 {
-            tokio::task::yield_now().await;
-        }
+        settled().await;
         assert!(
             !waiting.is_finished(),
             "a wait isn't answered by another cell's record moving"
@@ -2050,16 +2049,21 @@ mod tests {
         assert_eq!(moved.len(), 1);
         assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
         let after = moved[0]["seq"].as_u64().expect("a count");
-        let began = tokio::time::Instant::now();
-        assert_eq!(
-            shared.sensed_within("AAAAAA".to_owned(), after, 1).await,
-            Ok(Response::Sensed(Vec::new())),
-            "a wait nothing ends is answered with none"
-        );
-        assert!(
-            began.elapsed() >= Duration::from_millis(900),
-            "once the time it asked for has passed"
-        );
+        for (asked, waited) in [(1, 1), (u32::MAX, 60 * 60)] {
+            let began = tokio::time::Instant::now();
+            assert_eq!(
+                shared
+                    .sensed_within("AAAAAA".to_owned(), after, asked)
+                    .await,
+                Ok(Response::Sensed(Vec::new())),
+                "a wait nothing ends is answered with none"
+            );
+            assert_eq!(
+                began.elapsed().as_secs(),
+                waited,
+                "once the time it asked for has passed, or an hour where it asked for more"
+            );
+        }
         let unheld = shared.sensed_within("BBBBBB".to_owned(), 0, 30).await;
         assert!(
             matches!(unheld, Ok(Response::Unheld(_))),
@@ -2067,53 +2071,176 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    /// Lets every task run until each waits on something. The clock is
+    /// paused, so it moves only once none has work left, and then no
+    /// further than this.
+    async fn settled() {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_session_waits_by_a_few_asks_at_once_and_a_wait_left_is_counted_no_longer() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut shared = sensing_node(dir.path());
         let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
-        let one = (58, 500);
+        let (one, other) = ((58, 500), (62, 900));
         runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
+        let (mine, theirs) = (format!("{TERN}/12"), format!("{TERN}/13"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&theirs]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        // It has read all there is, so each of its asks waits.
+        let read = shared.sensing.tray.seq();
+        let wait = |shared: &Shared<Memory>, cell: &'static str| {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within(cell.to_owned(), read, 30).await })
+        };
+        let refused = |fifth: tokio::task::JoinHandle<crate::wire::Reply>| async {
+            match tokio::time::timeout(Duration::from_secs(1), fifth).await {
+                Ok(Ok(Err(why))) => why,
+                other => panic!("one ask more than a session may wait by is refused: {other:?}"),
+            }
+        };
+        let mut waits: Vec<_> = (0..4).map(|_| wait(&shared, "AAAAAA")).collect();
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "four asks of one session wait at once"
+        );
+        let why = refused(wait(&shared, "AAAAAA")).await;
+        assert!(why.contains("wait already"), "{why}");
+        let mut theirs = shared.clone();
+        (theirs.client, theirs.client_started) = (Some(other.0), Some(other.1));
+        let another = wait(&theirs, "BBBBBB");
+        settled().await;
+        assert!(
+            !another.is_finished(),
+            "the count is each session's own, so another's ask still waits"
+        );
+        // One asker leaves, which gives back its one place and no more.
+        waits.pop().expect("a wait").abort();
+        settled().await;
+        waits.push(wait(&shared, "AAAAAA"));
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "a wait whose asker left is counted no longer"
+        );
+        let why = refused(wait(&shared, "AAAAAA")).await;
+        assert!(why.contains("wait already"), "{why}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_is_told_nothing_of_a_cell_that_takes_its_address_after_it() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let (one, other) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "cccccc", "HOME=/home/jsama\0");
         let mine = format!("{TERN}/12");
         let store = &shared.store;
         store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
         shared.gather_senses_once(&open).await;
         (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
-        // It has read all there is, so each of its asks waits.
         let read = shared.sensing.tray.seq();
-        let wait = || {
+        let waiting = {
             let shared = shared.clone();
             tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), read, 30).await })
         };
-        let waits: Vec<_> = (0..4).map(|_| wait()).collect();
-        // Each proves who asks on a thread of its own before it waits;
-        // one more is refused only once all four do.
-        let within = tokio::time::Instant::now() + Duration::from_secs(10);
-        let refused = loop {
-            let more = tokio::time::timeout(Duration::from_millis(50), wait()).await;
-            if let Ok(Ok(Err(why))) = more {
-                break why;
-            }
-            assert!(
-                tokio::time::Instant::now() < within,
-                "a fifth ask is refused"
-            );
+        settled().await;
+        // Its session ends, and another's takes the address and senses
+        // the same change, which then moves.
+        let mut taken = presence("AAAAAA", Some(other), &[&mine]);
+        taken["session"] = json!("cccccc");
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), false);
+        store.start_here("cccccc", taken, true);
+        shared.gather_senses_once(&open).await;
+        let line = json!({"unit": mine, "fields": {"draft": "no"}});
+        let found = shared.sensing.tray.found("changes", &[line], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        let mut theirs = shared.clone();
+        (theirs.client, theirs.client_started) = (Some(other.0), Some(other.1));
+        let told = theirs.sensed("AAAAAA".to_owned(), read).await;
+        let Ok(Response::Sensed(told)) = told else {
+            panic!("the cell that took the address reads its own: {told:?}");
         };
-        assert!(refused.contains("wait already"), "{refused}");
-        for waiting in &waits {
-            waiting.abort();
-        }
-        let within = tokio::time::Instant::now() + Duration::from_secs(20);
-        while shared
-            .sensed_within("AAAAAA".to_owned(), read, 0)
-            .await
-            .is_err()
-        {
+        assert_eq!(told.len(), 1, "which is told the change moved");
+        settled().await;
+        assert!(
+            !waiting.is_finished(),
+            "the wait was proved for the session before, so it is told nothing of it"
+        );
+        let answered = tokio::time::timeout(Duration::from_secs(31), waiting).await;
+        assert!(
+            matches!(&answered, Ok(Ok(Ok(Response::Sensed(none)))) if none.is_empty()),
+            "and ends with none once its time has passed: {answered:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_holds_a_wait_open_until_a_record_moves_or_its_asker_hangs_up() {
+        use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+        use tokio::net::UnixStream;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        // The node is told who asks by the socket, which here is this
+        // test's own process.
+        let me = (i32::try_from(std::process::id()).expect("a process"), 500);
+        runs_pi(dir.path(), me, "aaaaaa", "HOME=/home/jsama\0");
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(me), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        let asked = |after: u64| {
+            let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
+            let served = tokio::spawn(crate::node::serve(nodes, shared.clone()));
+            let (reading, mut writing) = ours.into_split();
+            let ask = json!({"SensedWithin": {"cell": "AAAAAA", "after": after, "within": 30}});
+            async move {
+                let ask = format!("{ask}\n");
+                writing.write_all(ask.as_bytes()).await.expect("it asks");
+                (BufReader::new(reading).lines(), writing, served)
+            }
+        };
+        let soon = Duration::from_secs(1);
+        let read = shared.sensing.tray.seq();
+        let (mut answers, asking, served) = asked(read).await;
+        let early = tokio::time::timeout(soon, answers.next_line()).await;
+        assert!(
+            early.is_err(),
+            "nothing is answered while nothing moved: {early:?}"
+        );
+        let line = json!({"unit": mine, "fields": {"draft": "no"}});
+        let found = shared.sensing.tray.found("changes", &[line], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        let answer = tokio::time::timeout(soon, answers.next_line()).await;
+        let Ok(Ok(Some(answer))) = answer else {
+            panic!("the wait is answered as the record moves: {answer:?}");
+        };
+        let answer: Value = serde_json::from_str(&answer).expect("an answer");
+        let record = &answer["Ok"]["Sensed"][0];
+        assert_eq!(record["told"][0]["unit"], json!(mine));
+        let read = record["seq"].as_u64().expect("a count");
+        let (answers_again, asking_again, served_again) = asked(read).await;
+        settled().await;
+        assert!(
+            !served_again.is_finished(),
+            "an ask after that count waits as the first did"
+        );
+        // Its asker hangs up long before the time it asked for.
+        drop((answers, asking, answers_again, asking_again));
+        for served in [served, served_again] {
+            let ended = tokio::time::timeout(soon, served).await;
             assert!(
-                tokio::time::Instant::now() < within,
-                "a wait whose asker left is counted no longer"
+                matches!(ended, Ok(Ok(()))),
+                "an asker that is answered or hangs up is served no longer: {ended:?}"
             );
-            tokio::task::yield_now().await;
         }
     }
 
