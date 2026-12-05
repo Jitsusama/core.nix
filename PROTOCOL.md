@@ -1539,15 +1539,20 @@ that write it, and no attachment larger than 256 KiB, the source's
 Three such files are sent it all the same: a gate's or a lend's file
 a worker is served, since its ask waits on the result; a scratch
 file it asked for by `Name`; and one it has said it holds as this
-end does. The node's log says once a link, for each quest given so,
-how many of its files stay home and their bytes in all, at the first
-look that leaves one home. Given the quest to write, as a carry and
-a lane's start give a seat its own quest, the worker is said each of
-them at the next look. What it held of them before stays there as it
-was, neither taken away nor kept up, so an attachment that grows
-past the bound once it has crossed is a stale copy there. Of a
-quest given to write, the files of its record the worker holds other
-than this machine's copy are asked for whole, eight at a time and the
+end does. A file of over 16 MiB that stays home so is judged by this
+rule alone, and the log says nothing of its size. The node's log
+says how many of a quest's files stay home and their bytes in all at
+the first look that leaves one home, and nothing of those that join
+them later, until the link ends or says the quest to that worker no
+longer. Given the quest to write, as a carry and a lane's start give
+a seat its own quest, the worker is said each of them at the next
+look that stands. What it held of them before is kept up no longer,
+so an attachment that grows past the bound once it has crossed is a
+stale copy there, and it is taken away only by a deletion here, which
+is said to a reader as any other, sending nothing. An attachment
+that shrinks to the bound is sent again. Of a quest given to write,
+the files of its record the worker holds other than this machine's
+copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.

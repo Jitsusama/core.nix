@@ -965,9 +965,9 @@ pub struct Exchange {
     too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
     /// The files of each quest that stay home from the other end, a
     /// worker given the quest only to read ([`Self::leaves_home`]), so
-    /// the log says once a link how many do, and each is said once the
-    /// quest is given it to write.
-    home: BTreeMap<String, BTreeSet<String>>,
+    /// the log says once how many do for as long as this link says the
+    /// quest so, and each is said once the quest is given it to write.
+    home: BTreeMap<String, Home>,
     /// The gates' files of each quest the other end, a worker, sent here
     /// on this link, each with its hash, until a look finds one, and
     /// enters that the worker holds it where it is as it was sent
@@ -3307,6 +3307,10 @@ impl Exchange {
         }
         says.extend(holds);
         says.append(&mut self.owed);
+        // What stayed home is forgotten with a quest said no longer, and
+        // once this look said it to a worker given the quest to write.
+        self.home
+            .retain(|id, home| !home.said && shares.contains_key(id));
         self.told = shares;
         self.whole = whole;
         self.passed_over = passed_over;
@@ -3380,8 +3384,13 @@ impl Exchange {
         });
         // What stayed home from a worker given the quest only to read
         // is said once it is given the quest to write.
+        // They are let go only once the look that says them stands
+        // ([`Self::look_quests`]), so a look that fails says them again.
         let reads = self.worker && !self.writes(id);
-        let given = (!reads).then(|| self.home.remove(id)).flatten();
+        let given = self.home.get_mut(id).filter(|_| !reads).map(|home| {
+            home.said = true;
+            home.keys.clone()
+        });
         let given = given.unwrap_or_default();
         let states: BTreeMap<String, State> = match changed {
             None => ledger.states(),
@@ -3417,13 +3426,18 @@ impl Exchange {
             .into_iter()
             .filter(|(key, _)| shared_of(key).is_some_and(|shared| carried.carries(&shared)))
             .filter(|(key, _)| !worker || !gate::withheld(key))
-            .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key))
             .collect();
-        if reads {
+        // What stays home from a reader is judged first, so the log
+        // says of none of it that it is withheld for its size, or no
+        // longer withheld, while it stays home all the same.
+        let said = if reads {
             self.leaves_home(id, carried, ledger, said)
         } else {
             said
-        }
+        };
+        said.into_iter()
+            .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key))
+            .collect()
     }
 
     /// Whether file `key` of quest `id` stays home from the other end, a
@@ -3455,9 +3469,11 @@ impl Exchange {
 
     /// What is left of `said`, the files of quest `id` about to be said
     /// to a worker given it only to read, without those that stay home
-    /// from it ([`Self::stays_home`]). The log says how many do and
-    /// their bytes, once a link for as long as the quest is given so,
-    /// so a seat that lacks one can see why.
+    /// from it ([`Self::stays_home`]). One deleted here is said all the
+    /// same, as a deletion sends nothing. The log says how many stay
+    /// and their bytes at the first look that leaves one home, and of
+    /// those that join them nothing, for as long as this link says the
+    /// quest so, so a seat that lacks one can see why.
     fn leaves_home(
         &mut self,
         id: &str,
@@ -3465,9 +3481,15 @@ impl Exchange {
         ledger: &Ledger,
         said: BTreeMap<String, State>,
     ) -> BTreeMap<String, State> {
-        let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) = said
-            .into_iter()
-            .partition(|(key, _)| self.stays_home(id, quest, ledger, key));
+        let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
+            said.into_iter().partition(|(key, state)| {
+                state.hash.is_some() && self.stays_home(id, quest, ledger, key)
+            });
+        // Given to write and taken back before a look stood, they stay
+        // home again.
+        if let Some(kept) = self.home.get_mut(id) {
+            kept.said = false;
+        }
         if home.is_empty() {
             return said;
         }
@@ -3479,8 +3501,9 @@ impl Exchange {
             };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read: its handover, and each attachment of over \
-                 {READER_LARGEST} bytes; given it to write, it is sent them",
+                 it only to read, as does each that joins them, unsaid: its handover, and \
+                 each attachment of over {READER_LARGEST} bytes; given it to write, it is \
+                 sent them",
                 home.len(),
                 crate::declared::controls_escaped(id),
                 home.keys().filter_map(length).sum::<u64>(),
@@ -3488,7 +3511,7 @@ impl Exchange {
             );
         }
         let kept = self.home.entry(id.to_owned()).or_default();
-        kept.extend(home.into_keys());
+        kept.keys.extend(home.into_keys());
         said
     }
 
@@ -3723,7 +3746,6 @@ impl Exchange {
     fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
         self.too_large.remove(id);
-        self.home.remove(id);
         self.sent_here.remove(id);
         self.by_name.remove(id);
         self.looked_at.remove(id);
@@ -6087,6 +6109,17 @@ fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
         .fold(0, |as_of: u128, seen| {
             as_of.wrapping_mul(PLACE).wrapping_add(seen.modified)
         })
+}
+
+/// What a link holds of the files of a quest that stay home from a
+/// worker given it only to read.
+#[derive(Default)]
+struct Home {
+    /// Their keys.
+    keys: BTreeSet<String>,
+    /// Whether a look said them, the quest given to write since: they
+    /// are let go once that look stands.
+    said: bool,
 }
 
 /// What a link holds of a scratch file it withholds from a worker for
