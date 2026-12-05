@@ -9373,6 +9373,41 @@ mod tests {
         assert_eq!(kestrel.read("attachments/late.md"), None, "nor is written");
     }
 
+    // Our council on the first cut, 5 December: only the link whose
+    // look stops a share forgets what it asked of the quest, so on
+    // every other link a file let be took the quest's next turn, its
+    // answers were dropped unheard, and the asks stood for good, which
+    // holds a machine leaving back.
+    #[test]
+    fn a_file_of_a_quest_another_link_stopped_leaves_nothing_asked_of_it() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        let body = b"one of ten\n";
+        let key = |n: usize| format!("record/attachments/f{n}.md");
+        let files = (0..10).map(|n| (key(n), said_once("skiff", body)));
+        let asked = near
+            .held(QUEST, files.collect())
+            .expect("its Holds is heard");
+        assert_eq!(
+            (asked.len(), near.waiting()),
+            (ASKED_AT_ONCE, 10),
+            "eight are asked and two wait their turn"
+        );
+        // As another link's look stops it: this link's asks stand.
+        kestrel.places.ledgers().stop(QUEST).expect("stopped here");
+
+        let late = near.take_file(QUEST, &key(0), &said_once("skiff", body), Some(body), None);
+        let late = late.expect("the file is heard");
+        assert!(
+            !late.iter().any(|say| matches!(say, Say::Want { .. })),
+            "a file let be asks nothing more of the quest: {late:?}"
+        );
+        assert_eq!(near.waiting(), 0, "and nothing of it is waited on");
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
