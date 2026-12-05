@@ -450,7 +450,7 @@ fn a_time_kept_after_the_hour_holds_the_row_quiet_and_stays_as_kept() {
         ..Sent::default()
     };
     let mut kept = week;
-    let _ = sends_row("", NOW - 40 * DAY, &mut kept);
+    sends_row("", NOW - 40 * DAY, &mut kept);
     let behind = kept;
     assert_eq!(
         (behind, sends_row("", NOW, &mut kept)),
