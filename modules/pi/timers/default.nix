@@ -208,7 +208,8 @@ in
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
         # A sweep started by hand on a stalled machine waits and may skip
-        # too, ending without a failure; its journal says which. The
+        # too, and one within the rest below skips, each ending without a
+        # failure; its journal says which. The
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
@@ -216,8 +217,11 @@ in
         # ended, skipping each quarter hour's run until then, as a run
         # judges for its whole 80 minutes while trees wait, and on 5
         # December twelve ran back to back, a sweep at every minute of the
-        # day. Not two hours, which would hand sweeping to the hosts: 90
-        # minutes and a quarter hour leaves the wait its 15 minutes.
+        # day. Not two hours, which would hand sweeping to the hosts. The
+        # room ends a rest early where the next quarter hour's run would
+        # find the stamp past 6150 s, too old to wait on, so that run
+        # always reads the machine and waits up to its 15 minutes, though
+        # a wait it runs out of then starts the sweep rather than skip.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
@@ -326,15 +330,18 @@ in
       };
     };
     systemd.user.timers.pi-sweep = {
-      Unit.Description = "Sweeps ended pi sessions' work trees every quarter hour";
+      Unit.Description = "Sweeps ended pi sessions' work trees, each quarter hour past a rest";
       Timer = {
         # A quarter hour rather than an hour: a run judges for up to 80
         # minutes, so an hourly timer found it still going and let every
         # other hour pass, as on 2 December, when the 11:00 run ended at
         # 12:21 and the next began at 13:00, with about 1,430 trees against
-        # a goal of 800. The first quarter's run past the room's rest starts
-        # within 15 minutes of its end. The room's wait judges a skip by
-        # the next quarter hour, when the timer next runs it.
+        # a goal of 800. Past the room's rest, which keeps runs about three
+        # hours apart, the first quarter's run starts within 15 minutes of
+        # its end: on 5 December three runs back to back took 227, 224 and
+        # 85 trees, the backlog falling from 736 to 429 unjudged. The room's
+        # wait judges a skip by the next quarter hour, when the timer next
+        # runs it.
         OnCalendar = "*:0/15";
         # A quarter the machine was off or logged out through runs once
         # it's back, as waking already does for a realtime timer.

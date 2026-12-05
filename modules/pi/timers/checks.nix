@@ -264,8 +264,11 @@ onLinux {
   # empty one or free memory unread warned of once a run, marked only on
   # the journal's own stream, but no folder not there whose parent is,
   # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
-  # ahead of the clock, a stamp aging in the last sleep, a wait that fails
-  # itself, and readings it can't make or that aren't numbers.
+  # ahead of the clock, a stamp aging in the last sleep, a rest within
+  # and past its length, ended early so the next run can wait, at the
+  # unit's own numbers too, beside no stamp or one ahead of the clock, or
+  # given as no number, a wait that fails itself, and readings it can't
+  # make or that aren't numbers.
   pi-sweep-waits-for-room =
     let
       service = (account workstation).systemd.user.services.pi-sweep;
