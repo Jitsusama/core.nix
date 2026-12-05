@@ -39,6 +39,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
   is gone, and joining it once it's back
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `hours.rs`: `balance --hours` saying, from the readings `--follow`
+  kept and with no node asked, what the machines that cost money
+  carried over the last hour, as one JSON line and as a line a person
+  reads, counting neither a reading before the hour nor one that
+  doesn't say it; and failing, saying what keeps them, where none does
 - `hubs.rs`: the node's hub records made for `realm/`'s ten thousand
   cells within 18.56 MB, their holders read within 18.38 MB, in time
   that grows with them, and for ten thousand cells each saying 24
