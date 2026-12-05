@@ -582,19 +582,18 @@ impl Guard {
                 // store is listed again, a listing under way being new
                 // enough, and none of them is offered meanwhile. The batch
                 // of what came alive before, after the others, meeting more
-                // of it says nothing of the listing: what the delete met is
-                // held longer, and so is every other it carried, since Nix
-                // gives up after naming four and offering the rest again
-                // each pass would cost four looks for roots a pass.
-                Some(Action::Collect { paths, .. }) if stale(outcome) => {
-                    if self.is_alive_batch(taken) {
-                        let known = paths.iter().filter(|path| self.revived.contains_key(*path));
-                        let known: Vec<String> = known.cloned().collect();
-                        self.held_alive(known, wall);
-                    } else {
-                        self.stale_listing = true;
-                        self.relist |= self.listing_out.is_none();
+                // of it says nothing of the listing: the four the delete met
+                // are held longer by the deletes' own outcome, and the rest,
+                // never tried, is offered again without them a first hold on.
+                Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
+                    if stale(outcome) {
+                        let ended = wall + self.stepped.elapsed().as_secs_f64();
+                        self.alive_gave_up = Some((wall, ended));
                     }
+                }
+                Some(Action::Collect { .. }) if stale(outcome) => {
+                    self.stale_listing = true;
+                    self.relist |= self.listing_out.is_none();
                 }
                 _ => {}
             }

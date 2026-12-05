@@ -2224,8 +2224,9 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
 fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
     // Back in their own batches, at the head of the order, four of them
     // gave a batch up as stale, and a stale batch withdrew the listing.
-    // Nix names four before giving up, and the fifth, unnamed, is held as
-    // long, rather than offered again each pass.
+    // The delete gives up at the fourth Nix names, and the fifth, never
+    // tried, isn't held with them as though Nix had refused it: dead
+    // since, it goes a first hold on without the four, not twice that.
     let store = Store::new();
     let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
@@ -2253,15 +2254,36 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 1000.0), five);
     let after_hold = offered(&store, before);
+    assert_eq!(after_hold.len(), 5, "not offered past the first hold");
     let first = after_hold.first();
     assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
-    // Refused again, they're held twice as long: past the first hold of
-    // 15 minutes, within the second of 30.
+    // Nix names the first path of each call, so the last call's first is
+    // the fourth named and its last the one never tried, in whatever order
+    // the batch holds them.
+    let gave_up_at = after_hold.last().expect("no delete").split(' ').skip(1);
+    let gave_up_at: Vec<&str> = gave_up_at.collect();
+    let [fourth, untried] = gave_up_at[..] else {
+        panic!("not given up at the fourth: {after_hold:?}");
+    };
+    let untried = std::path::PathBuf::from(untried);
+    fs::remove_file(untried.with_extension("alive")).unwrap();
+    let untried_goes = format!("delete {}", untried.display());
+    // Within a first hold of the give-up none of them is offered, so the
+    // batch costs four looks for roots a hold at most.
     let before = store.log().len();
-    let any = || !offered(&store, before).is_empty();
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 1000.0), any);
-    assert_eq!(offered(&store, before), [lingers], "{:?}", store.log());
+    ask_after(&store, &mut guard, (theirs, 5.0), || false);
+    let within = offered(&store, before);
+    let rested = !within.contains(&untried_goes);
+    assert!(rested, "offered within: {within:?}");
+    // Refused again, the four are held twice as long: past the first hold
+    // of 15 minutes, within the second of 30. The fifth wasn't tried, and
+    // goes once the first hold is over, without them.
+    let before = store.log().len();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    ask_after(&store, &mut guard, (theirs, 1000.0), || !untried.exists());
+    let goes = [lingers, untried_goes];
+    assert_eq!(offered(&store, before), goes, "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
     let before = store.log().len();
     let five = || offered(&store, before).len() >= 5;
@@ -2270,6 +2292,9 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let again = offered(&store, before);
     let all = again.len() == 5;
     assert!(all, "not offered past the second hold: {again:?}");
+    // The batch of them met all four again, the last call naming the fourth.
+    let last = format!("delete {fourth}");
+    assert_eq!(again.last(), Some(&last), "{again:?}");
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
 }
 

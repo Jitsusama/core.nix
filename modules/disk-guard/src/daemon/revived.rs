@@ -5,7 +5,7 @@
 use super::Guard;
 use crate::garbage::{Batch, Listing};
 use crate::survey::named;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 /// How long a path Nix called alive is held out of every batch, with what
@@ -22,7 +22,7 @@ const ALIVE_BATCH: &str = "garbage-alive";
 /// held is held out: doubling from [`REVIVED_HOLD`] to four hours, since a
 /// path a root keeps alive stays so until a listing drops it, six hours
 /// apart on a healthy disk, and each look at it costs Nix its roots.
-fn revived_hold(again: u32) -> f64 {
+pub(super) fn revived_hold(again: u32) -> f64 {
     REVIVED_HOLD * f64::from(1_u32 << again.min(4))
 }
 
@@ -34,6 +34,33 @@ pub(super) fn batch_name(order: usize, last: Option<usize>) -> String {
     } else {
         format!("{}-{order}", super::GARBAGE)
     }
+}
+
+/// The paths of `revived` still held out at `now`, `gave_up` being when the
+/// step whose batch of them gave up began and ended: each within its own
+/// hold, and from that step's start to a first hold after its end every
+/// one, so neither the step's own later tries nor any after cost more than
+/// four looks for roots a hold, as when its every path was held. For a
+/// second, those the step met stay out, so the try between reaches what
+/// it never did, however a root leaving set their holds back; then they
+/// go as their holds allow, waiting on no other path. A clock set back
+/// before the step leaves each path its own hold until it passes the step
+/// again, as the mark stays until a listing.
+pub(super) fn held_at(
+    revived: &BTreeMap<String, (f64, u32)>,
+    gave_up: Option<(f64, f64)>,
+    now: f64,
+) -> Vec<&String> {
+    let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
+    let out = |alive: &(f64, u32)| match gave_up {
+        Some((began, ended)) if (began..ended + REVIVED_HOLD).contains(&now) => true,
+        Some((began, ended)) if (began..ended + 2.0 * REVIVED_HOLD).contains(&now) => {
+            (began..=ended).contains(&alive.0) || holding(alive)
+        }
+        _ => holding(alive),
+    };
+    let held = revived.iter().filter(|(_, alive)| out(alive));
+    held.map(|(path, _)| path).collect()
 }
 
 impl Guard {
@@ -62,10 +89,8 @@ impl Guard {
     }
 
     /// The paths Nix called alive that are still held out at `now`.
-    pub(super) fn alive_held(&self, now: f64) -> impl Iterator<Item = &String> {
-        let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
-        let held = self.revived.iter().filter(move |(_, alive)| holding(alive));
-        held.map(|(path, _)| path)
+    pub(super) fn alive_held(&self, now: f64) -> Vec<&String> {
+        held_at(&self.revived, self.alive_gave_up, now)
     }
 
     /// Whether `taken` names the batch of what Nix called alive, after the
@@ -77,10 +102,12 @@ impl Guard {
     /// Moves what Nix called alive, past its hold, and the dead paths that
     /// refers to, which Nix refuses while it lives, into one batch after
     /// all others that pays nothing for them: a GiB come alive let small
-    /// garbage through a rest beside it, and a delete meeting a fourth gives
-    /// its batch up as stale. Each still goes once it dies, rather than
-    /// waiting on a listing that may be an hour off or failing. Says
-    /// whether there was any.
+    /// garbage through a rest beside it. A delete meeting a fourth there
+    /// gives up, the guard's own limit, holding the four longer, and the
+    /// next try, a first hold on, offers the rest without them: it names
+    /// live ones the last didn't, and a dead one is reached once fewer than
+    /// four are left, rather than waiting on a listing that may be an hour
+    /// off or failing. Says whether there was any.
     pub(super) fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) -> bool {
         if self.revived.is_empty() {
             return false;
