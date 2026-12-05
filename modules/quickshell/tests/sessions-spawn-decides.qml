@@ -189,11 +189,14 @@ ShellRoot {
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         // One whose id holds a shell's words, as a Recent row's may, its
-        // presence having written it, opens nothing and its row says so;
-        // nor does one named for what every object has. A model is said
-        // as a name, and never one that's a flag or a shell's words.
-        Sessions.reopen({ id: "s;row", cwd: root.folder }, () => {});
-        Sessions.reopen({ id: "__proto__", cwd: root.folder }, () => {});
+        // presence having written it, opens nothing and its row says so by
+        // the name it showed. One another machine holds is joined by its
+        // entry's own words, which never say its id, so whatever its id.
+        // A model is said as a name, and never one that's a flag or a
+        // shell's words.
+        Sessions.reopen({ id: "s;row", name: "A Row", cwd: root.folder }, () => {});
+        Sessions.reopen({ id: "s;far", cwd: "", machine: "lighthouse", address: "FARBAD",
+            attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "FARBAD"] }, () => {});
         // Nor is one worded where its words are made, whoever asks.
         Sessions.resumed({ id: "s;found", folder: root.folder },
             JSON.stringify({ cwd: root.folder }));
@@ -222,8 +225,11 @@ ShellRoot {
             root.leftBegun[4] === "s-twice reopened", JSON.stringify(root.leftBegun));
         Expect.expect("one whose id is no plain word opens nothing, and its row says so",
             !Niri.spawns.some(command => command.includes("s;row") || command.includes("s;found"))
-                && spawned("__proto__").length === 0 && root.unhosted["s;row"] === "unnamed",
+                && root.unhosted["A Row"] === "unworded",
             `${JSON.stringify(root.unhosted)}\n${Niri.spawns.join("\n")}`);
+        Expect.expect("one another machine holds is joined by its own words, whatever its id",
+            Niri.spawns.filter(command => command.endsWith(" mycelium attach FARBAD")).length === 1,
+            Niri.spawns.join("\n"));
         Expect.expect("a model that's a name is said to pi as it was written",
             spawned("s-named").length === 1 && spawned("s-named")[0].includes(
                 " pi --session s-named --model anthropic/m-1:high"), Niri.spawns.join("\n"));

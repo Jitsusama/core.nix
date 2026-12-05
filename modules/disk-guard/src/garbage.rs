@@ -440,12 +440,21 @@ pub struct Deleted {
     /// The paths Nix called alive, which it will refuse until they die
     /// again, as a listing would say.
     pub alive: Vec<String>,
+    /// Whether it gave the batch up as stale, more than [`REVIVALS`] of
+    /// its paths alive, which [`gave_up`] says; those it met are still
+    /// named, so they're held out as any other that came alive.
+    pub stale: bool,
 }
 
 /// Whether a delete failed because the listing its batch came from is
 /// stale, which only listing the store again mends.
 pub fn stale(why: &str) -> bool {
     why.ends_with(STALE)
+}
+
+/// How a delete that gave its batch up as stale says so.
+pub fn gave_up() -> String {
+    format!("{REVIVALS} paths {STALE}")
 }
 
 /// Deletes the batch's `paths` that still exist through `nix store
@@ -491,6 +500,7 @@ pub fn delete(
                 ran,
                 put_off,
                 alive,
+                stale: false,
             });
         }
         let mut argv: Vec<&OsStr> = vec![nix.as_os_str()];
@@ -518,6 +528,7 @@ pub fn delete(
                 ran,
                 put_off: false,
                 alive,
+                stale: false,
             });
         }
         let revived = said
@@ -527,8 +538,18 @@ pub fn delete(
             .map(|(path, _)| path.to_owned())
             .filter(|path| left.contains(&path));
         match revived {
-            Some(path) if alive.len() < REVIVALS => alive.push(path),
-            Some(_) => return Err(format!("{REVIVALS} paths {STALE}")),
+            Some(path) => {
+                alive.push(path);
+                if alive.len() > REVIVALS {
+                    return Ok(Deleted {
+                        refused: forbidden,
+                        ran,
+                        put_off: false,
+                        alive,
+                        stale: true,
+                    });
+                }
+            }
             None => match refused(&said, &left) {
                 Some(path) if forbidden.len() < REVIVALS => forbidden.push(path.clone()),
                 _ => return Err(failed(&argv, &said)),
