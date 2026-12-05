@@ -58,6 +58,11 @@ pub struct Memory {
     /// again while they live.
     #[serde(default)]
     pub spared: Vec<(u32, u64)>,
+    /// Writers a failed freeze left running in a scope of their own, by pid
+    /// and start, with the wall time of the last try: only these are ever
+    /// frozen where they stand, so one thawed stays thawed.
+    #[serde(default)]
+    pub unfrozen: Vec<(u32, u64, f64)>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
@@ -132,6 +137,7 @@ impl Default for Memory {
             deduped: None,
             frozen: Vec::new(),
             spared: Vec::new(),
+            unfrozen: Vec::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),

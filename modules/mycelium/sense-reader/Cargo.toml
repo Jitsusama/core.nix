@@ -1,0 +1,21 @@
+# sense-reader makes one round of reading an outside source for the cells
+# that sense it: it asks mycelium what is wanted, runs each host's programs
+# over that, and hands mycelium what they found (src/lib.rs says how).
+[package]
+name = "sense-reader"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Ending a program's whole process group at its time, with no unsafe code
+# of our own.
+rustix = { version = "1.1", features = ["process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The shape every command of ours takes (docs/commands.md).
+terminal-kit = { path = "../../terminal-kit" }
+
+[dev-dependencies]
+tempfile = "3"

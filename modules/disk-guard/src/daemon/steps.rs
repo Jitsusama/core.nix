@@ -314,9 +314,11 @@ impl Guard {
             }
             self.passes(tick, &due)?;
         }
-        let frozen = self.memory.frozen.len();
+        let was = (self.memory.frozen.len(), self.memory.unfrozen.clone());
         self.runaways(tick)?;
-        let passed = passed || frozen != self.memory.frozen.len();
+        // A failed freeze is saved at once too: a guard restarted before
+        // the next save would never try its writer again.
+        let passed = passed || was != (self.memory.frozen.len(), self.memory.unfrozen.clone());
         if passed || forgot || self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY) {
             if self.damaged {
                 let aside = self.memory_path.with_file_name("memory.json.damaged");
