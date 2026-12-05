@@ -79,7 +79,9 @@ pub(super) const MOST_LISTED: usize = 1024;
 /// The most bytes of records one page lists, so a page is a line a
 /// client reads whole whatever the store names. A record past it would
 /// still be listed, alone; none is, while a record names at most 128
-/// documents by 64 letters each.
+/// documents by 64 letters each. The first page lists beside them
+/// the quests read from another machine ([`Page::elsewhere`]), at
+/// most 64 of 16 KiB each, so it is at most about twice this.
 pub(super) const LISTED_BYTES: usize = 1024 * 1024;
 
 /// A page of the index of quests, as the worker socket says one:

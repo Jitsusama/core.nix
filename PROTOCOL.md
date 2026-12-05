@@ -8860,11 +8860,16 @@ each `{"from", "record"}` in the order of their ids, left out where
 there is none and on a page asked from after an id. A room's node
 knows a quest it doesn't hold only by having read it, so that is all
 its list says of one, and it is kept in memory alone: gone as the
-node stops. Past 64 the one read longest ago goes. A record longer
-than 16 KiB as written is read by its asker and not remembered, nor
-what was remembered of its quest before, and the list says nothing of
-it. One the node's own index comes to hold is listed as its own from
-then on.
+node stops. Each is listed as it was last read, from the machine that
+answered then: a quest refused since is listed still, so the list
+says where a quest was heard of and never that it is answered now.
+Past 64 the one read longest ago goes. A record longer than 16 KiB as
+written is read by its asker and not remembered, nor what was
+remembered of its quest before, and the list says nothing of it. One
+the node's own index comes to hold is listed as its own from then on.
+These are beside the page's own most, so a first page is at most
+about 2 MiB as written: 1 MiB of what the node holds and 64 records
+of 16 KiB.
 
 What an asker costs the node is bounded as its answer is. The store
 is looked at off the node's thread, and two of these asks at once

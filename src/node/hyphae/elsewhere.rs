@@ -20,9 +20,10 @@ use serde_json::{Value, json};
 pub(in crate::node) const MOST: usize = 64;
 
 /// The longest record remembered, in bytes as it is written. An
-/// index's own record of a quest is a few hundred bytes and names
-/// each document; one past this was written by a machine that means
-/// this one no good, and the list says nothing of it.
+/// index's own record of a quest is a few hundred bytes, and about
+/// 14 KiB where it names the most documents an index lists, 128 by
+/// 64 letters each; one past this was written by a machine that
+/// means this one no good, and the list says nothing of it.
 pub(in crate::node) const LONGEST: usize = 16 * 1024;
 
 /// One quest's record as another machine answered it.
