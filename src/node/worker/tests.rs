@@ -88,6 +88,9 @@ fn a_fenced_lanes_message_names_the_process_the_kernel_knows_it_by() {
 #[test]
 fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
     let long = format!("#repo/{}", "r".repeat(123));
+    let long_peer = format!("@{}", "P".repeat(128));
+    let many: Vec<String> = (0..65).map(|n| format!("#repo/r{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
     for (said, why) in [
         (message(NOW, &["@P9R1KI"], "hold"), "hold"),
         (message(NOW, &["@P9R1KI"], "pivot"), "pivot"),
@@ -117,6 +120,12 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
         // F42: a group of the mesh's shape that is too long says so,
         // naming the bound.
         (message(NOW, &[long.as_str()], "fyi"), "at most 128"),
+        // Our round on #819 (F40, F49): an address is bounded as a
+        // group is, a message goes to so many at most, and every
+        // peer's own group at once is a whole kind too.
+        (message(NOW, &[long_peer.as_str()], "fyi"), "at most 128"),
+        (message(NOW, &many, "fyi"), "at most 64 groups and peers"),
+        (message(NOW, &["#peer"], "fyi"), "every group of its kind"),
         (message(NOW, &["#peer/p9r1ki"], "fyi"), "no group"),
         (message(NOW, &["quest/wcjqsg"], "fyi"), "no group"),
         (message(NOW, &["#"], "fyi"), "no group"),

@@ -45,6 +45,17 @@ fn a_worker_says_to_any_group_of_the_mesh() {
             longest
         ])
     );
+    // Our round on #819 (F40): each it goes to is said once, however
+    // often and however spelled, and 64 of them are said to.
+    let twice = ["#Repo.Mycelium", "#repo/mycelium", "@P9R1KI", "@P9R1KI"];
+    let (_, body) = rebuilt(&message(NOW, &twice, "fyi"), &holding(), PID, NOW)
+        .expect("a message a worker may say");
+    assert_eq!(body["to"], json!(["#repo/mycelium", "@P9R1KI"]));
+    let most: Vec<String> = (0..64).map(|n| format!("#repo/r{n}")).collect();
+    let most: Vec<&str> = most.iter().map(String::as_str).collect();
+    let (_, body) = rebuilt(&message(NOW, &most, "fyi"), &holding(), PID, NOW)
+        .expect("a message to the most a worker may say to");
+    assert_eq!(body["to"].as_array().map(Vec::len), Some(64));
 }
 
 // Our round on #802 (F38): hearing a group hands a session the ids of
@@ -61,6 +72,16 @@ fn a_worker_withdraws_only_a_message_of_its_own() {
         let refused = rebuilt(&said, &holding(), PID, NOW).expect_err("another's");
         assert!(refused.contains("withdraws only what it said"), "{refused}");
     }
+    // Our round on #819 (F33): a session writes its presence as it
+    // likes, so a name it merely lists, as one of a session this node
+    // doesn't know, let it withdraw that session's question. It
+    // withdraws what the name it speaks as said.
+    let mut listing = presence("01b2", "7WRKR1");
+    listing["addresses"] = json!(["7WRKR1", "P9R1KI"]);
+    let listing = holding_of(&listing).expect("a presence of a session");
+    said["supersedes"] = json!("17-P9R1KI-42-ab1");
+    let refused = rebuilt(&said, &listing, PID, NOW).expect_err("a name it lists");
+    assert!(refused.contains("isn't from 7WRKR1"), "{refused}");
 }
 
 // Our round on #793 (F37): no test said a group through the socket,
@@ -95,6 +116,9 @@ async fn a_worker_says_to_a_group_and_never_the_machines_through_the_node() {
         let refused = present.ask(&json!({"Send": {"message": to_machine}}));
         let why = refused["Err"].as_str().unwrap_or_default();
         assert!(why.contains("whole machine's"), "{refused}");
+        // Our round on #819 (F39): it answers nothing, so it is told
+        // no way to answer.
+        assert!(!why.contains("naming none it answers"), "{refused}");
 
         let said_there = format!("{now}-P9R1KI-1-b");
         held.send_here(
@@ -350,18 +374,48 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
             "#repo/mycelium",
             "#peer/p9r1ki/under",
             7,
+            format!("#a\nb{}", "x".repeat(60)),
+            8,
             "#harness",
+            9,
         ]));
         assert_eq!(
             kept,
             json!(["#repo/mycelium", "#harness"]),
             "what counts, once each, as the mesh writes it"
         );
-        // Fewer that don't count, as many, then more.
+        // Fewer that don't count, as many, then more: said of the
+        // session a moment ago, none is said again. Our round on #819
+        // (F38): nor is it over a connection made anew, where the
+        // count began again and a line was the session's to write at
+        // will.
         kept_listing(json!(["#peer/p9r1ki/under"]));
-        kept_listing(json!([7, 8]));
-        let kept = kept_listing(json!([7, 8, "#a\nb", "#harness"]));
+        kept_listing(json!([7, 8, 9, 10, 11]));
+        let kept = kept_listing(json!([7, 8, 9, 10, 11, 12, "#harness"]));
         assert_eq!(kept, json!(["#harness"]));
+        // F43: one that lists no groups is kept listing none, and one
+        // whose groups are no list is kept with none that count.
+        let kept = kept_listing(json!("#harness"));
+        assert_eq!(kept, json!([]), "groups that are no list");
+        drop(present);
+        let began = Instant::now();
+        while held.presences().iter().any(|kept| kept.session == "01b2") {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the presence was never let go"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let mut anew = Client::connect(&worker);
+        let mut said = presence("01b2", "7WRKR1");
+        let asked = anew.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(asked, json!({"Ok": "Present"}));
+        let kept = (held.presences().into_iter()).find(|kept| kept.session == "01b2");
+        let kept = kept.expect("its presence, kept");
+        assert!(kept.body.get("groups").is_none(), "it listed none");
+        said["groups"] = json!([1, 2, 3, 4, 5, 6, 7, 8]);
+        let asked = anew.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(asked, json!({"Ok": "Present"}));
     })
     .await
     .expect("the worker's run");
@@ -370,13 +424,22 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
     let said: Vec<String> = (crate::lines::said().into_iter())
         .filter(|line| line.contains("groups that don't count"))
         .collect();
-    assert_eq!(said.len(), 2, "said as the count rises alone: {said:?}");
+    assert_eq!(said.len(), 1, "said once a minute of a session: {said:?}");
+    // F43, F44: the first three alone, each as JSON writes it and cut
+    // to 40 characters, so a word of any length or kind is one short
+    // word of the line.
+    let third = json!(format!("#a\nb{}", "x".repeat(60))).to_string();
+    let third: String = third.chars().take(40).collect();
     assert!(
-        said[0].contains("01b2 lists 2 groups that don't count, \"#peer/p9r1ki/under\", 7 first"),
+        third.starts_with("\"#a\\nbxxx"),
+        "as JSON writes it: {third}"
+    );
+    let shown =
+        format!("01b2 lists 5 groups that don't count, \"#peer/p9r1ki/under\", 7, {third} first");
+    assert!(
+        said[0].contains(&crate::declared::controls_escaped(&shown)),
         "{said:?}"
     );
-    assert!(said[1].contains("01b2 lists 3 groups"), "{said:?}");
-    assert!(!said[1].contains('\n'), "a group was said raw: {said:?}");
 }
 
 // Our round on #802 (F39, F48): hearing the machine's group was shown
@@ -422,10 +485,90 @@ async fn a_watch_hears_what_the_machines_group_says_and_what_answers_it() {
         assert_eq!(next(), json!(end), "its end, sent to another by address");
 
         // What answers a word that went to another alone isn't its.
+        // Our round on #819 (F32): nor is a reply to the hold that
+        // ends none and goes to another by address, which is theirs.
         let aside = said_here("c", "@16V6F4", json!({}));
         said_here("d", "@16V6F4", json!({"re": aside}));
+        said_here("f", "@16V6F4", json!({"re": parking}));
         let own = said_here("e", "@7WRKR1", json!({}));
         assert_eq!(next(), json!(own), "an answer to another's word is heard");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #819 (F34, F42): no test put a message through a
+// watch's first state, which a client asks for again as its groups
+// change, so that state could hold every message whoever it went to,
+// or miss the end of a hold, and pass. Nor did any narrow a watch
+// that hears the machine's group, so one narrowed to its repositories
+// could be handed the end of a hold said to another.
+#[tokio::test]
+async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let mut said = presence("01b2", "7WRKR1");
+        said["groups"] = json!(["#repo/mycelium"]);
+        let asked = present.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(asked, json!({"Ok": "Present"}));
+
+        let now = jiff::Timestamp::now();
+        let said_here = |tail: &str, to: &str, more: Value| {
+            let id = format!("{}-P9R1KI-1-{tail}", now.as_millisecond());
+            let mut body = json!({
+                "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+                "to": [to], "text": "a word",
+            });
+            for (field, value) in more.as_object().into_iter().flatten() {
+                body[field] = value.clone();
+            }
+            held.send_here(&id, body);
+            id
+        };
+        let listed = said_here("a", "#repo/mycelium", json!({}));
+        said_here("b", "#repo/another", json!({}));
+        let parking = said_here("c", "#machine", json!({"intent": "hold"}));
+        let end = said_here("d", "@16V6F4", json!({"re": parking, "endsHold": true}));
+        said_here("e", "@16V6F4", json!({"re": parking}));
+
+        let first = |groups: Option<&str>| {
+            let mut watch = Client::connect(&worker).patient(Duration::from_secs(10));
+            let mut ask = json!({"session": "01b2", "recent": 100});
+            if let Some(groups) = groups {
+                ask["groups"] = json!(groups);
+            }
+            assert_eq!(watch.ask(&json!({"Watch": ask})), json!({"Ok": "Watching"}));
+            let state = watch.next();
+            let messages = state["MessagesChanged"]["messages"].as_array().cloned();
+            let mut ids: Vec<String> = (messages.expect("a first state").iter())
+                .filter_map(|message| message["id"].as_str().map(str::to_owned))
+                .collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(
+            first(None),
+            [listed.clone(), parking.clone(), end.clone()],
+            "what went to a group it lists, the machine's hold and its end"
+        );
+        assert_eq!(
+            first(Some("repo.*")),
+            [listed],
+            "narrowed to its repositories"
+        );
+        assert_eq!(
+            first(Some("machine")),
+            [parking, end],
+            "narrowed to the machine's group, whose hold's end went elsewhere"
+        );
     })
     .await
     .expect("the worker's run");
