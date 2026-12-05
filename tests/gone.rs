@@ -85,6 +85,11 @@ fn holder(home: &Path) -> Running {
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        // Nothing of the session the tests run in: its agents' runtime
+        // folder is read ahead of the one set here, and its node's
+        // worker socket would be asked where no node is here.
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         // Each start lays the user manager's environment over the holder's,
         // and that names the real runtime folder, where attach would find
         // no stand-in host and this test would hang on its accept.
@@ -234,9 +239,26 @@ fn joined(listener: &UnixListener) -> BufReader<UnixStream> {
     from
 }
 
+/// A temporary home short enough for the sockets kept under it. A
+/// socket's path holds a hundred bytes or so, and the temporary folder
+/// of a session a node holds, named for its quest, with a shell's own
+/// below it, leaves too few of them, so a home there is made in `/tmp`
+/// instead.
+fn short_home() -> tempfile::TempDir {
+    /// The longest temporary folder a home is still made under. The
+    /// sockets here lie some 48 bytes below their home, and a path
+    /// holds 104 on a Mac, so one longer leaves them little to spare.
+    const ROOMY: usize = 50;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
+}
+
 #[test]
 fn a_window_whose_pi_host_stops_stays_while_it_is_down_and_joins_it_once_back() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -306,7 +328,7 @@ fn serves(host: UnixListener) -> std::thread::JoinHandle<UnixStream> {
 
 #[test]
 fn a_window_whose_pi_host_never_ran_here_says_so_and_joins_one_once_it_starts() {
-    let home = tempfile::tempdir().expect("a temporary home");
+    let home = short_home();
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)

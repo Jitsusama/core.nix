@@ -443,6 +443,57 @@ pub struct Sprout {
     /// Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<PathBuf>,
+    /// The model its session runs on, where it names one; the machine
+    /// it starts on chooses where it names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Model>,
+}
+
+/// The model a sprout's session runs on, as pi names one: a provider's
+/// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
+/// never a flag or a path, as a reopened session's is judged. So no word
+/// a sprout says in a model's place reopens a session, loads a file or
+/// reads as another word of the command it ends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Model(String);
+
+impl Model {
+    /// Whether `name` names a model.
+    #[must_use]
+    pub fn names(name: &str) -> bool {
+        let plain = name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':'));
+        !name.is_empty() && plain && !name.starts_with(['-', '/', '.']) && !name.contains("..")
+    }
+
+    /// Its name, as pi is told it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Model {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        if Self::names(&name) {
+            Ok(Self(name))
+        } else {
+            Err(format!(
+                "{name:?} names no model: say a provider's and its own name, such as \
+                 anthropic/claude-fable-5-2"
+            ))
+        }
+    }
+}
+
+impl From<Model> for String {
+    fn from(model: Model) -> Self {
+        model.0
+    }
 }
 
 /// A command to run, and where. It never makes a machine, since a run
@@ -1198,6 +1249,41 @@ mod tests {
             serde_json::from_str::<Request>(later).is_err(),
             "a field it can't read may say where the work must go, so it never starts unsaid"
         );
+    }
+
+    #[test]
+    fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
+        let named = r#"{"Sprout":{"words":["fix it"],"model":"anthropic/claude-fable-5-2"}}"#;
+        let read = serde_json::from_str::<Request>(named).expect("a sprout may name its model");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            named,
+            "said again as it was read"
+        );
+        let plain = r#"{"Sprout":{"words":["fix it"]}}"#;
+        let read = serde_json::from_str::<Request>(plain).expect("it reads");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            plain,
+            "one naming none says none, so a node from before reads it"
+        );
+        for (model, why) in [
+            ("-p", "a flag"),
+            ("--session", "a flag that reopens"),
+            ("/tmp/model", "a path"),
+            ("./model", "a path from here"),
+            ("x/../../model", "a path climbing"),
+            ("a b", "two words"),
+            ("m;sh", "a shell's words"),
+            ("", "no name"),
+        ] {
+            let asked = serde_json::json!({"Sprout": {"words": ["fix it"], "model": model}});
+            let refused = serde_json::from_value::<Request>(asked).expect_err(why);
+            assert!(
+                refused.to_string().contains("names no model"),
+                "{why}: {refused}"
+            );
+        }
     }
 
     #[test]

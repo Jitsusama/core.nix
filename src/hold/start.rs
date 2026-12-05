@@ -14,8 +14,18 @@ const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 /// ended as it started: a room's bar refusing it, or its holder unable
 /// to enter its folder, ends it well within this, and pi, once running,
 /// never does. No start waits on it (WCJQSG afd44ca0): a start answers
-/// the moment its holder holds, and such an end is said after.
-const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
+/// the moment its holder holds, and such an end is said after. A node
+/// looks each time it passes, for [`PARKS_EARLY`], for a program that
+/// parked instead ([`parked_early`]).
+pub(crate) const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
+
+/// How long after a start its node looks for its program having parked
+/// ([`parked_early`]): past the minute within which a program quitting
+/// unasked is started again before its holder parks it, with room for a
+/// login shell and a launcher on a machine at work. A program quitting
+/// to park for want of room does so within seconds; one that quits
+/// unasked is parked only at its fourth quit.
+pub(crate) const PARKS_EARLY: Duration = Duration::from_secs(90);
 
 /// The variable a held program is told its worker socket in
 /// ([`Starter::worker_socket`]), which pi speaks on the mesh through.
@@ -166,6 +176,60 @@ impl Scope {
 /// of its own says why the scope couldn't be made.
 fn says_on_its_log(scope: Scope, by_a_node: bool) -> bool {
     scope == Scope::Apart || by_a_node
+}
+
+/// How a held program fares at a look soon after its start
+/// ([`parked_early`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Early {
+    /// It is parked, or has said it quits to park.
+    Parked,
+    /// Its hold stands and it isn't known to be parked.
+    Stands,
+    /// Its hold's record is gone, as its holder takes it when it ends.
+    Gone,
+}
+
+/// The most of a hold's record a look reads: a command of many long
+/// words fits many times over.
+const RECORD_MOST: u64 = 1 << 20;
+
+/// How the program held as `id` in `held` fares, looked at soon after
+/// its start. It is parked where its holder's record says so, or the
+/// program has said it quits to park ([`super::parked`]), which its
+/// holder keeps it to however that quit ends, and no wake is said
+/// beside it ([`super::wake`]), as one starting again by itself says.
+/// Such a program ends nothing, its hold standing for whoever wakes it,
+/// so [`failed_at_once`] never hears of it. The wake is looked for
+/// first, the holder taking the program's word before it takes the
+/// wake, so a look between the two reads none starting again as parked.
+/// The holder takes the word before it records the park, so one look
+/// may fall between the two and find neither: the next finds the
+/// record. One whose record doesn't read, and that said nothing, isn't
+/// known to be parked. The record is read as a program's own word is,
+/// following no link and never past [`RECORD_MOST`], since the program
+/// writes its words in the same folder. A record says parked of a
+/// program waiting for its turn too ([`super::turn`]), which starts by
+/// itself, so this is asked only of one that resumes no session.
+#[must_use]
+pub fn parked_early(held: &Path, id: &str) -> Early {
+    use std::io::Read as _;
+
+    let there = |file: PathBuf| file.symlink_metadata().is_ok();
+    let said = !there(super::wake(held, id)) && there(super::parked(held, id));
+    let record = super::open_small(&held.join(format!("{id}.json"))).and_then(|file| {
+        let mut record = Vec::new();
+        file.take(RECORD_MOST).read_to_end(&mut record)?;
+        Ok(record)
+    });
+    let recorded = record.as_ref().is_ok_and(|record| {
+        serde_json::from_slice::<super::Held>(record).is_ok_and(|one| one.parked)
+    });
+    match record {
+        _ if recorded || said => Early::Parked,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Early::Gone,
+        _ => Early::Stands,
+    }
 }
 
 /// How the hold `id`, ended within [`ENDS_AT_ONCE`] of its start, failed,

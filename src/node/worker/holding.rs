@@ -2,6 +2,7 @@
 //! quest and the groups its presence lists, which bound what it hears,
 //! and which groups it may say to or list.
 
+use serde::Serialize;
 use serde_json::Value;
 
 use super::names;
@@ -24,13 +25,74 @@ pub(super) struct Holding {
     /// these and no others, so a link judges what to carry the session
     /// by the list its watch hears by.
     pub(super) groups: Vec<String>,
-    /// How many of what its presence lists as groups don't count, the
-    /// machine's own names apart, which every session hears unlisted:
-    /// said in the log as it rises, with the first of them.
-    pub(super) uncounted: usize,
-    /// The first [`DROPPED_SHOWN`] that don't count, each cut to as many
-    /// characters as a word is shown in.
-    pub(super) dropped: Vec<String>,
+}
+
+/// What a presence lists as groups that don't count, the machine's
+/// own names apart, which every session hears unlisted. It is read
+/// beside the holding and never held with it, since a holding is
+/// copied at each ask and each message a watch judges, and these are
+/// words the session chose.
+#[derive(Debug, Default)]
+pub(super) struct Uncounted {
+    /// How many there are: said in the log as it rises.
+    pub(super) count: usize,
+    /// The first [`DROPPED_SHOWN`], as the log names them: each as
+    /// JSON writes it, so what kind of word it was shows, cut to as
+    /// many characters as a word is shown in, with why.
+    pub(super) shown: Vec<String>,
+    /// The first [`MOST_TOLD`], as the session is answered.
+    pub(super) told: Vec<Told>,
+}
+
+/// A group a presence lists that doesn't count, as its session is
+/// told of it. It isn't kept in the list the session hears by, which
+/// is not to say nothing said to it is heard: the session's own
+/// quest, and a group above one that counts, are heard listed or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(super) struct Told {
+    /// Where it stands in the list as it was said, counted from
+    /// nought, so the harness finds it there whatever it holds; left
+    /// out where the groups were no list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    at: Option<usize>,
+    /// The session's own word, to show: its first characters, as
+    /// many as a word is shown in, or what it said as JSON writes it,
+    /// cut likewise, where that was no word; with each control and
+    /// format character escaped, as a line of the log has them.
+    group: String,
+    /// Why it doesn't count.
+    why: String,
+}
+
+/// Why a group a presence lists doesn't count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Why {
+    /// The groups are no list.
+    NoList,
+    /// It is no string.
+    NoWord,
+    /// It is longer than [`LONGEST_GROUP`].
+    Long,
+    /// The mesh reads no group in it.
+    Shapeless,
+    /// It is a peer's own group, or one under it.
+    Peers,
+    /// [`MOST_GROUPS`] before it count.
+    Past,
+}
+
+impl Why {
+    /// The reason, as a session is told it.
+    fn said(self) -> String {
+        match self {
+            Self::NoList => "not a list".to_owned(),
+            Self::NoWord => "not a word".to_owned(),
+            Self::Long => format!("longer than {LONGEST_GROUP} bytes"),
+            Self::Shapeless => "of no shape the mesh reads".to_owned(),
+            Self::Peers => "a peer's own, which only its address reaches".to_owned(),
+            Self::Past => format!("past the first {MOST_GROUPS}"),
+        }
+    }
 }
 
 /// How many of the groups a presence lists a session hears, so a watch
@@ -39,6 +101,10 @@ pub(super) const MOST_GROUPS: usize = 64;
 
 /// How many of the groups that don't count the log names.
 const DROPPED_SHOWN: usize = 3;
+
+/// How many of the groups that don't count a session is told of, so
+/// its answer is bounded as the list it hears by is.
+pub(super) const MOST_TOLD: usize = 64;
 
 /// How many characters of a group that doesn't count, or is refused,
 /// are shown.
@@ -72,8 +138,15 @@ impl Holding {
     }
 }
 
-/// The session `presence` is of, and what it hears, if it names one.
+/// The holding alone of what [`judged`] gives, for a test.
+#[cfg(test)]
 pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
+    judged(presence).map(|(holding, _)| holding)
+}
+
+/// The session `presence` is of and what it hears, if it names one,
+/// with what it lists as groups that don't count.
+pub(super) fn judged(presence: &Value) -> Result<(Holding, Uncounted), String> {
     let session = presence
         .get("session")
         .and_then(Value::as_str)
@@ -89,32 +162,59 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
         names: names(session, presence),
         quest,
         groups: Vec::new(),
-        uncounted: 0,
-        dropped: Vec::new(),
     };
-    let listed = presence.get("groups").and_then(Value::as_array);
-    for said in listed.into_iter().flatten() {
-        let word = said.as_str();
-        let counted = word
-            .and_then(group_said)
-            .filter(|group| holding.groups.len() < MOST_GROUPS || holding.groups.contains(group));
-        match counted {
-            Some(group) if holding.groups.contains(&group) => {}
-            Some(group) => holding.groups.push(group),
-            // Heard by every session of the machine, listed or not.
-            None if word.is_some_and(mesh::machine_wide) => {}
-            None => {
-                holding.uncounted += 1;
-                if holding.dropped.len() < DROPPED_SHOWN {
-                    // As JSON writes it, so what kind of word it was
-                    // shows; the log itself keeps it to one line.
-                    let shown = said.to_string().chars().take(GROUP_SHOWN).collect();
-                    holding.dropped.push(shown);
-                }
-            }
+    let mut uncounted = Uncounted::default();
+    let listed = match presence.get("groups") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(listed)) => Some(listed),
+        // Read as none listed, and told, since the session thinks
+        // itself in whatever it wrote there.
+        Some(other) => {
+            uncounted.add(None, other, Why::NoList);
+            None
         }
+    };
+    for (at, said) in listed.into_iter().flatten().enumerate() {
+        let word = said.as_str();
+        let why = match word.map_or(Err(Some(Why::NoWord)), group_judged) {
+            Ok(group) if holding.groups.contains(&group) => continue,
+            Ok(group) if holding.groups.len() < MOST_GROUPS => {
+                holding.groups.push(group);
+                continue;
+            }
+            Ok(_) => Why::Past,
+            // Heard by every session of the machine, listed or not.
+            Err(None) => continue,
+            Err(Some(why)) => why,
+        };
+        uncounted.add(Some(at), said, why);
     }
-    Ok(holding)
+    Ok((holding, uncounted))
+}
+
+impl Uncounted {
+    /// Counts `said`, listed at `at`, which doesn't count for `why`,
+    /// and keeps it to be shown and told while few are.
+    fn add(&mut self, at: Option<usize>, said: &Value, why: Why) {
+        self.count += 1;
+        // Past what is told, one more costs its count alone, however
+        // long the session made it or the list.
+        if self.told.len() >= MOST_TOLD {
+            return;
+        }
+        let cut = |word: &str| word.chars().take(GROUP_SHOWN).collect::<String>();
+        let why = why.said();
+        if self.shown.len() < DROPPED_SHOWN {
+            // The log itself keeps it to one line.
+            self.shown
+                .push(format!("{} ({why})", cut(&said.to_string())));
+        }
+        let word = said.as_str().map_or_else(|| cut(&said.to_string()), cut);
+        // Escaped as the log escapes it, since a harness shows it to
+        // a person and may read its socket by more than newlines.
+        let group = crate::declared::controls_escaped(&word);
+        self.told.push(Told { at, group, why });
+    }
 }
 
 /// The group `target` names, as the mesh writes one, lower case, if it
@@ -127,11 +227,35 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
 /// kept, where a link matches a group by its letters as they are
 /// said.
 pub(super) fn group_said(target: &str) -> Option<String> {
-    if !target.starts_with('#') || target.len() > LONGEST_GROUP {
-        return None;
+    group_judged(target).ok()
+}
+
+/// The group `target` names ([`group_said`]), or why it is none a
+/// worker's session may say to or list; the machine's is given no
+/// why, since every session of the machine hears it unlisted.
+fn group_judged(target: &str) -> Result<String, Option<Why>> {
+    if mesh::machine_wide(target) {
+        return Err(None);
     }
-    let group = mesh::group_for(target)?;
+    if target.len() > LONGEST_GROUP {
+        return Err(Some(Why::Long));
+    }
+    // An address is read as its peer's own group, and a word with
+    // neither mark as none.
+    let group = mesh::group_for(target).ok_or(Some(Why::Shapeless))?;
+    if group.as_str().starts_with("peer.") {
+        return Err(Some(Why::Peers));
+    }
     let written = mesh::target_for(&group);
-    let peers = group.as_str().starts_with("peer.");
-    (!peers && written.starts_with('#') && !mesh::machine_wide(&written)).then_some(written)
+    // Neither of these arises as the mesh writes a group today: one
+    // is written as the machine's only where it was said so, and as
+    // an address only where it is a peer's. They keep the answer
+    // closed should that change.
+    if mesh::machine_wide(&written) {
+        Err(None)
+    } else if written.starts_with('#') {
+        Ok(written)
+    } else {
+        Err(Some(Why::Shapeless))
+    }
 }

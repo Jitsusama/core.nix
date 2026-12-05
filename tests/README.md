@@ -22,7 +22,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `eased.rs`: a node given `--eases-carries-a-day` saying once it eases
   how many sessions it carries away in a day at most, 48 where it is
   told none, and ending at once, naming the flag, where what it is told
-  is no count or it doesn't ease
+  is no count or it doesn't ease; and one given `--eases-onto-file`
+  saying the machines the file names, or that it carries nowhere where
+  the file can't be trusted
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
 - `forages.rs`: the node's forage records made for ten thousand cells
@@ -61,8 +63,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
-- `named.rs`: a node given `--machine` recording the name, and a command
-  with none going by it rather than the system's
+- `named.rs`: a node given `--machine` recording the name, before its
+  realm and only in a realm it joins, and a command with none going by
+  it rather than the system's
 - `networks.rs` and `cells.rs`: the node's network and cell records each
   built for ten thousand cells within 30 MB, each cell holding two
   trees, in time that grows with the cells, the memory counted by
@@ -97,7 +100,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   however the wait ends and failing unless the machine holds it
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
-  reach the file, each ending 64 but a process that isn't running
+  reach the file, each ending 64 but a process that isn't running;
+  and what `mycelium receptors wants` prints of a node's cover, a unit
+  a line, no line and a clean end where it holds none of the source,
+  and nothing printed where a word is no source (64), or where no
+  node answers, its socket can't be dialled or it says what is no
+  unit (1)
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says
