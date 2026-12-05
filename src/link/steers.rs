@@ -477,6 +477,34 @@ mod tests {
         );
     }
 
+    // KP0L6A's note on the bound of what a look carries (its go of 5
+    // December 2026): a talk whose bytes are no text had its failed
+    // read said at every look, each second for up to a day.
+    #[test]
+    fn a_talk_that_cant_be_read_is_said_once_until_a_read_of_it_works() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = talk_of(dir.path(), b"\xff\n");
+        let mut following = following_from(dir.path(), 0);
+        let said = || {
+            let said = crate::lines::said();
+            let of_it = said
+                .iter()
+                .filter(|line| line.contains("reading the talk t1"));
+            of_it.count()
+        };
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "it can't be read");
+        }
+        assert_eq!(said(), 1, "a read that fails at each look is said once");
+        std::fs::write(&path, b"{\"stage\":\"came\"}\n").expect("written");
+        assert_eq!(following.look().len(), 1, "a read that works is carried");
+        add(&path, b"\xff\n");
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "it can't be read again");
+        }
+        assert_eq!(said(), 2, "and a read that fails after it is said anew");
+    }
+
     // The same finding: a link that drops while a line longer than a
     // look carries is crossing leaves the other end's copy within that
     // line, and the link made next takes the talk up from there, having
