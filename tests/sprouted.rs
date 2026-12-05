@@ -39,6 +39,14 @@ fn sprout_asking(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> (bool
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
+        // Run from a session whose node serves a worker socket, as on a
+        // room, the tests' own shell is told that socket, and a sprout
+        // asked of a node that isn't there would go to it: the node the
+        // tests run under would be asked to start a session. Nor the
+        // agents' runtime folder a session at home is told, which is
+        // read ahead of the one set here.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("AGENTS_RUNTIME_DIR")
         .output()
         .expect("mycelium runs");
     (

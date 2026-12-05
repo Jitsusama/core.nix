@@ -19,6 +19,10 @@ The rest of the tests sit beside the code they prove, in `src/`.
   not to
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
+- `eased.rs`: a node given `--eases-carries-a-day` saying once it eases
+  how many sessions it carries away in a day at most, 48 where it is
+  told none, and ending at once, naming the flag, where what it is told
+  is no count or it doesn't ease
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
 - `forages.rs`: the node's forage records made for ten thousand cells
@@ -44,7 +48,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   words read as the run's shell gives them, an empty `HOME` among them
 - `kept.rs`: a node given `--mesh`, `--state`, `--steer` and `--waiting`
   from where it stands saying each from the root when asked where it
-  keeps its folders, and the rest as its own environment places them
+  keeps its folders, and the rest as its own environment places them;
+  and a link started in another login keeping its node's folders, one
+  it is told itself, or its own under a node from before the ask,
+  waiting for a node that serves only after it was dialled, and ending
+  where its node can't say them, answers nothing, or stands in a folder
+  open to others
 - `made.rs`: a machine made for a start from a provider's offer, linked,
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its

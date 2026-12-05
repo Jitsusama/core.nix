@@ -47,11 +47,19 @@ struct Held {
     told_unread: bool,
     /// How many reads of one machine's carries told have failed.
     told_failed: usize,
+    /// How removing a machine's presence fails, while it does, as a
+    /// folder the account can't write does.
+    removes_fail: Option<io::ErrorKind>,
+    /// How many removals of a machine's presence have failed so.
+    removes_failed: usize,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
     /// The messages held back from each machine, kept for its next link.
     kept_back: BTreeMap<String, BTreeSet<String>>,
+    /// Each worker's messages that waited as its link ended, kept for
+    /// its next.
+    waited: super::waited::Kept,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -98,6 +106,10 @@ struct Held {
     /// What the next presence the node keeps as its own is refused as,
     /// as a folder its account may not write refuses one.
     own_refused: Option<io::ErrorKind>,
+    /// Whether reading the machines waits, as a slow disk's open of their
+    /// folder does, until the test lets it go on, and what each read
+    /// tells as it begins.
+    machines_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -246,6 +258,19 @@ impl Memory {
         ReadsHeld(gate)
     }
 
+    /// Holds every read of the machines, as a disk too busy to open their
+    /// folder would, until what this answers is dropped, telling `begun`
+    /// as each read begins, held or not. Nothing else waits.
+    #[must_use]
+    pub fn hold_machines(&self, begun: std::sync::mpsc::Sender<()>) -> ReadsHeld {
+        let gate = Arc::new(Gate {
+            shut: Mutex::new(true),
+            opened: Condvar::new(),
+        });
+        self.held().machines_gate = Some((Arc::clone(&gate), begun));
+        ReadsHeld(gate)
+    }
+
     /// Has each reading made away from the node's thread move presence
     /// as it is made, or not, as `moving` says.
     pub fn move_presence_as_read(&self, moving: bool) {
@@ -290,6 +315,17 @@ impl Memory {
         for machine in machines {
             held.tell(&Change::Carries(machine));
         }
+    }
+
+    /// Has every removal of a machine's presence fail, or work again,
+    /// as `failing` says.
+    pub fn fail_removes(&self, failing: bool) {
+        self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// How many removals of a machine's presence have failed.
+    pub fn removes_failed(&self) -> usize {
+        self.held().removes_failed
     }
 
     /// Has the carries told read again with no change told, as a failure
@@ -582,6 +618,18 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn keep_waited(&self, machine: &str, waited: Vec<super::Waited>) {
+        self.held().waited.keep(machine, waited);
+    }
+
+    fn take_waited(
+        &self,
+        machine: &str,
+        at_least: Option<std::time::Duration>,
+    ) -> Vec<super::Waited> {
+        self.held().waited.take(machine, at_least)
+    }
+
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
         self.held().admitted.insert(machine.to_owned(), at);
         Ok(())
@@ -810,6 +858,10 @@ impl Store for Memory {
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
         let mut held = self.held();
+        if let Some(kind) = held.removes_fail {
+            held.removes_failed += 1;
+            return Err(io::Error::new(kind, "the presence can't be removed"));
+        }
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
                 // The latest of each session a machine ran, as Folders
@@ -869,6 +921,8 @@ impl Store for Memory {
     }
 
     fn machines(&self) -> Vec<Machine> {
+        let gate = self.held().machines_gate.clone();
+        Gate::pass(gate);
         let held = self.held();
         held.machines
             .values()
