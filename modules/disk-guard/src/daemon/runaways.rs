@@ -16,9 +16,9 @@ use crate::survey::named;
 use crate::writers;
 use crate::writers::{Frozen, Writers};
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::Path;
 use std::sync::{Arc, PoisonError};
-use std::{fs, io};
 
 /// The least a writer must write, in bytes a second, to be what fills a
 /// disk once critically full: anything slower isn't worth stopping.
@@ -38,6 +38,16 @@ pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
         .any(|fd| pool(&fd.path()).is_ok_and(|pool| pool == device))
 }
 
+/// Journals what a freeze or a thaw did, or tells of a line refused and
+/// goes on: a full disk refuses the journal just when a writer is frozen,
+/// and the step's save, its status and its notice matter more than the
+/// line, as in a pass's own journaling.
+fn journaled(journal: &mut Journal, line: &Line) {
+    if let Err(error) = journal.write(line) {
+        say!("disk-guard: journaling a freeze or a thaw: {error}");
+    }
+}
+
 /// Thaws each frozen process whose disk has room again, and lets go of one
 /// somebody thawed already, journaling either; the rest stay frozen.
 pub(super) fn thaw(
@@ -46,7 +56,7 @@ pub(super) fn thaw(
     memory: &mut Memory,
     journal: &mut Journal,
     tick: &Tick,
-) -> io::Result<()> {
+) {
     let band_of = |path: &Path| {
         watched
             .values()
@@ -57,7 +67,6 @@ pub(super) fn thaw(
     // A line the full disk refuses ends nothing early: the list is taken
     // whole, so returning mid-way would forget every writer still frozen,
     // and the record saved next would leave them frozen for good.
-    let mut journaled = Ok(());
     for frozen in std::mem::take(&mut memory.frozen) {
         let roomy = band_of(&frozen.path).is_none_or(|band| band < Band::NearlyFull);
         let (kept, outcome) = if roomy {
@@ -73,22 +82,21 @@ pub(super) fn thaw(
             (false, Outcome::Kept("thawed already".to_owned()))
         };
         if !kept || roomy {
-            let written = journal.write(&Line::Action {
+            let line = Line::Action {
                 at: tick.wall,
                 band: band_of(&frozen.path).unwrap_or(Band::Healthy),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
                 kind: "thaw".to_owned(),
                 size: 0,
                 outcome,
-            });
-            journaled = journaled.and(written);
+            };
+            journaled(journal, &line);
         }
         if kept {
             still.push(frozen);
         }
     }
     memory.frozen = still;
-    journaled
 }
 
 /// Takes as frozen each writer a freeze left behind whose unit systemd
@@ -312,7 +320,7 @@ impl Guard {
     /// take, and thaws what was frozen once its disk has room again, or
     /// lets it go when somebody thawed it by hand. Only the account's own
     /// processes, outside its sessions, and never the guard.
-    pub(super) fn runaways(&mut self, tick: &Tick) -> io::Result<()> {
+    pub(super) fn runaways(&mut self, tick: &Tick) {
         // Who writes is sampled while any disk is short, freezing or not,
         // so the status and the notices can name what fills one.
         let pressed = self
@@ -333,7 +341,7 @@ impl Guard {
             None
         };
         let Some(freeze) = self.freeze.as_mut() else {
-            return Ok(());
+            return;
         };
         let looked = (self.unfrozen_looked).is_some_and(|at| tick.wall - at < REFREEZE_AFTER);
         let (memory, watched) = (&mut self.memory, &self.watched);
@@ -348,18 +356,18 @@ impl Guard {
             &mut self.memory,
             &mut self.journal,
             tick,
-        )?;
+        );
         let Some(samples) = samples else {
-            return Ok(());
+            return;
         };
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
         forget_the_gone(&mut self.memory, &samples);
         let Some(writer) = self.writers.dominant(WRITING_WINDOW, tick.wall) else {
-            return Ok(());
+            return;
         };
         let Some(in_place) = freezable(&writer, &self.memory, me, tick.wall) else {
-            return Ok(());
+            return;
         };
         let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
@@ -376,7 +384,7 @@ impl Guard {
             .find(|(device, _)| writes_on(&self.processes, writer.pid, **device))
             .map(|(_, watched)| (watched.path.clone(), watched.band))
         else {
-            return Ok(());
+            return;
         };
         let pids = writers::descendants(&samples, writer.pid);
         let description = format!(
@@ -409,14 +417,15 @@ impl Guard {
             }
             Err(why) => Outcome::Failed(why),
         };
-        self.journal.write(&Line::Action {
+        let line = Line::Action {
             at: tick.wall,
             band,
             path: named(&path, &format!("{}:{}", writer.name, writer.pid)),
             kind: "freeze".to_owned(),
             size: writer.written,
             outcome,
-        })
+        };
+        journaled(&mut self.journal, &line);
     }
 
     /// Notes whether any writers' hold's mark stands, as another program
