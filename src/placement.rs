@@ -4255,7 +4255,7 @@ pub(crate) mod tests {
     // on purpose.
     #[test]
     fn a_decision_says_which_machines_it_filled() {
-        let filled = |machines: &[Machine]| -> Vec<(String, bool)> {
+        let decided = |machines: &[Machine], weights: &Weights| {
             decide_at(
                 &needing(Vec::new()),
                 machines,
@@ -4263,12 +4263,19 @@ pub(crate) mod tests {
                 (&[][..], &Kits::default()),
                 now(),
                 &mut first,
-                &Weights::STARTING,
+                weights,
             )
-            .judged
-            .into_iter()
-            .map(|one| (one.machine, one.filled))
-            .collect()
+        };
+        let filled_by = |machines: &[Machine], weights: &Weights| -> Vec<(String, bool)> {
+            decided(machines, weights)
+                .judged
+                .into_iter()
+                .map(|one| (one.machine, one.filled))
+                .collect()
+        };
+        let filled = |machines: &[Machine]| filled_by(machines, &Weights::STARTING);
+        let none = |names: &[&str]| -> Vec<(String, bool)> {
+            names.iter().map(|&name| (name.to_owned(), false)).collect()
         };
         assert_eq!(
             filled(&[rented("wren", 48), rented("tern", 16)]),
@@ -4289,19 +4296,55 @@ pub(crate) mod tests {
             "with one of the person's own near the best the draw is the old one, \
              so nothing is filled"
         );
+        // A machine is filled only where a roomier one was passed for
+        // it: the tightest set being the draw of before passes none.
+        assert_eq!(
+            filled(&[machine("kestrel", "linux", 16, &[]), rented("wren", 48)]),
+            none(&["kestrel", "wren"]),
+            "wren alone is near the best and has the most room, so none was passed"
+        );
+        assert_eq!(
+            filled(&[rented("wren", 48), rented("tern", 47)]),
+            none(&["wren", "tern"]),
+            "two alike within the band share the draw as before"
+        );
+        assert_eq!(
+            filled(&[rented("wren", 48), pressed(rented("skiff", 8), 50.0)]),
+            none(&["wren", "skiff"]),
+            "skiff keeps too little to be filled, and wren is the roomiest"
+        );
+        assert_eq!(
+            filled(&[
+                pressed(rented("osprey", 2), 50.0),
+                pressed(rented("skiff", 8), 50.0),
+            ]),
+            none(&["osprey", "skiff"]),
+            "where none keeps its room the draw is the old one"
+        );
+        assert_eq!(
+            filled_by(
+                &[rented("wren", 48), rented("tern", 16)],
+                &Weights::for_a_run()
+            ),
+            none(&["wren", "tern"]),
+            "a run fills nothing"
+        );
         let kept = serde_json::to_value(
-            &decide_at(
-                &needing(Vec::new()),
-                &[machine("kestrel", "linux", 47, &[])],
-                &Loads::new(),
-                (&[][..], &Kits::default()),
-                now(),
-                &mut first,
+            &decided(
+                &[rented("wren", 48), rented("tern", 16)],
                 &Weights::STARTING,
             )
-            .judged[0],
+            .judged[1],
         )
         .expect("a judgement is kept");
+        assert_eq!(
+            kept.get("filled"),
+            Some(&serde_json::Value::Bool(true)),
+            "a machine filled says so in the line kept: {kept}"
+        );
+        let alone = [machine("kestrel", "linux", 47, &[])];
+        let kept = serde_json::to_value(&decided(&alone, &Weights::STARTING).judged[0])
+            .expect("a judgement is kept");
         assert_eq!(
             kept.get("filled"),
             None,

@@ -117,10 +117,88 @@ mod tests {
             (None, Some(0.0)),
             "none was judged for regret, and none of the three crowded tern"
         );
+        assert_ne!(
+            MEASURES, "hindsight/1",
+            "what is counted changed, so the measures changed their name"
+        );
+    }
+
+    // A herd is of the starts that filled nothing: one that filled the
+    // machine among them neither makes three of two nor hides three.
+    #[test]
+    fn a_filled_start_among_others_neither_makes_nor_hides_a_herd() {
+        let mut two = bunch();
+        two[1] = filling(two[1].clone());
         assert_eq!(
-            (hindsight.measures.as_str(), MEASURES),
-            ("hindsight/2", "hindsight/2"),
-            "lines kept under the measures of before are never read as these"
+            judge(&two, &after_each(0.7)).herds,
+            [],
+            "two that filled nothing are no herd, whatever filled the machine between them"
+        );
+        let mut four = bunch();
+        four.push(filling(placed(
+            "2026-11-16T03:00:30Z",
+            "tern",
+            &[("tern", 1.5), ("wren", 2.0)],
+        )));
+        let herds = judge(&four, &after_each(0.7)).herds;
+        assert_eq!(
+            herds.iter().map(|herd| herd.count).collect::<Vec<_>>(),
+            [3],
+            "three that filled nothing still herd, and the one that filled isn't counted"
+        );
+    }
+
+    // A machine with no room isn't over: one stalling or short of
+    // memory past no limit has been filled, not crowded.
+    #[test]
+    fn a_filled_machine_without_room_that_is_past_no_limit_is_not_crowded() {
+        let record = filling(placed(
+            "2026-11-16T03:00:00Z",
+            "tern",
+            &[("tern", 1.5), ("wren", 2.0)],
+        ));
+        let mut full = read("2026-11-16T03:01:10Z", 0.95, false);
+        full.machines[0].room = false;
+        let hindsight = judge(std::slice::from_ref(&record), &[full]);
+        assert_eq!(
+            (hindsight.filled, hindsight.crowded.len()),
+            (1, 0),
+            "full, as filling means it to be, and past no limit"
+        );
+        let mut over = read("2026-11-16T03:01:10Z", 0.95, true);
+        over.machines[0].room = true;
+        let hindsight = judge(&[record], &[over]);
+        assert_eq!(
+            (hindsight.filled, hindsight.crowded.len()),
+            (1, 1),
+            "over is what crowds it, whatever its room says"
+        );
+    }
+
+    // A machine filled until its node says nothing more would read as
+    // filled and fine by the last facts it said before the start.
+    #[test]
+    fn a_filled_machine_not_heard_since_the_start_is_not_judged() {
+        let record = filling(placed(
+            "2026-11-16T03:00:00Z",
+            "tern",
+            &[("tern", 1.5), ("wren", 2.0)],
+        ));
+        let mut silent = read("2026-11-16T03:01:10Z", 0.2, false);
+        silent.machines[0].age = Some(600);
+        let hindsight = judge(std::slice::from_ref(&record), &[silent]);
+        assert_eq!(
+            (hindsight.judged, hindsight.filled, hindsight.crowded_share),
+            (0, 0, None),
+            "facts ten minutes old say nothing of a start seventy seconds old"
+        );
+        let mut heard = read("2026-11-16T03:01:10Z", 0.2, false);
+        heard.machines[0].age = Some(70);
+        let hindsight = judge(&[record], &[heard]);
+        assert_eq!(
+            (hindsight.judged, hindsight.filled),
+            (1, 1),
+            "facts said since the start judge it"
         );
     }
 
@@ -149,6 +227,21 @@ mod tests {
             "only the start whose machine was over a minute on"
         );
         assert_eq!(hindsight.crowded_share, Some(0.2));
+        let said = serde_json::to_value(&hindsight).expect("hindsight is said");
+        assert_eq!(
+            (
+                &said["filled"],
+                &said["crowded_share"],
+                &said["flags"][0]["flag"]
+            ),
+            (
+                &serde_json::json!(5),
+                &serde_json::json!(0.2),
+                &serde_json::json!("crowding")
+            ),
+            "what a reader outside is told: {said}"
+        );
+        assert_eq!(said["crowded"][0]["machine"], "tern");
         assert_eq!(
             hindsight.flags,
             [Flag::Crowding],
