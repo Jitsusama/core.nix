@@ -1079,7 +1079,7 @@ mod tests {
     /// with the agent fence's bubblewrap running below it as process
     /// `bubblewrap`.
     fn hosts_above_a_bubblewrap(
-        dir: &std::path::Path,
+        dir: &Path,
         owner: (i32, u64),
         key: &str,
         session: &str,
