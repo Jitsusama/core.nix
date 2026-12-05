@@ -8587,9 +8587,9 @@ second before, so a reader whose look ends within its wait is
 answered from the store as it stood within that second; as a watch
 of the kind begins, or once the look before it is a second old; and
 every five seconds while any watch of it stands. A watch's first
-answer is what the node last held, which is nothing on a node not asked before, and
-what the look then finds follows as a change. A node nobody asks
-reads no quest. Each look measures every quest's README and
+answer is what the node last held, which is nothing on a node not
+asked before, and what the look then finds follows as a change. A
+node nobody asks reads no quest. Each look measures every quest's README and
 documents and reads only the READMEs that changed, on a thread of its
 own, so nothing that asks is held to how long the store takes. One
 look is made at a time. The reader whose ask begins one waits on it
