@@ -258,7 +258,12 @@ The harness mesh's messages and presence, carried between machines:
   socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
   names the realm asked of), which answers them only where the node
   was started with `--worker-senses`, and what a reader says there is
-  told as that account's word, a pointer and never proof.
+  told as that account's word, a pointer and never proof. None of
+  them waits on a node without end, however little at a time it
+  answers, nor reads an answer without end, and what the asker's own
+  account put where the node's socket would stand is passed over for
+  another account's worker socket, since no node on a room is a
+  lane's.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

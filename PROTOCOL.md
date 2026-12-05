@@ -7275,27 +7275,62 @@ the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
 restart it.
 
+A socket standing where the node's own would is no node's where the
+asker's own account owns it and the worker socket it is told is
+another account's: on a room the node is an account of its own, and
+the folder a node's socket is looked for in is one any lane writes
+to. Asked of the realm it is held in, a command that asks the worker
+socket passes such a socket over for it and says so; it is asked only
+where `--socket` names it. What stands there is judged as itself, a
+link as its placer's whatever it points at, and a worker socket that
+isn't there, as while its node restarts, by its folder's account: so
+the command then fails on no node answering, and asks no planted
+socket. Where the node and its worker socket are the asker's own
+account's, as at home, the node's socket is asked as before. A
+command that asks no worker socket asks what stands there still.
+
 `mycelium receptors wants`, `receptors found` and `sensed` ask the
 worker socket by the same rule: no socket named, no node's socket
 there, and `MYCELIUM_REALM` naming the realm asked. A room's reader
 runs in no hold, so its node tells it neither variable and what starts
 it names both; one told the socket and not the realm looks for a
-node's socket, which a room's worker account has none of. `found` says
+node's socket, which a room's worker account has none of, and where
+none answers is told that the worker socket wasn't asked and which
+realm it was told before it fails. `found` says
 eight sayings a connection, the most the socket answers, and what is
-left on a fresh one. A reading cut short after the node took some of
-it, or may have, ends 1 and prints no sum. It says how many lines the
-node took and what became of them, its refusals with their reasons;
-whether the last saying may be taken too, as one the node went on or
-answered with no count may be and one it refused isn't; how many more
-were not taken, refused whole or never said; and how many were no
-JSON, which are never said.
+left on a fresh one, and gives the node ten seconds to read each
+saying whole and ten more to answer it whole, however little of
+either moves at a time; an answer is read no further than 1 MiB. A
+saying the node didn't read in time is told with how many lines
+weren't taken, and no answer is waited for. A reading cut short after
+the node
+took some of it, or may have, ends 1 and prints no sum. It says how
+many lines the node took and what became of them, its refusals with
+their reasons; whether the last saying may be taken too; how many
+more were not taken, refused whole or never said; and how many were
+no JSON or nested too deep, which are never said. A saying may be
+taken where it went whole and the node then went, said nothing in
+time, said more than an answer runs to, answered with no count, or
+said its taking failed part way,
+which it says in words that open `what was found couldn't be taken`.
+It isn't where the node refused it otherwise or never read it whole;
+a refusal the node left behind a saying that broke off is read, and
+is the one told. A line that nests its lists and objects deeper than
+16 is refused by the command, as none of any source does and a node
+reads a saying only so deep, and the rest still go.
 Lines taken are told to cells already, and said again they are found
 as they were. Where the node wasn't started with `--worker-senses`, or
 is from before it took these there, `wants` ends 1, `found` with a
 line to say ends 1 and `sensed` ends 69, each saying which; one from
 before is told to be restarted, its own words after. A node that
 hangs up on the cover, before its answer or part way through it, or
-says nothing within four seconds, is told as that.
+hasn't read the ask whole or answered it whole within four seconds
+each, is told as that, and one that says more than 4 MiB in one line
+is read no further and told as that; a refusal it left behind an ask
+it hung up on is read, and is the one told. `sensed` ends 69 where
+its node hangs up on the ask, or hasn't answered whole within four
+seconds of when its answer was due, a wait's own seconds counted
+first, and 1 where it says more than 16 MiB in one line.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
@@ -8899,7 +8934,8 @@ otherwise says nothing of what is wanted, whatever it printed, so an
 ask that failed is never taken for nothing being wanted. A word that
 can't be a source ends 64 before any node is asked. No node, a node
 that doesn't answer within four seconds or hangs up unanswered, one
-too old to hold the kind, one not started to say the cover through its
+behind a worker socket that says more in a line than a cover runs to,
+one too old to hold the kind, one not started to say the cover through its
 worker socket, and an answer that holds no list of records or a unit
 that is none each end 1, and print nothing. No line and an end of 0
 mean no sense of that source is taken on this machine as the node last
@@ -9080,9 +9116,9 @@ ask, as the session a run's work trees stand in is proved, whose
 presence here goes by that address. An address is no secret, so naming
 one proves nothing, and any other session, and any agent's process
 that is none, is told why it holds none and nothing of the cell; the
-command then ends 77. It ends 69 where no node answers, or one of a
-build before this does, or on a room one not started with
-`--worker-senses`.
+command then ends 77. It ends 69 where no node answers, or one hangs
+up on the ask or says nothing to it in time, or one of a build before
+this does, or on a room one not started with `--worker-senses`.
 
 The person's own login reads any cell's tray on its machine, as it
 alone says what a receptor found: run from a terminal, `mycelium

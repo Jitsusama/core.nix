@@ -73,9 +73,17 @@ pub const ON: &str = "on";
 pub const MOST_SAYINGS: usize = 8;
 
 /// What a node not started to take or say what its cells sense
-/// through its worker socket answers there.
+/// through its worker socket answers there. An asker of another build
+/// knows the refusal by these words, so they stay as they are.
 pub const WORKER_SOCKET_SHUT: &str =
     "this node wasn't started to take or say what its cells sense through its worker socket";
+
+/// How a node opens its refusal of a saying whose taking failed
+/// part way, why after `: `: the one refusal that may follow lines
+/// taken, so an asker told it never counts the saying as not taken.
+/// An asker of another build knows it by these words, so they stay as
+/// they are.
+pub const TAKING_FAILED: &str = "what was found couldn't be taken";
 
 /// The longest a source's name may be.
 const LONGEST_SOURCE: usize = 16;
