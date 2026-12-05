@@ -596,7 +596,7 @@ Provider {
             placedKeys.splice(low, 0, key);
         }
         placings += 1;
-        wrapAhead(false);
+        wrapAhead("");
     }
 
     // While Agents' rows are shown, what moved is wrapped the frame after
@@ -606,9 +606,9 @@ Provider {
     // 2026-11-12). The first letter at home makes only the rows whose words
     // changed meanwhile, as a row moved only in order keeps its wrap: it
     // once made 176 to 185 of them, 11 to 17 ms of letters that took 56 to
-    // 81 (RCTRF8, 2026-11-12). `opening` is true where the launcher
-    // opening is what asks, whose first turn waits on the opening's own
-    // frame alone (WrapAhead.js's later).
+    // 81 (RCTRF8, 2026-11-12). `opening` says how the launcher stands
+    // where its opening is what asks (wrapOpened), and nothing for a
+    // placing.
     function wrapAhead(opening) {
         if (provider.wanted && provider.launcher?.open)
             wrapSoon("shown", opening);
@@ -621,9 +621,20 @@ Provider {
     // 2026-11-13). The rows that kept their words keep their wraps, so
     // this makes only those. Opened into a place, typing searches that
     // place alone, so nothing is.
-    function wrapForTyping() {
+    function wrapForTyping(opening) {
         if (atHome())
-            wrapSoon("typing", true);
+            wrapSoon("typing", opening);
+    }
+    // How the launcher stands as it opens (WrapAhead.js's opened): drawn
+    // already where a kept opening's fill is what opens it, by the fill it
+    // names, which the launcher holds only while that fill opens it; made
+    // whole, or opened any other way, its own frame is still to come. An
+    // opening not yet drawn wraps its first rows on that frame alone, and
+    // one drawn has the fallback from the first, since the frame after a
+    // fill is one niri may not send (WrapAhead.js's later).
+    function wrapOpened() {
+        const launcher = provider.launcher;
+        return WrapAhead.opened(launcher?.fillOpening === true ? launcher.openFilledBy : "");
     }
     function atHome() {
         const launcher = provider.launcher;
@@ -696,11 +707,7 @@ Provider {
     function wrapOwed() {
         const held = rowsKind?.held ?? {};
         const orchestrators = source("orchestrators");
-        const here = Object.create(null);
-        for (const session of Sessions.running.concat(Sessions.parked)) {
-            if (typeof session.address === "string")
-                here[session.address] = true;
-        }
+        const here = WrapAhead.addressed(Sessions.running.concat(Sessions.parked));
         return {
             shown: [WrapAhead.owed(placing.keys,
                 key => key in wrapped || !wrappable(held[key]?.row, here),
@@ -718,7 +725,7 @@ Provider {
             rowOf(key, held);
         for (const one of now[1])
             closedKept(one, orchestrators);
-        for (const key of now[2] ?? [])
+        for (const key of now[2])
             top.rowAt(key);
     }
 
@@ -2959,8 +2966,9 @@ Provider {
         target: provider.launcher
 
         function onOpenChanged() {
-            provider.wrapAhead(true);
-            provider.wrapForTyping();
+            const opening = provider.wrapOpened();
+            provider.wrapAhead(opening);
+            provider.wrapForTyping(opening);
             // Offers are a provider or two, asked at most every ten minutes
             // (Cloud.stale), so unlike the places they're asked at an opening:
             // In the Cloud is then listed the first time Start New Work opens.
