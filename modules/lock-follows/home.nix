@@ -1,8 +1,12 @@
 # Keeps core's lock on the inputs named following their upstreams by
-# itself: every 15 minutes, lock-follows (lock-follows.sh) opens a draft
-# pull request moving each to its upstream's newest commit, once main's
-# lock is behind, and closes the one it replaces. It never merges, so each
-# still lands through review and the checks a lock change runs. Cadence's
+# itself: every 15 minutes, lock-follows (lock-follows.sh) opens a pull
+# request moving each to the commit its upstream's green branch names,
+# the newest whose checks all passed, once main's lock is behind, and
+# closes a draft it replaces. It opens it ready, for the merge train that
+# boards each by itself and lands it once its checks pass, with no person
+# reading it, and opens no other while one of its own is open ready. It
+# never merges itself; `ready = false` puts a person back before each
+# lands, and closing one by hand declines only its rev. Cadence's
 # mycelium-to-lock measure bars the wait at an hour, and a bump by hand
 # waits on someone noticing.
 #
@@ -63,6 +67,28 @@ in
       type = lib.types.strMatching "[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*";
       default = "lock-follows";
     };
+    green = lib.mkOption {
+      description = ''
+        The ref of each followed input's upstream naming its newest
+        commit whose checks all passed, moved forward only by its owner:
+        that commit is locked, rather than the upstream's newest, while
+        it's on the first-parent line of the branch flake.lock follows and
+        after main's lock. An input whose upstream has no such branch isn't
+        followed at all. Null follows the newest.
+      '';
+      type = lib.types.nullOr (lib.types.strMatching "refs/heads/.+");
+      default = "refs/heads/green";
+    };
+    ready = lib.mkOption {
+      description = ''
+        Whether each pull request opens ready, for a merge train that boards
+        each new one by itself and lands it with no person reading it,
+        rather than as a draft. While one of its own is open ready, no
+        other opens; it is the train's until it merges or is closed.
+      '';
+      type = lib.types.bool;
+      default = true;
+    };
     prCommand = lib.mkOption {
       description = ''
         The command pull requests are listed, opened, commented on and
@@ -86,7 +112,7 @@ in
     home.packages = [ program ];
 
     systemd.user.services.lock-follows = {
-      Unit.Description = "Opens a pull request moving core's lock to each followed input's newest";
+      Unit.Description = "Opens a pull request moving core's lock on each followed input forward";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs (
@@ -102,8 +128,13 @@ in
             "${state}/runs.jsonl"
             "--pr"
             cfg.prCommand
-            "--"
           ]
+          ++ lib.optionals (cfg.green != null) [
+            "--green"
+            cfg.green
+          ]
+          ++ lib.optional cfg.ready "--ready"
+          ++ [ "--" ]
           ++ cfg.inputs
         );
         Environment = [ "PATH=${path}" ];

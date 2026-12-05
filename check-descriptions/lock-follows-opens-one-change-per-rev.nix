@@ -9,5 +9,11 @@
   with someone's file amended in; ends non-zero when opening fails and opens on the pushed branch
   next run, a fork's closed draft of that name declining nothing; leaves the older open when its
   close fails, and closed with its branch kept when its delete is refused, saying so; and ends
-  with 75 when listing changes or fetching fails, writing a line for each run
+  with 75 when listing changes or fetching fails, writing a line for each run; given a green ref,
+  does nothing while it's missing, off the followed branch's first-parent line, at or behind main's
+  lock, or while main's lock is off upstream's main; opens a ready change locking the green commit
+  rather than upstream's newest, saying the move in full on a line of its own, replacing its own
+  older draft and its own ready one moving from a rev main no longer locks; waits on its own ready
+  one, says it's stuck past two hours and ends 1, and replaces it once a hand moves main's lock
+  under it; and stops before pushing, naming the step, when nix moves more than the rev
 ''
