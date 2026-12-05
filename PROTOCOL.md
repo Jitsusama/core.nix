@@ -7469,7 +7469,8 @@ budgets name no `key` command. It takes one only from that link's
 own end, by the path its asks come, and refuses a client of its
 socket that names the machine, saying so in its log once, so no
 process of the account can put its own budget and upstream in place.
-It keeps it in memory alone, never on disk or in a log, for 25
+It keeps it in memory, and in one file kept in memory as said below,
+never on disk or in a log, for 25
 minutes past the last it was handed while a link reaches the lender,
 so a lender that stops handing can't leave one standing; each it
 takes replaces the last whole, and
@@ -7500,10 +7501,11 @@ day's count, counted as before by the UTC day, until a day past the
 last its node took it, when the log says it ended. That day spans two
 UTC days, so a machine out of reach may make up to twice
 `requests_a_day` and spend up to twice `usd_a_day` before it ends. It
-is a day of the machine's running, one asleep counting none of it,
-and where the lender dialled the link it runs from when that link
-last gave the node what it held, as it does each time the node starts
-again, which may be later than the lender said it.
+is a day by the clock or of the machine's running, whichever says
+longer, so a machine asleep still counts it and a clock set back
+doesn't stretch it. Where the lender dialled the link it runs from
+when that link last gave the node what it held, as it does each time
+the node starts again, which may be later than the lender said it.
 
 The node's log says that it lends so at the first lend made past the
 25 minutes, with how long ago it was handed and that no link reaches
@@ -7520,9 +7522,26 @@ machine no link reaches, and a lender whose node or machine is
 stopped is one no link reaches. So stopping it is no cut, and a
 budget cut on it bites there only once a link is back or the day
 ends, though `mycelium lend cut` run on the borrowing machine still
-cuts it at once. A node that starts again holds nothing until it is
-handed one again, which a link its lender dialled does as the node
-takes its asks.
+cuts it at once.
+
+A node that starts again holds what the node before it was handed,
+as old as it was, so one started while no link reaches its lender
+goes on lending. Each hand a node takes it writes whole to
+`handed.json` in the `mycelium` folder of its login's runtime folder,
+beside its sockets: a file of mode 600 in a folder of mode 700, its
+account's alone, read once as a node starts. The file holds the key.
+So it is written only where the system says that folder is kept in
+memory, on a tmpfs or a ramfs, as a room's is, and never by what kind
+of machine this is; where the system can't say, as off Linux, nothing
+is written, the log says so once, and a node that starts again holds
+nothing until it is handed again, which a link its lender dialled
+does as the node takes its asks. The file is removed when what was
+handed is taken back, is replaced by one the node refuses, or has
+ended, so nothing kept outlives what stands. One that fails a check,
+of its owner, its mode, its folder, its age, its shape or the lend it
+names, or that is a link, is removed unread, and the log says which
+check and never what the file held. The tokens fed with a hand are
+never in it, and a machine that restarts keeps none of it.
 
 A machine that falls back counts a lend on both machines, so in a day
 it may make up to twice `requests_a_day` and spend up to twice

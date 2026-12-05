@@ -142,9 +142,32 @@ fn a_lend_handed_here_is_held_again_by_a_node_started_after_until_taken_back() {
 #[test]
 fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
     let (disk, memory) = (tempfile::tempdir().expect("a folder"), in_memory());
+    let unkept = || said("isn't kept through its node's start").len();
     for runtime in [disk.path(), memory.path()] {
         let memory = is_memory(runtime);
+        let before = unkept();
         handed_and_gone(runtime);
+        assert_eq!(
+            unkept() - before,
+            usize::from(!memory),
+            "the log says where it isn't kept, and only there"
+        );
+        assert_eq!(
+            runtime.join("mycelium").exists(),
+            memory,
+            "and no folder is made for it there"
+        );
+        let twice = started(runtime);
+        for _ in 0..2 {
+            twice
+                .hand(hands(&runtime.join("relay.sock"), "Bearer handed-key"))
+                .expect("the lend is taken");
+        }
+        assert_eq!(
+            unkept() - before,
+            2 * usize::from(!memory),
+            "once a lender, however often it is handed"
+        );
         assert_eq!(
             is_kept(runtime),
             memory,
@@ -276,5 +299,16 @@ fn a_kept_lend_stands_from_when_it_was_handed_and_not_from_its_nodes_start() {
     assert!(
         nearly.lends(),
         "as it does a minute short of a day after it was handed"
+    );
+
+    let linked = started(runtime);
+    linked.sees("osprey", || true);
+    assert!(
+        !linked.lends(),
+        "where a link reaches its lender it has ended for good"
+    );
+    assert!(
+        !is_kept(runtime),
+        "and what has ended is kept no more, so no node started after holds it"
     );
 }

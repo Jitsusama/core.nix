@@ -17,6 +17,7 @@
 mod drain;
 pub mod feeds;
 mod health;
+mod kept;
 mod plain_file;
 mod spend;
 #[cfg(test)]
@@ -348,8 +349,15 @@ enum Source {
 struct Held {
     /// What it was handed.
     hands: Hands,
-    /// When.
+    /// When this lender came to hold it: as it was handed, or as this
+    /// lender was made holding what the one before it kept.
     at: Instant,
+    /// How long before that it was handed: nothing, but for one kept
+    /// through its node's start.
+    before: Duration,
+    /// When it was handed by the clock, in whole seconds since the
+    /// epoch, which goes on while the machine sleeps.
+    handed: i64,
     /// When no link was last seen to reach the machine that handed it,
     /// if one ever wasn't.
     apart: Option<Instant>,
@@ -359,6 +367,63 @@ struct Held {
     ended: bool,
     /// The lends made of it past the time it stands with a link.
     past: Past,
+}
+
+impl Held {
+    /// `hands`, handed `before` ago by a clock that reads `clock` now.
+    fn of(hands: Hands, before: Duration, clock: i64) -> Self {
+        Self {
+            hands,
+            at: Instant::now(),
+            before,
+            handed: clock.saturating_sub(i64::try_from(before.as_secs()).unwrap_or(i64::MAX)),
+            apart: None,
+            ended: false,
+            past: Past::default(),
+        }
+    }
+
+    /// How long ago it was handed, at `now`.
+    fn ago(&self, now: Instant) -> Duration {
+        now.saturating_duration_since(self.at)
+            .saturating_add(self.before)
+    }
+
+    /// How long ago it was handed at `now`, as its day is weighed: the
+    /// longer of that and of what a clock reading `clock` says, so
+    /// neither a machine asleep, which only the clock counts, nor a
+    /// clock set back carries it past [`HANDED_APART_MOST`].
+    fn day_ago(&self, now: Instant, clock: i64) -> Duration {
+        let by_clock = u64::try_from(clock.saturating_sub(self.handed)).unwrap_or(0);
+        self.ago(now).max(Duration::from_secs(by_clock))
+    }
+}
+
+/// What the lender before this one kept through its node's start, held
+/// again by the one a node makes as it starts, where it is still a lend
+/// this machine may take, upstream within `runtime`: as old as it was,
+/// and as one not yet seen apart from the machine that handed it. One
+/// that is no such lend is removed, as one that fails any other check
+/// is ([`kept::Keeps::kept`]).
+fn held_again(kept: &kept::Keeps, runtime: Option<&Path>) -> Option<Held> {
+    let clock = clock();
+    let (hands, ago) = kept.kept(clock)?;
+    if hands.is_taken_back() || handed_written(&hands, runtime).is_err() {
+        kept.removed("it is no lend");
+        return None;
+    }
+    said!(
+        "mycelium: this machine holds again what it was handed {} ago, kept through its \
+         node's start in {}",
+        spelt(ago),
+        kept.file().display()
+    );
+    Some(Held::of(hands, ago, clock))
+}
+
+/// The clock now, in whole seconds since the epoch.
+fn clock() -> i64 {
+    jiff::Timestamp::now().as_second()
 }
 
 /// The lends made of what a lender was handed past the time that stands
@@ -405,6 +470,11 @@ pub struct Lender {
     /// The machine that handed it its lend, once the node holding it has
     /// said how it is seen ([`Self::sees`]).
     from: OnceLock<HandedBy>,
+    /// Where what it is handed is kept through its node's start, for
+    /// one handed its lend that has a runtime folder to keep it in.
+    kept: Option<kept::Keeps>,
+    /// Set once the log has said that what it is handed isn't kept.
+    unkept: OnceLock<()>,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -431,6 +501,8 @@ impl Lender {
             runtime,
             lasts: HANDED_LASTS,
             from: OnceLock::new(),
+            kept: None,
+            unkept: OnceLock::new(),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -453,15 +525,41 @@ impl Lender {
     /// nothing until it hands something, keeping its counts and cuts in
     /// `folder`, cut off by the cuts in `cut_beside` too, and finding an
     /// upstream not named whole within `runtime`.
+    ///
+    /// What it is handed it keeps within `runtime` too, where that
+    /// folder is kept in memory ([`kept`]), and it holds from the first
+    /// what a lender before it kept there: so a node that starts again
+    /// while no link reaches the machine it borrows from, which can't
+    /// hand it again, goes on lending what it was handed.
     #[must_use]
     pub fn handed_in(folder: PathBuf, cut_beside: PathBuf, runtime: Option<PathBuf>) -> Self {
+        Self::handed_keeping(folder, cut_beside, runtime, true)
+    }
+
+    /// A lender as [`Self::handed_in`] makes, keeping what it is handed
+    /// through its node's start only where `keeps` says.
+    fn handed_keeping(
+        folder: PathBuf,
+        cut_beside: PathBuf,
+        runtime: Option<PathBuf>,
+        keeps: bool,
+    ) -> Self {
+        let kept = runtime
+            .as_deref()
+            .filter(|_| keeps)
+            .map(kept::Keeps::within);
+        let held = kept
+            .as_ref()
+            .and_then(|kept| held_again(kept, runtime.as_deref()));
         Self {
-            source: Source::Handed(Mutex::new(None)),
+            source: Source::Handed(Mutex::new(held)),
             folder,
             cut_beside: Some(cut_beside),
             runtime,
             lasts: HANDED_LASTS,
             from: OnceLock::new(),
+            kept,
+            unkept: OnceLock::new(),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -506,13 +604,17 @@ impl Lender {
     /// its counts and cuts in a folder of their own within this machine's
     /// [`folder`], apart from a lend file's, though cut off by the cuts
     /// kept there, which `mycelium lend cut` writes; and finding an
-    /// upstream within the login's runtime folder.
+    /// upstream within the login's runtime folder, where it keeps what
+    /// it is handed through its node's start too. A test's build keeps
+    /// nothing there and reads nothing kept there: that folder is the
+    /// login's own, where this machine's node may be keeping its lend.
     #[must_use]
     pub fn handed() -> Self {
-        Self::handed_in(
+        Self::handed_keeping(
             folder().join("handed"),
             folder(),
             crate::place::login_runtime(),
+            !cfg!(test),
         )
     }
 
@@ -526,6 +628,10 @@ impl Lender {
     /// stands with a link ([`Self::lent_past`]), the log says how many
     /// and what they were charged by now, since only now can the machine
     /// that handed it have its say. Refused by a lender reading a file.
+    ///
+    /// What it takes it keeps through its node's start, in place of what
+    /// it kept before, and what it is left holding nothing it keeps no
+    /// more ([`kept`]); where it can't keep it, the log says why, once.
     ///
     /// # Errors
     ///
@@ -543,37 +649,52 @@ impl Lender {
             (None, Ok(()))
         } else {
             match handed_written(&hands, self.runtime.as_deref()) {
-                Ok(_) => {
-                    let held = Held {
-                        hands,
-                        at: now,
-                        apart: None,
-                        ended: false,
-                        past: Past::default(),
-                    };
-                    (Some(held), Ok(()))
-                }
+                Ok(_) => (Some(Held::of(hands, Duration::ZERO, clock())), Ok(())),
                 Err(why) => (None, Err(why)),
             }
         };
-        let was = std::mem::replace(
-            &mut *held
+        let (was, unkept) = {
+            // Kept as it is held, so what is kept is never other than
+            // what was handed last.
+            let mut held = held
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-            handed,
-        );
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let unkept = self.keep(handed.as_ref());
+            (std::mem::replace(&mut *held, handed), unkept)
+        };
+        if let Some(why) = unkept
+            && self.unkept.set(()).is_ok()
+        {
+            said!(
+                "mycelium: what {} hands this machine isn't kept through its node's start, \
+                 so a node started again holds nothing until it is handed again: {why}",
+                self.from()
+            );
+        }
         if let Some(was) = was.filter(|was| was.past.lends > 0) {
             let from = self.from();
             said!(
                 "mycelium: this machine heard from {from} again, {} after {from} last handed \
                  it a lend: with no link reaching {from} it lent {} past when that lend \
                  stands with a link, charged ${} by now",
-                spelt(now.saturating_duration_since(was.at)),
+                spelt(was.ago(now)),
                 was.past.lends,
                 usd(was.past.charged)
             );
         }
         taken
+    }
+
+    /// Keeps `held` through its node's start in place of what was kept,
+    /// or nothing where it holds nothing; why it isn't kept, where it
+    /// should be and can't.
+    fn keep(&self, held: Option<&Held>) -> Option<String> {
+        let kept = self.kept.as_ref()?;
+        let Some(held) = held else {
+            kept.forget();
+            return None;
+        };
+        kept.keep(&held.hands, held.handed).err()
     }
 
     /// What it was handed last, while that stands: none once it is taken
@@ -597,7 +718,9 @@ impl Lender {
     /// that link blinks. A day on with no link, the log says it ended and
     /// what was lent of it past its time. A lender not yet told how that
     /// machine is seen ([`Self::sees`]) ends nothing for good, since it
-    /// can't tell a link from none.
+    /// can't tell a link from none. What has ended for good is kept
+    /// through its node's start no more, so no node started after
+    /// holds it again.
     fn held_at(&self, now: Instant) -> Option<Hands> {
         let Source::Handed(held) = &self.source else {
             return None;
@@ -615,20 +738,27 @@ impl Lender {
             if apart {
                 held.apart = Some(now);
             }
-            let stood_from = held.apart.map_or(held.at, |apart| apart.max(held.at));
-            let ago = now.saturating_duration_since(held.at);
-            let within_day = ago < HANDED_APART_MOST;
-            if within_day && (apart || now.saturating_duration_since(stood_from) < self.lasts) {
+            let ago = held.ago(now);
+            let stood = held
+                .apart
+                .filter(|apart| *apart > held.at)
+                .map_or(ago, |apart| now.saturating_duration_since(apart));
+            let day_ago = held.day_ago(now, clock());
+            let within_day = day_ago < HANDED_APART_MOST;
+            if within_day && (apart || stood < self.lasts) {
                 return Some(held.hands.clone());
             }
             if !told {
                 return None;
             }
             held.ended = true;
+            if let Some(kept) = &self.kept {
+                kept.forget();
+            }
             if within_day || !apart {
                 return None;
             }
-            (ago, (held.past.lends, held.past.charged))
+            (day_ago, (held.past.lends, held.past.charged))
         };
         let from = self.from();
         said!(
@@ -661,7 +791,7 @@ impl Lender {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let held = held.as_mut()?;
-            let ago = now.saturating_duration_since(held.at);
+            let ago = held.ago(now);
             if ago < self.lasts {
                 return None;
             }
@@ -738,6 +868,23 @@ impl Lender {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .map(|held| held.at)
+    }
+
+    /// Has the clock say what it holds was handed `seconds` earlier, as
+    /// it would had the machine slept that long since, so a test can
+    /// weigh its day by the clock without the clock being set.
+    #[cfg(test)]
+    fn handed_earlier_by_clock(&self, seconds: i64) {
+        let Source::Handed(held) = &self.source else {
+            return;
+        };
+        if let Some(held) = held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_mut()
+        {
+            held.handed -= seconds;
+        }
     }
 
     /// Whether it lends anything now: one reading a file always may, and
