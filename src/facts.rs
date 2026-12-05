@@ -697,7 +697,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
 /// what places work or eases a machine. A machine within another, and
-/// one whose kernel can't say its room, say what they said untold.
+/// one whose kernel can't say its room, say no room once told, their
+/// own login's record unread as any told node's is: a node is told of
+/// a record only where its kernel says the rest, as a room's does.
 /// Whose work is queued is still read from its own login's record.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
     let told = sources.told_queue.as_deref();
