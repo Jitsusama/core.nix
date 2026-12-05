@@ -615,6 +615,36 @@ impl Guard {
         }
     }
 
+    /// How a pass on the watched filesystem `device`, made `band` for
+    /// `why`, spaces its Nix deletes: the filesystem's path, its band when
+    /// it holds the store, since only a pass there says anything of the
+    /// store's garbage, whether the deletes are spaced, and how they meet
+    /// a rest for little. Spaced only for deletes that took too little, a
+    /// pass goes on past the garbage it keeps for that, unless an account
+    /// asked for that garbage: its ask is answered waiting, as the asker
+    /// reads a collected one as garbage taken.
+    fn deletes_on(
+        &self,
+        device: u64,
+        band: Band,
+        why: Why,
+    ) -> Option<(PathBuf, Option<Band>, bool, ForLittle)> {
+        let unpaid = self.deletes_unpaid;
+        let on_store = self.store().is_some_and(|(_, store)| store == device);
+        self.watched.get(&device).map(|watched| {
+            let forecast = matches!(why, Why::Reach).then_some(band);
+            let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
+            let spaced = spacing(unpaid);
+            let little = match (spaced && !spacing(false), why) {
+                (false, _) => ForLittle::No,
+                (true, Why::Collect) => ForLittle::Waits,
+                (true, _) => ForLittle::GoesOn,
+            };
+            let store = on_store.then_some(watched.band);
+            (watched.path.clone(), store, spaced, little)
+        })
+    }
+
     /// Runs a pass over what lies on the watched filesystem `device` and
     /// journals it.
     pub(super) fn pass_on(
@@ -631,25 +661,7 @@ impl Guard {
         thresholds: Thresholds,
         scan: &mut Scan,
     ) -> End {
-        let unpaid = self.deletes_unpaid;
-        // Only a pass on the store's own disk says anything of its garbage.
-        let on_store = self.store().is_some_and(|(_, store)| store == device);
-        // Spaced only for deletes that took too little, a pass goes on past
-        // the garbage it keeps for that, unless an account asked for that
-        // garbage: its ask is answered waiting, as the asker reads a
-        // collected one as garbage taken.
-        let Some((path, store, spaced, little)) = self.watched.get(&device).map(|watched| {
-            let forecast = matches!(why, Why::Reach).then_some(band);
-            let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
-            let spaced = spacing(unpaid);
-            let little = match (spaced && !spacing(false), why) {
-                (false, _) => ForLittle::No,
-                (true, Why::Collect) => ForLittle::Waits,
-                (true, _) => ForLittle::GoesOn,
-            };
-            let store = on_store.then_some(watched.band);
-            (watched.path.clone(), store, spaced, little)
-        }) else {
+        let Some((path, store, spaced, little)) = self.deletes_on(device, band, why) else {
             return End::Exhausted;
         };
         // Told before it starts, since each beat as it works writes the
