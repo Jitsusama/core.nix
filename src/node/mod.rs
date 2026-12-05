@@ -46000,8 +46000,10 @@ esac
             matches!(&plain, Err(why) if why.contains(unattended)),
             "the same agent's ask of the person's form isn't: {plain:?}"
         );
-        // Nor Dory's own pi's: refused as the person's ask is, by the
-        // arrival's own fence, before what its asker runs in is read.
+        // Nor that of a pi no session here claims, as Dory's is to
+        // this node, which files Dory under another id: refused as
+        // the person's ask is, by the arrival's own fence, which is
+        // weighed ahead of what its asker runs in.
         asks_below(&socket, 7004);
         let own = takes_carried(&socket, "s-dory", "wren").await;
         assert!(refused(&own, unattended), "nor its own: {own:?}");
@@ -46015,16 +46017,19 @@ esac
         );
         // Where the arrival's own fence is taken, an agent's ask is
         // judged in its asker's besides: gull, a Mac fencing no held
-        // start, takes Dory from the person and not from Dory's own pi,
-        // which a test's node, reading no fence of it, judges strict.
-        // No node here can show an asker unfenced, so nothing holds
-        // that one raises nothing (round 000091).
+        // start, takes Dory from the person and not from an agent's
+        // pi that no session here claims, which the node judges
+        // strict (round 000096: Dory is filed under another id, so
+        // its claim of that pi is dropped as forged). No node asked
+        // over its socket here can show an asker unfenced; that one
+        // raises nothing is held where a node's own method is asked
+        // (`the_node_carrying_on_asks_as_it_vouched_while_the_asker_ran`).
         let persons = takes_carried(&socket, "s-dory", "gull").await;
         assert!(persons.is_ok(), "gull takes it of the person: {persons:?}");
         asks_below(&socket, 7004);
         let own = takes_carried(&socket, "s-dory", "gull").await;
         assert!(
-            refused(&own, "gull is a Mac") && refused(&own, "its asker runs strictly fenced"),
+            refused(&own, "gull is a Mac") && refused(&own, "its asker runs"),
             "an agent's ask is raised to the fence it is judged in: {own:?}"
         );
         asks_as_the_person(&socket);
@@ -46208,8 +46213,6 @@ esac
         );
     }
 
-    /// HARBOR's presence once its session has ended, claiming the agent
-    /// fence it ran in.
     /// One still listed that claims no fence, or one that can't be
     /// read, or says no word of one, arrives strict, never in the fence
     /// told (round 000061): s-harbour in `store`, ended, asked of the
@@ -46218,12 +46221,13 @@ esac
     async fn harbour_unread_arrives_strict(socket: &Path, store: &Memory) {
         let holds_none = "wren declares that no agent's session starts strictly fenced there";
         let claims = [Some(Value::Null), Some(json!(7)), None];
+        let names = ["null", "a number", "no word of a fence"];
         let listed: [fn(&Session) -> bool; 3] = [
             |one| one.presence.get("fence").is_some_and(Value::is_null),
             |one| one.presence.get("fence").is_some_and(Value::is_number),
             |one| one.presence.get("fence").is_none(),
         ];
-        for (claim, listed) in claims.into_iter().zip(listed) {
+        for ((claim, listed), name) in claims.into_iter().zip(listed).zip(names) {
             let mut unread = harbour_once_ended();
             let words = unread.as_object_mut().expect("a presence is an object");
             match claim {
@@ -46235,11 +46239,13 @@ esac
             let strict = takes_carried(socket, "s-harbour", "wren").await;
             assert!(
                 matches!(&strict, Err(why) if why.contains(holds_none)),
-                "a claim that can't be read is strict: {strict:?}"
+                "a claim of {name} is read as strict: {strict:?}"
             );
         }
     }
 
+    /// HARBOR's presence once its session has ended, claiming the agent
+    /// fence it ran in.
     fn harbour_once_ended() -> Value {
         json!({
             "session": "s-harbour", "addresses": ["HARBOR"], "groups": [], "busy": false,
@@ -47341,6 +47347,28 @@ esac
             shared.unfenced_asking(By::Agent(Kind::None), strict).await,
             None,
             "but a start declaring the strict fence is never shown unfenced"
+        );
+        // Round 000096: an agent shown unfenced raises nothing in the
+        // look before a person's form of a carry, and one not shown so
+        // is judged in its own fence besides: Dory's arrival, declaring
+        // none, on gull, a Mac fencing no held start.
+        let gull = person_reaches(&Memory::default(), "gull", |one| {
+            one.system = Some("macos".to_owned());
+        });
+        let dory = crate::carry::Done {
+            session: "s-dory".to_owned(),
+            started_before: None,
+        };
+        let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", "gull", &dory, None);
+        let asked = |unfenced: bool| {
+            let asks = (By::Agent(Kind::Fence), unfenced);
+            shared.refused_once_there(&arrival, std::slice::from_ref(&gull), asks)
+        };
+        assert_eq!(asked(true), None, "shown unfenced, its ask raises nothing");
+        let raised = asked(false).unwrap_or_default();
+        assert!(
+            raised.contains("gull is a Mac") && raised.contains("its asker runs fenced"),
+            "not shown so, it is judged in the fence it asks in besides: {raised}"
         );
     }
 
