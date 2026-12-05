@@ -356,20 +356,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
                     built_elsewhere.asking(&config, &heads)
                 } else {
-                    // A system built elsewhere is had while a switch
-                    // spaces the next, once at each heads, so the ask that
-                    // follows finds it here; what it would ask is said
-                    // and dropped until then.
-                    if config.built_elsewhere.is_some()
-                        && follower.should_build_ahead(&heads, &ended, Instant::now(), every)
-                        && let Some(had) = built_elsewhere.asking(&config, &heads)
-                    {
-                        follower.built_ahead(&heads);
-                        println!(
-                            "{}",
-                            update_to_main::stamped(&follow::had_ahead_at(&heads, had.system()))
-                        );
-                    }
+                    built_elsewhere.ahead(&config, &mut follower, &heads, &ended, every);
                     None
                 };
                 if let Some(asking) = asking {
@@ -454,6 +441,29 @@ struct Elsewhere {
 }
 
 impl Elsewhere {
+    /// Has a system built elsewhere at `heads` while a switch spaces the
+    /// next ask, once at each heads, so the ask that follows finds it
+    /// here; what it would ask is said and dropped until then.
+    fn ahead(
+        &mut self,
+        config: &Config,
+        follower: &mut Follower,
+        heads: &Followed,
+        ended: &str,
+        every: Duration,
+    ) {
+        if config.built_elsewhere.is_some()
+            && follower.should_build_ahead(heads, ended, Instant::now(), every)
+            && let Some(had) = self.asking(config, heads)
+        {
+            follower.built_ahead(heads);
+            println!(
+                "{}",
+                update_to_main::stamped(&follow::had_ahead_at(heads, had.system()))
+            );
+        }
+    }
+
     /// What the follower asks at `heads`, by the config's command for a
     /// system built elsewhere where it has one, or none while that
     /// command names no system there, so nothing is ever built here in its
