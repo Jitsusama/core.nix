@@ -158,16 +158,8 @@ fn watching(
 ) -> Result<ExitCode, String> {
     let state = State::from_env();
     state.make()?;
-    // Read before anything runs, so a count the net can't keep stops it
-    // here, and said where its own lines go when it isn't the usual one.
-    let at_once = watch::count_said()?;
-    if at_once != watch::AT_ONCE {
-        eprintln!(
-            "merge-net: runs {at_once} VM tests at once, as {} says, where it would run {}",
-            watch::AT_ONCE_SAID,
-            watch::AT_ONCE
-        );
-    }
+    // Read before anything runs, and said in the net's own log.
+    watch::count_said(&state);
     // The train starts as, and follows, the build the watch follows, not
     // whichever build asked for it. A watch that can't say so still
     // watches: the train then starts as the asker's build, as before.

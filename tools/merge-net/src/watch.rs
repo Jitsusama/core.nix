@@ -151,47 +151,73 @@ pub const AT_ONCE: usize = 12;
 /// with a new build.
 pub const AT_ONCE_SAID: &str = "MERGE_NET_AT_ONCE";
 
+/// The most a machine may say: twice `AT_ONCE`, six builders' room. A
+/// count past it is a slip, as 120 for 12, and a search alone would try
+/// that many merges a step, two runs each.
+const AT_MOST: usize = 24;
+
 /// The count the net's environment said, once `count_said` has read it.
 static SAID: OnceLock<usize> = OnceLock::new();
 
 /// Read the count the net's environment says, once, as the net starts,
-/// so a count it can't keep stops it there rather than running twelve
-/// where fewer were meant.
-pub fn count_said() -> Result<usize, String> {
-    let said = match std::env::var(AT_ONCE_SAID) {
-        Ok(said) => Some(said),
-        Err(std::env::VarError::NotPresent) => None,
+/// and say it in the net's log where it isn't the usual one. A count the
+/// net can't keep runs the least it can, `SPLITS`, with a line saying
+/// why, rather than twelve where fewer were meant. It doesn't stop the
+/// net: its unit starts it again each minute, so a refusal would leave
+/// main unwatched with nothing in the net's log to say so.
+pub fn count_said(state: &State) -> usize {
+    let (count, wrong) = match std::env::var(AT_ONCE_SAID) {
+        Ok(said) => counted(Some(&said)),
+        Err(std::env::VarError::NotPresent) => counted(None),
         Err(std::env::VarError::NotUnicode(said)) => {
-            return Err(format!(
-                "{AT_ONCE_SAID} is {}, which is no count",
-                said.display()
-            ));
+            let wrong = format!("{AT_ONCE_SAID} is {}, which is no count", said.display());
+            (SPLITS, Some(wrong))
         }
     };
-    let count = counted(said.as_deref())?;
-    Ok(*SAID.get_or_init(|| count))
+    let count = *SAID.get_or_init(|| count);
+    count_told(state, count, wrong.as_deref());
+    count
 }
 
-/// The count `said` names, or `AT_ONCE` with nothing said. A count under
-/// `SPLITS` is refused, since a search's step tries that many merges at
-/// once whatever the room.
-fn counted(said: Option<&str>) -> Result<usize, String> {
-    let Some(said) = said else {
-        return Ok(AT_ONCE);
-    };
-    match said.trim().parse::<usize>() {
-        Ok(count) if count >= SPLITS => Ok(count),
-        Ok(count) => Err(format!(
-            "{AT_ONCE_SAID} is {count}, under the {SPLITS} merges one step of a search tries at once"
-        )),
-        Err(error) => Err(format!(
-            "{AT_ONCE_SAID} is {said:?}, which is no count: {error}"
-        )),
+/// Say in the net's log that it runs `count` at once, where that isn't
+/// `AT_ONCE`, with what a machine may then see at once, and before it
+/// what was `wrong` with the count its environment said.
+fn count_told(state: &State, count: usize, wrong: Option<&str>) {
+    if let Some(wrong) = wrong {
+        state.say(&format!("{wrong}, so the net runs the least it can keep"));
+    }
+    if count != AT_ONCE {
+        state.say(&format!(
+            "runs {count} VM tests at once in a round where it would run {AT_ONCE}, and up to \
+             about four times that with the quick look and the searches beside it"
+        ));
     }
 }
 
-/// How many VM tests run at once: what the net's environment said as it
-/// started, or `AT_ONCE`.
+/// The count `said` names, and what was wrong with it where the net can't
+/// keep it. Nothing said, or only space, as a unit says to take a count
+/// back, is `AT_ONCE`. A count under `SPLITS`, which a search's step
+/// tries at once whatever the room, over `AT_MOST`, or no number, is
+/// `SPLITS`: fewer were meant, or nobody can say what was.
+fn counted(said: Option<&str>) -> (usize, Option<String>) {
+    let Some(said) = said.map(str::trim).filter(|said| !said.is_empty()) else {
+        return (AT_ONCE, None);
+    };
+    let wrong = match said.parse::<usize>() {
+        Ok(count) if (SPLITS..=AT_MOST).contains(&count) => return (count, None),
+        Ok(count) if count < SPLITS => format!(
+            "{AT_ONCE_SAID} is {count}, under the {SPLITS} merges one step of a search tries at once"
+        ),
+        Ok(count) => format!("{AT_ONCE_SAID} is {count}, over the {AT_MOST} the net takes"),
+        Err(error) => format!("{AT_ONCE_SAID} is {said:?}, which is no count: {error}"),
+    };
+    (SPLITS, Some(wrong))
+}
+
+/// How many VM tests a round runs at once: what the net's environment
+/// said as it started, or `AT_ONCE`. The quick look beside a round runs
+/// as many again, and the searches share as many merges a step with two
+/// runs to a merge, so a machine may see about four times it.
 pub fn at_once() -> usize {
     SAID.get().copied().unwrap_or(AT_ONCE)
 }
@@ -1697,7 +1723,7 @@ pub fn quick_beside(
 /// vm-checks-go-first failed twice at 12:46, but the search for its merge
 /// waited 34 minutes behind the round's slower desktop tests, and main
 /// stayed broken 113 minutes in all. The search goes to the settler, which
-/// runs up to `SEARCHES` side by side and settles what each found one at a
+/// runs up to `searches` side by side and settles what each found one at a
 /// time, since each writes the hold.
 struct Breaking<'a, 's, F> {
     world: &'a dyn World,
@@ -3863,25 +3889,71 @@ mod tests {
 
     #[test]
     fn the_net_runs_the_count_its_environment_says() {
-        assert_eq!(counted(None), Ok(AT_ONCE), "with nothing said");
-        assert_eq!(counted(Some("6")), Ok(6), "a count said wasn't taken");
-        assert_eq!(counted(Some(" 24\n")), Ok(24), "space round a count");
-        assert_eq!(counted(Some("3")), Ok(SPLITS), "a search's own step");
-        for wrong in ["", "0", "2", "-1", "six", "6.5"] {
-            let refused = counted(Some(wrong)).expect_err("a count the net can't keep was taken");
+        assert_eq!(counted(None), (AT_ONCE, None), "with nothing said");
+        assert_eq!(counted(Some(" \n")), (AT_ONCE, None), "a count taken back");
+        assert_eq!(counted(Some("6")), (6, None), "a count said wasn't taken");
+        assert_eq!(
+            counted(Some(" 24\n")),
+            (AT_MOST, None),
+            "space round a count"
+        );
+        assert_eq!(counted(Some("3")), (SPLITS, None), "a search's own step");
+        for wrong in [
+            "0",
+            "2",
+            "-1",
+            "six",
+            "6.5",
+            "25",
+            "120",
+            "18446744073709551615",
+        ] {
+            let (count, why) = counted(Some(wrong));
+            assert_eq!(count, SPLITS, "{wrong:?} didn't run the least");
+            let why = why.expect("a count the net can't keep went unsaid");
             assert!(
-                refused.contains(AT_ONCE_SAID),
-                "the refusal of {wrong:?} doesn't name what to set: {refused}"
+                why.contains(AT_ONCE_SAID) && why.contains(wrong),
+                "what's said of {wrong:?} doesn't name what to set or what it was: {why}"
             );
         }
         // Each search still gets a step's merges, and one always runs.
-        for (room, searches) in [(12, 4), (6, 2), (5, 1), (3, 1), (24, 8)] {
+        for (room, searches) in [(12, 4), (6, 2), (5, 1), (3, 1), (24, 8), (2, 1), (0, 1)] {
             assert_eq!(
                 searches_in(room),
                 searches,
                 "searches side by side with room for {room}"
             );
         }
+    }
+
+    #[test]
+    fn the_nets_log_says_a_count_that_isnt_twelve_and_what_was_wrong_with_one() {
+        // The net's own log is where its day is read from: a count said on
+        // standard error alone left it silent on which count a net ran at.
+        let log =
+            |state: &State| fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        let usual = state("count-usual");
+        count_told(&usual, AT_ONCE, None);
+        assert_eq!(log(&usual), "", "the usual count was said");
+        let fewer = state("count-fewer");
+        count_told(&fewer, 6, None);
+        let said = log(&fewer);
+        assert_eq!(said.lines().count(), 1, "{said}");
+        assert!(
+            said.contains("runs 6 VM tests at once") && said.contains("four times"),
+            "the log doesn't say the count and what a machine may see: {said}"
+        );
+        let wrong = state("count-wrong");
+        let (count, why) = counted(Some("2"));
+        count_told(&wrong, count, why.as_deref());
+        let said = log(&wrong);
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 2, "{said}");
+        assert!(
+            lines[0].contains("MERGE_NET_AT_ONCE is 2") && lines[0].contains("the least"),
+            "the log doesn't say what was wrong first: {said}"
+        );
+        assert!(lines[1].contains("runs 3 VM tests at once"), "{said}");
     }
 
     #[test]

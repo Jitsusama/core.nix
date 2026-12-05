@@ -394,9 +394,15 @@ The rest run after the merge, on the net: `merge-net watch`, which
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
 the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, three at least, which the net reads
-as it starts and refuses to start on when it is no such count; its searches
-for what broke a test share that room. A branch built before its rebase, or that built only some of
+service's environment to another count, from 3 to 24. The count is a
+round's: the quick look beside it runs as many again, and the searches for
+what broke a test share as many merges a step, two runs to a merge, so a
+machine sizing against a limit allows about four times the count. The net
+reads it as it starts and says it in its log; a count it can't keep runs
+three, with a line there saying why, rather than stopping the net. A
+switch leaves a running net be, so a changed count takes a restart of the
+unit, which loses the runs under way; the round starts again. A branch
+built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were
 red on main by 11:00, and none was caught. A check that fails twice at one
 commit is broken: the net finds which merge broke it the moment it does,
