@@ -413,6 +413,11 @@ git config commit.gpgsign true
 rode refuses "none of its 2 merges signed, so it doesn't land" \
   "an unsigned train doesn't land from a checkout that signs" land "${off}"
 points refs/heads/main "${base}" "an unsigned train refused leaves main where it was"
+# Nor does one signed only at its tip, since every merge is counted and
+# not the tip alone.
+rode refuses "1 of its 3 merges signed, so it doesn't land" \
+  "a train signed only at its tip doesn't land from a checkout that signs" \
+  land "${half}"
 # A setting git can't read as yes or no, or a signer that fails, ends
 # the train saying which, with nothing pushed.
 before=$(trains)
@@ -458,6 +463,11 @@ if [[ ${said} != *"once it's main, build ${left} there before a lock or a node t
 fi
 if [[ ${said} != *"none of its 3 merges signed"* ]]; then
   echo "FAIL landing a train says whether its merges are signed: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} == *"didn't make this train"* ]]; then
+  echo "FAIL landing a train this checkout made speaks for its signatures," \
+    "not of its headers alone: ${said}" >&2
   failed=1
 fi
 points refs/heads/main "${tip}" "main moves to the train's tip"
@@ -534,6 +544,22 @@ onward=$(commit onward)
 rode goes "riding ${onward:0:12};" \
   "a train made on a signed main where git shows signatures" make "${onward}"
 git config --unset log.showSignature
+# A train this checkout never pushed, as one made in another checkout
+# is, signed by whoever made it. It lands, since the gate judges its tip
+# as it does any other, but said to be signed only as its headers say:
+# until 5 December 2026 it was said to be signed just as one made here
+# is, on a header anyone who can push a branch can write. Main's gate
+# here is still the one that lands RACE_FIRST first, which as main's own
+# tip moves nothing.
+elsewhere=$(git commit-tree -S "${onward}^{tree}" -p "${sealed}" -p "${onward}" -m elsewhere)
+merges "${elsewhere}" 1 signed "the stand-in for a train signed elsewhere is"
+git push -q origin "${elsewhere}:refs/heads/train/${elsewhere:0:12}"
+pass "${elsewhere}"
+RACE_FIRST=${sealed} rode goes \
+  "each of its 1 merges signed. This checkout didn't make this train, so that is only what its headers say" \
+  "a signed train this checkout didn't make lands, said to be signed only as its headers say" \
+  land "${elsewhere}"
+points refs/heads/main "${elsewhere}" "a train made elsewhere lands as the gate lets it"
 git config --unset commit.gpgsign
 
 finish
