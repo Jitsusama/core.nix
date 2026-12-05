@@ -3003,6 +3003,14 @@ struct EasesAsked {
     /// limit for five minutes, and all of them as the node starts.
     #[arg(long, requires = "eases")]
     eases_sleep: Option<PathBuf>,
+    /// The most sessions `--eases` carries away within a day: 48
+    /// where it is told none, and none at all where it is told 0.
+    /// Those the record of carries says this node made count, and
+    /// those its own lines say it chose, made or not. It still waits
+    /// five minutes after each, so no count buys more than twelve an
+    /// hour. The node says the count in its log once it eases.
+    #[arg(long, value_name = "N", requires = "eases")]
+    eases_carries_a_day: Option<usize>,
 }
 
 impl EasesAsked {
@@ -3015,6 +3023,7 @@ impl EasesAsked {
             carries: self.eases_carry,
             sleeps: self.eases_sleep,
             onto: self.eases_onto.into_iter().collect(),
+            daily: self.eases_carries_a_day.unwrap_or(carry::ease::DAILY),
         })
     }
 }
@@ -6131,18 +6140,39 @@ mod tests {
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "nor name workers to carry to"
         );
+        assert_eq!(
+            node(&["--eases-carries-a-day", "12"])
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::MissingRequiredArgument),
+            "nor count carries it doesn't choose"
+        );
         let named = node(&["--eases", "--eases-onto", "tern", "--eases-onto", "osprey"]);
         let Ok(Some(Action::Node(named))) = named.map(|asked| asked.action) else {
             panic!("one that eases names its workers");
         };
-        let onto = named
-            .easing
-            .given(Path::new("/state"))
-            .map(|eases| eases.onto);
+        let eases = named.easing.given(Path::new("/state"));
         assert_eq!(
-            onto,
-            Some(["osprey".to_owned(), "tern".to_owned()].into()),
+            eases.as_ref().map(|eases| &eases.onto),
+            Some(&["osprey".to_owned(), "tern".to_owned()].into()),
             "each it names"
+        );
+        assert_eq!(
+            eases.map(|eases| eases.daily),
+            Some(mycelium::carry::ease::DAILY),
+            "told no count, it carries the day's most a machine does"
+        );
+        let Ok(Some(Action::Node(told))) =
+            node(&["--eases", "--eases-carries-a-day", "12"]).map(|asked| asked.action)
+        else {
+            panic!("one that eases is told its carries a day");
+        };
+        assert_eq!(
+            told.easing
+                .given(Path::new("/state"))
+                .map(|eases| eases.daily),
+            Some(12),
+            "told a count, it carries that many"
         );
     }
 
