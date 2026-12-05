@@ -16338,7 +16338,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_back_in_reach_is_logged_unsaid_only_where_its_node_stays_silent() {
         use facts::{ArrivalFence, Attended};
-        const EACH: [&str; 6] = ["kestrel", "tern", "heron", "plover", "osprey", "gull"];
+        const EACH: [&str; 7] = [
+            "kestrel", "tern", "heron", "plover", "osprey", "wren", "gull",
+        ];
         let skiff = Memory::default();
         // Osprey, a node too old to say either word, said neither
         // before its link dropped; kestrel said only who works there,
@@ -16388,10 +16390,17 @@ mod tests {
         // its record keeps no word for a later link to find dropped,
         // so the line is said as the link ends, or never (round
         // 000013: F1, F7, F10, F13).
-        let (gull, far_writing, lines) = ends.pop().expect("gull's end");
-        drop((far_writing, lines));
-        let _ = gull.await;
+        gone(ends.pop().expect("gull's end")).await;
         assert_eq!(unsaid(), [silent("gull")], "said as its link ends");
+        // Wren's, silent too, is dropped where it stood, as a node that
+        // stops drops its links, and osprey's ends having never said a
+        // word (round 000014: F1, F2, F5, F8, F11, F13).
+        let (wren, _far_writing, _lines) = ends.pop().expect("wren's end");
+        wren.abort();
+        let _ = wren.await;
+        gone(ends.pop().expect("osprey's end")).await;
+        let ended = [silent("gull"), silent("wren")];
+        assert_eq!(unsaid(), ended, "said of a link dropped, never of no word");
         // Tern's node says its machine again, both words with it, and
         // they stand; heron's says only who works there and plover's
         // only that it keeps an arrival's fence, and a node that says
@@ -16409,6 +16418,10 @@ mod tests {
             let again = [(Readiness::Ready, attended, fence)];
             until(&skiff, |store| words(store, EACH[at]) == again).await;
         }
+        // Tern's link ends within its minute too, its node having
+        // spoken: nothing is said of a node that answered (F4).
+        gone(ends.remove(1)).await;
+        assert_eq!(unsaid(), ended, "no line of a node that answered");
         // The line is said at the link's first keep, of the one whose
         // node said a word before and has said none since, and once.
         for minute in 1..=2 {
@@ -16418,7 +16431,7 @@ mod tests {
             }
             assert_eq!(
                 unsaid(),
-                [silent("gull"), silent("kestrel")],
+                [silent("gull"), silent("wren"), silent("kestrel")],
                 "only a silent node that had said a word, and once (minute {minute})"
             );
         }
@@ -16427,6 +16440,15 @@ mod tests {
             [(Readiness::Ready, Attended::Untold, ArrivalFence::Strict)],
             "and its words stay unsaid for as long as it is silent"
         );
+        // Said at its keep, it isn't said again as its link ends.
+        gone(ends.remove(0)).await;
+        assert_eq!(unsaid().len(), 3, "once, at its keep or its end");
+    }
+
+    /// Ends a link as its far end goes, and waits until it has left.
+    async fn gone<T, W, L>((end, writing, lines): (tokio::task::JoinHandle<T>, W, L)) {
+        drop((writing, lines));
+        let _ = end.await;
     }
 
     #[tokio::test]
