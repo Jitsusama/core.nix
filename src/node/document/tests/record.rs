@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::super::Documents;
+use super::super::{Documents, sent};
 use super::{KESTRL, PLAN, hovering, write};
 use crate::node::hyphae::Hyphae;
 
@@ -51,6 +51,33 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
             "{quest:?} is no quest this node holds"
         );
     }
+    // A quest the index holds still and the store no longer does, or
+    // holds as a link to another folder, is gone, as it is for one
+    // asking for its document: the record is no word of what is there.
+    let alone = |store: &std::path::Path| {
+        sent(store, Some(got.record.clone()), KESTRL, None)
+            .map(|sent| sent.answer())
+            .map_err(|missing| missing.said())
+    };
+    assert_eq!(
+        alone(dir.path()).map(|hypha| hypha.document),
+        Ok(None),
+        "the record the index held is sent while the store holds the quest"
+    );
+    fs::remove_dir_all(dir.path().join(KESTRL)).expect("the quest taken away");
+    assert_eq!(
+        alone(dir.path()),
+        Err("this node holds no such quest"),
+        "a record is never sent for a quest the store no longer holds"
+    );
+    let elsewhere = tempfile::tempdir().expect("a temporary folder");
+    write(elsewhere.path(), "README.md", "# Elsewhere\n");
+    std::os::unix::fs::symlink(elsewhere.path(), dir.path().join(KESTRL)).expect("a link");
+    assert_eq!(
+        alone(dir.path()),
+        Err("this node holds no such quest"),
+        "nor for one swapped for a link to another folder"
+    );
     assert_eq!(
         crate::lines::said(),
         [
@@ -101,16 +128,20 @@ fn a_record_asked_alone_is_never_said_to_be_gone_where_the_node_cant_know() {
 
 #[tokio::test]
 async fn a_record_asked_alone_takes_its_turn_as_a_document_does() {
-    let (_dir, mut documents) = hovering();
-    documents.patience = Duration::from_millis(50);
-    let documents = Arc::new(documents);
-    let ask = |asker: &str| Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), None);
-    let sent = ask("tern").await.expect("its record");
+    let (_dir, documents) = hovering();
+    let mut documents = Arc::new(documents);
+    // The first ask makes the index's first look on a thread begun for
+    // it, so it is given the patience a node gives, not the test's.
+    let first = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), None);
+    let sent = first.await.expect("its record");
     assert_eq!(
         (&sent.record["id"], &sent.document),
         (&Value::from(KESTRL), &None),
         "the record alone, read in its turn"
     );
+    let alone = Arc::get_mut(&mut documents).expect("the read let go of them");
+    alone.patience = Duration::from_millis(50);
+    let ask = |asker: &str| Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), None);
     // A store that stopped answering holds every turn it was given.
     let turns = Arc::clone(&documents.reading);
     let held = turns

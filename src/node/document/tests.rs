@@ -703,6 +703,19 @@ fn a_reason_to_keep_a_document_that_a_reader_doesnt_know_is_read_as_kept() {
         asked,
         "an ask that names no document is written as it is read"
     );
+    // A document said as null, or under a key the socket doesn't know,
+    // names none either, as every key left out of an ask reads.
+    for said in [
+        r#"{"Hypha":{"quest":"QEST-20261116-KESTRL","document":null}}"#,
+        r#"{"Hypha":{"quest":"QEST-20261116-KESTRL","Document":"README.md"}}"#,
+    ] {
+        let read = serde_json::from_str::<crate::wire::Request>(said).expect("the ask");
+        assert_eq!(
+            serde_json::to_string(&read).expect("written again"),
+            asked,
+            "{said} names no document"
+        );
+    }
     let answer = r#"{"Ok":{"Hypha":{"record":{"id":"QEST-20261116-KESTRL"}}}}"#;
     let read = serde_json::from_str::<crate::wire::Reply>(answer).expect("the answer");
     assert_eq!(
