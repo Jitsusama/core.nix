@@ -1089,6 +1089,7 @@ async fn run_paced(
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
         untold: HashSet::new(),
+        unended: BTreeSet::new(),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -2439,6 +2440,11 @@ struct End<S> {
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
     untold: HashSet<String>,
+    /// Those of them this link never told, left out while the other end
+    /// had yet to say its machine: each is said ended once that end is
+    /// heard to be a worker ([`Self::retell`]), and never where it
+    /// isn't one, which is told them instead.
+    unended: BTreeSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -6204,11 +6210,22 @@ impl<S: Store> End<S> {
     /// told, to be said ended once as well: a link before this one may
     /// have told it, and the Have that opened this one named it as
     /// living, so the other end keeps it, out of reach, until it hears
-    /// its end.
+    /// its end. While the other end has yet to say its machine none is
+    /// given back: it may be a lasting machine, which is told every
+    /// session once it says so, and an end said meanwhile had it let go
+    /// a living session and its leases at every link made again. They
+    /// wait in `unended` for that end to be heard a worker. One that
+    /// ends here as it waits is given back at once, whatever the other
+    /// end is: its end is true, and the Have named it as living.
     fn fewer(&mut self, living: &mut Living) -> Vec<String> {
+        let mut unsaid: Vec<String> = (self.unended.iter())
+            .filter(|session| !living.contains_key(*session))
+            .cloned()
+            .collect();
         if !self.homed.tells_few() || living.len() <= stubs::MOST_FROM {
             self.untold.clear();
-            return Vec::new();
+            self.unended.clear();
+            return unsaid;
         }
         let mut told: Vec<(bool, String)> = living
             .keys()
@@ -6220,7 +6237,6 @@ impl<S: Store> End<S> {
             .into_iter()
             .map(|(_, session)| session)
             .collect();
-        let mut unsaid = Vec::new();
         for session in &untold {
             living.remove(session);
             if !self.untold.contains(session) {
@@ -6231,11 +6247,17 @@ impl<S: Store> End<S> {
                     crate::declared::controls_escaped(session),
                     stubs::MOST_FROM
                 );
-                if !self.sent.contains_key(session) {
+                if self.sent.contains_key(session) {
+                    continue;
+                }
+                if self.homed.unheard() {
+                    self.unended.insert(session.clone());
+                } else {
                     unsaid.push(session.clone());
                 }
             }
         }
+        self.unended.retain(|session| untold.contains(session));
         self.untold = untold;
         unsaid
     }
@@ -6243,7 +6265,10 @@ impl<S: Store> End<S> {
     /// Tells the other end this machine's sessions anew where what it is
     /// told of them moved with what either end is: those left out when it
     /// was told `few` go now that it isn't, and those past the most end
-    /// there now that it is. What was held back from it as from a
+    /// there now that it is. Those left out while it had yet to say
+    /// its machine, which this link never told, are said ended once it
+    /// is heard to be a worker ([`Self::fewer`]). What was held back
+    /// from it as from a
     /// worker ([`Self::sends_to_a_worker`]) is judged again as well
     /// once it isn't one, rather than at the next minute's keep, and
     /// what a keep set aside of it past [`HELD_FOR`] with it: a lasting
@@ -6258,6 +6283,11 @@ impl<S: Store> End<S> {
         let moved = few != self.homed.tells_few();
         if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
             self.send_presence(writing).await?;
+        }
+        if self.homed.tells_few() && !self.homed.unheard() {
+            for session in std::mem::take(&mut self.unended) {
+                send(writing, &Frame::Ended { session }).await?;
+            }
         }
         if moved && few && !self.sends_to_a_worker() {
             let aged = std::mem::take(&mut self.held_back.aged);
