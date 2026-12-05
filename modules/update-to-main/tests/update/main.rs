@@ -61,6 +61,27 @@ struct World {
     config: Config,
 }
 
+/// The stand-in nix's arms for a system built elsewhere: keeping it, what
+/// the store holds of it (content-addressed while content-addressed is
+/// there), and verifying it, which passes only when the key in signed-by,
+/// or else `BUILDER_KEY`, is the trusted-public-keys option's own value.
+fn signed_arms(root: &Path) -> String {
+    format!(
+        "*' build --offline --out-link '*) exit 0;;\n\
+         *' path-info --json --json-format 1 '*) ca=null; \
+         [ -e {addressed} ] && ca='\"text:sha256:abc\"'; \
+         echo \"{{\\\"$last\\\": {{\\\"narHash\\\": \\\"h\\\", \\\"ca\\\": $ca}}}}\"; exit 0;;\n\
+         *' store verify --no-contents --sigs-needed 1 '*\" secret-key-files  \"*) \
+         key=$(cat {signed_by} 2>/dev/null || echo {key}); \
+         case \" $* \" in *\" --option trusted-public-keys $key \"*) exit 0;; esac; \
+         echo \"error: path '$last' is untrusted\" >&2; exit 1;;\n\
+         *' store verify '*) echo 'error: verified as no check would' >&2; exit 1;;\n",
+        addressed = root.join("content-addressed").display(),
+        signed_by = root.join("signed-by").display(),
+        key = BUILDER_KEY,
+    )
+}
+
 impl World {
     fn new() -> World {
         let dir = tempfile::Builder::new()
@@ -179,15 +200,7 @@ impl World {
                  *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
                  if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
                  echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
-                 *' build --offline --out-link '*) exit 0;;\n\
-                 *' path-info --json --json-format 1 '*) ca=null; \
-                 [ -e {addressed} ] && ca='\"text:sha256:abc\"'; \
-                 echo \"{{\\\"$last\\\": {{\\\"narHash\\\": \\\"h\\\", \\\"ca\\\": $ca}}}}\"; exit 0;;\n\
-                 *' store verify --no-contents --sigs-needed 1 '*\" secret-key-files  \"*) \
-                 key=$(cat {signed_by} 2>/dev/null || echo {key}); \
-                 case \" $* \" in *\" --option trusted-public-keys $key \"*) exit 0;; esac; \
-                 echo \"error: path '$last' is untrusted\" >&2; exit 1;;\n\
-                 *' store verify '*) echo 'error: verified as no check would' >&2; exit 1;;\n\
+                 {elsewhere}\
                  *' eval '*) if [ -e {fetch_fails} ]; then \
                  echo 'could not read Username' >&2; exit 1; fi; \
                  echo \"$UPDATE_TO_MAIN_LOCKED\" >> {fetched}; echo /nix/store/x-source; exit 0;;\n\
@@ -208,9 +221,7 @@ impl World {
                 log = root.join("builds").display(),
                 fetched = root.join("fetched").display(),
                 fetch_fails = root.join("fetch-fails").display(),
-                addressed = root.join("content-addressed").display(),
-                signed_by = root.join("signed-by").display(),
-                key = BUILDER_KEY,
+                elsewhere = signed_arms(&root),
                 plan = root.join("plan").display(),
                 planned = root.join("planned").display(),
                 overridden = root.join("overridden").display(),

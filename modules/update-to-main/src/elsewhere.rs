@@ -262,13 +262,13 @@ fn content_addressed(said: &str, path: &Path) -> Result<bool, String> {
 mod tests {
     use super::*;
 
-    #[test]
     const ASKED: &str = "/nix/store/a-nixos-system";
 
     fn addressed(said: &str) -> Result<bool, String> {
         content_addressed(said, Path::new(ASKED))
     }
 
+    #[test]
     #[test]
     fn a_path_is_content_addressed_in_either_shape_nix_gives() {
         let older = format!(r#"[{{"path":"{ASKED}","narHash":"h","ca":"fixed:r:sha256:abc"}}]"#);
