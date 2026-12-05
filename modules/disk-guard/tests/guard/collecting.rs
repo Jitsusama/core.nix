@@ -2195,7 +2195,8 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
     let passes = store.passes();
     let took = passes.last().unwrap()["seconds"].as_f64().unwrap();
     let rested = 4.0 * took + 1.0;
-    if rested < 900.0 {
+    // The refusal came within the pass, so at most its length before.
+    if took + rested + 1.0 < 900.0 {
         let (_ours, theirs) = UnixStream::pair().unwrap();
         ask_after(&store, &mut guard, (theirs, rested), || false);
         assert_eq!(deletes(&store), refused, "offered again: {:?}", store.log());
