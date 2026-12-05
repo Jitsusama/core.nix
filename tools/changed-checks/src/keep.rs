@@ -49,17 +49,23 @@
 //! when the keeper ends, and one stopped, failed or never started leaves
 //! the record standing and is tried again at the next keep.
 //!
-//! With `--here` the keeper keeps each head on this machine instead, as
-//! its own `--keep-base --here` run in its clone, for a machine gates run
-//! on with `--here` and no builder lent to it: a gate room. On 5 December
-//! a gate room kept nothing, so the first gate to meet each new main
-//! evaluated it: 965 s of one gate's 2,142 s for 521dca69d148, and 479 s
-//! of another's 1,010 s. That run takes the turn every run evaluating
-//! here takes (`turn.rs`), so it never evaluates beside a gate's
-//! evaluation, and a gate that wants the head it is keeping waits for it
-//! rather than evaluating it too; its VM tests' traces give way to gates
-//! as any keep's do (`gating.rs`). The Mac's checks aren't kept beside
-//! it, since a machine that lends no builder has nowhere to send them.
+//! With `--here` the keeper keeps each head on this machine instead, for
+//! one that builds for itself and has no builder lent to it: a gate room.
+//! On 5 December a gate room kept nothing, since no store line named a
+//! builder, so the first gate to meet each new main evaluated it: 965 s
+//! of one gate's 2,142 s for 521dca69d148, and 479 s of another's
+//! 1,010 s. The keep is sent as any is, and nix-offload runs it on such a
+//! machine in one of the four turns its gates take, waited for
+//! (`sent.rs`), so it is never a fifth run beside four, and one that
+//! waits its longest is sent again soon. A first cut ran the keep as this
+//! program's own `--keep-base --here` run, which takes none of those
+//! turns: its round on 5 December (#8185, F18) found it would evaluate
+//! main whole beside the four. A run started with `--here` by hand takes
+//! none of them either, so a keep can evaluate beside one, as two gates
+//! do. A machine that doesn't build for itself keeps nothing here, and
+//! says so: its keep would go to a builder. The Mac's checks aren't kept
+//! beside it, since a machine that lends no builder has nowhere to send
+//! them.
 
 use std::env;
 use std::io;
@@ -137,36 +143,22 @@ pub fn kept_on(here: bool, lent: Option<String>) -> Option<String> {
     }
 }
 
-/// This program's own run that keeps the head checked out in `clone` on
-/// this machine, where `program` is this program.
-pub fn keeping_here(program: &Path, clone: &Path) -> Command {
-    let mut command = Command::new(program);
-    command
-        .args(["--keep-base", "--here"])
-        .current_dir(clone)
-        .stdin(Stdio::null());
-    command
-}
-
-/// Whether the run `keeping` kept its head: it did when it ended well,
-/// and one that ended any other way, or couldn't start, says why. A keep
-/// here is never unanswered, since no builder is asked.
-pub fn kept_here(mut keeping: Command) -> Result<bool, String> {
-    let ended = keeping
-        .status()
-        .map_err(|error| format!("starting the keep here: {error}"))?;
-    if ended.success() {
-        Ok(true)
-    } else {
-        Err(format!("the keep here ended with {ended}"))
+/// Keep a head on this machine with `keep`, which sends it as any keep
+/// is sent: only where the machine `builds_itself` does nix-offload run
+/// what it's sent here, in its turn. Anywhere else the keep would go to
+/// a lent builder, or nowhere, so it isn't sent and says why.
+pub fn keep_here(
+    builds_itself: bool,
+    keep: impl FnOnce() -> Result<bool, String>,
+) -> Result<bool, String> {
+    if !builds_itself {
+        return Err(
+            "nix-offload doesn't say this machine builds for itself, so nothing it's sent \
+             runs here"
+                .to_owned(),
+        );
     }
-}
-
-/// Keep `head` on this machine, from the keeper's own clone of `url`.
-fn keep_here(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
-    check_out(url, clone, head)?;
-    let program = env::current_exe().map_err(|error| format!("finding this program: {error}"))?;
-    kept_here(keeping_here(&program, clone))
+    keep()
 }
 
 /// Follow origin's main, keeping each head once it has stood, until stopped,
@@ -212,7 +204,9 @@ pub fn main(follow: Option<&Path>, here: bool) {
                 {
                     let short = head.get(..12).unwrap_or(&head);
                     let kept = if here {
-                        keep_here(&url, &clone, &head)
+                        keep_here(crate::sent::builds_itself(), || {
+                            crate::keep_head(&url, &clone, &head)
+                        })
                     } else {
                         keep_beside(
                             &mut aside,

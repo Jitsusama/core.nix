@@ -85,7 +85,7 @@ fn keep_main() -> Help {
     )
     .example(
         "changed-checks keep-main --here",
-        "keeps each head on this machine, for the gates that run here",
+        "keeps each head on a machine that builds for itself, for its gates",
     )
     .option(
         "--follow PATH",
@@ -93,7 +93,7 @@ fn keep_main() -> Help {
     )
     .option(
         "--here",
-        "keeps each head on this machine, rather than where runs are sent",
+        "keeps each head on this machine, in its turn, where it builds for itself",
     )
     .exit(Exit::Done, "another changed-checks was installed at PATH")
 }

@@ -121,23 +121,35 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
 /// word a line, or none when it doesn't take this run: any run needs
 /// `--changed` taken, and one keeping a base `--never-ask` too.
 fn taken(options: &Options) -> Option<String> {
-    let takes = Command::new("nix-offload")
-        .args(["there", "--takes"])
-        .stderr(std::process::Stdio::null())
-        .output();
     let wanted: &[&str] = if options.keep_base {
         &["changed", "never-ask"]
     } else {
         &["changed"]
     };
-    let words = match &takes {
-        Ok(takes) if takes.status.success() => String::from_utf8_lossy(&takes.stdout).into_owned(),
-        _ => String::new(),
-    };
+    let words = takes();
     wanted
         .iter()
         .all(|word| words.lines().any(|line| line == *word))
         .then_some(words)
+}
+
+/// What this machine's nix-offload says it takes, a word a line, or
+/// nothing when it can't be asked or doesn't say.
+fn takes() -> String {
+    let takes = Command::new("nix-offload")
+        .args(["there", "--takes"])
+        .stderr(std::process::Stdio::null())
+        .output();
+    match &takes {
+        Ok(takes) if takes.status.success() => String::from_utf8_lossy(&takes.stdout).into_owned(),
+        _ => String::new(),
+    }
+}
+
+/// Whether nix-offload says this machine builds for itself, so a run it
+/// takes runs here in its turn rather than on a lent builder.
+pub fn builds_itself() -> bool {
+    takes().lines().any(|line| line == BUILDS_ITSELF)
 }
 
 /// The run's arguments as the far side is given them: its base as the

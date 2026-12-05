@@ -452,48 +452,43 @@ fn asked_to_keep_here_a_head_is_kept_once_with_no_builder_lent() {
 }
 
 #[test]
-fn a_keep_here_is_this_programs_own_run_in_the_keepers_clone() {
-    let keeping = keeping_here(Path::new("/bin/changed-checks"), Path::new("/clone"));
-    assert_eq!(
-        keeping.get_program(),
-        "/bin/changed-checks",
-        "another program keeps"
-    );
-    assert_eq!(
-        keeping.get_args().collect::<Vec<_>>(),
-        ["--keep-base", "--here"],
-        "it isn't asked to keep the base on this machine"
-    );
-    assert_eq!(
-        keeping.get_current_dir(),
-        Some(Path::new("/clone")),
-        "it doesn't run in the keeper's clone"
-    );
-}
-
-#[test]
-fn a_keep_here_keeps_only_when_its_run_ends_well() {
-    let run = |script: &str| {
-        let mut command = Command::new("sh");
-        command.args(["-c", script]);
-        kept_here(command)
+fn a_keep_here_is_sent_only_where_the_machine_builds_for_itself() {
+    // #8185's round, F18: kept as this program's own `--here` run, a head
+    // took none of nix-offload's four turns and evaluated beside them.
+    let sent = std::cell::Cell::new(0);
+    let keep = || {
+        sent.set(sent.get() + 1);
+        Ok(false)
     };
-    assert_eq!(run("exit 0"), Ok(true), "a run that ended well");
-    let failed = run("exit 1").expect_err("a run that failed kept its head");
+    let unsent = keep_here(false, keep).expect_err("a machine that sends its keeps kept one here");
     assert!(
-        failed.contains("the keep here ended with") && failed.contains('1'),
-        "a failed run doesn't say how it ended: {failed}"
+        unsent.contains("doesn't say this machine builds for itself"),
+        "a keep left unsent doesn't say why: {unsent}"
     );
     assert_eq!(
-        again_after(&run("exit 75")),
-        Some(FAILED_AGAIN),
-        "a run here that asked to be run again was sent again soon, though no builder \
-         is asked, so nothing answers sooner"
+        sent.get(),
+        0,
+        "a keep was sent from a machine whose keeps go to a builder"
     );
-    let unstarted = kept_here(Command::new("/changed-checks-starts-nothing"))
-        .expect_err("a run that never started kept its head");
-    assert!(
-        unstarted.contains("starting the keep here"),
-        "a run that can't start doesn't say so: {unstarted}"
+    assert_eq!(
+        again_after(&Err(unsent)),
+        Some(FAILED_AGAIN),
+        "a machine that doesn't build for itself was asked again soon"
+    );
+    assert_eq!(
+        keep_here(true, keep),
+        Ok(false),
+        "a keep turned away where the machine builds for itself"
+    );
+    assert_eq!(sent.get(), 1, "a keep here wasn't sent once");
+    assert_eq!(
+        again_after(&keep_here(true, || Ok(false))),
+        Some(UNANSWERED_AGAIN),
+        "a keep that waited its longest for a turn here wasn't sent again soon"
+    );
+    assert_eq!(
+        keep_here(true, || Ok(true)),
+        Ok(true),
+        "a keep that ran in its turn here"
     );
 }
