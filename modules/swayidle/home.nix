@@ -86,12 +86,16 @@ let
   # Seconds from the last key or touch to each step of stepping away: no
   # one marked at the machine, the lock, and the screens going off.
   unmarked = 120;
-  # The mark goes with the session. A switch restarts swayidle-away while
-  # the session carries on, and a restart is no key or touch, so then the
-  # mark stays as it was.
-  sessionEnded = pkgs.writeShellScript "swayidle-away-session-ended" ''
-    ${lib.getExe' pkgs.systemd "systemctl"} --user is-active --quiet graphical-session.target ||
-      ${lib.getExe' pkgs.coreutils "rm"} -f "$1"
+  # What becomes of the mark once swayidle-away has ended, as
+  # watcher-ended.sh says, given the two programs it acts through.
+  watcherEnded = pkgs.writeShellScript "swayidle-away-ended" ''
+    PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.systemd
+      ]
+    }
+    ${builtins.readFile ./watcher-ended.sh}
   '';
   locked = 300;
   screensOff = 600;
@@ -139,7 +143,7 @@ in
     };
     Service = {
       ExecStart = "${lib.getExe away} ${toString unmarked} ${toString locked} ${toString screensOff}";
-      ExecStopPost = "${sessionEnded} ${here}";
+      ExecStopPost = "${watcherEnded} ${here}";
       Restart = "always";
     };
     Install.WantedBy = [ "graphical-session.target" ];
