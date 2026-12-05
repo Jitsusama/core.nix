@@ -1009,6 +1009,29 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_of_run_named_twice_says_no_runs_in_hand_and_the_room_is_still_read() {
+        // As text: no value built here names one kind twice.
+        for written in [
+            r#""running":{"build":2,"build":1}"#,
+            r#""running":{"build":2,"vm-test":1,"build":2}"#,
+            r#""running":{"build":0,"build":0}"#,
+        ] {
+            let mut record = counting(KEPT_AT);
+            record["room"]["running"] = serde_json::json!("swapped");
+            let record = record.to_string();
+            let swapped = record.replace(r#""running":"swapped""#, written);
+            assert_ne!(swapped, record, "its running is swapped");
+            let room = said(&swapped.into_bytes(), KEPT_AT).expect("a room still");
+            assert_eq!(
+                (room.takes.builds, room.in_hand),
+                (8, None),
+                "{written} counts one kind twice or not at all, and which nobody can \
+                 tell, so no runs in hand are said, and the room is"
+            );
+        }
+    }
+
+    #[test]
     fn a_record_another_account_keeps_says_its_runs_in_hand_too() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let file = home.path().join("queue.json");
