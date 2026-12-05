@@ -56,6 +56,9 @@ pub struct Mean {
     pub cores: f64,
     /// How many of those cores were busy.
     pub cores_busy: f64,
+    /// Those that took work and said then how many sessions they held:
+    /// with fewer than `ready`, `sessions` is a least.
+    pub holding: f64,
     /// The sessions held on those that took work.
     pub sessions: f64,
 }
@@ -115,6 +118,7 @@ pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<
             measured: mean(&|paid| whole(paid.measured)),
             cores: mean(&|paid| f64::from(paid.cores)),
             cores_busy: mean(&|paid| paid.cores_busy),
+            holding: mean(&|paid| whole(paid.holding)),
             sessions: mean(&|paid| whole(paid.sessions)),
         },
         used: (cores > 0.0).then(|| (busy / cores * 1000.0).round() / 1000.0),
@@ -185,7 +189,14 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
             busiest.cores_busy, busiest.cores
         );
     }
-    let _ = write!(said, "; {} sessions", tidy(mean.sessions));
+    // One that took work didn't say how many it held, so it added only
+    // those the mesh knew: a least, said as one.
+    let floor = if mean.holding < mean.ready {
+        "at least "
+    } else {
+        ""
+    };
+    let _ = write!(said, "; {floor}{} sessions", tidy(mean.sessions));
     said
 }
 

@@ -351,7 +351,9 @@ enum Action {
     /// the loads spread, and what is wrong, each in a sentence saying what
     /// follows: a machine over while another has room, one resource spent
     /// while the other idles, loads spread too far, or facts too old to
-    /// place by. With `-o json`, the same as one JSON line. With
+    /// place by; and, where any costs money, what those carry between
+    /// them: how many take work, their cores and how many are busy, and
+    /// their sessions. With `-o json`, the same as one JSON line. With
     /// `--follow`, again each minute, each saying the flags seen in most
     /// of the last ten, each kept as a JSON line in the state folder's
     /// `balance`, one file a day, and the latest kept whole in its
@@ -359,7 +361,8 @@ enum Action {
     /// carried over that many hours, from the lines kept: the mean of
     /// what each said, the share of their cores busy, and the reading
     /// with the most busy; it asks no node, and fails where no line of
-    /// those hours says it.
+    /// those hours says it. The lines are this machine's: only one that
+    /// runs `--follow` keeps any.
     #[command(after_help = "Example:\n  mycelium balance --follow")]
     Balance(BalanceAsked),
     /// Says how well this node placed work, judged in hindsight.
@@ -4224,7 +4227,8 @@ fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> 
         };
         return Err(io::Error::other(format!(
             "no reading kept in the last {last} says what the machines that cost money carry; \
-             `mycelium balance --follow` keeps one each minute, in {}",
+             `mycelium balance --follow` keeps one each minute, in {}, \
+             on the machine that runs it, and no other keeps any",
             kept.display()
         )));
     };
