@@ -153,7 +153,7 @@ Singleton {
             left: notice.left ?? undefined, leftAt: notice.leftAt ?? undefined,
             raisedAt: notice.raisedAt,
             // The session that raised it, so it stands under that session in
-            // What Needs Me (ForYouCells.js's noticeCell).
+            // What Needs Me (ForYouCells.js's raisedBy).
             cell: notice.cell ?? null
         };
     }

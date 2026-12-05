@@ -190,7 +190,7 @@ fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
             .collect(),
         landings: text(pi.join("mesh-workflow/landings.json")),
         messages: messages::read(&pi, since, None),
-        asked: crate::findings::asked_in(&text(folder.join("findings.jsonl"))),
+        asked: crate::findings::asked_in(&text(folder.join(crate::findings::KEPT))),
         points: dated(state_home.join("pain-points"), "jsonl"),
         health: dated(state_home.join("health"), "json"),
         axes: read(&gather_axes(folder, state_home, now)),
