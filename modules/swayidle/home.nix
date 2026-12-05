@@ -134,6 +134,15 @@ in
   # watcher that died leaves the mark up (watcher-ended.sh), since it
   # can't say Joel went away. One that hangs, or is stopped by hand, still
   # leaves the mark as it last made it.
+  #
+  # Failing toward Joel being there costs more than a followed switch,
+  # which gives up waiting after 45 minutes. Everything else that reads
+  # the mark takes it for as long as it is up: rhythm writes each minute
+  # of it into the record it learns his nights from, night-shift holds a
+  # night's job to its daytime bars, and session-backup and mycelium's
+  # shares keep to the pace for someone there. One death while he is
+  # away costs them some two minutes, which rhythm mostly takes for a
+  # stray. A watcher that can never start costs them the night.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
@@ -151,7 +160,8 @@ in
       # doesn't end as a failed unit, so nothing that lists failed units
       # names it: it shows as a unit starting over and over, in the
       # journal, in cadence's count of units that loop and in health's of
-      # restarts, with the mark up and no lock the while.
+      # restarts, with the mark up and no lock the while, less and less
+      # often as below.
       StartLimitIntervalSec = 0;
     };
     Service = {
@@ -169,9 +179,20 @@ in
       # as timed out, with the mark up.
       TimeoutStopSec = 10;
       Restart = "always";
-      # Far enough apart that a display gone for a while costs a start
-      # and its few lines in the journal every two seconds and no more.
+      # Far enough apart that a display gone for a second costs a start
+      # and its few lines in the journal two seconds later and no more.
+      # One gone for longer costs fewer as it stays gone: each start after
+      # a watcher died waits longer than the last, from two seconds to
+      # half a minute by the sixth, where every two seconds was some forty
+      # thousand starts a day, each putting the mark up and saying so.
+      # systemd counts those starts until the unit is next started by
+      # hand or by a switch, not until a watcher has run well, so a sixth
+      # death in one long session leaves the screen without its lock for
+      # half a minute where the first left it two seconds, the mark up
+      # the while.
       RestartSec = 2;
+      RestartSteps = 5;
+      RestartMaxDelaySec = 30;
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
