@@ -140,7 +140,7 @@ impl Documents {
         quest: String,
         name: Option<String>,
     ) -> Result<Hypha, String> {
-        let what = "a document";
+        let what = asked_for(name.as_deref());
         let turn = Arc::clone(&self.reading).acquire_owned();
         let Ok(Ok(turn)) = tokio::time::timeout(self.patience, turn).await else {
             self.told(format!(
@@ -195,7 +195,7 @@ impl Documents {
     /// [`Self::got`] where a document is named, else [`Self::record`].
     fn answered(&self, asker: &str, quest: &str, name: Option<&str>) -> Result<Hypha, String> {
         let answered = self.read(quest, name);
-        let (what, name) = ("a document", name.unwrap_or_default());
+        let (what, alone, name) = (asked_for(name), name.is_none(), name.unwrap_or_default());
         // What an asker names is said only once the node is known to
         // hold it: a quest as its index holds it, a document as its
         // hypha names it. A shape is the node's own word for what
@@ -204,12 +204,14 @@ impl Documents {
             Err(Missing::Quest) => "a quest this node doesn't hold",
             // The store may fold case, so the id is as the asker spelt
             // it and no word of the store's.
+            Err(Missing::Index) if alone => "the record of a quest its index doesn't hold",
             Err(Missing::Index) => "a document of a quest its index doesn't hold",
             Err(Missing::Document) => &format!("a document {quest} doesn't name"),
             Err(Missing::Text) => &format!("{quest}'s {name}, which isn't text"),
             Err(Missing::Store(error)) => {
                 &format!("{what} while the quest store can't be read: {error}")
             }
+            Ok(Sent::Record(_)) => &format!("{quest}'s record, which was sent"),
             Ok(Sent::Whole(_, _)) => &format!("{quest}'s {name}, which was sent"),
             Ok(Sent::Home(_)) => &format!("a document of {quest}, which keeps its documents home"),
             Ok(Sent::Long(_)) => {
@@ -259,10 +261,22 @@ impl Documents {
     }
 }
 
+/// What an ask names: a document, or with none named its quest's
+/// record, in the log's words.
+const fn asked_for(name: Option<&str>) -> &'static str {
+    if name.is_some() {
+        "a document"
+    } else {
+        "a quest's record"
+    }
+}
+
 /// What an ask is answered: the quest's record, and the document or
 /// why it stays.
 #[derive(Debug)]
 enum Sent {
+    /// The record alone, as asked for.
+    Record(Value),
     /// The document, whole.
     Whole(Value, String),
     /// The quest keeps its documents home.
@@ -278,6 +292,7 @@ impl Sent {
     /// It as the wire says it.
     fn answer(self) -> Hypha {
         let (record, document) = match self {
+            Self::Record(record) => (record, None),
             Self::Whole(record, text) => (record, Some(Document::Said(text))),
             Self::Home(record) => (record, Some(Document::Kept(Kept::Home))),
             Self::Long(record) => (record, Some(Document::Kept(Kept::Long))),
@@ -305,7 +320,9 @@ fn sent(
     // under way or the quest is past the most it holds: neither says
     // the quest isn't there.
     let record = record.ok_or(Missing::Index)?;
-    let name = name.ok_or(Missing::Document)?;
+    let Some(name) = name else {
+        return Ok(Sent::Record(record));
+    };
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front)?;
     if keeps_home(&front) {
