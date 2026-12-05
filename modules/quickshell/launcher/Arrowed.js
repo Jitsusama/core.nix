@@ -20,6 +20,9 @@ const SAID_FROM = 8;
 // How many sources a move names for the rows they made.
 const NAMED = 8;
 
+// How many of a frame's moves its line says: the slowest and one beside it.
+const FRAMED = 2;
+
 // The parts a move times, in the order they're said, each with its words.
 const PARTS = [
     ["placing", "placing its ground"],
@@ -64,21 +67,85 @@ function madeSince(before, now) {
     return made;
 }
 
-// A move's parts as its key's line says them after "searching", or
-// nothing for a move ended, `at`, before SAID_FROM. `ending` gives what
-// each source has made by now and how many rows the list has built, asked
-// only of a move that's said.
-function said(move, at, ending) {
+// What a move spent, in words, or nothing for a move ended, `at`, before
+// `from` ms, SAID_FROM unless a case asks for every move. `ending` gives
+// what each source has made by now and how many rows the list has built,
+// asked only of a move that's said.
+function spoken(move, at, ending, from = SAID_FROM) {
     const took = at - move.at;
-    if (took < SAID_FROM) {
+    if (took < from) {
         return "";
     }
     const timed = PARTS.map(([part, words]) => [Math.round(move.parts[part] ?? 0), words]);
     const rest = Math.max(0, Math.round(took) - timed.reduce((sum, [ms]) => sum + ms, 0));
-    const ended = ending();
-    const made = madeSince(move.made, ended.made);
+    const now = ending();
+    const made = madeSince(move.made, now.made);
     const rows = Object.values(made).reduce((sum, each) => sum + Math.max(each, 0), 0);
     const which = rows > 0 ? ` (${Most.said(made, NAMED)})` : "";
-    return ` (${timed.map(([ms, words]) => `${ms} ${words}`).join(", ")}, ${rest} in what`
-        + ` reads the selection; ${ended.built - move.built} rows built, ${rows} made${which})`;
+    return `${timed.map(([ms, words]) => `${ms} ${words}`).join(", ")}, ${rest} in what`
+        + ` reads the selection; ${now.built - move.built} rows built, ${rows} made${which}`;
+}
+
+// A move's parts as its key's line says them after "searching", or
+// nothing for a move that says none.
+function said(move, at, ending, from = SAID_FROM) {
+    const words = spoken(move, at, ending, from);
+    return words === "" ? "" : ` (${words})`;
+}
+
+// A move ended, as its key carries it to its frame: the parts it timed,
+// how long it took and what it says of them.
+function ended(move, at, ending, from = SAID_FROM) {
+    return {
+        parts: reported(move),
+        took: Math.round(at - move.at),
+        spoken: spoken(move, at, ending, from)
+    };
+}
+
+// A move as the frame's line about the key at `about` words it: plainly
+// where it's that key's own and said first, as its own where another is
+// said first, and else as another key's, before it or after, with how
+// long it took, since the line's "searching" isn't its.
+function worded(one, about, first) {
+    if (one.at === about) {
+        return first ? one.move.spoken : `its own: ${one.move.spoken}`;
+    }
+    const where = one.at < about ? "before" : "after";
+    return `a key ${where} it in its frame moved in ${one.move.took} ms: ${one.move.spoken}`;
+}
+
+// What a frame's line says of its keys' moves, each what `ended` gave,
+// oldest first, or null for a key that moved nothing: the parts the newest
+// move timed, for a case; `at`, which key the line is about; and what it
+// says of their moves, the slowest first, since the stall is what it's
+// for, and at most FRAMED. A frame's line is its newest key's wherever
+// that key is said at all (`felt`, its own time to the frame being one
+// Joel could feel), so a letter's or a step's line keeps its own figures
+// and a slow move before it is said as an earlier key's. A held arrow's
+// next repeat is made only once a stalled move lets the thread go, so
+// it's drawn in the stall's frame and is quick to it: no line was then
+// written, and Joel's stall went unsaid. So where the newest key isn't
+// felt and a move says anything, the line is about the key whose move
+// took longest. A frame that drew more than one key says how many, so a
+// stall several repeats share reads as one frame's and not one slow
+// key's.
+function framed(moves, felt) {
+    const last = moves.length - 1;
+    const moved = moves.filter(move => move);
+    const saying = moves
+        .map((move, at) => ({ move, at }))
+        .filter(one => one.move && one.move.spoken !== "")
+        .sort((one, other) => other.move.took - one.move.took)
+        .slice(0, FRAMED);
+    const about = felt || saying.length === 0 ? last : saying[0].at;
+    let line = saying.map((one, nth) => worded(one, about, nth === 0)).join("; and ");
+    if (line !== "" && moves.length > 1) {
+        line += `; its frame drew ${moves.length} keys`;
+    }
+    return {
+        parts: moved[moved.length - 1]?.parts ?? null,
+        at: about,
+        said: line === "" ? "" : ` (${line})`
+    };
 }

@@ -261,3 +261,14 @@ def test_a_programs_lagging_drawer_is_said_by_its_id(shell: Shell) -> None:
     assert not unshaped, f"a program's drawer was said without its id, or with more: {unshaped}"
     timed = {f'drawer for "{key}"' for key in keyed}
     assert timed & set(programs), f"no drawer said the program timed, {sorted(keyed)}: {programs}"
+
+
+def test_a_shell_that_doesnt_report_refuses_to_say_every_arrows_move(shell: Shell) -> None:
+    """Asked to say every arrow's move, a shell whose reports are off refuses and says so.
+
+    The ask is a case's, to read the launcher's own sentence without a move made slow
+    (launcher-on-niri-test.py). Taken by a shell that doesn't report, as Joel's, it would
+    walk the sources a second time on every arrow until the shell restarted.
+    """
+    answered = shell.as_account(shell.ipc("arrowsSayEachMove", "true")).strip()
+    assert answered == "refused", f"a shell with reports off took the ask: {answered}"
