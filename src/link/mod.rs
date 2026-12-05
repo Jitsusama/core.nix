@@ -29879,20 +29879,30 @@ mod tests {
             "but no line this node dialled proves a machine that is no room"
         );
 
-        // One dialled by a program that made it, pinned to a name too,
-        // is no line of the SSH file.
-        let made = |end| Connection {
-            releases: true,
-            way: Some("a provider's".to_owned()),
-            ..dialled_by_a_line(end)
-        };
-        let (reply, relayed) = a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
-        assert_eq!(
-            reply,
-            Err(UNPROVEN_SIBLING.to_owned()),
-            "a way that is no line of the SSH file proves no sibling"
-        );
-        assert!(relayed.is_none(), "and its node is asked nothing");
+        // One dialled by a program, pinned to a name too, is no line of
+        // the SSH file: by the way it keeps, by the machine it releases,
+        // or by both.
+        let a_programs = [
+            (false, Some("a provider's")),
+            (true, None),
+            (true, Some("a provider's")),
+        ];
+        for (releases, way) in a_programs {
+            let made = move |end| Connection {
+                releases,
+                way: way.map(str::to_owned),
+                ..dialled_by_a_line(end)
+            };
+            let (reply, relayed) =
+                a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
+            assert_eq!(
+                reply,
+                Err(UNPROVEN_SIBLING.to_owned()),
+                "a way that is no line of the SSH file proves no sibling \
+                 (releases: {releases}, over: {way:?})"
+            );
+            assert!(relayed.is_none(), "and its node is asked nothing");
+        }
     }
 
     // Row 30 (b) (259FDF08 e190661e): an end that said its machine and
