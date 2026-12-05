@@ -4156,7 +4156,14 @@ had heard; removing the file hears each afresh. A replay weighs only
 whether a kit is refused. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
-so asks alike spread rather than herd. Headroom is one sum, its weights
+so asks alike spread rather than herd. Where the first declares
+`costs_money`, the choice is instead among those as good but for
+headroom that declare it too, are neither over nor saturated, and
+keep a headroom of 1.0 or more (`KEEPS_WEIGHT`): the one with the
+least headroom and each within 0.05 above it. A machine that costs
+money is paid for by being up, so work fills one and leaves another to
+empty and be let go. Where none keeps that much, one is chosen as
+above, among those with the most. Headroom is one sum, its weights
 named in `src/placement.rs` to be tuned:
 
 ```text
@@ -4255,10 +4262,11 @@ answered and, for each machine, how it was `judged` (`machine`,
 `preferred`, its `headroom`, and its `chance` of being the one chosen,
 one in as many as were near the best and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
-`running`, `rather_not`, `filling` and `near_best`; a record without
-them was weighed by the starting ones of before `running` was said,
-and one without `running` weighed each session running as a start, by
-`session`). A placement
+`running`, `rather_not`, `filling`, `near_best` and `keeps`; a record
+without them was weighed by the starting ones of before `running` was
+said, one without `running` weighed each session running as a start,
+by `session`, and one without `keeps` chose among those with the most
+headroom, whether or not they cost money). A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
 `"Takes"`, is kept at most once a minute, by its `at`, since each
