@@ -2601,25 +2601,30 @@ in order and says each step:
    read once a look, opened never through a link and without waiting
    on a writer, and no more than 1 MiB of a file is read: a folder,
    a pipe or a link at a done file's name, and a file longer than
-   that, are passed over the same, and none holds a carry. The carry
-   says each once, whatever its why becomes, naming it, escaped, and
-   why, for as many as 16 of them, and what is beside it is carried
-   as it would be. A session the carry told whose own done file is
-   passed over so is waited on as one that hasn't written it, since
-   the session may yet write it afresh over what an earlier carry
-   left or what was read half written; a carry whose patience ends
-   then says, beside which sessions didn't carry in time, why
-   nothing starts from that file. One whose done file stood while it
-   was waited on and is among those read no longer at the carry's
-   last look, taken once `pi-carry` has carried what no session
-   held, fails the carry, naming the session and why. The quest's
-   own done file, which only `pi-carry` writes, fails the carry as
-   it is read where it would be passed over and was written since
-   the carry began, since it names the trees no session held and
-   the carry would be said whole without them. A start that fails
-   doesn't stop the others, since each session told has ended here:
-   every one is asked, and the step fails naming those that didn't
-   start, which stay in the handover.
+   that, are passed over the same, and none is waited on as it is
+   read. The carry says each once, whatever its why becomes, naming
+   it, escaped, and why, for as many as 16 of them, and what is
+   beside it is carried as it would be. A session the carry told
+   whose own done file is passed over so is waited on as one that
+   hasn't written it, since the session may yet write it afresh over
+   what an earlier carry left or what was read half written; a carry
+   whose patience ends then says, beside which sessions didn't carry
+   in time, why nothing starts from that file. At the carry's last
+   look, taken
+   once `pi-carry` has carried what no session held, a done file
+   passed over so fails the carry where the carry counts on it:
+   that of a session it told, read while it was waited on, or, in
+   a carry of the whole quest, the quest's own, which names the
+   trees no session held. The carry would be said whole without
+   them, so it stops, naming each and why, and what else was
+   carried waits in the handover. A carry that isn't whole passes
+   the quest's own over at every look, as a whole one does before
+   its last, where `pi-carry` has yet to write it afresh; and a
+   told session's done file that is in the handover no longer at
+   the last look, or was marked started by another carry, fails
+   none. A start that fails doesn't stop the others, since each
+   session told has ended here: every one is asked, and the step
+   fails naming those that didn't start, which stay in the handover.
 
    The start's command is these words, each in its place, and no
    other: `sh`, `-c`, the script that runs the steps above,

@@ -77,7 +77,7 @@ pub struct Through {
     strays: BTreeSet<String>,
     /// The sessions whose done files [`Hands::done`] last found but
     /// nothing starts from, each with why.
-    unfit: Vec<(String, String)>,
+    unread: Vec<(String, String)>,
 }
 
 impl Through {
@@ -107,7 +107,7 @@ impl Through {
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
-            unfit: Vec::new(),
+            unread: Vec::new(),
         }
     }
 
@@ -241,27 +241,13 @@ impl Hands for Through {
             unstarted: read,
             strays,
         } = handed(&self.handover)?;
-        self.unfit.clear();
+        self.unread.clear();
         // Said once a carry, which looks at its handover every while.
         for stray in strays {
             if self.strays.len() < STRAYS_SAID && self.strays.insert(stray.named.clone()) {
                 said!("mycelium: {}", stray.line(&self.handover));
             }
-            // The quest's own, written since this carry began, is what
-            // its `pi-carry` left: passed over, the carry would be said
-            // whole without the trees no session held.
-            let own = stray.filed.as_deref() == Some(self.quest.as_str());
-            if own && written_since(&self.handover.join(&stray.named), self.began) {
-                return Err(format!(
-                    "{}'s own done file, written in {} since this carry began, starts \
-                     nothing, since {}: it holds the trees no session held, so the carry \
-                     stops rather than be said whole without them",
-                    self.quest,
-                    self.handover.display(),
-                    stray.why
-                ));
-            }
-            self.unfit
+            self.unread
                 .extend(stray.filed.map(|session| (session, stray.why)));
         }
         self.read = read
@@ -271,8 +257,8 @@ impl Hands for Through {
         Ok(read.into_iter().map(|(one, _)| one).collect())
     }
 
-    fn unfit(&mut self) -> Vec<(String, String)> {
-        self.unfit.clone()
+    fn unread(&mut self) -> Vec<(String, String)> {
+        self.unread.clone()
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
@@ -698,8 +684,9 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
 /// sessions were told, and one failing then leaves them ended here
 /// with none started. One a session this carry told is filed as is
 /// waited on as one not yet written, since the session may write it
-/// afresh, and said with why if the carry's patience ends
-/// ([`Hands::unfit`]).
+/// afresh, and said with why if the carry's patience ends; one such,
+/// or the quest's own, passed over at a carry's last look fails it
+/// there ([`Hands::unread`]).
 struct Handed {
     /// Those whose sessions haven't started on another machine since
     /// they were written, by session, each with the hash of what it
@@ -730,16 +717,6 @@ impl Stray {
             self.why
         )
     }
-}
-
-/// Whether what is at `path`, itself and not what a link there leads
-/// to, was written no earlier than `since`.
-fn written_since(path: &Path, since: jiff::Timestamp) -> bool {
-    fs::symlink_metadata(path)
-        .and_then(|found| found.modified())
-        .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| changed >= since)
 }
 
 /// Reads the done files in `handover` ([`Handed`]).

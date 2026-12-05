@@ -297,7 +297,7 @@ pub trait Hands {
     /// yet started on another machine.
     ///
     /// A done file there that nothing starts from is left out
-    /// ([`Hands::unfit`]).
+    /// ([`Hands::unread`]).
     ///
     /// # Errors
     ///
@@ -305,8 +305,9 @@ pub trait Hands {
     fn done(&mut self) -> Result<Vec<Done>, String>;
     /// The sessions whose done files [`Hands::done`] last found in the
     /// handover and left out, since nothing starts from one as it
-    /// stands, each with why.
-    fn unfit(&mut self) -> Vec<(String, String)> {
+    /// stands, each with why: one that can't be read as a carry's, and
+    /// one filed as another session's than it says.
+    fn unread(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
     /// Marks `one` started on the machine `to`, so [`Hands::done`] answers
@@ -1270,7 +1271,7 @@ fn gathered(
         hands.carry_rest(quest, to)?;
     }
     let done = hands.done()?;
-    none_lost(hands, sessions, &done)?;
+    none_lost(hands, (quest, whole), sessions)?;
     if done.is_empty() {
         return Err(format!(
             "nothing of {quest} was here to carry that hadn't started already"
@@ -1282,11 +1283,11 @@ fn gathered(
 /// What a carry whose patience ended says of `sessions`, told, whose
 /// ids are still `left`: that each didn't carry in time, and of one
 /// whose done file is in the handover but starts nothing as it stands
-/// ([`Hands::unfit`]), why. Such a file is waited on as one not yet
+/// ([`Hands::unread`]), why. Such a file is waited on as one not yet
 /// written, since one left by an earlier carry is written afresh by
 /// the session told, so only a carry that waited it out fails for it.
 fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
-    let unfit = hands.unfit();
+    let unread = hands.unread();
     let late: Vec<(&Session, &str)> = sessions
         .iter()
         .filter_map(|one| Some((one, session_id(one)?)))
@@ -1296,7 +1297,7 @@ fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> S
     let whys: String = late
         .iter()
         .filter_map(|(one, id)| {
-            let (_, why) = unfit.iter().find(|(filed, _)| filed == id)?;
+            let (_, why) = unread.iter().find(|(filed, _)| filed == id)?;
             Some(format!(
                 "; {} left a done file nothing starts from, since {why}",
                 one.address
@@ -1306,28 +1307,50 @@ fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> S
     format!("{} didn't carry its work in time{whys}", names.join(", "))
 }
 
-/// Fails where one of `sessions`, each told and found carried while
-/// it was waited on, is not among `done`, what the carry's last look
-/// read of the handover, taken once `pi-carry` had run. Left out
-/// unsaid, its session would be ended here and started nowhere with
-/// the carry said whole.
-fn none_lost(hands: &mut impl Hands, sessions: &[Session], done: &[Done]) -> Result<(), String> {
-    let carried = |id: &str| done.iter().any(|one| one.session == id);
-    let lost = sessions
-        .iter()
-        .filter_map(|one| Some((one, session_id(one)?)))
-        .find(|(_, id)| !carried(id));
-    let Some((session, id)) = lost else {
-        return Ok(());
+/// Fails where the carry's last look at the handover, taken once
+/// `pi-carry` had run, left out a done file this carry counts on,
+/// since nothing starts from it as it stands ([`Hands::unread`]): that
+/// of one of `sessions`, each told and found carried while it was
+/// waited on, or, where the carry is `whole`, `quest`'s own, which
+/// names the trees no session held. Passed over unsaid, a session
+/// would be ended here and started nowhere, or those trees left
+/// behind, with the carry said whole. Every such file is named. One
+/// of `sessions` whose done file that look neither read nor left out
+/// so is in the handover no longer or was marked started by another
+/// carry, and fails nothing here.
+fn none_lost(
+    hands: &mut impl Hands,
+    (quest, whole): (&str, bool),
+    sessions: &[Session],
+) -> Result<(), String> {
+    let unread = hands.unread();
+    let why_of = |id: &str| {
+        let left_out = unread.iter().find(|(filed, _)| filed == id);
+        left_out.map(|(_, why)| why)
     };
-    let unfit = hands.unfit();
-    let why = unfit.iter().find(|(filed, _)| filed == id).map_or_else(
-        || "it is in the handover no longer, or was marked started".to_owned(),
-        |(_, why)| why.clone(),
-    );
+    let mut lost: Vec<String> = sessions
+        .iter()
+        .filter_map(|one| Some((one, why_of(session_id(one)?)?)))
+        .map(|(one, why)| {
+            format!(
+                "{} carried its work, but nothing starts from its done file now, since {why}",
+                one.address
+            )
+        })
+        .collect();
+    if let Some(why) = why_of(quest).filter(|_| whole) {
+        lost.push(format!(
+            "{quest}'s own done file, which names the trees no session held, starts \
+             nothing, since {why}"
+        ));
+    }
+    if lost.is_empty() {
+        return Ok(());
+    }
     Err(format!(
-        "{} carried its work, but nothing starts from its done file now, since {why}",
-        session.address
+        "{}: the carry stops rather than be said whole without them, and what else \
+         was carried waits in the handover",
+        lost.join("; ")
     ))
 }
 
