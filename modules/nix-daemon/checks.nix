@@ -41,6 +41,21 @@
         && lib.hasInfix " mac-1 /etc/nix/signing-key /etc/nix/signing-key.pub" named
       );
 
+  # The door hands each connection a daemon of its own, and systemd refuses
+  # the 65th at once unless the socket says how many it takes. On 4 December
+  # a machine running four gates beside a round of VM tests held 46 to 55
+  # connections at a door left at that default; one was refused, and a
+  # gate's evaluation ended "cannot open connection to remote store ...
+  # Broken pipe" nine minutes in, with no check of the change's run.
+  the-sandboxes-door-takes-many-callers =
+    let
+      door = workstation.config.systemd.user.sockets.nix-untrusted.socketConfig;
+      most = door.MaxConnections or 64;
+    in
+    holds "the-sandboxes-door-takes-many-callers"
+      "The Nix daemon's door for sandboxes takes ${toString most} connections at once, not the 1024 that leave several gates room."
+      (most >= 1024);
+
   # Nix's builds yield to the person's programs only if their slice sits beside
   # user.slice, at a lower weight. A dash in its name nests it in a parent at
   # the default weight, and nothing says so.
