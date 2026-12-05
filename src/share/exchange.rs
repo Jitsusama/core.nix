@@ -1291,10 +1291,12 @@ impl Exchange {
         for (key, theirs) in files {
             let file = (id.to_owned(), key.clone());
             // Said again, it is judged again, so one queued under what
-            // it was isn't asked where it no longer would be.
+            // it was isn't asked where it no longer would be, nor one
+            // whose ask lapsed waited on where nothing of it is to come.
             if let Some(queued) = self.to_want.get_mut(id) {
                 queued.remove(key);
             }
+            let lapsed = self.unanswered.remove(&file);
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
             let Some(shared) =
@@ -1304,9 +1306,15 @@ impl Exchange {
             };
             // One under what isn't a hash holds nothing any node writes.
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
-                || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
+                continue;
+            }
+            // One doubted is waited on as it was, though not asked.
+            if self.is_untrue(&file, theirs) {
+                if lapsed {
+                    self.unanswered.insert(file);
+                }
                 continue;
             }
             // One only behind is never asked for: where its version
@@ -1332,6 +1340,11 @@ impl Exchange {
             if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
+            }
+            // Still to come, one whose ask lapsed is waited on as it was,
+            // and a late piece of it taken as one asked for.
+            if lapsed {
+                self.unanswered.insert(file.clone());
             }
             let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
             if queued >= most && !self.wanted.contains_key(&file) {
