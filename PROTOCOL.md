@@ -2012,13 +2012,16 @@ hearing the other end is said at the next look:
   answers slowly keeps its turns and one that says nothing back holds
   none. One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
-  Nothing a `Holds` names is asked where the other end's last `Shares`
-  doesn't name its quest, though what it says is still taken, as a
-  file of the quest is: a `Carry` or such a `Run` sends a `Shares`
+  Nothing a `Holds` names is asked where a `Shares` of the other end's
+  named its quest on this link and its last names it no longer, though
+  what it says is still taken where this end shares the quest, as a
+  whole file of the quest is: a `Carry` or such a `Run` sends a `Shares`
   ahead of the other quests' shares, so one that stops naming a quest
   may come before what was said of that quest ahead of it, and no ask
-  of a quest no longer shared is answered. A quest not named yet is
-  asked of once the `Shares` naming it comes, its `Holds` after it. A
+  of a quest no longer shared is answered. A piece of such a quest's
+  file may still ask for the next, which goes unanswered. A `Holds` of
+  a quest no `Shares` has named yet is asked of as ever: an end holds
+  a quest it has just taken up before it next says what it shares. A
   worker's `Holds` is still asked of, where the quest is given it to
   write.
 - `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
