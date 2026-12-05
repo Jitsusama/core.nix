@@ -44239,6 +44239,58 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Second round of our council on the need of cores (5 December):
+    // the refusal stood at one door, and three others still placed a
+    // session by cores.
+    #[tokio::test]
+    async fn no_door_places_a_session_by_cores() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        link.client = Some(1);
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let preferred = Work {
+            prefers: vec![four.clone()],
+            ..work(Vec::new())
+        };
+        for naming in [work(vec![four]), preferred] {
+            let asked = Start {
+                title: None,
+                owner: None,
+                work: naming.clone(),
+                folder: Some(dir.path().to_owned()),
+                strict: false,
+                command: vec!["true".to_owned()],
+                may_cost: false,
+                carries: false,
+                once: None,
+                zone: None,
+            };
+            let taking = Taking {
+                starts: vec![asked.clone()],
+                ordered: false,
+            };
+            for (door, refused) in [
+                (
+                    "placed to start",
+                    link.place_asked(&naming, Counts::Here).await,
+                ),
+                ("weighed ahead", link.would_take(&taking).await),
+                ("relayed", link.relayed_over("tern", asked, true).await),
+            ] {
+                let refused = refused.expect_err("it is refused");
+                assert!(
+                    refused.starts_with("cores are a run's need"),
+                    "{door}: {refused}"
+                );
+            }
+        }
+        assert!(
+            link.starts.newest(1).is_empty(),
+            "none is counted as a start placed here"
+        );
+    }
+
     // Our council's round 13 on the reopen rule (2026-11-20): a name a
     // reopening took to looser ground without its asker's fence, left
     // unanswered there, sends no other start under it there.
