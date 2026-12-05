@@ -451,4 +451,126 @@ mod tests {
             "and nothing is staged"
         );
     }
+
+    /// The mode `path` stands at.
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let found = fs::metadata(path).expect("it is there");
+        found.permissions().mode() & 0o777
+    }
+
+    /// A piece's worth of `byte`.
+    fn piece_of_byte(byte: u8) -> Vec<u8> {
+        vec![byte; usize::try_from(PIECE).expect("a size")]
+    }
+
+    /// Kestrel's pieces under `state` as a build before this one left
+    /// them under a umask of 022, a first piece of a file staged: the
+    /// folder of every machine's pieces, kestrel's own and the file,
+    /// each set to its mode here, so what is asked of them after holds
+    /// whatever umask the test runs under.
+    fn left_wide(state: &Path) -> (Pieces, [PathBuf; 3]) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let pieces = Pieces::from(state, "kestrel");
+        let folder = state.join("pieces/kestrel");
+        let staged = pieces.staged_at(QUEST, KEY, HASH);
+        fs::create_dir_all(&folder).expect("the folder");
+        fs::write(&staged, piece_of_byte(1)).expect("written");
+        let wide = [
+            (state.join("pieces"), 0o755),
+            (folder, 0o755),
+            (staged, 0o644),
+        ];
+        let paths = wide.map(|(path, mode)| {
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("its mode is set");
+            path
+        });
+        (pieces, paths)
+    }
+
+    // Council 000114: a file private where it was written sat staged
+    // here at the umask's mode, in a folder at the umask's, read by any
+    // account of this machine for as long as it took to cross, and for
+    // up to a day after where its link dropped. A file lands at its
+    // mode, made so before it is written; staged, it had no such care.
+    #[test]
+    fn what_is_staged_is_its_owners_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+        let piece = piece_of_byte(7);
+
+        let staged = pieces.stage(QUEST, KEY, HASH, 0, 3 * PIECE, &piece);
+        assert_eq!(staged.expect("staged"), Staged::More(PIECE));
+        assert_eq!(
+            wide.each_ref().map(|path| mode(path)),
+            [0o700, 0o700, 0o600],
+            "a first piece leaves both folders and the file their owner's alone"
+        );
+        let held = fs::read(&wide[2]).expect("read");
+        assert!(held == piece, "the file holding that piece alone");
+
+        // Where nothing stood, the folders and the file are made so.
+        // Only this leg leans on the umask: under one of 077 the state
+        // folder and the file come out so whatever mode is asked.
+        let anew = dir.path().join("anew");
+        let fresh = Pieces::from(&anew, "kestrel");
+        let staged = fresh.stage(QUEST, KEY, HASH, 0, 3 * PIECE, &piece);
+        assert_eq!(staged.expect("staged"), Staged::More(PIECE));
+        let paths = [
+            anew.clone(),
+            anew.join("pieces"),
+            anew.join("pieces/kestrel"),
+            fresh.staged_at(QUEST, KEY, HASH),
+        ];
+        assert_eq!(
+            paths.map(|path| mode(&path)),
+            [0o700, 0o700, 0o700, 0o600],
+            "made anew, each is its owner's alone"
+        );
+    }
+
+    // Council 000117: a file left staged is asked on where it ended,
+    // so a piece that follows is the first this build stages of what
+    // an earlier one left wide, and nothing held it to shut the
+    // folders as well as the file.
+    #[test]
+    fn a_piece_that_follows_shuts_what_an_earlier_build_left_wide() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+
+        let staged = pieces.stage(QUEST, KEY, HASH, PIECE, 3 * PIECE, &piece_of_byte(7));
+        assert_eq!(staged.expect("staged"), Staged::More(2 * PIECE));
+        assert_eq!(
+            wide.each_ref().map(|path| mode(path)),
+            [0o700, 0o700, 0o600],
+            "both folders and the file are their owner's alone"
+        );
+    }
+
+    // Council 000117: what an earlier build staged of a machine that
+    // links no more has no piece to come, so nothing staged ever shut
+    // it: the folder above, which every machine's is under, stayed as
+    // wide as it was made. Any link's start shuts it.
+    #[test]
+    fn a_links_start_shuts_the_folders_an_earlier_build_left_wide() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+
+        let left = pieces.left(Duration::from_secs(86_400)).expect("looked");
+        assert_eq!(left.len(), 1, "what was left staged is kept");
+        assert_eq!(
+            [mode(&wide[0]), mode(&wide[1])],
+            [0o700, 0o700],
+            "with both folders their owner's alone"
+        );
+
+        // Where nothing was ever staged there is nothing to shut, and
+        // a link's start makes nothing.
+        let anew = dir.path().join("anew");
+        let none = Pieces::from(&anew, "kestrel").left(Duration::from_secs(86_400));
+        assert!(none.expect("looked").is_empty(), "nothing was left");
+        assert!(!anew.exists(), "and nothing is made");
+    }
 }
