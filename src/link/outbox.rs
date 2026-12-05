@@ -1132,7 +1132,7 @@ mod tests {
                 outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
             }
             // One read makes room for one, and the next is let go
-            // unsaid: the asks kept haven't all been read since.
+            // unsaid: the line was said this quarter of an hour.
             assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
             outbox.ask(wanted("b", 0));
             outbox.ask(wanted("b", 1));
@@ -1197,6 +1197,118 @@ mod tests {
         );
         outbox.ask(wanted("b", 2));
         assert_eq!(crate::lines::said().len(), 2, "once");
+        // Our council on what an outbox says anew, second round (F61):
+        // the two lines name two troubles, so the one just said holds
+        // nothing of the other back.
+        while given(&mut outbox).is_some() {}
+        for at in 0..17 {
+            outbox.ask(wanted(&format!("{}{at}", "a".repeat(1024 * 1024)), 0));
+        }
+        let said = crate::lines::said();
+        assert_eq!(
+            said.len(),
+            3,
+            "asks let go for the bytes their names take are said in the quarter the other line was"
+        );
+        assert!(said.last().is_some_and(|line| line.contains("names")));
+    }
+
+    // Our council on what an outbox says anew, second round (F57): a
+    // line was said again only once the asks kept had all been read,
+    // so an end asking as fast as this one read had its asks let go
+    // for hours on one line, which is what the lines were made to end.
+    #[tokio::test(start_paused = true)]
+    async fn asks_let_go_while_the_asks_kept_never_empty_are_said_each_quarter_of_an_hour() {
+        let apart = Duration::from_secs(15 * 60);
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        for at in 0..=MOST_ASKED {
+            outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+        }
+        let said = crate::lines::said();
+        assert_eq!(said.len(), 1, "the first ask let go is said");
+        assert!(
+            said.last().is_some_and(|line| !line.contains("unsaid")),
+            "with none let go unsaid before it: {said:?}"
+        );
+        for quarter in 1..=3 {
+            // One is read and the other end asks on: the room made is
+            // taken, and two more are let go inside the quarter.
+            assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
+            outbox.ask(wanted("b", quarter));
+            outbox.ask(wanted("c", quarter));
+            outbox.ask(wanted("d", quarter));
+            tokio::time::advance(apart).await;
+            outbox.ask(wanted("e", quarter));
+            let said = crate::lines::said();
+            assert_eq!(
+                u64::try_from(said.len()).ok(),
+                Some(1 + quarter),
+                "asks still let go a quarter of an hour on are said, the asks kept never all read"
+            );
+            assert!(
+                said.last()
+                    .is_some_and(|line| line.contains("; 2 asks were let go unsaid since")),
+                "with how many were let go unsaid since the line before: {:?}",
+                said.last()
+            );
+        }
+    }
+
+    // The same round (F58): the pace was shown to honour the count of
+    // tellings it is handed, and nothing showed that a link hands it
+    // the count it read as it asked, not the count as the ask runs.
+    #[test]
+    fn an_ask_a_link_began_before_a_telling_asks_nobody_the_way_told_since() {
+        /// A person there, who says first that they were asked after.
+        struct SaysAsked(std::sync::mpsc::Sender<()>);
+
+        impl Presence for SaysAsked {
+            fn here(&mut self) -> bool {
+                let _ = self.0.send(());
+                true
+            }
+        }
+
+        // One thread for all that blocks, so the link's ask waits its
+        // turn behind what this test holds there.
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .expect("a runtime");
+        runtime.block_on(async {
+            // A byte a minute, so a piece waits on its pace.
+            let rates = Rates {
+                here: 1,
+                away: None,
+            };
+            let pace = Arc::new(Pace::new(rates, Box::new(There)));
+            let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+            let (let_go, held) = std::sync::mpsc::channel::<()>();
+            let holding = tokio::task::spawn_blocking(move || {
+                let _ = held.recv();
+            });
+            outbox.keep(piece("a", 0, "abcd"));
+            assert_eq!(
+                given(&mut outbox),
+                None,
+                "the piece waits on its pace, whose ask waits its turn"
+            );
+            let (asked, asking) = std::sync::mpsc::channel();
+            pace.retold(rates, Box::new(SaysAsked(asked)));
+            let_go.send(()).expect("the thread is held");
+            holding.await.expect("what held the thread ends");
+            // The link's ask has had its turn once one begun after it
+            // has had its own.
+            tokio::task::spawn_blocking(|| ())
+                .await
+                .expect("a turn after the link's ask");
+            assert!(
+                asking.try_recv().is_err(),
+                "an ask a link began before a telling asks nobody the way told since"
+            );
+        });
     }
 
     // The same round: an ask whose own names pass the most bytes kept
