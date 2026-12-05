@@ -8693,6 +8693,10 @@ mod tests {
             .filter(|line| line.contains("corpus.tar") && line.contains("by name"))
             .count();
         assert_eq!(lines, 1, "however often it asks");
+        assert!(
+            holds_said(&mut near).iter().any(|key| key == CORPUS),
+            "though asked again it is said again, for a worker that never heard"
+        );
     }
 
     // A worker names what it likes, so what a link keeps of its asks is
@@ -8751,6 +8755,29 @@ mod tests {
             refused, 3,
             "the unshared one, the README and the one too many are said"
         );
+
+        // A worker naming without end, of a quest it wasn't given too,
+        // fills no log.
+        let ungiven = serde_json::json!({"Name": {"quest": "QEST-20261013-NOTGVN", "file": "x"}});
+        let ungiven = serde_json::from_value(ungiven).expect("an ask by name is read");
+        near.hear(ungiven).expect("heard");
+        for at in 0..2 * KEPT {
+            near.hear(asks_by_name(&format!("scratch/unshared/{at}.tar")))
+                .expect("heard");
+        }
+        let refused = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("by name") && line.contains("isn't sent"))
+            .count();
+        assert_eq!(
+            refused, KEPT,
+            "as many refusals a link are said, and no more"
+        );
+        let ungiven = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("QEST-20261013-NOTGVN"))
+            .count();
+        assert_eq!(ungiven, 1, "the quest it wasn't given among them");
     }
 
     // What a carry names is read from its done file as the harness writes
