@@ -5920,7 +5920,9 @@ after the machine left is such a room's and stands as any other, and
 one taken back with its room is asked for again if its session is
 heard wanting again.
 A session out of reach or parked says nothing of its wants, so its
-ask runs on. Five seconds after its answer or its stop, and
+ask runs on, and a session is heard by its address on its machine, so
+one going by that address elsewhere lowers nothing. Five seconds
+after its answer or its stop, and
 as the node drops it, what is left of the group is sent `KILL`. Each
 want runs once for the node's life under each address and machine its
 session asks from, however often its presence is said again, but for
@@ -5930,12 +5932,23 @@ which it keeps where it is carried, whatever address it lands under,
 and one saying no id is taken for no other. A node holds one presence
 of a session, so it sees it on one machine at a time, and a stub's
 session is on the machine its `relayedFrom` names, never the node
-that relayed it nor this one. A run whose session's presence is on
-another machine, the node's own among them, has been left, and is
-sent `TERM` as a lowered one is, though no link reach the machine it
-asked from to say the session went, as when that room was let go,
-since its answer goes only where it was asked from, so the person is
-left with one ask for a want, not two. While the machine it left is
+that relayed it nor this one. Any machine can say a session of some
+id, so one said on another machine than it asked from, the node's own
+among them, has moved there only where a carry took it: the newest
+carry of it that this node told of, or the node of the machine it
+asked from, within the day those are kept, read apart as the machines
+are, where that carry took it from the machine it asked from to the
+one it is said on, was ordered no earlier than the want was raised,
+both by that machine's clock, and is told as left on and not refused.
+A link tells no carries to or from a worker or a lent machine, so a
+session carried off one is not known to have moved. A run so left is
+sent `TERM` as a lowered one is, though no link
+reach the machine it asked from to say the session went, as when that
+room was let go, since its answer goes only where it was asked from,
+so the person is left with one ask for a want, not two. Said
+elsewhere by no such carry, a session has not moved, and the ask it
+made stands until the machine it asked from says it ended. While the
+machine it left is
 only out of reach the node still holds its presence there, and
 nothing of this is seen until that goes. The node's log says once
 which machine it left and which it is said to be on now. The want, if
@@ -5944,7 +5957,9 @@ command told that machine as `--from`, where a link of this node's
 carries it there; behind another node it isn't asked for from here,
 and the log says that too. An answer on its way once its session is
 seen on another machine is refused, as any for a session no longer
-where it asked from, never sent to the address it landed under. Its
+where it asked from, never sent to the address it landed under, and
+so is one where another session, by its id, has come to go by the
+address on that machine: an answer is for the session that asked. Its
 error output goes
 nowhere, and the node's log names who asked, escaped, and how it went,
 never what was answered. A session on the node's own machine asks the
