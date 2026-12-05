@@ -55,6 +55,7 @@ pub mod hands;
 mod held_once;
 mod hyphae;
 mod interest;
+mod line;
 pub mod membership;
 mod outbox;
 mod paced;
