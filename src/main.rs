@@ -1798,6 +1798,13 @@ struct Sharing {
     /// at 120 or under it is given 30.
     #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
     within: u64,
+    #[command(flatten)]
+    given: Given,
+}
+
+/// What a share gives the machine it names of its quest.
+#[derive(clap::Args, Clone, Copy)]
+struct Given {
     /// Gives the quest to `--to`, a worker, to write as well as read, so
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
@@ -1814,6 +1821,27 @@ struct Sharing {
     /// stands.
     #[arg(long, requires = "to", conflicts_with = "write")]
     read: bool,
+    /// Gives `--to`, a worker left the quest only to read, its
+    /// attachments whole: those over 256 KiB, which such a worker is
+    /// otherwise not sent. Its scratch stays on this machine all the
+    /// same. Sharing it again to that machine with neither `--read`
+    /// nor `--write` leaves them given, `--read` with no
+    /// `--attachments` takes them back, and `--write` gives the
+    /// writing in their place.
+    #[arg(long, requires = "read", conflicts_with = "write")]
+    attachments: bool,
+}
+
+impl Given {
+    /// How the share gives its quest, by what it was asked.
+    fn gift(self) -> Gift {
+        match (self.write, self.read, self.attachments) {
+            (true, ..) => Gift::Write,
+            (_, true, true) => Gift::Attached,
+            (_, true, false) => Gift::Read,
+            _ => Gift::Stands,
+        }
+    }
 }
 
 /// How a share gives its quest to the machine it names.
@@ -1823,19 +1851,25 @@ enum Gift {
     Stands,
     /// To write as well as read.
     Write,
-    /// Only to read, taking back the writing it was given.
+    /// Only to read, taking back the writing it was given, and the
+    /// attachments it was given whole.
     Read,
+    /// Only to read, as [`Self::Read`], with its attachments whole.
+    Attached,
 }
 
 /// A share's answer: what its wait found, and as `writing` what stands
 /// of the machine's writing as the share answers, where there is any to
-/// speak of ([`writing_left`]).
+/// speak of ([`writing_left`]), and as `attachments`, `given` where its
+/// mark says then that it is given the quest's attachments whole.
 #[derive(serde::Serialize)]
 struct Shared<'a> {
     #[serde(flatten)]
     reached: &'a Reached,
     #[serde(skip_serializing_if = "Option::is_none")]
     writing: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attachments: Option<&'static str>,
 }
 
 #[derive(clap::Args)]
@@ -5453,8 +5487,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         scratch,
         to,
         within,
-        write,
-        read,
+        given,
         ..
     } = sharing;
     let (_, membership, shares) = open(here, realm)?;
@@ -5462,22 +5495,23 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
     };
     let machine = membership.machine;
+    let marks = shares.clone();
     let (reached, writing) = if to == machine {
         let why = format!("{to} is this machine, so {quest} is there already");
         (Ok(Reached::refused(&quest, &to, why)), None)
     } else {
         let within = std::time::Duration::from_secs(within);
-        let gift = match (write, read) {
-            (true, _) => Gift::Write,
-            (_, true) => Gift::Read,
-            _ => Gift::Stands,
-        };
-        let what = (quest.clone(), scratch, gift);
+        let what = (quest.clone(), scratch, given.gift());
         shared_within(shares, what, (machine, to.clone()), within, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let reached = &reached;
-    print_line(&Shared { reached, writing })?;
+    let attachments = marks.given_attachments(&to, &quest).then_some("given");
+    print_line(&Shared {
+        reached,
+        writing,
+        attachments,
+    })?;
     scratch_left(reached, writing, socket);
     match &reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why.clone())),
@@ -5498,6 +5532,9 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// back all the same: `took` is set as it is, to whether it could be,
 /// and one that can't take it back fails saying it stands. Writing
 /// taken back, or left by a share that named none, is said on stderr.
+/// So are the attachments a `--read` with no `--attachments` takes
+/// back, as early, and those `--attachments` gives a machine not given
+/// them yet, once the quest is shared.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5505,7 +5542,7 @@ fn given_as(
     (gift, took): (Gift, &OnceLock<bool>),
 ) -> io::Result<()> {
     match gift {
-        Gift::Read if writes_it(shares, to, quest) => {
+        Gift::Read | Gift::Attached if writes_it(shares, to, quest) => {
             let back = shares.give(to, quest);
             // Set here alone, and once a share.
             let _ = took.set(back.is_ok());
@@ -5522,11 +5559,47 @@ fn given_as(
                  from now, comes home no longer"
             );
         }
+        Gift::Read if shares.given_attachments(to, quest) => {
+            shares.give(to, quest).map_err(|error| {
+                let why = format!(
+                    "{quest}'s attachments stay given to {to} whole, since they couldn't \
+                     be taken back: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            })?;
+            tell!(
+                "mycelium: {quest}'s attachments are given to {to} whole no longer, as \
+                 --read with no --attachments asked: those over 256 KiB stay on this \
+                 machine from now"
+            );
+        }
         Gift::Stands if writes_it(shares, to, quest) => tell!(
             "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
              the writing back only with --read"
         ),
         _ => {}
+    }
+    // Its attachments are given by the one mark: the quest is shared,
+    // then given so by the one function, which leaves a mark that
+    // stands as it is, rather than given to read first and then again.
+    if matches!(gift, Gift::Attached) {
+        let stood = shares.given_attachments(to, quest);
+        shares.offer(quest, scratch)?;
+        shares.give_attachments(to, quest).map_err(|error| {
+            let why = format!(
+                "{quest} is shared with this machine's links, but it couldn't be given \
+                 to {to} with its attachments, so a worker there isn't served it: {error}"
+            );
+            io::Error::new(error.kind(), why)
+        })?;
+        if !stood {
+            tell!(
+                "mycelium: {to} is given {quest}'s attachments whole, as --attachments \
+                 asked: a worker there is sent those over 256 KiB too, and still \
+                 nothing of its scratch unasked"
+            );
+        }
+        return Ok(());
     }
     shares.offer_to(to, quest, scratch)?;
     if matches!(gift, Gift::Write) {
@@ -5623,7 +5696,7 @@ fn shared_within(
     let (tell, told) = std::sync::mpsc::channel();
     let run = (quest.clone(), to.clone(), Arc::clone(&done));
     let (marks, socket) = (shares.clone(), socket.to_owned());
-    let read = matches!(gift, Gift::Read);
+    let read = matches!(gift, Gift::Read | Gift::Attached);
     std::thread::spawn(move || {
         let (quest, to, done) = run;
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
