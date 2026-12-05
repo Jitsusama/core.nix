@@ -929,7 +929,46 @@ Three seams shape a link:
   is kept listing only the addresses judged of it (the first 64 spelled
   as addresses, ASCII alone), less each such a session answers to, so
   a second lane of one quest on another room is kept and reached by its
-  id. Nor is a reply to an ask it wasn't
+  id. It is kept listing only the groups a worker's session may
+  list, too, as the worker's own node counts them of what its
+  session says (the worker socket, below): the first 64 of the
+  mesh's shape, each of at most 128 bytes and none a peer's own or
+  one under it, each as the mesh writes it and once; groups that
+  are neither a list nor nothing are kept as none. That node cuts
+  them so already for a session that speaks through its worker
+  socket, and this end cuts them again, since a worker's node may
+  be older than the rule or not what it says it is, and a session
+  may write its presence past that socket. A link
+  judges a message to a group by the presences kept, so a worker is
+  carried one that a session within reach lists only where a
+  session of its own is kept listing it; a group no presence names
+  still goes over every link, a worker's too, so the cut closes no
+  more than that. A presence is cut as it is said from then on: a record an
+  earlier build kept stands as it was until its session is said
+  again, as each is when a link begins, and one never said again
+  stays out of reach and counts nowhere ten minutes on. The log
+  says how many groups it read a presence without, how many of
+  them a peer's own, and the first three, a peer's own first, each
+  cut to 40 characters and with why, and the session cut likewise
+  where its id is none the mesh writes; the machine's own names and
+  a group listed twice are left out unsaid. It says what that means
+  of the worker's node, which let them through: older than the
+  rule, to be updated, or its session writes its presence past the
+  worker socket, or it is not what it says it is. It says so when
+  either count is more than this link ever said of the session and
+  it said nothing of it in the last minute, or said none of that
+  count of it before, so a peer's own first listed after more of
+  other words is said at once. It remembers the counts, not which
+  were listed, so as many of other words later are said no more,
+  and a rise inside the minute is said at the session's next
+  presence past it. It remembers the latest 64 sessions it said so
+  of, each by the first 128 bytes of its id, from when the link
+  began, and says no more than 64 such lines in a minute, counted
+  from the first said in it, as the worker's own node does. So
+  where more than 64 sessions list such groups, the one said of
+  longest ago is forgotten for each new one and said again at its
+  next presence, within those 64 a minute.
+  Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
@@ -6381,7 +6420,11 @@ carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
 machine's own names apart, with the first three, each cut to 40
 characters and with why, when that is more than it last said of the
-session and it said nothing of it in the last minute. The session
+session and it said nothing of it in the last minute. It remembers
+the latest 64 sessions it said so of and says no more than 64 such
+lines in a minute, so a session it never said so of may go unsaid
+until the minute is over, and one past the 64 remembered is said
+again when it next lists any. The session
 is told at each presence that lists any: its answer is then `{"Ok":
 {"Present": {"uncounted": [{"at"?, "group", "why"}], "more"?}}}`,
 the first 64 that don't count, in the order listed, and how many
