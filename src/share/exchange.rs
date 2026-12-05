@@ -847,6 +847,19 @@ const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 /// either, but one a carry names ([`too_large_for_worker`]).
 pub(super) const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The largest file sent whole, in its own bytes: one sent whole is one
+/// line on the link, read, hashed and encoded before it goes, so a
+/// file of [`LARGEST_FILE`] would be a line of some 683 MiB. Only an
+/// end older than pieces asks for one whole, and it is sent none
+/// larger. As a line this is under 45 MiB, which the most a link's line
+/// may be is to be held over (a lend's largest body is 32 MiB too).
+pub(crate) const WHOLE_LARGEST: u64 = 32 << 20;
+
+/// How many files refused whole a link's log is told of at most
+/// ([`Exchange::refuse_whole`]), so an end asking for one file under
+/// many names, as a disk that folds case lets it, fills no log.
+const WHOLE_REFUSED_SAID: usize = 16;
+
 /// The largest attachment a worker given a quest only to read is
 /// waited on for, in bytes ([`home_from_a_reader`]): a brief, a rows
 /// file or a map is well under it, and a gallery's images are over.
@@ -984,7 +997,10 @@ pub enum Say {
         file: String,
         /// Where in it to go on from, for a file crossing in pieces; an end
         /// older than pieces names none, and is sent the file whole, but
-        /// a worker one over [`WORKER_LARGEST`] from its first piece.
+        /// a worker one over [`WORKER_LARGEST`] from its first piece,
+        /// and any other end none over [`WHOLE_LARGEST`]
+        /// ([`Exchange::refuse_whole`]); one found over that only once
+        /// read is sent whole to neither.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },
@@ -1055,6 +1071,42 @@ enum Body {
     Whole(Option<Vec<u8>>),
     /// Its piece at `at` of a file `len` long, crossing in pieces.
     Piece { piece: Vec<u8>, at: u64, len: u64 },
+}
+
+impl Body {
+    /// How long this is, if it is a whole file past [`WHOLE_LARGEST`],
+    /// which none is sent as.
+    fn whole_over(&self) -> Option<u64> {
+        let Self::Whole(Some(bytes)) = self else {
+            return None;
+        };
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        (len > WHOLE_LARGEST).then_some(len)
+    }
+
+    /// What is said of file `key` of quest `id` at `state` to send this
+    /// of it, with who may read, write and run it as `mode` says.
+    fn said(self, id: &str, key: &str, state: State, mode: Option<u32>) -> Say {
+        let (quest, file) = (id.to_owned(), key.to_owned());
+        match self {
+            Self::Piece { piece, at, len } => Say::Piece {
+                quest,
+                file,
+                state,
+                at,
+                len,
+                body: STANDARD.encode(piece),
+                mode,
+            },
+            Self::Whole(body) => Say::File {
+                quest,
+                file,
+                state,
+                body: body.map(|bytes| STANDARD.encode(bytes)),
+                mode,
+            },
+        }
+    }
 }
 
 /// What of `quest`'s `shared` file is sent for an ask from `at`: a file
@@ -1208,6 +1260,11 @@ pub struct Exchange {
     /// asking it from its start again and again has it read whole at
     /// most [`REHASHED_AT_MOST`] times a [`REHASHED_FOR`].
     rehashed: BTreeMap<(String, String), (Instant, usize)>,
+    /// Each quest's files the other end asked for whole and was sent
+    /// none of, being past [`WHOLE_LARGEST`], so the log says each once
+    /// for as long as this link stands ([`Self::refuse_whole`]): no
+    /// more than [`WHOLE_REFUSED_SAID`] are kept.
+    whole_refused: BTreeSet<(String, String)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
     /// What moves this machine's own copy of a quest aside before the
@@ -1542,6 +1599,7 @@ impl Exchange {
             settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
+            whole_refused: BTreeSet::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
@@ -5305,11 +5363,20 @@ impl Exchange {
         // or held there as here by the worker's own word. An ask naming
         // no place in it would have it read whole to be sent, whatever
         // its size, so it is answered from its first piece.
-        let large = self.worker
-            && quest
-                .seen_of(&shared)?
-                .is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let seen = quest.seen_of(&shared)?;
+        let large = self.worker && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
         let at = at.or(large.then_some(0));
+        // No other end is sent in pieces a file it didn't ask for so,
+        // and none is sent whole one past the most a file crosses whole
+        // in: one that large on disk is refused by its size, before it
+        // is hashed or read.
+        let over = seen
+            .map(|seen| seen.len)
+            .filter(|len| at.is_none() && *len > WHOLE_LARGEST);
+        if let Some(len) = over {
+            self.refuse_whole(id, key, ("holds", len));
+            return Ok(Vec::new());
+        }
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
@@ -5377,25 +5444,52 @@ impl Exchange {
         let Some(entry) = held.ledger.files.get(key) else {
             return Ok(Vec::new());
         };
+        // One past the most only as it was read is no more sent whole
+        // than one found so on disk: one that grew between the look at
+        // its size and its reading, or a record's text, which crosses
+        // with its home folder marked and so may cross longer than it
+        // is on disk. It was read, and hashed, to be found so. This
+        // stays after the last read of the body, which is the one sent,
+        // and holds for a worker too, whose ask was whole for a file
+        // small enough on disk.
+        if let Some(len) = body.whole_over() {
+            self.refuse_whole(id, key, ("crosses as", len));
+            return Ok(Vec::new());
+        }
         let mode = quest.mode_of(&shared)?;
-        Ok(vec![match body {
-            Body::Piece { piece, at, len } => Say::Piece {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                at,
-                len,
-                body: STANDARD.encode(piece),
-                mode,
-            },
-            Body::Whole(body) => Say::File {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                body: body.map(|bytes| STANDARD.encode(bytes)),
-                mode,
-            },
-        }])
+        Ok(vec![body.said(id, key, entry.state(), mode)])
+    }
+
+    /// Says in the log that file `key` of quest `id`, asked for whole,
+    /// isn't sent, being past [`WHOLE_LARGEST`], with how it was found
+    /// so (`how`: that it "holds" them on disk, or "crosses as" them)
+    /// and its bytes (`len`): once for each name it is asked by for as
+    /// long as this link stands, however often it is asked, so whoever
+    /// wonders why it never lands on the other end can see, and what to
+    /// do. The log is told of [`WHOLE_REFUSED_SAID`] names a link at
+    /// most, the last line saying that no more are said, and none is
+    /// forgotten while the link stands, so one refused, sent smaller
+    /// and grown again is refused unsaid. Nothing is said back, as an
+    /// end that old reads no refusal.
+    fn refuse_whole(&mut self, id: &str, key: &str, (how, len): (&str, u64)) {
+        let file = (id.to_owned(), key.to_owned());
+        if self.whole_refused.len() >= WHOLE_REFUSED_SAID || !self.whole_refused.insert(file) {
+            return;
+        }
+        let last = if self.whole_refused.len() == WHOLE_REFUSED_SAID {
+            ". No more files refused so are said on this link"
+        } else {
+            ""
+        };
+        said!(
+            "{} of {} {how} {len} bytes, more than the {WHOLE_LARGEST} a file is sent \
+             whole in, and {} asked for it whole, as a mycelium older than pieces \
+             does, so it is not sent: an end that asks for it in pieces is sent it, \
+             so update mycelium there{last}",
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+            self.other,
+        );
     }
 
     /// How many of `file`'s pieces this end keeps asked at once, as its
