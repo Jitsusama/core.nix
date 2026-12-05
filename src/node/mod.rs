@@ -23350,6 +23350,14 @@ esac
                 file: "record/README.md".to_owned(),
                 at: Some(0),
             }),
+            // A steer is no word of a quest, so an end may hear it ahead
+            // of a share said before it. What tern has keeps its place
+            // and holds what is said after it, so the steer's answer
+            // still follows whatever answers the ask.
+            link::Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
             link::Frame::Steer {
                 ask: 7,
                 address: "16V6F4".to_owned(),
