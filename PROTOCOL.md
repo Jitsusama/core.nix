@@ -1228,9 +1228,9 @@ The lines are:
     ways cross only where the machine it made declares itself a
     worker, as every machine made does: a frame heard while that
     machine's node has yet to say what it declares waits for its
-    word, the latest 256 ways said, and is let go where it declares
-    none. Nor does it
-    cross a link the other machine dialled by a key pinned to no
+    word, the latest 256 ways said, which the log says as the first
+    waits, and is let go where it declares none. Nor does it cross a
+    link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
     An end looks each second whether the folder of ways changed, and
     every hour whether or not it did, and says each way it holds that

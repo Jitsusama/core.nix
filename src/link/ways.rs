@@ -281,11 +281,14 @@ impl Passing {
 
     /// Keeps `said` until this machine says what it declares, to be
     /// heard then ([`Self::hear`]) or let go: the latest, no more than
-    /// a node holds.
-    pub fn wait(&mut self, said: Vec<Said>) {
+    /// a node holds. Answers whether they are the first that wait, so
+    /// the link's log is told once of those that do.
+    pub fn wait(&mut self, said: Vec<Said>) -> bool {
+        let first = self.waiting.is_empty();
         self.waiting.extend(said);
         let over = self.waiting.len().saturating_sub(MOST_HELD);
         self.waiting.drain(..over);
+        first && !self.waiting.is_empty()
     }
 
     /// Whether any the other end said wait on what this machine

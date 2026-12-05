@@ -6782,7 +6782,8 @@ impl<S: Store> End<S> {
     /// kept by ([`ways::Passing::hear`]), where ways cross this link;
     /// else they are let go, which the log is told once. Where that
     /// waits on what this machine declares, so do they, for the next
-    /// look ([`Self::say_ways`]).
+    /// look ([`Self::say_ways`]), which the log is told as the first
+    /// of them waits.
     async fn hear_ways(&mut self, said: Vec<ways::Said>) -> io::Result<()> {
         match self.passes_ways() {
             Some(true) => {}
@@ -6791,8 +6792,13 @@ impl<S: Store> End<S> {
                 return Ok(());
             }
             None => {
-                if let Some(ways) = self.ways.as_deref_mut() {
-                    ways.wait(said);
+                let ways = self.ways.as_deref_mut();
+                if ways.is_some_and(|ways| ways.wait(said)) {
+                    said!(
+                        "{} said ways it holds, which wait until this machine's node \
+                         says what it declares",
+                        self.other
+                    );
                 }
                 return Ok(());
             }
