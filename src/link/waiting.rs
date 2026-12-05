@@ -216,6 +216,10 @@ mod tests {
         assert_eq!(let_go.as_deref(), Some("m0"), "the oldest goes for it");
         let again = wait(MOST + 1, "one-more", &one_more);
         assert!(matches!(again, Ok(None)), "one said again let one go");
+        // Our round on #822 (F34): said again with words that may not
+        // wait, it is still the one that waits, not one refused.
+        let again = wait(MOST + 1, "one-more", &json!({"id": "another"}));
+        assert!(matches!(again, Ok(None)), "one said again was judged anew");
         let largest = wait(MOST + 2, "large", &sized(0));
         let let_go = largest.ok().flatten();
         assert_eq!(let_go.as_deref(), Some("m1"), "the largest that may waits");

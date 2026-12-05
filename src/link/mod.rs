@@ -11521,6 +11521,7 @@ mod tests {
         );
         let (looked, late) = (recent(0, "LOOKED", 1), recent(0, "SAK9FZ", 2));
         let (lost, after) = (recent(0, "NOBODY", 3), recent(0, "SAK9FZ", 4));
+        let settled = recent(0, "another", 5);
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
@@ -11538,11 +11539,14 @@ mod tests {
                 message(&late, "SAK9FZ"),
                 message(&lost, "NOBODY"),
                 present("another"),
+                message(&settled, "another"),
             ],
         )
         .await;
-        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
-        until(&skiff, another).await;
+        // Our round on #822 (F35): waited on by its presence alone,
+        // the pass that presence brought could still be judging what
+        // waits, and take the one below where a look was to.
+        until(&skiff, |store| store.message(&settled).is_some()).await;
 
         // A presence of the worker's that no frame of this link's put,
         // as one held back and put later is: only a look judges by it.
@@ -11896,22 +11900,32 @@ mod tests {
         let after = recent(0, "C0FFEE12", 4);
 
         let skiff = Memory::default();
-        let (mut far_writing, waits, _) = two_wait(&skiff).await;
+        let (mut far_writing, waits, looked) = two_wait(&skiff).await;
         skiff.miss_start("hub", hub.clone(), true);
         tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
         says(&mut far_writing, &[lane(), words(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
         let logged = said_holding("without that name within").await;
-        let why = format!("tern said {waits} as QUEST1, which hub here answers to");
+        let why = format!("tern said {waits} as QUEST1, which hub here answers to now");
         assert!(logged.contains(&why), "why it went at its time: {logged}");
+        // Our round on #822 (F28): the other that waited went in the
+        // same pass, signed with a name nobody holds, so a line that
+        // blamed hub for each whose time was up passed.
+        let other = said_holding("holds no presence through it within 120 s of it").await;
+        let whose = format!("tern said {looked} as LOOKED, which holds");
+        assert!(other.contains(&whose), "the other's own line: {other}");
+        assert!(!other.contains("answers to"), "nobody holds it: {other}");
         assert!(
             skiff.message(&waits).is_none(),
             "one whose time was up is taken"
         );
+        // F29: a look most likely let it go before the lane came, when
+        // there was nobody to tell, so this says only that nothing
+        // was written of it, not that the bound beat a presence.
         let told = texts(&skiff);
         assert!(
             !told.iter().any(|text| text.contains(&waits)),
-            "one let go at its time is told of: {told:?}"
+            "a refusal was written of one let go at its time: {told:?}"
         );
 
         // The name comes free after a look has left it waiting: the
@@ -11927,15 +11941,82 @@ mod tests {
         skiff.miss_start("hub", hub, false);
         says(&mut far_writing, &[lane(), words(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
+        // This half holds on main, so it rides in a test the other
+        // half makes red: `scripts/red-first.sh` refuses an added
+        // test that passes before the fix (our round on #822, F30).
         assert!(
             skiff.message(&waits).is_some(),
             "one whose name came free isn't taken as its sender's"
         );
-        let told = texts(&skiff);
-        assert!(
-            !told.iter().any(|text| text.contains("were signed as")),
-            "a refusal is told of one that was taken: {told:?}"
+    }
+
+    // Our round on #822 (F26, F27): no test said a long word through
+    // the lines one that waits begins and ends in, so each cut could
+    // go and the suite pass; nor did any put the name's holder on
+    // another machine, so the line could say `here` of it. And an id
+    // was cut to 40 characters unmarked, where the mesh writes one
+    // longer than that for a sender with a long name: a search for
+    // the id missed those lines, and two that began alike read as one.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waits_is_said_by_its_whole_id_and_no_more_of_a_long_word() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
         );
+        // Left to run for as long as the test does.
+        drop(tokio::spawn(async move {
+            let _kept = far_reading;
+            let _ = skiff_end.await;
+        }));
+        // An id as the mesh writes one for a sender with a long name,
+        // and one no mesh writes, signed with a name longer than a
+        // line.
+        let now = jiff::Timestamp::now().as_millisecond();
+        let whole = format!("{now}-{}-4242-0000ab12", "Q".repeat(30));
+        let odd = format!("{now}-{}", "a b".repeat(100));
+        let (name, shown) = ("N".repeat(2000), "N".repeat(40));
+        let settled = recent(0, "another", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                words(&whole, "QUEST1"),
+                words(&odd, &name),
+                present("another"),
+                words(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+        let cut_id = format!("(cut from {} bytes) as {shown}, which holds", odd.len());
+        let begins = said_holding("through it, so it waits for one").await;
+        assert!(
+            begins.contains(&whole),
+            "its id whole as it waits: {begins}"
+        );
+        let begins = said_holding(&format!("{cut_id} no presence through it, so it waits")).await;
+        assert!(begins.len() < 400, "no more than a line: {begins}");
+
+        // A session through another machine takes the name of the one
+        // that waits, which then waits on untold until its time is up.
+        let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
+        skiff.start_elsewhere("hub", "kestrel", hub);
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        let ends = said_holding("which hub through kestrel answers to now").await;
+        let said = format!("tern said {whole} as QUEST1, which hub");
+        assert!(ends.contains(&said), "its id whole as it goes: {ends}");
+        let ends = said_holding(&format!("{cut_id} no presence through it within 120 s")).await;
+        assert!(ends.len() < 400, "no more than a line: {ends}");
+        said_whole();
     }
 
     /// A worker's lane, heard by the address SAK9FZ.
