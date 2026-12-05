@@ -533,7 +533,8 @@ pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
         measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
         read.sends.map_or_else(
             || measure(&SENDS, None),
-            |(text, read_at)| sent(text, read_at, kept),
+            // REDMUT
+            |(text, _)| sent(text, now, kept),
         ),
         measure(&TRAINS, train),
     ]
