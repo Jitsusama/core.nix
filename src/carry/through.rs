@@ -657,9 +657,11 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
 /// the session it says and looked for at the name it is filed under,
 /// so where the two differ, or the name holds a control character,
 /// none would ever stand for it and every carry would start its
-/// session again. It is passed over rather than refused, since a carry
-/// reads its handover after its sessions were told, and one failing
-/// then leaves them ended here with none started.
+/// session again. So is one that can't be read or holds no carry's
+/// done file, which anything writing in a handover can leave there.
+/// Each is passed over rather than refused, since a carry reads its
+/// handover after its sessions were told, and one failing then leaves
+/// them ended here with none started.
 fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -677,36 +679,58 @@ fn unstarted(handover: &Path) -> Result<Vec<(Done, String)>, String> {
         if !names_a_mark(session) {
             continue;
         }
-        let mark = handover.join(format!("{session}{STARTED}"));
-        if marked(&path, &mark) {
-            continue;
+        if let Some(Ok(one)) = read_done(handover, &path, session) {
+            done.push(one);
         }
-        let read =
-            fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let mut one: Done = serde_json::from_str(&read)
-            .map_err(|error| format!("{} isn't a carry's done file: {error}", path.display()))?;
-        if one.session != session {
-            continue;
-        }
-        // When it was last marked started, to the nanosecond: a carry
-        // taken again before it starts sees the same, one since another.
-        one.started_before = fs::metadata(&mark)
-            .and_then(|file| file.modified())
-            .ok()
-            .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|since| since.as_nanos().to_string());
-        done.push((one, content(read.as_bytes()).hash));
     }
     done.sort_by(|(one, _), (other, _)| one.session.cmp(&other.session));
     Ok(done)
 }
 
-/// The done files in `handover` that [`unstarted`] passes over because
-/// no mark of their start could stand for them, each as a line saying
-/// so and why, in the order of their names. What a file says of its
-/// session is another's words, as its name may be, so each is escaped
-/// and cut ([`escaped_and_cut`]). One that can't be read, or holds no
-/// done file, is no stray: `unstarted` fails on it.
+/// What the done file at `path` in `handover`, filed as `session`'s,
+/// holds for a carry: its session's carry with the hash of what it held
+/// as it was read, nothing where its start is marked, or why nothing of
+/// it starts. What it says of its session is another's words, so that
+/// is escaped and cut ([`escaped_and_cut`]), and nothing else it holds
+/// is said.
+fn read_done(
+    handover: &Path,
+    path: &Path,
+    session: &str,
+) -> Option<Result<(Done, String), String>> {
+    let mark = handover.join(format!("{session}{STARTED}"));
+    if marked(path, &mark) {
+        return None;
+    }
+    let read = match fs::read_to_string(path) {
+        Ok(read) => read,
+        Err(error) => return Some(Err(format!("it can't be read ({error})"))),
+    };
+    let Ok(mut one) = serde_json::from_str::<Done>(&read) else {
+        return Some(Err("it holds no carry's done file".to_owned()));
+    };
+    if one.session != session {
+        return Some(Err(format!(
+            "it says its session is {}, not the one it is filed as, so no mark \
+             of its start would stand for it",
+            escaped_and_cut(&one.session, STRAY_NAMED)
+        )));
+    }
+    // When it was last marked started, to the nanosecond: a carry
+    // taken again before it starts sees the same, one since another.
+    one.started_before = fs::metadata(&mark)
+        .and_then(|file| file.modified())
+        .ok()
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|since| since.as_nanos().to_string());
+    Some(Ok((one, content(read.as_bytes()).hash)))
+}
+
+/// The done files in `handover` that [`unstarted`] passes over, each as
+/// a line saying so and why ([`read_done`]), in the order of their
+/// names: one no mark of its start could stand for, one that can't be
+/// read and one that holds no carry's done file. A name is another's
+/// words, so each is escaped and cut ([`escaped_and_cut`]).
 fn strays(handover: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(handover) else {
         return Vec::new();
@@ -720,21 +744,10 @@ fn strays(handover: &Path) -> Vec<String> {
         };
         let why = if !names_a_mark(session) {
             "its name is no session's that a mark of its start could be named for".to_owned()
-        } else if marked(&path, &handover.join(format!("{session}{STARTED}"))) {
-            continue;
+        } else if let Some(Err(why)) = read_done(handover, &path, session) {
+            why
         } else {
-            let said = fs::read_to_string(&path)
-                .ok()
-                .and_then(|read| serde_json::from_str::<Done>(&read).ok())
-                .map(|one| one.session);
-            match said {
-                Some(said) if said != session => format!(
-                    "it says its session is {}, not the one it is filed as, so no mark \
-                     of its start would stand for it",
-                    escaped_and_cut(&said, STRAY_NAMED)
-                ),
-                _ => continue,
-            }
+            continue;
         };
         strays.push(format!(
             "{} in {} starts nothing, since {why}: move it out of the handover",

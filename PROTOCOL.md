@@ -2337,12 +2337,13 @@ in order and says each step:
    filed under another name than the session it says, or whose name
    holds a control character or is no one file's name, could be
    given no mark that stands for it, so it is passed over as the
-   carry reads its handover and nothing of it starts: the carry says
-   so once, naming it, escaped, and why, for as many as 16 of them,
-   and what is beside it is carried as it would be. A session told
-   whose own done file is one is waited on as one that never wrote
-   its done file. A done file that isn't JSON, or can't be read,
-   still fails `push`, after its sessions were told. A start that
+   carry reads its handover and nothing of it starts. So is one that
+   can't be read, as a folder at its name can't, and one that holds
+   no carry's done file, since anything writing in a handover can
+   leave either there. The carry says each once, naming it, escaped,
+   and why, for as many as 16 of them, and what is beside it is
+   carried as it would be. A session told whose own done file is one
+   is waited on as one that never wrote its done file. A start that
    fails doesn't stop the others,
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
