@@ -75,7 +75,6 @@
   someone-at-the-machine-is-marked =
     let
       service = (account graphical).systemd.user.services.swayidle-away.Service;
-      marks = line: lib.hasInfix "someone-at-the-machine" (toString line);
       away = lib.splitString " " (toString service.ExecStart);
       script = builtins.readFile ./away.sh;
     in
@@ -88,17 +87,20 @@
         && lib.hasInfix "timeout \"$mark\" \"rm -f '$here'\"" script
         && !(service ? ExecStartPre)
         && service.KillSignal == "SIGHUP"
-        && marks service.ExecStopPost
       );
 
   # Everything that asks whether Joel is away reads the mark, and only
-  # swayidle-away writes it. One that died while the mark was down saw no
+  # swayidle-away hears the keys that keep it. One that died while the mark was down saw no
   # key or touch from then on, so until the next one heard a key Joel read
   # as away at the machine, and for good where none started. So once it
   # has ended the mark is put up unless it ended cleanly, as a switch's
   # restart ends it (watcher-ended-test.sh), and another is started
   # however many have died: after systemd's five starts in ten seconds the
-  # unit would stay failed, the mark up and the screen never locking.
+  # unit would stay failed, the mark up and the screen never locking. The
+  # script is tried by itself below; this holds too that the unit runs it
+  # on the mark once the watcher has ended, and that a watcher which
+  # outlasts its stop is ended within ten seconds, which the script then
+  # takes as one that died.
   a-watcher-that-died-leaves-someone-marked =
     let
       unit = (account graphical).systemd.user.services.swayidle-away;
@@ -112,6 +114,13 @@
       && lib.isInt (unit.Service.RestartSec or null)
       && unit.Service.RestartSec >= 2
     ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";
+    assert lib.assertMsg (
+      lib.hasSuffix "-swayidle-away-ended %t/someone-at-the-machine" (
+        toString (unit.Service.ExecStopPost or "")
+      )
+      && lib.isInt (unit.Service.TimeoutStopSec or null)
+      && unit.Service.TimeoutStopSec <= 10
+    ) "swayidle-away doesn't settle the mark once a watcher has ended, or lets one hold its stop.";
     pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { } ''
       ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
       touch $out
