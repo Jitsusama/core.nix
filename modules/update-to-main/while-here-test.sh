@@ -2,19 +2,22 @@
 # The test of while-here.sh, whether a switch the follower asked for waits
 # for someone at the machine. Nobody at it, the switch goes and nothing is
 # read. Someone at it, the switch goes only when what it would stop or
-# restart, read once for each pair of systems, names no unit it spares, by
-# name or by slice, in the system's half or an account's, and none of its
-# own checks waits; a list it can't read whole, or no system named, waits.
-# What it read and the rule it went by are said to the journal once.
-# switch-to-configuration, sd-switch, runuser, systemctl, systemd-cat and
-# id are stand-ins saying what they were asked.
+# restart, read for each pair of systems and kept a minute, names no unit
+# it spares, by name or by slice, in the system's half or an account's,
+# and none of its own checks waits. Everything it can't read whole waits:
+# a tool that fails or runs out of time, words it doesn't know, a dry run
+# missing its own line, an account it can't find, a slice it can't read,
+# settings missing a key, a cache it can't write. What it read, and why it
+# couldn't, are said to the journal once. switch-to-configuration,
+# sd-switch, runuser, systemctl, systemd-cat and id are stand-ins saying
+# what they were asked, and refusing what a real one would do harm with.
 #
 #   while-here-test.sh WHILE-HERE
 set -euo pipefail
 
 script=$1
 work=${PWD}/while-here
-mkdir -p "${work}/bin" "${work}/run/1000" "${work}/cache"
+mkdir -p "${work}/bin" "${work}/run/1000" "${work}/run/1001" "${work}/cache"
 asked=${work}/asked
 journal=${work}/journal
 : > "${asked}"
@@ -23,13 +26,15 @@ journal=${work}/journal
 sed -e "1s|.*|#!${BASH}|" -e "s|@path@|${work}/bin|g" "${script}" > "${work}/while-here"
 chmod +x "${work}/while-here"
 
-# sd-switch says what the account's half of the test says, and fails when
-# it's told to.
+# sd-switch says what the account's half of the test says, fails when it's
+# told to, and refuses to switch anything for real.
 cat > "${work}/bin/sd-switch" << EOF
 #!${BASH}
 printf 'sd-switch %s\n' "\$*" >> ${asked}
+case " \$* " in *" --user "*) ;; *) echo "sd-switch: asked \$*" >&2; exit 3 ;; esac
+case " \$* " in *" --dry-run "*) ;; *) echo "sd-switch: asked \$*" >&2; exit 3 ;; esac
 [ ! -e ${work}/sd-switch-fails ] || { echo 'Failed to connect to bus' >&2; exit 1; }
-echo 'Performing dry-run'
+[ -e ${work}/sd-switch-unsure ] || echo 'Performing dry-run'
 cat ${work}/user-said
 EOF
 # runuser runs what follows --, as the account would.
@@ -40,11 +45,15 @@ while [ "\$1" != -- ]; do shift; done
 shift
 exec "\$@"
 EOF
-# systemctl says a unit's slice from the test's slices file.
+# systemctl says a unit's slice, by its manager, from the test's slices
+# file, and is asked nothing else.
 cat > "${work}/bin/systemctl" << EOF
 #!${BASH}
-unit=\${*: -1}
-grep "^\${unit} " ${work}/slices | cut -d' ' -f2 || true
+manager=system
+if [ "\$1" = --user ]; then manager=user; shift; fi
+[ "\$1 \$2 \$3 \$4 \$5" = "show -p Slice --value --" ] || { echo "systemctl: asked \$*" >&2; exit 3; }
+[ ! -e ${work}/systemctl-fails ] || exit 1
+grep "^\${manager} \$6 " ${work}/slices | cut -d' ' -f3 || true
 EOF
 cat > "${work}/bin/systemd-cat" << EOF
 #!${BASH}
@@ -53,14 +62,19 @@ shift 2
 EOF
 cat > "${work}/bin/id" << EOF
 #!${BASH}
-[ "\$2" = someone ] && echo 1000 || exit 1
+case "\$2" in someone) echo 1000 ;; some-one) echo 1001 ;; *) exit 1 ;; esac
 EOF
 chmod +x "${work}/bin/"*
 : > "${work}/slices"
 : > "${work}/user-said"
 
-# A system whose switch says SAID, and whose account runs the home-manager
-# generation GENERATION.
+# The home-manager generations an account runs: GENERATION's units are a
+# folder in the test's store.
+store=${work}/store
+mkdir -p "${store}/aaaa-home-manager-generation/home-files/.config/systemd/user"
+
+# A system whose switch says the test's system-said, and whose account runs
+# the home-manager generation GENERATION.
 system() {
   local name=$1 generation=$2
   mkdir -p "${work}/${name}/bin" "${work}/${name}/etc/systemd/system"
@@ -68,10 +82,12 @@ system() {
 #!${BASH}
 printf 'switch-to-configuration %s\n' "\$*" >> ${asked}
 [ ! -e ${work}/dry-activate-fails ] || { echo 'it must be run as root' >&2; exit 1; }
+[ ! -e ${work}/dry-activate-slow ] || exec sleep 60
 cat ${work}/system-said
+[ -e ${work}/dry-activate-unsure ] || echo 'would activate the configuration...'
 EOF
   chmod +x "${work}/${name}/bin/switch-to-configuration"
-  printf 'ExecStart=/nix/store/x-hm-setup-env /nix/store/%s-home-manager-generation\n' "${generation}" \
+  printf 'ExecStart=%s/x-hm-setup-env %s/%s-home-manager-generation\n' "${store}" "${store}" "${generation}" \
     > "${work}/${name}/etc/systemd/system/home-manager-someone.service"
 }
 system old aaaa
@@ -79,10 +95,13 @@ ln -sfn "${work}/old" "${work}/current"
 count=0
 
 settings=${work}/settings.json
-cat > "${settings}" << EOF
+plain() {
+  cat > "${settings}" << EOF
 {"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
- "waitsWhile": [{"command": ["${BASH}", "-c", "exit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
+ "waitsWhile": [{"command": ["${BASH}", "-c", "true\nexit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
 EOF
+}
+plain
 echo 1 > "${work}/check"
 
 failures=0
@@ -92,7 +111,10 @@ fail() {
 }
 
 # Runs it for a new system each time, so each case reads its own list;
-# sets answer and said.
+# sets answer and said. keeps is how long a list is kept, and within how
+# long it has to read one, as much as a loaded builder needs.
+keeps=60
+within=25
 run() {
   count=$((count + 1))
   system "new-${count}" "bbbb${count}"
@@ -102,6 +124,7 @@ again() {
   answer=0
   said=$(UPDATE_TO_MAIN_SYSTEM=${work}/new-${count} UPDATE_TO_MAIN_RUNTIME=${work}/run \
     UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/cache \
+    UPDATE_TO_MAIN_STORE=${store} UPDATE_TO_MAIN_KEEPS=${keeps} UPDATE_TO_MAIN_WITHIN=${within} \
     "${work}/while-here" "${settings}" 2>&1) || answer=$?
 }
 
@@ -115,31 +138,43 @@ fi
 
 touch "${work}/run/1000/someone-at-the-machine" "${work}/run/1000/bus"
 
-# Someone here, and the switch restarts only what nobody sees.
-printf 'would stop the following units: disk-guard.service\nwould restart the following units: polkit.service, nix-daemon.service\nwould reload the following units: dbus-broker.service\n' \
+# Someone here, and the switch restarts only what nobody sees, as on
+# 5 December.
+printf 'would stop the following units: disk-guard.service\nwould restart the following units: polkit.service, nix-daemon.service\nwould reload the following units: dbus-broker.service\nwould restart systemd\n' \
   > "${work}/system-said"
-printf 'Restarting units: google.service\nKeeping old units: mycelium.service\n' > "${work}/user-said"
+printf 'Restarting units: google.service, slack-unreads.service\nKeeping old units: mycelium.service\n' > "${work}/user-said"
+echo "user google.service background.slice" > "${work}/slices"
 : > "${asked}"
 run
 [[ ${answer} == 1 ]] || fail "a list naming nothing it spares waited: ${said}"
 grep -q "switch-to-configuration dry-activate" "${asked}" || fail "it didn't read the system's half by dry-activate"
-grep -q -- "--old-units /nix/store/aaaa-home-manager-generation/home-files/.config/systemd/user" "${asked}" \
-  && fail "it read an old generation's units that aren't there"
-grep -q -- "--new-units /nix/store/bbbb${count}-home-manager-generation/home-files/.config/systemd/user" "${asked}" \
-  || fail "it didn't read the account's half between its generations"
+grep -q -- "--old-units ${store}/aaaa-home-manager-generation/home-files/.config/systemd/user" "${asked}" \
+  || fail "it didn't read the account's half from the generation it runs"
+grep -q -- "--new-units ${store}/bbbb${count}-home-manager-generation/home-files/.config/systemd/user" "${asked}" \
+  || fail "it didn't read the account's half to the new generation"
 grep -q "runuser -u someone --" "${asked}" || fail "it didn't read the account's half as the account"
-grep -q "would stop or restart only disk-guard.service,polkit.service,nix-daemon.service,google.service, none it spares" "${journal}" \
+grep -q "would stop or restart only disk-guard.service,polkit.service,nix-daemon.service,google.service,slack-unreads.service, none it spares" "${journal}" \
   || fail "the journal didn't say the list it read and the rule: $(< "${journal}")"
-grep -q "goes with someone at the machine" "${journal}" || fail "the journal didn't say it went"
+grep -q "goes with someone at the machine:" "${journal}" || fail "the journal didn't say it went"
 lines=$(wc -l < "${journal}")
 : > "${asked}"
 again
 [[ ${answer} == 1 ]] || fail "the same list read again waited"
 if grep -q switch-to-configuration "${asked}"; then
-  fail "it read the same pair of systems again rather than keeping the list"
+  fail "it read the same pair of systems again within a minute rather than keeping the list"
 fi
 now=$(wc -l < "${journal}")
 [[ ${now} == "${lines}" ]] || fail "it said the same list to the journal twice"
+
+# A list a minute old is read again, since what runs may have changed.
+printf 'would restart the following units: niri.service\n' > "${work}/system-said"
+again
+[[ ${answer} == 1 ]] || fail "a list kept a moment was read again"
+keeps=0
+again
+keeps=60
+[[ ${answer} == 0 ]] || fail "a list past its minute was kept, so it went though the switch now restarts niri.service"
+: > "${work}/slices"
 
 # A unit it spares by name, in the system's half.
 printf 'would restart the following units: polkit.service, niri.service\n' > "${work}/system-said"
@@ -150,17 +185,33 @@ run
 grep -q "niri.service, which it spares, so it waits for nobody at the machine; the rest it would: polkit.service" "${journal}" \
   || fail "the journal didn't say what it spares: $(< "${journal}")"
 
-# By a glob, in the account's half.
+# By a glob, in the account's half, on a line naming two.
 printf 'would restart the following units: polkit.service\n' > "${work}/system-said"
-printf 'Stopping units: waybar-top.service\n' > "${work}/user-said"
+printf 'Stopping units: google.service, waybar-top.service\n' > "${work}/user-said"
 run
 [[ ${answer} == 0 ]] || fail "a switch stopping waybar-top.service went with someone here"
 
-# By its slice.
+# By its slice, and by a slice under one it spares, of the account's
+# manager and not the system's.
 printf 'Restarting units: chat.service\n' > "${work}/user-said"
-echo "chat.service app.slice" > "${work}/slices"
+echo "user chat.service app.slice" > "${work}/slices"
 run
 [[ ${answer} == 0 ]] || fail "a switch restarting a unit in app.slice went with someone here"
+echo "user chat.service app-graphical.slice" > "${work}/slices"
+run
+[[ ${answer} == 0 ]] || fail "a switch restarting a unit in a slice under app.slice went with someone here"
+echo "system chat.service app.slice" > "${work}/slices"
+run
+[[ ${answer} == 1 ]] || fail "it read an account's unit's slice of the system's manager"
+echo "user chat.service apps.slice" > "${work}/slices"
+run
+[[ ${answer} == 1 ]] || fail "a slice whose name only begins as app's was spared"
+# A slice it can't read, while it spares slices, waits.
+touch "${work}/systemctl-fails"
+run
+[[ ${answer} == 0 && ${said} == *"couldn't read the slice of"* ]] \
+  || fail "a slice it couldn't read was read as none: ${said}"
+rm "${work}/systemctl-fails"
 : > "${work}/slices"
 : > "${work}/user-said"
 
@@ -171,24 +222,111 @@ EOF
 printf 'would restart the following units: axb\n' > "${work}/system-said"
 run
 [[ ${answer} == 1 ]] || fail "a dot in a glob matched any character"
-cat > "${settings}" << EOF
-{"spares": ["niri.service", "waybar*"], "sparesSlices": ["app.slice"],
- "waitsWhile": [{"command": ["${BASH}", "-c", "exit \$(cat ${work}/check)"], "why": "apps are pressed"}]}
-EOF
+# Settings missing a key it reads wait, rather than sparing nothing.
+echo '{}' > "${settings}"
+run
+[[ ${answer} == 0 && ${said} == *"its settings don't hold"* ]] || fail "settings with no spares let it go: ${said}"
+plain
 
-# A list it can't read whole waits, either half.
+# A list it can't read whole waits, either half, and why is kept a minute
+# and said once.
 printf 'would restart the following units: polkit.service\n' > "${work}/system-said"
 touch "${work}/dry-activate-fails"
+: > "${asked}"
 run
 [[ ${answer} == 0 ]] || fail "a switch whose dry-activate failed went with someone here"
-[[ ${said} == *"couldn't be read whole"* ]] || fail "its why didn't say the list couldn't be read: ${said}"
+[[ ${said} == *"couldn't be read whole: its dry-activate ended 1: it must be run as root"* ]] \
+  || fail "its why didn't say the list couldn't be read: ${said}"
+lines=$(wc -l < "${journal}")
+rm "${work}/dry-activate-fails"
+again
+[[ ${answer} == 0 ]] || fail "a list it couldn't read a moment ago went before its minute"
+reads=$(grep -c switch-to-configuration "${asked}")
+[[ ${reads} == 1 ]] || fail "it read a list it couldn't read again within its minute, ${reads} reads"
+keeps=0
+again
+keeps=60
+[[ ${answer} == 1 ]] || fail "a list it couldn't read was kept past its minute, so it waited once it could"
+touch "${work}/dry-activate-fails"
+run
+keeps=0
+again
+keeps=60
+now=$(grep -c "dry-activate ended 1" "${journal}")
+[[ ${now} == 2 ]] || fail "the same failure was said to the journal ${now} times for two pairs, not once each"
 rm "${work}/dry-activate-fails"
 touch "${work}/sd-switch-fails"
+printf 'Restarting units: google.service\n' > "${work}/user-said"
 run
 [[ ${answer} == 0 ]] || fail "a switch whose account's dry run failed went with someone here"
 rm "${work}/sd-switch-fails"
+: > "${work}/user-said"
+# Out of time.
+touch "${work}/dry-activate-slow"
+began=${SECONDS}
+within=2
+run
+within=25
+[[ ${answer} == 0 && ${said} == *"dry-activate ended 124"* ]] || fail "a dry-activate past its time didn't wait: ${said}"
+((SECONDS - began < 30)) || fail "a dry-activate past its time held it $((SECONDS - began)) s"
+rm "${work}/dry-activate-slow"
+
+# Words it doesn't know wait, as does a dry run missing its own line.
+printf 'would frobnicate the following units: polkit.service\n' > "${work}/system-said"
+run
+[[ ${answer} == 0 && ${said} == *"isn't read here"* ]] || fail "a dry-activate in words it doesn't know went: ${said}"
+printf 'would restart the following units: polkit.service\n' > "${work}/system-said"
+touch "${work}/dry-activate-unsure"
+run
+[[ ${answer} == 0 && ${said} == *"never said it would activate"* ]] || fail "a dry-activate missing its own line went: ${said}"
+rm "${work}/dry-activate-unsure"
+printf 'Frobbing units: niri.service\n' > "${work}/user-said"
+run
+[[ ${answer} == 0 && ${said} == *"isn't read here"* ]] || fail "an account's dry run in words it doesn't know went: ${said}"
+printf 'Restarting units: google.service\n' > "${work}/user-said"
+touch "${work}/sd-switch-unsure"
+run
+[[ ${answer} == 0 && ${said} == *"never said it was one"* ]] || fail "an account's dry run missing its own line went: ${said}"
+rm "${work}/sd-switch-unsure"
+
+# Accounts: one systemd escapes is found by its name; one it can't find,
+# that the running system has, waits; one the running system doesn't
+# have is new, with nobody's work under it; a unit naming no generation
+# waits; a generation the account runs that's gone waits.
+touch "${work}/run/1001/bus"
+count=$((count + 1))
+system "new-${count}" "bbbb${count}"
+printf 'ExecStart=x %s/cccc-home-manager-generation\n' "${store}" \
+  > "${work}/new-${count}/etc/systemd/system/home-manager-some\x2done.service"
+: > "${asked}"
 again
-[[ ${answer} == 1 ]] || fail "a list it couldn't read was kept, so it waited once it could"
+grep -q "runuser -u some-one --" "${asked}" || fail "it didn't read the half of an account systemd escapes"
+count=$((count + 1))
+system "new-${count}" "bbbb${count}"
+printf 'ExecStart=x %s/dddd-home-manager-generation\n' "${store}" \
+  > "${work}/new-${count}/etc/systemd/system/home-manager-ghost.service"
+printf 'ExecStart=x %s/eeee-home-manager-generation\n' "${store}" \
+  > "${work}/old/etc/systemd/system/home-manager-ghost.service"
+again
+[[ ${answer} == 0 && ${said} == *"couldn't find the account ghost"* ]] || fail "an account it couldn't find went: ${said}"
+rm "${work}/old/etc/systemd/system/home-manager-ghost.service"
+again
+[[ ${answer} == 0 ]] || fail "a failure was forgotten within its minute"
+keeps=0
+again
+keeps=60
+[[ ${answer} == 1 ]] || fail "an account only the new system has held the switch: ${said}"
+count=$((count + 1))
+system "new-${count}" "bbbb${count}"
+echo 'ExecStart=x' > "${work}/new-${count}/etc/systemd/system/home-manager-someone.service"
+again
+[[ ${answer} == 0 && ${said} == *"names no home-manager generation"* ]] || fail "a unit naming no generation went: ${said}"
+system gone ffff
+ln -sfn "${work}/gone" "${work}/current"
+run
+[[ ${answer} == 0 && ${said} == *"is gone"* ]] || fail "a generation the account runs that's gone went: ${said}"
+ln -sfn "${work}/old" "${work}/current"
+: > "${work}/user-said"
 
 # An account with no manager running is read as restarting nothing.
 rm "${work}/run/1000/bus"
@@ -202,7 +340,8 @@ fi
 touch "${work}/run/1000/bus"
 : > "${work}/user-said"
 
-# Its own checks: 0 waits, 1 goes, anything else waits.
+# Its own checks: 0 waits, 1 goes, anything else waits; a word holding a
+# newline is one word.
 echo 0 > "${work}/check"
 run
 [[ ${answer} == 0 && ${said} == *"apps are pressed"* ]] || fail "a check saying wait didn't hold it: ${said}"
@@ -212,13 +351,25 @@ again
   || fail "a check that couldn't tell didn't hold it: ${said}"
 echo 1 > "${work}/check"
 again
-[[ ${answer} == 1 ]] || fail "a check saying go held it"
+[[ ${answer} == 1 ]] || fail "a check saying go held it, its word with a newline split: ${said}"
 
-# No system named waits.
+# A cache it can't write waits.
+answer=0
+said=$(UPDATE_TO_MAIN_SYSTEM=${work}/new-${count} UPDATE_TO_MAIN_RUNTIME=${work}/run \
+  UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/missing \
+  UPDATE_TO_MAIN_STORE=${store} "${work}/while-here" "${settings}" 2>&1) || answer=$?
+[[ ${answer} != 1 ]] || fail "with a cache it couldn't write, it let the switch go: ${said}"
+
+# No system named, or one that isn't there, waits.
 answer=0
 said=$(UPDATE_TO_MAIN_RUNTIME=${work}/run UPDATE_TO_MAIN_CURRENT=${work}/current \
   UPDATE_TO_MAIN_CACHE=${work}/cache "${work}/while-here" "${settings}" 2>&1) || answer=$?
-[[ ${answer} == 0 ]] || fail "with no system named, it let the switch go"
+[[ ${answer} == 0 && ${said} == *"no system was named"* ]] || fail "with no system named, it let the switch go: ${said}"
+answer=0
+said=$(UPDATE_TO_MAIN_SYSTEM=${work}/nowhere UPDATE_TO_MAIN_RUNTIME=${work}/run \
+  UPDATE_TO_MAIN_CURRENT=${work}/current UPDATE_TO_MAIN_CACHE=${work}/cache \
+  "${work}/while-here" "${settings}" 2>&1) || answer=$?
+[[ ${answer} == 0 && ${said} == *"no system was named"* ]] || fail "with a system that isn't there, it let the switch go: ${said}"
 
 if ((failures > 0)); then
   echo "${failures} failed"

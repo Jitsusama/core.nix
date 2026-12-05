@@ -238,24 +238,48 @@ in
   # Someone at the machine holds a switch the follower asked for only
   # while what it would stop or restart, read whole beforehand in the
   # system's half and each account's, names a unit spared by name or
-  # slice, or one of its own checks says wait; a list it can't read, or
-  # no system named, waits; nobody there, it reads nothing; each pair of
-  # systems is read once and said to the journal once (while-here-test.sh).
+  # slice, or one of its own checks says wait; everything it can't read
+  # whole waits; nobody there, it reads nothing; a list is kept a minute
+  # and said to the journal once (while-here-test.sh). The script a
+  # machine runs is the one tested with its path filled in, and the
+  # settings it's given hold the keys it reads.
   update-to-main-reads-what-a-switch-restarts =
+    let
+      command =
+        (lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere).command;
+      script = builtins.elemAt command 1;
+      given = builtins.elemAt command 2;
+    in
     pkgs.runCommandLocal "update-to-main-reads-what-a-switch-restarts"
-      { nativeBuildInputs = [ pkgs.jq ]; }
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.util-linux
+        ];
+      }
       ''
         $BASH ${./while-here-test.sh} ${./while-here.sh}
+        if grep -q '@path@' ${script} || ! grep -q '^PATH=/nix/store/.*-jq-[^:]*/bin:' ${script}; then
+          echo "the script a machine runs hasn't its path filled in" >&2
+          exit 1
+        fi
+        $BASH -n ${script}
+        jq -e '.spares == ["niri.service"] and .sparesSlices == [] and .waitsWhile == []' ${given} > /dev/null \
+          || { echo "the settings a machine gives it don't hold what it reads: $(cat ${given})" >&2; exit 1; }
         touch $out
       '';
   # With switchesWhileHere, the wait for someone at the machine is
   # while-here.sh's, its why kept, still bounded at 45 minutes; without
-  # it, the marks alone hold the switch, as the waits check above says.
+  # it, the marks alone hold the switch, by one script and no why.
   update-to-main-switches-while-here-by-what-it-restarts =
     holds "update-to-main-switches-while-here-by-what-it-restarts"
-      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why."
+      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why; or one with it off does."
       (
         lib.any (
+          refusal:
+          refusal.why == "someone is at the machine" && lib.length refusal.command == 1 && !refusal.saysWhy
+        ) nixos.jitsusama.update-to-main.refuseWhile
+        && lib.any (
           refusal:
           refusal.why == "someone is at the machine"
           && refusal.followerWaits

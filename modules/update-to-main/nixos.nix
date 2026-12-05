@@ -76,7 +76,11 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "app.slice" ];
-      description = "Slices whose every unit it spares, as spares does a unit.";
+      description = ''
+        Slices whose every unit it spares, as spares does a unit, with the
+        slices under each: app.slice spares app-graphical.slice's units too.
+        While any is set, a unit whose slice it can't read waits.
+      '';
     };
     waitsWhile = lib.mkOption {
       type = lib.types.listOf (
@@ -87,7 +91,9 @@ in
               description = ''
                 Run as root while someone is at the machine and the list is
                 clean, it succeeds while the switch must still wait and exits
-                1 while it needn't, within 20 seconds. Anything else waits.
+                1 while it needn't. It shares 25 seconds with the reads before
+                it and the other checks, and is killed once they're spent.
+                Anything else waits.
               '';
             };
             why = lib.mkOption {

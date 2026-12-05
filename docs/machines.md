@@ -224,8 +224,12 @@ would stop or restart first: the system's half by the new system's own
 run between its home-manager generations. It waits only while that names
 a unit in `spares`, by a glob of its name, or in `sparesSlices`, or one of
 `waitsWhile`'s commands says so. A list it can't read whole waits, as one
-naming them would, and the journal says the list it read and the rule it
-went by, once for each pair of systems:
+naming them would: a tool that fails or runs out of time, words from
+either tool it doesn't know, an account it can't find. A list is kept a
+minute and read again after, since what a switch restarts depends on what
+runs, and the journal says each list it read and the rule it went by once.
+The read runs the new system's dry activation as root before the switch,
+so a pause asked during the wait is seen only after it:
 
 ```nix
 jitsusama.update-to-main.switchesWhileHere = {
