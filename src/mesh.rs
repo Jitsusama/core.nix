@@ -369,8 +369,10 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// Another machine's that lists no address goes by its id: a home node
 /// keeps a worker's session without each name another session holds,
 /// and one left with none is still a session there, to be seen. An id
-/// is no address a steer takes, so nothing is asked for such a session
-/// and no agent reopens it. One of this machine's own that lists none
+/// as the mesh writes one is no address a steer takes, so no secret is
+/// asked for such a session and from fenced ground only the person
+/// reopens it; every other reader takes it as a named session of its
+/// machine. One of this machine's own that lists none
 /// is still none: its harness gives each an address, and a carry of
 /// its quest would stop at one it can't steer.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {

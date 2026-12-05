@@ -3684,10 +3684,14 @@ A session's `state` is `busy`, `idle`, `ended`, or `unreachable` while no
 link reaches its machine. Its `address` is the first its presence lists.
 Another machine's session whose presence lists none, as a worker's kept
 without each name another session holds may, is listed going by its
-`id`, so it is seen where it is kept. No steer takes an id, so no secret
-ask is run for it, and from fenced ground only the person reopens it. A
-presence of this machine's own that lists none is no session. Beside
-its `id`, `address`, `machine` and
+`id`, so it is seen where it is kept. An id as the mesh writes one,
+with its dashes, is no address a steer takes, so no secret ask is run
+for it, and from fenced ground only the person reopens it. Every other
+reader takes it as a named session of its machine: a carry of its quest
+counts it, a start resuming a parked one finds it by its id, and a steer
+takes an id a worker spelled with letters and digits alone. A presence
+of this machine's own that lists none is no session. Beside its `id`,
+`address`, `machine` and
 `groups`, it carries what its presence says of it: its `quest` by id (or,
 from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
