@@ -80,7 +80,8 @@ impl Open {
     /// the table names it, or a unit it is beneath. A unit above one
     /// the table names is shut, since it holds what was never opened.
     #[must_use]
-    pub fn opens(&self, unit: &Unit) -> bool {
+    pub fn opens(&self, unit: &Unit, fence: crate::declared::Kind) -> bool {
+        let _ = fence;
         self.units.iter().any(|open| open.holds(unit))
     }
 }
@@ -91,6 +92,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt as _;
 
     use super::*;
+    use crate::declared::Kind;
 
     fn declarers() -> Vec<u32> {
         vec![0, 65534, rustix::process::getuid().as_raw()]
@@ -127,8 +129,45 @@ mod tests {
                 "another source's",
             ),
         ] {
-            assert_eq!(open.opens(&unit(said)), opened, "{what}: {said}");
+            assert_eq!(
+                open.opens(&unit(said), Kind::Strict),
+                opened,
+                "{what}: {said}"
+            );
         }
+    }
+
+    #[test]
+    fn a_unit_opened_to_the_less_fenced_is_shut_to_a_stricter_cell() {
+        let (open, why) = table(
+            r#"{"open": ["changes/git.example/jsama/tern"],
+                "fenced": ["changes/git.example/jsama/skiff"],
+                "unfenced": ["changes/git.example/jsama"]}"#,
+        );
+        assert_eq!(why, None, "a table by fence is taken");
+        let told = |said: &str| {
+            [Kind::None, Kind::Fence, Kind::Strict].map(|fence| open.opens(&unit(said), fence))
+        };
+        assert_eq!(
+            told("changes/git.example/jsama/tern/12"),
+            [true, true, true],
+            "what is open is open to every cell, whatever its fence"
+        );
+        assert_eq!(
+            told("changes/git.example/jsama/skiff/3"),
+            [true, true, false],
+            "what is open to the fenced is shut to the strictly fenced"
+        );
+        assert_eq!(
+            told("changes/git.example/jsama/kestrel/1"),
+            [true, false, false],
+            "what is open to the unfenced is shut to every fenced cell"
+        );
+        assert_eq!(
+            told("changes/git.example/osprey/1"),
+            [false, false, false],
+            "and what no list names is shut to all"
+        );
     }
 
     #[test]
@@ -138,7 +177,9 @@ mod tests {
         let file = folder.path().join("senses.json");
         fs::write(&file, TERN).expect("written");
         assert!(
-            Open::read(Some(&file), &declarers()).0.opens(&tern),
+            Open::read(Some(&file), &declarers())
+                .0
+                .opens(&tern, Kind::None),
             "a sealed table is taken"
         );
         assert_eq!(
@@ -163,7 +204,10 @@ mod tests {
     #[test]
     fn a_table_holding_what_isnt_read_opens_nothing_and_says_why() {
         let tern = unit("changes/git.example/jsama/tern/12");
-        assert!(table(TERN).0.opens(&tern), "a table of units is taken");
+        assert!(
+            table(TERN).0.opens(&tern, Kind::None),
+            "a table of units is taken"
+        );
         for (text, says) in [
             (
                 r#"{"open": ["changes/git.example/jsama/tern"], "shut": []}"#,
@@ -171,11 +215,23 @@ mod tests {
             ),
             (
                 r#"{"open": ["changes/git.example/jsama/tern", "changes"]}"#,
-                "its unit 2 is none",
+                "unit 2 of `open` is none",
             ),
             (
                 r#"{"open": ["changes/git.example/jsama/tern", "changes/*"]}"#,
-                "its unit 2 is none",
+                "unit 2 of `open` is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "fenced": ["-x/y"]}"#,
+                "unit 1 of `fenced` is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "unfenced": [7]}"#,
+                "unfenced",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "strict": []}"#,
+                "strict",
             ),
             (r#"{"open": "changes/git.example/jsama/tern"}"#, "sequence"),
             ("not json", "expected"),
