@@ -23,7 +23,9 @@
 //! shouldn't be told either. A held file that couldn't be parsed pauses
 //! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
 //! nobody asked for it, and again each week. Each is told again a week
-//! after it was last told, and afresh once an update has gone through.
+//! after it was last told, and afresh once an update the follower asked
+//! for has gone through; a person's ask runs through a pause, so theirs
+//! leaves a pause told as it was.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale; one for
@@ -182,6 +184,26 @@ impl Telling {
         self.pause_told = None;
         self.retell = None;
         self.untaken = None;
+    }
+
+    /// Counts an update another asker made that went through, as a
+    /// person's, as `went_through` does, except for a pause: a person's
+    /// ask runs through a pause and is no sign it ended, so a pause told
+    /// stays told, and a pause's notice still to give stands.
+    pub fn someone_updated(&mut self) {
+        self.told = None;
+        self.untaken = None;
+        let a_pause = |from: &str| held::paused_by(from).is_some();
+        if !self.untold.as_ref().is_some_and(|(_, from)| a_pause(from)) {
+            self.untold = None;
+        }
+        if !self
+            .retell
+            .as_ref()
+            .is_some_and(|retell| a_pause(&retell.from))
+        {
+            self.retell = None;
+        }
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
@@ -452,14 +474,7 @@ mod tests {
     fn an_update_a_person_asked_for_starts_the_hour_again() {
         let start = 1_000;
         let at_hour = start + NOT_TAKEN_TOLD_AFTER;
-        let mut f = Follower::default();
-        let ended = |line: &Line| format!("{}\n", line.json());
-        let before = Line::Unchanged {
-            commit: "a".to_owned(),
-            followed: Followed::new(),
-            boots: None,
-        };
-        f.saw_ended(&at("a"), &ended(&before));
+        let mut f = seen_running();
         answered_at(&mut f, "a", &not_taken("a"), start);
         assert!(
             answered_at(&mut f, "a", &not_taken("a"), at_hour).is_some(),
@@ -467,15 +482,7 @@ mod tests {
         );
         f.told();
         // The person builds main here, as the notice says.
-        let theirs = Line::Done {
-            commit: "b".to_owned(),
-            applied: crate::line::Applied::Now,
-            restart: None,
-            restarted: Vec::new(),
-            boots: None,
-            followed: Followed::new(),
-        };
-        f.saw_ended(&at("b"), &ended(&theirs));
+        a_persons_update(&mut f);
         let after = at_hour + 60;
         assert_eq!(
             answered_at(&mut f, "c", &not_taken("c"), after),
@@ -486,6 +493,32 @@ mod tests {
             answered_at(&mut f, "c", &not_taken("c"), after + NOT_TAKEN_TOLD_AFTER).is_some(),
             "a person's update that went through left the run told, so it was never told again"
         );
+    }
+
+    /// A follower that has read the machine's last ending, unchanged at
+    /// `a`, so the next one it reads is someone else's.
+    fn seen_running() -> Follower {
+        let mut f = Follower::default();
+        let before = Line::Unchanged {
+            commit: "a".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        f.saw_ended(&at("a"), &format!("{}\n", before.json()));
+        f
+    }
+
+    /// Shows `f` an update a person asked for that ended done at `b`.
+    fn a_persons_update(f: &mut Follower) {
+        let theirs = Line::Done {
+            commit: "b".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        f.saw_ended(&at("b"), &format!("{}\n", theirs.json()));
     }
 
     /// A refusal of a pause asked by uid 1000 at `at`, in the daemon's own
@@ -552,6 +585,26 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_told_stays_told_across_a_persons_update() {
+        let mut f = seen_running();
+        let paused = paused_at(1_000);
+        let first = 1_000 + PAUSE_TOLD_AFTER * 2;
+        answered(&mut f, &paused, first).expect("a pause two days old went untold");
+        f.told();
+        // A person's ask runs through the pause, which stands after it.
+        a_persons_update(&mut f);
+        assert_eq!(
+            answered(&mut f, &paused, first + 20 * 60),
+            None,
+            "a pause told was told again after a person's update ran through it"
+        );
+        assert!(
+            answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN).is_some(),
+            "a pause that stood wasn't told again a week after its notice"
+        );
+    }
+
+    #[test]
     fn a_held_file_that_wont_parse_again_after_an_update_is_told_afresh() {
         let mut f = Follower::default();
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
@@ -588,6 +641,46 @@ mod tests {
             f.to_tell(1_000 + RETELL_FIRST),
             Some(why),
             "a wait for a hold whose notice failed was never told, since nothing asks again"
+        );
+    }
+
+    #[test]
+    fn a_notice_still_to_give_is_dropped_by_a_persons_update_unless_a_pauses() {
+        // Systems not taken: the person built main here, as it says.
+        let at_hour = 1_000 + NOT_TAKEN_TOLD_AFTER;
+        let mut f = seen_running();
+        answered_at(&mut f, "a", &not_taken("a"), 1_000);
+        let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
+            .expect("systems not taken for an hour went untold");
+        f.not_told(&why, at_hour);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(at_hour + RETELL_AT_MOST),
+            None,
+            "a notice of systems not taken was tried again after a person's update"
+        );
+        // A wait for a hold: the person asked with the grant.
+        let mut f = seen_running();
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let told = f.to_tell(1_000).expect("a wait for a person went untold");
+        f.not_told(&told, 1_000);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_AT_MOST),
+            None,
+            "a wait for a hold was tried again after a person's update made the switch"
+        );
+        // A pause still stands after a person's ask ran through it.
+        let mut f = seen_running();
+        let now = 1_000 + PAUSE_TOLD_AFTER;
+        let told = answered(&mut f, &paused_at(1_000), now).expect("a pause a day old went untold");
+        f.not_told(&told, now);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(now + RETELL_FIRST),
+            Some(told),
+            "a pause's notice still to give was dropped by a person's update"
         );
     }
 

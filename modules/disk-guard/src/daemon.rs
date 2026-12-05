@@ -195,6 +195,9 @@ pub struct Guard {
     /// again says so.
     passing: Option<Passing>,
     saved_at: Option<f64>,
+    /// The refusal of a save last told of, while saves are refused, so
+    /// one isn't told again at every step until it changes or ends.
+    save_refused: Option<String>,
     written: Option<(f64, Status)>,
     /// The status last written, which each beat writes again fresh.
     beaten: Arc<Mutex<Option<Status>>>,
@@ -359,6 +362,12 @@ pub struct Guard {
     /// When the writers a freeze left behind were last looked at for one
     /// their unit says is frozen, a minute apart, as each look asks systemd.
     unfrozen_looked: Option<f64>,
+    /// When the guard's own scopes are next looked at for one frozen that
+    /// nothing remembers, on the monotonic clock, and the wait that led
+    /// there: at once, then after a failed look alone.
+    scopes_due: Option<(f64, f64)>,
+    /// Why the last look at the guard's own scopes failed, as told.
+    scopes_refused: Option<String>,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.
