@@ -784,4 +784,51 @@ mod tests {
             "the person is told it may still end, not that it failed: {why}"
         );
     }
+
+    // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB
+    // that takes 4 to 10 seconds to cross the slowest link, after the
+    // 25 seconds the answering end gives its node, so the half minute a
+    // steer is waited on would give up on an answer still crossing.
+    #[tokio::test(start_paused = true)]
+    async fn a_quest_asked_is_waited_on_past_its_node_and_its_crossing_and_no_longer() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let asked_at = tokio::time::Instant::now();
+        let quest = "QEST-20261116-KESTRL";
+        let mut asking = std::pin::pin!(asks.hypha("kestrel", quest, None, "5e551011"));
+        // Kestrel takes the ask and says nothing, as one whose node is
+        // slow.
+        let kept = tokio::select! {
+            biased;
+            kept = asked.recv() => kept,
+            answered = &mut asking => panic!("kestrel was asked nothing: {answered:?}"),
+        };
+        let answered = asking.await;
+        let waited = asked_at.elapsed();
+        assert!(kept.is_some(), "kestrel is asked");
+        let within = Duration::from_secs(40);
+        assert!(
+            waited >= within && waited < within + Duration::from_secs(1),
+            "a quest's answer is waited on 40 seconds, and no longer: {waited:?}"
+        );
+        assert_eq!(
+            answered,
+            Err("kestrel didn't answer within 40s".to_owned()),
+            "and its asker is told so"
+        );
+    }
+}
+
+impl Asks {
+    /// Asks `machine` for a quest: nothing yet.
+    pub async fn hypha(
+        &self,
+        _machine: &str,
+        _quest: &str,
+        _document: Option<&str>,
+        _by: &str,
+    ) -> Reply {
+        Err("no quest is asked of another machine yet".to_owned())
+    }
 }

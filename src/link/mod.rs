@@ -25241,6 +25241,146 @@ mod tests {
         );
     }
 
+    /// Skiff's end of a link to tern, kept by a node whose asks of tern
+    /// it carries once it has heard `hello`, and those asks.
+    async fn skiff_asking_tern(
+        dir: &std::path::Path,
+        hello: Hello,
+    ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
+        let asks = starts::Asks::default();
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let starting = Starting {
+            asking: Some(Asking::Kept(asks.clone(), there)),
+            ..steering(dir)
+        };
+        let (lines, mut far_writing) = skiff_starting(starting, places_in(dir));
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(&mut far_writing, &[Frame::Hello(hello), have]).await;
+        tokio::time::timeout(PATIENCE, async {
+            while asks.there("tern").is_none() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("skiff's node reaches tern through the link");
+        (lines, far_writing, asks)
+    }
+
+    // Hyphae step 2 (BRIF-20261201-KW38WA), 5 December 2026: an end
+    // answered a quest asked over a link and no node could ask one, so
+    // a room's session still read only what its own room held. A node's
+    // ask crosses as the frame the other end answers (20JEF4 22906402).
+    #[tokio::test]
+    async fn a_quest_a_node_asks_of_another_machine_crosses_its_link_and_its_answer_comes_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far_writing, asks) =
+            skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+        let quest = "QEST-20261124-SKIFF1";
+        let answer = Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": quest}),
+            document: Some(crate::wire::Document::Said("what it says".to_owned())),
+        }));
+        let answers = [
+            (Some("README.md"), Ok(answer.clone()), Ok(answer)),
+            (
+                None,
+                Err("tern holds none".to_owned()),
+                Err("tern holds none".to_owned()),
+            ),
+            (
+                None,
+                Ok(Response::Carrying),
+                Err("tern answered a quest's ask as no quest is answered".to_owned()),
+            ),
+        ];
+        for (document, said, heard) in answers {
+            let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
+            let asked = tokio::select! {
+                biased;
+                asked = heard_until(&mut lines, |frame| matches!(frame, Frame::Hypha { .. })) => asked,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            let Some(Frame::Hypha {
+                ask,
+                quest: named,
+                document: of,
+                by,
+            }) = asked.last()
+            else {
+                panic!("the ask crosses as a quest's: {asked:?}");
+            };
+            assert_eq!(
+                (named.as_str(), of.as_deref(), by.as_str()),
+                (quest, document, "5e551011"),
+                "the quest, the document and who it is for cross as they were asked"
+            );
+            let started = Frame::Started {
+                ask: *ask,
+                reply: said,
+            };
+            says(&mut far_writing, &[started]).await;
+            assert_eq!(
+                tokio::time::timeout(PATIENCE, asking).await,
+                Ok(heard),
+                "what tern answers is the node's answer, where it is a quest's or a refusal"
+            );
+        }
+    }
+
+    // An end older than the frame skips it as one it can't read, and its
+    // asker would wait on an answer that never comes.
+    #[tokio::test]
+    async fn a_quest_is_asked_only_of_an_end_that_says_it_answers_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let older = Hello {
+            hyphae: false,
+            ..realm("tern").hello()
+        };
+        let (mut lines, mut far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+        assert_eq!(
+            asks.hypha("tern", "QEST-20261124-SKIFF1", None, "5e551011")
+                .await,
+            Err("tern's mycelium is too old to answer a quest asked of it".to_owned()),
+            "an end that doesn't say it answers one is asked none"
+        );
+        // A steer it does carry is the next ask it hears: no quest's went.
+        let steer = steer::Steer {
+            address: "20KSI7".to_owned(),
+            body: serde_json::Map::new(),
+            checked: false,
+        };
+        let steering = asks.steer("tern", steer);
+        let heard = async {
+            let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
+            let Some(Frame::Steer { ask, .. }) = heard.last() else {
+                panic!("the steer crosses: {heard:?}");
+            };
+            let started = Frame::Started {
+                ask: *ask,
+                reply: Ok(Response::Carrying),
+            };
+            says(&mut far_writing, &[started]).await;
+            heard
+        };
+        let (_, heard) = tokio::join!(steering, heard);
+        assert!(
+            !heard
+                .iter()
+                .any(|frame| matches!(frame, Frame::Hypha { .. })),
+            "no quest's ask was written to an end too old to read one: {heard:?}"
+        );
+        assert!(
+            serde_json::from_value::<Hello>(
+                json!({"machine": "tern", "realm": "work", "version": VERSION})
+            )
+            .is_ok_and(|said| !said.hyphae),
+            "an end whose hello doesn't say it answers one"
+        );
+    }
+
     // Our council's round on (b), 5 December 2026: a worker whose node
     // names gates sent an undeclared end's start on as a peer's whole
     // start, since only a worker's goes to the gate; no test said a

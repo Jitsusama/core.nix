@@ -538,6 +538,7 @@ mod tests {
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};
 
+    use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
 
     use super::*;
@@ -951,8 +952,112 @@ mod tests {
         linking.abort();
     }
 
+    /// A quest's ask as a node hands it to a link, and its answer.
+    fn quest_handed() -> (Value, Reply) {
+        let quest = "QEST-20261124-SKIFF1";
+        let asked = json!({"quest": quest, "document": "README.md", "by": "5e551011"});
+        let answer = Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": quest}),
+            document: Some(crate::wire::Document::Said("what it says".to_owned())),
+        }));
+        (json!({"ask": 0, "asked": {"Hypha": asked}}), Ok(answer))
+    }
+
+    // Hyphae step 2 (BRIF-20261201-KW38WA): a room's link is one the
+    // machine that made it dialled, so a quest the room's node asks of
+    // that machine crosses the node's socket to the link, as each ask
+    // it carries does (KP0L6A 7e3b5c03).
+    #[tokio::test]
+    async fn a_quest_a_node_asks_crosses_to_a_dialled_link_and_its_answer_comes_back() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (handed, answer) = quest_handed();
+        let (quest, document) = ("QEST-20261124-SKIFF1", Some("README.md"));
+        let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
+        let line = tokio::select! {
+            biased;
+            line = link.heard() => line,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).ok(),
+            Some(handed),
+            "the quest, the document and who it is for cross as they were asked"
+        );
+        let reply = answer.clone();
+        link.say(&FromLink::Answered(Answered { ask: 0, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(answer),
+            "what the link answers is the node's answer"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_dialled_link_asks_the_other_machine_the_quest_its_node_hands_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        assert!(first.contains("Carry"), "the link asks to carry: {first}");
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let (handed, answer) = quest_handed();
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let Some(Ask { asked, answer: to }) = tokio::time::timeout(PATIENCE, asked.recv())
+            .await
+            .expect("the link is asked in time")
+        else {
+            panic!("the link couldn't read a quest's ask");
+        };
+        // The ask is a quest's, as the end that would send it judges
+        // it: an end too old to answer one is asked none.
+        let version = crate::link::membership::VERSION;
+        let older = json!({"machine": "tern", "realm": "work", "version": version});
+        let older = serde_json::from_value(older).expect("a hello");
+        assert_eq!(
+            super::super::cannot_carry(&asked, &older),
+            Some("answer a quest asked of it"),
+            "the link asks the other machine for the quest"
+        );
+        to.send(answer.clone()).expect("the link answers");
+        let line = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says it in time")
+            .expect("its connection holds")
+            .expect("a line");
+        assert!(
+            matches!(
+                serde_json::from_str::<FromLink>(&line),
+                Ok(FromLink::Answered(Answered { ask: 0, reply })) if reply == answer
+            ),
+            "the node hears what the other machine answered: {line}"
+        );
+        linking.abort();
+    }
+
     /// A node that takes the link's call and never answers is hung up on,
     /// so the link asks again rather than holding its asks for good.
+
     #[tokio::test(start_paused = true)]
     async fn a_link_hangs_up_on_a_node_that_never_answers() {
         let folder = tempfile::tempdir().expect("a folder");
