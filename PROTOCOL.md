@@ -1623,10 +1623,17 @@ A worker is served only the quests given to it, and nothing it writes
 of one is taken, unless it was given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
 again to that machine without `--write` leaves it marked so, since a
-share that says nothing of writing takes none back: `mycelium unshare
-QEST-... --from MACHINE` takes the quest back, writing and all. Of a
-quest given to write, the files of its record the worker holds other
-than this machine's copy are asked for whole, eight at a time and the
+share that says nothing of writing takes none back: `--read` in
+`--write`'s place takes the writing back and leaves the quest to
+read, and `mycelium unshare QEST-... --from MACHINE` takes the quest
+back, writing and all. `--read` takes the writing back before it
+shares the quest, so one refused or held up after has taken it back
+all the same, and what the worker wrote that this machine hadn't
+taken by then comes no longer. The share's answer says which stands,
+as `writing`, and a share with neither flag that finds a machine
+writing says on stderr that it leaves it so. Of a quest given to
+write, the files of its record the worker holds other than this
+machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
@@ -2388,6 +2395,21 @@ the quest was offered:
   answered alike is counted, so the time round a silent look counts
   toward neither the 5 seconds without a link nor the 30 with one,
   and starts neither over.
+
+Either line says too what stands of the machine's writing as the
+share answers, as `writing`, where there is any to speak of: `given`
+where the machine's mark says then that it writes the quest, whether
+this share gave it so, one before it did, a carry did, or another
+gave it again while this one waited; and `taken-back` where this
+share's `--read` took its writing back and the mark says no writing
+since. Both are said of a share refused or held up as of any other.
+One held up that asked `--write` ends as it answers, and may yet
+mark the machine in that instant, after its answer was made. A
+`--read` that can't take the writing back is refused, saying that it
+stands and why. Stderr says writing taken back as well, and writing
+a share with neither flag found and left. A machine that only reads
+the quest is said no `writing`, nor is a `--to` that is no one
+folder's name, for which no mark is read.
 
 ## Carrying a Quest
 

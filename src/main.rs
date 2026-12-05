@@ -13,6 +13,7 @@ use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
 use mycelium::awake::Awake;
@@ -1669,10 +1670,39 @@ struct Sharing {
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
     /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` leaves it given so, and `mycelium
-    /// unshare --from` takes it back, writing and all.
+    /// that machine without `--write` leaves it given so, and `--read`
+    /// takes the writing back.
     #[arg(long, requires = "to")]
     write: bool,
+    /// Takes back the writing `--to` was given with `--write` and leaves
+    /// it the quest to read, so what a session there wrote of it that
+    /// this machine hasn't taken, and what it writes from then on, comes
+    /// home no longer. It is taken back though the share is then refused.
+    /// A share that says neither leaves the machine's writing as it
+    /// stands.
+    #[arg(long, requires = "to", conflicts_with = "write")]
+    read: bool,
+}
+
+/// How a share gives its quest to the machine it names.
+#[derive(Clone, Copy)]
+enum Gift {
+    /// As it stands: to read, or to write where it was given so before.
+    Stands,
+    /// To write as well as read.
+    Write,
+    /// Only to read, taking back the writing it was given.
+    Read,
+}
+
+/// A share's answer: what its wait found, and as `writing` what the share
+/// left of the machine's writing, where there is any to speak of.
+#[derive(serde::Serialize)]
+struct Shared<'a> {
+    #[serde(flatten)]
+    reached: &'a Reached,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    writing: Option<&'static str>,
 }
 
 #[derive(clap::Args)]
@@ -4915,6 +4945,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         to,
         within,
         write,
+        read,
         ..
     } = sharing;
     let (_, membership, shares) = open(here, realm)?;
@@ -4922,28 +4953,84 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
     };
     let machine = membership.machine;
-    let reached = if to == machine {
-        Ok(Reached::refused(
-            &quest,
-            &to,
-            format!("{to} is this machine, so {quest} is there already"),
-        ))
+    let (reached, writing) = if to == machine {
+        let why = format!("{to} is this machine, so {quest} is there already");
+        (Ok(Reached::refused(&quest, &to, why)), None)
     } else {
         let within = std::time::Duration::from_secs(within);
-        let what = (quest.clone(), scratch, write);
+        let gift = match (write, read) {
+            (true, _) => Gift::Write,
+            (_, true) => Gift::Read,
+            _ => Gift::Stands,
+        };
+        let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), within, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
-    print_line(&reached)?;
-    match reached.why {
-        Some(why) if !reached.held => Err(io::Error::other(why)),
+    let reached = &reached;
+    print_line(&Shared { reached, writing })?;
+    match &reached.why {
+        Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),
     }
 }
 
-/// Offers `quest` and its `scratch` to the machine `to`, to write as well
-/// where `write`, and waits for it to hold them, all `within` its bound,
-/// answering what [`reached::reach`] found. Each waits for whoever on
+/// Whether the machine `to` is marked as writing `quest`, read only where
+/// `to` is one folder's name, so no mark is read outside the gifts'.
+fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
+    let name = std::path::Component::Normal(to.as_ref());
+    Path::new(to).components().eq([name]) && shares.given_to_write(to, quest)
+}
+
+/// Shares `quest` with its `scratch` and gives it to the machine `to` as
+/// `gift` says. Writing `--read` takes back is taken back first, which
+/// needs no ledger, so a share refused or held up after has taken it
+/// back all the same: `taken` is set as it is, and one that can't take
+/// it back fails saying it stands. Writing taken back, or left by a
+/// share that named none, is said on stderr.
+fn given_as(
+    shares: &Places,
+    (to, quest): (&str, &str),
+    scratch: &[String],
+    (gift, taken): (Gift, &AtomicBool),
+) -> io::Result<()> {
+    match gift {
+        Gift::Read if writes_it(shares, to, quest) => {
+            shares.give(to, quest).map_err(|error| {
+                let why = format!(
+                    "{quest} stays given to {to} to write, since its writing couldn't be \
+                     taken back: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            })?;
+            taken.store(true, Ordering::Relaxed);
+            tell!(
+                "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
+                 what it wrote of it that this machine hasn't taken, and what it writes \
+                 from now, comes home no longer"
+            );
+        }
+        Gift::Stands if writes_it(shares, to, quest) => tell!(
+            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
+             the writing back only with --read"
+        ),
+        _ => {}
+    }
+    shares.offer_to(to, quest, scratch)?;
+    if matches!(gift, Gift::Write) {
+        shares.give_to_write(to, quest)?;
+    }
+    Ok(())
+}
+
+/// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
+/// says ([`given_as`]), and waits for it to hold them, all `within` its
+/// bound, answering what [`reached::reach`] found, and what stands of the
+/// machine's writing as it answers: `given` where its mark says then
+/// that it writes the quest, by this share, one before it or one since
+/// this took it back; `taken-back` where this share took it back and
+/// none gave it since; and nothing where it only reads it. Each of
+/// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
 /// them, which ends [`SHARE_SAYS_PAST`] the bound saying which of them
@@ -4956,28 +5043,22 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
 /// did of the sharing by then stands.
 fn shared_within(
     shares: Places,
-    (quest, scratch, write): (String, Vec<String>, bool),
+    (quest, scratch, gift): (String, Vec<String>, Gift),
     (machine, to): (String, String),
     within: std::time::Duration,
     socket: &Path,
-) -> io::Result<Reached> {
-    use std::sync::atomic::{AtomicBool, Ordering};
+) -> (io::Result<Reached>, Option<&'static str>) {
     use std::sync::mpsc::RecvTimeoutError;
     let began = std::time::Instant::now();
-    let offered = Arc::new(AtomicBool::new(false));
+    // Whether the quest was offered and given, and its writing taken back.
+    let done = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     let (tell, told) = std::sync::mpsc::channel();
-    let run = (quest.clone(), to.clone(), Arc::clone(&offered));
-    let socket = socket.to_owned();
+    let run = (quest.clone(), to.clone(), Arc::clone(&done));
+    let (marks, socket) = (shares.clone(), socket.to_owned());
     std::thread::spawn(move || {
-        let (quest, to, offered) = run;
-        let given = shares.offer_to(&to, &quest, &scratch).and_then(|_| {
-            if write {
-                shares.give_to_write(&to, &quest)
-            } else {
-                Ok(())
-            }
-        });
-        offered.store(given.is_ok(), Ordering::Relaxed);
+        let (quest, to, done) = run;
+        let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
+        done.0.store(given.is_ok(), Ordering::Relaxed);
         let left = within.saturating_sub(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
@@ -4986,12 +5067,13 @@ fn shared_within(
         // Nobody hears it once the wait for it ended.
         let _ = tell.send(reached);
     });
-    told.recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+    let reached = told
+        .recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
         .unwrap_or_else(|ended| {
             let secs = within.as_secs();
             let why = if ended == RecvTimeoutError::Disconnected {
                 format!("the sharing of {quest} with {to} ended without saying what it found")
-            } else if offered.load(Ordering::Relaxed) {
+            } else if done.0.load(Ordering::Relaxed) {
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
@@ -5011,7 +5093,13 @@ fn shared_within(
                 waited: (began.elapsed().as_secs_f64() * 10.0).round() / 10.0,
                 ..Reached::refused(&quest, &to, why)
             })
-        })
+        });
+    let writing = if writes_it(&marks, &to, &quest) {
+        Some("given")
+    } else {
+        done.1.load(Ordering::Relaxed).then_some("taken-back")
+    };
+    (reached, writing)
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
@@ -6597,6 +6685,31 @@ mod tests {
         assert!(
             parsed.is_err(),
             "its words are named, or `-` asks for input, so an open input never holds it"
+        );
+    }
+
+    // A share takes the writing back only when asked by name, so the
+    // name is a flag of its own: it can't be said with `--write`, which
+    // gives the writing, nor with no machine to take it from.
+    #[test]
+    fn a_share_asks_to_read_of_one_machine_and_never_with_write() {
+        use clap::error::ErrorKind;
+        let asked = |words: &[&str]| {
+            let share = ["mycelium", "share", "QEST-20261112-HARBOR"];
+            Command::try_parse_from([share.as_slice(), words].concat())
+                .map(|parsed| matches!(parsed.action, Some(Action::Share(_))))
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(asked(&["--to", "tern", "--wait", "--read"]), Ok(true));
+        assert_eq!(
+            asked(&["--to", "tern", "--wait", "--read", "--write"]),
+            Err(ErrorKind::ArgumentConflict),
+            "to read and to write are asked apart"
+        );
+        assert_eq!(
+            asked(&["--read"]),
+            Err(ErrorKind::MissingRequiredArgument),
+            "and to read is asked of a machine"
         );
     }
 
