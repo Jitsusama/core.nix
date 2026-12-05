@@ -50,6 +50,11 @@ reader.
   the window when the host stops before answering its join, trying again
   at a key while nobody takes a join at its socket and while the socket
   is gone, and joining it once it's back
+- `handed.rs`: a node started over what the node before it was handed
+  and kept in its login's runtime folder, holding it again only where
+  no person works on its machine and its sessions run as another
+  account, and removing it unread anywhere else, its log saying why
+  and never the key
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
@@ -111,7 +116,8 @@ reader.
   own, saying when it was measured with its day, date and zone
 - `process/`: the `mycelium` command with its folders under a test's own
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
-  `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and `unanswered.rs` share
+  `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
+  `unanswered.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and
