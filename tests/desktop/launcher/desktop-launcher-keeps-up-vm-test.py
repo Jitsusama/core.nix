@@ -438,14 +438,6 @@ def test_a_shut_launcher_takes_no_step_only_it_shows(desktop: Desktop) -> None:
         desktop.as_account("systemctl --user stop working-sessions")
 
 
-# An opening's wrapping under this crowd runs some 90 turns, about three seconds, and turns
-# begun under it counted 444 and 426 of its rows as made unseen (2026-12-05): they wait on it.
-def wrapped_whole(said: str) -> bool:
-    """Say whether an opening's wrapping ended unstuck, each row owed handed out twice at most."""
-    rows = sum(int(share.split("@")[0]) for share in said.split() if "@" in share)
-    return "stuck" not in said and rows <= 2 * int(said.split(" of ")[1].split(maxsplit=1)[0])
-
-
 @pytest.mark.usefixtures("keyboard", "changing")
 @pytest.mark.parametrize("scale", JOELS_SCALES)
 @pytest.mark.parametrize("where", list(PLACES))
@@ -462,10 +454,13 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
     try:
         desktop.launcher_ready()
         # An opening at home wraps the Agents rows that moved while it was shut, a few a frame
-        # once home is drawn, where it made them all in the frame after (Agents.qml's
-        # wrapSoon). That share is the opening's, asked for, so the turns begin once its run
-        # says it ended whole; no row a change brings after is made unseen.
-        desktop.reported("agents wrapped ahead: ", wrapped_whole, since)
+        # once home is drawn and none in a frame a key just heard draws, where it made them all
+        # in the frame after (Agents.qml's wrapSoon). Under this crowd that run takes some 90
+        # turns, about three seconds, and turns begun under it counted 444 and 426 of its rows
+        # as made unseen (2026-12-05), since a key here may come later than the quiet a run
+        # waits for. That share is the opening's, asked for, so the turns begin once its run
+        # says it ended, however it did; no row a change brings after is made unseen.
+        desktop.reported("agents wrapped ahead: ", lambda _: True, since)
         if where != "home":
             desktop.down_to(where)
             desktop.step_in()

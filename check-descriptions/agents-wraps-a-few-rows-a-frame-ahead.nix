@@ -1,17 +1,14 @@
 ''
   The rows of Agents owed a wrap are taken a few a frame in the daemon's order, a session's
-  before any fold's; while Agents is shown each frame is asked of what's owed then, so a
-  placing between frames wraps the row it let go once more, no other twice, and begins nothing
-  again; at home, where nobody sees them, a run takes each row it owed as it began twice at
-  most, once more where it's told again, a row come since left to the key, so it ends however
-  the sessions change, one stepped into Agents goes on with what's owed then, and one begun
-  there and stepped home wraps the top level's rows too; a list after one
-  that more
+  before any fold's, each frame asked of what's owed then, so a placing between frames wraps the
+  row it let go once more, no other twice, and begins nothing again; a turn at home under a
+  key just heard wraps nothing, asks the fallback alone for the next and counts nothing
+  against the bound, the run going on in the quiet after and saying the turns it left, where
+  one for Agents shown leaves none; a list after one that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
   launcher shut or left home between frames wraps nothing more and says the rest was left; one
   a row threw in, or whose frame ran at once, leaves the next ask a run of its own; one whose
-  rows stay owed however often they're wrapped while Agents is shown stops past its bound and
-  says so; a turn is
+  rows stay owed however often they're wrapped stops past its bound and says so; a turn is
   run once between the frame the launcher draws next and the fallback beside it, which runs
   every turn where no frame is drawn, an opening's first too where home is drawn already, as
   a kept one's is by its fill, and none before the first frame of an opening not yet drawn;

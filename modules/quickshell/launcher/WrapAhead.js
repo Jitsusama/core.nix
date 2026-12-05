@@ -29,9 +29,8 @@ function listed(list) {
 
 // One frame's share of what's owed: at most `most` taken from the lists in
 // their order, each list's own in `now`, and whether any is left. Asked
-// again each frame of what's owed then, so while Agents' rows are seen a
-// row a placing let go since is taken once more and none wrapped is taken
-// twice (`frame` says what an unseen run is given). A list given as what
+// again each frame of what's owed then, so a row a placing let go since is
+// taken once more and none wrapped is taken twice. A list given as what
 // works it out is worked out only once the lists before it left none, so a
 // frame the tree's rows more than fill reads nothing of the lists after.
 // No count, or one under a row, still takes a row, so a run always ends.
@@ -83,75 +82,31 @@ function addressed(sessions) {
 // A run of turns not begun: whether its next turn is asked, who asked for
 // it and how the launcher stood if its opening did (`opened`, "" for a
 // placing), how many turns it ran, how many rows it owed as its first
-// began, none yet, and which, each list's by name (`first`), how often
-// it has taken each (`given`), and how many each turn wrapped and where
-// it ran, a frame's number or "timer".
+// began, none yet, how many of its turns it left to a key (`yielded`),
+// and how many each turn wrapped and where it ran, a frame's number or
+// "timer".
 function none() {
     return { asked: false, shown: false, typing: false, opening: "", turns: 0, owed: -1,
-        first: [], given: [], counts: [], at: [] };
+        yielded: 0, counts: [], at: [] };
 }
+
+// How long after a key an unseen run leaves its turns to the keys, in
+// milliseconds, read by who gives a run its `keyed` (Agents.qml): past
+// the 210 ms Joel's keyboard waits before a held key repeats, so a held
+// arrow's frames are its own from its first press, and a run goes on in
+// the quiet after the last.
+const QUIET = 250;
 
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
 // and the closed orchestrators' while Agents is shown or home is, and the
 // top level's (`home`) only at home, where typing finds them; null once
 // neither who asked still stands, the launcher shut or gone elsewhere.
-// `seen` says Agents' rows are on screen, where a row told again is one
-// Joel reads.
+// `seen` says Agents' rows are on screen, where a row wrapped is one Joel
+// reads.
 function still(run, shown, home) {
     const typing = run.typing && home;
     const seen = run.shown && shown;
     return typing || seen ? { home: typing, seen } : null;
-}
-
-// The names in a list owed, each a string, in a map with no prototype.
-function named(list) {
-    const names = Object.create(null);
-    for (const name of list) {
-        names[name] = true;
-    }
-    return names;
-}
-
-// How often a run hands a row out while nobody sees it: once as it was
-// owed, and once more where it's told again, as an opening's catch-up
-// tells the rows that moved in the last of the time it was shut, a frame
-// after the run's first turn wrapped some from what it held (Agents.qml's
-// shutPace). Left there, those went to the first letter.
-const UNSEEN_MOST = 2;
-
-// A list as a turn takes it while nobody sees Agents' rows, as at home:
-// only what the run owed as it first read the list, each at most
-// UNSEEN_MOST times. Each turn took "what is owed then", so a row a change
-// told again mid-run was wrapped again however often and one that came
-// was taken too: with 300 sessions changing every beat a run at home
-// wrapped 706 rows for the 414 it owed, over 89 turns and some three
-// seconds, under whatever key was held then (a VM of
-// vm-desktop-launcher-keeps-up, 2026-12-05), where before these runs
-// nothing was made at home for a change. A row that came since, or
-// is told a third time, is left to the key that reads it, as all of them
-// were, so a run ends in the turns its first rows need twice over,
-// however the sessions change. Still worked out only where a turn
-// reaches it, and a list the run first reads unseen, as the top level's
-// is by one begun in Agents, is what it owed there from then.
-function unseen(run, list, nth) {
-    return () => {
-        const all = listed(list);
-        run.first[nth] = run.first[nth] ?? named(all);
-        const given = run.given[nth] ?? Object.create(null);
-        return all.filter(name => run.first[nth][name] && (given[name] ?? 0) < UNSEEN_MOST);
-    };
-}
-
-// Counts what a turn took of each list, so an unseen turn of the run
-// knows how often it has.
-function handed(run, now) {
-    now.forEach((each, nth) => {
-        const given = run.given[nth] ?? Object.create(null);
-        for (const name of each) {
-            given[name] = (given[name] ?? 0) + 1;
-        }
-        run.given[nth] = given;
-    });
 }
 
 // Asks a run for `way`, "shown" as a placing does while Agents is shown or
@@ -227,6 +182,13 @@ function turnDue(run, ways, turn, at) {
     ways.felt(() => frame(run, ways, at));
 }
 
+// Asks the turn after one left to a key, of the fallback alone: a frame
+// asked for is a frame drawn, and the frames under a held key are its own.
+function quieter(ways) {
+    turned(ways.turns);
+    ways.wait(true);
+}
+
 // The fallback's turn: the one last asked, where no frame ran it.
 function timed(run, ways) {
     turnDue(run, ways, ways.turns.asked, "timer");
@@ -246,12 +208,16 @@ function bound(rows, most) {
 // One turn of a run, with the launcher's `ways`: `shown()` and `home()` say
 // whether who asked still stands, `owed()` gives the lists owed now, those
 // wrapped wherever Agents' rows are read (`shown`) and those only home
-// reads (`home`), each row named by a string, `wrap(now)` wraps a turn's
+// reads (`home`), `wrap(now)` wraps a turn's
 // share of each, at most `most`, a list for each owed in their order, and
-// `ended(said, run, left)` hears the run's end. While Agents' rows are
-// seen a turn takes what is owed then; unseen, only what the run owed as
-// it began, each twice at most (`unseen`). The run ends with the rest
-// left once nobody
+// `ended(said, run, left)` hears the run's end. A turn takes what is
+// owed then, and while nobody sees Agents' rows, as at home, nothing
+// where a key was just heard (`keyed()`): a row nobody sees is no reason
+// to share a frame a held arrow draws in, as every turn of an opening's
+// run did for the three seconds it took under 300 changing sessions, 706
+// rows for the 414 it owed (a VM of vm-desktop-launcher-keeps-up,
+// 2026-12-05). A turn left so is asked again (`quieter`) and counts for
+// nothing against the bound. The run ends with the rest left once nobody
 // who asked stands (`left` true) or once it has turned past its bound
 // ("stuck"), and whole with the turn that takes the last row owed. Its
 // first turn works out every list, to count what the run owes; each after
@@ -266,23 +232,24 @@ function frame(run, ways, at) {
         ways.ended(said(run, ways.most, true), run, true);
         return;
     }
+    if (!wraps.seen && ways.keyed()) {
+        run.yielded += 1;
+        run.asked = true;
+        quieter(ways);
+        return;
+    }
     const owes = ways.owed();
     const every = owes.shown.concat(owes.home);
     let lists = wraps.home ? every : owes.shown;
     if (run.owed < 0) {
         lists = lists.map(listed);
         run.owed = lists.reduce((sum, list) => sum + list.length, 0);
-        run.first = lists.map(named);
     }
-    if (!wraps.seen) {
-        lists = lists.map((list, nth) => unseen(run, list, nth));
-    }
-    if (run.turns > bound(run.owed, ways.most)) {
+    if (run.turns - run.yielded > bound(run.owed, ways.most)) {
         ways.ended(said(run, ways.most, "stuck"), run, "stuck");
         return;
     }
     const slice = sliced(lists, ways.most);
-    handed(run, slice.now);
     ways.wrap(slice.now.concat(every.slice(slice.now.length).map(() => [])));
     const rows = slice.now.reduce((sum, each) => sum + each.length, 0);
     if (rows > 0) {
@@ -320,7 +287,8 @@ function said(run, most, left) {
         return null;
     }
     if (left === "stuck") {
-        return `agents stopped wrapping ahead after ${run.turns} turns for ${run.owed} rows owed,`
+        const ran = run.turns - run.yielded;
+        return `agents stopped wrapping ahead after ${ran} turns for ${run.owed} rows owed,`
             + " some still owed however often they were wrapped";
     }
     const undrawn = run.at.filter(at => typeof at !== "number").length;
@@ -329,6 +297,7 @@ function said(run, most, left) {
     return `agents wrapped ${rowsSaid(rows, run.owed)} ahead in ${took}`
         + (undrawn > 0 ? `, ${undrawn} with no frame drawn` : "")
         + `, at most ${most} a ${turn}`
+        + (run.yielded > 0 ? `, ${run.yielded} more left to keys` : "")
         + (left ? ", the rest left as the launcher moved on" : "");
 }
 
@@ -353,5 +322,6 @@ function reported(run, most, left) {
         ending = " and left";
     }
     const counted = Math.max(0, run.owed);
-    return `${shares} of ${counted} at most ${most} ${run.opening || "placed"}${ending}`;
+    const keyed = run.yielded > 0 ? ` past ${run.yielded} left to keys` : "";
+    return `${shares} of ${counted} at most ${most} ${run.opening || "placed"}${keyed}${ending}`;
 }

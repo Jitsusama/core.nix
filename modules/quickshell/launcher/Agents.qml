@@ -646,14 +646,9 @@ Provider {
     // shut held 20 to 86 ms of eight of Joel's openings so, the tree's and
     // the top level's about evenly (his journal, 2026-12-03 and 04; the
     // keys lab, 2026-12-05). One run of frames serves both, so a placing or
-    // an opening asking while it runs starts no second: while Agents' rows
-    // are shown each frame takes what is owed then, which a row told again
-    // since is and one wrapped isn't; at home, where nobody sees them, a
-    // run wraps only what it owed as it began, each once more at most
-    // where it's told again, as the opening's catch-up tells the
-    // freshest, so a change that comes while home stands makes no row
-    // under Joel's keys (WrapAhead.js's unseen). The run is kept plain,
-    // notifying nothing.
+    // an opening asking while it runs starts no second: each frame takes
+    // what is owed then, which a row told again since is and one wrapped
+    // isn't. The run is kept plain, notifying nothing.
     readonly property var wrapping: WrapAhead.none()
     function wrapSoon(way, opening) {
         if (typeof provider.launcher?.afterFrame === "function")
@@ -670,12 +665,16 @@ Provider {
     // sends no frame to a surface it doesn't need drawn, which held a
     // waking opening's second slice 6,962 ms until a key drew one
     // (Launcher.qml's wakeLater, 2026-11-13), and a run held so would leave
-    // all but its first rows to the first letter.
+    // all but its first rows to the first letter. At home a turn is left
+    // to a key heard within WrapAhead.QUIET of it, as the launcher times
+    // every key that acts or moves (its keyHeardAt), so an arrow held
+    // there shares no frame with rows nobody sees.
     readonly property var wrapWays: ({
         most: WrapAhead.EACH,
         turns: WrapAhead.turns(),
         shown: () => provider.opened() && provider.wanted,
         home: () => provider.atHome(),
+        keyed: () => KeyTimes.now() - provider.launcher.keyHeardAt < WrapAhead.QUIET,
         owed: () => provider.wrapOwed(),
         wrap: now => provider.wrapNow(now),
         frame: then => provider.launcher.afterFrame(then),
@@ -702,8 +701,7 @@ Provider {
     // The rows owed a wrap now, in the order a turn takes them: those
     // wrapped wherever Agents' rows are read (`shown`), the tree's, each
     // not wrapped whose session Sessions holds, then the closed
-    // orchestrators whose record moved, by their addresses, each row here
-    // being named by a string; and those only home reads
+    // orchestrators whose record moved; and those only home reads
     // (`home`), the top level's rows not made. The sessions held are read
     // once, not sought for each row, and by the address a row is made
     // from (sessionAt), so no row is owed that rowOf wouldn't wrap. The
@@ -719,8 +717,7 @@ Provider {
                 key => key in wrapped || !wrappable(held[key]?.row, here),
                 key => held[key]?.row?.kind === "fold"),
                 () => orchestrators ? shutOrchestrators.filter(one =>
-                    wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators))
-                    .map(one => String(one.address)) : []],
+                    wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : []],
             home: [() => topServed ? top.keys.filter(key =>
                 !(key in top.made) && !top.served(key)?.parent) : []]
         };
@@ -730,11 +727,8 @@ Provider {
         const orchestrators = source("orchestrators");
         for (const key of now[0])
             rowOf(key, held);
-        for (const address of now[1]) {
-            const one = shutOrchestrators.find(shut => String(shut.address) === address);
-            if (one)
-                closedKept(one, orchestrators);
-        }
+        for (const one of now[1])
+            closedKept(one, orchestrators);
         for (const key of now[2])
             top.rowAt(key);
     }

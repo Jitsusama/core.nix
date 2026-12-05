@@ -4933,6 +4933,7 @@ def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell:
         if ended[-1].startswith("none of 0 "):
             break
     assert ended[-1].startswith("none of 0 "), f"every opening owed rows: {ended}"
+    assert not ended[-1].endswith(" and left"), f"the opening left home: {ended}"
 
 
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(

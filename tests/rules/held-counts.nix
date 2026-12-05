@@ -37,10 +37,10 @@
 # shows of the unit as it runs, then by 6 for the pace test asking at
 # each switch and after each line whether the node is the process that
 # started, so a node started again is named where it happens and not by
-# a wait that ends at its time, then by 6 for the held arrow's turns
-# beginning once the shell says its opening's own share of Agents' rows is
-# wrapped whole and not stuck at its bound, a run of frames only a VM's
-# niri draws under 300 changing sessions, and
+# a wait that ends at its time, then by 2 for the held arrow's turns
+# beginning once the shell says its opening's own wrapping of Agents' rows
+# has ended, a run of frames only a VM's niri draws under 300 changing
+# sessions, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
@@ -68,7 +68,7 @@
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45996;
+    vm-test-lines = 45992;
   };
   setOn = {
     duplicated-lines = "2026-12-05";
