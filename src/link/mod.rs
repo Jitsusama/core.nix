@@ -27168,6 +27168,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
     }
 

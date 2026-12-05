@@ -986,6 +986,11 @@ pub enum Say {
         /// it shares; an end older than this names none.
         #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
         above: BTreeSet<String>,
+        /// The other machines this end made that were given each of
+        /// the quests, by the quest's id; an end older than this names
+        /// none.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        given: BTreeMap<String, BTreeSet<String>>,
     },
     /// What this end holds of some of a quest's files.
     Holds {
@@ -1638,6 +1643,7 @@ fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
             .filter(|(_, told)| told.above)
             .map(|(id, _)| id.clone())
             .collect(),
+        given: BTreeMap::new(),
     }
 }
 
@@ -4330,6 +4336,7 @@ impl Exchange {
                 clones,
                 ended,
                 above,
+                given: _,
             } => {
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
                 self.unname(&theirs);
@@ -8857,6 +8864,7 @@ mod tests {
             },
             ended: BTreeSet::new(),
             above: above.iter().map(|id| (*id).to_owned()).collect(),
+            given: BTreeMap::new(),
         };
         // Skiff shares the parent only for those under it, or on its own
         // while withheld: neither moves kestrel's scratch or starts a clone.
@@ -8932,6 +8940,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears");
 
@@ -8961,6 +8970,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears");
         // A Holds after the first says only what changed.
@@ -9006,6 +9016,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears");
         let holds = |hash: &str| Say::Holds {
@@ -9058,6 +9069,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears");
         let changed = State {
@@ -9244,6 +9256,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
+            given: BTreeMap::new(),
         };
         let holds = || Say::Holds {
             quest: top.to_owned(),
@@ -9303,6 +9316,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::from([top.to_owned()]),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears");
         assert_eq!(
@@ -10137,6 +10151,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
         .expect("kestrel hears skiff share nothing");
         assert_eq!(far.waiting(), 0, "nothing of it is waited on");
@@ -10564,6 +10579,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         };
         let holds = |quest: String| Say::Holds {
             quest,
@@ -12432,6 +12448,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
         .expect("heard");
         far
@@ -14223,6 +14240,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: ended.iter().map(|id| (*id).to_owned()).collect(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         };
         let holds = |hash: Option<&str>| Say::Holds {
             quest: QUEST.to_owned(),
@@ -14273,6 +14291,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
         .expect("heard");
         let files: BTreeMap<String, State> = (0..20)
@@ -14333,6 +14352,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
         .expect("heard");
         far.hear(Say::Holds {
@@ -14377,6 +14397,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         };
         let holds = |version: Version| Say::Holds {
             quest: QUEST.to_owned(),
