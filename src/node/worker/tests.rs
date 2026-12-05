@@ -10,6 +10,7 @@ use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
 mod again;
+mod asker;
 mod far;
 mod groups;
 mod hold;

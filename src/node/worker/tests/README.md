@@ -7,6 +7,10 @@ area, each a module of `tests.rs` that shares its helpers:
   runs in. The node finds the hold by the kernel's word, writes the
   command where its holder reads the program's own, and names none for
   a process in no hold.
+- `asker.rs`: the process an ask is judged as. An end of the hold it
+  runs in, an end of a hold it names and a watch each refuse a process
+  the node can't tell from one that took the number of the one that
+  connected, as a presence and the socket's reads do.
 - `far.rs`: a quest its node's store doesn't hold, read by a room's
   session. The node asks the machine it hangs from over the link that
   machine dialled and answers as it answered, two at once; a record
