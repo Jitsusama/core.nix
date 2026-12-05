@@ -265,6 +265,99 @@ async fn a_quest_reached_is_answered_by_the_node_and_the_log_says_who_asked() {
     );
 }
 
+// HBZALA's word on the record asked alone (b3a9b5e8): the record of a
+// quest that keeps its documents home names them, so it crosses a link
+// only where the share already sends that end the quest's record: for
+// a quest it was given, never for one it reaches as under another. Such
+// a quest is unreached before the node is asked, by the mark in the
+// README on this machine's own disk.
+#[tokio::test]
+async fn a_quest_that_keeps_its_documents_home_is_answered_only_where_it_was_given() {
+    const HOME: &str = "QEST-20261116-HOME01";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    for (id, parent) in [(GIVEN, ABOVE), (HOME, GIVEN)] {
+        std::fs::create_dir_all(places.record(id)).expect("the quest made");
+        let readme = format!("---\nparent: {parent}\ndocuments: home\n---\n# {id}\n");
+        std::fs::write(places.record(id).join("README.md"), readme).expect("its README written");
+    }
+    let mut asks = answering_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    for document in [None, Some(PLAN)] {
+        ask(&answering, hands, (GIVEN, document, "5e551011"), &replies);
+        assert!(
+            written(&answering, &mut answers).await.is_ok(),
+            "the quest it was given is the node's to answer, on the node's terms"
+        );
+        ask(&answering, hands, (HOME, document, "5e551011"), &replies);
+        assert_eq!(
+            next(&mut answers).await,
+            Err(UNREACHED.to_owned()),
+            "one it reaches only as under another is one it doesn't reach"
+        );
+    }
+    for document in [None, Some(PLAN)] {
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asks.recv()).await,
+            Ok(Some(Request::Hypha {
+                quest: GIVEN.to_owned(),
+                document: document.map(str::to_owned),
+            }))
+        );
+    }
+    assert!(
+        asks.try_recv().is_err(),
+        "the node never hears of a quest kept home that the end wasn't given"
+    );
+    assert_eq!(
+        told()[1],
+        format!(
+            "mycelium: tern asked skiff for {HOME}'s record, for \"5e551011\", which it doesn't \
+             reach, and was refused"
+        ),
+        "and the log says it as any quest unreached"
+    );
+}
+
+// KP0L6A's read of the answering half (d3508d41): a turn was kept for
+// any answer the node gave, and let go only as a quest's answer was
+// written, so a node that answered a quest's ask as it answers another
+// would have spent a turn for good.
+#[tokio::test]
+async fn a_node_that_answers_as_no_quest_is_answered_is_said_gone_and_keeps_no_turn() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let (_opened, open) = watch::channel(true);
+    let _asks = node(&socket, open, |asked| match asked {
+        Request::Hypha { quest, .. } if quest == UNDER => Ok(Response::Sessions(Vec::new())),
+        asked => Ok(hypha(asked, "")),
+    });
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    ask(&answering, hands, (GIVEN, None, "5e551011"), &replies);
+    assert!(written(&answering, &mut answers).await.is_ok());
+    for _ in 0..=AT_ONCE {
+        ask(&answering, hands, (UNDER, None, "5e551011"), &replies);
+        assert_eq!(
+            next(&mut answers).await,
+            Err("skiff's node gave no answer for the quest; ask again".to_owned()),
+            "an answer that is no quest's never crosses, and keeps no turn"
+        );
+    }
+    assert_eq!(
+        told()[1],
+        format!(
+            "mycelium: tern asked skiff for {UNDER}'s record, for \"5e551011\", which its node \
+             didn't answer: what it said is no answer to a quest's ask"
+        )
+    );
+}
+
 #[tokio::test]
 async fn a_quest_unreached_is_refused_in_words_naming_none_and_never_asked_of_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");

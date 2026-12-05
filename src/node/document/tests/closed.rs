@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::{Documents, shape_of};
+use super::super::{Documents, kept_home, shape_of};
 use super::{HOVERS, KESTRL, PLAN, asked, found, hovering, kept, minted, write};
 use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
@@ -32,11 +32,15 @@ fn a_home_mark_is_a_mark_however_its_key_is_written() {
         // Lines ended as an older writer ends them.
         "---\rdocuments: home\r---\r",
     ] {
-        let (_dir, documents) = kept(front, HOVERS);
+        let (dir, documents) = kept(front, HOVERS);
         assert_eq!(
             asked(&documents, PLAN),
             Ok(Document::Kept(Kept::Home)),
             "a quest opening {front:?} keeps its documents home"
+        );
+        assert!(
+            kept_home(dir.path(), KESTRL),
+            "and a link that asks before it answers is told so: {front:?}"
         );
     }
     for front in [
@@ -49,13 +53,79 @@ fn a_home_mark_is_a_mark_however_its_key_is_written() {
         // Another key that only holds the word.
         "---\ndocuments_read: 3\nits-documents: 4\n---\n",
     ] {
-        let (_dir, documents) = kept(front, HOVERS);
+        let (dir, documents) = kept(front, HOVERS);
         assert_eq!(
             asked(&documents, PLAN),
             Ok(Document::Said(HOVERS.to_owned())),
             "a quest opening {front:?} says no word for its documents"
         );
+        assert!(
+            !kept_home(dir.path(), KESTRL),
+            "and a link is told it keeps none: {front:?}"
+        );
     }
+}
+
+// A link answers a quest's record to an end that reaches the quest only
+// as under another, and the record names the quest's documents. So the
+// link asks whether the quest keeps them home before it asks the node
+// for anything (our council's round of 5 December 2026: taking the
+// word from the node's answer let a node older than the rule send the
+// record). What can't be read can't be said to send them.
+#[test]
+fn a_quest_whose_mark_cant_be_read_keeps_its_documents_home_for_a_link() {
+    let marked = "---\ndocuments: home\n---\n";
+    let plain = "---\nstatus: active\n---\n# Elsewhere\n";
+    let (dir, _documents) = kept(marked, HOVERS);
+    let store = dir.path();
+    assert!(kept_home(store, KESTRL), "a quest marked keeps them");
+    let readme = store.join(KESTRL).join("README.md");
+    fs::write(&readme, plain).expect("its README written again");
+    assert!(
+        !kept_home(store, KESTRL),
+        "and one that says no word doesn't"
+    );
+
+    // A path out of the store to a folder holding a README with no mark.
+    write(store, "beside/README.md", plain);
+    for (store, id) in [
+        (store.join(KESTRL), "../beside"),
+        (store.to_owned(), "beside/../beside"),
+    ] {
+        assert!(kept_home(&store, id), "a path is no quest's id: {id:?}");
+    }
+    assert!(
+        kept_home(store, "QEST-20261116-ABSENT"),
+        "a quest that isn't there sends nothing"
+    );
+    assert!(
+        kept_home(&store.join("no-store"), KESTRL),
+        "nor does a store that isn't there"
+    );
+    // A README the node may not open says nothing it can read.
+    fs::set_permissions(&readme, fs::Permissions::from_mode(0o000)).expect("closed");
+    assert!(
+        fs::read(&readme).is_ok() || kept_home(store, KESTRL),
+        "a README that can't be opened keeps its quest's documents home"
+    );
+    // One written two bytes a letter hides its mark.
+    fs::remove_file(&readme).expect("its README taken away");
+    write(store, &format!("{KESTRL}/README.md"), wide(marked));
+    assert!(kept_home(store, KESTRL), "a mark that can't be read is one");
+    // A README swapped for a link to one with no mark leads nowhere.
+    fs::remove_file(&readme).expect("its README taken away");
+    std::os::unix::fs::symlink(store.join("beside/README.md"), &readme).expect("a link");
+    assert!(
+        kept_home(store, KESTRL),
+        "a README that is a link is not read"
+    );
+    // Nor does a quest's folder swapped for a link to another.
+    fs::remove_dir_all(store.join(KESTRL)).expect("the quest taken away");
+    std::os::unix::fs::symlink(store.join("beside"), store.join(KESTRL)).expect("a link");
+    assert!(
+        kept_home(store, KESTRL),
+        "a folder that is a link is not read"
+    );
 }
 
 /// `text` written two bytes a letter, with no mark of its byte order.

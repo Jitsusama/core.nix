@@ -636,6 +636,121 @@ async fn a_build_waits_while_the_one_taken_last_proves_itself() {
     );
 }
 
+// DU4LUY's finding on the take (76c616a1): a take of the build a node
+// already runs by its link pointed the link at it again, restarted
+// the node and stood it trial, for nothing. A machine that follows a
+// record of builds asks that each time it reads one.
+#[tokio::test]
+async fn a_take_of_the_build_a_node_runs_by_its_link_took_already() {
+    let mut tern = stood();
+    let path = tern.build("jjj-mycelium", true);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = path.join("bin/mycelium");
+    // The last take here was of another build, pointed back from: its
+    // asker may have yet to read that ending.
+    let other = tern.build("iii-mycelium", true);
+    let back = Taken::now(
+        &mycelium_at(&other),
+        POINTED_BACK,
+        Some("it never linked".into()),
+    );
+    keep(&tern.given.kept, &back);
+    let said = here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is answered");
+    assert_eq!(said["ended"], "took", "it answers that it took, as it has");
+    assert_eq!(said["kind"], "mycelium");
+    assert_eq!(said["path"], json!(path));
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "its node is asked no restart"
+    );
+    assert_eq!(
+        pointed::read(&tern.given.links),
+        None,
+        "nothing stands trial"
+    );
+    assert_eq!(
+        tern.asked_of_nix(),
+        Vec::<String>::new(),
+        "and nix is asked nothing of a build the node runs"
+    );
+    assert_eq!(
+        tern.fact(),
+        Some(back.value()),
+        "and the fact is left as the last take ended, which changed something"
+    );
+
+    // A node given no key takes no mycelium, the build it runs included.
+    tern.given.key = None;
+    let refused = here(&tern.given, &mycelium_at(&path)).await;
+    let refused = refused.expect_err("a node given no key answered a take of mycelium");
+    assert!(refused.contains("was given no key"), "{refused}");
+
+    // The build on trial is the one its link names and its node runs,
+    // and a take of it waits on the trial as any other does.
+    let mut tern = stood();
+    let path = tern.build("ooo-mycelium", true);
+    here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    tern.given.runs = path.join("bin/mycelium");
+    let waits = here(&tern.given, &mycelium_at(&path)).await;
+    let waits = waits.expect_err("a build on trial answered that it took");
+    assert!(waits.contains("hasn't proved itself yet"), "{waits}");
+
+    // A node that runs another build than its link names, as one whose
+    // link was moved by hand, is restarted on what the link names.
+    let mut tern = stood();
+    let runs = tern.build("kkk-mycelium", true);
+    let path = tern.build("lll-mycelium", true);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = runs.join("bin/mycelium");
+    let said = here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    assert_eq!(
+        said["ended"], "restarting",
+        "a build the link names and the node doesn't run is restarted on"
+    );
+
+    // And one that runs the build with no link to name it, as its unit
+    // starts it, is pointed at it: its unit starts what the link names
+    // from then.
+    let mut tern = stood();
+    let path = tern.build("mmm-mycelium", true);
+    tern.given.runs = path.join("bin/mycelium");
+    let said = here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    assert_eq!(
+        said["ended"], "restarting",
+        "a build the node runs by no link is pointed at"
+    );
+    assert_eq!(tern.linked(), Some(path), "its link names the build");
+
+    // And one the fact says stands unproved, its link never pointed
+    // back, is tried again: taken again is the one way it is proved.
+    let mut tern = stood();
+    let path = tern.build("nnn-mycelium", true);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = path.join("bin/mycelium");
+    let unproved = Taken::now(
+        &mycelium_at(&path),
+        UNPROVED,
+        Some("it never linked".into()),
+    );
+    keep(&tern.given.kept, &unproved);
+    let said = here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    assert_eq!(
+        said["ended"], "restarting",
+        "a build that stands unproved is tried again"
+    );
+}
+
 #[test]
 fn how_a_take_ended_is_kept_whole_and_read_as_the_fact() {
     let dir = tempfile::tempdir().expect("a temporary folder");

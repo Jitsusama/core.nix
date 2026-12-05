@@ -383,6 +383,9 @@ pub(super) fn unwritten(error: &str) -> bool {
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
+/// So is one from a session going by its id alone, as a link keeps one
+/// without each name another session holds: no steer takes an id, so
+/// its answer would reach nobody.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked {
         here: here.to_owned(),
@@ -401,6 +404,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
             said.heard.insert(place(session));
         }
         if !running
+            || session.address == session.id
             || [&session.address, &session.machine]
                 .iter()
                 .any(|word| flag(word))
@@ -1023,6 +1027,12 @@ mod tests {
     /// for each secret ask a command that reads the ask, waits for a line
     /// on the pipe `dir` holds as `gate`, then prints `answer`.
     fn asking_node(dir: &Path, answer: &str) -> Shared<Memory> {
+        let book = crate::made::Book::at(dir.join("made.jsonl"));
+        asking_node_booking(dir, answer, book)
+    }
+
+    /// A node as [`asking_node`] makes, keeping its makes in `book`.
+    fn asking_node_booking(dir: &Path, answer: &str, book: crate::made::Book) -> Shared<Memory> {
         let gate = dir.join("gate");
         let made = std::process::Command::new("mkfifo")
             .arg(&gate)
@@ -1030,7 +1040,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
-        given.book = crate::made::Book::at(dir.join("made.jsonl"));
+        given.book = book;
         // The command reads the pipe until it is given a line. A read
         // ends with none where a writer held as the command opened the
         // pipe lets go having written nothing, as a process this one
@@ -1292,6 +1302,32 @@ mod tests {
         named.quest = Some("--quest-title".to_owned());
         let ask = asks(&[named]).pop().expect("the ask, without its quest");
         assert_eq!(ask.quest, None, "a quest so named isn't said");
+    }
+
+    #[test]
+    fn nothing_is_asked_for_a_session_that_goes_by_its_id_alone() {
+        // Proves a session going by its id alone, as one a link kept
+        // without each name another session holds, has no ask run for
+        // it: no steer takes an id, so the person would be asked for
+        // a secret whose answer reaches nobody. It is still heard as
+        // standing there, and one going by a name is asked for.
+        let named = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let mut unnamed = named.clone();
+        unnamed.id = "019a1d04-d581-7000-8000-0000000001a1".to_owned();
+        unnamed.address.clone_from(&unnamed.id);
+
+        let of_named = asked(&[named], "skiff");
+        let of_unnamed = asked(&[unnamed.clone()], "skiff");
+
+        assert_eq!(of_named.asks.len(), 1, "a named session's ask stands");
+        assert!(
+            of_unnamed.asks.is_empty(),
+            "an ask no answer can reach is put to the person"
+        );
+        assert!(
+            of_unnamed.heard.contains(&place(&unnamed)),
+            "it is still heard as running there"
+        );
     }
 
     #[test]
@@ -3027,6 +3063,46 @@ mod tests {
         );
         drop(held);
         line_saying("from BBBBBB on tern was lowered").await;
+    }
+
+    // The council on #847: a make's end said no leaving of a room that
+    // had said its own, so the book alone showed it let go and its
+    // ask stayed before the person an hour.
+    #[tokio::test]
+    async fn an_ask_from_a_room_whose_make_ended_is_taken_back_though_it_said_its_leaving() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = crate::made::Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let shared = asking_node_booking(dir.path(), r#"{"state":"ran"}"#, book);
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        // Wren, made to end an hour ago, said it leaves then, and no
+        // link reaches it.
+        let ended = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        let wren = crate::node::tests::made_by("/usr/bin/lend", "wren", ended);
+        shared.book.made(&wren).expect("its make is booked");
+        look(vec![wanting("BBBBBB", "wren", KIND, Some("{}"))]);
+        line_saying("from BBBBBB on wren (").await;
+        let declared = crate::declared::Declared {
+            leaves_at: Some(ended),
+            ..crate::declared::Declared::default()
+        };
+        let machine = crate::facts::Machine {
+            state: crate::facts::Readiness::Unreachable,
+            declared: Some(declared),
+            ..crate::facts::measure("wren", &crate::facts::Sources::nowhere())
+        };
+        shared.store.put_machine(&machine).expect("it is listed");
+        // Its make's end, as each minute brings it.
+        let now = jiff::Timestamp::now();
+        let let_go = crate::node::let_go_ended(&shared.book, &shared.store, now, |_| false);
+        assert_eq!(let_go, vec![wren], "its make is booked let go");
+        look(Vec::new());
+        assert_eq!(
+            line_saying("BBBBBB on wren was taken back").await,
+            "the secret ask from BBBBBB on wren was taken back, its room let go",
+        );
     }
 
     // The council on #720 (round -000017 B, -000098 F4 and F10): a

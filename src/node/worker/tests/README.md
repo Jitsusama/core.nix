@@ -45,6 +45,11 @@ area, each a module of `tests.rs` that shares its helpers:
   waiting, only where the node's start line opens it; every unit so
   told is marked as the worker account's word, and a process in no
   hold reads no cell's tray.
+- `stands.rs`: a session that stands through its program's
+  start-again. Where its process ran in a hold the node still keeps,
+  its presence and the leases the node wrote stand as its connection
+  closes; the same session presenting in that hold takes them over as
+  they stand, another ends them, and both go once the hold ends.
 - `tidy.rs`: the node's own tidy of the mesh's messages. Where it
   serves workers it moves each message six hours old into its day's
   folder, a standing hold and its thread staying at the top, and lets
@@ -59,4 +64,6 @@ area, each a module of `tests.rs` that shares its helpers:
   on a connection of its own.
 - `watch.rs`: what a watch is first sent. The latest of what its
   session may hear, after its marker, however much the node took for
-  others meanwhile, read while the node answers everyone else.
+  others meanwhile, read while the node answers everyone else. And a
+  watch that leaves as that state is read: let go at once, its read
+  stopped, and said on the log once a minute.

@@ -14,7 +14,7 @@ use crate::store::folders::Folders;
 use crate::store::memory::Memory;
 
 /// A change lease on `subject`, as the mesh writes one.
-fn lease(subject: &str) -> Value {
+pub(super) fn lease(subject: &str) -> Value {
     json!({
         "kind": "change",
         "subject": subject,
@@ -25,13 +25,13 @@ fn lease(subject: &str) -> Value {
 }
 
 /// The holding `store` keeps for `session`, if any.
-fn held_for(store: &impl Store, session: &str) -> Option<Value> {
+pub(super) fn held_for(store: &impl Store, session: &str) -> Option<Value> {
     let mut holdings = store.holdings().into_iter();
     holdings.find(|holding| holding["session"] == session)
 }
 
 /// Waits until `came`, failing as `what` where it never does.
-fn comes(what: &str, came: impl Fn() -> bool) {
+pub(super) fn comes(what: &str, came: impl Fn() -> bool) {
     let began = Instant::now();
     while !came() {
         assert!(began.elapsed() < Duration::from_secs(10), "{what}");
@@ -39,13 +39,13 @@ fn comes(what: &str, came: impl Fn() -> bool) {
     }
 }
 
-fn leases(said: &[Value]) -> Value {
+pub(super) fn leases(said: &[Value]) -> Value {
     json!({"Leases": {"leases": said}})
 }
 
 /// A connection to the worker socket at `worker` that holds
 /// `session`, present as `address`.
-fn present_as(worker: &Path, session: &str, address: &str) -> Client {
+pub(super) fn present_as(worker: &Path, session: &str, address: &str) -> Client {
     let mut present = Client::connect(worker);
     let taken = present.ask(&json!({"Presence": {"presence": presence(session, address)}}));
     assert_eq!(taken, json!({"Ok": "Present"}));
@@ -55,14 +55,14 @@ fn present_as(worker: &Path, session: &str, address: &str) -> Client {
 /// Waits until `store` keeps no presence of `session`: the node lets
 /// a holding go before the presence, so what is read of the holding
 /// after this is read once both are done.
-fn gone(store: &impl Store, session: &str) {
+pub(super) fn gone(store: &impl Store, session: &str) {
     comes("its presence was never let go", || {
         !store.presences().iter().any(|kept| kept.session == session)
     });
 }
 
 /// Whether `answer` refuses, in words that hold `why`.
-fn refuses(answer: &Value, why: &str) -> bool {
+pub(super) fn refuses(answer: &Value, why: &str) -> bool {
     answer["Err"]
         .as_str()
         .is_some_and(|said| said.contains(why))

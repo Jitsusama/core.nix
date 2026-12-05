@@ -236,3 +236,72 @@ fn a_ledger_kept_for_a_readme_alone_anchors_nothing_and_a_readme_a_worker_wrote_
         );
     }
 }
+
+// HBZALA's word on the record asked alone (b3a9b5e8): a quest that
+// keeps its documents home names them in its record, so it is reached
+// only as one given, which the share sends that end already, and it
+// anchors nothing under it: what is reached under it would say, by the
+// parent it names, that the quest between is kept home (our council's
+// round of 5 December). The mark is read on this machine's disk, by
+// the node's own reading of it, and one that can't be read is one.
+#[test]
+fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
+    const HOME: &str = "QEST-20261116-HOME01";
+    const BELOW: &str = "QEST-20261116-BELOW1";
+    const UNREAD: &str = "QEST-20261116-UNREAD";
+    const UNDER_IT: &str = "QEST-20261116-UNDRIT";
+    const MIDWAY: &str = "QEST-20261116-MIDWAY";
+    const MARKED: &str = "QEST-20261116-MARKED";
+    const LOWER: &str = "QEST-20261116-LOWER1";
+    const LOWEST: &str = "QEST-20261116-LOWEST";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let reached = |id: &str| reaches(&places, "tern", id);
+    let written = |id: &str, readme: String| {
+        std::fs::create_dir_all(places.record(id)).expect("the quest made");
+        std::fs::write(places.record(id).join("README.md"), readme).expect("its README written");
+    };
+    written(
+        GIVEN,
+        format!("---\nparent: {ABOVE}\ndocuments: home\n---\n"),
+    );
+    written(
+        HOME,
+        format!("---\nparent: {GIVEN}\ndocuments: home\n---\n"),
+    );
+    quest(&places, BELOW, Some(HOME));
+    assert!(
+        reached(GIVEN),
+        "a quest given keeps its documents home and is reached: the share sends its record"
+    );
+    assert!(
+        reached(UNDER) && !reached(HOME),
+        "one under it that keeps its documents home is not, beside one that keeps none"
+    );
+    assert!(
+        !reached(BELOW),
+        "nor is what hangs under such a quest, which would tell of it"
+    );
+    // A README that says a parent and holds what no text does can't be
+    // read for its mark, so it is one, and for what hangs under it too.
+    written(UNREAD, format!("---\nparent: {GIVEN}\n---\n# Not\0text\n"));
+    quest(&places, UNDER_IT, Some(UNREAD));
+    assert!(
+        !reached(UNREAD) && !reached(UNDER_IT),
+        "a mark that can't be read is one"
+    );
+    // Every quest between is read for its mark, not the nearest alone:
+    // a marked quest stands neither next to the quest given nor next to
+    // the one asked for.
+    quest(&places, MIDWAY, Some(GIVEN));
+    written(
+        MARKED,
+        format!("---\nparent: {MIDWAY}\ndocuments: home\n---\n"),
+    );
+    quest(&places, LOWER, Some(MARKED));
+    quest(&places, LOWEST, Some(LOWER));
+    assert!(
+        reached(MIDWAY) && !reached(MARKED) && !reached(LOWER) && !reached(LOWEST),
+        "nothing is reached through a marked quest, however far under it or the quest given"
+    );
+}
