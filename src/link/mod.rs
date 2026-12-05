@@ -1188,6 +1188,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        stubs_lapse: None,
         untold: HashSet::new(),
         unended: BTreeSet::new(),
         health: health_of(starting.as_ref()),
@@ -2659,6 +2660,11 @@ struct End<S: Store> {
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// When the first stub the other end holds of a session no link
+    /// carries now stops standing ([`stubs::Told::lapses`]), if it
+    /// holds any: the look after it sends presence anew, which ends it
+    /// there.
+    stubs_lapse: Option<i64>,
     /// Each of this machine's sessions the other end, a worker as this
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
@@ -5692,6 +5698,11 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        // A stub that stood through its session's link being down ends
+        // once its time is spent, which no change in presence says.
+        if self.stubs_lapse.is_some_and(|lapses| now() >= lapses) {
+            self.send_presence(writing).await?;
+        }
         let now = tokio::time::Instant::now();
         // A word that waits for another worker's end is put at each
         // look, for the little while it waits.
@@ -7025,7 +7036,9 @@ impl<S: Store> End<S> {
             self.worker,
             |machine| self.store.is_worker(machine),
             |session| self.sent.contains_key(session),
+            now(),
         );
+        self.stubs_lapse = told.lapses;
         for (session, why) in told.unsaid {
             if self
                 .unstubbed
