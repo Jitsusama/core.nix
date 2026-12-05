@@ -156,6 +156,9 @@ pub struct Folders {
     /// Each worker's messages that waited for their sender's presence
     /// as its link ended, until its next link takes them up.
     waited: super::waited::Kept,
+    /// What each worker's links left to be watched once they ended,
+    /// until the machine's one watch takes it up.
+    watched: super::left::Watched,
     /// A gate a test shuts on the next scan of the presence folder, so
     /// it can ask beside a scan still under way.
     #[cfg(test)]
@@ -223,6 +226,9 @@ struct Counted {
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next presence read is refused by permission, as a
+    /// file this account may not open is.
+    refusing_shut: std::sync::atomic::AtomicBool,
     /// Whether the next listing of the presence folder is refused, as for
     /// a while.
     refusing_listing: std::sync::atomic::AtomicBool,
@@ -323,6 +329,7 @@ impl Folders {
             left: Arc::default(),
             own: Arc::default(),
             waited: super::waited::Kept::default(),
+            watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
             #[cfg(test)]
@@ -467,18 +474,35 @@ impl Folders {
                 seen.insert(name, same);
                 continue;
             }
-            // As a test asks, the next read refused for a while.
+            // As a test asks, the next read refused: for a while, or by
+            // permission.
             #[cfg(test)]
-            let refused = self.counted.refusing.swap(false, Ordering::AcqRel);
-            #[cfg(not(test))]
-            let refused = false;
-            let read = if refused {
-                Err(io::Error::from(io::ErrorKind::Interrupted))
+            let refused = if self.counted.refusing.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::Interrupted)
+            } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::PermissionDenied)
             } else {
-                folder.read(&name)
+                None
             };
+            #[cfg(not(test))]
+            let refused: Option<io::ErrorKind> = None;
+            let read = match refused {
+                Some(kind) => Err(io::Error::from(kind)),
+                None => folder.read(&name),
+            };
+            if let Err(error) = &read
+                && error.kind() == io::ErrorKind::PermissionDenied
+            {
+                // Said once: it is kept unread until its file changes.
+                said!(
+                    "couldn't open the presence {}, so it is read as none until its file \
+                     changes: {error}",
+                    name.escape_debug()
+                );
+            }
             let Some(mut read) = kept_from(stamp, read) else {
-                // Gone since it was stamped, or refused for a while.
+                // Gone since it was stamped, or not read for a cause that
+                // may pass, which leaves the reading short.
                 whole &= matches!(folder.stamp(&name), Ok(None));
                 continue;
             };
@@ -552,7 +576,13 @@ impl Folders {
             })
             .collect();
         Made {
-            reading: Reading::new(presences),
+            // One that missed a file, the listing or the folder says so,
+            // so no reader takes a session it leaves out as gone.
+            reading: if whole {
+                Reading::new(presences)
+            } else {
+                Reading::short(presences)
+            },
             // A presence refused for a while is read again by the next to
             // ask: a session parked never writes its own again, so no
             // change would bring it back.
@@ -930,6 +960,14 @@ impl Store for Folders {
 
     fn take_waited(&self, machine: &str, at_least: Option<Duration>) -> Vec<super::Waited> {
         self.waited.take(machine, at_least)
+    }
+
+    fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
+        self.watched.hand(machine, leavings)
+    }
+
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Leavings> {
+        self.watched.take(machine, holds)
     }
 
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -1742,10 +1780,10 @@ fn mark_in(path: &Path) -> Option<i64> {
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
 /// body; no body until the stamp moves, when the file was refused for what
-/// it is, as a fix to it moves the stamp; or nothing kept at all, so the
-/// next pass reads it again, when it was gone since its stat or not read
-/// for a cause that may pass, such as a want of descriptors or a refusal to
-/// open.
+/// it is or this account may not open it, as a fix to either moves the
+/// stamp; or nothing kept at all, so the next pass reads it again, when it
+/// was gone since its stat or not read for a cause that may pass, such as
+/// a want of descriptors.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
         Ok(Some(bytes)) => Some(Kept {
@@ -1763,14 +1801,20 @@ fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     }
 }
 
-/// Whether a read was refused for what the file is, as the store judges
-/// it from the file's own stat (not plain, of two names, or too large),
-/// which its stamp holds, so that only a change to the file can mend it.
-/// Every other failure, a refusal to open included, may pass with nothing
-/// about the file changed: an access policy may be lifted, or descriptors
-/// may run short for a while.
+/// Whether a read was refused for what the file is, so that only a change
+/// to the file can mend it: as the store judges it from the file's own
+/// stat (not plain, of two names, or too large), which its stamp holds, or
+/// as the kernel refuses this account the file, by its mode or its owner,
+/// which a change to either moves the stamp for. Every other failure may
+/// pass with nothing about the file changed, as descriptors or memory may
+/// run short for a while, so a reading that met one came up short. A
+/// refusal by permission never does that: one file the node may not open
+/// would otherwise leave every reading short for as long as it stood.
 fn fails_for_the_file(error: &io::Error) -> bool {
-    error.kind() == io::ErrorKind::InvalidData
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied
+    )
 }
 
 /// Reads the plain file `name` in the mesh's `folder` as `T`, or nothing
@@ -2689,10 +2733,16 @@ mod tests {
                 "{name} is kept unread until its stamp moves"
             );
         }
-        // As the read path's own failures arrive, through rustix.
+        // As the read path's own failures arrive, through rustix. A file
+        // this account may not open is mended by a change to it as well.
+        for shut in [rustix::io::Errno::ACCESS, rustix::io::Errno::PERM] {
+            let refused = kept_from(stamp, Err(io::Error::from(shut)));
+            assert!(
+                refused.is_some_and(|one| one.body.is_none()),
+                "{shut} is kept unread until its stamp moves"
+            );
+        }
         for passing in [
-            rustix::io::Errno::ACCESS,
-            rustix::io::Errno::PERM,
             rustix::io::Errno::MFILE,
             rustix::io::Errno::NFILE,
             rustix::io::Errno::NOMEM,
@@ -3246,6 +3296,122 @@ mod tests {
         store.counted.refusing_folder.store(true, Ordering::Release);
         store.presences();
         assert!(has(&store), "the next to ask opens the folder again");
+    }
+
+    #[tokio::test]
+    async fn a_reading_that_missed_a_presence_for_a_while_says_it_came_up_short() {
+        // Proves a reading made while a presence, the folder's listing or
+        // the folder itself is refused, for a cause that may pass, says it
+        // isn't whole, so whoever reads it takes no session it leaves out
+        // as gone; and that the next to ask is given a whole one.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        put("s-one");
+        let read = store.reading();
+        assert!(read.whole, "whole while every presence reads");
+        assert_eq!(holds(&read), ["s-one"]);
+        // Each put moves the folder's generation, so the reading after
+        // it is made afresh.
+        put("s-two");
+        store.counted.refusing.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one"], "the presence refused is left out");
+        assert!(!short.whole, "and the reading says it came up short");
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-one", "s-two"], "the next reads it");
+        assert!(read.whole, "and is whole");
+        put("s-three");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one", "s-two"], "as last read");
+        assert!(!short.whole, "a listing refused left out what it never saw");
+        assert!(store.reading().whole, "and the next is whole");
+        put("s-four");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), [""; 0], "a folder refused reads as none");
+        assert!(!short.whole, "which says nothing of what it holds");
+        let read = store.reading();
+        assert_eq!(holds(&read).len(), 4, "the next opens it again");
+        assert!(read.whole, "and is whole");
+    }
+
+    #[tokio::test]
+    async fn a_presence_this_account_may_not_open_is_read_as_none_until_it_changes() {
+        // Proves a presence refused by permission, which only a change to
+        // its file mends, is kept as no presence until its stamp moves
+        // rather than tried at every reading, and said once by its file:
+        // the readings that leave it out are whole, so one file the node
+        // may not open never has a reader take every session as untold.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        let said_of = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains("s-shut.json"))
+                .count()
+        };
+        put("s-near");
+        assert_eq!(holds(&store.reading()), ["s-near"], "read while it opens");
+        // The one file new since then is the one refused.
+        put("s-shut");
+        store.counted.refusing_shut.store(true, Ordering::Release);
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-near"], "the presence refused is left out");
+        assert!(read.whole, "of a reading that is whole");
+        assert_eq!(said_of(), 1, "its file is said: {:?}", crate::lines::said());
+        // Another presence moves the folder's generation, so the next
+        // reading looks at every file again.
+        put("s-third");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-third"],
+            "its file as it was, it isn't opened again"
+        );
+        assert!(read.whole, "the reading whole still");
+        assert_eq!(said_of(), 1, "and it is said once");
+        let again = json!({"session": "s-shut", "title": "again"});
+        store
+            .put_presence("s-shut", "tern", &again)
+            .expect("written again");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-shut", "s-third"],
+            "its file changed, it is read again"
+        );
     }
 
     #[tokio::test]

@@ -1410,6 +1410,22 @@ mod tests {
         }
     }
 
+    // A room keeps the fence a sprout declares only where its command
+    // opens a new pi, so one naming its model must still read as one.
+    #[test]
+    fn a_sprout_naming_its_model_opens_a_new_pi() {
+        let naming = |model: &str| {
+            let mut command = crate::sprout::command("hello", None);
+            command.extend(["--model".to_owned(), model.to_owned()]);
+            command
+        };
+        assert!(opens_a_new_pi(&naming("anthropic/claude-fable-5-2")));
+        assert!(
+            !opens_a_new_pi(&naming("--session")),
+            "a flag in a model's place may reopen one"
+        );
+    }
+
     #[test]
     fn only_the_persons_pi_opening_a_new_session_or_a_reopening_tells_what_it_opens() {
         // pi below is the person's by its path: a bare pi is judged apart.

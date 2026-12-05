@@ -22,13 +22,12 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::{Processes, Shared, WATCH_PATIENCE, write};
+use super::{Processes, Shared, write};
 use crate::forage;
-use crate::group::{Group, Pattern};
+use crate::group::Pattern;
 use crate::mesh;
-use crate::record::Message;
 use crate::store::Store;
-use crate::wire::{Event, Started};
+use crate::wire::Started;
 
 /// How far from the node's clock a message's time may be, in
 /// milliseconds: its sender stamps it as it writes it, a moment before.
@@ -100,6 +99,17 @@ enum Asked {
 enum Said {
     /// Its presence is held.
     Present,
+    /// Its presence is held, and lists groups that don't count: the
+    /// first [`holding::MOST_TOLD`] of them, each with where it was
+    /// listed and why, and how many `more` there are. One that lists
+    /// none such is answered as before, so a client that reads
+    /// `Present` alone reads what it did.
+    #[serde(rename = "Present")]
+    PresentBut {
+        uncounted: Vec<Told>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        more: Option<usize>,
+    },
     /// Its message is kept, as the node wrote it.
     Sent(Value),
     /// Its watch has begun.
@@ -451,7 +461,7 @@ impl<S: Store> Present<'_, S> {
     fn be(&self, presence: Value) -> Reply {
         // Before anything refuses it: what it says of its fence holds.
         reads::latch(self.shared, (self.pid, self.started), &presence);
-        let holding = holding_of(&presence)?;
+        let (holding, uncounted) = holding::judged(&presence)?;
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
         let taken = self
@@ -515,7 +525,6 @@ impl<S: Store> Present<'_, S> {
             body["groups"] = serde_json::json!(holding.groups);
         }
         let session = holding.session.clone();
-        let (uncounted, dropped) = (holding.uncounted, holding.dropped.join(", "));
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
             let anothers = crate::store::anothers(&error);
@@ -545,16 +554,23 @@ impl<S: Store> Present<'_, S> {
                 was.session
             );
         }
-        if self.holdings.uncounted_rose(&session, uncounted) {
+        if self.holdings.uncounted_rose(&session, uncounted.count) {
             said!(
-                "a worker's presence of {session} lists {uncounted} groups that don't count, \
-                 {dropped} first: past the first {MOST_GROUPS}, longer than {LONGEST_GROUP} \
-                 bytes, a peer's own, or of no shape the mesh reads; the presence kept \
-                 lists none of them, so what is said to one isn't carried to it or heard \
-                 through its watch"
+                "a worker's presence of {session} lists {} groups that don't count, the \
+                 first of them {}; the presence kept lists none of them, so a link \
+                 carries the session nothing by them, and it hears what is said to one \
+                 only where it hears it by another",
+                uncounted.count,
+                uncounted.shown.join(", ")
             );
         }
-        Ok(Said::Present)
+        if uncounted.told.is_empty() {
+            return Ok(Said::Present);
+        }
+        Ok(Said::PresentBut {
+            more: Some(uncounted.count - uncounted.told.len()).filter(|more| *more > 0),
+            uncounted: uncounted.told,
+        })
     }
 
     /// Refuses an end of `held` unless this connection holds a presence
@@ -631,129 +647,19 @@ fn parked(body: &Value) -> bool {
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod holding;
-use holding::{Holding, LONGEST_GROUP, MOST_GROUPS, holding_of};
+#[cfg(test)]
+use holding::holding_of;
+use holding::{Holding, Told};
 
 mod message;
 #[cfg(test)]
 use message::id_parts;
 use message::rebuilt;
 
-/// A watch of the messages within a worker's session's reach.
-struct Watch {
-    holding: Holding,
-    pid: i32,
-    groups: Option<Pattern>,
-    since: Option<String>,
-}
-
-impl Watch {
-    /// Sends the latest `recent` messages within its reach, after its
-    /// marker if it names one, then each new one, until the client says
-    /// anything more, hangs up or falls behind, or the session is no
-    /// longer present through its process.
-    async fn keep<S: Store>(
-        mut self,
-        shared: &Shared<S>,
-        holdings: &Holdings,
-        recent: usize,
-        mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
-        mut writing: OwnedWriteHalf,
-    ) {
-        let watching: Reply = Ok(Said::Watching);
-        if write(&mut writing, &watching).await.is_err() {
-            return;
-        }
-        let (id, mut events) = shared.watch(Some(&Pattern::everything()), recent);
-        loop {
-            tokio::select! {
-                event = events.recv() => {
-                    let Some(event) = event else { break };
-                    // Judged by what the session holds now, so a group it
-                    // joined since the watch began is heard.
-                    let Some(holding) = holdings.held_by(self.pid, &self.holding.session) else {
-                        break;
-                    };
-                    self.holding = holding;
-                    let Some(heard) = self.heard(&event, |id| shared.store.message(id)) else {
-                        continue;
-                    };
-                    let written =
-                        tokio::time::timeout(WATCH_PATIENCE, write(&mut writing, &heard)).await;
-                    if !matches!(written, Ok(Ok(()))) {
-                        break;
-                    }
-                }
-                // Anything it sends, or its hanging up, ends the watch.
-                _ = lines.next_line() => break,
-            }
-        }
-        shared.unwatch(id);
-    }
-
-    /// What the watch hears of `event`, each message as `file` reads it:
-    /// nothing of sessions, nor of a message beyond its reach.
-    fn heard(&self, event: &Event, file: impl Fn(&str) -> Option<Value>) -> Option<Heard> {
-        let hears = |message: &Message| self.reaches(message) || self.answers(message, &file);
-        match event {
-            Event::MessagesChanged { messages } => Some(Heard::MessagesChanged {
-                messages: messages
-                    .iter()
-                    .filter(|message| self.after(message) && hears(message))
-                    .filter_map(|message| file(&message.id))
-                    .collect(),
-            }),
-            Event::Message { message } if hears(message) => {
-                file(&message.id).map(|message| Heard::Message { message })
-            }
-            _ => None,
-        }
-    }
-
-    /// Whether `message` goes to a group the session hears
-    /// ([`Holding::hears`]), and that the watch asked for, if it asked.
-    fn reaches(&self, message: &Message) -> bool {
-        (message.groups.iter()).any(|group| self.holding.hears(group) && self.asked(group))
-    }
-
-    /// Whether the watch asked for `group`, or for none.
-    fn asked(&self, group: &Group) -> bool {
-        (self.groups.as_ref()).is_none_or(|groups| groups.matches(group))
-    }
-
-    /// Whether `message` ends a hold the machine's group said, as
-    /// `file` reads the message it answers, wherever the answer goes,
-    /// and the watch asked for the machine's group or for none: a
-    /// session that heard the hold hears its end. Any other answer to
-    /// what the machine's group said is heard only where it goes, so
-    /// a reply between two other sessions stays theirs, and only the
-    /// end of a hold costs a read of the message it answers.
-    fn answers(&self, message: &Message, file: impl Fn(&str) -> Option<Value>) -> bool {
-        if !message.ends_hold {
-            return false;
-        }
-        (message.re.as_deref())
-            .and_then(file)
-            .and_then(|answered| mesh::message(&answered))
-            .is_some_and(|answered| {
-                (answered.groups.iter())
-                    .any(|group| mesh::machine_wide(&mesh::target_for(group)) && self.asked(group))
-            })
-    }
-
-    /// Whether `message` comes after the watch's marker: a later time, or
-    /// the same time and a later id, so a marker the node doesn't hold
-    /// starts from its time.
-    fn after(&self, message: &Message) -> bool {
-        let Some(since) = &self.since else {
-            return true;
-        };
-        let time = |id: &str| {
-            id.split_once('-')
-                .and_then(|(millis, _)| millis.parse::<i64>().ok())
-        };
-        (time(&message.id), message.id.as_str()) > (time(since), since.as_str())
-    }
-}
+mod watch;
+#[cfg(test)]
+use crate::record::Message;
+use watch::Watch;
 
 mod cells;
 mod lend;

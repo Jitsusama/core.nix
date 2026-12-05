@@ -358,17 +358,19 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
     tokio::task::spawn_blocking(move || {
         let mut present = Client::connect(&worker);
         let mut said = presence("01b2", "7WRKR1");
-        let mut kept_listing = |groups: Value| {
+        // Our round on the answer (F32): each answer tells of as many
+        // as don't count, the same the log counts below.
+        let mut kept_listing = |groups: Value, uncounted: usize| {
             said["groups"] = groups;
             let asked = present.ask(&json!({"Presence": {"presence": said}}));
-            assert_eq!(asked, json!({"Ok": "Present"}));
+            assert_eq!(uncounted_told(&asked), uncounted, "{asked}");
             let kept = held
                 .presences()
                 .into_iter()
                 .find(|kept| kept.session == "01b2");
             kept.expect("its presence, kept").body["groups"].clone()
         };
-        let kept = kept_listing(json!([
+        let listed = json!([
             "#Repo.Mycelium",
             "#machine",
             "#repo/mycelium",
@@ -378,7 +380,8 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
             8,
             "#harness",
             9,
-        ]));
+        ]);
+        let kept = kept_listing(listed, 5);
         assert_eq!(
             kept,
             json!(["#repo/mycelium", "#harness"]),
@@ -389,13 +392,13 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
         // (F38): nor is it over a connection made anew, where the
         // count began again and a line was the session's to write at
         // will.
-        kept_listing(json!(["#peer/p9r1ki/under"]));
-        kept_listing(json!([7, 8, 9, 10, 11]));
-        let kept = kept_listing(json!([7, 8, 9, 10, 11, 12, "#harness"]));
+        kept_listing(json!(["#peer/p9r1ki/under"]), 1);
+        kept_listing(json!([7, 8, 9, 10, 11]), 5);
+        let kept = kept_listing(json!([7, 8, 9, 10, 11, 12, "#harness"]), 6);
         assert_eq!(kept, json!(["#harness"]));
         // F43: one that lists no groups is kept listing none, and one
         // whose groups are no list is kept with none that count.
-        let kept = kept_listing(json!("#harness"));
+        let kept = kept_listing(json!("#harness"), 1);
         assert_eq!(kept, json!([]), "groups that are no list");
         drop(present);
         let began = Instant::now();
@@ -415,7 +418,7 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
         assert!(kept.body.get("groups").is_none(), "it listed none");
         said["groups"] = json!([1, 2, 3, 4, 5, 6, 7, 8]);
         let asked = anew.ask(&json!({"Presence": {"presence": said}}));
-        assert_eq!(asked, json!({"Ok": "Present"}));
+        assert_eq!(uncounted_told(&asked), 8, "{asked}");
     })
     .await
     .expect("the worker's run");
@@ -434,8 +437,13 @@ async fn a_presence_is_kept_listing_the_groups_that_count_as_the_mesh_writes_the
         third.starts_with("\"#a\\nbxxx"),
         "as JSON writes it: {third}"
     );
-    let shown =
-        format!("01b2 lists 5 groups that don't count, \"#peer/p9r1ki/under\", 7, {third} first");
+    // Our round on the answer (F42): each with why, in the words the
+    // session is told, where the line gave one list of every reason.
+    let shown = format!(
+        "01b2 lists 5 groups that don't count, the first of them \"#peer/p9r1ki/under\" \
+         (a peer's own, which only its address reaches), 7 (not a word), {third} (of no \
+         shape the mesh reads);"
+    );
     assert!(
         said[0].contains(&crate::declared::controls_escaped(&shown)),
         "{said:?}"
@@ -574,4 +582,204 @@ async fn a_watchs_first_state_holds_only_what_its_session_hears_and_asked_for() 
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// Only the node's log said which of the groups a presence lists don't
+// count, and a fenced session can't read that, so it said to a group
+// it thought it had joined and heard nothing back, with no word why.
+// Its answer names each that doesn't count, as it listed it, and why,
+// so its harness can say so; one that lists none such is answered as
+// it always was.
+#[tokio::test]
+async fn a_presence_is_answered_with_the_groups_it_lists_that_dont_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let mut said = presence("01b3", "7WRKR3");
+        let mut answered = |groups: Value| {
+            said["groups"] = groups;
+            present.ask(&json!({"Presence": {"presence": said}}))
+        };
+        let long = format!("#{}", "x".repeat(200));
+        let cut: String = long.chars().take(40).collect();
+        // Our second round on the answer (F20): the machine's and one
+        // listed twice stand before the rest, so a place counted past
+        // what is skipped shows.
+        let asked = answered(json!([
+            "#harness",
+            "#machine",
+            "#Harness",
+            "#peer/p9r1ki",
+            7,
+            long,
+            "harness",
+        ]));
+        let peers = "a peer's own, which only its address reaches";
+        assert_eq!(
+            asked,
+            json!({"Ok": {"Present": {"uncounted": [
+                {"at": 3, "group": "#peer/p9r1ki", "why": peers},
+                {"at": 4, "group": "7", "why": "not a word"},
+                {"at": 5, "group": cut, "why": "longer than 128 bytes"},
+                {"at": 6, "group": "harness", "why": "of no shape the mesh reads"},
+            ]}}}),
+            "each that doesn't count, where it was listed, and why; the machine's \
+             and one listed twice are none of them"
+        );
+        // Past the first 64 that count, each is told so, by the name
+        // it was listed under; the answer names 64 and counts the rest.
+        let many: Vec<String> = (0..134).map(|n| format!("#Group{n}")).collect();
+        let asked = answered(json!(many));
+        let told = asked["Ok"]["Present"]["uncounted"]
+            .as_array()
+            .expect("those that don't count")
+            .clone();
+        assert_eq!(told.len(), 64, "the answer is bounded: {asked}");
+        assert_eq!(
+            told[0],
+            json!({"at": 64, "group": "#Group64", "why": "past the first 64"})
+        );
+        assert_eq!(told[63]["group"], json!("#Group127"));
+        assert_eq!(asked["Ok"]["Present"]["more"], json!(6), "{asked}");
+        assert_eq!(
+            answered(json!(["#harness", "#machine"])),
+            json!({"Ok": "Present"}),
+            "one whose groups all count is answered as before"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// How many groups that don't count `asked`, a presence's answer,
+/// tells of, those past its list among them: none where it is the
+/// bare word.
+fn uncounted_told(asked: &Value) -> usize {
+    if *asked == json!({"Ok": "Present"}) {
+        return 0;
+    }
+    let told = &asked["Ok"]["Present"];
+    let listed = told["uncounted"].as_array().map(Vec::len);
+    let listed = listed.unwrap_or_else(|| panic!("no answer to a presence: {asked}"));
+    let more = told.get("more").map(|more| more.as_u64().expect("a count"));
+    listed + usize::try_from(more.unwrap_or(0)).expect("a count that fits")
+}
+
+// Our round on the answer (F31, F33, F35, F37): a word told by its
+// letters alone could be another the session listed, since a long one
+// is cut and a number reads as the word of its digits, so each is
+// told with where it was listed; groups that are no list were
+// answered as though all counted; an address was told it had no
+// shape; and nothing pinned the cut on a word of many bytes, the
+// count's edge, or one that counts listed again past the 64.
+#[tokio::test]
+async fn each_group_that_doesnt_count_is_told_by_where_it_was_listed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let mut said = presence("01b4", "7WRKR4");
+        let mut answered = |groups: Value| {
+            said["groups"] = groups;
+            present.ask(&json!({"Presence": {"presence": said}}))
+        };
+        let short = format!("#{}", "x".repeat(39));
+        let long = format!("#{}", "x".repeat(200));
+        let wide = format!("#{}", "é".repeat(100));
+        let wide_cut = format!("#{}", "é".repeat(39));
+        // Our second round on the answer (F22, F25): a word under an
+        // address is a peer's own too, and a word's control and
+        // format characters come escaped, as the log has them.
+        let raw = "#a\u{1b}b\u{202e}c\u{2028}d";
+        let listed = json!([short, long, 7, "7", "@P9R1KI", wide, "@p9r1ki.under", raw]);
+        let asked = answered(listed);
+        let peers = "a peer's own, which only its address reaches";
+        assert_eq!(
+            asked,
+            json!({"Ok": {"Present": {"uncounted": [
+                {"at": 1, "group": short, "why": "longer than 128 bytes"},
+                {"at": 2, "group": "7", "why": "not a word"},
+                {"at": 3, "group": "7", "why": "of no shape the mesh reads"},
+                {"at": 4, "group": "@P9R1KI", "why": peers},
+                {"at": 5, "group": wide_cut, "why": "longer than 128 bytes"},
+                {"at": 6, "group": "@p9r1ki.under", "why": peers},
+                {
+                    "at": 7,
+                    "group": "#a\\u{1b}b\\u{202e}c\\u{2028}d",
+                    "why": "of no shape the mesh reads",
+                },
+            ]}}}),
+            "each by where it was listed, its word cut by characters"
+        );
+
+        // 64 that count, then some that don't, then one that counts
+        // again: as many as the answer holds brings no `more`, one
+        // further brings one, and the one listed again is none.
+        let listing = |uncounted: usize| {
+            let counted = (0..64).map(|n| json!(format!("#group{n}")));
+            let numbers = (0..uncounted).map(|n| json!(n));
+            Value::Array(counted.chain(numbers).chain([json!("#Group0")]).collect())
+        };
+        let asked = answered(listing(64));
+        let told = &asked["Ok"]["Present"];
+        assert_eq!(told["uncounted"].as_array().map(Vec::len), Some(64));
+        assert_eq!(told["uncounted"][0]["at"], json!(64), "{asked}");
+        assert!(told.get("more").is_none(), "none more: {asked}");
+        let asked = answered(listing(65));
+        let told = &asked["Ok"]["Present"];
+        assert_eq!(told["uncounted"].as_array().map(Vec::len), Some(64));
+        assert_eq!(told["more"], json!(1), "{asked}");
+        let kept = (held.presences().into_iter()).find(|kept| kept.session == "01b4");
+        let kept = kept.expect("its presence, kept").body["groups"].clone();
+        let counted: Vec<String> = (0..64).map(|n| format!("#group{n}")).collect();
+        assert_eq!(kept, json!(counted), "the 64 that count are kept");
+
+        assert_eq!(
+            answered(json!("#harness")),
+            json!({"Ok": {"Present": {"uncounted": [
+                {"group": "#harness", "why": "not a list"},
+            ]}}}),
+            "groups that are no list are told so, with no place in one"
+        );
+        assert_eq!(
+            answered(Value::Null),
+            json!({"Ok": "Present"}),
+            "groups that are nothing are none listed"
+        );
+        // Our second round on the answer (F23): whatever the groups
+        // are that is no list, as JSON writes it, cut; and the log
+        // says it of a session it has said nothing of.
+        let object = json!({"#harness": true, "long": "x".repeat(200)});
+        let cut: String = object.to_string().chars().take(40).collect();
+        assert_eq!(
+            answered(object),
+            json!({"Ok": {"Present": {"uncounted": [{"group": cut, "why": "not a list"}]}}}),
+        );
+        let mut other = Client::connect(&worker);
+        let mut said = presence("01b5", "7WRKR5");
+        said["groups"] = json!("#harness");
+        let asked = other.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(uncounted_told(&asked), 1, "{asked}");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+    let shown =
+        "01b5 lists 1 groups that don't count, the first of them \"#harness\" (not a list);";
+    let said = crate::lines::said();
+    assert!(
+        (said.iter()).any(|line| line.contains(&crate::declared::controls_escaped(shown))),
+        "{said:?}"
+    );
 }

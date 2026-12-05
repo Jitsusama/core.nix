@@ -34,6 +34,11 @@ struct Held {
     gone: Vec<Presence>,
     holdings: BTreeMap<String, Value>,
     claimed: BTreeSet<String>,
+    /// How many times a machine's claim has been asked for.
+    claims_tried: usize,
+    /// How asking for a machine's claim fails, while it does, as a
+    /// folder of claims the account can't read does.
+    claims_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
@@ -60,6 +65,8 @@ struct Held {
     /// Each worker's messages that waited as its link ended, kept for
     /// its next.
     waited: super::waited::Kept,
+    /// What each worker's links left to be watched once they ended.
+    watched: super::left::Watched,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -90,6 +97,10 @@ struct Held {
     moves_as_read: bool,
     /// How many readings have been made away from the node's thread.
     readings_away: usize,
+    /// The sessions whose presence can't be read for now, as a file a
+    /// disk refuses for a while: a reading leaves each out and says it
+    /// came up short.
+    unread: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -258,6 +269,17 @@ impl Memory {
         ReadsHeld(gate)
     }
 
+    /// Has the presence of each of `sessions` refuse to be read from
+    /// here on, as a file a disk refuses for a while does, and every
+    /// other read: a reading that leaves one out says it came up short,
+    /// as the folders' does. With none named, each reads again.
+    pub fn refuse_presences(&self, sessions: &[&str]) {
+        self.held().unread = sessions
+            .iter()
+            .map(|session| (*session).to_owned())
+            .collect();
+    }
+
     /// Holds every read of the machines, as a disk too busy to open their
     /// folder would, until what this answers is dropped, telling `begun`
     /// as each read begins, held or not. Nothing else waits.
@@ -321,6 +343,19 @@ impl Memory {
     /// as `failing` says.
     pub fn fail_removes(&self, failing: bool) {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// Has every ask for a machine's claim fail, or work again, as
+    /// `failing` says.
+    pub fn fail_claims(&self, failing: bool) {
+        self.held().claims_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// How many times a machine's claim has been asked for, given or
+    /// not: what reads the store while a link stands asks for it at
+    /// each look.
+    pub fn claims_tried(&self) -> usize {
+        self.held().claims_tried
     }
 
     /// How many removals of a machine's presence have failed.
@@ -531,10 +566,13 @@ impl Store for Memory {
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();
+        let read = |session: &String| !held.unread.contains(session);
+        let whole = held.presences.keys().all(read);
         let presences = held
             .presences
-            .values()
-            .cloned()
+            .iter()
+            .filter(|(session, _)| read(session))
+            .map(|(_, presence)| presence.clone())
             .map(|mut presence| {
                 let owner = presence.body.pointer("/owner/pid").and_then(Value::as_i64);
                 if presence.elsewhere.is_none()
@@ -545,7 +583,11 @@ impl Store for Memory {
                 presence
             })
             .collect();
-        Arc::new(Reading::new(presences))
+        Arc::new(if whole {
+            Reading::new(presences)
+        } else {
+            Reading::short(presences)
+        })
     }
 
     fn ended(&self, pid: i32) {
@@ -562,9 +604,15 @@ impl Store for Memory {
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
-        if !self.held().claimed.insert(machine.to_owned()) {
+        let mut held = self.held();
+        held.claims_tried += 1;
+        if let Some(kind) = held.claims_fail {
+            return Err(io::Error::new(kind, "the claim can't be asked for"));
+        }
+        if !held.claimed.insert(machine.to_owned()) {
             return Ok(None);
         }
+        drop(held);
         Ok(Some(Box::new(Claimed {
             store: self.clone(),
             machine: machine.to_owned(),
@@ -628,6 +676,14 @@ impl Store for Memory {
         at_least: Option<std::time::Duration>,
     ) -> Vec<super::Waited> {
         self.held().waited.take(machine, at_least)
+    }
+
+    fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
+        self.held().watched.hand(machine, leavings)
+    }
+
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Leavings> {
+        self.held().watched.take(machine, holds)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {

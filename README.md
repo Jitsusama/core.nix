@@ -98,7 +98,10 @@ The harness mesh's messages and presence, carried between machines:
   gone, how long the node took to answer, what each link up has sent
   by the kind of frame, how much of that this machine only passed on
   for another at the least (a file a worker sent home counts as this
-  machine's own), the ten quests most of it was shared of and what of
+  machine's own), about how much of what a link sent a worker another
+  worker wrote (roughly, and of workers alone: a file one ever
+  changed counts, and nothing sent before this node heard of the
+  other), the ten quests most of it was shared of and what of
   each was passed on, and, while this machine's node refuses its kit
   until it starts again, why.
 - `mycelium balance` says how evenly the realm's machines carry its
@@ -212,6 +215,13 @@ The harness mesh's messages and presence, carried between machines:
   never serves. When the node starts with a stimuli table (`--stimuli`)
   naming that source, it tells each to the live sessions on its
   machine whose quest, of the node's realm, claims it and lists them.
+  `mycelium receptors wants SOURCE` prints what the machine's cells
+  want read of a source such as `changes`, a unit a line and nothing
+  of which cell wants it, so a receptor reads once for them all.
+  `mycelium receptors found SOURCE` takes what it read, a line a
+  unit, and the node tells each cell what moved of what it senses;
+  `mycelium sensed --cell ADDRESS` prints what a cell was told, to
+  that cell alone, so no cell reads the source itself.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

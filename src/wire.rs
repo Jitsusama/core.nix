@@ -302,6 +302,26 @@ pub enum Request {
         /// The session its program resumes, by id.
         session: String,
     },
+    /// What a receptor of `source` found its units hold now, a line a
+    /// unit as the source says one, taken only from the person's own
+    /// login and only of a unit some cell here senses. The node keeps
+    /// what each holds and tells the senses that take what moved.
+    Found {
+        /// The source, as a unit opens with it.
+        source: String,
+        /// What each unit holds, a line each.
+        lines: Vec<serde_json::Value>,
+    },
+    /// What the cell at `cell` is told of what it senses: each of its
+    /// senses' records that moved after the count `after`. Answered
+    /// only to the session that is that cell.
+    Sensed {
+        /// The cell's address.
+        cell: String,
+        /// The count the asker has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
     /// The whole state, then each change, for as long as the client stays.
     Watch {
         /// Which groups' messages to send, or none when not given; sessions
@@ -443,6 +463,57 @@ pub struct Sprout {
     /// Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<PathBuf>,
+    /// The model its session runs on, where it names one; the machine
+    /// it starts on chooses where it names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Model>,
+}
+
+/// The model a sprout's session runs on, as pi names one: a provider's
+/// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
+/// never a flag or a path, as a reopened session's is judged. So no word
+/// a sprout says in a model's place reopens a session, loads a file or
+/// reads as another word of the command it ends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Model(String);
+
+impl Model {
+    /// Whether `name` names a model.
+    #[must_use]
+    pub fn names(name: &str) -> bool {
+        let plain = name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':'));
+        !name.is_empty() && plain && !name.starts_with(['-', '/', '.']) && !name.contains("..")
+    }
+
+    /// Its name, as pi is told it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Model {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        if Self::names(&name) {
+            Ok(Self(name))
+        } else {
+            Err(format!(
+                "{name:?} names no model: say a provider's and its own name, such as \
+                 anthropic/claude-fable-5-2"
+            ))
+        }
+    }
+}
+
+impl From<Model> for String {
+    fn from(model: Model) -> Self {
+        model.0
+    }
 }
 
 /// A command to run, and where. It never makes a machine, since a run
@@ -807,6 +878,24 @@ pub enum Response {
     Health(Option<crate::own_health::Health>),
     /// The session asked about may start now.
     Turn,
+    /// What became of the lines a receptor found.
+    Found {
+        /// Units that moved, or were first read.
+        moved: usize,
+        /// Units that hold what they held.
+        same: usize,
+        /// Lines of a unit no cell here senses, which are dropped.
+        unwanted: usize,
+        /// Lines refused, as none of their source's.
+        refused: usize,
+        /// Why, for the first few refused, each reason once.
+        why: Vec<String>,
+    },
+    /// What a cell is told of what it senses, a record a sense.
+    Sensed(Vec<serde_json::Value>),
+    /// The asker isn't the session that holds what it asked to read,
+    /// and why it can't be told to be.
+    Unheld(String),
 }
 
 /// What a node's providers' programs offer, and why any couldn't say.
@@ -1198,6 +1287,41 @@ mod tests {
             serde_json::from_str::<Request>(later).is_err(),
             "a field it can't read may say where the work must go, so it never starts unsaid"
         );
+    }
+
+    #[test]
+    fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
+        let named = r#"{"Sprout":{"words":["fix it"],"model":"anthropic/claude-fable-5-2"}}"#;
+        let read = serde_json::from_str::<Request>(named).expect("a sprout may name its model");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            named,
+            "said again as it was read"
+        );
+        let plain = r#"{"Sprout":{"words":["fix it"]}}"#;
+        let read = serde_json::from_str::<Request>(plain).expect("it reads");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            plain,
+            "one naming none says none, so a node from before reads it"
+        );
+        for (model, why) in [
+            ("-p", "a flag"),
+            ("--session", "a flag that reopens"),
+            ("/tmp/model", "a path"),
+            ("./model", "a path from here"),
+            ("x/../../model", "a path climbing"),
+            ("a b", "two words"),
+            ("m;sh", "a shell's words"),
+            ("", "no name"),
+        ] {
+            let asked = serde_json::json!({"Sprout": {"words": ["fix it"], "model": model}});
+            let refused = serde_json::from_value::<Request>(asked).expect_err(why);
+            assert!(
+                refused.to_string().contains("names no model"),
+                "{why}: {refused}"
+            );
+        }
     }
 
     #[test]
