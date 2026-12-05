@@ -9845,6 +9845,41 @@ mod tests {
         );
     }
 
+    // Council 000032: a person's stop was read only where a quest had no
+    // ledger, so one stopped and then shared again only as the quest
+    // above another crossed whole once the other end shared it by name.
+    #[test]
+    fn a_quest_a_person_stopped_crosses_as_one_above_by_its_readme_alone() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&kestrel, top, child);
+        let ledgers = kestrel.places.ledgers();
+        ledgers.stop(top).expect("a person stops the top's share");
+        kestrel.places.offer(child, &[]).expect("its child shared");
+        assert!(ledgers.shares(top), "shared again as the quest above it");
+        put(
+            &skiff.places.quests,
+            &format!("{top}/attachments/notes.md"),
+            "skiff's notes\n",
+        );
+        share(&skiff, top);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md"),
+            None,
+            "what skiff, sharing it by name, holds of it stays there"
+        );
+        for path in BESIDE_ITS_README {
+            assert!(
+                there(&skiff, top, path).is_none(),
+                "and so does kestrel's {path} here"
+            );
+        }
+    }
+
     #[test]
     fn a_listed_worker_s_gate_request_and_bundle_are_taken_and_nothing_else() {
         let (skiff, tern) = given_to_tern();

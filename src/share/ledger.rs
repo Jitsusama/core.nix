@@ -1217,6 +1217,42 @@ mod tests {
         );
     }
 
+    /// Council 000032: a link hearing a quest looks whether it is shared
+    /// before it holds the ledger, so a person's stop made between the
+    /// two was undone by the keep that followed, the ledger written anew.
+    #[test]
+    fn a_ledger_kept_after_a_persons_stop_is_not_shared_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        ledgers
+            .hold(quest_id)
+            .and_then(|held| held.keep())
+            .expect("shared");
+        assert!(ledgers.shares(quest_id), "shared at first");
+
+        ledgers.stop(quest_id).expect("a person stops it");
+        let mut later = ledgers
+            .hold(quest_id)
+            .expect("held by one that looked before");
+        later.ledger.journey = Some("heard meanwhile".to_owned());
+        later.keep().expect("kept, as it thinks");
+        drop(later);
+        assert!(
+            !ledgers.shares(quest_id),
+            "a keep after a person's stop shares the quest no more"
+        );
+
+        let mut above = ledgers.hold(quest_id).expect("held");
+        above.ledger.above = true;
+        above.keep().expect("kept");
+        drop(above);
+        assert!(
+            ledgers.shares(quest_id),
+            "but for one shared as the quest above another, for its README"
+        );
+    }
+
     /// A worker given the quest names only files this machine holds, as
     /// it holds them, and what is kept of each is this machine's own.
     #[test]
