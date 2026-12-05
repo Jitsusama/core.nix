@@ -3862,7 +3862,17 @@ moves, until the client hangs up or sends anything more. A node too old
 to know the request refuses it, and the link says no health.
 
 A session's `state` is `busy`, `idle`, `ended`, or `unreachable` while no
-link reaches its machine. Beside its `id`, `address`, `machine` and
+link reaches its machine. Its `address` is the first its presence lists.
+Another machine's session whose presence lists none, as a worker's kept
+without each name another session holds may, is listed going by its
+`id`, so it is seen where it is kept. An id as the mesh writes one,
+with its dashes, is no address a steer takes, so no secret ask is run
+for it, and from fenced ground only the person reopens it. Every other
+reader takes it as a named session of its machine: a carry of its quest
+counts it, a start resuming a parked one finds it by its id, and a steer
+takes an id a worker spelled with letters and digits alone. A presence
+of this machine's own that lists none is no session. Beside its `id`,
+`address`, `machine` and
 `groups`, it carries what its presence says of it: its `quest` by id (or,
 from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
@@ -4918,7 +4928,9 @@ none is proved. A session whose node said it `Ended` is judged as it
 was last carried here, kept for a week once let go, in the node's own
 state rather than the mesh's folders, so no session here sees it; one
 this node keeps no record of from the last week is reopened from fenced
-ground only by the person. A name a reopening asked of the session's
+ground only by the person, and so is one going by its id alone, refused
+as `<id> goes by no name of its own here, so it is reopened from fenced
+ground only by the person`. A name a reopening asked of the session's
 machine without its asker's fence and that went unanswered, which the
 asking node keeps, is asked there again only by a reopening of a
 session there, let through without its fence again.

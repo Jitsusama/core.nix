@@ -383,6 +383,9 @@ pub(super) fn unwritten(error: &str) -> bool {
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
+/// So is one from a session going by its id alone, as a link keeps one
+/// without each name another session holds: no steer takes an id, so
+/// its answer would reach nobody.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked {
         here: here.to_owned(),
@@ -401,6 +404,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
             said.heard.insert(place(session));
         }
         if !running
+            || session.address == session.id
             || [&session.address, &session.machine]
                 .iter()
                 .any(|word| flag(word))
@@ -1298,6 +1302,32 @@ mod tests {
         named.quest = Some("--quest-title".to_owned());
         let ask = asks(&[named]).pop().expect("the ask, without its quest");
         assert_eq!(ask.quest, None, "a quest so named isn't said");
+    }
+
+    #[test]
+    fn nothing_is_asked_for_a_session_that_goes_by_its_id_alone() {
+        // Proves a session going by its id alone, as one a link kept
+        // without each name another session holds, has no ask run for
+        // it: no steer takes an id, so the person would be asked for
+        // a secret whose answer reaches nobody. It is still heard as
+        // standing there, and one going by a name is asked for.
+        let named = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let mut unnamed = named.clone();
+        unnamed.id = "019a1d04-d581-7000-8000-0000000001a1".to_owned();
+        unnamed.address.clone_from(&unnamed.id);
+
+        let of_named = asked(&[named], "skiff");
+        let of_unnamed = asked(&[unnamed.clone()], "skiff");
+
+        assert_eq!(of_named.asks.len(), 1, "a named session's ask stands");
+        assert!(
+            of_unnamed.asks.is_empty(),
+            "an ask no answer can reach is put to the person"
+        );
+        assert!(
+            of_unnamed.heard.contains(&place(&unnamed)),
+            "it is still heard as running there"
+        );
     }
 
     #[test]

@@ -366,6 +366,15 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
+/// Another machine's that lists no address goes by its id: a home node
+/// keeps a worker's session without each name another session holds,
+/// and one left with none is still a session there, to be seen. An id
+/// as the mesh writes one is no address a steer takes, so no secret is
+/// asked for such a session and from fenced ground only the person
+/// reopens it; every other reader takes it as a named session of its
+/// machine. One of this machine's own that lists none
+/// is still none: its harness gives each an address, and a carry of
+/// its quest would stop at one it can't steer.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
     let state = match (presence.lives, said.busy, said.state.as_deref()) {
@@ -374,9 +383,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
         (true, _, _) => State::Idle,
     };
+    let by_id = presence.elsewhere.as_ref().map(|_| said.session.clone());
+    let address = said.addresses.into_iter().next().or(by_id)?;
     Some(Session {
         id: said.session,
-        address: said.addresses.into_iter().next()?,
+        address,
         machine: presence
             .elsewhere
             .clone()
@@ -556,6 +567,7 @@ where
 #[serde(rename_all = "camelCase")]
 struct Said {
     session: String,
+    #[serde(default)]
     addresses: Vec<String>,
     #[serde(default)]
     groups: Vec<String>,
@@ -987,6 +999,55 @@ mod tests {
             "it goes to the quest's whole group"
         );
         assert_eq!(body["intent"], json!("finding"));
+    }
+
+    #[test]
+    fn a_presence_that_lists_no_address_reads_as_a_session_by_its_id() {
+        // Proves another machine's presence that lists no address still
+        // reads as a session, by its id: a home node keeps a worker's
+        // session without each name another session holds, and one
+        // left with none was listed nowhere. On 4 December a room's
+        // seat signed as a name a session at home went by; home kept
+        // it by its id without the name, took none of its 66 messages,
+        // and showed no session there to whoever looked for why. One
+        // that lists a name is still read by the first it lists, and
+        // one of this machine's own that lists none is still none.
+        let id = "019a1d04-d581-7000-8000-0000000001a1";
+        let kept = |addresses: Option<&[&str]>, elsewhere: Option<&str>| {
+            let mut body = json!({
+                "session": id, "groups": ["#quest/4uhc5q"],
+                "state": "idle", "at": "2026-12-04T08:50:00Z",
+            });
+            if let Some(addresses) = addresses {
+                body["addresses"] = json!(addresses);
+            }
+            Presence {
+                session: id.to_owned(),
+                body: body.into(),
+                elsewhere: elsewhere.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            }
+        };
+        let read = |presence: &Presence| {
+            session(presence, "skiff")
+                .map(|session| (session.address, session.machine, session.state))
+        };
+        let by_id = Some((id.to_owned(), "kestrel".to_owned(), State::Idle));
+
+        let unnamed = read(&kept(Some(&[]), Some("kestrel")));
+        let unsaid = read(&kept(None, Some("kestrel")));
+        let named = read(&kept(Some(&["4UHC5Q", "7DD51C6F"]), Some("kestrel")));
+        let here = read(&kept(Some(&[]), None));
+
+        assert_eq!(unnamed, by_id, "one kept without a name isn't listed");
+        assert_eq!(unsaid, by_id, "nor is one that says no list of them");
+        assert_eq!(
+            named.map(|(address, ..)| address).as_deref(),
+            Some("4UHC5Q"),
+            "one that lists a name reads by its first"
+        );
+        assert_eq!(here, None, "one of this machine's own is still none");
     }
 
     #[test]

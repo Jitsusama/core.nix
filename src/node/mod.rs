@@ -5250,7 +5250,9 @@ fn says_who(answered: Reply, within: Option<Result<(), String>>) -> Reply {
 /// they say what the harness has it work on, and an agent moves them
 /// only through the harness, as by loading another quest. Otherwise,
 /// says who may reopen it, its quest escaped as its id is, since another
-/// machine's presence says it.
+/// machine's presence says it. One going by its id alone, as a link
+/// keeps a session without each name another session holds, is reopened
+/// only by the person, as it was while it read as no session.
 fn reopens_within(
     asker: Result<&Session, &str>,
     reopened: Option<&Session>,
@@ -5275,6 +5277,13 @@ fn reopens_within(
         );
     };
     let shown = reopened.id.escape_debug().to_string();
+    // Its quest is its own word, and a link judged its names another's.
+    if reopened.address == reopened.id {
+        return Err(format!(
+            "{shown} goes by no name of its own here, so it is reopened from fenced ground \
+             only by the person"
+        ));
+    }
     let asker = asker.map_err(|why| {
         format!(
             "{}, and this asks as no session proved alone: {why}",
@@ -44367,6 +44376,33 @@ exec sleep 30 >/dev/null 2>&1
             Ok(())
         );
         assert!(reopens_within(Ok(&other), Some(&source), &all, &starts).is_err());
+    }
+
+    // A session a link kept without each name another session holds
+    // goes by its id alone, and says its quest in its own words.
+    #[test]
+    fn a_session_going_by_its_id_alone_is_reopened_only_by_the_person() {
+        // Proves an agent of the quest such a session says isn't let
+        // reopen it with its fence left behind: before it was listed
+        // it read as no session, and only the person reopened it. One
+        // going by a name is still reopened by an agent of its quest.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named = on_quest("s-there", "THERE1", "kestrel", "idle", "QEST-1");
+        let mut unnamed = named.clone();
+        unnamed.address.clone_from(&unnamed.id);
+        let asker = on_quest("s-asks", "ASKS01", "skiff", "busy", "QEST-1");
+        let starts = starts::Starts::at(dir.path().join("starts.jsonl"));
+        let reopens = |reopened: &Session| {
+            let all = [reopened.clone(), asker.clone()];
+            reopens_within(Ok(&asker), Some(reopened), &all, &starts)
+        };
+
+        let of_named = reopens(&named);
+        let of_unnamed = reopens(&unnamed);
+
+        assert_eq!(of_named, Ok(()), "an agent of its quest reopens one");
+        let refused = of_unnamed.expect_err("its own word of a quest let an agent reopen it");
+        assert!(refused.ends_with("only by the person"), "{refused}");
     }
 
     /// Every timings record kept in `dir`.
