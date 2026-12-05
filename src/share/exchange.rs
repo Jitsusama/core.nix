@@ -11216,6 +11216,40 @@ mod tests {
         );
     }
 
+    // The same council: a worker's folder under `given` that is a link
+    // is followed by what serves the worker and by nothing that takes a
+    // gift away, so its gift stood with no word of it in the log.
+    #[test]
+    fn a_gift_under_a_linked_folder_is_said_to_stand() {
+        let (skiff, tern, _notes) = written_by_tern();
+        let given = skiff.places.state.join("given");
+        let elsewhere = skiff.places.state.join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("a folder");
+        fs::write(elsewhere.join(QUEST), "").expect("a mark");
+        std::os::unix::fs::symlink(&elsewhere, given.join("heron")).expect("a link");
+        assert!(skiff.places.given("heron", QUEST), "served through it");
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest's sharing stops"
+        );
+        assert!(
+            elsewhere.join(QUEST).exists(),
+            "nothing is taken away through the link"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("couldn't be taken back from heron")),
+            "and the log says whose gift stands: {said:?}"
+        );
+    }
+
     /// What a machine says of `body`, a file it changed once.
     fn said_once(by: &str, body: &[u8]) -> State {
         State {
