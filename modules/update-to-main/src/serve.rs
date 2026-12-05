@@ -268,7 +268,7 @@ fn answer(
                 commit: update::last(config),
                 why: format!(
                     "the only asks are `{ASK}`, `{ASK} {AT} INPUT COMMIT`, `{FOLLOW}`, \
-                     `{FOLLOW} {AT} INPUT COMMIT`, `{STOP}`, \
+                     `{FOLLOW} {AT} self COMMIT system PATH`, `{STOP}`, \
                      `{STOP_FOR_NEWER}`, `{}`, `{}`, `{} COMMIT` and `{} COMMIT`",
                     held::PAUSE,
                     held::RESUME,
