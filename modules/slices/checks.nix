@@ -106,14 +106,14 @@
   # account declares. A unit's files are those systemd reads for it: its
   # own, its template's, each prefix's up to a dash, and its type's. A
   # unit counts when it's agents.slice or a slice inside it, any of its
-  # files names one as its slice or can't be read, it names no slice and
-  # is a scope or written whole nowhere the check reads (its slice is then
-  # given as it starts), or it's user.slice, a user's slice or manager; a
-  # drop-in for every unit of a type counts too. Lines are read as systemd
-  # reads them, comments dropped before continuations. A file there that
-  # only a build could read is refused by name, home-manager's own files
-  # for the units it declares aside.
-  # What no evaluation reads stays outside: a unit a package ships, a file
+  # files names one as its slice or is a drop-in that can't be read, it
+  # names no slice and is a scope or written whole nowhere the check reads
+  # (its slice is then given as it starts), or it's user.slice, a user's
+  # slice or manager; a drop-in for every unit of a type counts too. Lines
+  # are read as systemd reads them, comments dropped before continuations.
+  # A drop-in there only a build could read is refused by name; a whole
+  # unit only a build could read is one a package ships, read as naming no
+  # slice. What no evaluation reads stays outside: a unit a package ships, a file
   # written outside Nix, and a property set as a unit runs, as the job
   # sorter sets writeback, never a ceiling. The message names each clause
   # that failed, and each ceiling with its value and the place it's
@@ -244,10 +244,13 @@
               settings = settingsIn (if file.text or null == null then "" else file.text);
               unread = false;
             }) (lib.filterAttrs (_: file: file.enable or true) units);
-          # Each file in a unit folder, matched where it's written, which
-          # a file's own units spare from being unreadable.
+          # Each file in a unit folder, matched where it's written. A whole
+          # unit only a build could read is one a package ships, as
+          # home-manager links systemd's own: it's read as naming no
+          # slice and writing nothing, so its unit's drop-ins are still
+          # judged. A drop-in only a build could read is refused.
           fromFiles =
-            by: where: folders: spared: files:
+            by: where: folders: files:
             lib.concatLists (
               lib.mapAttrsToList (
                 name: file:
@@ -258,11 +261,12 @@
                   content = contentOf file;
                 in
                 lib.optional (file.enable or true && folder != null && place != null) {
-                  inherit (place) unit whole;
+                  inherit (place) unit;
                   inherit by;
                   from = "${where}${target}";
+                  whole = place.whole && content != null;
                   settings = if content == null then [ ] else settingsIn content;
-                  unread = content == null && !(place.whole && spared ? ${place.unit});
+                  unread = content == null && !place.whole;
                 }
               ) files
             );
@@ -295,10 +299,10 @@
           etc = machine.environment.etc or { };
           userUnits =
             fromUnits "systemd.user.units" systemd.user.units
-            ++ fromFiles null "/etc/" [ "systemd/user/" "xdg/systemd/user/" ] { } etc;
+            ++ fromFiles null "/etc/" [ "systemd/user/" "xdg/systemd/user/" ] etc;
           systemUnits =
             let
-              files = fromFiles null "/etc/" [ "systemd/system/" ] { } etc;
+              files = fromFiles null "/etc/" [ "systemd/system/" ] etc;
             in
             fromUnits "systemd.units" systemd.units ++ files;
           # An account's units join the machine's, as its manager reads
@@ -307,14 +311,13 @@
             user: home:
             let
               own = fromSections user (home.systemd.user or { });
-              spared = lib.genAttrs (map (entry: entry.unit) own) (_: true);
               base = lib.removePrefix "${home.home.homeDirectory or ""}/";
               folders = map (folder: "${base folder}/systemd/user/") [
                 (home.xdg.configHome or ".config")
                 (home.xdg.dataHome or ".local/share")
               ];
             in
-            userUnits ++ own ++ fromFiles user "~/" folders spared (home.home.file or { });
+            userUnits ++ own ++ fromFiles user "~/" folders (home.home.file or { });
           # The units whose files systemd reads for a unit, as its
           # unit_file_expand_dropin_names builds them: its own, its
           # template's for an instance, and its prefix's up to the last
@@ -696,8 +699,11 @@
           said = "agents.slice in /etc/systemd/user/agents.slice.d/built.conf, ${blind}";
         }
         {
-          puts = [ (someone [ "home" "file" "${config}/blind.service" ] { source = "/b"; }) ];
-          said = "someone's blind.service in ~/${config}/blind.service, ${blind}";
+          puts = [
+            (someone [ "home" "file" "${config}/blind.service" ] { source = "/b"; })
+            (homeFile "${config}/blind.service.d/pool.conf" (service "35G"))
+          ];
+          said = "someone's blind.service at 35G, in ~/${config}/blind.service.d/pool.conf";
         }
         {
           puts = [
@@ -831,6 +837,14 @@
             (someone [ "home" "file" "${config}/own.service" ] { source = "/nix/store/own"; })
           ];
           said = "home-manager's own file for a unit it declares";
+        }
+        {
+          puts = [
+            (someone [ "home" "file" "${config}/shipped.service" ] {
+              source = "/nix/store/systemd/example/systemd/user/shipped.service";
+            })
+          ];
+          said = "a unit a package ships, linked whole";
         }
       ];
       # A prefix's drop-in reached from two units is said once.
