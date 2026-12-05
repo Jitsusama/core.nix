@@ -300,7 +300,10 @@ itself: at heads it would ask at, it runs that command as its account
 with each head as NAME=COMMIT, main as `self`, and asks for the system
 the command brought into the store and named, at main's commit. While
 the command names none, or fails, it asks nothing at those heads, so
-nothing is built here, and says why once.
+nothing is built here, and says why once. A system the daemon refuses for
+words naming it, as for its key, its machine or its commits, is told to
+the person once it has been refused so for an hour, since no call or
+pause ending lifts that; a refusal for being busy never is.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

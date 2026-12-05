@@ -3,7 +3,9 @@
 //! current says so when it no longer does. An update that failed at new
 //! heads is told, and a refusal only a person's ask gets past; a refusal
 //! for being busy isn't, since it passes by itself, nor a build that lost
-//! its builders while it's still asked for again soon.
+//! its builders while it's still asked for again soon. A system built
+//! elsewhere refused an hour for words naming it is told too
+//! (`crate::follow::REFUSED_TOLD_AFTER`).
 //!
 //! A pause is told once it's a day old, and again each week it stands. On
 //! 18 November a laptop's follower was paused and its asks were refused

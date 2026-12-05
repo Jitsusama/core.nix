@@ -380,15 +380,20 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     };
                     // Only an ending the daemon gave holds a system back,
                     // since one it never heard judged nothing.
-                    if let Some(system) = &system {
+                    let cant_take = system.as_deref().and_then(|system| {
                         built_elsewhere.refused.answered(
                             &heads,
                             system,
                             reached.then_some(&ending),
                             Instant::now(),
-                        );
-                    }
+                        )
+                    });
                     answered(&config, &mut follower, heads, &ending);
+                    // Counted once the ending is kept, so what keeping it
+                    // tells can't stand in its place.
+                    if let Some(why) = cant_take {
+                        follower.cant_take(&why);
+                    }
                 }
                 // Kept after any look, since someone else's update changes
                 // what the machine runs too.
