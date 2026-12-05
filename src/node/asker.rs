@@ -4088,6 +4088,55 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_session_the_line_raises_is_said_once_with_what_raised_it() {
+        // What the look kept for good raises is never lowered, and the
+        // processes that raised it are soon gone, so the log says which
+        // session, whose process and what stood on or above it, once.
+        let barred = pi_below(1, &[]);
+        is_barred(barred.0.path(), "58");
+        let began = Began::default();
+        let kept = || {
+            shown_fences(
+                &[claim("s-own", 58, Some(500), None)],
+                &folder(barred.0.path()),
+                barred.2.path(),
+                barred.1.path(),
+                &began,
+            )
+        };
+        let said = || {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("s-own"))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kept().get("s-own"), Some(&Kind::Strict), "raised");
+        let lines = said();
+        assert_eq!(lines.len(), 1, "which is said: {lines:?}");
+        assert!(
+            ["process 58", "strictly fenced", "unfenced", "barred"]
+                .iter()
+                .all(|words| lines[0].contains(words)),
+            "with its process, both fences and the mark: {lines:?}"
+        );
+        assert_eq!(kept().get("s-own"), Some(&Kind::Strict), "raised still");
+        assert_eq!(said().len(), 1, "and said no more");
+        assert_eq!(shown(&barred, None), Ok(Kind::Strict), "a carry's look");
+        assert_eq!(said().len(), 1, "says nothing of it, as its refusal does");
+        // One the line leaves as its own process shows it says nothing.
+        let plain = pi_below(1, &[]);
+        let unraised = shown_fences(
+            &[claim("s-own", 58, Some(500), None)],
+            &folder(plain.0.path()),
+            plain.2.path(),
+            plain.1.path(),
+            &Began::default(),
+        );
+        assert_eq!(unraised.get("s-own"), Some(&Kind::None), "unraised");
+        assert_eq!(said().len(), 1, "so nothing is said of it");
+    }
+
     /// What is told of `s-below`, which pi 80 owns below the host
     /// `work-background` that pi 58 runs, with the processes `between`
     /// them, each `(pid, name, parent)` from the host down, where the
