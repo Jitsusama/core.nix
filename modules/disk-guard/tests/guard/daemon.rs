@@ -4891,7 +4891,7 @@ fn a_step_waits_out_four_asks_at_most_however_many_writers_are_put_off() {
         manager.thaw_fails.store(true, relaxed);
         manager.unanswering.store(1000, relaxed);
         let asked = &manager.asked;
-        let mut asks_at = |seconds: f64| {
+        let asks_at = |seconds: f64| {
             let before = asked.lock().unwrap().len();
             guard.step(&resting(seconds), &CALM).unwrap();
             asked.lock().unwrap().len() - before
