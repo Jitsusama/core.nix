@@ -21975,6 +21975,14 @@ esac
             harbour_says(&held, "2026-11-28T20:05:00Z"),
             true,
         );
+        let judged = skiff.lock().state.sessions();
+        assert!(
+            judged.iter().any(|one| {
+                one.held.as_deref() == Some("e0d4")
+                    && one.presence["usage"]["turns"]["last"]["at"] == "2026-11-28T20:00:00Z"
+            }),
+            "no judgement has taken its turn up: {judged:?}"
+        );
         assert!(
             !lapsed.load(std::sync::atomic::Ordering::SeqCst),
             "it turns while the leases' read is held"
@@ -22034,12 +22042,17 @@ esac
             .await
             .expect("its sessions are judged again past the jobs' read");
         // As long passes as an orphan's end waits for a judgement, and
-        // no longer: less than a relaying node waits for its answer.
+        // no longer: less than a relaying node waits for its answer. An
+        // end that waited the minute a reopening does would answer most
+        // of a minute on, past the patience here.
         tokio::time::pause();
         tokio::time::advance(ORPHAN_JUDGED_WITHIN + Duration::from_millis(1)).await;
         tokio::time::resume();
 
-        let barred = ending.await.expect("its end runs whole");
+        let barred = tokio::time::timeout(PATIENCE, ending)
+            .await
+            .expect("it answers once its own wait has passed")
+            .expect("its end runs whole");
         answered
             .send(())
             .expect("it answered while the judgement was held");

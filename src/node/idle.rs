@@ -1127,6 +1127,34 @@ mod tests {
     }
 
     #[test]
+    fn a_beat_turns_only_a_session_saying_since_when_in_no_time() {
+        // One saying since when it stands so, and no turn's end, is no
+        // more turned by a beat than one saying its last turn's end;
+        // one saying that in no time stands only as it was written.
+        let held = ("0a1b2c3d", "tern");
+        let since_only = |since: &str, at: String| Session {
+            presence: json!({}).into(),
+            since: Some(since.to_owned()),
+            at,
+            ..lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)
+        };
+        let timed = ago(45);
+        assert!(
+            turned(
+                &[since_only(&timed, ago(1))],
+                &[since_only(&timed, ago(0))],
+                held
+            )
+            .is_none(),
+            "a beat of one saying since when as a time turns nothing"
+        );
+        assert!(
+            turned(&[since_only("", ago(1))], &[since_only("", ago(0))], held).is_some(),
+            "a beat of one saying it in no time is all that tells its turn"
+        );
+    }
+
+    #[test]
     fn idleness_counts_from_the_last_turn_not_the_presences_beat() {
         let sessions = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
 
