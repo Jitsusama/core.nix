@@ -6,6 +6,7 @@
 //! carry on as if nothing happened, which killing never could.
 
 pub use crate::freeze::{Freeze, unit_for};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
@@ -94,11 +95,13 @@ impl Freeze for Freezer {
 
 /// The account's own service manager, connected by `dial` when first
 /// needed and again after a call failed short of a reply, as the bus can
-/// go and come back while the guard runs; and whether its last call
-/// failed by a reply on the bus.
+/// go and come back while the guard runs; a dial still under way past
+/// its patience, whose answer a later call takes up; and whether its
+/// last call failed by a reply on the bus.
 pub struct Session {
     freezer: Option<Freezer>,
     dial: Dial,
+    dialling: Option<mpsc::Receiver<zbus::Result<Connection>>>,
     replied: bool,
 }
 
@@ -113,11 +116,7 @@ fn session_bus() -> zbus::Result<Connection> {
 impl Default for Session {
     /// A session on the account's own session bus.
     fn default() -> Session {
-        Session {
-            freezer: None,
-            dial: session_bus,
-            replied: false,
-        }
+        Session::by(session_bus)
     }
 }
 
@@ -129,15 +128,58 @@ impl Session {
     pub fn over(freezer: Freezer, dial: Dial) -> Session {
         Session {
             freezer: Some(freezer),
+            ..Session::by(dial)
+        }
+    }
+
+    /// A session not yet connected, which connects by `dial` at its
+    /// first call.
+    #[must_use]
+    pub fn by(dial: Dial) -> Session {
+        Session {
+            freezer: None,
             dial,
+            dialling: None,
             replied: false,
+        }
+    }
+
+    /// A connection by `dial`, waited on no longer than a call is. A
+    /// call's patience starts only once it's connected, and connecting
+    /// to a bus that takes the socket but never answers would otherwise
+    /// hold the guard's step for ever. So the dial runs on a thread of
+    /// its own, and one still under way when the wait runs out is kept,
+    /// for the next call to wait on in turn rather than dial again: at
+    /// most one runs, and a bus slow to answer is taken up once it does.
+    fn connect(&mut self) -> Result<Connection, String> {
+        let answer = match self.dialling.take() {
+            Some(answer) => answer,
+            None => {
+                let (answered, answer) = mpsc::channel();
+                let dial = self.dial;
+                std::thread::Builder::new()
+                    .name("disk-guard-dial".to_owned())
+                    .spawn(move || answered.send(dial()))
+                    .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
+                answer
+            }
+        };
+        match answer.recv_timeout(crate::desktop::PATIENCE) {
+            Ok(connected) => connected.map_err(|error| error.to_string()),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                self.dialling = Some(answer);
+                Err("the session bus didn't connect within its patience".to_owned())
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                Err("the session bus's dial ended without an answer".to_owned())
+            }
         }
     }
 
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
         self.replied = false;
         if self.freezer.is_none() {
-            let connection = (self.dial)().map_err(|error| error.to_string())?;
+            let connection = self.connect()?;
             self.freezer = Some(Freezer::new(connection));
         }
         let result = call(self.freezer.as_ref().expect("connected just now"));

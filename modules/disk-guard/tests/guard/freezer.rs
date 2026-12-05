@@ -2,7 +2,10 @@ use disk_guard::desktop::patient;
 use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
+use zbus::blocking::Connection;
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
@@ -128,8 +131,10 @@ impl Manager {
         if let Some(held) = held {
             // Unanswered until the test drops its end, so its patience runs
             // out first however loaded the machine, rather than racing a
-            // sleep against it.
-            let _ = held.recv();
+            // sleep against it; and answered after half a minute whatever
+            // the test does, so a guard that lost its patience fails the
+            // test rather than hanging it.
+            let _ = held.recv_timeout(HELD_AT_MOST);
         }
         self.0.units.lock().unwrap().insert(name, "running");
         Ok(())
@@ -209,8 +214,18 @@ impl Unit {
     }
 }
 
+/// The longest the fake holds a call the test holds, far past the
+/// guard's patience.
+const HELD_AT_MOST: Duration = Duration::from_secs(30);
+
 /// A freezer talking to a fake manager that knows `units` by name.
 fn freezer(units: &[&'static str]) -> (Freezer, Told) {
+    let (connection, told) = manager(units);
+    (Freezer::new(connection), told)
+}
+
+/// A connection to a fake manager that knows `units` by name.
+fn manager(units: &[&'static str]) -> (Connection, Told) {
     let told = Told::default();
     told.known.lock().unwrap().extend(units);
     let (ours, theirs) = UnixStream::pair().unwrap();
@@ -234,7 +249,7 @@ fn freezer(units: &[&'static str]) -> (Freezer, Told) {
     });
     let client = patient(Builder::async_io_unix_stream(ours).p2p()).unwrap();
     std::mem::forget(server.join().unwrap());
-    (Freezer::new(client), told)
+    (client, told)
 }
 
 const UNIT: &str = "disk-guard-freeze-10.scope";
@@ -244,8 +259,31 @@ const REDIAL: &str = "dialled afresh";
 
 /// Connects a test's session afresh by refusing to, saying so, so a
 /// session over a fake manager never reaches the account's real one.
-fn no_redial() -> zbus::Result<zbus::blocking::Connection> {
+fn no_redial() -> zbus::Result<Connection> {
     Err(zbus::Error::Failure(REDIAL.to_owned()))
+}
+
+/// The connection `held_dial` gives, once the test drops the end it
+/// waits on.
+static HELD: Mutex<Option<(mpsc::Receiver<()>, Connection)>> = Mutex::new(None);
+
+/// How many times `held_dial` was dialled.
+static HELD_DIALS: AtomicU32 = AtomicU32::new(0);
+
+/// Whether `held_dial` has answered.
+static HELD_ANSWERED: AtomicBool = AtomicBool::new(false);
+
+/// Dials as a bus that takes the socket but doesn't answer until the
+/// test lets go, then connects to the fake manager in `HELD`; dialled
+/// again, it refuses. Only one test dials by it.
+fn held_dial() -> zbus::Result<Connection> {
+    HELD_DIALS.fetch_add(1, Ordering::SeqCst);
+    let Some((held, connection)) = HELD.lock().unwrap().take() else {
+        return Err(zbus::Error::Failure("dialled again".to_owned()));
+    };
+    let _ = held.recv_timeout(HELD_AT_MOST);
+    HELD_ANSWERED.store(true, Ordering::SeqCst);
+    Ok(connection)
 }
 
 /// A unit the fake manager refuses to look up for a reason but its being
@@ -371,11 +409,39 @@ fn a_thaw_that_outlasts_the_patience_is_no_reply_and_drops_the_connection() {
     let why = late.expect_err("a thaw past its patience held");
     assert!(why.contains("timed out"), "not the patience run out: {why}");
     assert!(!session.replied(), "a wait read as a refusal");
-    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
     let after = session.frozen(UNIT);
     let why = after.expect_err("asked off a connection past its patience");
     assert!(why.contains(REDIAL), "the connection kept: {why}");
     drop(release);
+}
+
+#[test]
+fn a_dial_that_outlasts_the_patience_is_no_reply_and_a_later_call_takes_it_up() {
+    // A bus that takes the socket but doesn't answer holds the call no
+    // longer than its patience, as a wait; the call after it waits on
+    // the same dial rather than dialling again, and once that dial
+    // answers, its connection is the one every call after is made on.
+    let (connection, told) = manager(&[UNIT]);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let (release, held) = mpsc::channel();
+    *HELD.lock().unwrap() = Some((held, connection));
+    let mut session = Session::by(held_dial);
+    let late = session.frozen(UNIT);
+    let why = late.expect_err("a dial past its patience connected");
+    assert!(why.contains("its patience"), "not its patience: {why}");
+    assert!(!session.replied(), "a late dial read as a refusal");
+    drop(release);
+    let since = Instant::now();
+    while !HELD_ANSWERED.load(Ordering::SeqCst) {
+        assert!(since.elapsed() < HELD_AT_MOST, "the dial never answered");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let frozen = session.frozen(UNIT).expect("the late dial not taken up");
+    assert!(frozen, "asked of a manager but the one dialled");
+    let again = session.frozen(UNIT).expect("its connection not kept");
+    assert!(again, "asked again of a manager but the one dialled");
+    let dials = HELD_DIALS.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "dialled while one was under way");
 }
 
 #[test]
