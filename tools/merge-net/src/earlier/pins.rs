@@ -160,25 +160,33 @@ fn json(said: &str) -> Result<Value, String> {
 
 /// What `command`, a program run under `timeout`, says, or what went
 /// wrong, its own last words included.
+///
+/// A command that exits 127 saying nothing is one that couldn't be run,
+/// as when the spawn itself fails: under qemu-user, as x86_64-linux runs
+/// on the Mac's linux-builder, a missing program's spawn error is lost
+/// and comes back as a child exiting 127 with nothing on stderr. Blaming
+/// the program it was to run would send a reader to the wrong one. A
+/// `timeout` that can't find the program it runs exits 127 too, but says
+/// so, and that still names the program.
 fn answer(mut command: Command) -> Result<String, String> {
     let mut args = command
         .get_args()
         .map(|arg| arg.to_string_lossy().into_owned());
     let limit = args.next().unwrap_or_default();
     let program = args.next().unwrap_or_default();
-    let ran = command.output().map_err(|why| {
-        format!(
-            "{} couldn't be run for {program}: {why}",
-            command.get_program().to_string_lossy()
-        )
-    })?;
+    let runner = command.get_program().to_string_lossy().into_owned();
+    let unrun =
+        |why: &dyn std::fmt::Display| format!("{runner} couldn't be run for {program}: {why}");
+    let ran = command.output().map_err(|why| unrun(&why))?;
     if ran.status.success() {
         return Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned());
     }
     let said = String::from_utf8_lossy(&ran.stderr);
+    let silent = said.trim().is_empty();
     let said = said.lines().last().unwrap_or("nothing").trim();
     Err(match ran.status.code() {
         Some(124) => format!("{program} didn't answer within {limit} s"),
+        Some(127) if silent => unrun(&"it exited 127 saying nothing"),
         _ => format!("{program} failed, saying {said}"),
     })
 }
