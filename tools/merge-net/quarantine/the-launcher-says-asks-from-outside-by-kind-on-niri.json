@@ -1,0 +1,15 @@
+[
+  {
+    "at": 1796417635,
+    "commit": "ef1e02f56cfca24f7352a8937f5c7e6f2ada5d31",
+    "due": "2026-12-12",
+    "due_why": "Its owner, 0AC8C136 (XY9H5C's seat), on 5 Dec, taking it from the orchestrator. It failed once on the net at ef1e02f5 and passed when run again: closing the launcher a link opened, the card stood 30 s on the find with no key taken or dropped. The helper that closes it pressed Escape as soon as the launcher said it was open, and a lab read it open without the keys in 44 of 83 such closes, so a key sent then is lost. The fix has each key wait until the launcher holds the keys, judged by the same read, and has a wait for the keys that runs out say what niri holds of them. One failure can't show the rate, and the keys read in that failure's own message isn't in hand, so a launcher that never got the keys at all isn't ruled out; the fix names that case in the failure rather than mending it. It comes off once twenty net runs in a row after the fix merges exit 0, counted by exit code. A red before then says what niri held, and a fix for a cause that names starts the count again. Moved from 2026-12-06 with the fix. While it stands, nothing on niri fails a change for a link's machine or repository said whole in the journal with reports off; the check's other subtests still run.",
+    "owner_pr": 8078,
+    "owner_session": "0AC8C136",
+    "reason": "failed, then passed, at ef1e02f56cfc",
+    "subtests": [
+      "test_a_links_row_is_counted"
+    ],
+    "test": "the-launcher-says-asks-from-outside-by-kind-on-niri"
+  }
+]
