@@ -1,6 +1,10 @@
 //! A quest shared and waited for, as the harness's spawn runs it: the
 //! command prints one JSON line however the wait ends, and exits non-zero
 //! unless the machine holds the quest.
+//!
+//! Long because each test runs the command over a home of its own and
+//! reads the line it answers with, and one of a worker stands a node's
+//! socket up to answer it.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
