@@ -23415,6 +23415,64 @@ mod tests {
             Some(&b"its talk\n"[..]),
             "what skiff said it holds before the mark is asked for at the look"
         );
+        let kept = |beside: &Beside| beside.holds.is_empty();
+        assert_eq!(
+            far.beside.as_deref().map(kept),
+            Some(true),
+            "and nothing of it stays kept for a look after to hear again"
+        );
+    }
+
+    // What was kept of a quest waits for a look, a second at most,
+    // and a leaving room goes on writing: its next word of the quest
+    // was heard at once and the kept, older word of the same file at
+    // that look after it, which threw away what had crossed of the
+    // file and asked for it anew. What was kept is heard with that
+    // next word, under it, and nothing asked before is let go.
+    #[test]
+    fn what_was_kept_of_a_worker_beside_is_heard_with_its_next_word_and_only_once() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        assert!(
+            asked.contains(&(QUEST.to_owned(), LEFT.to_owned())),
+            "skiff's session file is asked for: {asked:?}"
+        );
+        let says = |key: &str, text: &[u8]| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.to_owned(), held_as(text))]),
+        };
+        // Its mark taken back and made again between two looks, what
+        // skiff says in between is kept, and its shares come again.
+        let done = "scratch/handover/skiff/done";
+        tern.places.take_back("skiff", QUEST).expect("taken back");
+        let asked = asked_on_hearing(&mut far, vec![says(done, b"done\n")]);
+        assert!(
+            asked.is_empty(),
+            "unmarked, what skiff says it holds is kept and not asked for: {asked:?}"
+        );
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked again");
+        let notes = says("scratch/handover/skiff/notes.md", b"notes\n");
+        let asked = asked_on_hearing(&mut far, vec![handover_alone(QUEST), notes]);
+        assert!(
+            asked.contains(&(QUEST.to_owned(), done.to_owned())),
+            "what was kept is asked for with skiff's next word of the quest: {asked:?}"
+        );
+        far.watch.hear_anything();
+        let looked = far.look().expect("tern looks");
+        let again = |say: &&Say| matches!(say, Say::Want { file, .. } if file == done);
+        assert_eq!(
+            looked.iter().filter(again).count(),
+            0,
+            "and isn't heard again at the look after, so it is asked for once"
+        );
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "nor was what it asked before let go: skiff's session file lands"
+        );
     }
 
     // The quests a room beside names are its own to choose, 1,024 of
