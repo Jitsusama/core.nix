@@ -22,8 +22,8 @@
 //!   node pointed back from, left for the node it then starts to say
 //!   ([`super::started`]).
 //! - `mycelium.unproved` names a build whose trial ended with the link
-//!   still naming it, since it couldn't be pointed back, until a trial
-//!   passes, of it or of a build taken after it. The node's alone: no
+//!   still naming it, since it couldn't be pointed back or was the
+//!   build before that trial too, until a trial passes, of it or of a build taken after it. The node's alone: no
 //!   unit's script reads it.
 //!
 //! Nix collects a build nothing roots, and a link in a state folder
@@ -290,21 +290,37 @@ pub(super) fn put_back(links: &Path, name: &str, was: Option<&Path>) -> io::Resu
 /// have the next start say a build was pointed back from that never
 /// was.
 ///
+/// A build that was the one before its trial too, as one tried again
+/// is, has no build to go back to. Where its link names it still,
+/// nothing is done: nix's root of it stays, and its trial stays for
+/// whoever asked to let go once it has said the build stands unproved
+/// ([`unproved`]). Where another hand pointed its link away or took
+/// it away meanwhile, the link is left as that hand left it, and the
+/// root and the trial are let go as of any build its link names no
+/// more.
+///
 /// # Errors
 ///
 /// When the link can't be moved or what says a take waits can't be
 /// removed.
 pub fn back(links: &Path, was: &Was) -> io::Result<()> {
-    if let Some(before) = &was.was {
-        link(links, LINK, before)?;
-    } else {
-        gone(&links.join(LINK))?;
-        let before = links.join(BEFORE);
-        if let Err(error) = gone(&before) {
-            said!(
-                "mycelium: {} stays, though no build is gone back to: {error}",
-                before.display()
-            );
+    let again = was.was.as_deref() == Some(was.path.as_path());
+    if again && named(links).as_deref() == Some(was.path.as_path()) {
+        return Ok(());
+    }
+    match &was.was {
+        // Tried again, and its link another hand's since: left as it is.
+        Some(_) if again => {}
+        Some(before) => link(links, LINK, before)?,
+        None => {
+            gone(&links.join(LINK))?;
+            let before = links.join(BEFORE);
+            if let Err(error) = gone(&before) {
+                said!(
+                    "mycelium: {} stays, though no build is gone back to: {error}",
+                    before.display()
+                );
+            }
         }
     }
     if let Err(error) = untaken(links, &was.path) {

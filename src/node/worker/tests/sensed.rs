@@ -30,7 +30,7 @@ const OSPREY: &str = "changes/git.example/jsama/osprey/5";
 /// `program` is its `4242`, started at a time the node can read, and
 /// its worker socket takes and says what cells sense only where
 /// `opens`, as its start line would.
-fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
+pub(super) fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     let table = dir.join("senses.json");
     let open = [
         "changes/git.example/jsama/tern",
@@ -98,7 +98,7 @@ fn sensing(session: &str, address: &str, said: &[&str]) -> Value {
 
 /// Waits until the node on `socket` holds `units` changes in its
 /// cover, as its own socket says it.
-fn covered(socket: &Path, units: usize) {
+pub(super) fn covered(socket: &Path, units: usize) {
     let began = Instant::now();
     loop {
         let held = crate::sense::wanted(socket, "changes", Duration::from_secs(4));
@@ -121,7 +121,7 @@ fn line(unit: &str, field: &str, value: &str) -> Value {
 
 /// The lane `01b2`, present through `worker` as the cell `7WRKR1`
 /// that senses [`TERN`]; held open for as long as it is kept.
-fn lane(worker: &Path) -> Client {
+pub(super) fn lane(worker: &Path) -> Client {
     let mut present = Client::connect(worker);
     let said = json!({"Presence": {"presence": sensing("01b2", "7WRKR1", &[TERN])}});
     assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
@@ -591,7 +591,7 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
 /// The node's memory of what it said this minute is the process's, not
 /// a test's, so a test that counts a line said by a hold names one no
 /// other test's node holds.
-fn held_alone_as(dir: &Path, id: &str, pid: u32) {
+pub(super) fn held_alone_as(dir: &Path, id: &str, pid: u32) {
     let keeps = crate::hold::Held {
         id: id.to_owned(),
         command: vec!["pi".to_owned()],

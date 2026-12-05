@@ -16,13 +16,21 @@
 //! A quest that keeps its documents home is reached only where it was
 //! itself given, since its record names them, and nothing is reached
 //! through it. Any quest of the realm is a wider reach still, a rule
-//! to loosen by its own ruling and not where this one ends.
+//! to loosen by its own ruling and not where this one ends. Where
+//! this machine can't read a quest's ledger, or a README on the way
+//! up, the quest is reached by nothing, the end is told what it is
+//! told of any quest it doesn't reach, and the log alone says which
+//! of the two and why ([`Unreached`]). A mark looked at only for
+//! whether it is there (a quest given, a ledger's file, a share
+//! stopped, a quest begun) says nothing of why it couldn't be looked
+//! at: it reads as the share reads it.
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
 //! reply longer than [`MOST_WRITTEN`].
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -70,6 +78,17 @@ const SAID_A_MINUTE: usize = 30;
 /// count of their own, so none of them takes a line from an ask that
 /// was answered.
 const REFUSED_A_MINUTE: usize = 10;
+
+/// How many lines a minute a link's log says of the marks this
+/// machine couldn't read to judge a reach by: a count of their own,
+/// so no end's refused asks, which it sends for nothing, keep a fault
+/// of this machine's own out of the log.
+const UNREAD_A_MINUTE: usize = 10;
+
+/// How many letters the log says of why a mark couldn't be read. A
+/// ledger that can't be parsed is quoted in the error that says so,
+/// at whatever length the ledger wrote.
+const WHY_SAID: usize = 200;
 
 /// How long a line said is remembered, so the same ask is said once.
 const SAID_AGAIN: Duration = Duration::from_secs(60);
@@ -152,7 +171,7 @@ impl Answering {
         let ((node, places), turn) = match held {
             Ok(held) => held,
             Err(why) => {
-                self.tell(said(&between, &asked, &Went::Refused), false);
+                self.tell(said(&between, &asked, &Went::Refused), &Went::Refused);
                 return reply(Err(why));
             }
         };
@@ -161,12 +180,12 @@ impl Answering {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
             let end = between.other.clone();
             let mut read = tokio::task::spawn_blocking(move || {
-                if !reaches(&places, &end, &quest) {
-                    return Ok(None);
+                if let Err(unreached) = reaches(&places, &end, &quest) {
+                    return Ok(Err(unreached));
                 }
                 Client::connect_within(&node, NODE_WITHIN)?
                     .ask(&Request::Hypha { quest, document })
-                    .map(Some)
+                    .map(Ok)
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
@@ -196,7 +215,7 @@ impl Answering {
                         Went::Late,
                     )
                 };
-            telling.tell(said(&between, &asked, &went), went.heard());
+            telling.tell(said(&between, &asked, &went), &went);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });
@@ -209,20 +228,27 @@ impl Answering {
         drop(crossing.pop());
     }
 
-    /// Says `line` on the log unless it said the same within the last
-    /// minute, or has said its most within it: [`SAID_A_MINUTE`] of
-    /// the asks the node `heard`, [`REFUSED_A_MINUTE`] of the others.
+    /// Says `line` on the log, of an ask that went as `went`, unless
+    /// it said the same within the last minute, or has said its most
+    /// within it: [`SAID_A_MINUTE`] of the asks the node heard or was
+    /// meant to, [`REFUSED_A_MINUTE`] of those refused before it, and
+    /// [`UNREAD_A_MINUTE`] of the marks this machine couldn't read. A
+    /// mark unread is this machine's fault and no asker's word, so it
+    /// is said once a minute whoever asks and for whichever quest.
     /// What it left unsaid is counted, and the count said with the
     /// next line of its kind, or as the link ends.
-    fn tell(&self, line: String, heard: bool) {
+    fn tell(&self, line: String, went: &Went) {
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
-        let (lately, most) = if heard {
-            (&mut told.heard, SAID_A_MINUTE)
-        } else {
-            (&mut told.refused, REFUSED_A_MINUTE)
+        let (lately, most, mark) = match went {
+            Went::Unread(why) => (&mut told.unread, UNREAD_A_MINUTE, Some(why)),
+            Went::Refused | Went::Unreached => (&mut told.refused, REFUSED_A_MINUTE, None),
+            Went::Answered | Went::Kept | Went::Long | Went::Gone(_) | Went::Late => {
+                (&mut told.heard, SAID_A_MINUTE, None)
+            }
         };
         lately.recent.retain(|(_, at)| at.elapsed() < SAID_AGAIN);
-        if lately.recent.iter().any(|(said, _)| *said == line) {
+        let once = mark.unwrap_or(&line);
+        if lately.recent.iter().any(|(said, _)| said == once) {
             return;
         }
         if lately.recent.len() >= most {
@@ -238,23 +264,26 @@ impl Answering {
         } else {
             said!("{line}");
         }
-        lately.recent.push_back((line, Instant::now()));
+        let once = mark.cloned().unwrap_or(line);
+        lately.recent.push_back((once, Instant::now()));
     }
 }
 
 /// What a link's log said of the quests asked over it lately: of the
-/// asks its node heard, and of those refused before it.
+/// asks its node heard, of those refused before it, and of the marks
+/// this machine couldn't read.
 #[derive(Default)]
 struct Told {
     heard: Lately,
     refused: Lately,
+    unread: Lately,
 }
 
 impl Drop for Told {
     /// A link that ends with asks unsaid says how many, so none goes
     /// uncounted.
     fn drop(&mut self) {
-        let unsaid = self.heard.unsaid + self.refused.unsaid;
+        let unsaid = self.heard.unsaid + self.refused.unsaid + self.unread.unsaid;
         if unsaid > 0 {
             said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
         }
@@ -264,7 +293,9 @@ impl Drop for Told {
 /// The lines of one kind a link's log said lately.
 #[derive(Default)]
 struct Lately {
-    /// Each line said within the last minute, and when.
+    /// Each line said within the last minute, and when; of a mark
+    /// unread, why it couldn't be read, which its line is said once
+    /// by.
     recent: VecDeque<(String, Instant)>,
     /// How many lines went unsaid since the last one said.
     unsaid: u64,
@@ -277,6 +308,10 @@ enum Went {
     Refused,
     /// The other end doesn't reach the quest.
     Unreached,
+    /// This machine can't say whether the other end reaches the
+    /// quest, and why, as the log says it: a ledger or a README of
+    /// its own it couldn't read.
+    Unread(String),
     /// This machine's node answered it.
     Answered,
     /// This machine's node refused it, in words of its own.
@@ -287,13 +322,6 @@ enum Went {
     Gone(String),
     /// This machine's node gave no answer in the time it has.
     Late,
-}
-
-impl Went {
-    /// Whether the node heard the ask, or was meant to.
-    const fn heard(&self) -> bool {
-        !matches!(self, Self::Refused | Self::Unreached)
-    }
 }
 
 /// The log's line for `asked`, which went as `went`. A quest is named
@@ -315,6 +343,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let went = match went {
         Went::Refused => "and was refused".to_owned(),
         Went::Unreached => "which it doesn't reach, and was refused".to_owned(),
+        Went::Unread(why) => format!("which it can't say it reaches ({why}), and was refused"),
         Went::Answered => "which its node answered".to_owned(),
         Went::Kept => "which its node refused".to_owned(),
         Went::Long => "which its node answered past what a link writes".to_owned(),
@@ -329,25 +358,32 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
 /// in words that say nothing of where the node is; and how it went,
 /// for the log.
 fn answered(
-    read: Result<std::io::Result<Option<Reply>>, tokio::task::JoinError>,
+    read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
-        Ok(Ok(Some(Ok(response @ Response::Hypha(_))))) => match written(response) {
+        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match written(response) {
             Ok(response) => (Ok(response), Went::Answered),
             Err(why) => (Err(why), Went::Long),
         },
         // Only a quest's answer crosses, and only one keeps a turn
         // until the link writes it.
-        Ok(Ok(Some(Ok(_)))) => (
+        Ok(Ok(Ok(Ok(_)))) => (
             Err(format!(
                 "{here}'s node gave no answer for the quest; ask again"
             )),
             Went::Gone("what it said is no answer to a quest's ask".to_owned()),
         ),
-        Ok(Ok(Some(Err(why)))) => (Err(why), Went::Kept),
-        Ok(Ok(None)) => (Err(unreached(here, other)), Went::Unreached),
+        Ok(Ok(Ok(Err(why)))) => (Err(why), Went::Kept),
+        // The end is told the same of a quest it doesn't reach and of
+        // one this machine can't say it reaches, so the refusal tells
+        // nothing of what is held here; the log says which it was.
+        Ok(Ok(Err(Unreached::ByMarks))) => (Err(unreached(here, other)), Went::Unreached),
+        Ok(Ok(Err(Unreached::Unread(why)))) => {
+            let why = forage::one_line(&why).chars().take(WHY_SAID).collect();
+            (Err(unreached(here, other)), Went::Unread(why))
+        }
         Ok(Err(error)) => (
             Err(format!(
                 "{here}'s node gave no answer for the quest; ask again"
@@ -396,6 +432,16 @@ fn written(response: Response) -> Result<Response, String> {
 /// refused with.
 const LONG: &str = "the quest's record is past what a link answers in one line";
 
+/// Why an end is answered nothing of a quest before any node is asked.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Unreached {
+    /// By this machine's marks, each read, it doesn't reach the quest.
+    ByMarks,
+    /// A ledger or a README on the way couldn't be read, so this
+    /// machine can't say that it reaches the quest: which, and why.
+    Unread(String),
+}
+
 /// Whether the end `other` reaches the quest `quest`, by this machine's
 /// own marks in `places`:
 ///
@@ -422,9 +468,18 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 ///   so an ask that reaches nothing reads no mark. It is this
 ///   machine's own reading, made before its node is asked: a node of
 ///   any build is asked only for a quest this end may be answered. A
-///   store that can't be read for the mark reads as a mark, as a
-///   ledger that can't be read reaches nothing, and neither is said
-///   in the log.
+///   README that can't be read for the mark reads as a mark.
+///
+/// A ledger that can't be read reaches nothing, and a README on the
+/// way up that can't be read ends the walk there; either is said as
+/// [`Unreached::Unread`], for the log. Why a README ended the walk is
+/// asked of it again once the walk has ended, read as the walk read
+/// it, since the walk keeps no word of why: a fault that came or went
+/// between the two reads is said as the second found it. The marks
+/// looked at only for whether they are there ([`Places::given`], a
+/// ledger's file, a share stopped, [`Places::begun`]) read as the
+/// share reads them where they can't be looked at, and nothing says
+/// so here.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
 /// and nothing here says for good whose word a README is. What a
@@ -434,40 +489,67 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 /// keeps the quests above unanswered. Its mark stands as its parent
 /// does: a worker that wrote such a README without the mark has its
 /// quest answered to an end that reaches it as under, though a
-/// person marked it; that worker was given the quest whole. A ledger that can't be read
-/// reaches nothing. An id that is no quest's reaches nothing, and is
-/// never looked for.
-pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
+/// person marked it; that worker was given the quest whole. An id
+/// that is no quest's reaches nothing, and is never looked for.
+///
+/// # Errors
+///
+/// When `other` doesn't reach `quest`, or this machine can't say.
+pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
     if !is_quest(quest) {
-        return false;
+        return Err(Unreached::ByMarks);
     }
     let ledgers = places.ledgers();
+    let unread = RefCell::new(None);
     let stands = |id: &str, right: fn(&Ledger) -> bool| {
-        !ledgers.unshared(id) && ledgers.look(id).is_ok_and(|ledger| right(&ledger))
+        !ledgers.unshared(id)
+            && match ledgers.look(id) {
+                Ok(ledger) => right(&ledger),
+                Err(error) => {
+                    unread.replace(Some(format!("{id}'s ledger can't be read: {error}")));
+                    false
+                }
+            }
     };
     let given = |id: &str| {
         places.given(other, id) && ledgers.shares(id) && stands(id, |ledger| !ledger.above)
     };
-    if given(quest) {
-        return true;
-    }
     let walked = |id: &str| {
         !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
     };
-    if !walked(quest) {
-        return false;
-    }
-    let mut under = vec![quest.to_owned()];
-    for above in places.above(quest) {
-        if given(&above) && !places.begun(&above) {
-            return !under.iter().any(|id| kept_home(&places.quests, id));
+    let reached = || {
+        if given(quest) {
+            return true;
         }
-        if !walked(&above) {
+        if !walked(quest) {
             return false;
         }
-        under.push(above);
+        let mut under = vec![quest.to_owned()];
+        for above in places.above(quest) {
+            if given(&above) && !places.begun(&above) {
+                return !under.iter().any(|id| kept_home(&places.quests, id));
+            }
+            if !walked(&above) {
+                return false;
+            }
+            under.push(above);
+        }
+        // The walk ended at a quest whose README names none above
+        // it, or at one whose README couldn't be read for the name:
+        // read as the walk read it, to say which. One that isn't
+        // there is a quest this machine doesn't hold.
+        let top = under.last().map_or(quest, String::as_str);
+        if let Err(error) = std::fs::read_to_string(places.record(top).join("README.md"))
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            unread.replace(Some(format!("{top}'s README can't be read: {error}")));
+        }
+        false
+    };
+    if reached() {
+        return Ok(());
     }
-    false
+    Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
 /// Whether `ledger` says a worker wrote its quest's README, which is

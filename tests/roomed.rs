@@ -261,6 +261,23 @@ fn cells_refused_the_realm_are_read_of_this_machine_alone() {
         [r#">{"Cells":{}}"#],
         "this machine's, whose answer says how far its hold reads, and no more"
     );
+    // Drawn for a person rather than printed as lines, they are read
+    // the same way (#719's fix-after).
+    let (ran, printed) = read(home.path(), &worker, &["cells"]);
+    assert!(
+        ran.status.success() && printed.contains("HERE01") && printed.contains("skiff"),
+        "this machine's cells are drawn for a person too: {ran:?}"
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("this machine's cells alone: its hold runs in the strict fence"),
+        "and the person is told they are this machine's alone, and why: {said}"
+    );
+    assert_eq!(
+        taken(&asked),
+        [r#">{"Cells":{}}"#],
+        "through the same one ask of the worker socket"
+    );
     let (ran, printed) = read(home.path(), &worker, &["sessions"]);
     assert_eq!(
         printed.trim(),

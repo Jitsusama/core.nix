@@ -113,28 +113,43 @@ week is over. An id says when only where it is of the mesh's whole
 shape, `<millis>-<from>-<pid>-<tail>`, its stamp of thirteen digits
 or more and no zero before them: a name that merely opens with a
 number, as one for a date, a count or a time in seconds does, is no
-message's and is left. A hold a week old goes with the rest, ended
-or not.
+message's and is left. The shape is read one way wherever the node
+reads it, as it keeps a worker's message and as it tidies: digits
+alone for the stamp, with no zero before them, and for the process,
+whose number is one a machine gives, a sender that is all between
+the two and isn't empty, so may hold `-`, `@` or `_`, and letters or
+digits after. No harness or node mints a signed stamp or process,
+or a zero before a stamp, so a worker's message whose id holds one
+is refused. A file at the top whose name opens with such a
+stamp yet is of another shape is never moved or let go, and the log
+says how many there are and the first by name, once and again where
+either changes. A hold a week old goes with the rest, ended or not.
 
 The node's week is counted by its own clock. Where the newest message
 the folder holds was itself sent over a week before that clock, the
-node moves nothing and lets nothing go, and its log says so once:
-either no message was sent for a week or the clock is ahead, and it
-can't tell which. The newest is of those at the top, or where that
-one is as old or none is there, of the latest day's folder that holds
-any. A day's folder the node can't list on the way leaves the newest
-unknown, so nothing goes and the log says that refusal in its place.
+node moves nothing and lets nothing go, and its log says so, with
+the newest's stamp and how many messages the top holds, as it first
+finds it and again each day it stays so: either no message was sent
+for a week or the clock is ahead, and it can't tell which, though a
+count that grows from day to day is the clock's. The newest is of
+those at the top, or where that one is as old or none is there, of
+the latest day's folder that holds any. A day's folder the node
+can't list on the way leaves the newest unknown, so nothing goes
+and the log says that refusal in its place, as often, and that
+nothing is tidied.
 The bound holds only until a message stamped by that clock is kept:
 a clock that stays ahead while sessions go on sending reads as a
 week gone by, and what was kept before it goes. What a tidy is
 refused the reading, moving or letting go of it leaves, and the log
-says how many and the first with its reason; a file gone since the
-tidy listed it is no refusal.
+says how many and the first with its reason, once while the same
+stands and again where it changes; a file gone since the tidy listed
+it is no refusal.
 
 With the messages go what was left beside them. A read marker,
 `.read-<ADDRESS>`, holds the id of the last message its session read,
-and goes once that message is a week old, so older than any message
-kept; one that holds no id of that shape is left, and a node says so
+whole and with nothing after it, a node's own among them, and goes
+once that message is a week old, so older than any message kept;
+one that holds no id of that shape is left, and a node says so
 once, sixteen more of them each tidy up to 256. A write
 staged and never renamed into place goes once it was last touched a
 week ago: a plain file in `messages/.writing/`, or one at the top of
@@ -287,12 +302,15 @@ come, until an end turned away has its reading dropped.
 
 No line after the first has a most length yet. Four frames an end sends
 as it should have no largest: a `Have`, which names every message in
-reach; a `Holds` that says a quest anew, which names every file of it; a
-`Replies`, which says in one line all a talk wrote since it was last
-read; and a `File` sent whole, of up to 512 MiB, to an end built before
-files crossed in pieces. A most over every line would end the links that
-carry those, so each is to be bounded where it is made, and only then is
-every line held to a most, an end failing its own write of a longer one.
+reach; a `Holds`, which a look cuts at 4 MiB of keys and states, but
+which is longer where one file's state is, where it answers with the
+deletions an end took, and where a worker's settled versions are
+joined into it; a `Replies`, which says in one line all a talk wrote
+since it was last read; and a `File` sent whole, of up to 512 MiB, to
+an end built before files crossed in pieces. A most over every line
+would end the links that carry those, so each is to be bounded where
+it is made, and only then is every line held to a most, an end failing
+its own write of a longer one.
 
 The lines are:
 
@@ -858,13 +876,34 @@ The lines are:
     Have, the talks the sending end follows that no stage has ended and
     that were written within a day, with how many bytes of each it has,
     so the other end carries on with those whose files are on its
-    machine, across a dropped link.
-12. `{"Replies": {"address", "id", "from", "lines"}}`: whole lines a
+    machine, across a dropped link. An end no worker by its way in
+    is told them as the link opens only where the word is sure to
+    be wanted: it made the sending machine, or that machine is no
+    worker by what it declares, or the other end has said it is
+    none. A machine that declares itself a worker says none to
+    another that does, which would drop them, and the names of a
+    room's talks are no sibling's to hear. Where either has yet to
+    say what it is the telling waits for that word, and is made at
+    the next look once the other end says it is no worker. An end
+    whose hello takes no facts never says what it is, so it is
+    told only by a machine that is no worker or one it made.
+12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
-    byte `from` on, looked for each second. The other end adds only what
-    its copy lacks, and only to a talk its own machine opened. A
-    `replied` or `failed` stage ends the following, as does a day with
-    nothing written.
+    byte `from` on to the end of a whole line, looked for each second:
+    at most 4 MiB of a talk at a look, the rest at the looks after. A
+    line longer than that crosses in parts, each ending with a
+    character, so `lines` may begin within a line and end without a
+    newline, and the other end's copy may stand within a line until
+    the next part comes. The other end adds only what its copy lacks,
+    and only to a talk its own machine opened. A `replied` or `failed`
+    stage ends the following once a look finds all the file holds
+    carried, as does a day with nothing written. What a file holds
+    past such a stage crosses only while the link that carried the
+    stage stands: the other end asks for no more of a talk whose copy
+    holds one as a link opens. One it asks for again within the
+    link, for a reply that left its copy short, is followed anew,
+    until a stage past where it asked from ends it or a day passes
+    with nothing written.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1323,7 +1362,19 @@ Three seams shape a link:
   presence that came up short judges no talk a worker's own: a
   reply is dropped by it, and what it would have told of as the
   link opens is told at the first look a whole one is read by,
-  however many talks are open. A link
+  however many talks are open. A reading that fails outright is
+  judged by no more: a reply is dropped by it, the telling and the
+  asking wait for one that is made, the log says so once, and no
+  look at talks ends the link by it; a reading made to say presence,
+  as a change, a keep and a link's opening make, ends it still. A
+  reply that leaves this end's copy short of what it
+  carried, as one that began past the copy's end or one this end
+  couldn't write, has its talk asked for again the same way,
+  whatever the other end is, so the talk doesn't go silent while
+  the link stands; while the writing in a talk fails the next ask
+  for that talk waits a look, then two, doubling to eight. It is
+  asked for so though the copy holds a `replied` or `failed` stage,
+  and the other end then holds no stage against it. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names
@@ -2027,14 +2078,18 @@ as it runs can't split what that look leaves home. Whether the
 quest is given to write it reads apart, before, so a mark written
 between the two is taken at that look as it stood at each, and at
 the next as it stands. An ask is judged by the mark as it then
-stands. No command writes that mark yet. A share to that
-machine that says nothing of writing leaves it, as it leaves
-writing, and so does one with `--read`, which takes back only
-writing. One with `--write`, and a carry to that machine, writes
-the mark of writing over it, and `--read` after that leaves a plain
-reader, the attachments not given again. Until a command gives
-them, they are taken back so, with the quest by `unshare --from`,
-or by the mark written empty, after which they stay home as before.
+stands.
+`share QUEST --to MACHINE --wait --read --attachments` writes that
+mark once the quest is shared, and `--attachments` is taken with
+`--read` alone, never with `--write`. A share to that machine that
+says neither `--read` nor `--write` leaves the mark, as it leaves
+writing. One with `--read` and no `--attachments` takes the
+attachments back before it shares the quest, as it takes writing
+back, so one refused after has taken them back all the same, and
+they stay home from then as before. One with `--write`, and a carry
+to that machine, writes the mark of writing over it, and `--read`
+after that leaves a plain reader, the attachments not given again.
+They go with the quest by `unshare --from` too.
 A build from before the mark reads it as a reader's, and writes it
 empty at its next share to that machine. Of a quest given to write,
 the files of its record the worker holds other than this machine's
@@ -2481,7 +2536,25 @@ hearing the other end is said at the next look:
   counts as in use.
   An end older than `ended` names none, so a quest stays shared with
   it.
-- `{"Holds": {"quest", "files"}}`: each changed file's state.
+- `{"Holds": {"quest", "files"}}`: each changed file's state. What a
+  look says of a quest is one `Holds` where its files' keys and
+  states are written in 4 MiB or less, and otherwise as many as hold
+  that much each, a file longer alone in one of its own, so the line
+  doesn't grow with the quest. The README is in the first, whatever
+  sorts before it, as an end where the quest ended takes it up again
+  by the README of the `Holds` it hears; the rest are heard as any
+  later `Holds` is, each naming only some of the quest's files.
+  Where such an end brings no record back, its log says why at the
+  first `Holds` of the quest on the link that brings none back, and
+  again only of one that names the README, so the rest say nothing
+  of a README they don't name. Where it keeps a `Holds` back, as
+  while the quests above are withheld, a later one is joined to
+  what was kept and so names the README it kept. An end built
+  before this says it of each. Only
+  what a look says is cut so: the `Holds` an end answers one with,
+  of deletions it took, is as long as what it heard, and as all it
+  kept of the quest where it kept several to hear as one; and a
+  state grows where a worker's settled version is joined into it.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole, but a worker one over 16 MiB from its first
@@ -2503,7 +2576,8 @@ hearing the other end is said at the next look:
   so nothing said before one on this link is needed for it. A `Run`
   naming a quest needs that quest's `Holds` heard, since the other end
   takes the quest only for a machine it has heard holds it. While this
-  end's `Holds` of the quest is not yet gone, with no file of the
+  end's `Holds` of the quest, the first of them still to go where a
+  look said several, is not yet gone, with no file of the
   quest's before it, such a `Run` keeps its place as a `Carry` does
   and sends ahead the quest's shares up to that `Holds`, with any
   `Shares`: none carries a file's bytes. That `Holds` is not always
@@ -2838,6 +2912,13 @@ too, with the command that takes it back; the share ends by what its
 wait found all the same. A machine that only reads the quest is said
 no `writing`, nor is a `--to` that is no one folder's name, for which
 no mark is read.
+
+Either line says as `attachments`, `given`, where the machine's mark
+says as the share answers that it is given the quest's attachments
+whole, by this share or by one before it, and says no `attachments`
+of a machine not given them. Stderr says the attachments this share
+gave a machine not given them before, and those its `--read` took
+back.
 
 ## Carrying a Quest
 
@@ -4706,6 +4787,12 @@ words hold one of `words` in any case, needs each of `needs`. Folders
 are judged within home as it is on disk too, through any link home is
 reached by, and home itself names no work. A rule not in the shape
 this build reads is left out, and the node's log says which and why.
+A rule naming `cores`, here or in `prefers_in`, is read without them,
+and the node's log says which: cores are a run's need, and a sprout
+naming them would be refused as it starts (below), in words naming no
+rule. The rest of the rule stands, so what else it needs still holds
+its work; a rule preferring cores alone then prefers nothing, and is
+left out as one that does.
 Only a sprout placement chooses for gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
@@ -4927,7 +5014,7 @@ what it is.
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
 `{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
-`"cloud"` or `"trees"`,
+`{"other": name}`, `"cloud"` or `"trees"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
@@ -4936,7 +5023,10 @@ and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
 hasn't said one where it says no kit, nor has a machine not yet made;
 it has `cores`, a count of one or more, where that many of its cores
-are free, as below); the
+are free, as below; it is `other` where it is any machine but the one
+named, which no machine not yet made is shown to be, so none is made
+for it, and that need is met where the work is placed and never asked
+of the machine chosen); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -4968,32 +5058,34 @@ cores are those it declares work may use (`declared.cores`), else
 those it shows. Taken on it are the greater of two figures, never
 their sum: the cores its runs in hand said, running and waiting, and
 its cores busy now, the share `cpu.busy` of those it shows, counted
-whole, so a run in hand isn't counted twice while work nobody said
-still counts, and part of a busy core takes none. Where a run running
-said no cores the two are summed instead, since the cores busy may all
-be its own. A machine that declares its cores counts none busy: its
-share is of the processors its host lists, a count it doesn't say. The
-machine has the cores where those taken and the count asked are no
-more than its cores. That is the rule by which a machine's own queue
-turns a run away, reading the cores busy where the queue reads its
-load, and the queue's word is still the last: a run placed by this may
-be turned away there, and one placed without it is no more likely to
-be taken.
+whole and one below none read as none busy, so a run in hand isn't
+counted twice while work nobody said still counts, and part of a busy
+core takes none. Where a run running said no cores the two are summed
+instead, since the cores busy may all be its own. A machine that
+declares its cores counts none busy: its share is of the processors
+its host lists, a count it doesn't say. The machine has the cores
+where those taken and the count asked are no more than its cores. That
+is the rule by which a machine's own queue turns a run away, reading
+the cores busy where the queue reads its load, and the queue's word is
+still the last: a run placed by this may be turned away there, and one
+placed without it is no more likely to be taken.
 
 A machine hasn't said where it says no cores; where its room says no
-runs in hand, or wasn't said in the last three minutes; where a run
-running said no cores and the machine counts no cores busy, as one
-does that declares its cores, says no share, or says one measured more
-than three minutes from now or at no time it says; or where a run
-waiting said none, or its harness doesn't say what those waiting said.
-Needed, the work is kept off a machine that hasn't said; preferred, it
-goes first to a machine known to have the cores, and otherwise where
-it would with none named, a machine known to lack them ranking with
-one that hasn't said. A machine out of reach or stopped is passed for
-that alone, whatever its room last said of its cores, so work that may
-wait still waits for it, unless no return gives it them: it lacks a
-count past all its cores, and hasn't said where it says no cores or
-its room last said no runs in hand. No machine is made for cores: an
+runs in hand, or wasn't said within three minutes of now, before or
+after, so a room dated further ahead than that is no more heard than
+one as far behind; where a run running said no cores and the machine
+counts no cores busy, as one does that declares its cores, says no
+share, or says one measured more than three minutes from now or at no
+time it says; or where a run waiting said none, or its harness doesn't
+say what those waiting said. Needed, the work is kept off a machine
+that hasn't said; preferred, it goes first to a machine known to have
+the cores, and otherwise where it would with none named, a machine
+known to lack them ranking with one that hasn't said. A machine out of
+reach or stopped is passed for that alone, whatever its room last said
+of its cores, so work that may wait still waits for it, unless no
+return gives it them: it hasn't said where it says no cores or its
+room last said no runs in hand, whatever count is asked, and otherwise
+lacks a count past all its cores. No machine is made for cores: an
 offer hasn't said, since the machine made of it says no runs in hand.
 A count of none, or one that is no whole number, is refused as it is
 read by the node, and `--need cores=` refuses one written in anything
@@ -5016,7 +5108,8 @@ run just placed against its machine: every run placed until the
 machine's room next says its runs in hand reads the same cores free.
 Several placed together may so all be sent to the last cores of one
 machine, whose queue takes what fits and turns the rest away, and one
-asked again at once may be sent there again.
+asked again at once may be sent there again unless it asks for another
+machine, as `mycelium run` does (`"Run"`, below).
 
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
@@ -6657,8 +6750,8 @@ taken after it, which the link names from then. Another build taken
 meanwhile and pointed back to it leaves it. It is said by the
 `taken` fact too while that is the last ending, which is all that
 says so where the link couldn't be written. Tried again and failing
-again, the build stands `unproved` still, its link having named it
-before that trial too, so there is no build to point back to.
+again, the build stands `unproved` still: it was the build before
+that trial too, so there is no build to point back to.
 
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made
@@ -6705,8 +6798,14 @@ longer names the build by then, pointed away by another hand, it says
 names. Refused, or
 unanswered by then, it points the link back and stops to be started
 on the build before, and is ended if it hasn't stopped a minute and
-a half later. A link that can't be pointed back is left, and the
-node runs on as the build taken, never restarted onto it: it removes
+a half later. A link that can't be pointed back is left, as is one
+whose build was the build before its trial too, a build tried again,
+which has none to go back to and stays held by nix as the build
+taken; where another hand pointed that build's link away by then,
+the link is left as it was pointed, `links/mycelium.taken` and the
+trial are removed, and the node says `pointed back` and stops, to be
+started as what the link names. The node otherwise runs on as the
+build taken, never restarted onto it: it removes
 `links/mycelium.was` and `links/mycelium.started`, so a later take is
 not refused for a trial that can't end, having first made
 `links/mycelium.unproved` name the build, and says the take ended
@@ -6744,8 +6843,9 @@ of its unit's keeps its link until a hand removes it.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
 `took`, or `pointed back`, `unproved` or `let go` with `why`:
-`unproved` where the link couldn't be pointed back and still names
-the build, and `let go` where the node removed its link for its
+`unproved` where the link still names the build, which couldn't be
+pointed back or was the build before its trial too, and `let go`
+where the node removed its link for its
 unit's newer build. `at` is when, to the second. It
 is kept as the machine's `taken` fact, which is the record, since a
 node that restarts answers before it knows. An answer alone may say
@@ -7039,6 +7139,42 @@ HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
+
+A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
+asker as turned away by the machine it was sent to, as a machine's
+queue turns away a run past its cores. Where its work needs `cores`
+and no machine by name, `mycelium run` asks the node again, the work
+now needing `{"other": machine}` for each machine that turned it away
+beside what its asker said, and says so on its standard error, a line
+each; a run that needs no cores was sent nowhere for them, one that
+only prefers them would go on to machines that never said them free,
+and a machine the asker named has no second, so each ends 75 as it
+ended. A program that itself exits 75 is asked again the same way, so
+it starts once on each machine that says the cores free, and whatever
+it wrote before then is already printed: a command run so must be safe
+to start more than once, and its asker names a machine to have it
+asked once. Nothing of the asker's is lost by asking again: a run
+reads no input. Nothing waits between one asking and the next. It ends
+as the first run that ends any other way ended, which is 255 where the
+next machine couldn't run it. It ends 75, so its asker may ask again
+later, once the node asked again answers anything but a machine that
+hasn't turned it away, each said after the machines that turned it
+away: a refusal, in the node's own words, whether or not it is of
+placement, as a node too old to read `other` refuses the whole request
+as none it knows; no node to ask at all, as while it restarts, with
+why; or a machine that already did, should a node send it there, which
+is then run there a second time and no third. An asking again that
+fails once the node was asked fails as it would have the first time,
+and never 75, since a machine may have the run by then: one whose
+output nobody reads any more, as `| head` leaves it, ends as any such
+command. A run asked on a worker that names no worker is held to that
+worker, as any work asked there is, so its asking again is refused for
+needing another machine than the one it is held to. Such a run goes to
+another only where it needs another worker by name, a network no
+machine of the person's own reaches, or `"cloud"`, which holds it to
+the paid machines. A run the node never sent anywhere still ends 255,
+and one whose first asking no node could be reached for fails as any
+command its node doesn't answer.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
@@ -7682,8 +7818,16 @@ away, and a hand's is not said so yet. At most 256 leases are said,
 each an object of at most 4096 bytes as the node writes it, with no
 space between its parts, and 65536 bytes in all; a list past that is
 refused whole with `{"Err": "why"}` and what was kept stands. So is
-one said while the session's presence here is not the node's own, as
-when another process has taken the session. A list said again as it
+one said while the file over the session's presence stands for a
+session that is not the node's, as when another process that lives
+has taken it, another machine carries it, a holder parked it or a pi
+host woke it. A file over it that stands for none, that holds no
+presence or that is gone takes nothing from what the node holds of
+the session, so its leases are kept: a fenced session's harness
+writes that file a moment before the node does, naming its own
+process as its fence numbers it. One the node can't open or read
+says nothing of whose the session is, so a list said then is refused
+too, with why. A list said again as it
 was kept writes nothing. A connection's leases are kept anew at most
 60 times a minute, and one past that is refused, saying in how many
 seconds to say it again. Leases opening a connection, or said on one
@@ -7963,7 +8107,10 @@ most once a minute each, never what either held. It says a read
 refused as well, by the hold where the node names one, once a minute
 for each of its reasons: that no cell here senses by the address
 asked, that one does which the hold isn't known to run, or why no one
-hold is named. No such line holds a word of the ask.
+hold is named. A wait refused for one of those is said as a read is.
+One refused as a wait is said so, by its hold or with why none is
+named, and why: that it names no `within`, or that four of its
+session's asks wait already. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
@@ -8033,8 +8180,14 @@ no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,
 failing where that read fails; where it doesn't, it draws this
-machine's alone and says why on its standard error. The others name no
-realm in what they answer, so they are asked of it only where
+machine's alone and says why on its standard error. A node that
+hasn't answered this machine's whole within four seconds, however
+often a little more of its answer came, or that says more than 16 MiB
+in one line, or that hangs up before its answer or part way through
+it, is told as that, naming the socket, and nothing is drawn; reaching
+the socket is held to no time, and the realm's read after it waits
+four seconds on each read of the socket, not on the whole. The others
+name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
@@ -9965,8 +10118,17 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. Nothing of
-the tray is served by the daemon interface or crosses a link.
+receptor's lines, so nothing else is taken from that file. A count
+past 2^52 is no node's, so nothing of a file holding one is taken, the
+node says so and counts from none, as with a file that is no tray's;
+one counted on from 2^52 is still a count a number holds whole. A
+change held as said after now, as a planted file or a clock since set
+back has it, is held as said now, so it stands a day from then and no
+longer. A node started before its clock is set so holds all that
+rested to that early time, and lets it go once the clock is set over a
+day ahead, each change then told as new when its receptor next says
+it. Nothing of the tray is served by the daemon interface or crosses a
+link.
 
 ### Forages
 

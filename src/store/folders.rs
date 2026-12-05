@@ -1753,8 +1753,28 @@ impl Store for Folders {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
-        let owned = read_in::<Facts>(&presence, &file)
-            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        // The node's hold of the session says whose it is. A file
+        // over it that another wrote and stands for no session takes
+        // nothing from it, as where the presence is read; nor does
+        // one that is gone or holds no presence, as where a machine's
+        // presence is put over such a file, though the reading leaves
+        // that session out meanwhile. A fenced session's harness
+        // writes that file a moment before the node does, naming a
+        // process of its fence. One the node can't open or read says
+        // nothing of whose the session is: nothing is kept on it.
+        let Some((mine, _)) = self.own_presences().get(session).cloned() else {
+            return Err(super::not_the_nodes(session));
+        };
+        let over = (presence.read(&file))
+            .map_err(|error| super::presence_unread(session, &error))?
+            .and_then(|bytes| {
+                let body: Value = serde_json::from_slice(&bytes).ok()?;
+                Some((Facts::deserialize(&body).ok()?, body))
+            });
+        let owned = over.is_none_or(|(held, was)| {
+            (held.owner == Some(Owner::mine()) && held.machine.is_none())
+                || self.gives_way(&mine, &held, &was, boot_id().as_deref())
+        });
         if !owned {
             return Err(super::not_the_nodes(session));
         }
@@ -2444,6 +2464,30 @@ pub fn safe(name: &str) -> io::Result<&str> {
 /// When a message was sent, from the milliseconds its id starts with.
 pub(crate) fn sent_at(id: &str) -> Option<i64> {
     id.split('-').next()?.parse().ok()
+}
+
+/// The mesh's id `id` in its parts, where it is of the mesh's whole
+/// shape, `<millis>-<from>-<pid>-<tail>`: when it was sent, in digits
+/// alone with no zero before them, who by, which is all between that
+/// and the process and isn't empty, the number of its process, one a
+/// machine gives, and letters or digits after it. No harness or node
+/// mints a signed number or a zero before a stamp, so one that holds
+/// either is no id. The one reading of that shape: the node keeps a
+/// worker's message only where its id is of it, and a tidy moves or
+/// lets go of no other.
+pub(crate) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
+    let (rest, tail) = id.rsplit_once('-')?;
+    let (rest, pid) = rest.rsplit_once('-')?;
+    let (millis, from) = rest.split_once('-')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    if !digits(millis) || !digits(pid) || from.is_empty() || !lettered {
+        return None;
+    }
+    if millis.len() > 1 && millis.starts_with('0') {
+        return None;
+    }
+    Some((millis.parse().ok()?, from, pid.parse().ok()?))
 }
 
 /// Whether message `id` was sent at or after `since`, as its id says; one

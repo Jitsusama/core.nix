@@ -76,6 +76,10 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
+- `waits.rs`: a wait a room's process is refused. The node's log says
+  it by the hold the kernel names, and why, once a minute; by none,
+  and why none, where it can't tell the process from one that took its
+  number; and with no word of the ask.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing

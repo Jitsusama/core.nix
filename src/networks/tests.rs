@@ -305,6 +305,138 @@ fn worker_answering(
     (dir, socket, answering)
 }
 
+/// A worker socket in a folder of its own that takes its one client's
+/// ask and then says `said` so many `times`, a `pause` before each,
+/// and hangs up, unless it is let go or its client hangs up first.
+fn worker_saying(
+    said: Vec<u8>,
+    pause: std::time::Duration,
+    times: usize,
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    std::sync::mpsc::Sender<()>,
+    std::thread::JoinHandle<()>,
+) {
+    use std::io::{BufRead as _, Write as _};
+    use std::sync::mpsc::RecvTimeoutError::Timeout;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("worker.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
+    let (let_go, gone) = std::sync::mpsc::channel::<()>();
+    let saying = std::thread::spawn(move || {
+        let (stream, _) = listening.accept().expect("a client comes");
+        let mut asked = String::new();
+        std::io::BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("it asks");
+        // So many and no more, so a read that never gives up ends too.
+        for _ in 0..times {
+            if gone.recv_timeout(pause) != Err(Timeout) || (&stream).write_all(&said).is_err() {
+                break;
+            }
+        }
+    });
+    (dir, socket, let_go, saying)
+}
+
+/// An answer to a read of the realm work's cells, holding none, that
+/// is `long` bytes as a line, its end apart: what fills it is a key
+/// nothing reads.
+fn cells_as_long_as(long: usize) -> Value {
+    let answer = |more: String| json!({"Ok": {"Cells": {"realm": "work", "more": more}}});
+    let bare = answer(String::new()).to_string().len();
+    answer(" ".repeat(long - bare))
+}
+
+// Round 000087: a room's read of its worker socket bounded each read
+// of the socket and not the line, so whatever answered there held
+// `mycelium cells` for as long as it said a byte now and then. Round
+// 000094: and one given up on was told in the system's words alone.
+#[test]
+fn a_worker_socket_that_never_ends_its_line_is_given_up_on_whole() {
+    use std::io::ErrorKind;
+    use std::time::{Duration, Instant};
+    let within = Duration::from_millis(500);
+    // A byte each 50 ms for ten seconds, and never a line's end.
+    let (_dir, socket, let_go, saying) =
+        worker_saying(b" ".to_vec(), Duration::from_millis(50), 200);
+    let began = Instant::now();
+    let error = read_here(&socket, "work", within).expect_err("a line with no end is no mycelium");
+    let took = began.elapsed();
+    let _ = let_go.send(());
+    saying.join().expect("the worker's run");
+    assert!(
+        matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut),
+        "its read ran out of time, {took:?} on, though a byte came each 50 ms: {error}"
+    );
+    let told = error.to_string();
+    assert!(
+        told.contains("didn't answer within 500ms") && told.contains("worker.sock"),
+        "it is told as the node not answering, where and how long: {told}"
+    );
+    assert!(
+        took < Duration::from_secs(3),
+        "and well inside the ten seconds the bytes kept coming: {took:?}"
+    );
+}
+
+// Round 000087: no bytes bounded the read either, so what it had
+// read grew without end. A whole answer a byte longer than is read is
+// refused, where the one in the test below, of the bound, is read.
+#[test]
+fn a_worker_socket_that_says_too_much_in_a_line_is_read_no_further() {
+    use std::time::Duration;
+    // The most bytes of a line that are read.
+    const MOST: usize = 16 << 20;
+    let mut line = cells_as_long_as(MOST + 1).to_string().into_bytes();
+    line.push(b'\n');
+    let (_dir, socket, let_go, saying) = worker_saying(line, Duration::ZERO, 1);
+    // Long enough that no builder's load is told as the line's length.
+    let error = read_here(&socket, "work", Duration::from_secs(120))
+        .expect_err("a line past the bound is no mycelium");
+    let _ = let_go.send(());
+    saying.join().expect("the worker's run");
+    assert_eq!(
+        error.kind(),
+        std::io::ErrorKind::InvalidData,
+        "it is refused as saying too much: {error}"
+    );
+    let told = error.to_string();
+    assert!(
+        told.contains("said more than 16777216 bytes in one line") && told.contains("worker.sock"),
+        "and told as that, where: {told}"
+    );
+}
+
+// Round 000094: a node that went before its answer ended was told as
+// a line of JSON that wouldn't parse.
+#[test]
+fn a_worker_socket_that_hangs_up_is_told_as_that() {
+    use std::time::Duration;
+    let hangs: [(&[u8], &str); 2] = [
+        (b"", "hung up before it answered"),
+        (b"{\"Ok\":{\"Cells\"", "hung up part way through its answer"),
+    ];
+    for (said, how) in hangs {
+        // Its sender is kept, so the worker says what it has first.
+        let (_dir, socket, _let_go, saying) = worker_saying(said.to_vec(), Duration::ZERO, 1);
+        let error = read_here(&socket, "work", Duration::from_secs(60))
+            .expect_err("half an answer is no mycelium");
+        saying.join().expect("the worker's run");
+        let told = error.to_string();
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::UnexpectedEof,
+            "a node that went, not one that said nonsense: {told}"
+        );
+        assert!(
+            told.contains(how) && told.contains("worker.sock"),
+            "{how}, and where: {told}"
+        );
+    }
+}
+
 #[test]
 fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() {
     let [_, sessions, machines] = records();
@@ -329,6 +461,14 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
     assert_eq!(names, ["BUSY01", "skiff"], "its session, then its machine");
     assert_eq!(mycelium.realm, "work");
 
+    // Round 000094: an answer as long as is read, 16 MiB, which comes
+    // a piece at a time, is read whole.
+    let (_dir, socket, answering) = worker_answering(cells_as_long_as(16 << 20));
+    let mycelium = read_here(&socket, "work", std::time::Duration::from_secs(120))
+        .expect("an answer of the bound is read");
+    answering.join().expect("the worker's run");
+    assert_eq!(mycelium.realm, "work", "and is the realm's it names");
+
     let refused = json!({"Err": "this process runs in no hold here"});
     let (_dir, socket, answering) = worker_answering(refused);
     let error = read_here(&socket, "work", std::time::Duration::from_secs(10))
@@ -350,6 +490,39 @@ fn a_session_that_reaches_only_its_worker_socket_reads_its_own_machines_cells() 
         error.to_string().contains("of the realm work, not home"),
         "the realm it is of is said: {error}"
     );
+
+    // A node that takes the ask and says nothing at all is given up on
+    // as the read's time runs out (#719's fix-after), told by the kind
+    // of the error and not by the clock alone: its client is let go
+    // only once that read has ended, or five seconds on, and a read
+    // ended by that hang-up is no timeout. One that says a little at a
+    // time, and never a whole line, isn't bounded so and isn't shown.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("worker.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
+    let (ended, ends) = std::sync::mpsc::channel::<()>();
+    let silent = std::thread::spawn(move || {
+        let client = listening.accept().expect("a client comes");
+        let _ = ends.recv_timeout(std::time::Duration::from_secs(5));
+        drop(client);
+    });
+    let began = std::time::Instant::now();
+    let error = read_here(&socket, "work", std::time::Duration::from_millis(200))
+        .expect_err("a node that says nothing is no mycelium");
+    let took = began.elapsed();
+    assert!(
+        matches!(
+            error.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ),
+        "its read ran out of time, {took:?} on, and wasn't hung up on: {error}"
+    );
+    assert!(
+        took < std::time::Duration::from_secs(3),
+        "it is given up on within its time, not once hung up on: {took:?}, {error}"
+    );
+    let _ = ended.send(());
+    silent.join().expect("the silent node's run");
 }
 
 #[test]

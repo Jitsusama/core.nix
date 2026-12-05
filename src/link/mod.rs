@@ -163,10 +163,20 @@ struct Unfollowed {
     talks: Vec<(String, String)>,
     /// The reading these were last judged by.
     judged: Option<u64>,
-    /// Whether the telling that opens a link is still owed, the
-    /// reading of presence as this one opened having come up short
-    /// ([`End::send_follow`]).
+    /// Whether the telling that opens a link is still owed
+    /// ([`End::send_follow`]): the reading of presence as this one
+    /// opened came up short or failed, or the other end, no worker by
+    /// its way in, had yet to say what would have it told
+    /// ([`Homed::tells_talks`]).
     opening: bool,
+    /// Whether the last reading a look asked for to judge these by
+    /// failed outright, which the log says once.
+    unread: bool,
+    /// Of each talk this end couldn't write a reply in, how many
+    /// running, and when it is next asked for at the soonest
+    /// ([`End::keep_replies`]). Each is a talk this machine has open,
+    /// as those kept are.
+    unwritten: BTreeMap<(String, String), (u32, tokio::time::Instant)>,
 }
 
 impl Unfollowed {
@@ -975,6 +985,25 @@ impl Homed {
                 (self.here, self.there),
                 (Here::Worker, There::Unheard | There::Worker)
             )
+    }
+
+    /// Whether this end tells the other, no worker by its way in, the
+    /// talks it follows ([`End::send_follow`]): the other made this
+    /// machine, or this machine is no worker by what it declares, or
+    /// the other has said it is none. A machine that declares itself a
+    /// worker drops the word from another that does
+    /// ([`End::refused_of_worker`]), and the names of a room's talks
+    /// are no sibling's to hear. So where either has yet to say what
+    /// it is the telling waits for that word, rather than go on a
+    /// guess. One that `hears` no facts never says what it is, and
+    /// stands as declaring nothing from its hello on
+    /// ([`There::opening`]), which is no word of its own: it is told
+    /// only by the first two.
+    const fn tells_talks(&self, hears: bool) -> bool {
+        self.made
+            || matches!(self.here, Here::Unjudged | Here::Lasting)
+            || matches!(self.there, There::Lasting)
+            || (hears && matches!(self.there, There::Nothing))
     }
 
     /// Whether this end keeps no more than [`stubs::MOST_FROM`] of the
@@ -3507,7 +3536,12 @@ impl<S: Store> End<S> {
                 self.put_unkept().await;
                 self.send_presence(writing).await
             }
-            Change::Rescan => self.catch_up(writing).await,
+            // What a watch lost may have been a change in presence,
+            // so the names held are read as at one before the rest.
+            Change::Rescan => {
+                self.names_back(writing).await?;
+                self.catch_up(writing).await
+            }
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
             // A word held back owes a carry, so it is judged again as the
@@ -3823,11 +3857,7 @@ impl<S: Store> End<S> {
                     following.follow(talks);
                 }
             }
-            Frame::Replies(replies) => {
-                if let Some(inboxes) = &self.inboxes {
-                    self.kept(&replies.id, steers::keep(inboxes, &replies));
-                }
-            }
+            Frame::Replies(replies) => self.keep_replies(&replies),
             Frame::HandedOver => self.heard_handed_over(),
             Frame::Started { ask, reply } => self.started(ask, reply),
         }
@@ -5465,11 +5495,13 @@ impl<S: Store> End<S> {
     /// as ever, by the same settled reading, so a name still taken stays
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
-    /// change the store tells as one in presence, and a lane's own
-    /// keeping without a name is told so. A change told only as a
-    /// rescan, as the folders' store tells what its watch lost, runs
-    /// none of this, so that time is then read at the next change in
-    /// presence told.
+    /// change the store tells as one in presence, a lane's own
+    /// keeping without a name among them, and at each it tells only
+    /// as a rescan, as the folders' store tells what its watch lost,
+    /// since that may have been a holder's machine marked out of
+    /// reach, and at the look that finds the time read last has
+    /// come. Where presence moves through every reading made, the
+    /// time stands as last read, and the move brings another pass.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -6112,8 +6144,92 @@ impl<S: Store> End<S> {
         None
     }
 
+    /// Keeps what the other end carried of a talk in this end's copy
+    /// ([`steers::keep`]), and has the talk asked for again
+    /// ([`Self::follow_again`]) where the copy still ends short of
+    /// what came: the reply began past its end, or couldn't be
+    /// written. The other end has moved on past what it sent, so the
+    /// talk would else go silent for as long as the link stood, and
+    /// where the reply was its last the person would never see how it
+    /// ended. While the writing in a talk fails, the next ask for it
+    /// waits a look, then two, doubling to [`UNSETTLED_LOOKS_MOST`], so
+    /// a disk that stays full costs no ask and no line each second.
+    /// Counted by the talk, so one that writes neither clears another's
+    /// wait nor is held back by it.
+    fn keep_replies(&mut self, replies: &Replies) {
+        let Some(inboxes) = self.inboxes.as_deref() else {
+            return;
+        };
+        let kept = steers::keep(inboxes, replies);
+        // One this machine never opened, or has open no more, is no
+        // talk to ask for.
+        let has = crate::steer::replies(inboxes, &replies.address, &replies.id)
+            .filter(|talk| talk.is_file())
+            .and_then(|talk| std::fs::metadata(talk).ok())
+            .map(|meta| meta.len());
+        let came = u64::try_from(replies.lines.len()).unwrap_or(u64::MAX);
+        let short = has.is_some_and(|has| has < replies.from.saturating_add(came));
+        let talk = (replies.address.clone(), replies.id.clone());
+        if short {
+            self.unfollowed.keep(&replies.address, &replies.id);
+            if kept.is_err() {
+                let now = tokio::time::Instant::now();
+                let unwritten = &mut self.unfollowed.unwritten;
+                // As many as are kept at the most: past them each
+                // begins its count again.
+                if unwritten.len() >= UNFOLLOWED_MOST && !unwritten.contains_key(&talk) {
+                    unwritten.clear();
+                }
+                let (failed, next) = unwritten.entry(talk).or_insert((0, now));
+                *next = now + LOOK_EVERY * looks_after(*failed);
+                *failed = failed.saturating_add(1);
+            }
+        } else {
+            self.unfollowed.unwritten.remove(&talk);
+        }
+        self.kept(&replies.id, kept);
+    }
+
+    /// The reading a worker's talks are judged by, or none where it
+    /// failed outright, as one whose task is lost does. A reply that
+    /// comes by such a one is only dropped, so neither does the link
+    /// end by it here: a link made again would meet the same store,
+    /// and what waited through this one would go with it. The log
+    /// says it once, until a reading is made. Only the readings made
+    /// to judge talks are so outlived: one made to say presence
+    /// ([`Self::read_living`]), as a change, a keep and a link's
+    /// opening make, ends the link still.
+    async fn reading_of_talks(&mut self) -> Option<Arc<Reading>> {
+        match self.reading().await {
+            Ok(reading) => {
+                self.unfollowed.unread = false;
+                Some(reading)
+            }
+            Err(error) => {
+                if !std::mem::replace(&mut self.unfollowed.unread, true) {
+                    said!(
+                        "{}'s talks wait to be judged its own until presence reads: {error}",
+                        self.other
+                    );
+                }
+                None
+            }
+        }
+    }
+
+    /// Whether the talk of `address` is the other end's to be told of:
+    /// a worker's by `reading` ([`Self::talk_refused`]), and any talk
+    /// where the other end is no worker by its way in, whose talks no
+    /// reading judges.
+    fn tells_of(&self, address: &str, reading: Option<&Reading>) -> bool {
+        reading.is_none_or(|reading| self.talk_refused(address, reading).is_none())
+    }
+
     /// Tells an end that carries steers which talks this end follows, so
-    /// it carries on with those whose sessions run on its machine.
+    /// it carries on with those whose sessions run on its machine. An
+    /// end no worker by its way in is told only where the word is sure
+    /// to be wanted ([`Homed::tells_talks`]); where it isn't yet, the
+    /// telling is owed to a look ([`Self::follow_again`]).
     async fn send_follow(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -6121,6 +6237,10 @@ impl<S: Store> End<S> {
         let Some(inboxes) = self.inboxes.clone().filter(|_| self.said.steers) else {
             return Ok(());
         };
+        if !self.worker && !self.homed.tells_talks(self.said.facts) {
+            self.unfollowed.opening = true;
+            return Ok(());
+        }
         let mut talks = tokio::task::spawn_blocking(move || crate::steer::open_talks(&inboxes))
             .await
             .map_err(io::Error::other)?;
@@ -6133,17 +6253,17 @@ impl<S: Store> End<S> {
         // its own are those the store keeps through its machine, as an
         // earlier link left them: the talks a dropped link left open.
         if self.worker {
-            let reading = self.reading().await?;
             // By a reading that came up short none can be judged its
-            // own, so the telling is owed until a look reads a whole
-            // one, rather than left for the next link. The talks are
-            // listed again then: however many are open, none is kept
-            // meanwhile.
-            if !reading.whole {
+            // own, nor by one that failed, so the telling is owed
+            // until a look reads a whole one, rather than left for the
+            // next link. The talks are listed again then: however many
+            // are open, none is kept meanwhile.
+            let reading = self.reading_of_talks().await;
+            let Some(reading) = reading.filter(|reading| reading.whole) else {
                 self.unfollowed.opening = true;
                 self.unfollowed.judged = None;
                 return Ok(());
-            }
+            };
             talks.retain(|talk| self.talk_refused(&talk.address, &reading).is_none());
             if talks.is_empty() {
                 return Ok(());
@@ -6161,11 +6281,22 @@ impl<S: Store> End<S> {
     /// since, so a talk that is never the worker's costs a look
     /// nothing while presence stands still. The telling a link opens
     /// with is made here too where a short reading left it owed, by
-    /// the first whole one.
+    /// the first whole one. A reading that fails outright ends no
+    /// link from here ([`Self::reading_of_talks`]).
+    ///
+    /// An end no worker by its way in is asked the same way for a
+    /// talk this end's copy fell short in ([`Self::keep_replies`]),
+    /// and told the talks its link opened without once it has said
+    /// what has it told ([`Homed::tells_talks`]), each unjudged. One
+    /// that isn't told them is asked for none: it would drop the
+    /// word.
     async fn follow_again(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if !self.worker && !self.homed.tells_talks(self.said.facts) {
+            return Ok(());
+        }
         let Some(inboxes) = self
             .inboxes
             .as_ref()
@@ -6174,15 +6305,32 @@ impl<S: Store> End<S> {
             return Ok(());
         };
         let inboxes = inboxes.clone();
-        let reading = self.reading().await?;
-        if self.unfollowed.judged.replace(reading.id) == Some(reading.id) {
-            return Ok(());
-        }
+        let reading = if self.worker {
+            let Some(reading) = self.reading_of_talks().await else {
+                return Ok(());
+            };
+            if self.unfollowed.judged.replace(reading.id) == Some(reading.id) {
+                return Ok(());
+            }
+            Some(reading)
+        } else {
+            None
+        };
+        let reading = reading.as_deref();
+        // One whose writing failed waits its while, and is judged
+        // again by this reading once that is up.
+        let now = tokio::time::Instant::now();
+        let unwritten = &self.unfollowed.unwritten;
+        let waits = |talk: &(String, String)| unwritten.get(talk).is_some_and(|(_, at)| now < *at);
+        let held = self.unfollowed.talks.iter().any(waits);
         let mut own: Vec<(String, String)> = (self.unfollowed.talks.iter())
-            .filter(|(address, _)| self.talk_refused(address, &reading).is_none())
+            .filter(|talk| !waits(talk) && self.tells_of(&talk.0, reading))
             .cloned()
             .collect();
-        if self.unfollowed.opening && reading.whole {
+        if held {
+            self.unfollowed.judged = None;
+        }
+        if self.unfollowed.opening && reading.is_none_or(|reading| reading.whole) {
             self.unfollowed.opening = false;
             let folder = inboxes.clone();
             let open = tokio::task::spawn_blocking(move || crate::steer::open_talks(&folder))
@@ -6190,7 +6338,7 @@ impl<S: Store> End<S> {
                 .map_err(io::Error::other)?;
             for talk in open {
                 let named = (talk.address, talk.id);
-                if !own.contains(&named) && self.talk_refused(&named.0, &reading).is_none() {
+                if !own.contains(&named) && self.tells_of(&named.0, reading) {
                     own.push(named);
                 }
             }
@@ -6202,8 +6350,9 @@ impl<S: Store> End<S> {
                 .map(|meta| meta.len());
             (self.unfollowed.talks).retain(|(kept, talk)| (kept, talk) != (&address, &id));
             // One whose file is gone is a talk no more.
-            if let Some(has) = has {
-                talks.push(crate::steer::Talk { address, id, has });
+            match has {
+                Some(has) => talks.push(crate::steer::Talk { address, id, has }),
+                None => drop(self.unfollowed.unwritten.remove(&(address, id))),
             }
         }
         if talks.is_empty() {
@@ -13966,7 +14115,7 @@ mod tests {
         skiff
             .put_presence("heron63", "heron", &left)
             .expect("its machine's word of it is kept");
-        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
                 worker: true,
@@ -13987,16 +14136,85 @@ mod tests {
             Some(json!(["W6W6W6W3"])),
             "a name a session on a linked machine holds is held"
         );
+        // This end's pass for the lane's own keeping is over once a
+        // message said after it is sent on, changes being taken in
+        // the order they were told: so that pass read no holder out
+        // of reach, and only the drop's own change is left to say
+        // when the ten minutes end.
+        let after = recent(0, "16V6F4", 63);
+        said(&skiff, &after, "@W6W6W6W3");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
         // Its machine drops, seen gone ten seconds short of the ten
-        // minutes by then, as wide as the test above for the same
-        // reason. Whether this end hears the drop apart from the
-        // lane's own keeping or both as one, what it read as it
-        // stripped the lane said no holder out of reach.
+        // minutes by then. The margin is as wide as the test above's,
+        // for the other reason: there a stall past it would fail
+        // sound code, here one would hide a name given at once.
         let now = now();
         let short = 10 * 60_000 - 10_000;
         store::out_of_reach(&skiff, "heron", now - 9 * 3_600_000, Some(now - short));
         until(&skiff, |store| {
             listed(store) == Some(json!(["QUEST63", "W6W6W6W3"]))
+        })
+        .await;
+        assert!(
+            super::now() - now >= 10_000,
+            "and not before the ten minutes ended"
+        );
+    }
+
+    // Round 000024 on the change that gave a name to a lane once its
+    // holder was long out of reach (Q1, Q4, Q5, Q8, Q11): when the
+    // ten minutes end was read only at a change the store told as one
+    // in presence. The folders' store tells what its watch lost as a
+    // rescan alone, so a holder's machine marked out of reach then
+    // set no time, and the lane went without its name until some
+    // other change in presence came.
+    #[tokio::test]
+    async fn a_name_comes_to_a_lane_whose_holder_was_marked_out_of_reach_unseen_by_the_watch() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron64", "addresses": ["QUEST64"], "groups": []});
+        skiff
+            .put_presence("heron64", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let lane = lane_of("wren64", &["QUEST64", "W6W6W6W4"]);
+        says(&mut far_writing, &opens_saying("wren", vec![lane])).await;
+        let listed = |store: &Memory| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == "wren64");
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store).is_some()).await;
+        assert_eq!(
+            listed(&skiff),
+            Some(json!(["W6W6W6W4"])),
+            "a name a session on a linked machine holds is held"
+        );
+        // The lane's own keeping is a change in presence, and this
+        // end's pass for it must be over before the mark is made, or
+        // that pass would read it. Changes are taken in the order
+        // they were told, so a message said after the keeping is
+        // sent on only once that pass is done.
+        let after = recent(0, "16V6F4", 64);
+        said(&skiff, &after, "@W6W6W6W4");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        // Its machine is marked out of reach, seen gone ten seconds
+        // short of the ten minutes, and the watch loses the mark: all
+        // this end is told is that something may have been missed.
+        let now = now();
+        let short = 10 * 60_000 - 10_000;
+        skiff.miss_unreachable("heron64", "heron", now - 9 * 3_600_000, Some(now - short));
+        skiff.overflow();
+        until(&skiff, |store| {
+            listed(store) == Some(json!(["QUEST64", "W6W6W6W4"]))
         })
         .await;
         assert!(
@@ -24279,6 +24497,359 @@ mod tests {
             "the talk a reply was dropped in, asked for from where this end's copy ends"
         );
         says(&mut far_writing, &[reply]).await;
+        until_file(&talk, "{\"a\":1}\n").await;
+    }
+
+    /// The addresses of the talks each `Follow` among `heard` tells.
+    fn talks_told(heard: &[Frame]) -> Vec<Vec<String>> {
+        let told = heard.iter().filter_map(|frame| match frame {
+            Frame::Follow { talks } => {
+                Some(talks.iter().map(|talk| talk.address.clone()).collect())
+            }
+            _ => None,
+        });
+        told.collect()
+    }
+
+    /// A worker's reply of `lines` in the talk `t1` of `address`, which
+    /// its own copy holds from byte `from` on.
+    fn replied(address: &str, from: u64, lines: &str) -> Frame {
+        Frame::Replies(Replies {
+            address: address.to_owned(),
+            id: "t1".to_owned(),
+            from,
+            lines: lines.to_owned(),
+        })
+    }
+
+    // A room told every end it linked each talk open on it as the link
+    // opened: a sibling room too, which drops the word, and to which
+    // the names of a room's talks are nothing (the owner's ruling on
+    // the change that let a worker reply, 5 December 2026). The end
+    // that made it is told as ever, with no look between, so a talk
+    // carries on across a dropped link.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_its_maker_its_talks_as_their_link_opens_and_a_sibling_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        steer::open_talk(&kept.join("inboxes"), "TALK01", "t1").expect("its talk opened");
+        let skiff = Memory::default();
+        let began = tokio::time::Instant::now();
+        // Its maker declares itself a worker here, so nothing but its
+        // having made the room has it told.
+        let maker = Far {
+            costs: Some(true),
+            ..HOME
+        };
+        let (_home, mut lines, _writing) = skiff_linking(&skiff, (&kept, true), maker).await;
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Follow { .. })).await;
+        assert!(
+            talks_told(&heard) == [["TALK01"]] && began.elapsed() < LOOK_EVERY,
+            "the end that made a room is told its talks as their link opens: {:?} in, {heard:?}",
+            began.elapsed()
+        );
+
+        let (_sibling, mut lines, mut writing) =
+            skiff_linking(&skiff, (&kept, true), SIBLING).await;
+        // The sibling replies in the talk all the same, and then says
+        // a session that answers to its name: no word of the talk is
+        // owed it for that either.
+        let said = [
+            replied("TALK01", 0, "{\"a\":1}\n"),
+            reached_by("wren-1", &["TALK01"]),
+        ];
+        says(&mut writing, &said).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|one| one.session == "wren-1")
+        })
+        .await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            talks_told(&heard),
+            Vec::<Vec<String>>::new(),
+            "a sibling room was told of a room's talks, as the link opened or after"
+        );
+    }
+
+    // Each of two rooms that link told the other its talks, and each
+    // dropped the other's word with a line in its log, at every link.
+    #[tokio::test(start_paused = true)]
+    async fn two_rooms_that_link_say_no_talk_for_the_other_to_drop() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (here, there) = (dir.path().join("skiff"), dir.path().join("wren"));
+        steer::open_talk(&here.join("inboxes"), "TALK01", "t1").expect("its talk opened");
+        steer::open_talk(&there.join("inboxes"), "TALK02", "t1").expect("its talk opened");
+        let (skiff, wren) = (Memory::default(), Memory::default());
+        skiff.start_here("skf01", json!({"session": "skf01"}), true);
+        wren.start_here("wrn01", json!({"session": "wrn01"}), true);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&here, true), places_in(&here));
+        let _wren_end = declaring_end((&wren, "wren"), far, (&there, true), places_in(&there));
+        // Each holds the other's session, so their link has opened,
+        // and a minute of looks goes by.
+        let holds = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        until(&skiff, holds("wrn01")).await;
+        until(&wren, holds("skf01")).await;
+        tokio::time::sleep(KEEP_EVERY).await;
+        let dropped: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("to follow talks here"))
+            .collect();
+        assert!(
+            dropped.is_empty(),
+            "a room said its talks to a sibling, which dropped them: {dropped:?}"
+        );
+    }
+
+    // An end whose hello takes no facts never says what its machine
+    // is, so a room that didn't make it has no word to tell it by:
+    // it was told every talk as the link opened, by a bit of its own
+    // hello (the round on this change, 000088 F11).
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_takes_no_facts_is_told_no_talk_of_a_rooms() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        steer::open_talk(&kept.join("inboxes"), "TALK01", "t1").expect("its talk opened");
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opens_taking(false)).await;
+        // A session skiff starts after some looks marks what it has
+        // said up to then.
+        tokio::time::sleep(3 * LOOK_EVERY).await;
+        skiff.start_here("mark-1", json!({"session": "mark-1"}), true);
+        let marked =
+            |frame: &Frame| matches!(frame, Frame::Presence { session, .. } if session == "mark-1");
+        let heard = heard_until(&mut lines, marked).await;
+        assert_eq!(
+            talks_told(&heard),
+            Vec::<Vec<String>>::new(),
+            "an end that never says what it is was told a room's talks"
+        );
+    }
+
+    // An end that has yet to say its machine may be a sibling room, so
+    // a room's talks wait for its word rather than go on a guess: one
+    // that says it is no worker is told each at the next look, once.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_says_it_is_no_worker_is_told_a_rooms_talks_then_and_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        for address in ["TALK01", "TALK02"] {
+            steer::open_talk(&kept.join("inboxes"), address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opens_taking(true)).await;
+        // A session skiff starts after some looks marks what it has
+        // said up to then.
+        let marked = |session: &'static str| move |frame: &Frame| matches!(frame, Frame::Presence { session: said, .. } if said == session);
+        tokio::time::sleep(3 * LOOK_EVERY).await;
+        skiff.start_here("mark-1", json!({"session": "mark-1"}), true);
+        let before = heard_until(&mut lines, marked("mark-1")).await;
+        assert_eq!(
+            talks_told(&before),
+            Vec::<Vec<String>>::new(),
+            "an end yet to say its machine was told a room's talks"
+        );
+
+        let began = tokio::time::Instant::now();
+        says(&mut far_writing, &[tern_declaring(Some(declares(false)))]).await;
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Follow { .. })).await;
+        let mut told = talks_told(&heard);
+        for talks in &mut told {
+            talks.sort();
+        }
+        assert!(
+            told == [["TALK01", "TALK02"]] && began.elapsed() <= LOOK_EVERY,
+            "an end that says it is no worker is told each talk at the next look: {:?} in, \
+             {heard:?}",
+            began.elapsed()
+        );
+        tokio::time::sleep(3 * LOOK_EVERY).await;
+        skiff.start_here("mark-2", json!({"session": "mark-2"}), true);
+        let after = heard_until(&mut lines, marked("mark-2")).await;
+        assert_eq!(
+            talks_told(&after),
+            Vec::<Vec<String>>::new(),
+            "the talks were told again at a later look"
+        );
+    }
+
+    // A reply this end kept nothing of, as it began past where its
+    // own copy ends, left the worker's end past it, and nothing asked
+    // for the talk again while the link stood: it went silent (the
+    // re-read on the change that let a worker reply, F16).
+    #[tokio::test(start_paused = true)]
+    async fn a_reply_from_past_where_this_ends_copy_ends_has_its_talk_asked_for_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        steer::open_talk(&inboxes, "GAPS01", "t1").expect("its talk opened");
+        let skiff = Memory::default();
+        let (far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+        let mut lines = BufReader::new(far_reading).lines();
+        let id = "0199c0de-7204-733d-811e-00000a1b2c6a";
+        let mut said = opening("tern").to_vec();
+        said.push(present_as(id, &["GAPS01"]));
+        said.push(replied("GAPS01", 8, "{\"b\":2}\n"));
+        says(&mut far_writing, &said).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        let heard = heard_until(&mut lines, again).await;
+        let Some(Frame::Follow { talks }) = heard.last() else {
+            panic!("the talk wasn't asked for again: {heard:?}");
+        };
+        let told: Vec<(&str, u64)> = talks
+            .iter()
+            .map(|talk| (talk.address.as_str(), talk.has))
+            .collect();
+        assert_eq!(told, [("GAPS01", 0)], "from where this end's copy ends");
+        says(
+            &mut far_writing,
+            &[replied("GAPS01", 0, "{\"a\":1}\n{\"b\":2}\n")],
+        )
+        .await;
+        let talk = steer::replies(&inboxes, "GAPS01", "t1").expect("a talk");
+        until_file(&talk, "{\"a\":1}\n{\"b\":2}\n").await;
+
+        // The same of an end that is no worker by its way in, whose
+        // talks no reading judges: the home that made a room.
+        let kept = dir.path().join("room");
+        steer::open_talk(&kept.join("inboxes"), "GAPS02", "t1").expect("its talk opened");
+        let room = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        heard_until(&mut lines, again).await;
+        says(&mut writing, &[replied("GAPS02", 8, "{\"b\":2}\n")]).await;
+        let heard = heard_until(&mut lines, again).await;
+        let Some(Frame::Follow { talks }) = heard.last() else {
+            panic!("the talk wasn't asked for again: {heard:?}");
+        };
+        let told: Vec<(&str, u64)> = talks
+            .iter()
+            .map(|talk| (talk.address.as_str(), talk.has))
+            .collect();
+        assert_eq!(told, [("GAPS02", 0)], "whatever the other end is");
+    }
+
+    // A reply this end couldn't write, as a full disk refuses one, was
+    // said in the log and no more: where it was the talk's last, the
+    // person never saw how the talk ended until the link dropped. It
+    // is asked for again, at a wait that doubles while the writing
+    // fails, so a disk that stays full costs no ask each second.
+    #[tokio::test(start_paused = true)]
+    async fn a_reply_this_end_couldnt_write_has_its_talk_asked_for_again() {
+        // Root writes past a mode.
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        steer::open_talk(&inboxes, "WRIT01", "t1").expect("its talk opened");
+        steer::open_talk(&inboxes, "WRIT02", "t1").expect("its talk opened");
+        let talk = steer::replies(&inboxes, "WRIT01", "t1").expect("a talk");
+        let mode = |mode| {
+            let mode = <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(mode);
+            std::fs::set_permissions(&talk, mode).expect("its mode set");
+        };
+        mode(0o400);
+        let skiff = Memory::default();
+        let (far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+        let mut lines = BufReader::new(far_reading).lines();
+        let id = "0199c0de-7204-733d-811e-00000a1b2c6b";
+        let reply = replied("WRIT01", 0, "{\"done\":true}\n");
+        let mut said = opening("tern").to_vec();
+        said.push(present_as(id, &["WRIT01", "WRIT02"]));
+        said.push(reply.clone());
+        says(&mut far_writing, &said).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        let heard = heard_until(&mut lines, again).await;
+        assert_eq!(
+            talks_told(&heard),
+            [["WRIT01"]],
+            "the talk a reply couldn't be written in is asked for again"
+        );
+
+        // It still can't be written: the next ask waits longer,
+        // whatever is written in another talk meanwhile.
+        let began = tokio::time::Instant::now();
+        let other = replied("WRIT02", 0, "{\"b\":2}\n");
+        says(&mut far_writing, &[reply.clone(), other]).await;
+        let written = steer::replies(&inboxes, "WRIT02", "t1").expect("a talk");
+        until_file(&written, "{\"b\":2}\n").await;
+        let heard = heard_until(&mut lines, again).await;
+        assert!(
+            talks_told(&heard) == [["WRIT01"]] && began.elapsed() >= 2 * LOOK_EVERY,
+            "a talk that couldn't be written twice running was asked for {:?} on: {heard:?}",
+            began.elapsed()
+        );
+        mode(0o600);
+        says(&mut far_writing, &[reply]).await;
+        until_file(&talk, "{\"done\":true}\n").await;
+    }
+
+    // A reading that failed outright ended the link from a look at
+    // the talks a worker is asked for, where a reply that came by one
+    // is only dropped: the link was made again to meet the same
+    // store, and what waited through it went with it (the owner's go
+    // on the change that let a worker reply). Only that look's
+    // reading is held here: one made to say presence ends a link
+    // still.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_at_talks_outlives_a_reading_that_fails_outright() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        steer::open_talk(&inboxes, "LOOK01", "t1").expect("its talk opened");
+        let skiff = Memory::default();
+        let (far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+        let mut lines = BufReader::new(far_reading).lines();
+        let id = "0199c0de-7204-733d-811e-00000a1b2c6c";
+        let listing = |names: &'static [&'static str]| {
+            move |store: &Memory| {
+                store.presences().iter().any(|one| {
+                    one.session == id
+                        && one.body["addresses"]
+                            .as_array()
+                            .is_some_and(|listed| listed.len() == names.len())
+                })
+            }
+        };
+        // It replies in a talk none of its sessions answers to yet,
+        // which is dropped and judged again at each look.
+        let reply = replied("LOOK01", 0, "{\"a\":1}\n");
+        let mut said = opening("tern").to_vec();
+        said.push(reply.clone());
+        said.push(present_as(id, &["MARK01"]));
+        says(&mut far_writing, &said).await;
+        until(&skiff, listing(&["MARK01"])).await;
+        // What that presence has this link read to send is read first:
+        // a look's readings are the ones that fail here.
+        tokio::time::sleep(2 * paced::PACE).await;
+
+        // Readings fail through a few looks, and read again.
+        skiff.fail_readings(true);
+        tokio::time::sleep(3 * LOOK_EVERY).await;
+        skiff.fail_readings(false);
+        let waits = crate::lines::said()
+            .iter()
+            .filter(|line| line.contains("wait to be judged its own"))
+            .count();
+        says(&mut far_writing, &[present_as(id, &["MARK01", "LOOK01"])]).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        let heard = heard_until(&mut lines, again).await;
+        assert_eq!(
+            talks_told(&heard),
+            [["LOOK01"]],
+            "the link stood, and the talk is asked for once it is the worker's own"
+        );
+        assert_eq!(waits, 1, "and the log said once that its talks wait");
+        says(&mut far_writing, &[reply]).await;
+        let talk = steer::replies(&inboxes, "LOOK01", "t1").expect("a talk");
         until_file(&talk, "{\"a\":1}\n").await;
     }
 

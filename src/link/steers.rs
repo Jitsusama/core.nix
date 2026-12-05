@@ -1,9 +1,10 @@
 //! Steers across a link. A steer the other end carries is written into
 //! this machine's inbox for its session, and a talk it opens is followed
 //! here: the whole lines its session appends are carried back, from where
-//! the other end's copy ends, until a stage ends the talk. The other end
-//! says which talks it still follows each time a link starts, so a talk
-//! carries on across a dropped link.
+//! the other end's copy ends, until a stage ends the talk, at each look
+//! no more of a talk than [`steer::READ_MOST`]. The other end says which
+//! talks it still follows each time a link starts, so a talk carries on
+//! across a dropped link.
 
 use std::collections::HashMap;
 use std::io;
@@ -18,8 +19,92 @@ use crate::steer::{self, Steer, Talk};
 /// The talks this end carries back, and how far each has been carried.
 pub(super) struct Following {
     inboxes: PathBuf,
-    /// Each talk's address and id, and the bytes of its file carried.
-    talks: HashMap<(String, String), u64>,
+    /// Each talk's address and id, and how far it has been carried.
+    talks: HashMap<(String, String), Carried>,
+}
+
+/// How many looks in a row a talk's read fails between two lines that
+/// say so: a look comes each second, so an hour of them. A talk whose
+/// bytes are no text fails every look for as long as it is written to,
+/// each look reading the same bytes again, so it is said 24 times a
+/// day and not 86,400.
+const UNREAD_SAID_EVERY: u64 = 3_600;
+
+/// How far a talk has been carried.
+struct Carried {
+    /// The bytes of its file carried.
+    bytes: u64,
+    /// Whether a stage carried has ended it, so it is followed only until
+    /// all its file holds is carried.
+    ended: bool,
+    /// How its reads have failed since one last worked, where the last
+    /// did.
+    unread: Option<Unread>,
+}
+
+/// A talk's reads failing, look after look.
+struct Unread {
+    /// The way the last failed: one failing another way is news.
+    kind: io::ErrorKind,
+    /// How many looks in a row have failed.
+    looks: u64,
+}
+
+impl Carried {
+    /// A talk carried as far as `bytes` of its file, not known to have
+    /// ended.
+    fn to(bytes: u64) -> Self {
+        Self {
+            bytes,
+            ended: false,
+            unread: None,
+        }
+    }
+
+    /// Counts a read of it that failed as `error` says, and answers how
+    /// many looks in a row have failed where that is to be said: at the
+    /// first, at each [`UNREAD_SAID_EVERY`] after it, and as the read
+    /// fails another way than the look before.
+    fn unread_as(&mut self, error: &io::Error) -> Option<u64> {
+        let kind = error.kind();
+        let was = self.unread.take();
+        let looks = was.as_ref().map_or(1, |was| was.looks.saturating_add(1));
+        let news =
+            was.is_none_or(|was| was.kind != kind) || (looks - 1).is_multiple_of(UNREAD_SAID_EVERY);
+        self.unread = Some(Unread { kind, looks });
+        news.then_some(looks)
+    }
+
+    /// Takes a read of the talk, `named` by its address and id, as
+    /// failed with `error`, and answers whether it is still followed:
+    /// not once a stage has ended it or nothing has been written to
+    /// the file at `path` for [`steer::FOLLOWED_FOR`]. It is said where
+    /// [`Self::unread_as`] says, and as the talk is let go, with how
+    /// much of its file was carried.
+    fn failed(&mut self, named: (&str, &str), path: &std::path::Path, error: &io::Error) -> bool {
+        let (address, id) = named;
+        let failed = self.unread_as(error);
+        let why = if self.ended {
+            "a stage ended it"
+        } else if stale(path) {
+            "nothing was written to it for a day"
+        } else {
+            if let Some(looks) = failed {
+                said!(
+                    "reading the talk {id} for {address}: {error}; that is failed look {looks} \
+                     in a row, one a second, so nothing it wrote since is carried, and it is \
+                     said again only after an hour more of them or as it fails another way"
+                );
+            }
+            return true;
+        };
+        said!(
+            "the talk {id} for {address} is followed no more, since {why}, with its last read \
+             failing: {error}; what its file holds past {} bytes was never carried",
+            self.bytes
+        );
+        false
+    }
 }
 
 /// Lines a session added to a talk, carried from where in its file they
@@ -32,7 +117,11 @@ pub struct Replies {
     pub id: String,
     /// Where in its file the lines start.
     pub from: u64,
-    /// Whole lines, each with its newline.
+    /// What the file holds from there to the end of a whole line, at
+    /// the most [`steer::READ_MOST`] of it, which one look carries. It
+    /// begins within a line where what was carried before ended within
+    /// one, and ends without a newline where it is part of a line
+    /// longer than that most.
     pub lines: String,
 }
 
@@ -78,10 +167,21 @@ impl Following {
             .deliver(&self.inboxes)
             .map_err(|error| format!("its inbox refused it: {error}"))?;
         if let Some(talk) = steer.talk() {
-            self.talks
-                .insert((steer.address.clone(), talk.to_owned()), 0);
+            self.carry_from((steer.address.clone(), talk.to_owned()), 0);
         }
         Ok(())
+    }
+
+    /// Follows `talk`, its address and id, from `bytes` of its file. One
+    /// followed already keeps how its reads have failed, so a talk
+    /// named again says nothing a look of it wouldn't have.
+    fn carry_from(&mut self, talk: (String, String), bytes: u64) {
+        let unread = self.talks.remove(&talk).and_then(|was| was.unread);
+        let carried = Carried {
+            unread,
+            ..Carried::to(bytes)
+        };
+        self.talks.insert(talk, carried);
     }
 
     /// Carries on with the talks the other end still follows, from where
@@ -91,44 +191,59 @@ impl Following {
         for talk in talks {
             let here = steer::replies(&self.inboxes, &talk.address, &talk.id);
             if here.is_some_and(|path| path.is_file()) {
-                self.talks.insert((talk.address, talk.id), talk.has);
+                self.carry_from((talk.address, talk.id), talk.has);
             }
         }
     }
 
-    /// The lines each talk's session has appended since last looked, and
-    /// no more of a talk once a stage has ended it, or once nothing has
+    /// The lines each talk's session has appended since last looked, at
+    /// the most [`steer::READ_MOST`] of a talk, the rest of it at the looks
+    /// after. No more of a talk is looked for once a stage has ended it
+    /// and a look finds all its file holds carried, or once nothing has
     /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
-    /// read is looked at again next time.
+    /// read is looked at again next time, until then too, with nothing
+    /// of it carried meanwhile. That is said as it first fails, each
+    /// hour of looks it still does and as it fails another way
+    /// ([`Carried::unread_as`]), and once more as the talk is let go.
     pub(super) fn look(&mut self) -> Vec<Replies> {
         let mut carried = Vec::new();
         let inboxes = &self.inboxes;
-        self.talks.retain(|(address, id), from| {
+        self.talks.retain(|(address, id), talk| {
             let Some(path) = steer::replies(inboxes, address, id) else {
                 return false;
             };
-            let (lines, next) = match steer::lines_from(&path, *from) {
+            let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
-                Err(error) => {
-                    said!("reading the talk {id} for {address}: {error}");
-                    return true;
-                }
+                Err(error) => return talk.failed((address, id), &path, &error),
             };
+            // A read that works, whatever it carries.
+            talk.unread = None;
             if lines.is_empty() {
-                return !stale(&path);
+                // An ended talk whose file holds more is in the midst
+                // of a line, which is carried once it ends.
+                return !(stale(&path) || talk.ended && carried_whole(&path, talk.bytes));
             }
-            let ended = steer::ends(&lines);
+            match steer::ended_by(&path, talk.bytes, &lines) {
+                Ok(ended) => talk.ended = talk.ended || ended,
+                Err(error) => said!("reading the talk {id} for {address} again: {error}"),
+            }
             carried.push(Replies {
                 address: address.clone(),
                 id: id.clone(),
-                from: *from,
+                from: talk.bytes,
                 lines,
             });
-            *from = next;
-            !ended
+            talk.bytes = next;
+            true
         });
         carried
     }
+}
+
+/// Whether the file at `path` holds no more than the `bytes` of it
+/// carried, as one no longer there does.
+fn carried_whole(path: &std::path::Path, bytes: u64) -> bool {
+    std::fs::metadata(path).map_or(true, |meta| meta.len() <= bytes)
 }
 
 /// Whether nothing has been written to `path` for [`steer::FOLLOWED_FOR`].
@@ -233,5 +348,450 @@ mod tests {
             );
         }
         assert_eq!(held(dir.path(), "SAK9FZ"), Vec::<String>::new());
+    }
+
+    // Our council on the most a line of a link may be, second round
+    // (F68): a look carried all a talk had been written since the last,
+    // in one line of a link however much that was.
+    #[test]
+    fn a_talk_grown_past_what_a_look_carries_is_carried_over_several_to_its_end() {
+        const MOST: usize = steer::READ_MOST;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut following = Following::new(dir.path().to_owned());
+        let path = steer::replies(dir.path(), "SAK9FZ", "t1").expect("a talk's file");
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("made");
+        // The stage that ends it first, and five mebibytes after it.
+        let line = format!(
+            "{{\"stage\":\"delivered\",\"text\":\"{}\"}}\n",
+            "a".repeat(1000)
+        );
+        let written = format!("{{\"stage\":\"replied\"}}\n{}", line.repeat(5000));
+        std::fs::write(&path, &written).expect("written");
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: 0,
+        }]);
+        let mut carried = String::new();
+        for look in 0..3 {
+            let replies = following.look();
+            let [replies] = replies.as_slice() else {
+                assert!(replies.is_empty(), "one talk is followed");
+                assert_eq!(look, 2, "the talk is carried in two looks");
+                break;
+            };
+            assert_eq!(
+                usize::try_from(replies.from).ok(),
+                Some(carried.len()),
+                "each from where the last ended"
+            );
+            assert!(
+                replies.lines.len() <= MOST,
+                "one look carries {} bytes, past the most it may",
+                replies.lines.len()
+            );
+            carried.push_str(&replies.lines);
+        }
+        // Matched rather than compared, which would print the talk.
+        assert!(
+            carried == written,
+            "all the talk held as it ended is carried, though its end came first"
+        );
+        std::fs::write(&path, format!("{written}{line}")).expect("written");
+        assert!(
+            following.look().is_empty(),
+            "and once all of it is, an ended talk is followed no further"
+        );
+    }
+
+    // The same finding: a line longer than a look carries crosses in
+    // parts, none of which reads as an event, so a stage in it that
+    // ends the talk would go unseen and the talk be followed for a
+    // day.
+    #[test]
+    fn a_talk_ended_in_a_line_longer_than_a_look_carries_is_followed_no_further() {
+        const MOST: usize = steer::READ_MOST;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut following = Following::new(dir.path().to_owned());
+        let path = steer::replies(dir.path(), "SAK9FZ", "t1").expect("a talk's file");
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("made");
+        let long = |stage: &str| {
+            format!(
+                "{{\"stage\":\"{stage}\",\"text\":\"{}\"}}\n",
+                "a".repeat(MOST + MOST / 2)
+            )
+        };
+        // A short line, then a long one that ends nothing.
+        let mut written = format!("{{\"stage\":\"delivered\"}}\n{}", long("delivered"));
+        std::fs::write(&path, &written).expect("written");
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: 0,
+        }]);
+        let mut carried = String::new();
+        let carry = |following: &mut Following, carried: &mut String| {
+            let mut looks = 0;
+            while let [replies] = following.look().as_slice() {
+                assert_eq!(
+                    usize::try_from(replies.from).ok(),
+                    Some(carried.len()),
+                    "each from where the last ended"
+                );
+                assert!(
+                    replies.lines.len() <= MOST,
+                    "one look carries {} bytes, past the most it may",
+                    replies.lines.len()
+                );
+                carried.push_str(&replies.lines);
+                looks += 1;
+            }
+            looks
+        };
+        assert_eq!(
+            carry(&mut following, &mut carried),
+            3,
+            "the short line, and the long one in two parts"
+        );
+        assert!(carried == written, "all of it is carried, in order");
+
+        // A long line that ends the talk, after which nothing is
+        // followed.
+        written.push_str(&long("replied"));
+        std::fs::write(&path, &written).expect("written");
+        assert_eq!(
+            carry(&mut following, &mut carried),
+            2,
+            "a talk a long line didn't end is followed on, its next line in two parts"
+        );
+        assert!(carried == written, "all of it is carried, in order");
+        written.push_str("{\"stage\":\"delivered\"}\n");
+        std::fs::write(&path, &written).expect("written");
+        assert!(
+            following.look().is_empty(),
+            "a talk a long line ended is followed no further"
+        );
+    }
+
+    /// A talk `t1` for SAK9FZ in `inboxes`, its file holding `written`:
+    /// where its file is.
+    fn talk_of(inboxes: &std::path::Path, written: &[u8]) -> PathBuf {
+        let path = steer::replies(inboxes, "SAK9FZ", "t1").expect("a talk's file");
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("made");
+        std::fs::write(&path, written).expect("written");
+        path
+    }
+
+    /// What follows the talk `t1` for SAK9FZ in `inboxes` from `has`
+    /// bytes of it on.
+    fn following_from(inboxes: &std::path::Path, has: u64) -> Following {
+        let mut following = Following::new(inboxes.to_owned());
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has,
+        }]);
+        following
+    }
+
+    /// Adds `more` to the end of the file at `path`.
+    fn add(path: &std::path::Path, more: &[u8]) {
+        use std::io::Write as _;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .and_then(|mut file| file.write_all(more))
+            .expect("added");
+    }
+
+    // The same finding: a talk a stage ended was let go at once, so
+    // with a look carrying no more than its most, a line still being
+    // written as the stage was carried would never cross.
+    #[test]
+    fn a_talk_ended_before_a_line_still_being_written_is_followed_until_that_line_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = talk_of(
+            dir.path(),
+            b"{\"stage\":\"replied\"}\n{\"stage\":\"came\",\"text\":\"a pl",
+        );
+        let mut following = following_from(dir.path(), 0);
+        let carried = |following: &mut Following| -> Vec<String> {
+            let looked = following.look();
+            looked.into_iter().map(|replies| replies.lines).collect()
+        };
+        assert_eq!(
+            carried(&mut following),
+            ["{\"stage\":\"replied\"}\n"],
+            "the stage that ends it is carried, and not the line still being written"
+        );
+        assert!(carried(&mut following).is_empty(), "nor is it at the next");
+        add(&path, b"an concluded\"}\n");
+        assert_eq!(
+            carried(&mut following),
+            ["{\"stage\":\"came\",\"text\":\"a plan concluded\"}\n"],
+            "the line is carried once it ends, though the talk had ended"
+        );
+        assert!(carried(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"stage\":\"over\"}\n");
+        assert!(
+            carried(&mut following).is_empty(),
+            "and a talk all carried as it ended is followed no further"
+        );
+
+        // An ended talk that can't be read is let go, where one not
+        // ended is looked at again: a line that isn't UTF-8, begun
+        // before the stage was carried.
+        let path = talk_of(dir.path(), b"{\"stage\":\"failed\"}\n\xff");
+        let mut following = following_from(dir.path(), 0);
+        assert_eq!(carried(&mut following), ["{\"stage\":\"failed\"}\n"]);
+        add(&path, b"\n");
+        assert!(carried(&mut following).is_empty(), "it can't be read");
+        std::fs::write(&path, b"{\"stage\":\"failed\"}\n{\"stage\":\"over\"}\n").expect("written");
+        assert!(
+            carried(&mut following).is_empty(),
+            "an ended talk that couldn't be read is followed no further"
+        );
+    }
+
+    // KP0L6A's note on the bound of what a look carries (its go of 5
+    // December 2026): a talk whose bytes are no text had its failed
+    // read said at every look, each second for up to a day.
+    #[test]
+    fn a_talk_that_cant_be_read_is_said_once_until_a_read_of_it_works() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = talk_of(dir.path(), b"\xff\n");
+        let mut following = following_from(dir.path(), 0);
+        let said = || {
+            let said = crate::lines::said();
+            let of_it = said
+                .iter()
+                .filter(|line| line.contains("reading the talk t1"));
+            of_it.count()
+        };
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "it can't be read");
+        }
+        assert_eq!(said(), 1, "a read that fails at each look is said once");
+        std::fs::write(&path, b"{\"stage\":\"came\"}\n").expect("written");
+        assert_eq!(following.look().len(), 1, "a read that works is carried");
+        add(&path, b"\xff\n");
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "it can't be read again");
+        }
+        assert_eq!(said(), 2, "and a read that fails after it is said anew");
+    }
+
+    /// The lines said of reading the talk `talk`.
+    fn said_of_reading(talk: &str) -> Vec<String> {
+        let reading = format!("reading the talk {talk} ");
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains(&reading)).collect()
+    }
+
+    // Our council on saying an unread talk once (F17, F18, F20): a
+    // talk whose bytes are no text fails every look for as long as it
+    // is written to, since each look reads the same bytes again. Said
+    // once, nothing told a talk still held back from one whose read
+    // failed for a second, nor named a read that came to fail another
+    // way.
+    #[test]
+    fn a_talk_still_unread_is_said_each_hour_of_looks_and_as_it_fails_another_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = talk_of(dir.path(), b"\xff\n");
+        let mut following = following_from(dir.path(), 0);
+        // A look comes each second, so an hour of them.
+        for _ in 0..3_600 {
+            assert!(following.look().is_empty(), "it can't be read");
+        }
+        let said = said_of_reading("t1");
+        assert_eq!(said.len(), 1, "an hour of failed looks is said once");
+        assert!(following.look().is_empty(), "nor at the next");
+        let said = said_of_reading("t1");
+        assert!(
+            said.len() == 2 && said[1].contains("failed look 3601 in a row"),
+            "the first look of the next hour says it again, and how long it has failed: {said:?}"
+        );
+
+        // A read that works makes the next failure news, though it
+        // carries nothing: here a line not yet ended.
+        std::fs::write(&path, b"{\"sta").expect("written");
+        assert!(following.look().is_empty(), "no line of it has ended");
+        std::fs::write(&path, b"\xff\n").expect("written");
+        assert!(following.look().is_empty(), "it can't be read again");
+        let said = said_of_reading("t1");
+        assert!(
+            said.len() == 3 && said[2].contains("failed look 1 in a row"),
+            "a failure after a read that worked is said anew: {said:?}"
+        );
+
+        // A folder where the file was fails the read another way.
+        std::fs::remove_file(&path).expect("removed");
+        std::fs::create_dir(&path).expect("made");
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "a folder is no talk's file");
+        }
+        let said = said_of_reading("t1");
+        assert_eq!(
+            said.len(),
+            4,
+            "a read failing another way is said: {said:?}"
+        );
+    }
+
+    // The same round (F19, F21): the other end names the talks it
+    // follows as each link opens and as a worker's presence moves, and
+    // a talk named again was taken up as one never read.
+    #[test]
+    fn each_unread_talk_is_said_once_and_not_again_for_being_followed_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let first = talk_of(dir.path(), b"\xff\n");
+        let second = steer::replies(dir.path(), "SAK9FZ", "t2").expect("a talk's file");
+        std::fs::copy(&first, &second).expect("written");
+        let talks = |ids: &[&str]| -> Vec<Talk> {
+            let talk = |id: &&str| Talk {
+                address: "SAK9FZ".to_owned(),
+                id: (*id).to_owned(),
+                has: 0,
+            };
+            ids.iter().map(talk).collect()
+        };
+        let mut following = Following::new(dir.path().to_owned());
+        following.follow(talks(&["t1", "t2"]));
+        for _ in 0..3 {
+            assert!(following.look().is_empty(), "neither can be read");
+        }
+        let said = [said_of_reading("t1").len(), said_of_reading("t2").len()];
+        assert_eq!(said, [1, 1], "each talk that can't be read is said once");
+        for _ in 0..3 {
+            following.follow(talks(&["t1"]));
+            assert!(following.look().is_empty(), "neither can be read");
+        }
+        let said = [said_of_reading("t1").len(), said_of_reading("t2").len()];
+        assert_eq!(
+            said,
+            [1, 1],
+            "and a talk followed anew is said no more for it"
+        );
+    }
+
+    // The same round (F17): a talk let go with its last read failing
+    // went with no line saying what of it was never carried.
+    #[test]
+    fn a_talk_let_go_unread_is_said_to_go_with_what_was_never_carried() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = talk_of(dir.path(), b"{\"stage\":\"replied\"}\n");
+        let mut following = following_from(dir.path(), 0);
+        assert_eq!(
+            following.look().len(),
+            1,
+            "the stage that ends it is carried"
+        );
+        add(&path, b"\xff\n");
+        assert!(following.look().is_empty(), "what follows can't be read");
+        let said = crate::lines::said();
+        let gone: Vec<&String> = said
+            .iter()
+            .filter(|line| line.contains("the talk t1 for SAK9FZ is followed no more"))
+            .collect();
+        assert!(
+            gone.len() == 1 && gone[0].contains("past 20 bytes"),
+            "an ended talk let go unread says what was never carried: {said:?}"
+        );
+    }
+
+    // The same finding: a link that drops while a line longer than a
+    // look carries is crossing leaves the other end's copy within that
+    // line, and the link made next takes the talk up from there, having
+    // seen none of how the line began.
+    #[test]
+    fn a_talk_taken_up_within_a_long_line_that_ends_it_is_followed_no_further() {
+        const MOST: usize = steer::READ_MOST;
+        let far = tempfile::tempdir().expect("a temporary folder");
+        let near = tempfile::tempdir().expect("a temporary folder");
+        // The talk's first line, in three parts, ends it.
+        let written = format!(
+            "{{\"stage\":\"replied\",\"text\":\"{}\"}}\n",
+            "a".repeat(2 * MOST + MOST / 2)
+        );
+        let path = talk_of(far.path(), written.as_bytes());
+        let copy = talk_of(near.path(), b"");
+        let keep = |following: &mut Following| {
+            let looked = following.look();
+            for replies in &looked {
+                assert!(
+                    replies.lines.len() <= MOST,
+                    "one look carries {} bytes, past the most it may",
+                    replies.lines.len()
+                );
+                steer::append(&copy, replies.from, &replies.lines).expect("appended");
+            }
+            looked.len()
+        };
+        let mut following = following_from(far.path(), 0);
+        assert_eq!(keep(&mut following), 1, "the first part");
+        assert_eq!(keep(&mut following), 1, "and the second");
+        drop(following);
+
+        // The other end's copy stands within the line, so it names the
+        // talk as open still, with how much of it it has.
+        let open = steer::open_talks(near.path());
+        assert_eq!(
+            open.iter().map(|talk| talk.has).collect::<Vec<_>>(),
+            [u64::try_from(2 * MOST).expect("a count of bytes")],
+            "a copy that ends within a line is asked for from where it ends"
+        );
+        let mut following = Following::new(far.path().to_owned());
+        following.follow(open);
+        assert_eq!(keep(&mut following), 1, "the last part");
+        assert!(
+            std::fs::read(&copy).expect("read") == written.as_bytes(),
+            "all of it is carried, in order"
+        );
+        assert_eq!(keep(&mut following), 0, "which is all the file held");
+        add(&path, b"{\"stage\":\"over\"}\n");
+        assert_eq!(
+            keep(&mut following),
+            0,
+            "a talk ended by a line whose beginning this link never carried is followed no further"
+        );
+        assert!(
+            steer::open_talks(near.path()).is_empty(),
+            "and the other end, whose copy holds the stage, asks for no more of it"
+        );
+    }
+
+    // Our council on the most a look carries of a talk (F36): the most
+    // was of the bytes read, and nothing said how long the line that
+    // carries them is, which is what a most over a link's lines will
+    // be held against.
+    #[test]
+    fn a_look_of_a_talk_said_as_a_line_is_at_most_six_times_what_it_carries() {
+        const MOST: usize = steer::READ_MOST;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Control bytes, each said in six as JSON, in lines of a
+        // kibibyte: twice what a look carries.
+        let mut line = vec![1; 1023];
+        line.push(b'\n');
+        talk_of(dir.path(), &line.repeat(2 * MOST / 1024));
+        let mut following = following_from(dir.path(), 0);
+        let mut looks = 0;
+        loop {
+            let looked = following.look();
+            if looked.is_empty() {
+                break;
+            }
+            for replies in looked {
+                let said = serde_json::to_vec(&crate::link::Frame::Replies(replies))
+                    .expect("a frame is said as JSON")
+                    .len();
+                assert!(
+                    said <= 6 * MOST + 1024,
+                    "a look's line is {said} bytes, past six times the most it carries and a \
+                     kibibyte for whose talk it is"
+                );
+            }
+            looks += 1;
+        }
+        assert_eq!(looks, 2, "the talk is carried in two looks");
     }
 }
