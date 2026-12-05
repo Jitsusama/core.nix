@@ -1045,7 +1045,31 @@ Three seams shape a link:
   own store holds, so only sessions of this realm cross, and no flow
   between realms widens. A link's far end that is a worker telling of
   a session as `relayedFrom` anywhere is a word it can't say, dropped,
-  and no node tells a stub again, so a stub is one hop. A machine that
+  and no node tells a stub again, so a stub is one hop. Where a
+  machine is told a stub of a session and links that session's own
+  machine too, that machine's own word is the one kept, whichever
+  came first. It takes the place of a stub that names it, and the
+  leases held with the stub are let go first. A stub that names the
+  machine whose word is held waits behind it, in reach or out of it:
+  the link that told it holds it and puts it again as the store's
+  presences move, so it lands once that word is let go, and the log
+  is told nothing of its wait. One refused outright after it waited,
+  its session come to be held under a third machine, is said once.
+  A worker that speaks for a session a stub names as living on its
+  machine takes no other session's name by it, the stub being a
+  node's word of that very session; nor does a word of the worker's
+  signed with that session's name, which waits for the worker's own
+  word of the session as one between its presences does. A session
+  of this machine's own that says `relayedFrom` is no stub. A stub
+  that gave way isn't held, even among those that wait, so where its
+  machine's word is let go before the stub is told again, as it is
+  when it changes or its link opens again, nothing stands for the
+  session until it is. While the machine's word is held, in reach or
+  out of it, the session is reached by that machine's own link
+  alone: one whose link dropped reads as out of reach here though
+  the node that told the stub still reaches it. Most often that word
+  is let go by the session ending, and the stub that waited then
+  stands for it until its teller says the end too. A machine that
   dials this node, rather than being dialled by it, runs its own end
   and is told none. The name it
   first says hello as is the one it
