@@ -9894,6 +9894,86 @@ mod tests {
                 "and so does kestrel's {path} here"
             );
         }
+        assert_eq!(
+            there(&skiff, top, "README.md").as_deref(),
+            Some(TOP_README),
+            "while its README crosses, as a quest above another's does"
+        );
+
+        // Council 000037: what skiff said it holds was let go while the
+        // stop stood, and skiff, which shared it whole all along, says it
+        // again only as it changes.
+        kestrel.places.offer(top, &[]).expect("shared by name");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md").as_deref(),
+            Some("skiff's notes\n"),
+            "shared by name, what skiff holds of it comes with nothing changed there"
+        );
+    }
+
+    // Council 000037: a stop lifted where the quest's record isn't here
+    // said a machine sharing it brings it, and nothing came until that
+    // machine changed a file or the link was made again.
+    #[test]
+    fn a_stop_lifted_where_the_quest_isnt_here_brings_it_from_a_peer() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("a person unshares what was never here");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(kestrel.read("README.md"), None, "stopped, it isn't brought");
+
+        let nothing = kestrel.places.offer(QUEST, &[]);
+        nothing.expect_err("nothing here to share");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "the stop lifted, skiff brings it with nothing changed there"
+        );
+    }
+
+    // Council 000037: a mark left beside a ledger that is no quest
+    // above's, as an unshare cut short between its two writes leaves,
+    // had the quest cross whole on, each keep of its ledger passed over
+    // in silence.
+    #[test]
+    fn a_ledger_left_beside_a_persons_stop_is_ended_at_the_next_look() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert!(kestrel.places.ledgers().shares(QUEST), "taken up");
+
+        let mark = format!("{QUEST}.unshared");
+        fs::write(kestrel.places.state.join("shared").join(mark), "").expect("marked");
+        skiff.write("README.md", "# Changed on skiff\n");
+        let before = crate::lines::said().len();
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "the look ends the share the stop left"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "and nothing more of it crosses"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(QUEST) && line.contains("a person stopped"))
+            .count();
+        assert!(said >= 1, "said in the log");
     }
 
     #[test]
