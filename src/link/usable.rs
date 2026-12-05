@@ -10,7 +10,9 @@
 //! over a link to one a group is judged, and a message for a peer no
 //! presence names, by its address, is held back until a session the
 //! worker sends says it is reached by that address: one its presence
-//! lists, or its own id. What the session said counts ([`Reached`]),
+//! is judged by, the first 64 it lists that are spelled as an address,
+//! its own address where it lists it at all, or its own id. What the
+//! session said counts ([`Reached`]),
 //! whatever this end kept of it, since a worker's presence may be kept
 //! without a name another session holds, held back to be judged, or not
 //! taken at all, and its session hears its address on its machine all
@@ -28,12 +30,13 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::forage;
 use crate::mesh::within;
 use crate::store::Presence;
 
 /// The addresses and groups of some machine's sessions, as presences name
-/// them: addresses upper case and groups lower case, as targets are
-/// matched.
+/// them: addresses upper case and groups as the mesh reads them
+/// ([`group_written`]), as targets are matched.
 #[derive(Debug, Default)]
 struct Members {
     addresses: HashSet<String>,
@@ -41,26 +44,49 @@ struct Members {
 }
 
 /// The addresses a session a link's far end sent says messages reach it
-/// by: those its presence lists and its own id, upper case, as it said
-/// them, before this end judged what it keeps of that presence.
+/// by: those its presence is judged by, its own id, and the address it
+/// always has where it lists it, upper case, as it said them, before
+/// this end judged what it keeps of that presence.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Reached(HashSet<String>);
 
 impl Reached {
-    /// What `session`, whose presence says `body`, says it is reached by.
+    /// What `session`, whose presence says `body`, says it is reached
+    /// by: its own id, and the addresses its presence is judged by
+    /// ([`forage::addresses`]), those spelled as an address and the
+    /// first 64 of them. A link holds this for each of a
+    /// worker's sessions for as long as it lives, and a presence lists
+    /// as many names as its frame holds, so read whole a worker could
+    /// park a frame's worth for each; and a name past those judged is
+    /// named in no refusal and kept in no presence, so it counts for
+    /// nothing here either, and routing reads the one list judging
+    /// does. The address it always has ([`super::sessions_own`]) is
+    /// listed last, after each quest it was on, so where its presence
+    /// lists it at all it is counted by itself rather than lost to the
+    /// 64; one that doesn't list it isn't reached by it.
     #[must_use]
     pub fn said(session: &str, body: &Value) -> Self {
-        let mut members = Members::default();
-        members.add(body);
-        members.addresses.insert(session.to_ascii_uppercase());
-        Self(members.addresses)
+        let all = body.get("addresses").unwrap_or(&Value::Null);
+        let listed = forage::addresses(all);
+        let own = super::sessions_own(session);
+        let lists_own = all.as_array().is_some_and(|all| {
+            (all.iter().filter_map(Value::as_str)).any(|one| one.eq_ignore_ascii_case(&own))
+        });
+        Self(
+            std::iter::once(session)
+                .chain(lists_own.then_some(own.as_str()))
+                .chain(listed.iter().map(String::as_str))
+                .map(str::to_ascii_uppercase)
+                .collect(),
+        )
     }
 }
 
 impl Members {
-    /// Adds the addresses and groups `body`, a presence's, names. Case is
-    /// folded as ASCII alone, as names are compared everywhere else, so
-    /// no spelling folds by Unicode into another session's address.
+    /// Adds the addresses and groups `body`, a presence's, names. An
+    /// address's case is folded as ASCII alone, as names are compared
+    /// everywhere else, so no spelling folds by Unicode into another
+    /// session's address.
     fn add(&mut self, body: &Value) {
         let names = |field: &str| {
             body.get(field)
@@ -73,7 +99,7 @@ impl Members {
         self.addresses
             .extend(names("addresses").into_iter().map(str::to_ascii_uppercase));
         self.groups
-            .extend(names("groups").into_iter().map(str::to_ascii_lowercase));
+            .extend(names("groups").into_iter().map(group_written));
     }
 
     /// Whether `target`, a message's, names one of these.
@@ -85,11 +111,39 @@ impl Members {
     }
 }
 
+/// A group `said` in a presence or as a message's target, as it is
+/// matched: lower case, with `/` between its parts. The mesh reads
+/// `.` and `/` alike there and writes a group in lower case as
+/// Unicode lower-cases it, which is no case folding
+/// ([`crate::mesh::group_for`]), and a worker's socket keeps the
+/// groups a session lists as the mesh writes them, so one spelled
+/// either way is the same group here as it is there. Unlike an
+/// address, a group is no session's alone: listing one is how a
+/// session joins it, so a spelling that folds into it takes nothing
+/// a plain one wouldn't.
+///
+/// It is one rule for every word, a group to the mesh or not, and a
+/// peer's own spelled as a group among them, which is matched as any
+/// group is and never by the address it names. So two words that
+/// matched by their letters in lower case, as every group once was
+/// matched, still do: alike, one under the other, or a quest down
+/// another's chain ([`within`]). The quest groups a worker's stub is
+/// cut by are read so too ([`super::interest`]).
+///
+/// Each `.` is made a `/` before the case is lowered, and the order
+/// holds the two spellings alike: Unicode lower-cases a capital
+/// sigma by what follows it, and reads past a `.` to the next
+/// letter but not past a `/`, so lowered first the one word spelled
+/// both ways would come out as two.
+pub(super) fn group_written(said: &str) -> String {
+    said.replace('.', "/").to_lowercase()
+}
+
 /// What a message is sent to, where it can be judged.
 enum Target {
     /// A peer, by its address, upper case.
     Address(String),
-    /// A group, lower case.
+    /// A group, as it is matched ([`group_written`]).
     Group(String),
 }
 
@@ -103,7 +157,7 @@ impl Target {
         if let Some(address) = to.strip_prefix('@') {
             Some(Self::Address(address.to_ascii_uppercase()))
         } else if to.starts_with('#') {
-            Some(Self::Group(to.to_ascii_lowercase()))
+            Some(Self::Group(group_written(to)))
         } else {
             None
         }
@@ -169,8 +223,8 @@ impl Lives {
 
     /// Counts what each of `said`, the sessions the far end sent over
     /// this link, says it is reached by, so a worker is sent a message
-    /// for a peer no presence names once a session of its own says that
-    /// address or holds it as its id.
+    /// for a peer no presence names once a session of its own says it
+    /// is reached by that address ([`Reached::said`]).
     #[must_use]
     pub fn hearing<'a>(mut self, said: impl IntoIterator<Item = &'a Reached>) -> Self {
         for Reached(addresses) in said {
@@ -337,6 +391,53 @@ mod tests {
     }
 
     #[test]
+    fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
+        // Proves a session's word counts for its own id, the address
+        // it always has and the addresses its presence is judged by,
+        // those spelled as an address and the first 64 of them, and
+        // for nothing else it lists: a link holds what each of a
+        // worker's sessions said for as long as it lives, a presence
+        // may list as many names as a frame holds, and a name past
+        // those judged was named in no refusal and kept in no
+        // presence, yet took mail (our council, 5 December 2026). Its
+        // own address is listed last, after each quest it was on, so
+        // it counts however many come before it.
+        let session = "20261205-0a1b2c3d4e5f";
+        let mut many = vec!["not an address".to_owned()];
+        many.extend((0..2000).map(|n| format!("addr{n:04}")));
+        many.push("2c3d4e5f".to_owned());
+        let Reached(counted) = Reached::said(session, &json!({"addresses": many}));
+        assert!(
+            counted.len() <= 66,
+            "{} names are counted for one session",
+            counted.len()
+        );
+        assert!(
+            ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR0063"]
+                .iter()
+                .all(|name| counted.contains(*name)),
+            "its own id and the first 64 addresses it lists count"
+        );
+        assert!(
+            counted.contains("2C3D4E5F"),
+            "its own address counts, listed past the 64 as it is"
+        );
+        let Reached(unlisted) = Reached::said(session, &json!({"addresses": ["addr0000"]}));
+        assert!(
+            !unlisted.contains("2C3D4E5F"),
+            "one that doesn't list its own address isn't reached by it"
+        );
+        assert!(
+            !counted.contains("NOT AN ADDRESS"),
+            "one no address is spelled as counts for nothing"
+        );
+        assert!(
+            !counted.contains("ADDR0064") && !counted.contains("ADDR1999"),
+            "one past the 64 counts for nothing"
+        );
+    }
+
+    #[test]
     fn a_message_whose_addressing_cant_be_judged_goes() {
         // Proves a message with no targets, or one that isn't an address
         // or a group, is taken as usable anywhere.
@@ -433,5 +534,112 @@ mod tests {
         );
 
         assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
+    }
+
+    /// Where kestrel's one session lists `kestrels` and osprey's
+    /// `ospreys`, as kestrel's link, a worker's, judges.
+    fn listing(kestrels: &str, ospreys: &str) -> Lives {
+        Lives::of(
+            &[
+                presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
+                presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
+            ],
+            "kestrel",
+            true,
+            NOW,
+        )
+    }
+
+    // The owner's note on #819: a worker's socket keeps a group as
+    // the mesh writes it, and the link matched one by its letters as
+    // they were said, lower case. The mesh reads `.` and `/` alike
+    // between a group's parts, so a session that listed a group one
+    // way was held to live outside it when a message, or a member
+    // elsewhere, spelled it the other, and heard none of it.
+    #[test]
+    fn a_group_is_matched_as_the_mesh_writes_it_however_it_is_spelled() {
+        let none = |_: &str| None;
+        let to = |group: &str| json!({"to": [group]});
+
+        let dotted = listing("#Repo.Mycelium", "#repo/mycelium");
+        assert!(dotted.use_for(&to("#repo/mycelium"), none), "a member");
+        assert!(dotted.use_for(&to("#REPO.MYCELIUM"), none), "a member");
+        assert!(dotted.use_for(&to("#repo"), none), "one above its group");
+        let slashed = listing("#repo/mycelium", "#repo.mycelium");
+        assert!(slashed.use_for(&to("#Repo.Mycelium"), none), "a member");
+
+        // One only another machine's session lists is still held back,
+        // however either spells it: the first by how a presence is
+        // read, the second by how a target is too.
+        let elsewhere = listing("#harness", "#Repo.Mycelium");
+        assert!(!elsewhere.use_for(&to("#repo/mycelium"), none));
+        assert!(
+            !elsewhere.use_for(&to("#repo.mycelium"), none),
+            "a target is read as a presence's group is"
+        );
+    }
+
+    // Our round on #850 (F25 to F31): the rule first read a group
+    // through the mesh and kept the letters of any word it read none
+    // in, of a peer's own, and of one beyond ASCII. A word kept so and
+    // one rewritten no longer met, so some that matched before
+    // stopped; and the mesh and a worker's socket fold by Unicode,
+    // which the link refused. It is one rule for every word. In each
+    // row osprey lists what makes the group known, so a miss at
+    // kestrel is held back and no row passes as known nowhere. Our
+    // second round (F56, F57): a target read wrongly is known nowhere
+    // and goes everywhere, so each odd spelling is sent to in a row
+    // that must be held back; and nothing held the `.` being read
+    // before the case is lowered.
+    #[test]
+    fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
+        let none = |_: &str| None;
+        let to = |group: &str| json!({"to": [group]});
+        // What kestrel lists, what osprey lists, what is sent to, and
+        // whether kestrel's link uses it.
+        let rows = [
+            // No group to the mesh: by its letters, lower case.
+            ("#Odd Word", "#odd word", "#odd word", true),
+            ("#harness", "#Odd Word", "#odd word", false),
+            ("#harness", "#odd word", "#ODD Word", false),
+            // A group to the mesh, sent to in capitals and dotted.
+            ("#harness", "#repo/mycelium", "#REPO.MYCELIUM", false),
+            // Nor is its `.` told from its `/`.
+            ("#Odd Word.x", "#odd word/x", "#odd word/x", true),
+            // One under a group, itself no group to the mesh, is under
+            // it still, as it was by its letters.
+            ("#a.b/c d", "#a.b", "#a.b", true),
+            ("#a.b/caf\u{e9}", "#a/b", "#A.B", true),
+            // A peer's own spelled as a group is matched as any is.
+            ("#peer.abc", "#peer/abc", "#Peer/ABC", true),
+            ("#harness", "#peer.abc", "#peer/abc", false),
+            ("#peer.abc/x", "#peer/abc", "#peer.abc", true),
+            // An address listed as a group is under no group.
+            ("@a.b", "#peer/a/b", "#peer/a", false),
+            // A quest named down another's chain, dotted.
+            ("#Quest.root.4uhc5q", "#quest/4uhc5q", "#quest/4uhc5q", true),
+            // Case folds as the mesh folds it, by Unicode: the Kelvin
+            // sign is a `k` there, in a presence and in a target.
+            ("#\u{212a}in", "#kin", "#kin", true),
+            ("#harness", "#kin", "#\u{212a}in", false),
+            ("#harness", "#\u{212a}in", "#kin", false),
+            // A capital sigma is lowered by what follows it, a `.` read
+            // past and a `/` not: the `.` is read first, so the word
+            // spelled both ways is one.
+            (
+                "#\u{391}\u{3a3}.x",
+                "#\u{391}\u{3a3}/x",
+                "#\u{391}\u{3a3}/x",
+                true,
+            ),
+        ];
+        for (kestrels, ospreys, sent, used) in rows {
+            let lives = listing(kestrels, ospreys);
+            assert_eq!(
+                lives.use_for(&to(sent), none),
+                used,
+                "kestrel lists {kestrels}, osprey {ospreys}, sent to {sent}"
+            );
+        }
     }
 }
