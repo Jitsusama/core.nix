@@ -6625,13 +6625,18 @@ first such line is read the node marks its tray as one lanes say into,
 and from then on every record read, and every unit it tells, carries
 `"by": "worker"`, to every reader, whichever saying it holds: how a
 record stands, ended or not, is that account's word as much as what a
-unit holds. The mark rests in `sensed.json` as `"lanes": true` and
-never clears, so a node that starts again marks on. It holds among
-builds that know it: an older one started over the file writes it
-again without the mark. Only putting that file away while the node is
-down takes it off, and what changes held goes with it. A cell told so
-takes it as a pointer to read the source by its own reach, never as
-proof of what the source holds.
+unit holds, and a sense the node itself refused is marked with the
+rest, the mark being the tray's. It rests in `sensed.json` as
+`"lanes": true`, and nothing said to the node clears it, so a node
+that starts again marks on. It goes only as that file does. Where a
+person puts the file away while the node is down, or the node can't
+take it up as it starts, what changes held goes with the mark. Where
+a build from before the mark is started over the file, it writes the
+file again without it, and a newer build then tells what that one
+kept unmarked until the worker's account next says what it found, as
+a room's reader does at every reading. A cell told so takes it as a
+pointer to read the source by its own reach, never as proof of what
+the source holds.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
@@ -8511,9 +8516,9 @@ new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither
 written through nor followed nor waited on. No cell, sense or record
 rests there. Whether the worker's account ever said into the tray
-rests beside them, as `"lanes": true`, and nothing clears it but
-putting the file away while the node is down; a build that doesn't
-know the mark writes the file without it. A node
+rests beside them, as `"lanes": true`, which nothing said to the node
+clears and which goes only as the file does
+([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
 receptor's lines, so nothing else is taken from that file. Nothing of
