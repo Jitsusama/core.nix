@@ -14,6 +14,13 @@ area, each a module of `tests.rs` that shares its helpers:
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
   connection's next presence is judged as a first one.
+- `hyphae.rs`: the quests its node's store holds, read by a room's
+  session. A page of the index held to its records and its bytes, one
+  record, and one document on the terms the node sends one on; a hold
+  that doesn't read the realm reads none, a store that can't be read
+  is never answered as one that holds none, and what an asker costs
+  the node is held: two looks at once, and so many lines of the log a
+  minute.
 - `leases.rs`: the leases a worker's session says it holds. The node
   writes its holding as this machine's own, within bounds and a pace,
   and lets it go wherever it lets the session's presence go, while it

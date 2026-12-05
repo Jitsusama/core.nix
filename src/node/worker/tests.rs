@@ -12,6 +12,7 @@ use super::super::tests::{alone_with, bare};
 mod again;
 mod groups;
 mod hold;
+mod hyphae;
 mod leases;
 mod lend;
 mod own;
@@ -279,6 +280,12 @@ impl Client {
         self.writing
             .write_all(line.as_bytes())
             .expect("the line is sent");
+    }
+
+    /// Whether the node hung up, saying nothing more.
+    pub(super) fn hung_up(&mut self) -> bool {
+        let mut line = String::new();
+        matches!(self.lines.read_line(&mut line), Ok(0))
     }
 
     pub(super) fn next(&mut self) -> Value {

@@ -26,7 +26,7 @@ use crate::wire::Request;
 /// reading lane's own session in hold 5e551011, where this process runs
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
-fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {
+pub(super) fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {
     room_below(dir, said, Some(4242))
 }
 
