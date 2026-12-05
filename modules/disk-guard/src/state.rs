@@ -65,6 +65,13 @@ pub struct Memory {
     /// taken as frozen.
     #[serde(default)]
     pub unfrozen: Vec<(u32, u64, f64)>,
+    /// The frozen writers systemd last didn't say were frozen or not, by
+    /// unit, with the monotonic time it was asked and why it went
+    /// unanswered: each is asked again a minute on, not at every step, and
+    /// told of once for each reason. Never saved, as a guard started asks
+    /// afresh.
+    #[serde(skip)]
+    pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
@@ -140,6 +147,7 @@ impl Default for Memory {
             frozen: Vec::new(),
             spared: Vec::new(),
             unfrozen: Vec::new(),
+            unanswered: std::collections::BTreeMap::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),
