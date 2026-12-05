@@ -8236,7 +8236,13 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let unkept = inner.kits.hear(&machines, now);
-            let decision = placement::decide_newest(work, &machines, &loads, &refused, &inner.kits);
+            // A run is no start kept, so it fills no room.
+            let decide = if counts == Counts::Run {
+                placement::decide_run
+            } else {
+                placement::decide_newest
+            };
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
@@ -37925,6 +37931,37 @@ exec sleep 30 >/dev/null 2>&1
             placed(Counts::Run).as_deref(),
             Some("wren"),
             "but a run, which starts no session, still reaches it"
+        );
+    }
+
+    // A run was weighed as a start is, so a burst of them, which no
+    // start kept counts, all filled the tightest room.
+    #[tokio::test]
+    async fn a_run_is_weighed_to_fill_no_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let keeps = |counts: Counts| {
+            let (decision, _) = shared.decided(
+                &work(vec![Need::Machine("wren".to_owned())]),
+                counts,
+                None,
+                Screen::Ground,
+                &person,
+            );
+            decision.weights.keeps
+        };
+        let starting = placement::Weights::STARTING.keeps;
+        let (start, would) = (keeps(Counts::Never), keeps(Counts::Always));
+        assert!(
+            start.is_some() && (start, would) == (starting, starting),
+            "a start, and an ask of where one would go, fill the tightest room: \
+             {start:?}, {would:?}"
+        );
+        assert_eq!(
+            keeps(Counts::Run),
+            None,
+            "a run keeps to nothing, so it goes where the most room is"
         );
     }
 
