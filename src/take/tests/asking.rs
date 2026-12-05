@@ -36,6 +36,11 @@ fn unit_says(places: &harness::Places, word: &str) {
     std::fs::rename(&beside, places.said.join(harness::NAME)).expect("and moved into place");
 }
 
+/// Asks the unit to take `path`, as a node that found it signed does.
+fn asks(places: &harness::Places, path: &Path) {
+    harness::write(places, path).expect("the ask is written");
+}
+
 /// What `future` has answered by now, polled once.
 fn futures_now<F: Future + Unpin>(future: &mut F) -> Option<F::Output> {
     use std::task::{Context, Poll, Waker};
@@ -52,12 +57,12 @@ async fn a_harness_is_asked_of_its_unit_and_taken_once_the_unit_says_so() {
     // An earlier ask for the same build left the unit's word of it.
     unit_says(places, &format!("took {}", path.display()));
     let before = harness::said_before(places);
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     let ask = places.asks.join("node-harness");
     assert_eq!(
         std::fs::read_to_string(&ask).ok(),
-        Some(format!("{}\n", path.display())),
-        "the ask is the path alone, a line, under the profile's name"
+        Some(format!("{} sha256-AAAA\n", path.display())),
+        "the ask is the path, a space and its hash, a line, under the profile's name"
     );
     assert_eq!(
         std::fs::read_dir(&places.asks).expect("its asks").count(),
@@ -98,7 +103,7 @@ async fn a_harness_its_unit_refuses_is_refused_in_the_units_words() {
     let (tern, _, path) = with_a_harness_whose_unit_says();
     let places = &tern.given.harness;
     let before = harness::said_before(places);
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     let (_tells, mut moved) = mpsc::unbounded_channel();
     std::fs::remove_file(places.asks.join("node-harness")).expect("the ask is read");
     unit_says(
@@ -123,7 +128,7 @@ async fn a_units_refusal_crosses_without_a_caches_secrets() {
     let (tern, _, path) = with_a_harness_whose_unit_says();
     let places = &tern.given.harness;
     let before = harness::said_before(places);
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     let (_tells, mut moved) = mpsc::unbounded_channel();
     std::fs::remove_file(places.asks.join("node-harness")).expect("the ask is read");
     unit_says(
@@ -151,7 +156,7 @@ async fn an_ask_nothing_reads_or_says_nothing_of_is_refused_saying_which() {
     let ask = places.asks.join("node-harness");
     let (_tells, mut moved) = mpsc::unbounded_channel();
 
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     assert_eq!(
         harness::taken(places, (&path, None), &mut moved, WITHIN).await,
         Err(format!(
@@ -167,7 +172,7 @@ async fn an_ask_nothing_reads_or_says_nothing_of_is_refused_saying_which() {
         "and taken away, so nothing moves unasked later"
     );
 
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     // The unit reads it, and ends before it says anything.
     std::fs::remove_file(&ask).expect("the ask is read");
     assert_eq!(
@@ -187,7 +192,7 @@ async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
     let (tern, _, path) = with_a_harness();
     let places = &tern.given.harness;
     let ask = places.asks.join("node-harness");
-    harness::write(places, &path).expect("the ask is written");
+    asks(places, &path);
     let (tells, mut moved) = mpsc::unbounded_channel();
     {
         let waiting = harness::taken(places, (&path, None), &mut moved, WITHIN);
@@ -213,7 +218,7 @@ async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
     }
 
     let other = tern.build("ppp-harness", false);
-    harness::write(places, &other).expect("the ask is written");
+    asks(places, &other);
     // The unit reads it, and the profile stays where it was.
     std::fs::remove_file(&ask).expect("the ask is read");
     assert_eq!(
@@ -227,4 +232,81 @@ async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
         )),
         "an ask read with the profile left is never a bare timeout"
     );
+}
+
+// The room image's writer, root's, reads an ask as a path and the hash
+// it must have, and takes the path only where its own hash of it is
+// that one: an ask of the path alone it refused, every time (5
+// December 2026).
+#[tokio::test]
+async fn a_harness_is_asked_of_its_unit_by_its_path_and_the_hash_nix_gives_it() {
+    let (tern, _, path) = with_a_harness();
+    let ask = tern.given.harness.asks.join(harness::NAME);
+    let take = Take {
+        kind: Kind::Harness,
+        path: path.clone(),
+    };
+    // No unit reads the ask here, so the take is left waiting on one,
+    // and the ask is waited on as it is moved into place.
+    let (heard, mut moved) = mpsc::unbounded_channel();
+    let mut watching = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+        let _ = heard.send(());
+    })
+    .expect("a watch is made");
+    notify::Watcher::watch(
+        &mut watching,
+        &tern.given.harness.asks,
+        notify::RecursiveMode::NonRecursive,
+    )
+    .expect("its asks are watched");
+    let written = async {
+        loop {
+            if let Ok(asked) = std::fs::read_to_string(&ask) {
+                return asked;
+            }
+            moved.recv().await;
+        }
+    };
+    let asked = tokio::select! {
+        ended = here(&tern.given, &take) => {
+            panic!("it ended with no unit to read its ask: {ended:?}")
+        }
+        asked = written => asked,
+    };
+    assert_eq!(
+        asked,
+        format!("{} sha256-AAAA\n", path.display()),
+        "the path, one space, the hash nix's record of it holds, a line"
+    );
+}
+
+// The bound only keeps the run short where the take is left waiting on
+// a unit, as before this it was: a take refused ends on no clock.
+#[tokio::test]
+async fn a_harness_whose_hash_nix_spells_otherwise_is_asked_of_no_unit() {
+    let tern = stood();
+    for (name, found) in [
+        ("unhashed-harness", "\"sha256:1bbb\""),
+        ("unspelled-harness", "{\"algorithm\":\"sha256\"}"),
+    ] {
+        let path = tern.build(name, false);
+        let take = Take {
+            kind: Kind::Harness,
+            path: path.clone(),
+        };
+        let ended = tokio::time::timeout(Duration::from_secs(30), here(&tern.given, &take)).await;
+        assert_eq!(
+            ended,
+            Ok(Err(format!(
+                "nix describes the hash of {} as {found}, not as one word opening sha256-, \
+                 so the harness's unit, which takes a build by that hash, isn't asked",
+                path.display()
+            ))),
+            "refused saying what nix described"
+        );
+        assert!(
+            !tern.given.harness.asks.join(harness::NAME).exists(),
+            "and no ask is written"
+        );
+    }
 }
