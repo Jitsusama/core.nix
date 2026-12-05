@@ -5,6 +5,16 @@
 //! for being busy isn't, since it passes by itself, nor a build that lost
 //! its builders while it's still asked for again soon.
 //!
+//! A machine that takes its systems from elsewhere is told once it has
+//! taken none for an hour while the daemon refused them for the system or
+//! the ask itself (`crate::update::NOT_TAKEN`): its key, its machine, its
+//! commits. Those never pass by themselves, and the follower never builds
+//! here in their place, so the machine would otherwise fall behind main in
+//! silence. The hour runs from the first such refusal since an update went
+//! through, across new heads and new systems and past any busy refusal
+//! between, since each new main brings a new system the same cause
+//! refuses; it's told once until an update goes through.
+//!
 //! A pause is told once it's a day old, and again each week it stands. On
 //! 18 November a laptop's follower was paused and its asks were refused
 //! once a minute for twelve days, untold, while the machine sat on a
@@ -13,13 +23,31 @@
 //! shouldn't be told either. A held file that couldn't be parsed pauses
 //! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
 //! nobody asked for it, and again each week. Each is told again a week
-//! after it was last told, and afresh once an update has gone through.
+//! after it was last told, and afresh once an update the follower asked
+//! for has gone through; a person's ask runs through a pause, so theirs
+//! leaves a pause told as it was.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
-//! until an ask ends for another reason, which makes it stale.
+//! until an ask ends for another reason, which makes it stale; one for
+//! systems not taken stands until an update goes through, and one another
+//! notice stood in for is raised again at the run's next refusal.
+//!
+//! Long because over half of it is the tests of when each notice is told,
+//! each driving a `Follower` through the hours and retries this reads:
+//! split, the timing rules and the cases that pin them would sit apart.
 
 use crate::follows::Followed;
 use crate::held::{self, By, HOLD, RESUME};
+use crate::update::NOT_TAKEN;
+
+/// How long a machine takes no system built elsewhere, refused each for
+/// the system itself, before it's told, in seconds: main's newest is meant
+/// to be live within the hour.
+pub const NOT_TAKEN_TOLD_AFTER: u64 = 60 * 60;
+
+/// How the notice for systems not taken opens (tells-on-a-mac.sh matches
+/// it).
+pub const NOT_TAKEN_OPENING: &str = "this machine has taken no system built elsewhere for";
 
 /// How each pause's notice opens, a pause someone asked for first and an
 /// unreadable held file's second, so a Mac's notice can tell them apart
@@ -74,6 +102,20 @@ pub struct Telling {
     /// follower asks again: a refusal that waits for a hold stops it
     /// asking, so no next refusal would bring it back.
     retell: Option<Retell>,
+    /// Systems built elsewhere refused for themselves since an update last
+    /// went through.
+    untaken: Option<Untaken>,
+}
+
+/// A run of systems built elsewhere the daemon refused for themselves.
+#[derive(Debug)]
+struct Untaken {
+    /// When the first was refused, in seconds since 1970.
+    since: u64,
+    /// How many were refused so.
+    times: u32,
+    /// Whether the run has been told.
+    told: bool,
 }
 
 impl Telling {
@@ -81,13 +123,33 @@ impl Telling {
     pub fn failed(&mut self, heads: &Followed, why: &str) {
         if self.told.as_ref() != Some(heads) {
             self.told = Some(heads.clone());
-            self.untold = Some((why.to_owned(), why.to_owned()));
+            self.raise(why.to_owned(), why.to_owned());
         }
     }
 
     /// Counts a refusal for `why` that waits for a person's ask.
     pub fn waits(&mut self, why: &str) {
-        self.untold = Some((why.to_owned(), why.to_owned()));
+        self.raise(why.to_owned(), why.to_owned());
+    }
+
+    /// Sets `told` as the notice still to give, raised by an ask that ended
+    /// for `from`. A notice of systems not taken it stands in for, untold,
+    /// counts as never told, so the run's next refusal raises it again.
+    fn raise(&mut self, told: String, from: String) {
+        if let Some((_, was)) = self.untold.take() {
+            self.not_taken_lost(&was);
+        }
+        self.untold = Some((told, from));
+    }
+
+    /// Counts a notice raised by `from`, dropped before it was given, as
+    /// never told where it was of systems not taken.
+    fn not_taken_lost(&mut self, from: &str) {
+        if from.starts_with(NOT_TAKEN)
+            && let Some(run) = &mut self.untaken
+        {
+            run.told = false;
+        }
     }
 
     /// Counts an ask that failed or was refused for `why`, before
@@ -100,6 +162,10 @@ impl Telling {
         let Some(retell) = &self.retell else {
             return;
         };
+        // Stale only once a system is taken, whatever is refused meanwhile.
+        if retell.from.starts_with(NOT_TAKEN) {
+            return;
+        }
         let pause = held::paused_by(&retell.from);
         if retell.from == why || (pause.is_some() && pause == held::paused_by(why)) {
             return;
@@ -117,11 +183,37 @@ impl Telling {
         self.told = None;
         self.pause_told = None;
         self.retell = None;
+        self.untaken = None;
+    }
+
+    /// Counts an update another asker made that went through, as a
+    /// person's, as `went_through` does, except for a pause: a person's
+    /// ask runs through a pause and is no sign it ended, so a pause told
+    /// stays told, and a pause's notice still to give stands.
+    pub fn someone_updated(&mut self) {
+        self.told = None;
+        self.untaken = None;
+        let a_pause = |from: &str| held::paused_by(from).is_some();
+        if !self.untold.as_ref().is_some_and(|(_, from)| a_pause(from)) {
+            self.untold = None;
+        }
+        if !self
+            .retell
+            .as_ref()
+            .is_some_and(|retell| a_pause(&retell.from))
+        {
+            self.retell = None;
+        }
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
-    /// telling a pause once it's a day old and again each week.
+    /// telling a pause once it's a day old and again each week, and
+    /// systems built elsewhere not taken once that has gone on an hour.
     pub fn refused(&mut self, why: &str, now: u64) {
+        if why.starts_with(NOT_TAKEN) {
+            self.not_taken(why, now);
+            return;
+        }
         let Some(by) = held::paused_by(why) else {
             return;
         };
@@ -153,8 +245,35 @@ impl Telling {
                 by.uid
             )
         };
-        self.untold = Some((told, why.to_owned()));
+        self.raise(told, why.to_owned());
         self.pause_told = Some((by, now));
+    }
+
+    /// Counts a system built elsewhere refused for `why` at `now`, which
+    /// opens with `NOT_TAKEN`, telling the run once it's an hour old: the
+    /// notice keeps `why` as the words that raised it, which `ended` never
+    /// takes for stale, so a notice that couldn't be given is tried again
+    /// while the run lasts.
+    fn not_taken(&mut self, why: &str, now: u64) {
+        let run = self.untaken.get_or_insert(Untaken {
+            since: now,
+            times: 0,
+            told: false,
+        });
+        run.times = run.times.saturating_add(1);
+        let minutes = now.saturating_sub(run.since) / 60;
+        if run.told || minutes < NOT_TAKEN_TOLD_AFTER / 60 {
+            return;
+        }
+        run.told = true;
+        let told = format!(
+            "{NOT_TAKEN_OPENING} {minutes} minutes, refused {} times for the system itself, so \
+             it hasn't updated itself since; `update-to-main ask` builds main here in its \
+             place. The last refusal: {}",
+            run.times,
+            why.strip_prefix(NOT_TAKEN).unwrap_or(why)
+        );
+        self.untold = Some((told, why.to_owned()));
     }
 
     /// Why the machine can't update, once, at `now`, in seconds since
@@ -162,7 +281,9 @@ impl Telling {
     /// or else one that couldn't be given once its wait is over.
     pub fn take(&mut self, now: u64) -> Option<String> {
         if let Some((why, from)) = self.untold.take() {
-            self.retell = None;
+            if let Some(dropped) = self.retell.take() {
+                self.not_taken_lost(&dropped.from);
+            }
             self.taken = Some(from);
             return Some(why);
         }
@@ -197,14 +318,208 @@ impl Telling {
 
 #[cfg(test)]
 mod tests {
-    use super::{PAUSE_OPENINGS, PAUSE_TOLD_AFTER, PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST};
+    use super::{
+        NOT_TAKEN_OPENING, NOT_TAKEN_TOLD_AFTER, PAUSE_OPENINGS, PAUSE_TOLD_AFTER,
+        PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST,
+    };
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower};
     use crate::follows::Followed;
     use crate::held::{self, Held};
     use crate::line::Line;
-    use crate::update::NEEDS_HOLD;
+    use crate::update::{NEEDS_HOLD, NOT_TAKEN};
     use std::time::Instant;
+
+    /// A refusal of a system built elsewhere for the system itself, as the
+    /// daemon opens one, naming `system`.
+    fn not_taken(system: &str) -> Line {
+        refused(&format!(
+            "{NOT_TAKEN}checking the built system is signed by a key this machine trusts \
+             failed: error: path '/nix/store/{system}' is untrusted"
+        ))
+    }
+
+    /// Asks at `heads`, ending as `line`, `wall` seconds since 1970.
+    fn answered_at(f: &mut Follower, heads: &str, line: &Line, wall: u64) -> Option<String> {
+        f.answered(at(heads), line, "", None, Instant::now(), wall);
+        f.to_tell(wall)
+    }
+
+    #[test]
+    fn systems_not_taken_for_an_hour_are_told_across_new_heads_and_busy_asks() {
+        let busy = refused("a call is on");
+        let mut f = Follower::default();
+        let start = 1_000;
+        let mut told = Vec::new();
+        for (minutes, heads, line) in [
+            (0, "a", not_taken("a")),
+            (20, "b", not_taken("b")),
+            (40, "b", busy.clone()),
+            (59, "c", not_taken("c")),
+            (60, "c", busy.clone()),
+            (61, "d", not_taken("d")),
+            (70, "d", not_taken("d")),
+        ] {
+            if let Some(why) = answered_at(&mut f, heads, &line, start + minutes * 60) {
+                told.push((minutes, why));
+            }
+        }
+        let [(61, why)] = told.as_slice() else {
+            panic!("systems not taken weren't told once, at 61 minutes: {told:?}")
+        };
+        assert!(
+            why.starts_with(&format!("{NOT_TAKEN_OPENING} 61 minutes, refused 4 times"))
+                && why.contains("`update-to-main ask`")
+                && why.ends_with(
+                    "The last refusal: checking the built system is signed by a key \
+                     this machine trusts failed: error: path '/nix/store/d' is untrusted"
+                ),
+            "systems not taken were told without how long, how often, the way out or why: {why}"
+        );
+        let through = Line::Unchanged {
+            commit: "c".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        answered_at(&mut f, "d", &through, start + 80 * 60);
+        let after = start + 80 * 60;
+        assert_eq!(
+            answered_at(&mut f, "e", &not_taken("e"), after),
+            None,
+            "a system refused after one went through was told at once"
+        );
+        assert!(
+            answered_at(&mut f, "e", &not_taken("e"), after + NOT_TAKEN_TOLD_AFTER).is_some(),
+            "an update that went through didn't start the hour again"
+        );
+        let mut calls = Follower::default();
+        for minutes in [0, 61, 120] {
+            assert_eq!(
+                answered_at(&mut calls, "a", &busy, start + minutes * 60),
+                None,
+                "a busy refusal was told at {minutes} minutes"
+            );
+        }
+    }
+
+    #[test]
+    fn a_notice_of_systems_not_taken_that_failed_stands_until_one_is() {
+        let start = 1_000;
+        let at_hour = start + NOT_TAKEN_TOLD_AFTER;
+        let mut f = Follower::default();
+        answered_at(&mut f, "a", &not_taken("a"), start);
+        let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
+            .expect("systems not taken for an hour went untold");
+        f.not_told(&why, at_hour);
+        // Asked, with nothing taken to tell between, so only the retry
+        // can give the notice after.
+        for (minutes, heads, line) in [
+            (5, "a", not_taken("a")),
+            (6, "b", refused("a call is on")),
+            (10, "b", not_taken("b")),
+        ] {
+            let wall = at_hour + minutes * 60;
+            f.answered(at(heads), &line, "", None, Instant::now(), wall);
+        }
+        assert_eq!(
+            f.to_tell(at_hour + 11 * 60).as_deref(),
+            Some(why.as_str()),
+            "a notice of systems not taken that failed was dropped by a later refusal"
+        );
+        f.not_told(&why, at_hour + RETELL_AT_MOST);
+        let through = Line::Unchanged {
+            commit: "c".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        answered_at(&mut f, "b", &through, at_hour + RETELL_AT_MOST + 1);
+        assert_eq!(
+            f.to_tell(at_hour + RETELL_AT_MOST * 4),
+            None,
+            "a notice of systems not taken was tried again after one was taken"
+        );
+    }
+
+    #[test]
+    fn a_notice_of_systems_not_taken_dropped_for_another_is_raised_again() {
+        let start = 1_000;
+        let at_hour = start + NOT_TAKEN_TOLD_AFTER;
+        let mut f = Follower::default();
+        answered_at(&mut f, "a", &not_taken("a"), start);
+        let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
+            .expect("systems not taken for an hour went untold");
+        f.not_told(&why, at_hour);
+        // Main can't be fetched at new heads before the retry is due, and
+        // that notice is given in its place.
+        let unfetched = Line::Failed {
+            commit: None,
+            why: "fetching main failed".to_owned(),
+            lines: Vec::new(),
+        };
+        let failure = answered_at(&mut f, "b", &unfetched, at_hour + 30);
+        assert_eq!(
+            failure.as_deref(),
+            Some("fetching main failed"),
+            "a failure at new heads wasn't told"
+        );
+        f.told();
+        let again = answered_at(&mut f, "c", &not_taken("c"), at_hour + 10 * 60);
+        assert!(
+            again.is_some_and(|said| said.starts_with(NOT_TAKEN_OPENING)),
+            "a notice of systems not taken that another stood in for was never raised again"
+        );
+    }
+
+    #[test]
+    fn an_update_a_person_asked_for_starts_the_hour_again() {
+        let start = 1_000;
+        let at_hour = start + NOT_TAKEN_TOLD_AFTER;
+        let mut f = seen_running();
+        answered_at(&mut f, "a", &not_taken("a"), start);
+        assert!(
+            answered_at(&mut f, "a", &not_taken("a"), at_hour).is_some(),
+            "systems not taken for an hour went untold"
+        );
+        f.told();
+        // The person builds main here, as the notice says.
+        a_persons_update(&mut f);
+        let after = at_hour + 60;
+        assert_eq!(
+            answered_at(&mut f, "c", &not_taken("c"), after),
+            None,
+            "a system refused after a person's update was told at once"
+        );
+        assert!(
+            answered_at(&mut f, "c", &not_taken("c"), after + NOT_TAKEN_TOLD_AFTER).is_some(),
+            "a person's update that went through left the run told, so it was never told again"
+        );
+    }
+
+    /// A follower that has read the machine's last ending, unchanged at
+    /// `a`, so the next one it reads is someone else's.
+    fn seen_running() -> Follower {
+        let mut f = Follower::default();
+        let before = Line::Unchanged {
+            commit: "a".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        f.saw_ended(&at("a"), &format!("{}\n", before.json()));
+        f
+    }
+
+    /// Shows `f` an update a person asked for that ended done at `b`.
+    fn a_persons_update(f: &mut Follower) {
+        let theirs = Line::Done {
+            commit: "b".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        f.saw_ended(&at("b"), &format!("{}\n", theirs.json()));
+    }
 
     /// A refusal of a pause asked by uid 1000 at `at`, in the daemon's own
     /// words.
@@ -270,6 +585,26 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_told_stays_told_across_a_persons_update() {
+        let mut f = seen_running();
+        let paused = paused_at(1_000);
+        let first = 1_000 + PAUSE_TOLD_AFTER * 2;
+        answered(&mut f, &paused, first).expect("a pause two days old went untold");
+        f.told();
+        // A person's ask runs through the pause, which stands after it.
+        a_persons_update(&mut f);
+        assert_eq!(
+            answered(&mut f, &paused, first + 20 * 60),
+            None,
+            "a pause told was told again after a person's update ran through it"
+        );
+        assert!(
+            answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN).is_some(),
+            "a pause that stood wasn't told again a week after its notice"
+        );
+    }
+
+    #[test]
     fn a_held_file_that_wont_parse_again_after_an_update_is_told_afresh() {
         let mut f = Follower::default();
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
@@ -306,6 +641,46 @@ mod tests {
             f.to_tell(1_000 + RETELL_FIRST),
             Some(why),
             "a wait for a hold whose notice failed was never told, since nothing asks again"
+        );
+    }
+
+    #[test]
+    fn a_notice_still_to_give_is_dropped_by_a_persons_update_unless_a_pauses() {
+        // Systems not taken: the person built main here, as it says.
+        let at_hour = 1_000 + NOT_TAKEN_TOLD_AFTER;
+        let mut f = seen_running();
+        answered_at(&mut f, "a", &not_taken("a"), 1_000);
+        let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
+            .expect("systems not taken for an hour went untold");
+        f.not_told(&why, at_hour);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(at_hour + RETELL_AT_MOST),
+            None,
+            "a notice of systems not taken was tried again after a person's update"
+        );
+        // A wait for a hold: the person asked with the grant.
+        let mut f = seen_running();
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let told = f.to_tell(1_000).expect("a wait for a person went untold");
+        f.not_told(&told, 1_000);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_AT_MOST),
+            None,
+            "a wait for a hold was tried again after a person's update made the switch"
+        );
+        // A pause still stands after a person's ask ran through it.
+        let mut f = seen_running();
+        let now = 1_000 + PAUSE_TOLD_AFTER;
+        let told = answered(&mut f, &paused_at(1_000), now).expect("a pause a day old went untold");
+        f.not_told(&told, now);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(now + RETELL_FIRST),
+            Some(told),
+            "a pause's notice still to give was dropped by a person's update"
         );
     }
 
@@ -449,6 +824,10 @@ mod tests {
                 "tells-on-a-mac.sh doesn't match pause notices opening {opening:?}"
             );
         }
+        assert!(
+            mac.contains(&format!("\"{NOT_TAKEN_OPENING}\"*")),
+            "tells-on-a-mac.sh doesn't match notices of systems not taken"
+        );
         let mut f = Follower::default();
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
         let told = [

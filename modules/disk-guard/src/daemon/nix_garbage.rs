@@ -485,22 +485,34 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        roots.extend(self.alive_held(now).into_iter().cloned());
-        let held = listing.held_back(&roots);
-        let mut batches = listing.batches(
-            |dead| {
-                !held.contains(dead.path.as_str())
-                    && !self.refused.contains(&dead.path)
-                    && Path::new(&dead.path)
-                        .symlink_metadata()
-                        .is_ok_and(|meta| !written_since(&meta, listing.listed_at))
-            },
-            now,
-            keep,
-            garbage.budget.of(space.total),
-            MOST_PER_BATCH,
-        );
-        let alive = self.alive_goes_last(listing, &mut batches);
+        let offered_with = |met_out: bool| {
+            let mut roots = roots.clone();
+            roots.extend(self.alive_held(now, met_out).into_iter().cloned());
+            let held = listing.held_back(&roots);
+            let mut batches = listing.batches(
+                |dead| {
+                    !held.contains(dead.path.as_str())
+                        && !self.refused.contains(&dead.path)
+                        && Path::new(&dead.path)
+                            .symlink_metadata()
+                            .is_ok_and(|meta| !written_since(&meta, listing.listed_at))
+                },
+                now,
+                keep,
+                garbage.budget.of(space.total),
+                MOST_PER_BATCH,
+            );
+            let alive = self.alive_goes_last(listing, &mut batches);
+            (batches, alive)
+        };
+        let (mut batches, mut alive) = offered_with(true);
+        // What a give-up met stays out only while there's a rest of the
+        // batch to offer without it: with none, as when a root holds what
+        // it never tried, they go as their own holds allow rather than
+        // waiting on a path that can't be offered, for a listing.
+        if !alive && self.alive_met_out(now) {
+            (batches, alive) = offered_with(false);
+        }
         (batches, running.links, alive)
     }
 

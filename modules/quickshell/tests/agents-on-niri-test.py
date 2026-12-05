@@ -49,6 +49,7 @@ import socket
 import subprocess
 import time
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -4882,3 +4883,82 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
             one.unlink()
         shell.close_launcher()
         left_the_node("s-choose")
+
+
+# The sessions that come while the launcher's shut, more than a frame wraps, each named for a
+# tree so a word typed finds one alone.
+GROVES = (
+    "Alder",
+    "Birch",
+    "Cedar",
+    "Dogwood",
+    "Elm",
+    "Fir",
+    "Ginkgo",
+    "Hazel",
+    "Ironwood",
+    "Juniper",
+)
+
+
+def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
+    shell: Shell,
+) -> None:
+    """Ten sessions arriving while the launcher's shut are wrapped eight rows a frame as it opens.
+
+    Wrapped all in the one frame after home was drawn, the rows that moved while it was shut held
+    20 to 86 ms of eight of Joel's openings (his journal, 2026-12-03 and 04). The shell says each
+    frame's count and the frame it ran in once the last is wrapped, as `8@101 8@102 4@103 of 20
+    at most 8 drawn`, so this holds counts and no time: every share but the last what a frame
+    takes, each in a frame of its own after the one before, or on the fallback's timer where no
+    frame came, which shows only its count; and the word typed after them makes no row. Its last
+    word is how the launcher stood as its opening asked: home is kept here and fills once its
+    frame is drawn, so the run is asked as one drawn already, with the fallback beside its first
+    turn, the frame after a fill being one niri may not send. Last in the file, and its sessions
+    taken away again, so no other case counts them.
+    """
+    frames: list[str] = []
+
+    def came(nth: int) -> None:
+        lay(f"GROVE{nth}", f"{GROVES[nth]} Grove Quest", {"state": "listening", "busy": False})
+
+    def wrapped(said: str) -> bool:
+        frames.extend(said.split())
+        return True
+
+    shell.launcher_closed()
+    launcher_on_niri.warmed(shell)
+    try:
+        for nth in range(len(GROVES)):
+            arrived_shut(shell, partial(came, nth))
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.reported("agents wrapped ahead: ", wrapped, since)
+        assert "left" not in frames, f"the frames stopped at home with rows owed: {frames}"
+        shares = [share.split("@") for share in frames if "@" in share]
+        counts, most = [int(count) for count, _ in shares], int(frames[frames.index("most") + 1])
+        assert sum(counts) >= len(GROVES), f"the frames wrapped fewer rows than came: {frames}"
+        assert len(counts) > 1, f"every row was wrapped in one frame: {frames}"
+        assert all(count == most for count in counts[:-1]), (
+            f"a share before the last wrapped other than {most} rows: {frames}"
+        )
+        assert 0 < counts[-1] <= most, f"the last share wrapped too many: {frames}"
+        # A share run by neither a frame nor the fallback says "?", as one run inside another's
+        # turn would.
+        assert all(at == "timer" or at.isdigit() for _, at in shares), (
+            f"a share ran outside any frame: {frames}"
+        )
+        assert frames[-1] == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
+        drawn = [int(at) for _, at in shares if at != "timer"]
+        assert drawn == sorted(set(drawn)), f"two shares ran in one frame: {frames}"
+        made_settled(shell)
+        opened = made_by_agents(shell)
+        shell.type_in("juniper", selecting="Juniper Grove Quest")
+        made = made_by_agents(shell) - opened
+        assert made == 0, f"typing at home made {made} of Agents' rows: {made_lately(shell)}"
+    finally:
+        shell.close_launcher()
+        for nth in range(len(GROVES)):
+            (PRESENCE / f"grove{nth}.json").unlink(missing_ok=True)
+            left_the_node(f"s-grove{nth}")

@@ -76,6 +76,7 @@
 { mycelium }:
 {
   config,
+  options,
   lib,
   pkgs,
   osConfig ? { },
@@ -100,8 +101,8 @@ let
   # in a crate it builds on included, would otherwise move the declared file
   # and restart the node, though the node runs nothing new. Only root writes
   # that link, as under ~/.nix-profile the account could repoint it, and the
-  # switch that moves it moves the program at once. Share pacing asks it the
-  # same way.
+  # switch that moves it moves the program at once. Share pacing names it the
+  # same way, in settings the account keeps, which pace.nix argues for.
   callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
   declaration = import ./declaration.nix {
     inherit lib callIsOn;
@@ -352,6 +353,7 @@ let
   pace = import ./pace.nix {
     inherit
       config
+      options
       lib
       osConfig
       isLinux
@@ -834,15 +836,18 @@ in
       xdg.configFile."mycelium/declared.json".text = declaration;
     })
     (lib.mkIf serving {
-      xdg.configFile = lib.listToAttrs (
-        map (
-          realm:
-          lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
-        ) realms
-        ++ map (
-          realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
-        ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
-      );
+      xdg.configFile =
+        lib.listToAttrs (
+          map (
+            realm:
+            lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
+          ) realms
+          ++ map (
+            realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
+          ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
+        )
+        # The pace every realm's node reads again as it runs (pace.nix).
+        // pace.files;
     })
     (lib.mkIf (isLinux && serving) {
       systemd.user.services = {

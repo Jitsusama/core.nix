@@ -128,6 +128,7 @@ impl Guard {
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
+            unfrozen_looked: None,
             unread: (0, None),
             damaged,
             kept: Vec::new(),
@@ -314,29 +315,48 @@ impl Guard {
             }
             self.passes(tick, &due)?;
         }
-        let was = (self.memory.frozen.len(), self.memory.unfrozen.clone());
-        self.runaways(tick)?;
-        // A failed freeze is saved at once too: a guard restarted before
-        // the next save would never try its writer again.
-        let passed = passed || was != (self.memory.frozen.len(), self.memory.unfrozen.clone());
-        if passed || forgot || self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY) {
-            if self.damaged {
-                let aside = self.memory_path.with_file_name("memory.json.damaged");
-                fs::rename(&self.memory_path, aside)?;
-                self.damaged = false;
-            }
-            state::save(&self.memory_path, &self.memory)?;
-            let uses = self
-                .uses
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
-            state::save(&self.uses_path, &uses)?;
-            state::save(&self.answers_path, &self.answers)?;
-            self.save_marks();
-            self.saved_at = Some(tick.wall);
+        let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
+        self.runaways(tick);
+        // A freeze, a failed one or a thaw is saved at once, and at each step
+        // after until a save lands: a guard restarted before then would never
+        // look at its writer again, and a disk full enough to freeze on is
+        // one that refuses. The writers themselves are compared, since one
+        // let go and another frozen in a step leave as many.
+        if was.0 != self.memory.frozen || was.1 != self.memory.unfrozen {
+            self.saved_at = None;
+        }
+        let unsaved = self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY);
+        // A save refused is told of and the step goes on, the save tried
+        // again at the next: the status isn't on the disk that refuses, so a
+        // writer just frozen shows there at once, and the desktop, told only
+        // of a step that ends well, hears of the freeze.
+        if (passed || forgot || unsaved)
+            && let Err(error) = self.save_all(tick.wall)
+        {
+            say!("disk-guard: {error}");
         }
         self.write_status(tick.wall)
+    }
+
+    /// Saves the memory, what uses each source and the answers, and the
+    /// marks' targets when they moved, noting when; a refusal says which.
+    fn save_all(&mut self, wall: f64) -> io::Result<()> {
+        let saving = |what: &'static str| {
+            move |error: io::Error| io::Error::new(error.kind(), format!("saving {what}: {error}"))
+        };
+        let save = state::save::<Memory>;
+        save_memory(&self.memory_path, &self.memory, &mut self.damaged, save)
+            .map_err(saving("its memory"))?;
+        let uses = self
+            .uses
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        state::save(&self.uses_path, &uses).map_err(saving("what uses each source"))?;
+        state::save(&self.answers_path, &self.answers).map_err(saving("its answers"))?;
+        self.save_marks();
+        self.saved_at = Some(wall);
+        Ok(())
     }
 
     /// Saves the marks' targets when they changed since last saved: they
@@ -448,6 +468,21 @@ fn rests(rest: Option<Rest>, monotonic: f64, heard: bool, decision: Decision, wo
             && !(rest.emptied && woken)
             && matches!(decision, Decision::Reach(band) if band <= rest.band)
     })
+}
+
+/// Saves `memory` at `path` by `save`, first setting aside a damaged one
+/// read there, which `damaged` says is still to be done.
+pub(super) fn save_memory(
+    path: &Path,
+    memory: &Memory,
+    damaged: &mut bool,
+    save: fn(&Path, &Memory) -> io::Result<()>,
+) -> io::Result<()> {
+    if *damaged {
+        fs::rename(path, path.with_file_name("memory.json.damaged"))?;
+        *damaged = false;
+    }
+    save(path, memory)
 }
 
 /// What the last guard remembered at `path`, whether it was damaged, and

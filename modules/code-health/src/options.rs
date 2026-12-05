@@ -1,6 +1,6 @@
 //! What code-health is asked to read: the repositories its flags name,
-//! each with its ref, folders, targets, the days they were set, notes and
-//! owners, and the folder its
+//! each with its ref, folders, targets, the days they were set, notes,
+//! owners and the file it holds its own figures in, and the folder its
 //! files go into, refused whole when a flag names what no repository or
 //! measure is.
 
@@ -10,8 +10,16 @@ use std::path::PathBuf;
 use crate::hour;
 
 /// The flags it takes, each with a value.
-const FLAGS: [&str; 8] = [
-    "--repo", "--ref", "--under", "--target", "--set-on", "--note", "--owner", "--into",
+const FLAGS: [&str; 9] = [
+    "--repo",
+    "--ref",
+    "--under",
+    "--held-in",
+    "--target",
+    "--set-on",
+    "--note",
+    "--owner",
+    "--into",
 ];
 
 /// Every measure it reads (measure.rs, merges.rs, and main.rs's stray
@@ -42,12 +50,14 @@ pub const MEASURES: [&str; 22] = [
 ];
 
 /// A repository to read: where its checkout is, which ref, which folder
-/// of it, and what it's judged by.
+/// of it, the file it holds its own figures in (own.rs), by its path as
+/// its files are said, and what its machine judges it by.
 #[derive(Debug, Default, PartialEq)]
 pub struct Repo {
     pub checkout: String,
     pub reference: String,
     pub under: Vec<String>,
+    pub held_in: Option<String>,
     pub judged: hour::Judged,
 }
 
@@ -56,6 +66,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
     let mut repos: BTreeMap<String, Repo> = BTreeMap::new();
     let mut refs = BTreeMap::new();
     let mut unders = BTreeMap::new();
+    let mut held_in = BTreeMap::new();
     let mut targets = Vec::new();
     let mut set_on = Vec::new();
     let mut notes = Vec::new();
@@ -101,6 +112,9 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
                     folders.push(said);
                 }
             }
+            "--held-in" => {
+                held_in.insert(name, said);
+            }
             "--target" => {
                 let figure = said
                     .parse::<f64>()
@@ -122,18 +136,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
             _ => unreachable!("FLAGS names every flag but --into, taken above"),
         }
     }
-    for (name, reference) in refs {
-        let repo = repos
-            .get_mut(&name)
-            .ok_or_else(|| format!("--ref names {name}, which no --repo does"))?;
-        repo.reference = reference;
-    }
-    for (name, under) in unders {
-        let repo = repos
-            .get_mut(&name)
-            .ok_or_else(|| format!("--under names {name}, which no --repo does"))?;
-        repo.under = under;
-    }
+    read_at(&mut repos, refs, unders, held_in)?;
     for (named, figure) in targets {
         let (name, measure) = measured(&named, "--target")?;
         let measure = measure.ok_or_else(|| format!("--target wants NAME/MEASURE, not {named}"))?;
@@ -154,6 +157,36 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
         return Err("no --repo given".to_owned());
     }
     Ok((repos, into))
+}
+
+/// Each `--ref`, `--under` and `--held-in` given, by the repository it
+/// names, to that repository: where it's read, and the file read there
+/// for what it holds itself at. One naming no repository is refused.
+fn read_at(
+    repos: &mut BTreeMap<String, Repo>,
+    refs: BTreeMap<String, String>,
+    unders: BTreeMap<String, Vec<String>>,
+    held_in: BTreeMap<String, String>,
+) -> Result<(), String> {
+    for (name, reference) in refs {
+        let repo = repos
+            .get_mut(&name)
+            .ok_or_else(|| format!("--ref names {name}, which no --repo does"))?;
+        repo.reference = reference;
+    }
+    for (name, under) in unders {
+        let repo = repos
+            .get_mut(&name)
+            .ok_or_else(|| format!("--under names {name}, which no --repo does"))?;
+        repo.under = under;
+    }
+    for (name, path) in held_in {
+        let repo = repos
+            .get_mut(&name)
+            .ok_or_else(|| format!("--held-in names {name}, which no --repo does"))?;
+        repo.held_in = Some(path);
+    }
+    Ok(())
 }
 
 /// Each `--set-on` given, `NAME/MEASURE=DAY`, to the target it names; a
@@ -239,7 +272,7 @@ mod tests {
     fn a_ref_and_folder_go_to_the_repo_they_name() {
         let (repos, into) = parse(&said(
             "--repo core=/src/core --repo zone=/world --ref zone=main --under zone=home/me \
-             --into /out",
+             --held-in core=rules/held.nix --into /out",
         ))
         .expect("good arguments were refused");
         assert_eq!(
@@ -248,6 +281,7 @@ mod tests {
                 checkout: "/world".to_owned(),
                 reference: "main".to_owned(),
                 under: vec!["home/me".to_owned()],
+                held_in: None,
                 judged: hour::Judged::default(),
             },
             "a repository's ref or folder was lost"
@@ -255,6 +289,11 @@ mod tests {
         assert_eq!(
             repos["core"].reference, "origin/main",
             "a repository given no ref wasn't read at origin's main"
+        );
+        assert_eq!(
+            repos["core"].held_in.as_deref(),
+            Some("rules/held.nix"),
+            "the file a repository holds its own figures in was lost"
         );
         assert_eq!(into, Some(PathBuf::from("/out")), "--into was lost");
     }
@@ -264,6 +303,10 @@ mod tests {
         assert!(
             parse(&said("--repo core=/src/core --ref other=main")).is_err(),
             "a ref naming no repository was taken"
+        );
+        assert!(
+            parse(&said("--repo core=/src/core --held-in other=held.nix")).is_err(),
+            "a file of its own figures naming no repository was taken"
         );
         assert!(
             parse(&said("--into /out")).is_err(),

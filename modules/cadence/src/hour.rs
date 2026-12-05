@@ -205,7 +205,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     }
     let (asking, owners) = switches(&home, &mut measures);
     if !realms.is_empty() {
-        read_realms(&mut measures, realms, to, &state_home);
+        read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -350,12 +350,16 @@ fn after_card(
 /// Reads what the nodes of `realms` say into `measures`: how crowded their
 /// machines are, their cells and where each runs, the map, the looks and
 /// the spend, with `to` the owner where no cell is named. A realm whose
-/// node doesn't answer says nothing of its machines.
+/// node doesn't answer says nothing of its machines. `cell_less` holds
+/// the quests no cell ran at the last read and is left holding those
+/// none runs at this one (see `measures::cells_since`), unless a pi host
+/// is resuming, whose cells the node hasn't all listed again.
 fn read_realms(
     measures: &mut Vec<Measure>,
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
+    cell_less: &mut Vec<String>,
 ) {
     let answers: Vec<String> = realms
         .iter()
@@ -378,16 +382,22 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
-    measures.extend(measures::cells(
+    let mut less = cell_less.clone();
+    measures.extend(measures::cells_since(
         &sessions,
         quests.as_deref(),
         &here,
         &TimeZone::system(),
         now,
         fallback,
+        &mut less,
     ));
     // A host just started still has cells the node hasn't listed again.
-    measures::mid_resume(measures, measures::hosts_started(now).as_deref(), now);
+    let hosts = measures::hosts_started(now);
+    if !measures::resuming(hosts.as_deref(), now) {
+        *cell_less = less;
+    }
+    measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
     let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
@@ -1172,16 +1182,29 @@ fn quest_folders() -> Option<Vec<PathBuf>> {
     )
 }
 
-/// Every quest the harness keeps on this machine, from its README; none
-/// where the store can't be read, so it doesn't read as no quests.
+/// Every quest the harness keeps on this machine, from its README, with
+/// when that was last written; none where the store can't be read, so it
+/// doesn't read as no quests.
 fn quests() -> Option<Vec<measures::Quest>> {
     Some(
         quest_folders()?
             .iter()
-            .filter_map(|folder| fs::read_to_string(folder.join("README.md")).ok())
-            .filter_map(|readme| measures::quest(&readme))
+            .filter_map(|folder| {
+                let readme = folder.join("README.md");
+                let mut quest = measures::quest(&fs::read_to_string(&readme).ok()?)?;
+                quest.written = written(&readme);
+                Some(quest)
+            })
             .collect(),
     )
+}
+
+/// When the file at `path` was last written, in seconds, where its
+/// store says.
+fn written(path: &Path) -> Option<i64> {
+    let written = fs::metadata(path).ok()?.modified().ok()?;
+    let written = written.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(written.as_secs()).ok()
 }
 
 /// Every report and review the quests keep written since `since`, with
@@ -1195,12 +1218,7 @@ fn reports(since: i64) -> Vec<measures::Report> {
         .flatten()
         .filter_map(|entry| {
             let path = entry.ok()?.path();
-            let written = fs::metadata(&path).ok()?.modified().ok()?;
-            let written = written
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()?
-                .as_secs();
-            let written = i64::try_from(written).ok()?;
+            let written = written(&path)?;
             (written >= since).then_some(())?;
             measures::report(&fs::read_to_string(&path).ok()?, written)
         })
@@ -1388,7 +1406,7 @@ fn reached(
 /// is taken as reached rather than every owner's lines passed on. One
 /// whose newest word is that it ended is gone either way, though its pid
 /// may name a process still running.
-fn reached_here(
+pub(crate) fn reached_here(
     presence: &Presence,
     boot: Option<&str>,
     rosters: &Rosters,

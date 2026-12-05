@@ -90,7 +90,12 @@ takes whole runs and each lender `NIX_OFFLOAD_KEEP_ALSO` names, and again
 on each builder lent afresh, which starts with nothing kept: on
 2026-11-05, before it ran, 42 of the lent builder's 105 runs evaluated
 their base first, a median of 444 s, and a replay of that day's heads had it sparing 29 of
-them. A gate whose base no builder keeps yet, `nix-offload there
+them. With `--here` it keeps each head on its own machine instead, for
+one that builds for itself with no builder lent, in one of the four
+turns nix-offload gives its gates there, and keeps nothing on a machine
+that doesn't: on 2026-12-05 the first gate to meet a new main on such a
+machine spent 965 of its 2,142 s evaluating it. A gate whose base no
+builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
