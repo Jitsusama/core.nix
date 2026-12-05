@@ -152,17 +152,16 @@ impl Session {
     /// for the next call to wait on in turn rather than dial again: at
     /// most one runs, and a bus slow to answer is taken up once it does.
     fn connect(&mut self) -> Result<Connection, String> {
-        let answer = match self.dialling.take() {
-            Some(answer) => answer,
-            None => {
-                let (answered, answer) = mpsc::channel();
-                let dial = self.dial;
-                std::thread::Builder::new()
-                    .name("disk-guard-dial".to_owned())
-                    .spawn(move || answered.send(dial()))
-                    .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
-                answer
-            }
+        let answer = if let Some(answer) = self.dialling.take() {
+            answer
+        } else {
+            let (answered, answer) = mpsc::channel();
+            let dial = self.dial;
+            std::thread::Builder::new()
+                .name("disk-guard-dial".to_owned())
+                .spawn(move || answered.send(dial()))
+                .map_err(|error| format!("the session bus wasn't dialled: {error}"))?;
+            answer
         };
         match answer.recv_timeout(crate::desktop::PATIENCE) {
             Ok(connected) => connected.map_err(|error| error.to_string()),
