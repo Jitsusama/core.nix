@@ -77,7 +77,7 @@ impl Guard {
             failed: None,
             passing: None,
             saved_at: None,
-            refused: None,
+            save_refused: None,
             written: None,
             beaten: Arc::default(),
             resumed: false,
@@ -347,17 +347,17 @@ impl Guard {
     fn saved_or_told(&mut self, wall: f64) {
         match self.save_all(wall) {
             Ok(()) => {
-                if self.refused.take().is_some() {
+                if self.save_refused.take().is_some() {
                     say!("disk-guard: saved again after refusals");
                 }
             }
             Err(error) => {
                 self.saved_at = None;
                 let said = error.to_string();
-                if self.refused.as_ref() != Some(&said) {
+                if self.save_refused.as_ref() != Some(&said) {
                     say!("disk-guard: {said}");
                 }
-                self.refused = Some(said);
+                self.save_refused = Some(said);
             }
         }
     }

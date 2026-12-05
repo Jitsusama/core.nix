@@ -213,8 +213,8 @@ fn adopt_the_unrecorded(
             sample.pid == pid && sample.cgroup.as_deref().is_some_and(within)
         };
         let Some(sample) = seen.iter().find(own) else {
-            let thaw = format!("systemctl --user thaw {unit}");
-            say!("disk-guard: {unit} is frozen with no writer in it; `{thaw}` ends it");
+            let by_hand = format!("systemctl --user thaw {unit}");
+            say!("disk-guard: {unit} is frozen with no writer in it; `{by_hand}` ends it");
             continue;
         };
         // One a freeze left behind is left to its own look, but not its pid
