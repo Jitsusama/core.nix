@@ -813,9 +813,12 @@ impl Homed {
     }
 
     /// Whether the other end has yet to say its machine, so that nothing
-    /// it says goes ahead of that word ([`next_unheard`]).
+    /// it says goes ahead of that word ([`next_unheard`]), or has yet
+    /// to say what it declares while this end refuses what it asks
+    /// ([`Self::refuses_asks`]): a steer said after the facts that
+    /// declare it would otherwise pass them and be refused.
     const fn unheard(&self) -> bool {
-        matches!(self.there, There::Unheard)
+        matches!(self.there, There::Unheard) || self.refuses_asks()
     }
 
     /// Whether what the other end says is weighed as a worker's word,
@@ -836,6 +839,24 @@ impl Homed {
                 (self.here, self.there),
                 (Here::Asking | Here::Unsaid | Here::Worker, There::Worker)
                     | (Here::Worker, There::Unheard)
+            )
+    }
+
+    /// Whether what the other end asks is refused while its words are
+    /// taken as a peer's: this machine declares itself a worker, and
+    /// the other end, which didn't make it, said its machine and has
+    /// yet to say what that declares, whether or not it went on to
+    /// speak of a quest. It may be a worker whose node is slow to
+    /// answer, and a room that links its siblings is asked nothing by
+    /// them. The machine a worker works for made it, so it is refused
+    /// nothing by this; a lasting machine that didn't is refused until
+    /// it declares itself, a minute's keep at most where its node
+    /// answers.
+    const fn refuses_asks(&self) -> bool {
+        !self.made
+            && matches!(
+                (self.here, self.there),
+                (Here::Worker, There::Awaited | There::Unsaid)
             )
     }
 
@@ -1080,6 +1101,7 @@ async fn run_paced(
         hearing: Hearing::from_now(membership.hello().facts && other.facts, began),
         arrived,
         following: inboxes.clone().map(Following::new),
+        awaited_follow: None,
         inboxes,
         parked: parked_of(starting.as_ref()),
         worker_wakes: VecDeque::new(),
@@ -1304,8 +1326,10 @@ const FRAMES_LOOKED_THROUGH: usize = 1024;
 
 /// The other end's next frame, from `queued` and what waits in `frames`,
 /// taken as [`next_waiting`] takes it, or as [`next_unheard`] does
-/// while that end is `unheard`: it has yet to say its machine. It is
-/// cancel safe, as `select!`
+/// while that end is `unheard`: it has yet to say its machine, or
+/// what it declares while what it asks is refused
+/// ([`Homed::unheard`]), for the whole of a link whose other end
+/// never declares. It is cancel safe, as `select!`
 /// needs: nothing is taken from `frames` but in the wait for its next,
 /// and what is taken is kept in `queued` until it is pulled.
 async fn pull(
@@ -1465,6 +1489,25 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Run { .. }
         | Frame::HandedOver => false,
     }
+}
+
+/// Whether `frame` asks something of the end that hears it: a start, a
+/// steer, an update, a build to take, a carry, an end, a run, or its
+/// talks to follow. What stops a run or a lend asks nothing new, and a
+/// lend is answered by this machine's lender, which knows the other end
+/// by its link.
+const fn asks(frame: &Frame) -> bool {
+    matches!(
+        frame,
+        Frame::Start { .. }
+            | Frame::Steer { .. }
+            | Frame::Update { .. }
+            | Frame::Take { .. }
+            | Frame::Carry { .. }
+            | Frame::End { .. }
+            | Frame::Run { .. }
+            | Frame::Follow { .. }
+    )
 }
 
 /// Whether `frame` is what an end says of its sessions or its answer to
@@ -2293,6 +2336,10 @@ struct End<S> {
     worker_wakes: VecDeque<i64>,
     /// The talks this end carries back to the other.
     following: Option<Following>,
+    /// The talks the other end asked to follow while what it asks was
+    /// refused, kept until it says what it declares
+    /// ([`Self::follow_awaited`]).
+    awaited_follow: Option<Vec<crate::steer::Talk>>,
     /// Where this end runs, in its node or apart from it.
     housed: Housed,
     /// This machine's node's socket, which starts asked of it go to.
@@ -3102,13 +3149,27 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Why the other end may not say `frame`, if its words are weighed
-    /// as a worker's ([`Self::hears_a_worker`]) and it may not.
+    /// Why the other end may not say `frame`, if it may not: its words
+    /// are weighed as a worker's ([`Self::hears_a_worker`]), or it has
+    /// yet to say what it declares and `frame` asks something of a
+    /// worker ([`Homed::refuses_asks`]), which is refused as a
+    /// worker's ask is while all else it says is taken.
     async fn refused_as_a_worker(&mut self, frame: &Frame) -> Option<Refused> {
-        if self.hears_a_worker() {
+        if self.hears_a_worker() || (self.homed.refuses_asks() && asks(frame)) {
             self.refused_of_worker(frame).await
         } else {
             None
+        }
+    }
+
+    /// What the other end is refused as: a worker, or one whose asks
+    /// alone are refused ([`Homed::refuses_asks`]), by its name and
+    /// until when, so whoever asked there knows to ask again.
+    fn refused_as(&self) -> String {
+        if self.hears_a_worker() {
+            "a worker".to_owned()
+        } else {
+            format!("{} until it says what it declares", self.other)
         }
     }
 
@@ -3121,8 +3182,10 @@ impl<S: Store> End<S> {
         let other = &self.other.clone();
         match frame {
             // The one start a worker may ask, a gate, is judged as it's
-            // answered ([`Self::answer_gate`]).
-            Frame::Start { .. } if self.gates.is_some() => None,
+            // answered ([`Self::answer_gate`]). Only a worker's goes to
+            // the gate: one from an end yet to say what it declares
+            // would be answered as a peer's whole start.
+            Frame::Start { .. } if self.gates.is_some() && self.hears_a_worker() => None,
             Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
@@ -3131,10 +3194,24 @@ impl<S: Store> End<S> {
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
                 ask: *ask,
-                ran: Ran::Failed(format!("{} runs nothing for a worker", self.here)),
+                ran: Ran::Failed(format!(
+                    "{} runs nothing for {}",
+                    self.here,
+                    self.refused_as()
+                )),
             }))),
             // Following a talk here would read what this machine's
-            // sessions say in it.
+            // sessions say in it. An end says its talks once, as the
+            // link opens, so those of one yet to say what it declares
+            // wait for that word ([`Self::follow_awaited`]) rather
+            // than go unfollowed for as long as the link stands.
+            Frame::Follow { talks } if !self.hears_a_worker() => {
+                self.awaited_follow = Some(talks.clone());
+                Some(Refused::Dropped(format!(
+                    "{other} asked to follow talks here, which waits until it says what it \
+                     declares"
+                )))
+            }
             Frame::Follow { .. } => Some(Refused::Dropped(format!(
                 "{other}, a worker, asked to follow talks here"
             ))),
@@ -3285,7 +3362,7 @@ impl<S: Store> End<S> {
     fn refused(&self, ask: u64, does: &str) -> Refused {
         Refused::Answered(Box::new(Frame::Started {
             ask,
-            reply: Err(format!("{} {does} a worker", self.here)),
+            reply: Err(format!("{} {does} {}", self.here, self.refused_as())),
         }))
     }
 
@@ -5450,7 +5527,26 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let few = self.homed.tells_few();
         self.keep_machine(said);
+        self.follow_awaited();
         self.retell(few, writing).await
+    }
+
+    /// Follows the talks the other end asked to while what it asks was
+    /// refused ([`Homed::refuses_asks`]), once it has said what it
+    /// declares and isn't heard as a worker. A worker's are let go, as
+    /// they are refused where it says them declared.
+    fn follow_awaited(&mut self) {
+        if self.homed.refuses_asks() {
+            return;
+        }
+        let Some(talks) = self.awaited_follow.take() else {
+            return;
+        };
+        if !self.hears_a_worker()
+            && let Some(following) = self.following.as_mut()
+        {
+            following.follow(talks);
+        }
     }
 
     /// Keeps what the other end says its machine is, which only it can
