@@ -10,7 +10,9 @@
 //! over a link to one a group is judged, and a message for a peer no
 //! presence names, by its address, is held back until a session the
 //! worker sends says it is reached by that address: one its presence
-//! lists, or its own id. What the session said counts ([`Reached`]),
+//! is judged by, the first 64 it lists that are spelled as an address,
+//! its own address where it lists it at all, or its own id. What the
+//! session said counts ([`Reached`]),
 //! whatever this end kept of it, since a worker's presence may be kept
 //! without a name another session holds, held back to be judged, or not
 //! taken at all, and its session hears its address on its machine all
@@ -28,6 +30,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::forage;
 use crate::mesh::within;
 use crate::store::Presence;
 
@@ -41,19 +44,41 @@ struct Members {
 }
 
 /// The addresses a session a link's far end sent says messages reach it
-/// by: those its presence lists and its own id, upper case, as it said
-/// them, before this end judged what it keeps of that presence.
+/// by: those its presence is judged by, its own id, and the address it
+/// always has where it lists it, upper case, as it said them, before
+/// this end judged what it keeps of that presence.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Reached(HashSet<String>);
 
 impl Reached {
-    /// What `session`, whose presence says `body`, says it is reached by.
+    /// What `session`, whose presence says `body`, says it is reached
+    /// by: its own id, and the addresses its presence is judged by
+    /// ([`forage::addresses`]), those spelled as an address and the
+    /// first 64 of them. A link holds this for each of a
+    /// worker's sessions for as long as it lives, and a presence lists
+    /// as many names as its frame holds, so read whole a worker could
+    /// park a frame's worth for each; and a name past those judged is
+    /// named in no refusal and kept in no presence, so it counts for
+    /// nothing here either, and routing reads the one list judging
+    /// does. The address it always has ([`super::sessions_own`]) is
+    /// listed last, after each quest it was on, so where its presence
+    /// lists it at all it is counted by itself rather than lost to the
+    /// 64; one that doesn't list it isn't reached by it.
     #[must_use]
     pub fn said(session: &str, body: &Value) -> Self {
-        let mut members = Members::default();
-        members.add(body);
-        members.addresses.insert(session.to_ascii_uppercase());
-        Self(members.addresses)
+        let all = body.get("addresses").unwrap_or(&Value::Null);
+        let listed = forage::addresses(all);
+        let own = super::sessions_own(session);
+        let lists_own = all.as_array().is_some_and(|all| {
+            (all.iter().filter_map(Value::as_str)).any(|one| one.eq_ignore_ascii_case(&own))
+        });
+        Self(
+            std::iter::once(session)
+                .chain(lists_own.then_some(own.as_str()))
+                .chain(listed.iter().map(String::as_str))
+                .map(str::to_ascii_uppercase)
+                .collect(),
+        )
     }
 }
 
@@ -198,8 +223,8 @@ impl Lives {
 
     /// Counts what each of `said`, the sessions the far end sent over
     /// this link, says it is reached by, so a worker is sent a message
-    /// for a peer no presence names once a session of its own says that
-    /// address or holds it as its id.
+    /// for a peer no presence names once a session of its own says it
+    /// is reached by that address ([`Reached::said`]).
     #[must_use]
     pub fn hearing<'a>(mut self, said: impl IntoIterator<Item = &'a Reached>) -> Self {
         for Reached(addresses) in said {
@@ -363,6 +388,53 @@ mod tests {
         assert!(!heard.use_for(&json!({"to": ["@16V6F4"]}), unknown));
         let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
         assert!(worker.use_for(&json!({"to": ["@CIJMZQ"], "re": "asked"}), answers));
+    }
+
+    #[test]
+    fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
+        // Proves a session's word counts for its own id, the address
+        // it always has and the addresses its presence is judged by,
+        // those spelled as an address and the first 64 of them, and
+        // for nothing else it lists: a link holds what each of a
+        // worker's sessions said for as long as it lives, a presence
+        // may list as many names as a frame holds, and a name past
+        // those judged was named in no refusal and kept in no
+        // presence, yet took mail (our council, 5 December 2026). Its
+        // own address is listed last, after each quest it was on, so
+        // it counts however many come before it.
+        let session = "20261205-0a1b2c3d4e5f";
+        let mut many = vec!["not an address".to_owned()];
+        many.extend((0..2000).map(|n| format!("addr{n:04}")));
+        many.push("2c3d4e5f".to_owned());
+        let Reached(counted) = Reached::said(session, &json!({"addresses": many}));
+        assert!(
+            counted.len() <= 66,
+            "{} names are counted for one session",
+            counted.len()
+        );
+        assert!(
+            ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR0063"]
+                .iter()
+                .all(|name| counted.contains(*name)),
+            "its own id and the first 64 addresses it lists count"
+        );
+        assert!(
+            counted.contains("2C3D4E5F"),
+            "its own address counts, listed past the 64 as it is"
+        );
+        let Reached(unlisted) = Reached::said(session, &json!({"addresses": ["addr0000"]}));
+        assert!(
+            !unlisted.contains("2C3D4E5F"),
+            "one that doesn't list its own address isn't reached by it"
+        );
+        assert!(
+            !counted.contains("NOT AN ADDRESS"),
+            "one no address is spelled as counts for nothing"
+        );
+        assert!(
+            !counted.contains("ADDR0064") && !counted.contains("ADDR1999"),
+            "one past the 64 counts for nothing"
+        );
     }
 
     #[test]

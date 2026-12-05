@@ -80,7 +80,7 @@ use std::time::Duration;
 use rustix::process::{Pid, Signal};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 use crate::record::{Session, State};
 
@@ -104,6 +104,10 @@ const GRACE: Duration = Duration::from_secs(5);
 /// ten minutes and what it asks for, after which the session lowers its
 /// want and the command's own bound has long ended it.
 const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
+
+/// How long an answer the machine it is for can't be given is kept, to
+/// be steered again as the sessions are judged ([`awaited`]).
+pub(super) const ANSWER_KEPT: Duration = Duration::from_secs(60 * 60);
 
 /// The most asks one session, by its address on its machine, has
 /// before the person at once.
@@ -303,6 +307,47 @@ pub(super) fn anothers(sessions: &[Session], ask: &Ask) -> bool {
     there.peek().is_some() && there.all(|session| known(session) && session.id != ask.session)
 }
 
+/// Whether the session that raised `ask` still stands where it asked
+/// from, by what `sessions` say, so an answer its machine couldn't be
+/// given is worth keeping for it: out of reach or parked there, when
+/// it says nothing of its wants, or running there and wanting it
+/// still. One ended, said elsewhere or wanting it no more has no use
+/// for the answer.
+pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
+    let asker = |session: &&Session| {
+        let known = !session.id.is_empty() && !ask.session.is_empty();
+        session.machine == ask.machine
+            && relayed_from(session).is_none()
+            && session.address.eq_ignore_ascii_case(&ask.address)
+            && (!known || session.id == ask.session)
+    };
+    sessions.iter().filter(asker).any(|session| {
+        let parked = session.presence["state"].as_str() == Some("parked");
+        let wants = session.presence["wanting"].as_array().into_iter().flatten();
+        match session.state {
+            State::Busy | State::Idle => wants
+                .filter(|want| want["kind"].as_str() == Some(KIND))
+                .any(|want| want["id"].as_str() == Some(&ask.want)),
+            State::Ended => parked,
+            State::Unreachable => true,
+        }
+    })
+}
+
+/// Whether a steer that failed saying `error` wrote nothing and may yet
+/// be taken, so its answer may be steered again: no link reached its
+/// machine, or its inbox there refused the write. One that went to a
+/// link and had no answer may be in its inbox already, and one refused
+/// in other words would be refused the same again, so neither is; nor
+/// is any failure whose words this doesn't know.
+pub(super) fn unwritten(error: &str) -> bool {
+    let unlinked = error.starts_with("no link reaches ")
+        || (error.starts_with("the link to ") && error.ends_with(" has just dropped"));
+    unlinked
+        || error.contains(" is out of reach, so ")
+        || error.starts_with("its inbox refused it: ")
+}
+
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
 /// reach whose presence is its machine's own, not a stub another node
@@ -456,6 +501,9 @@ pub(super) struct Asking {
     /// ([`Self::unsettled`]), and whether they were asked for again
     /// while they were.
     pub(super) looks: super::Reads,
+    /// How many words of the sessions were judged, told to each answer
+    /// kept for a machine that couldn't be given it ([`Self::judged`]).
+    judged: watch::Sender<u64>,
 }
 
 /// Each ask run, by its key, and what the sessions said last, kept
@@ -481,6 +529,28 @@ struct Runs {
     carried: Carried,
     /// The asks refused and not yet said so, each with why.
     refused: Vec<(Ask, String)>,
+    /// How many answers are kept for each machine that couldn't be
+    /// given them.
+    keeping: HashMap<String, usize>,
+}
+
+/// A place among the answers kept for a machine that couldn't be given
+/// them ([`Asking::keeping`]), given back as this is dropped.
+pub(super) struct Keeping<'a> {
+    asking: &'a Asking,
+    machine: String,
+}
+
+impl Drop for Keeping<'_> {
+    fn drop(&mut self) {
+        let mut runs = self.asking.runs();
+        let kept = runs.keeping.get(&self.machine).copied().unwrap_or(1) - 1;
+        if kept == 0 {
+            runs.keeping.remove(&self.machine);
+        } else {
+            runs.keeping.insert(self.machine.clone(), kept);
+        }
+    }
 }
 
 /// What becomes of an ask past what may be before the person at once.
@@ -577,6 +647,39 @@ impl Asking {
             command,
             runs: Mutex::default(),
             looks: super::Reads::default(),
+            judged: watch::Sender::new(0),
+        })
+    }
+
+    /// What tells of each word of the sessions judged after this, as an
+    /// answer kept for its machine waits on.
+    pub(super) fn judged(&self) -> watch::Receiver<u64> {
+        self.judged.subscribe()
+    }
+
+    /// A place among the answers kept for `machine`, held until what
+    /// is returned is dropped. No more are kept for a machine at once
+    /// than it may have asks before the person ([`EACH_MACHINE`]): a
+    /// room's sessions say their own wants, and each answer kept is
+    /// steered again at every word of the sessions, so the count can't
+    /// be the room's to choose.
+    ///
+    /// # Errors
+    ///
+    /// When as many are kept for it already, saying so.
+    pub(super) fn keeping(&self, machine: &str) -> Result<Keeping<'_>, String> {
+        let mut runs = self.runs();
+        let kept = runs.keeping.entry(machine.to_owned()).or_default();
+        if *kept >= EACH_MACHINE {
+            let machine = machine.escape_debug();
+            return Err(format!(
+                "{machine} has {EACH_MACHINE} answers kept for it already"
+            ));
+        }
+        *kept += 1;
+        Ok(Keeping {
+            asking: self,
+            machine: machine.to_owned(),
         })
     }
 
@@ -623,6 +726,7 @@ impl Asking {
             kept.insert(ask.key(), Ran::of(ask, Some(stop)));
             put.push((ask.clone(), stopped));
         }
+        self.judged.send_replace(runs.word);
         put
     }
 
@@ -889,7 +993,8 @@ mod tests {
     }
 
     /// Lets the command a node of [`asking_node`] in `dir` runs answer,
-    /// then the line the node says of how steering its answer went.
+    /// then the first line the node says of how steering its answer
+    /// went: that it was, can't be yet, or can't be.
     async fn answered_in(dir: &Path) -> String {
         let _gate = let_answer(dir);
         // Nothing tells the test when the node has steered the answer, so
@@ -897,7 +1002,7 @@ mod tests {
         tokio::time::timeout(PATIENCE, async {
             loop {
                 let said = crate::lines::said().into_iter().find(|line| {
-                    line.contains(" was answered") || line.contains(" can't be answered: ")
+                    line.contains(" was answered") || line.contains(" can't be answered")
                 });
                 if let Some(line) = said {
                     return line;
@@ -1429,7 +1534,8 @@ mod tests {
         shared.ask_secrets();
         assert_eq!(
             answered_in(dir.path()).await,
-            "the secret ask from LANDED on wren can't be answered: no link reaches wren now",
+            "the secret ask from LANDED on wren can't be answered yet: \
+             no link reaches wren now",
             "and the one ask left standing is the one from where it runs"
         );
         let said = crate::lines::said();
@@ -1576,6 +1682,235 @@ mod tests {
         line_saying("from AAAAAA on tern (secret-ask@2026-12-02T19:03:00Z) is put").await;
     }
 
+    // #720's fix-after: an answer its room couldn't be given just then
+    // was dropped, and its session waited on for nothing.
+    #[tokio::test]
+    async fn an_answer_its_room_cant_be_given_is_kept_while_its_session_wants_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        look(vec![asker.clone()]);
+        assert_eq!(
+            answered_in(dir.path()).await,
+            "the secret ask from AAAAAA on tern can't be answered yet: \
+             no link reaches tern now",
+            "no link reaches tern, and its session still wants the answer"
+        );
+        // Once its session lowers the want, it is let go.
+        look(vec![wanting("AAAAAA", "tern", "question", None)]);
+        assert_eq!(
+            line_saying("AAAAAA on tern can't be answered: ").await,
+            "the secret ask from AAAAAA on tern can't be answered: \
+             its session no longer stands there to take it",
+            "the want lowered, its answer is kept no longer, and why is said"
+        );
+        // One for a session out of reach is kept too, and is not given
+        // to another come to go by its address there since.
+        let mut away = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        look(vec![away.clone()]);
+        line_saying("from BBBBBB on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
+        away.state = State::Unreachable;
+        look(vec![away]);
+        let _gate = let_answer(dir.path());
+        assert_eq!(
+            line_saying("BBBBBB on tern can't be answered yet").await,
+            "the secret ask from BBBBBB on tern can't be answered yet: \
+             tern is out of reach, so BBBBBB can't be told now",
+            "out of reach, its session may yet take it"
+        );
+        let mut other = wanting("BBBBBB", "tern", "question", None);
+        other.id = "another".to_owned();
+        look(vec![other]);
+        assert_eq!(
+            line_saying("BBBBBB on tern can't be answered: ").await,
+            "the secret ask from BBBBBB on tern can't be answered: \
+             another session goes by BBBBBB there now",
+            "each time it is steered again, it is for its own session alone"
+        );
+        let said = crate::lines::said();
+        let yet = said.iter().filter(|line| line.contains("answered yet"));
+        assert_eq!(yet.count(), 2, "each is said once to be kept: {said:?}");
+    }
+
+    #[tokio::test]
+    async fn an_answer_kept_is_let_go_after_an_hour() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![asker]);
+        shared.ask_secrets();
+        let kept = answered_in(dir.path()).await;
+        assert!(kept.contains(" can't be answered yet: "), "kept: {kept}");
+        tokio::time::pause();
+        tokio::time::advance(ANSWER_KEPT).await;
+        tokio::time::resume();
+        assert_eq!(
+            line_saying(" can't be answered: ").await,
+            "the secret ask from AAAAAA on tern can't be answered: \
+             it was kept an hour and its machine couldn't be given it",
+            "its session wanting it still, an hour is as long as it is kept"
+        );
+    }
+
+    // The council on this change: an answer kept was steered again
+    // without asking whether its session wanted it still.
+    #[tokio::test]
+    async fn an_answer_kept_is_not_given_once_its_session_wants_it_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        // A session here, whose inbox this node writes itself, and a
+        // file standing where that inbox would be made.
+        let asker = wanting("CCCCCC", "skiff", KIND, Some("{}"));
+        let ask = Ask {
+            session: asker.id.clone(),
+            address: asker.address.clone(),
+            machine: asker.machine.clone(),
+            want: format!("{KIND}@2026-12-02T18:59:00Z"),
+            asked: "{}".to_owned(),
+            quest: None,
+        };
+        let inbox = dir.path().join("steer").join("CCCCCC");
+        std::fs::create_dir_all(dir.path().join("steer")).expect("the inboxes are made");
+        std::fs::write(&inbox, "").expect("a file in its place");
+        shared.lock().state.set_sessions(vec![asker]);
+        let said = ["its answer was given", "its answer wasn't given"].map(str::to_owned);
+        let node = shared.clone();
+        let answering = tokio::spawn(async move {
+            let line = r#"{"state":"ran"}"#;
+            node.answer_kept(&asking, &ask, line, said).await;
+        });
+        let yet = line_saying("its answer wasn't given yet: ").await;
+        assert!(
+            yet.contains(": its inbox refused it: "),
+            "kept while its inbox refuses it: {yet}"
+        );
+        // Its inbox can be made now, but its session has lowered the
+        // want, both before the node looks again.
+        std::fs::remove_file(&inbox).expect("the file goes");
+        let lowered = wanting("CCCCCC", "skiff", "question", None);
+        shared.lock().state.set_sessions(vec![lowered]);
+        shared.ask_secrets();
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is let go").expect("its task ends whole");
+        assert!(!inbox.exists(), "nothing is written for a want lowered");
+        assert_eq!(
+            line_saying("its answer wasn't given: ").await,
+            "its answer wasn't given: its session no longer stands there to take it",
+            "and the log says why it is let go"
+        );
+    }
+
+    // The council on this change: a room whose inbox refuses each
+    // write, naming a new want at each word, would have as many
+    // answers kept for it as it chose.
+    #[tokio::test]
+    async fn no_more_answers_are_kept_for_a_machine_than_it_may_have_asks() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        let answer = |ask: Ask| {
+            let (node, asking) = (shared.clone(), asking.clone());
+            let said = [" was given", " wasn't given"].map(|how| format!("{}{how}", ask.address));
+            tokio::spawn(async move {
+                let line = r#"{"state":"ran"}"#;
+                node.answer_kept(&asking, &ask, line, said).await;
+            })
+        };
+        let lowered = || {
+            shared.lock().state.set_sessions(Vec::new());
+            shared.ask_secrets();
+        };
+        // Sessions on tern, which no link reaches: one more than a
+        // machine may have asks before the person.
+        let names = ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE"];
+        let sessions = names.map(|name| wanting(name, "tern", KIND, Some("{}")));
+        shared.lock().state.set_sessions(sessions.to_vec());
+        let mut standing = asks(&sessions);
+        let last = standing.pop().expect("the fifth");
+        assert_eq!(standing.len(), EACH_MACHINE, "as many as may be put");
+        let mut kept = Vec::new();
+        for ask in standing {
+            let yet = format!("{} wasn't given yet: ", ask.address);
+            kept.push(answer(ask));
+            line_saying(&yet).await;
+        }
+        // The fifth is steered once and not kept.
+        let past = format!("{} wasn't given", last.address);
+        let ended = tokio::time::timeout(PATIENCE, answer(last)).await;
+        ended.expect("it isn't kept").expect("its task ends whole");
+        assert_eq!(
+            line_saying(&past).await,
+            format!("{past}: no link reaches tern now; tern has 4 answers kept for it already"),
+        );
+        // Those kept are let go as their sessions go, and each gives
+        // back its place: one answered after is kept again.
+        lowered();
+        for task in kept {
+            let ended = tokio::time::timeout(PATIENCE, task).await;
+            ended.expect("it is let go").expect("its task ends whole");
+        }
+        let after = wanting("FFFFFF", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![after.clone()]);
+        let waiting = answer(asks(&[after]).remove(0));
+        line_saying("FFFFFF wasn't given yet: ").await;
+        lowered();
+        let ended = tokio::time::timeout(PATIENCE, waiting).await;
+        ended.expect("it is let go").expect("its task ends whole");
+    }
+
+    #[test]
+    fn an_answer_is_kept_only_for_a_session_still_there_to_take_it() {
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let ask = asks(std::slice::from_ref(&asker)).pop().expect("one");
+        let stands = |session: Session| awaited(&[session], &ask);
+        assert!(stands(asker.clone()), "running, and wanting it still");
+        assert!(stands(parked(&asker)), "parked, it says no wants");
+        let mut away = asker.clone();
+        away.state = State::Unreachable;
+        assert!(stands(away), "out of reach, it may come back");
+        let mut ended = asker.clone();
+        ended.state = State::Ended;
+        assert!(!stands(ended), "ended, it takes nothing");
+        let lowered = wanting("AAAAAA", "tern", "question", None);
+        assert!(!stands(lowered), "wanting it no more");
+        assert!(!stands(carried(&asker, "AAAAAA", "wren")), "said elsewhere");
+        let mut stub = stub_of(&asker, "wren");
+        stub.machine = "tern".to_owned();
+        assert!(!stands(stub), "a stub there is not its session");
+        let mut other = asker.clone();
+        other.id = "another".to_owned();
+        assert!(!stands(other), "another goes by its address there");
+        assert!(!awaited(&[], &ask), "said no more");
+    }
+
+    #[test]
+    fn an_answer_that_may_be_in_its_inbox_is_not_steered_again() {
+        for why in [
+            "no link reaches tern now",
+            "the link to tern has just dropped",
+            "tern is out of reach, so AAAAAA can't be told now",
+            "its inbox refused it: File exists (os error 17)",
+        ] {
+            assert!(unwritten(why), "nothing was written: {why}");
+        }
+        // One that went to a link may have been written there, and one
+        // refused in other words is refused the same again.
+        for why in [
+            "tern didn't answer within 10s",
+            "the link to tern dropped before it answered",
+            "no session goes by AAAAAA now",
+            "AAAAAA runs on wren now, not on tern, where it asked from",
+            "an agent can't speak as the person",
+        ] {
+            assert!(!unwritten(why), "it is not steered again: {why}");
+        }
+    }
+
     #[test]
     fn an_ask_that_ended_is_neither_stopped_nor_run_again() {
         let asking = Asking::new(shell("true")).expect("a command");
@@ -1708,7 +2043,8 @@ mod tests {
         // on its way there: it was neither refused nor sent to wren.
         assert_eq!(
             answered_in(dir.path()).await,
-            "the secret ask from AAAAAA on tern can't be answered: no link reaches tern now",
+            "the secret ask from AAAAAA on tern can't be answered yet: \
+             no link reaches tern now",
             "its answer is sent to tern, where it asked from"
         );
         assert!(
@@ -1859,7 +2195,8 @@ mod tests {
         // Only a run still standing answers, so this waits on no clock.
         assert_eq!(
             answered_in(dir.path()).await,
-            "the secret ask from AAAAAA on tern can't be answered: no link reaches tern now",
+            "the secret ask from AAAAAA on tern can't be answered yet: \
+             no link reaches tern now",
             "an older word of its session ended no ask: it stands to be answered"
         );
         let said = crate::lines::said();

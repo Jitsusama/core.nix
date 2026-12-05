@@ -226,6 +226,9 @@ struct Counted {
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next presence read is refused by permission, as a
+    /// file this account may not open is.
+    refusing_shut: std::sync::atomic::AtomicBool,
     /// Whether the next listing of the presence folder is refused, as for
     /// a while.
     refusing_listing: std::sync::atomic::AtomicBool,
@@ -471,18 +474,35 @@ impl Folders {
                 seen.insert(name, same);
                 continue;
             }
-            // As a test asks, the next read refused for a while.
+            // As a test asks, the next read refused: for a while, or by
+            // permission.
             #[cfg(test)]
-            let refused = self.counted.refusing.swap(false, Ordering::AcqRel);
-            #[cfg(not(test))]
-            let refused = false;
-            let read = if refused {
-                Err(io::Error::from(io::ErrorKind::Interrupted))
+            let refused = if self.counted.refusing.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::Interrupted)
+            } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
+                Some(io::ErrorKind::PermissionDenied)
             } else {
-                folder.read(&name)
+                None
             };
+            #[cfg(not(test))]
+            let refused: Option<io::ErrorKind> = None;
+            let read = match refused {
+                Some(kind) => Err(io::Error::from(kind)),
+                None => folder.read(&name),
+            };
+            if let Err(error) = &read
+                && error.kind() == io::ErrorKind::PermissionDenied
+            {
+                // Said once: it is kept unread until its file changes.
+                said!(
+                    "couldn't open the presence {}, so it is read as none until its file \
+                     changes: {error}",
+                    name.escape_debug()
+                );
+            }
             let Some(mut read) = kept_from(stamp, read) else {
-                // Gone since it was stamped, or refused for a while.
+                // Gone since it was stamped, or not read for a cause that
+                // may pass, which leaves the reading short.
                 whole &= matches!(folder.stamp(&name), Ok(None));
                 continue;
             };
@@ -556,7 +576,13 @@ impl Folders {
             })
             .collect();
         Made {
-            reading: Reading::new(presences),
+            // One that missed a file, the listing or the folder says so,
+            // so no reader takes a session it leaves out as gone.
+            reading: if whole {
+                Reading::new(presences)
+            } else {
+                Reading::short(presences)
+            },
             // A presence refused for a while is read again by the next to
             // ask: a session parked never writes its own again, so no
             // change would bring it back.
@@ -746,6 +772,15 @@ impl Folders {
 
     fn leases(&self) -> PathBuf {
         self.dir.join("leases")
+    }
+
+    /// Lets go of the leases held for `session` as `machine`'s, where
+    /// any are: another's are left as they stand.
+    fn forget_leases(&self, session: &str, machine: &str) -> io::Result<()> {
+        match self.put_leases(session, machine, &[]) {
+            Err(error) if error.kind() != io::ErrorKind::PermissionDenied => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// The presence folder and the name of the presence of `session` in
@@ -999,6 +1034,7 @@ impl Store for Folders {
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
+        let said = body;
         let mut body = body.clone();
         let Some(fields) = body.as_object_mut() else {
             return Err(io::Error::new(
@@ -1025,8 +1061,25 @@ impl Store for Folders {
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        let whose = match (read_facts(&presence, &file), mine) {
+        let held = read_facts(&presence, &file);
+        // A stub and the word of the machine it names settle between
+        // them, where the node holds no session of its own by the id.
+        let stubbed = match (&held, &mine) {
+            (Some((held, was)), None) => {
+                super::Stubbed::of(held.machine.as_deref(), was, machine, said)
+            }
+            _ => super::Stubbed::Apart,
+        };
+        let whose = match (held, mine) {
             (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, _)), _) if stubbed == super::Stubbed::Replaces => {
+                // What the stub's teller held with it goes with it,
+                // first, so the leases its machine says next are kept.
+                if let Some(teller) = held.machine.as_deref() {
+                    self.forget_leases(session, teller)?;
+                }
+                None
+            }
             (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
@@ -1035,6 +1088,9 @@ impl Store for Folders {
         };
         if let Some(whose) = whose {
             let whose = whose.unwrap_or_else(|| "this machine".to_owned());
+            if stubbed == super::Stubbed::Waits {
+                return Err(super::behind(session, machine, &whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),
@@ -1754,10 +1810,10 @@ fn mark_in(path: &Path) -> Option<i64> {
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
 /// body; no body until the stamp moves, when the file was refused for what
-/// it is, as a fix to it moves the stamp; or nothing kept at all, so the
-/// next pass reads it again, when it was gone since its stat or not read
-/// for a cause that may pass, such as a want of descriptors or a refusal to
-/// open.
+/// it is or this account may not open it, as a fix to either moves the
+/// stamp; or nothing kept at all, so the next pass reads it again, when it
+/// was gone since its stat or not read for a cause that may pass, such as
+/// a want of descriptors.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
         Ok(Some(bytes)) => Some(Kept {
@@ -1775,14 +1831,20 @@ fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     }
 }
 
-/// Whether a read was refused for what the file is, as the store judges
-/// it from the file's own stat (not plain, of two names, or too large),
-/// which its stamp holds, so that only a change to the file can mend it.
-/// Every other failure, a refusal to open included, may pass with nothing
-/// about the file changed: an access policy may be lifted, or descriptors
-/// may run short for a while.
+/// Whether a read was refused for what the file is, so that only a change
+/// to the file can mend it: as the store judges it from the file's own
+/// stat (not plain, of two names, or too large), which its stamp holds, or
+/// as the kernel refuses this account the file, by its mode or its owner,
+/// which a change to either moves the stamp for. Every other failure may
+/// pass with nothing about the file changed, as descriptors or memory may
+/// run short for a while, so a reading that met one came up short. A
+/// refusal by permission never does that: one file the node may not open
+/// would otherwise leave every reading short for as long as it stood.
 fn fails_for_the_file(error: &io::Error) -> bool {
-    error.kind() == io::ErrorKind::InvalidData
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied
+    )
 }
 
 /// Reads the plain file `name` in the mesh's `folder` as `T`, or nothing
@@ -2405,6 +2467,167 @@ mod tests {
         assert_eq!(read.elsewhere.as_deref(), Some("tern"));
     }
 
+    /// What a node tells a room of `session`, living on `relayed`
+    /// through another of its links: a stub.
+    fn stub(session: &str, relayed: &str) -> Value {
+        json!({"session": session, "addresses": [], "groups": [], "relayedFrom": relayed})
+    }
+
+    /// The presence `store` holds of `session`, if it holds one.
+    fn held_of(store: &impl Store, session: &str) -> Option<Presence> {
+        let mut held = store.presences().into_iter();
+        held.find(|presence| presence.session == session)
+    }
+
+    /// Whether `store` holds leases of `session`'s as `machine`'s.
+    fn leases_of(store: &impl Store, session: &str, machine: &str) -> bool {
+        let held = store.holdings();
+        held.iter()
+            .any(|one| one["session"] == json!(session) && one["machine"] == json!(machine))
+    }
+
+    /// How `store` takes `said`, kestrel's word of `session`: kept, or
+    /// the kind of refusal and its words.
+    fn kestrel_says(
+        store: &impl Store,
+        session: &str,
+        said: &Value,
+    ) -> Result<(), (io::ErrorKind, String)> {
+        let put = store.put_presence(session, "kestrel", said);
+        put.map_err(|error| (error.kind(), error.to_string()))
+    }
+
+    // Two rooms link each other, and their home tells each of the other's
+    // sessions. Whichever came first stood: where it was home's stub, the
+    // room's own word of its session was refused as not that room's to
+    // say, and the room was reached only through home for as long as
+    // home's link stood.
+    #[test]
+    fn a_machines_own_word_takes_the_place_of_a_stub_of_its_session() {
+        let (_dir, folders) = store();
+        own_word_takes_its_stubs_place(&folders);
+        own_word_takes_its_stubs_place(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps kestrel's stub of tern's session in `store` with a lease,
+    /// then tern's own word of it, and checks whose stands and what
+    /// became of the lease.
+    fn own_word_takes_its_stubs_place(store: &impl Store) {
+        let told = stub("s-t", "tern");
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "the stub is kept"
+        );
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "and kept again, as over kestrel's next link"
+        );
+        // A node tells a stub as holding no lease. One that came with
+        // some is held as any machine's is, until the stub goes.
+        store
+            .put_leases("s-t", "kestrel", &[json!({"name": "told with a stub"})])
+            .expect("held as kestrel's");
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        assert_eq!(
+            store
+                .put_presence("s-t", "osprey", &own)
+                .map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "a machine the stub doesn't name took its session"
+        );
+        assert!(
+            leases_of(store, "s-t", "kestrel"),
+            "a word refused let go of what the stub's teller held"
+        );
+
+        store
+            .put_presence("s-t", "tern", &own)
+            .expect("tern speaks for the session a stub says is tern's");
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(read.body["title"], json!("tern's own"));
+        assert_eq!(read.body.get("relayedFrom"), None, "no stub is left of it");
+        // The stub's leases go with the stub, so tern's are kept.
+        assert!(
+            !leases_of(store, "s-t", "kestrel"),
+            "what the stub's teller held outlived the stub"
+        );
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tern's own"})])
+            .expect("tern's leases are kept with its word");
+        assert!(leases_of(store, "s-t", "tern"));
+        assert!(
+            store
+                .put_leases("s-t", "kestrel", &[json!({"name": "again"})])
+                .is_err(),
+            "the stub's teller took the leases of a session tern speaks for"
+        );
+        store.remove_presence("s-t", "tern").expect("it ends");
+        assert!(
+            held_of(store, "s-t").is_none(),
+            "tern's word of its end left a record standing"
+        );
+    }
+
+    // The same two links the other way round: the room's own word came
+    // first, so home's stub of its session was refused at each link open
+    // in the words a session taken by a stranger is, and the log said so
+    // each time, 2,628 lines on one room of nothing wrong.
+    #[test]
+    fn a_stub_waits_behind_the_word_of_the_machine_it_names() {
+        let (_dir, folders) = store();
+        stub_waits_behind_its_machines_word(&folders);
+        stub_waits_behind_its_machines_word(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps tern's own word of its session in `store` with a lease,
+    /// then puts kestrel's stub of it, tern in reach and out of it, and
+    /// checks that tern's stands until tern's goes.
+    fn stub_waits_behind_its_machines_word(store: &impl Store) {
+        let denied = io::ErrorKind::PermissionDenied;
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        store.put_presence("s-t", "tern", &own).expect("kept");
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tests"})])
+            .expect("its lease is kept");
+        let put = |relayed: &str| kestrel_says(store, "s-t", &stub("s-t", relayed));
+        let waits = put("tern").expect_err("a stub took the place of its machine's own word");
+        let anothers = put("osprey").expect_err("a stub naming another machine took it");
+        assert_eq!((waits.0, anothers.0), (denied, denied));
+        assert_ne!(
+            waits.1, anothers.1,
+            "a stub that waits behind its machine's word is refused in the words one \
+             naming another machine is"
+        );
+
+        // Out of reach, tern's word is still the one that stands: the
+        // stub waits until that word is let go.
+        store
+            .mark_unreachable("s-t", "tern", 1_000, None)
+            .expect("marked out of reach");
+        assert_eq!(
+            put("tern"),
+            Err(waits.clone()),
+            "a stub took the place of a word out of reach"
+        );
+        let stands = held_of(store, "s-t").expect("it stands");
+        assert_eq!(stands.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(stands.unreachable_since, Some(1_000));
+        assert!(leases_of(store, "s-t", "tern"), "with the lease it holds");
+
+        store.remove_presence("s-t", "tern").expect("let go");
+        assert_eq!(
+            put("tern"),
+            Ok(()),
+            "the stub lands once tern's word is let go"
+        );
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("kestrel"));
+        assert_eq!(read.body["relayedFrom"], json!("tern"));
+    }
+
     // The hold was judged only where a file of the session read, so with
     // its file half-written, or gone, another machine's presence was
     // written over a session the node holds, and the node's next refused.
@@ -2701,10 +2924,16 @@ mod tests {
                 "{name} is kept unread until its stamp moves"
             );
         }
-        // As the read path's own failures arrive, through rustix.
+        // As the read path's own failures arrive, through rustix. A file
+        // this account may not open is mended by a change to it as well.
+        for shut in [rustix::io::Errno::ACCESS, rustix::io::Errno::PERM] {
+            let refused = kept_from(stamp, Err(io::Error::from(shut)));
+            assert!(
+                refused.is_some_and(|one| one.body.is_none()),
+                "{shut} is kept unread until its stamp moves"
+            );
+        }
         for passing in [
-            rustix::io::Errno::ACCESS,
-            rustix::io::Errno::PERM,
             rustix::io::Errno::MFILE,
             rustix::io::Errno::NFILE,
             rustix::io::Errno::NOMEM,
@@ -3258,6 +3487,122 @@ mod tests {
         store.counted.refusing_folder.store(true, Ordering::Release);
         store.presences();
         assert!(has(&store), "the next to ask opens the folder again");
+    }
+
+    #[tokio::test]
+    async fn a_reading_that_missed_a_presence_for_a_while_says_it_came_up_short() {
+        // Proves a reading made while a presence, the folder's listing or
+        // the folder itself is refused, for a cause that may pass, says it
+        // isn't whole, so whoever reads it takes no session it leaves out
+        // as gone; and that the next to ask is given a whole one.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        put("s-one");
+        let read = store.reading();
+        assert!(read.whole, "whole while every presence reads");
+        assert_eq!(holds(&read), ["s-one"]);
+        // Each put moves the folder's generation, so the reading after
+        // it is made afresh.
+        put("s-two");
+        store.counted.refusing.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one"], "the presence refused is left out");
+        assert!(!short.whole, "and the reading says it came up short");
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-one", "s-two"], "the next reads it");
+        assert!(read.whole, "and is whole");
+        put("s-three");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), ["s-one", "s-two"], "as last read");
+        assert!(!short.whole, "a listing refused left out what it never saw");
+        assert!(store.reading().whole, "and the next is whole");
+        put("s-four");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        let short = store.reading();
+        assert_eq!(holds(&short), [""; 0], "a folder refused reads as none");
+        assert!(!short.whole, "which says nothing of what it holds");
+        let read = store.reading();
+        assert_eq!(holds(&read).len(), 4, "the next opens it again");
+        assert!(read.whole, "and is whole");
+    }
+
+    #[tokio::test]
+    async fn a_presence_this_account_may_not_open_is_read_as_none_until_it_changes() {
+        // Proves a presence refused by permission, which only a change to
+        // its file mends, is kept as no presence until its stamp moves
+        // rather than tried at every reading, and said once by its file:
+        // the readings that leave it out are whole, so one file the node
+        // may not open never has a reader take every session as untold.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let holds = |reading: &Reading| -> Vec<String> {
+            let mut sessions: Vec<String> = reading
+                .presences
+                .iter()
+                .map(|one| one.session.clone())
+                .collect();
+            sessions.sort();
+            sessions
+        };
+        let put = |session: &str| {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        };
+        let said_of = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains("s-shut.json"))
+                .count()
+        };
+        put("s-near");
+        assert_eq!(holds(&store.reading()), ["s-near"], "read while it opens");
+        // The one file new since then is the one refused.
+        put("s-shut");
+        store.counted.refusing_shut.store(true, Ordering::Release);
+        let read = store.reading();
+        assert_eq!(holds(&read), ["s-near"], "the presence refused is left out");
+        assert!(read.whole, "of a reading that is whole");
+        assert_eq!(said_of(), 1, "its file is said: {:?}", crate::lines::said());
+        // Another presence moves the folder's generation, so the next
+        // reading looks at every file again.
+        put("s-third");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-third"],
+            "its file as it was, it isn't opened again"
+        );
+        assert!(read.whole, "the reading whole still");
+        assert_eq!(said_of(), 1, "and it is said once");
+        let again = json!({"session": "s-shut", "title": "again"});
+        store
+            .put_presence("s-shut", "tern", &again)
+            .expect("written again");
+        let read = store.reading();
+        assert_eq!(
+            holds(&read),
+            ["s-near", "s-shut", "s-third"],
+            "its file changed, it is read again"
+        );
     }
 
     #[tokio::test]

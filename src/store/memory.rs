@@ -97,6 +97,10 @@ struct Held {
     moves_as_read: bool,
     /// How many readings have been made away from the node's thread.
     readings_away: usize,
+    /// The sessions whose presence can't be read for now, as a file a
+    /// disk refuses for a while: a reading leaves each out and says it
+    /// came up short.
+    unread: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -263,6 +267,17 @@ impl Memory {
         });
         self.held().holdings_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
+    }
+
+    /// Has the presence of each of `sessions` refuse to be read from
+    /// here on, as a file a disk refuses for a while does, and every
+    /// other read: a reading that leaves one out says it came up short,
+    /// as the folders' does. With none named, each reads again.
+    pub fn refuse_presences(&self, sessions: &[&str]) {
+        self.held().unread = sessions
+            .iter()
+            .map(|session| (*session).to_owned())
+            .collect();
     }
 
     /// Holds every read of the machines, as a disk too busy to open their
@@ -551,10 +566,13 @@ impl Store for Memory {
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();
+        let read = |session: &String| !held.unread.contains(session);
+        let whole = held.presences.keys().all(read);
         let presences = held
             .presences
-            .values()
-            .cloned()
+            .iter()
+            .filter(|(session, _)| read(session))
+            .map(|(_, presence)| presence.clone())
             .map(|mut presence| {
                 let owner = presence.body.pointer("/owner/pid").and_then(Value::as_i64);
                 if presence.elsewhere.is_none()
@@ -565,7 +583,11 @@ impl Store for Memory {
                 presence
             })
             .collect();
-        Arc::new(Reading::new(presences))
+        Arc::new(if whole {
+            Reading::new(presences)
+        } else {
+            Reading::short(presences)
+        })
     }
 
     fn ended(&self, pid: i32) {
@@ -731,10 +753,28 @@ impl Store for Memory {
                 "the presence names another session",
             ));
         }
-        if held.presences.contains_key(session)
+        // As the folders settle a stub and its machine's own word.
+        let (stubbed, whose) =
+            held.presences
+                .get(session)
+                .map_or((super::Stubbed::Apart, None), |presence| {
+                    let whose = presence.elsewhere.clone();
+                    let stubbed =
+                        super::Stubbed::of(whose.as_deref(), &presence.body, machine, body);
+                    (stubbed, whose)
+                });
+        if stubbed == super::Stubbed::Replaces {
+            // What the stub's teller held with it goes with it.
+            if whose.is_some_and(|teller| held.holds_for(session, &teller)) {
+                held.holdings.remove(session);
+            }
+        } else if held.presences.contains_key(session)
             && !held.carries(session, machine)
             && (!held.ended_here(session) || held.parked_here(session) || held.woken_here(session))
         {
+            if let (super::Stubbed::Waits, Some(whose)) = (stubbed, &whose) {
+                return Err(super::behind(session, machine, whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "not that machine's session",

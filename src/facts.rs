@@ -87,6 +87,55 @@ impl From<Heard> for bool {
     }
 }
 
+/// The fence a machine's node starts a carried session's arrival in,
+/// where a link its key proved relays it, as that node alone says it.
+/// It crosses as `true` or `false`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum ArrivalFence {
+    /// Strict, whatever the arrival declares, as a room whose agent
+    /// fence opens something of the person's starts it, or a node too
+    /// old to say.
+    #[default]
+    Strict,
+    /// The fence the arrival declares, strict where it declares none on
+    /// a machine no person works at: a machine a person works at, or a
+    /// room whose agent fence opens nothing of the person's. It says
+    /// what the node could do, not what it will: a relay may still be
+    /// raised, as one no key proved, or of a session seen strict there.
+    AsDeclared,
+}
+
+impl ArrivalFence {
+    /// Whether an arrival keeps the fence it declares there.
+    #[must_use]
+    pub fn is_as_declared(&self) -> bool {
+        *self == Self::AsDeclared
+    }
+
+    /// Whether an arrival starts strict there, as one measured does.
+    #[must_use]
+    pub fn is_strict(&self) -> bool {
+        *self == Self::Strict
+    }
+}
+
+impl From<bool> for ArrivalFence {
+    fn from(as_declared: bool) -> Self {
+        if as_declared {
+            Self::AsDeclared
+        } else {
+            Self::Strict
+        }
+    }
+}
+
+impl From<ArrivalFence> for bool {
+    fn from(fence: ArrivalFence) -> Self {
+        fence.is_as_declared()
+    }
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -229,6 +278,19 @@ pub struct Machine {
     /// outside any fence, so its Mac is refused every agent's held start.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fences_held: bool,
+    /// The fence its node starts a carried session's arrival in, relayed
+    /// over a link its key proved: the one the arrival declares on a
+    /// machine a person works at, and on a room whose agent fence opens
+    /// nothing of the person's. A room that would raise it to strict
+    /// doesn't say so, nor does a node too old to say, so a node
+    /// carrying a session there judges its strict fence too. Measuring
+    /// leaves it strict; the node says how it would start one.
+    #[serde(
+        default,
+        rename = "arrives_as_declared",
+        skip_serializing_if = "ArrivalFence::is_strict"
+    )]
+    pub arrival_fence: ArrivalFence,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -678,6 +740,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         heard: Heard::Unheard,
         held_for: HeldFor::AsBooked,
         fences_held: FENCES_HELD,
+        // Only a node says it, of how it would start one.
+        arrival_fence: ArrivalFence::Strict,
         holds: None,
     }
 }
@@ -1362,6 +1426,34 @@ mod tests {
         said["heard_this_run"] = false.into();
         let back: Machine = serde_json::from_value(said).expect("heard");
         assert_eq!(back.heard, Heard::Unheard, "and false reads as unheard");
+    }
+
+    // Council 000038 (F12): a node carrying a session judges the strict
+    // fence of a machine that doesn't say the word, so how it is heard,
+    // absent or false, is held as how it is said.
+    #[test]
+    fn a_machine_keeping_an_arrivals_fence_says_so_as_true_and_one_that_doesnt_leaves_it_out() {
+        let mut said = serde_json::to_value(measure("osprey", &Sources::nowhere()))
+            .expect("a machine says itself");
+        assert!(
+            said.get("arrives_as_declared").is_none(),
+            "measuring leaves it out, as a node too old to say does"
+        );
+        said["arrives_as_declared"] = true.into();
+        let heard: Machine = serde_json::from_value(said.clone()).expect("heard");
+        let again = serde_json::to_value(&heard).expect("a machine says itself");
+        assert_eq!(
+            again.get("arrives_as_declared"),
+            Some(&serde_json::Value::Bool(true)),
+            "one that keeps it is heard and said again as true"
+        );
+        said["arrives_as_declared"] = false.into();
+        let heard: Machine = serde_json::from_value(said).expect("heard");
+        let again = serde_json::to_value(&heard).expect("a machine says itself");
+        assert!(
+            again.get("arrives_as_declared").is_none(),
+            "and false reads as one that starts it strict, left out again"
+        );
     }
 
     #[test]
