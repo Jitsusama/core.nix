@@ -201,8 +201,8 @@ fn asked_of_owner(what: &str, held: &str) -> String {
         format!(
             "cadence hour: a miss Joel found himself is yours: {what}. Its check, {held}, so \
              it stays open, and Joel isn't told it's fixed, until this machine runs it. \
-             Please reply whether you're on it now, and where it sits in his order of \
-             importance."
+             It stays yours while your session runs and isn't parked, taken in his order \
+             of importance and never by a date."
         )
     } else if held.is_empty() {
         format!(
@@ -255,8 +255,8 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                 Some((name, merged)) if merged.contains(UNRUN) => format!(
                     "cadence hour: a finding in #v2-symbiosis open past a day is yours: \
                      {}. Its fix, {merged}, so it stays open until this machine runs it. \
-                     Please reply whether you're on it now, and where it sits in his \
-                     order of importance. {closes}",
+                     It stays yours while your session runs and isn't parked, taken in \
+                     his order of importance and never by a date. {closes}",
                     quoted(name)
                 ),
                 _ => format!(
@@ -748,7 +748,8 @@ fn miss_named(line: &str) -> String {
 
 /// The worst queue's ask, in Joel's terms for a queue (20 November): what
 /// it protects, whether the work could go without it, and a change weighed
-/// against others, with whether its owner is on it, never a date.
+/// against others, never a date, kept its owner's while their session
+/// runs.
 fn queue_asked(m: &Measure, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
@@ -758,9 +759,10 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
             "cadence hour: the worst queue today is yours, {says}. Please reply, in his \
              order of importance and never by a date, with what it protects, whether the work \
              could go without it, and the change that keeps the protection without the wait, \
-             weighed against at least two designs beside the obvious one, and whether you're \
-             on it now. It closes by itself once its p90 is back in, and goes to the \
-             orchestrator only if, a week on, you aren't on it, as its change takes its time."
+             weighed against at least two designs beside the obvious one. It closes by itself \
+             once its p90 is back in, and stays yours while your session runs and isn't \
+             parked; only if it stops does it go on, and then not before a week, as its \
+             change takes its time."
         ),
         says,
     }
@@ -1405,6 +1407,15 @@ fn owners_asked(
     asked
 }
 
+/// Moves the open line `e` to the new owner its measure named at `now`:
+/// it takes a fresh day and goes late, should it, from its new owner, not
+/// round the old one's holders.
+fn moved_to_its_new_owner(e: &mut Entry, now: i64) {
+    e.moved = Some(now);
+    e.hub = None;
+    e.put_to.clear();
+}
+
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
 /// due a day on, unless it's open there already, and closes each drag
 /// filed before that is back in, with its fix shown where it's held to
@@ -1545,10 +1556,7 @@ pub fn file_asking(
             // late, should it, from its new owner, not round the old one's
             // holders.
             if owner_moved {
-                e.moved = Some(now);
-                e.taken = Some(now);
-                e.hub = None;
-                e.put_to.clear();
+                moved_to_its_new_owner(e, now);
             }
         }
         let text = if held_to_a_fix(&key, m.class.name()) {
@@ -1723,9 +1731,11 @@ mod tests {
             filed[0]
                 .text
                 .contains("core #5800 merged, but the pi hosts don't load it yet")
-                && filed[0].text.contains("whether you're on it now")
+                && filed[0]
+                    .text
+                    .contains("stays yours while your session runs")
                 && !filed[0].text.contains("Which check"),
-            "its owner was asked for a check again, or not whether it's on it: {}",
+            "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
         );
     }
@@ -1768,7 +1778,8 @@ mod tests {
                 .contains("what it protects, whether the work could go without it")
                 && told[1]
                     .1
-                    .contains("two designs beside the obvious one, and whether you're on it")
+                    .contains("two designs beside the obvious one. It closes by itself")
+                && told[1].1.contains("stays yours while your session runs")
                 && !told[1].1.contains("its date"),
             "asked in Joel's terms: {}",
             told[1].1
@@ -3391,7 +3402,7 @@ mod tests {
                 && told[0]
                     .1
                     .contains("is yours: \"ab12 from IKQ63G: the slots\". Its fix, core ")
-                && told[0].1.contains("whether you're on it now")
+                && told[0].1.contains("stays yours while your session runs")
                 && !told[0].1.contains("cause and fix"),
             "a finding whose fix waits on a switch asked its owner for a fix again: {told:?}"
         );

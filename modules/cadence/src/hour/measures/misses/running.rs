@@ -34,7 +34,7 @@ pub use resumed::hosts_started;
 /// What a miss's line says between its change and why, after its check's
 /// note, when the change merged and doesn't run here yet. The card reads
 /// it to tell the miss fixed again once it runs, and the owner's note to
-/// ask whether its owner is on it rather than which check.
+/// ask for no check, saying only what keeps it its owner's.
 pub const UNRUN: &str = " merged, but ";
 
 /// How each reason cadence's own blindness gives begins, so the owner isn't

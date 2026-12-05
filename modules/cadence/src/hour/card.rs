@@ -945,7 +945,7 @@ mod tests {
         suppressions.behind = vec!["net/a.rs · PN2VZC".to_owned()];
         let (card, _) = compose("03:10", &[suppressions], &Kept::default(), &none());
         assert!(
-            card.contains("to each file's owner by"),
+            card.contains("to each file's owner."),
             "a clean drag whose files have owners named one owner: {card}"
         );
     }
@@ -961,7 +961,7 @@ mod tests {
         ];
         let (card, _) = compose("03:10", &[slips], &Kept::default(), &none());
         assert!(
-            card.contains("to each one's owner by"),
+            card.contains("to each one's owner."),
             "a slip drag whose dates have owners named them as files' or one owner: {card}"
         );
     }

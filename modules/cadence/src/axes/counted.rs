@@ -337,8 +337,12 @@ mod tests {
             f
         };
         let outside = |f: Entry| filed(f, "");
-        let mut said_late = on("security:sudo", "security", 300, r#""must""#);
-        said_late.late = true;
+        // Said late, so only its kind keeps a hole or a finding of the
+        // day's own out of the count.
+        let late = |mut f: Entry| {
+            f.late = true;
+            f
+        };
         let s = Sources {
             findings: Some(vec![
                 outside(on("security:polkit", "security", 100, r#""must""#)),
@@ -348,9 +352,9 @@ mod tests {
                     on("security:sshd", "security", 100, r#""must""#),
                     ", with no outside time",
                 ),
-                said_late,
-                on("security:fence", "security", 100, r#""hole""#),
-                on("health.asks.again", "security", 100, "null"),
+                late(on("security:sudo", "security", 300, r#""must""#)),
+                late(on("security:fence", "security", 100, r#""hole""#)),
+                late(on("health.asks.again", "security", 100, "null")),
                 outside(on("crashes:biome", "quality", 100, r#""must""#)),
             ]),
             ..Sources::default()

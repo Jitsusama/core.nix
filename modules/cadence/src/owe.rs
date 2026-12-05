@@ -2,8 +2,8 @@
 //! as a known exposure, so the loop's axes read it beside cadence's own
 //! findings. It carries no date of its owner's: Joel works by order of
 //! importance, not dates (4 December), so a must is its owner's while
-//! their session runs and they filed it, or filed it again, within two
-//! days; only an outside time it must beat, a lender's stop or an expiry,
+//! their session runs and isn't parked or quiet; only an outside time it
+//! must beat, a lender's stop or an expiry,
 //! is given with `--due`, and filing again without one keeps it. No
 //! day's read finds one, so `cadence day` never closes it; its owner
 //! does, with `--done`. The owner
@@ -115,15 +115,6 @@ pub fn beats_an_outside_time(entry: &Entry) -> bool {
     entry.kind.is_some() && entry.evidence.ends_with(" with `cadence owe`")
 }
 
-/// Whether `entry` is a must `owner` filed themselves with `cadence owe`,
-/// with or without an outside time, so filing it says they're on it.
-#[must_use]
-pub fn filed_by_its_owner(entry: &Entry, owner: &str) -> bool {
-    let filed = filed_by(owner);
-    entry.kind.is_some()
-        && (entry.evidence == filed || entry.evidence == format!("{filed}{NO_OUTSIDE}"))
-}
-
 /// What a must `owner` filed with `cadence owe` says it was filed by.
 fn filed_by(owner: &str) -> String {
     format!("filed by {owner} with `cadence owe`")
@@ -144,8 +135,8 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         .iter_mut()
         .find(|e| e.open && e.key == owed.key && e.kind.is_some())
     {
-        // Filed again with no outside time, one it had stays, so saying
-        // you're still on it never drops a time it must beat.
+        // Filed again with no outside time, one it had stays, so new
+        // words never drop a time it must beat.
         let kept = owed.due.is_none() && beats_an_outside_time(entry);
         let due = if kept { entry.due } else { due };
         entry.late = entry.late && entry.due == due;
@@ -230,7 +221,6 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         red: false,
         closed: None,
         moved: None,
-        taken: None,
         shown: Shown::default(),
     });
 }
@@ -589,8 +579,8 @@ mod tests {
     }
 
     /// A date of the owner's own is no target (Joel, 4 December), so a
-    /// must needs none, and one filed with none is its owner's while they
-    /// run; only an outside time it must beat is kept as one.
+    /// must needs none, and one filed with none is answered as it's filed;
+    /// only an outside time it must beat is kept as one.
     #[test]
     fn a_must_with_no_outside_time_is_filed_as_its_owner_on_it_now() {
         let words = [
@@ -621,18 +611,15 @@ mod tests {
             "a must with no outside time wasn't its owner's from now, or one with one \
              didn't keep it apart"
         );
-        let read: Vec<(bool, bool)> = ledger
-            .iter()
-            .map(|e| (beats_an_outside_time(e), filed_by_its_owner(e, "S")))
-            .collect();
+        let read: Vec<bool> = ledger.iter().map(beats_an_outside_time).collect();
         assert_eq!(
             read,
-            [(false, true), (true, true)],
-            "a must wasn't read back as its owner's, or with the outside time it was filed with"
+            [false, true],
+            "a must wasn't read back with the outside time it was filed with, or none"
         );
         // One filed before musts could go without carries no mark, as each
-        // had a --due then, so its time stays one to beat; another's
-        // filing isn't this owner's, nor is the hour's.
+        // had a --due then, so its time stays one to beat; the hour's asks
+        // have none.
         let mut legacy = ledger[1].clone();
         "filed by T with `cadence owe`".clone_into(&mut legacy.evidence);
         let mut hours = ledger[1].clone();
@@ -640,12 +627,10 @@ mod tests {
         assert_eq!(
             (
                 beats_an_outside_time(&legacy),
-                filed_by_its_owner(&legacy, "S"),
-                beats_an_outside_time(&hours),
-                filed_by_its_owner(&hours, "S"),
+                beats_an_outside_time(&hours)
             ),
-            (true, false, false, false),
-            "a must filed before, by another or by the hour was misread"
+            (true, false),
+            "a must filed before, or an ask the hour filed, was misread"
         );
     }
 
@@ -754,27 +739,37 @@ mod tests {
 
     #[test]
     fn a_must_isnt_told_to_the_owner_who_filed_it_and_is_said_once_past_its_time() {
-        // Its owner's session runs, and filed it a day before its time.
-        let said = |ledger: &mut Vec<Entry>, now: i64| {
-            findings::hubs::put_late(ledger, &[], |_| true, |a| a == "S", now).1
+        // Filed two days before its time, it's checked a day after.
+        let said = |ledger: &mut Vec<Entry>, runs: bool, now: i64| {
+            findings::hubs::put_late(ledger, &[], |_| true, |a| runs && a == "S", now).1
         };
-        let mut ledger = Vec::new();
-        owe(&mut ledger, owed("security:s2", DUE), "d1", DUE - DAY);
+        let filed = || {
+            let mut ledger = Vec::new();
+            owe(&mut ledger, owed("security:s2", DUE), "d1", DUE - 2 * DAY);
+            ledger
+        };
+        let mut idle = filed();
+        assert_eq!(
+            said(&mut idle, false, DUE - DAY / 2),
+            vec!["Not on it: security:s2 is still open, open since d1, with S"],
+            "a must whose owner's session is gone wasn't said before its time"
+        );
+        let mut ledger = filed();
         assert!(
             findings::tell(&mut ledger, "d1", Some("W")).is_empty(),
             "a must was told to the owner who filed it"
         );
         assert!(
-            said(&mut ledger, DUE).is_empty(),
-            "a must at its time, its owner on it, was said"
+            said(&mut ledger, true, DUE - DAY / 2).is_empty(),
+            "a must before its time, its owner on it, was said"
         );
         assert_eq!(
-            said(&mut ledger, DUE + 1),
-            vec!["Not on it: security:s2 is still open, open since d1, with S"],
-            "a must past its outside time wasn't said with its owner"
+            said(&mut ledger, true, DUE + 1),
+            vec!["Past its outside time: security:s2 is still open, open since d1, with S"],
+            "a must past its outside time wasn't said as past it, with its owner"
         );
         assert!(
-            said(&mut ledger, DUE + 2).is_empty(),
+            said(&mut ledger, true, DUE + 2).is_empty(),
             "a late must was said twice"
         );
     }

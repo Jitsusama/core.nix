@@ -18,9 +18,8 @@ pub use subject_hubs::{Hub, Need, keep, listed, socket};
 use subject_hubs::{taking, words};
 
 use super::Entry;
-use super::shown::{LIVE_WITHIN, Live, Said};
 use crate::DAY;
-use crate::owe::{beats_an_outside_time, filed_by_its_owner};
+use crate::owe::beats_an_outside_time;
 
 /// A late finding put to a hub: whose it was, the subject it went by, and
 /// the holder it went to through which hub.
@@ -62,9 +61,10 @@ fn holder_for<'a>(
 /// holder takes it with a day to answer and is told with the day's
 /// findings. One whose owner is on it stays with them however long it's
 /// open, since Joel's order says what they take first, not a date (4
-/// December); only a must's outside time, once passed, says it whatever.
-/// One said late whose owner is back on it is said again should they
-/// leave it, so `late` reads as the last day's word on them.
+/// December); only a must's outside time, once passed, says it whatever,
+/// as past that time rather than not on it. One said late whose owner is
+/// back on it is said again should they leave it, so `late` reads as the
+/// last day's word on them.
 /// Those no hub takes are marked late and given back as the
 /// orchestrator's lines, as before. A finding put to a hub whose holder
 /// isn't on it either goes to the next holder that hasn't had it, and
@@ -86,7 +86,7 @@ pub fn put_late(
     }
     for entry in ledger
         .iter_mut()
-        .filter(|e| e.open && e.late && !past_outside(e, now) && on_it(e, &answers, now))
+        .filter(|e| e.open && e.late && !past_outside(e, now) && on_it(e, &answers))
     {
         entry.late = false;
     }
@@ -102,7 +102,7 @@ pub fn put_late(
         e.open
             && !e.late
             && answer_by(e) < now
-            && (past_outside(e, now) || !on_it(e, &answers, now))
+            && (past_outside(e, now) || !on_it(e, &answers))
             && e.back.is_none()
             && !e.shown.awaits_switch(now)
     }) {
@@ -130,7 +130,6 @@ pub fn put_late(
             }
             entry.put_to.push(fit.to_owned());
             entry.owner = Some(fit.to_owned());
-            entry.taken = Some(now);
             entry.hub = Some(hub.subject.clone());
             entry.due = now + DAY;
             entry.told = None;
@@ -146,8 +145,13 @@ pub fn put_late(
             drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
+        let said = if past_outside(entry, now) {
+            "Past its outside time"
+        } else {
+            "Not on it"
+        };
         lines.push(format!(
-            "Not on it: {}, open since {}, with {}",
+            "{said}: {}, open since {}, with {}",
             entry.words,
             entry.first,
             owner_said(entry.owner.as_deref())
@@ -179,39 +183,15 @@ fn past_outside(entry: &Entry, now: i64) -> bool {
     beats_an_outside_time(entry) && entry.due < now
 }
 
-/// Whether `entry`'s owner is on it at `now`: their session `answers`,
-/// and since it came to them they said something of its fix within
-/// `LIVE_WITHIN`, or of a change merged, within its wait on a switch;
-/// or named its fix, or filed or filed again the must themselves, within
-/// `LIVE_WITHIN` of its window or the filing. What the one before said
-/// is theirs, and nothing said once keeps it for good, so an owner whose
-/// session runs but has stopped on it is said in time. A silent owner
-/// isn't known to be on it, and one whose session has gone can't be.
-fn on_it(entry: &Entry, answers: &impl Fn(&str) -> bool, now: i64) -> bool {
-    let Some(owner) = entry.owner.as_deref().filter(|o| answers(o)) else {
-        return false;
-    };
-    let came = entry.taken.max(entry.moved);
-    let handed = came.is_some() || !entry.put_to.is_empty();
-    let word = entry.shown.word.as_ref().is_some_and(|w| {
-        let theirs = came.map_or(!handed, |c| w.at >= c);
-        let merged = matches!(
-            w.said,
-            Said::Change {
-                live: Live::Merged,
-                ..
-            }
-        );
-        let fresh = if merged {
-            entry.shown.awaits_switch(now)
-        } else {
-            now < w.at + LIVE_WITHIN
-        };
-        theirs && fresh
-    });
-    let fix_named = entry.fixed.is_some() && !handed && now < entry.due + LIVE_WITHIN;
-    let its_filing = filed_by_its_owner(entry, owner) && now < entry.last_to + LIVE_WITHIN;
-    word || fix_named || its_filing
+/// Whether `entry`'s owner, or the holder it was put to, is on it: their
+/// session `answers`. Joel's lanes each work the most important thing
+/// they hold until it lands, then the next (4 December), so one held by
+/// a session that answers waits its turn in that order, and only one held
+/// by none, or by a session parked or gone quiet, isn't on it. No reply
+/// is read for it, as most asks have none the hour reads; a session that
+/// runs but works nothing is the idle cells' measure to find.
+fn on_it(entry: &Entry, answers: &impl Fn(&str) -> bool) -> bool {
+    entry.owner.as_deref().is_some_and(answers)
 }
 
 /// A late line's owner as its note says it: an owner is a peer's word, so
@@ -239,7 +219,6 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::findings::shown::{Said, Word};
     use crate::findings::tests::{day, found};
     use crate::findings::{tell, update};
 
@@ -348,16 +327,16 @@ mod tests {
         }
     }
 
-    /// A word of A's, said at `at`.
-    fn word(said: Said, at: i64) -> Option<Word> {
-        Some(Word { said, at })
-    }
+    /// A case of A keeping a finding: what it is, what marks it, when it's
+    /// read and whether one on it keeps it then.
+    type Case<'a> = (&'a str, &'a dyn Fn(&mut Entry), i64, bool);
 
-    /// A must A filed at `at`, due `due`, with an outside time or none.
-    fn must(entry: &mut Entry, by: &str, outside: bool, at: i64, due: i64) {
+    /// Makes `entry` a must A filed at `at`, due `due`, with an outside time
+    /// to beat or none.
+    fn must(entry: &mut Entry, outside: bool, at: i64, due: i64) {
         entry.kind = Some("hole".into());
         entry.evidence = format!(
-            "filed by {by} with `cadence owe`{}",
+            "filed by A with `cadence owe`{}",
             if outside {
                 ""
             } else {
@@ -368,11 +347,37 @@ mod tests {
         entry.due = due;
     }
 
-    /// Whether, for each of `cases`, A keeps the finding past its window at
-    /// its time, with A's session running and not: only one on it does.
-    fn kept_while_on_it(cases: &[(&str, &dyn Fn(&mut Entry), i64, bool)]) {
+    /// Joel's lanes take what they hold in his order of importance, not by
+    /// a date (4 December), so one held by a session that answers stays
+    /// with it however long it's open, and one whose owner's session is
+    /// parked, quiet or gone goes on; a must past its outside time is said
+    /// whatever, and one with an outside time ahead is checked a day after
+    /// its filing rather than only once that time has passed.
+    #[test]
+    fn an_owner_on_it_keeps_it_past_its_window_and_one_not_on_it_doesnt() {
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        for &(why, mark, now, kept) in cases {
+        let cases: [Case<'_>; 4] = [
+            ("a finding past its window", &|_| {}, 10 * DAY, true),
+            (
+                "a must with no outside time",
+                &|e| must(e, false, DAY, DAY),
+                10 * DAY,
+                true,
+            ),
+            (
+                "an outside time ahead",
+                &|e| must(e, true, DAY, 20 * DAY),
+                10 * DAY,
+                true,
+            ),
+            (
+                "an outside time past",
+                &|e| must(e, true, DAY, 9 * DAY),
+                10 * DAY,
+                false,
+            ),
+        ];
+        for (why, mark, now, kept) in cases {
             for runs in [true, false] {
                 let mut ledger = ledger("crashes:chrome");
                 mark(&mut ledger[0]);
@@ -388,130 +393,30 @@ mod tests {
         }
     }
 
-    /// Joel's order, not a date, says what an owner takes first (4
-    /// December), so one on it keeps it however long it's open; one whose
-    /// session has gone, or who has said nothing lately, isn't on it, nor
-    /// is a holder by what the one before them said.
+    /// A must past its outside time is said as that, not as its owner not
+    /// on it, since its owner may well be.
     #[test]
-    fn an_owner_on_it_keeps_it_past_its_window_and_one_not_on_it_doesnt() {
-        let none = || Said::Unneeded("the crash is the test's own.".into());
-        let merged = || Said::Change {
-            text: "core #7196".into(),
-            live: Live::Merged,
-        };
-        let cases: [(&str, &dyn Fn(&mut Entry), i64, bool); 8] = [
-            (
-                "none needed, said lately",
-                &|e| e.shown.word = word(none(), 3 * DAY),
-                4 * DAY,
-                true,
-            ),
-            (
-                "none needed, said long ago",
-                &|e| e.shown.word = word(none(), 3 * DAY),
-                6 * DAY,
-                false,
-            ),
-            (
-                "said by the one before",
-                &|e| {
-                    e.shown.word = word(none(), 3 * DAY);
-                    e.taken = Some(3 * DAY + 1);
-                },
-                4 * DAY,
-                false,
-            ),
-            (
-                "a change merged, its switch wait past",
-                &|e| {
-                    e.shown.word = word(merged(), 3 * DAY);
-                    e.shown.merged_at = Some(DAY);
-                },
-                4 * DAY,
-                false,
-            ),
-            (
-                "its fix named, in its window",
-                &|e| e.fixed = Some("core #7196".into()),
-                3 * DAY,
-                true,
-            ),
-            (
-                "its fix named, long past",
-                &|e| e.fixed = Some("core #7196".into()),
-                5 * DAY,
-                false,
-            ),
-            (
-                "its fix named by the one before",
-                &|e| {
-                    e.fixed = Some("core #7196".into());
-                    e.put_to = vec!["B".into()];
-                },
-                3 * DAY,
-                false,
-            ),
-            ("nothing said", &|_| {}, 4 * DAY, false),
-        ];
-        kept_while_on_it(&cases);
-    }
-
-    /// A must is its owner's while they filed it lately, whatever its
-    /// outside time, until that time passes; another's filing isn't theirs.
-    #[test]
-    fn a_must_filed_lately_is_its_owners_until_its_outside_time() {
-        let cases: [(&str, &dyn Fn(&mut Entry), i64, bool); 6] = [
-            (
-                "a must it filed lately",
-                &|e| must(e, "A", false, 3 * DAY, 3 * DAY),
-                4 * DAY,
-                true,
-            ),
-            (
-                "a must it filed long ago",
-                &|e| must(e, "A", false, DAY, DAY),
-                4 * DAY,
-                false,
-            ),
-            (
-                "a must another filed",
-                &|e| must(e, "B", false, 3 * DAY, 3 * DAY),
-                4 * DAY,
-                false,
-            ),
-            (
-                "an outside time past",
-                &|e| must(e, "A", true, 3 * DAY, 3 * DAY),
-                4 * DAY,
-                false,
-            ),
-            (
-                "an outside time ahead",
-                &|e| must(e, "A", true, 3 * DAY, 9 * DAY),
-                4 * DAY + 1,
-                true,
-            ),
-            (
-                "an outside time ahead, filed long ago",
-                &|e| must(e, "A", true, DAY, 9 * DAY),
-                4 * DAY,
-                false,
-            ),
-        ];
-        kept_while_on_it(&cases);
+    fn a_must_past_its_outside_time_is_said_as_past_it() {
+        let mut ledger = ledger("crashes:chrome");
+        must(&mut ledger[0], true, DAY, 9 * DAY);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 10 * DAY);
+        assert_eq!(
+            lines,
+            ["Past its outside time: crashes:chrome got worse, open since d1, with A"],
+            "a must past its time was said as its owner not on it"
+        );
     }
 
     /// `late` reads as the last day's word on its owner, so one back on it
-    /// is said again should they leave it, but one past its outside time
-    /// isn't said each day.
+    /// is late no more and is said again once they leave it, but one past
+    /// its outside time isn't said each day.
     #[test]
-    fn one_said_late_whose_owner_is_back_on_it_is_late_no_more() {
+    fn one_said_late_whose_owner_is_back_on_it_is_said_again_once_they_leave() {
         let mut ledger = ledger("crashes:chrome");
         ledger.extend(self::ledger("crashes:tec"));
-        must(&mut ledger[1], "A", true, 3 * DAY, 3 * DAY);
+        must(&mut ledger[1], true, DAY, 3 * DAY);
         for entry in &mut ledger {
             entry.late = true;
-            entry.shown.word = word(Said::Unneeded("expected.".into()), 3 * DAY);
         }
         let (put, lines) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 4 * DAY);
         let late: Vec<bool> = ledger.iter().map(|e| e.late).collect();
@@ -519,6 +424,12 @@ mod tests {
             (late, put.is_empty(), lines.is_empty()),
             (vec![false, true], true, true),
             "one back on it stayed late, or one past its outside time was said again"
+        );
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| false, 5 * DAY);
+        assert_eq!(
+            lines,
+            ["Not on it: crashes:chrome got worse, open since d1, with A"],
+            "one whose owner left it again wasn't said again, or one past its time was"
         );
     }
 
@@ -568,21 +479,26 @@ mod tests {
         assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
     }
 
-    /// A hub's holder is on what it was put by their own word, said once
-    /// they took it, never by the owner's before them.
+    /// The holder a finding was put to is on it while their session
+    /// answers, as its owner was.
     #[test]
-    fn a_holder_is_on_a_put_finding_by_its_own_word_alone() {
+    fn a_holder_whose_session_answers_keeps_a_finding_put_to_it() {
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        for (said_at, kept) in [(2 * DAY + 2, true), (2 * DAY, false)] {
+        for runs in [true, false] {
             let mut ledger = ledger("crashes:chrome");
-            ledger[0].shown.word = word(Said::Unneeded("expected.".into()), said_at);
             let (put, _) = put_late(&mut ledger, &hubs, |_| true, |_| false, 2 * DAY + 1);
             assert_eq!(put.len(), 1, "not put to its hub: {ledger:?}");
-            let (put, lines) = put_late(&mut ledger, &hubs, |_| true, |a| a == "D", 3 * DAY + 2);
+            let (put, lines) = put_late(
+                &mut ledger,
+                &hubs,
+                |_| true,
+                |a| runs && a == "D",
+                3 * DAY + 2,
+            );
             let stayed = put.is_empty() && lines.is_empty() && !ledger[0].late;
             assert_eq!(
-                stayed, kept,
-                "a word said at {said_at} by whoever held it then: {lines:?}"
+                stayed, runs,
+                "its holder's session running {runs}: {lines:?}"
             );
         }
     }
