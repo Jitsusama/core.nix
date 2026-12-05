@@ -22,7 +22,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
 - `eased.rs`: a node given `--eases-carries-a-day` saying once it eases
   how many sessions it carries away in a day at most, 48 where it is
   told none, and ending at once, naming the flag, where what it is told
-  is no count or it doesn't ease
+  is no count or it doesn't ease; and one given `--eases-onto-file`
+  saying the machines the file names, or that it carries nowhere where
+  the file can't be trusted
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
 - `forages.rs`: the node's forage records made for ten thousand cells
