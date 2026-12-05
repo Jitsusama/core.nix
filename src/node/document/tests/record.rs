@@ -64,6 +64,12 @@ fn a_quests_record_is_answered_alone_where_no_document_is_named() {
         Ok(None),
         "the record the index held is sent while the store holds the quest"
     );
+    fs::remove_file(dir.path().join(KESTRL).join("README.md")).expect("its README taken away");
+    assert_eq!(
+        alone(dir.path()),
+        Err("this node holds no such quest"),
+        "a record is never sent for a folder that holds no README, which is no quest"
+    );
     fs::remove_dir_all(dir.path().join(KESTRL)).expect("the quest taken away");
     assert_eq!(
         alone(dir.path()),
@@ -139,6 +145,7 @@ async fn a_record_asked_alone_takes_its_turn_as_a_document_does() {
         (&Value::from(KESTRL), &None),
         "the record alone, read in its turn"
     );
+    let patient = documents.patience;
     let alone = Arc::get_mut(&mut documents).expect("the read let go of them");
     alone.patience = Duration::from_millis(50);
     let ask = |asker: &str| Arc::clone(&documents).asked(asker.to_owned(), KESTRL.to_owned(), None);
@@ -154,6 +161,12 @@ async fn a_record_asked_alone_takes_its_turn_as_a_document_does() {
         "an ask that finds no turn is answered, and waits on nobody for good"
     );
     drop(held);
+    // A read that must end is given the patience a node gives.
+    let alone = Arc::get_mut(&mut documents).expect("the asks let go of them");
+    alone.patience = patient;
+    let again = Arc::clone(&documents).asked("osprey".to_owned(), KESTRL.to_owned(), None);
+    let sent = again.await.expect("its record, once a turn is free");
+    assert_eq!(sent.document, None, "a turn given back is one to read in");
     let said = crate::lines::said();
     assert!(
         said.iter().any(|line| line

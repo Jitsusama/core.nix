@@ -313,9 +313,7 @@ fn sent(
     quest: &str,
     name: Option<&str>,
 ) -> Result<Sent, Missing> {
-    let root = root_at(store)?.ok_or(Missing::Quest)?;
-    let folder = folder_in(&root, quest)?.ok_or(Missing::Quest)?;
-    let readme = file_in(&folder, "README.md")?.ok_or(Missing::Quest)?;
+    let (folder, readme) = opened(store, quest)?;
     // The store holds the quest. Where the index doesn't, a look is
     // under way or the quest is past the most it holds: neither says
     // the quest isn't there.
@@ -323,9 +321,7 @@ fn sent(
     let Some(name) = name else {
         return Ok(Sent::Record(record));
     };
-    let mut front = Vec::new();
-    readme.take(README_READ).read_to_end(&mut front)?;
-    if keeps_home(&front) {
+    if marked_home(readme)? {
         return Ok(Sent::Home(record));
     }
     let names = |document: &Value| document["name"].as_str() == Some(name);
@@ -361,6 +357,33 @@ fn sent(
         Some(shape) => Sent::Token(record, shape),
         None => Sent::Whole(record, text),
     })
+}
+
+/// The folder of the quest `quest` in `store` and its README, each
+/// opened from the folder holding it and never through a link.
+fn opened(store: &Path, quest: &str) -> Result<(fs::File, fs::File), Missing> {
+    let root = root_at(store)?.ok_or(Missing::Quest)?;
+    let folder = folder_in(&root, quest)?.ok_or(Missing::Quest)?;
+    let readme = file_in(&folder, "README.md")?.ok_or(Missing::Quest)?;
+    Ok((folder, readme))
+}
+
+/// Whether `readme`, as [`opened`], keeps its quest's documents home.
+fn marked_home(readme: fs::File) -> Result<bool, Missing> {
+    let mut front = Vec::new();
+    readme.take(README_READ).read_to_end(&mut front)?;
+    Ok(keeps_home(&front))
+}
+
+/// Whether the quest `quest` in `store` keeps its documents home, for
+/// a link answering a quest to an end it wasn't given, whose record
+/// names them: asked before any node is, by the reading this node's
+/// own answer takes ([`marked_home`]). What can't be read keeps them:
+/// an id that is no quest's, a quest or a store that isn't there, a
+/// README that is a link or won't open.
+pub(crate) fn kept_home(store: &Path, quest: &str) -> bool {
+    let marked = || marked_home(opened(store, quest)?.1);
+    !forage::is_quest_id(quest) || marked().unwrap_or(true)
 }
 
 /// What an ask for a document found missing.

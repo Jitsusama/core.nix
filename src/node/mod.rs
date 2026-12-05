@@ -80,7 +80,7 @@ mod feeding;
 mod fences;
 mod formed;
 pub use formed::Formed;
-mod document;
+pub(crate) mod document;
 mod glyph;
 mod hub;
 mod hyphae;
