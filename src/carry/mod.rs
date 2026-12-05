@@ -1741,6 +1741,8 @@ mod tests {
         handover: Vec<(Done, bool)>,
         /// How many times each session, by id, was marked started.
         marks: BTreeMap<String, usize>,
+        /// The machine each session, by id, was last marked started on.
+        marked_on: BTreeMap<String, String>,
         /// The session, by id, whose start there fails.
         refuses: Option<String>,
         /// The session, by id, whose done file can't be marked started.
@@ -4390,6 +4392,20 @@ mod tests {
             .iter()
             .filter_map(|one| one.command.get(6).map(String::as_str))
             .collect()
+    }
+
+    // The share is to read where a start's mark says it started, so the
+    // mark is made with the machine carried to, never the one left.
+    #[test]
+    fn each_start_is_marked_with_the_machine_it_started_on() {
+        let mut realm = realm();
+        carried(&mut realm, "tern").0.expect("the carry");
+        let on: BTreeSet<&str> = realm.marked_on.values().map(String::as_str).collect();
+        assert_eq!(
+            (realm.marked_on.len(), on),
+            (realm.marks.len(), BTreeSet::from(["tern"])),
+            "each session marked started is marked as on tern"
+        );
     }
 
     #[test]

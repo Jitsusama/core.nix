@@ -922,6 +922,7 @@ mod tests {
     use crate::carry::cell::Brought;
     use crate::carry::{Refused, Untaken, ground};
     use crate::placement::Placement;
+    use crate::share::tree::content;
     use crate::wire::{Request, Response, Taking};
 
     #[test]
@@ -1004,6 +1005,45 @@ mod tests {
             handover.join("s-first.done.json").exists(),
             "its done file stays where the other machine reads it"
         );
+    }
+
+    // A handover keeps every carry made through it, and the share is to
+    // read a start's mark to tell which of them arrived, and where: so
+    // the mark is of the done file as the carry read it, whatever stands
+    // at its name once the start has answered.
+    #[test]
+    fn a_starts_mark_names_the_machine_and_the_done_file_the_carry_read() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let said = || fs::read_to_string(handover.join("s-first.started")).expect("a mark");
+        write_done(handover, "s-first");
+        let done = handover.join("s-first.done.json");
+        let read = content(&fs::read(&done).expect("a done file")).hash;
+        let carried = unstarted(handover).expect("read");
+        assert_eq!(carried.len(), 1, "one session is carried");
+        fs::write(&done, "{\"session\": \"s-first\", \"trees\": [\"since\"]}")
+            .expect("written afresh while its start is out");
+        mark_started(handover, "s-first").expect("marked");
+        assert_eq!(
+            said(),
+            format!("s-first\ntern\n{read}\n"),
+            "a line each: the session, where it started, the carry it started from"
+        );
+
+        // A name that is no plain line is left out, and what the mark is
+        // of with it, as is a done file these hands never read: the
+        // start is marked all the same.
+        for odd in ["", " tern", "tern ", "te\nrn"] {
+            mark_started(handover, "s-first").expect("marked all the same");
+            assert_eq!(said(), "s-first\n", "{odd:?} names no machine");
+        }
+        mark_started(handover, "s-first").expect("marked all the same");
+        assert_eq!(
+            said(),
+            "s-first\n",
+            "of no done file read, the session alone"
+        );
+        assert!(sessions(handover).is_empty(), "and it is carried no more");
     }
 
     #[test]
@@ -1194,7 +1234,7 @@ mod tests {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path().join("skiff");
         fs::create_dir(&handover).expect("this machine's handover");
-        for odd in ["../s-elsewhere", "..", ""] {
+        for odd in ["../s-elsewhere", "..", "", "s-first\ntern"] {
             assert!(mark_started(&handover, odd).is_err(), "{odd:?} is refused");
         }
         assert_eq!(
