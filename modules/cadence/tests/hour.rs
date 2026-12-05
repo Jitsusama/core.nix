@@ -747,6 +747,41 @@ fn the_orchestrator_is_sent_the_drag_to_steer_and_not_the_card() {
     );
 }
 
+/// The hour reads only the end of the sends' record, so it keeps when a
+/// build last left from one hour to the next: with the send gone from
+/// the record by the second hour, its row still says when it was.
+#[test]
+fn the_hour_keeps_when_a_build_last_left_for_the_hour_after() {
+    let account = account();
+    let record = account.path().join("state/nix-offload/there.jsonl");
+    fs::create_dir_all(record.parent().expect("the record's folder")).expect("its folder");
+    let left = jiff::Timestamp::now().as_second() - 86_400;
+    let sent = format!(r#"{{"at":{left},"on":"nearby","seconds":30,"status":0}}"#);
+    fs::write(&record, sent + "\n").expect("a record holding a send");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let kept_at = account.path().join("state/cadence/hour.json");
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&kept_at).expect("the hour kept"))
+            .expect("the hour kept as JSON");
+    assert_eq!(
+        kept["sends"]["left"], left,
+        "the hour didn't keep when a build last left this machine: {kept}"
+    );
+    let here = format!(r#"{{"at":{},"on":null,"seconds":0,"status":0}}"#, left + 60);
+    fs::write(&record, here + "\n").expect("a record the send has left");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains(": none through in a day, the last build sent 24 h ago"),
+        "the hour after forgot a send that had left the record's end: {card}"
+    );
+}
+
 /// A wish list's keeper who is the orchestrator is sent his pains once,
 /// with its own lines, rather than asked them apart as well.
 #[test]

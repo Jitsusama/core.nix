@@ -440,10 +440,10 @@ fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
     let (session, entry) = (flat(&pain.session), flat(&pain.entry));
     match cells.get(&pain.session) {
         _ if pain.void => format!("in the void (mycelium:session/{session}#{entry})"),
-        Some(cell) if cell.live => format!("mycelium:cell/{}#{entry}", cell.address),
+        Some(cell) if cell.live => format!("mycelium:cell/{}#{entry}", flat(&cell.address)),
         Some(cell) => format!(
             "mycelium:cell/{}#{entry}, a session that has ended",
-            cell.address
+            flat(&cell.address)
         ),
         None => format!("mycelium:session/{session}#{entry}, a session the mycelium doesn't know"),
     }
@@ -619,13 +619,13 @@ fn line(n: usize, pain: &Heard, to: &str, cells: &BTreeMap<String, Cell>, offset
 }
 
 /// The pains of `pains` one keeper's note names: the `NOTED_AT_MOST` he
-/// said longest ago, the worst of them first. The rest wait for a note
-/// of their own, since a note joins the thread of each pain it names and
-/// no other's, so one marked as gone to the keeper in a note that didn't
-/// name it could be taken up by no answer. The oldest are named whatever
-/// their hits, since the keeper is asked only of a pain said within the
-/// day: one left waiting past that would be sent to no one, so those
-/// left are the ones with the longest still to wait.
+/// said longest ago, the worst of them first. The rest go in a note of
+/// their own after it, since a note joins the thread of each pain it
+/// names and no other's, so one marked as gone to the keeper in a note
+/// that didn't name it could be taken up by no answer. The oldest are
+/// named whatever their hits, since the keeper is asked only of a pain
+/// said within the day: where a later note isn't sent, those left to
+/// wait are the ones with the longest still to wait.
 pub fn noted<'a>(pains: &[&'a Heard]) -> Vec<&'a Heard> {
     let mut named = pains.to_vec();
     named.sort_by_key(|pain| pain.at);
@@ -643,7 +643,8 @@ pub fn noted<'a>(pains: &[&'a Heard]) -> Vec<&'a Heard> {
 /// leave it the keeper's and reach nobody; on 5 December its words asked
 /// for an owner named, and the keeper was told by hand not to.
 pub fn ledger_note(pains: &[&Heard], cells: &BTreeMap<String, Cell>, offset_s: i64) -> String {
-    let count = pains.len();
+    let named = noted(pains);
+    let count = named.len();
     let (noun, each) = if count == 1 {
         ("pain", "it")
     } else {
@@ -656,12 +657,15 @@ pub fn ledger_note(pains: &[&Heard], cells: &BTreeMap<String, Cell>, offset_s: i
          line, pain-points test --miss AT --owner CELL gives the line to its owner, AT being \
          the time said here:"
     );
-    for (n, pain) in noted(pains).iter().enumerate() {
+    for (n, pain) in named.iter().enumerate() {
         said += &line(n, pain, "", cells, offset_s);
     }
-    if count > NOTED_AT_MOST {
-        let more = count - NOTED_AT_MOST;
-        said = format!("{said}\nAnd {more} more, in a note of their own after this one.");
+    let more = pains.len() - count;
+    if more > 0 {
+        said = format!(
+            "{said}\nAnd {more} more, in a note of their own after this one; until it comes \
+             they are in pain-points' heard.jsonl."
+        );
     }
     said
 }
