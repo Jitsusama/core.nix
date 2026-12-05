@@ -107,6 +107,17 @@ const MOST_SAID_ALL: usize = 960;
 /// How long the lines senses say are counted over, in milliseconds.
 const SAID_WITHIN: i64 = 60_000;
 
+// A cell newly says at most twice the senses it may hold in one
+// gathering (`sense::asked` reads that many), and what it newly says
+// is taken whole or not at all: so its own bound and the machine's
+// must each have room for that, or a cell could never be taken.
+const _: () = assert!(MOST_SAID >= 2 * sense::MOST && MOST_SAID_ALL >= MOST_SAID);
+
+/// The most of a session's name its lines are counted by, in bytes: a
+/// presence names its session in its own words, at any length, and
+/// what is counted of it is kept a minute past the presence.
+const LONGEST_COUNTED: usize = 128;
+
 /// How long what is held stands while gatherings stop, in milliseconds:
 /// past it every sense is lowered, so no cell goes on sensing what a
 /// gathering might have shut to it.
@@ -369,6 +380,9 @@ struct Held {
     paced: BTreeMap<String, Said>,
     /// What every cell's senses have added to the log of late.
     all: Said,
+    /// Since when each session standing has waited for room to say
+    /// what it newly senses, in milliseconds since the epoch.
+    waits: BTreeMap<String, i64>,
     /// Whether a cell's change of senses waits to be taken.
     behind: bool,
     /// When gatherings began to stop, where the last one did.
@@ -387,13 +401,20 @@ struct Said {
 }
 
 impl Said {
-    /// Forgets what was said longer than `within` before `now`, and
-    /// what was said after it, as lines are once a clock is set back:
-    /// they are in no minute that ends now.
+    /// Forgets what was said `within` or longer before `now`. What was
+    /// said after `now`, as lines are once a clock is set back, is
+    /// counted as said now: so the bound holds across the step, and
+    /// nothing is held for longer than `within` after it.
     fn turn(&mut self, now: i64, within: i64) {
-        let counted = |at: i64| (0..within).contains(&now.saturating_sub(at));
+        let counted = |at: i64| now.saturating_sub(at) < within;
+        for at in &mut self.at {
+            *at = (*at).min(now);
+        }
         self.at.retain(|at| counted(*at));
-        self.told = self.told.filter(|told| counted(*told));
+        self.told = self
+            .told
+            .map(|told| told.min(now))
+            .filter(|told| counted(*told));
     }
 
     /// How many more lines may be said where `most` may.
@@ -513,13 +534,17 @@ impl Sensing {
     ///
     /// Each line is counted against its cell's bound and against all
     /// cells' ([`Pace`]), over the time before `now` that they are
-    /// counted in. Senses newly taken or refused that there is no room
-    /// to say aren't taken, which is said once in that time: of the
-    /// cell where its own bound is what lacks, and else of the machine.
-    /// Until there is room the cell holds only what it both sensed
-    /// and senses. A lowering is always made, and where there is no
+    /// counted in. A lowering is always made, and where there is no
     /// room to say each sense lowered, one line says how many went at
-    /// this gathering, of how many cells.
+    /// this gathering, of how many cells. What a cell newly senses, or
+    /// is newly refused, is taken whole or not at all: where there is
+    /// no room to say it, it isn't taken, and until there is the cell
+    /// holds only what it both sensed and senses. That is said once in
+    /// that time: of the cell where its own bound is what lacks, and
+    /// else of the machine, with how much waits. Room under the
+    /// machine's bound goes to the cell that has waited longest, and to
+    /// none after it until it is taken, so no cell waits for more than
+    /// a turn of each other cell whatever its session is named.
     pub(super) fn keep(&self, mut cells: BTreeMap<String, Cell>, now: i64) -> Vec<String> {
         let pace = self.pace;
         let mut held = self.lock();
@@ -528,6 +553,7 @@ impl Sensing {
             cover,
             paced,
             all,
+            waits,
             behind,
             stopped,
         } = &mut *held;
@@ -538,34 +564,55 @@ impl Sensing {
         }
         let sessions: BTreeSet<String> = was.keys().chain(cells.keys()).cloned().collect();
         let mut lines = Vec::new();
+        // Every lowering first, since none is held: what it says takes
+        // room ahead of anything newly taken.
         let (mut unsaid, mut unsaid_of) = (0, 0);
-        *behind = false;
+        let mut raising = Vec::new();
         for session in sessions {
+            let Moved { lowered, raised } = moved(was.get(&session), cells.get(&session));
+            if !lowered.is_empty() {
+                let said = paced.entry(counted_by(&session).to_owned()).or_default();
+                if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
+                    said.count(now, lowered.len());
+                    all.count(now, lowered.len());
+                    lines.extend(lowered);
+                } else {
+                    unsaid += lowered.len();
+                    unsaid_of += 1;
+                }
+            }
+            if !raised.is_empty() {
+                // A wait dated after now, as after a clock is set back,
+                // began now.
+                let since = waits.get(&session).map_or(now, |since| (*since).min(now));
+                raising.push((since, session, raised));
+            }
+        }
+        if unsaid > 0 {
+            lines.push(format!(
+                "mycelium: {} of {} lowered with no line each, since senses have said all they \
+                 may in a minute",
+                counted(unsaid, "sense"),
+                counted(unsaid_of, "cell")
+            ));
+        }
+        // Then what is newly said, longest waiting first.
+        raising.sort();
+        waits.clear();
+        let (mut waiting, mut waiting_of) = (0, 0);
+        for (since, session, raised) in raising {
             let (before, after) = (was.get(&session), cells.get(&session));
-            let Moved { lowered, raised } = moved(before, after);
-            if lowered.is_empty() && raised.is_empty() {
-                continue;
-            }
-            let said = paced.entry(session.clone()).or_default();
-            if lowered.len() <= said.room(pace.most).min(all.room(pace.all)) {
-                said.count(now, lowered.len());
-                all.count(now, lowered.len());
-                lines.extend(lowered);
-            } else {
-                unsaid += lowered.len();
-                unsaid_of += 1;
-            }
-            if raised.is_empty() {
-                continue;
-            }
+            let said = paced.entry(counted_by(&session).to_owned()).or_default();
             let own = said.room(pace.most);
-            if raised.len() <= own.min(all.room(pace.all)) {
+            // Once a cell waits on the machine's room, none after it
+            // takes any: or small changes would pass a large one for
+            // as long as they kept coming.
+            if raised.len() <= own && waiting == 0 && raised.len() <= all.room(pace.all) {
                 said.count(now, raised.len());
                 all.count(now, raised.len());
                 lines.extend(raised);
                 continue;
             }
-            *behind = true;
             if raised.len() > own {
                 if said.told.is_none() {
                     said.told = Some(now);
@@ -576,39 +623,28 @@ impl Sensing {
                         named(who)
                     ));
                 }
-            } else if all.told.is_none() {
-                all.told = Some(now);
-                lines.push(
-                    "mycelium: the senses of this machine's cells have said all they may in a \
-                     minute, so no more are taken until there is room"
-                        .to_owned(),
-                );
+            } else {
+                waiting += raised.len();
+                waiting_of += 1;
             }
             match stood(before, after) {
-                Some(stands) => cells.insert(session, stands),
+                Some(stands) => cells.insert(session.clone(), stands),
                 None => cells.remove(&session),
             };
+            waits.insert(session, since);
         }
-        if unsaid > 0 {
+        *behind = !waits.is_empty();
+        if waiting > 0 && all.told.is_none() {
+            all.told = Some(now);
             lines.push(format!(
-                "mycelium: {} of {} lowered with no line each, since senses have said all they \
-                 may in a minute",
-                counted(unsaid, "sense"),
-                counted(unsaid_of, "cell")
+                "mycelium: the senses of this machine's cells have said all they may in a \
+                 minute, so {} of {} wait until there is room",
+                counted(waiting, "sense"),
+                counted(waiting_of, "cell")
             ));
         }
         paced.retain(|_, said| !said.idle());
-        let units: Vec<&Unit> = cells
-            .values()
-            .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
-            .collect();
-        let covered: BTreeMap<Unit, i64> = sense::cover(units)
-            .into_iter()
-            .map(|unit| {
-                let since = cover.get(&unit).copied().unwrap_or(now);
-                (unit, since)
-            })
-            .collect();
+        let covered = covering(&cells, cover, now);
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
@@ -659,6 +695,37 @@ fn cut(word: &str, most: usize) -> String {
         said.push_str(&next);
     }
     said
+}
+
+/// The cover of every sense `cells` hold taken, each unit with when it
+/// was first in it: as `cover` held it, or `now`.
+fn covering(
+    cells: &BTreeMap<String, Cell>,
+    cover: &BTreeMap<Unit, i64>,
+    now: i64,
+) -> BTreeMap<Unit, i64> {
+    let units: Vec<&Unit> = cells
+        .values()
+        .flat_map(|cell| cell.taken.iter().map(|wanted| wanted.sense.unit()))
+        .collect();
+    sense::cover(units)
+        .into_iter()
+        .map(|unit| {
+            let since = cover.get(&unit).copied().unwrap_or(now);
+            (unit, since)
+        })
+        .collect()
+}
+
+/// What the lines of `session` are counted by: its name, or the first
+/// [`LONGEST_COUNTED`] bytes of one longer, so sessions named alike
+/// that far are counted as one.
+fn counted_by(session: &str) -> &str {
+    let mut end = session.len().min(LONGEST_COUNTED);
+    while !session.is_char_boundary(end) {
+        end -= 1;
+    }
+    &session[..end]
 }
 
 /// `count` of the thing `of` names, as a line says it: `1 sense`, `3
