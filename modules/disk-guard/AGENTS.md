@@ -472,12 +472,15 @@ or launchd, and [`home.nix`][2] the account's.
   switch stops while the disk refuses every save of a freeze leaves no
   record of it, so a guard starting takes as frozen each of its own
   scopes systemd calls frozen that nothing remembers, by the writer in
-  it, and looks again ten minutes on when systemd doesn't answer. One
-  with no writer of its own is told of with the `systemctl --user thaw`
-  that ends it. A writer systemd won't say is frozen or not stays
-  frozen, told of once and asked again a minute on, as letting it go
-  might leave it frozen for good; one systemd no longer has, or calls
-  running, is let go, though its thaw was refused.
+  it, and looks again a minute on when systemd doesn't answer, each
+  wait twice the last up to ten minutes, telling of a failure once
+  until its reason changes. One with no writer of its own is told of
+  with the `systemctl --user thaw` that ends it, and one running is
+  left alone. A writer systemd won't say is frozen or not stays
+  frozen, room or not, told of once for each reason and asked again a
+  minute on, as letting it go might leave it frozen for good; one
+  systemd no longer has, or calls running, is let go, though its thaw
+  was refused.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk

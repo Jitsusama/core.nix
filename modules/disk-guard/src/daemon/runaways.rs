@@ -70,46 +70,46 @@ pub(super) fn thaw(
     // and the record saved next would leave them frozen for good.
     for frozen in std::mem::take(&mut memory.frozen) {
         let roomy = band_of(&frozen.path).is_none_or(|band| band < Band::NearlyFull);
+        // A question left unanswered is asked again a minute on, as a
+        // failing freeze is, rather than at every five-second step, room
+        // or not: each call to a manager that's away waits out its
+        // patience, and a thaw it can't answer wouldn't land either.
+        let asked = memory.unanswered.get(&frozen.unit);
+        if asked.is_some_and(|(at, _)| tick.monotonic - at < REFREEZE_AFTER) {
+            still.push(frozen);
+            continue;
+        }
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
-                Ok(()) => (false, Outcome::Reclaimed),
+                Ok(()) => {
+                    answered(memory, &frozen.unit, &Ok(false), tick);
+                    (false, Outcome::Reclaimed)
+                }
                 // One systemd no longer has, as when its writer ended, or
                 // has running already, is let go rather than asked again
-                // at every step for good.
-                Err(_) if freeze.frozen(&frozen.unit) == Ok(false) => {
-                    (false, Outcome::Kept("thawed already".to_owned()))
+                // at every step for good; one it won't say of is kept.
+                Err(why) => {
+                    let answer = freeze.frozen(&frozen.unit);
+                    answered(memory, &frozen.unit, &answer, tick);
+                    if answer == Ok(false) {
+                        (false, Outcome::Kept("thawed already".to_owned()))
+                    } else {
+                        (true, Outcome::Failed(why))
+                    }
                 }
-                Err(why) => (true, Outcome::Failed(why)),
             }
         } else {
-            // A question left unanswered is asked again a minute on, as a
-            // failing freeze is, rather than at every five-second step.
-            let asked = memory.unanswered.get(&frozen.unit);
-            if asked.is_some_and(|at| tick.wall - at < REFREEZE_AFTER) {
-                still.push(frozen);
-                continue;
-            }
-            match freeze.frozen(&frozen.unit) {
-                Ok(true) => {
-                    if memory.unanswered.remove(&frozen.unit).is_some() {
-                        say!("disk-guard: {} is answered again, frozen", frozen.unit);
-                    }
-                    (true, Outcome::Reclaimed)
-                }
+            let answer = freeze.frozen(&frozen.unit);
+            answered(memory, &frozen.unit, &answer, tick);
+            match answer {
                 Ok(false) => {
                     // Thawed by somebody else, or gone: theirs to decide.
                     memory.spared.push((frozen.pid, frozen.start));
                     (false, Outcome::Kept("thawed already".to_owned()))
                 }
                 // Unanswered, it may be frozen still, and let go it would
-                // be frozen for good: it's kept, and told of once.
-                Err(why) => {
-                    let unit = &frozen.unit;
-                    if memory.unanswered.insert(unit.clone(), tick.wall).is_none() {
-                        say!("disk-guard: asking after {unit}: {why}; kept, asked a minute on");
-                    }
-                    (true, Outcome::Reclaimed)
-                }
+                // be frozen for good: it's kept.
+                Ok(true) | Err(_) => (true, Outcome::Reclaimed),
             }
         };
         if !kept || roomy {
@@ -127,9 +127,31 @@ pub(super) fn thaw(
             still.push(frozen);
         }
     }
-    let still_frozen = |unit: &String, _: &mut f64| still.iter().any(|frozen| &frozen.unit == unit);
+    let still_frozen =
+        |unit: &String, _: &mut (f64, String)| still.iter().any(|frozen| &frozen.unit == unit);
     memory.unanswered.retain(still_frozen);
     memory.frozen = still;
+}
+
+/// Notes systemd's `answer` to whether `unit` is frozen: one unanswered is
+/// asked again a minute on and told of once for each reason, and one
+/// answered again, frozen or not, is told of too.
+fn answered(memory: &mut Memory, unit: &str, answer: &Result<bool, String>, tick: &Tick) {
+    match answer {
+        Err(why) => {
+            let asked = (tick.monotonic, why.clone());
+            let before = memory.unanswered.insert(unit.to_owned(), asked);
+            if before.is_none_or(|(_, said)| &said != why) {
+                say!("disk-guard: asking after {unit}: {why}; kept, asked a minute on");
+            }
+        }
+        Ok(frozen) => {
+            if memory.unanswered.remove(unit).is_some() {
+                let state = if *frozen { "frozen" } else { "not frozen" };
+                say!("disk-guard: {unit} is answered again: {state}");
+            }
+        }
+    }
 }
 
 /// Takes as frozen each writer a freeze left behind whose unit systemd
@@ -171,9 +193,12 @@ fn adopt_the_frozen(
     true
 }
 
-/// How long after a failed look at the guard's own scopes it's tried again,
-/// in seconds: a frozen writer nothing remembers waits that long more.
-const RELIST_AFTER: f64 = 600.0;
+/// How long after a first failed look at the guard's own scopes it's tried
+/// again, in seconds, each wait after another failure twice the last up to
+/// the longest: a frozen writer nothing remembers waits that long more, and
+/// a manager away for long is asked no more than every ten minutes.
+const RELIST_FIRST: f64 = 60.0;
+const RELIST_LONGEST: f64 = 600.0;
 
 /// Takes as frozen each scope of the guard's that systemd calls frozen and
 /// nothing remembers, as a guard stopped while the disk refused every save
@@ -423,18 +448,26 @@ impl Guard {
 
     /// Looks at the guard's own scopes for one frozen that nothing
     /// remembers, once a guard is first able to freeze, and again after a
-    /// look that failed.
-    pub(super) fn adopt_own_scopes(&mut self, wall: f64) {
-        let due = self.scopes_due.is_some_and(|at| wall >= at);
+    /// look that failed, telling of a failure once until its reason
+    /// changes.
+    pub(super) fn adopt_own_scopes(&mut self, tick: &Tick) {
+        let due = self.scopes_due.is_some_and(|(at, _)| tick.monotonic >= at);
         let Some(freeze) = self.freeze.as_mut().filter(|_| due) else {
             return;
         };
-        let (memory, watched) = (&mut self.memory, &self.watched);
-        let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, &self.processes, watched, wall);
-        self.scopes_due = adopted.err().map(|error| {
-            say!("disk-guard: looking for its own frozen scopes: {error}");
-            wall + RELIST_AFTER
-        });
+        let (memory, watched, processes) = (&mut self.memory, &self.watched, &self.processes);
+        let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, processes, watched, tick.wall);
+        let Err(error) = adopted else {
+            self.scopes_due = None;
+            return;
+        };
+        if self.scopes_refused.as_ref() != Some(&error) {
+            say!("disk-guard: looking for its own frozen scopes: {error}; looked at again");
+        }
+        self.scopes_refused = Some(error);
+        let waited = self.scopes_due.map_or(0.0, |(_, wait)| wait);
+        let wait = (2.0 * waited).clamp(RELIST_FIRST, RELIST_LONGEST);
+        self.scopes_due = Some((tick.monotonic + wait, wait));
     }
 
     /// Freezes what's filling a critically full disk with nothing left to

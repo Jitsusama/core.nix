@@ -363,8 +363,11 @@ pub struct Guard {
     /// their unit says is frozen, a minute apart, as each look asks systemd.
     unfrozen_looked: Option<f64>,
     /// When the guard's own scopes are next looked at for one frozen that
-    /// nothing remembers: at once, then after a failed look alone.
-    scopes_due: Option<f64>,
+    /// nothing remembers, on the monotonic clock, and the wait that led
+    /// there: at once, then after a failed look alone.
+    scopes_due: Option<(f64, f64)>,
+    /// Why the last look at the guard's own scopes failed, as told.
+    scopes_refused: Option<String>,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.

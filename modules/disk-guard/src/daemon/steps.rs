@@ -130,7 +130,8 @@ impl Guard {
             stop: Box::new(|| false),
             writers: Writers::default(),
             unfrozen_looked: None,
-            scopes_due: Some(f64::NEG_INFINITY),
+            scopes_due: Some((f64::NEG_INFINITY, 0.0)),
+            scopes_refused: None,
             unread: (0, None),
             damaged,
             kept: Vec::new(),
@@ -318,7 +319,7 @@ impl Guard {
             self.passes(tick, &due)?;
         }
         let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
-        self.adopt_own_scopes(tick.wall);
+        self.adopt_own_scopes(tick);
         self.runaways(tick);
         // A freeze, a failed one or a thaw is saved at once, and at each step
         // after until a save lands: a guard restarted before then would never
