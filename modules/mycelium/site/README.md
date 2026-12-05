@@ -59,11 +59,14 @@ until then `treefmt.nix` names them as kept out.
 The map lays its cells out by two kinds of edge and nothing else
 (weave.ts): which cell made which, as the node's book of starts and a
 forage's splits say, and which cells talk, as its ties say. A cell stands
-by the cell that made it, else by the one it talks with most; a ring is
-drawn round a cell others stand by, every making is one solid line and
-every tie one arc, the one other line being a receptor's feeding while
-it lasts, and a cell that made none, was made by none drawn and
-talks with none stands with the others alone. A quest, an orchestration,
+by the cell that made it, else by the one it talks with most where that
+one carries more talk, else by none; a ring is drawn round a cell others
+stand by, every making is one solid line, and a tie is an arc where a
+cell stands by it, where it is the strongest of a cell that only talks,
+or where it is among the 400 strongest still warm (`drawnOf`), the one
+other line being a receptor's feeding while it lasts, and a cell that
+made none, was made by none drawn and talks with none stands with the
+others alone. A quest, an orchestration,
 a repository and a machine place nothing: each is a word in a cell's
 drawer. Where the node says only that a cell's orchestrator started it,
 the map never takes that for a making, so Now says of how many cells the
@@ -81,7 +84,10 @@ realm and on a twin of 10,000 cells, and holds it to missing none: no cell
 of an orchestration or receptor drawn in no network, no network named only
 by its address, none the map holds nowhere, no session named only by where
 it runs, and none drawn in no network of the node's with only its machine's
-cells, since one gathered by its repository is grouped by its work.
+cells, since one gathered by its repository is grouped by its work. Laid
+out by its cells, where a cell stands alone because it is, the misses are
+of the laying out instead: a cell the node says a cell drawn made that
+stands elsewhere, and a cell alone that the node ties to a cell drawn.
 Each miss names whom to tell (reach.ts's `ownerOf`): for a session named
 only by where it runs or drawn with only its machine's cells, its starter,
 else the lead of its orchestration, and nobody where that would be the

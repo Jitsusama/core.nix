@@ -5,17 +5,21 @@
 // place nothing: each is a word on a cell.
 //
 // Every cell hangs from at most one other, its stem: the cell that made
-// it, where that is known and drawn, else the cell it talks with most
-// that carries more talk than it does. The stems make a forest, each
-// tree's root the cell the rest hang from, so a cell half the realm talks
-// with stands at the middle of a star because that is what the realm is.
-// A tie that is no stem is still drawn, as a line across; a cell that
-// made none, was made by none drawn and talked with none stands alone.
+// it, where that is known and drawn, else the cell it talks with most,
+// where that one carries more talk than it does, and otherwise none. The
+// stems make a forest, each tree's root the cell the rest hang from, so a
+// cell half the realm talks with stands at the middle of a star because
+// that is what the realm is. A tie that is no stem is still drawn where
+// it is warm (`drawnOf`); a cell that made none, was made by none drawn
+// and talked with none stands alone.
 //
 // A cell's talk moves all day, and a map that moved with every line would
 // be read by nobody, so a cell keeps the stem it had while that tie still
-// carries a fair share of its strongest (KEEP_SHARE): the drawing passes
-// in the stems it last drew.
+// carries a fair share of its strongest, and the cell it hangs from a
+// fair share of the talk it carries itself (KEEP_SHARE): the drawing
+// passes in the stems it last drew. A stem kept so says whether it is
+// still its cell's strongest tie (`most`), since the words on the page
+// say "talks with most" only of one that is.
 
 /** How a cell came to hang from its stem: made by it, split from it, or talking with it. */
 type By = "made" | "split" | "talks";
@@ -33,11 +37,16 @@ interface Talk {
   readonly strength: number;
 }
 
-/** What a cell hangs from, how, and for a tie how strong it is. */
+/**
+ * What a cell hangs from and how; for a tie, how strong it is and whether
+ * it is the cell's strongest, which one kept from an earlier drawing need
+ * not be.
+ */
 interface Stem {
   readonly from: string;
   readonly by: By;
   readonly strength?: number;
+  readonly most?: boolean;
 }
 
 /**
@@ -67,9 +76,11 @@ interface Family {
 }
 
 /**
- * The share of a cell's strongest tie its last stem's must still carry for
- * the cell to stay hanging there, so one line more to another cell moves
- * nothing and a day of talk elsewhere does.
+ * The share of a cell's strongest tie its last stem's must still carry,
+ * and of the cell's own talk the cell it hangs from must, for the cell to
+ * stay hanging there: one line more to another cell moves nothing, nor
+ * trades which of two cells is the middle, and a day of talk elsewhere
+ * does both.
  */
 const KEEP_SHARE = 0.5;
 
@@ -141,9 +152,9 @@ function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: re
 
 /**
  * Keeps each cell hanging by talk from the cell it last hung from, while
- * that one carries no less talk than it, their tie still carries
- * KEEP_SHARE of the cell's strongest and it closes no loop, so the map
- * holds still while who talks with whom does.
+ * that one carries KEEP_SHARE of the talk the cell does, their tie still
+ * carries KEEP_SHARE of the cell's strongest and it closes no loop, so
+ * the map holds still while who talks with whom does.
  */
 function keepTalk(
   stems: Map<string, Stem>,
@@ -159,29 +170,38 @@ function keepTalk(
       continue;
     }
     const strongest = Math.max(...its.values());
-    const heavier = (carries.get(from) ?? 0) >= (carries.get(cell) ?? 0);
-    if (heavier && strength >= strongest * KEEP_SHARE && rootOf(stems, from) !== cell) {
-      stems.set(cell, { from, by: "talks", strength });
+    const heavy = (carries.get(from) ?? 0) >= (carries.get(cell) ?? 0) * KEEP_SHARE;
+    if (heavy && strength >= strongest * KEEP_SHARE && rootOf(stems, from) !== cell) {
+      stems.set(cell, { from, by: "talks", strength, most: strength >= strongest });
     }
   }
 }
 
 /**
- * Hangs cells by talk, the strongest tie first: of a tie's two ends, the
- * one carrying less talk in all hangs from the one carrying more, the
- * later by name where they carry alike, if it hangs from nothing yet and
- * the other doesn't hang from it. So a cell only ever hangs, by talk,
- * from one that carries more, and the cell most of the realm talks with
- * hangs from nobody. Any other tie is left a line across.
+ * Hangs each cell that hangs from nothing yet by its strongest tie, the
+ * first by name of two as strong, where the cell at its other end
+ * carries more talk in all, or as much and comes first by name, and
+ * doesn't hang from it. A cell whose strongest tie is with one carrying
+ * less hangs from none: it never falls to a lesser tie, so what it stands
+ * by is always the cell it talks with most, and the cell most of the
+ * realm talks with hangs from nobody.
  */
 function hangTalk(stems: Map<string, Stem>, among: readonly Talk[], carries: Map<string, number>) {
   const lighter = (one: string, other: string): boolean =>
     (carries.get(one) ?? 0) - (carries.get(other) ?? 0) < 0 ||
     ((carries.get(one) ?? 0) === (carries.get(other) ?? 0) && collate(one, other) > 0);
+  // The ties come strongest first, so the first to name a cell is its
+  // strongest, and the only one weighed for it.
+  const weighed = new Set<string>();
   for (const { ends, strength } of among) {
-    const [cell, from] = lighter(ends[0], ends[1]) ? ends : [ends[1], ends[0]];
-    if (!stems.has(cell) && rootOf(stems, from) !== cell) {
-      stems.set(cell, { from, by: "talks", strength });
+    for (const [cell, from] of [ends, [ends[1], ends[0]]] as const) {
+      if (weighed.has(cell)) {
+        continue;
+      }
+      weighed.add(cell);
+      if (lighter(cell, from) && !stems.has(cell) && rootOf(stems, from) !== cell) {
+        stems.set(cell, { from, by: "talks", strength, most: true });
+      }
     }
   }
 }
@@ -191,7 +211,9 @@ function kidsOf(stems: ReadonlyMap<string, Stem>): Map<string, string[]> {
   const rank: Record<By, number> = { made: 0, split: 1, talks: 2 };
   const kids = new Map<string, string[]>();
   for (const [cell, { from }] of stems) {
-    kids.set(from, [...(kids.get(from) ?? []), cell]);
+    const its = kids.get(from) ?? [];
+    its.push(cell);
+    kids.set(from, its);
   }
   const stem = (cell: string): Stem => stems.get(cell) ?? { from: "", by: "talks" };
   for (const its of kids.values()) {
@@ -262,14 +284,41 @@ function familiesOf(weave: Weave): Family[] {
 }
 
 /**
- * The ties that are nobody's stem, the strongest first: what the map
- * draws across the forest, so every pair that talked is joined by a line
- * of one kind or the other.
+ * The ties the map draws of `ties`, the strongest first: each a cell
+ * hangs by, however faint, since the cell stands where it does because
+ * of it; the strongest tie of each cell that talks but hangs from none
+ * and has none hanging from it, so no cell stands in the forest with no
+ * line saying why; and of the rest the strongest `most` that are at
+ * least `warm`, so a busy day stays a map. With no forest, only those.
  */
-function acrossOf<T extends Talk>(weave: Weave, ties: readonly T[]): T[] {
-  const hangs = (cell: string, from: string): boolean => weave.stems.get(cell)?.from === from;
-  return ties.filter(({ ends: [one, other] }) => !(hangs(one, other) || hangs(other, one)));
+function drawnOf<T extends Talk>(
+  weave: Weave | null,
+  ties: readonly T[],
+  most: number,
+  warm: number,
+): T[] {
+  const hangs = (cell: string, from: string): boolean => {
+    const stem = weave?.stems.get(cell);
+    return stem?.by === "talks" && stem.from === from;
+  };
+  const lineless = new Set(weave?.roots.filter((root) => !weave.kids.has(root)));
+  const drawn: T[] = [];
+  let others = 0;
+  for (const tie of [...ties].sort((one, other) => other.strength - one.strength)) {
+    const [one, other] = tie.ends;
+    if (hangs(one, other) || hangs(other, one)) {
+      drawn.push(tie);
+    } else if (lineless.has(one) || lineless.has(other)) {
+      lineless.delete(one);
+      lineless.delete(other);
+      drawn.push(tie);
+    } else if (others < most && tie.strength >= warm) {
+      others += 1;
+      drawn.push(tie);
+    }
+  }
+  return drawn;
 }
 
 export type { By, Family, Made, Stem, Talk, Weave };
-export { acrossOf, familiesOf, KEEP_SHARE, weaveOf };
+export { drawnOf, familiesOf, KEEP_SHARE, weaveOf };

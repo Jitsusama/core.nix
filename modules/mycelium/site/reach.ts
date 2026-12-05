@@ -12,6 +12,13 @@
 // cell the map holds in a drawn network can be found by its address and
 // opened, so holding it there is reaching it.
 //
+// Laid out by who made whom and who talks with whom, a cell stands alone
+// because it is, so being alone is no miss there. What the map could
+// still get wrong is the laying out itself, so those are the misses: a
+// cell the node says a drawn cell made that isn't drawn standing by its
+// maker, and a cell drawn alone though the node says it talks with a
+// cell the map draws.
+//
 // Opened with `?reach` in its address, the page writes its answer on the
 // root element as `data-reach` once it has drawn each reading, for the map's
 // build test and `mycelium-map-check` to read. Otherwise it does nothing.
@@ -22,9 +29,17 @@ import type { NamedFrom } from "./names.ts";
 /**
  * Why a cell fails: of an orchestration or the edge yet in no network, in
  * an unnamed network, held nowhere, named by its place, or a session in
- * no network.
+ * no network; and, laid out by its cells, drawn apart from the cell that
+ * made it, or alone though it talks with a cell drawn.
  */
-type Why = "alone" | "unnamed network" | "unreachable" | "unnamed" | "ungrouped";
+type Why =
+  | "alone"
+  | "unnamed network"
+  | "unreachable"
+  | "unnamed"
+  | "ungrouped"
+  | "apart from its maker"
+  | "alone though it talks";
 
 /**
  * One cell the map misses, with whom to tell: the lead of its
@@ -71,6 +86,12 @@ type Reading = {
   readonly at: string;
   readonly networks: readonly Network[];
   readonly cells: readonly Cell[];
+  /** Which cell made which, as the node knows it (lineage.ts). */
+  readonly made?: readonly { readonly cell: string; readonly by: string }[];
+  /** The ties the node serves, or none where it says nothing of them. */
+  readonly ties?:
+    | readonly { readonly ends: readonly [string, string]; readonly strength: number }[]
+    | null;
 };
 
 /** A network as the drawing holds it, of what this reads. */
@@ -89,6 +110,10 @@ type Drawn = {
   readonly loose?: Hub;
   /** The rung of names.ts's ladder its name came from. */
   readonly named?: NamedFrom;
+  /** What it hangs from where the map is laid out by its cells (weave.ts). */
+  readonly stem?: { readonly from: string } | null;
+  /** Whether it is a session or a receptor, where the drawing says. */
+  readonly kind?: string;
 };
 
 /** What the drawing made of a reading, of what this reads. */
@@ -97,6 +122,8 @@ type Model = {
   readonly byAddress: ReadonlyMap<string, Drawn>;
   /** Who started each cell, by address, where the node says. */
   readonly startedBy?: ReadonlyMap<string, string>;
+  /** Whether the map is laid out by who made whom and who talks with whom. */
+  readonly aside?: boolean;
 };
 
 const ORCHESTRATION = "orchestration.";
@@ -177,6 +204,62 @@ function missed(
   return cell.type === "session" && alone && byMachine ? "ungrouped" : null;
 }
 
+/**
+ * Whether `maker`, as `model` draws it, hangs from `cell` however far up,
+ * as it does where each is said to have made the other: the weave hangs
+ * neither from a cell hanging from it, so that is no miss.
+ */
+function hangsFrom(maker: string, cell: string, model: Model): boolean {
+  const seen = new Set<string>();
+  for (let at = model.byAddress.get(maker)?.stem?.from; at !== undefined && !seen.has(at); ) {
+    if (at === cell) {
+      return true;
+    }
+    seen.add(at);
+    at = model.byAddress.get(at)?.stem?.from;
+  }
+  return false;
+}
+
+/**
+ * The cells a map laid out by its cells laid out wrongly, each with why:
+ * one the node says a drawn cell made, the first said of it, that isn't
+ * drawn standing by that maker, and one drawn alone though a tie of any
+ * strength joins it to a cell drawn. None on a map laid out otherwise.
+ */
+function mislaid(reading: Reading, model: Model): Map<string, Why> {
+  const wrong = new Map<string, Why>();
+  if (!model.aside) {
+    return wrong;
+  }
+  // A receptor stands at the edge whatever made it, as the weave lays
+  // out sessions alone.
+  const woven = (address: string): boolean => {
+    const drawn = model.byAddress.get(address);
+    return drawn !== undefined && drawn.kind !== "receptor";
+  };
+  const judged = new Set<string>();
+  for (const { cell, by } of reading.made ?? []) {
+    const drawn = model.byAddress.get(cell);
+    if (judged.has(cell) || !drawn || !woven(cell) || !woven(by) || cell === by) {
+      continue;
+    }
+    judged.add(cell);
+    if (drawn.stem?.from !== by && !hangsFrom(by, cell, model)) {
+      wrong.set(cell, "apart from its maker");
+    }
+  }
+  for (const { ends, strength } of reading.ties ?? []) {
+    const both = ends[0] !== ends[1] && ends.every(woven);
+    for (const end of both && strength > 0 ? ends : []) {
+      if (model.byAddress.get(end)?.loose?.key === ALONE && !wrong.has(end)) {
+        wrong.set(end, "alone though it talks");
+      }
+    }
+  }
+  return wrong;
+}
+
 /** Words of `value`, or nothing where it is blank or not words. */
 function words(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
@@ -250,11 +333,12 @@ function reachOf(reading: Reading, model: Model): Reach {
   // than left out by the same rule that lost it.
   const cells = [...oneCopyEach(reading.cells), ...reading.cells.filter(nameless)];
   const failures: Failure[] = [];
+  const wrong = mislaid(reading, model);
   for (const cell of cells) {
     const address = addressOfCell(cell);
     const drawn = address === undefined ? undefined : model.byAddress.get(address);
     const orchestration = orchestrationOf(cell, drawn, orchestrations);
-    const why = missed(cell, orchestration, drawn, model);
+    const why = missed(cell, orchestration, drawn, model) ?? wrong.get(address ?? "") ?? null;
     if (why !== null) {
       const owner = ownerOf(cell, why, orchestration, model);
       failures.push({

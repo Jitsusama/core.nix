@@ -11,18 +11,26 @@ Nothing on it acts on the network.
 - **Cells stand by cells.** Two things place a cell and no third: which
   cell made it, and which cells it talks with. A cell stands by the cell
   that made it, where the node says which did; else by the cell it talks
-  with most, where that one carries more talk than it does. A cell
-  others stand by has a thin ring round it, with them seeded round it
+  with most, where that one carries more talk than it does, and
+  otherwise by none. A cell others stand by has a thin ring round it, with them seeded round it
   like the seeds of a sunflower inside the ground they share; one of
   them that others stand by in turn has a ring and a ground of its own,
   further out. A cell half the others talk with stands at the middle of
-  a star because that is what the talk is. A quest, an orchestration, a
+  a star because that is what the talk is. A cell that talks, stands by
+  none and has none standing by it takes a place among them with no
+  ring. The cells others stand by go round the map in the order of
+  their addresses, which never change. A quest, an orchestration, a
   repository and a machine place nothing: each is a word in a cell's
-  drawer.
+  drawer, and find reads those words. An address that names one of the
+  node's networks, as `#net=repo.harbour` does, brings forward the cells
+  that are in it.
 - **Cells alone are gathered to one side.** A cell that made no cell,
   was made by none the map draws and talked with none in the last day
   stands with the others like it, under Alone, with no ring at their
-  middle since they stand round nothing.
+  middle since they stand round nothing. Where the node says nothing of
+  who talks with whom, as an older one does, the cells are laid out by
+  who made whom alone, and the page says it was not told rather than
+  that a cell talked with none.
 - **A making is only what the node says is one.** It says it of a cell
   started through its book of starts, and a forage here says which cell
   a cell's purpose split from. Of another cell it may say only which
@@ -44,13 +52,17 @@ Nothing on it acts on the network.
 - **Two kinds of line join the cells, each with its own look.** Made is
   solid, in the strongest ink: from a cell to one it made, or to one
   that split from it. Talk is an arc in the voice ink between two cells
-  that messaged each other in the last day. Where a cell stands by the
-  cell it talks with most, their arc is the line between them, and
-  nothing else joins the two. The one other line is a receptor's
-  feeding, drawn only while it lasts.
+  that messaged each other in the last day. Where a cell stands by a
+  cell it talks with, their arc is the line between them, drawn however
+  faint, and nothing else joins the two; so is the strongest arc of a
+  cell that only talks. Of the rest, the 400 strongest that are still
+  warm are drawn. The one other line is a receptor's feeding, drawn
+  only while it lasts.
 - **A line opens what it carries.** Pointed at, a line thickens and the
   pointer becomes a hand; a click on a made line opens the cell that was
-  made. A talk arc opens what passed between the two: who sent what kind
+  made. A made line inside a ground, from the cell at its middle to one
+  standing by it, does neither: there a click opens the ground, and the
+  cell opens by its own mark. A talk arc opens what passed between the two: who sent what kind
   of message to whom and when, never the words.
 - **Lines thin as the map steps out past its own size.** What each line
   carries past a hairline thins with the zoom, as the cells shrink with
@@ -197,9 +209,13 @@ Nothing on it acts on the network.
 - **Places hold still.** The layout is seeded, never shaken by a
   simulation, so the same cells draw the same way every time. A cell
   keeps standing by the cell it stood by while their talk is still half
-  its strongest, so one line more to another cell moves nothing; when a
-  cell comes to have others stand by it, or ceases to, those round it
-  make room.
+  its strongest and that cell still carries half the talk it does, so
+  one line more to another cell moves nothing; its drawer then says it
+  stands by a cell it talks with, no longer the one it talks with most.
+  A page opened afresh lays the same talk out as it is now, which may
+  differ. When a cell comes to have others stand by it, or ceases to,
+  those round it make room, and an open ground whose cell has none
+  standing by it any more gives way to that cell's own drawer.
 
 ## Moving Through It
 
@@ -213,7 +229,7 @@ The keyboard comes first and the pointer works too.
 - **Return** opens what you reached: the map centres on it and the
   drawer shows its details. Opening a ground goes in to its cells. Its
   drawer says how many cells stand by the one at its middle, how many
-  of them were made by it, split from it or talk with it most, and how
+  of them were made by it, split from it or talk with it, and how
   many have cells standing by them in turn.
   The address records it, so the browser's back goes back.
 - **Zooming changes the level too**: zoom in on a ground until it fills

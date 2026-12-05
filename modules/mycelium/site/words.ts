@@ -120,6 +120,8 @@ export interface Reading {
   readonly machines: readonly Machine[];
   readonly builders?: readonly Builder[] | undefined;
   readonly cells: readonly Cell[];
+  /** Whether the machines stand beside the map, placing and holding nothing. */
+  readonly aside?: boolean | undefined;
 }
 
 /**
@@ -238,12 +240,17 @@ export const allCells = (h: Network): readonly Cell[] => {
   return cells;
 };
 
-/** What a network's own cells are doing, and what it spent, with its branches where it has any. */
+/**
+ * What a network's own cells are doing, and what it spent, with what is
+ * under it where it has any: its branches, or, of a cell others stand by,
+ * the cells standing by its own in turn.
+ */
 export const hubWords = (h: Network): string => {
   const every = allCells(h);
+  const under = h.said === undefined ? "its branches" : "those standing by them in turn";
   const spent =
     h.children.length > 0 && spends(every)
-      ? `, ${money(spentOf(every))} today with its branches`
+      ? `, ${money(spentOf(every))} today with ${under}`
       : spentWords(h.cells);
   return `${countsWords(h.cells)}${spent}`;
 };
@@ -372,9 +379,11 @@ export const described = (reading: Reading, key: string): string => {
     if (!h) {
       return id;
     }
-    const branches =
-      h.children.length > 0 ? ` with ${plural(h.children.length, "branch", "branches")}` : "";
-    return `${h.name}, ${hubWords(h)}, ${h.said ?? "a network"}${branches}`;
+    const under = h.children.length;
+    const stood = `, ${NUMBER.format(under)} of them stood by in turn`;
+    const branches = ` with ${plural(under, "branch", "branches")}`;
+    const more = h.said === undefined ? branches : stood;
+    return `${h.name}, ${hubWords(h)}, ${h.said ?? "a network"}${under > 0 ? more : ""}`;
   }
   if (key[0] === "b") {
     const b = reading.builders?.find((y) => y.name === id);

@@ -5,7 +5,10 @@ live page at MAP_CHECK_ROOT: the map opened with `?reach` says, once it
 has drawn the node's reading, which cells it misses and why (reach.ts):
 alone, unnamed network, unreachable, unnamed (a session named only by
 where it runs) or ungrouped (a session drawn in no network of the node's,
-with only its machine's cells).
+with only its machine's cells); and, of the map laid out by its cells,
+which is the one this opens, apart from its maker (the node says a cell
+drawn made it, and it stands elsewhere) or alone though it talks (it
+stands with the cells alone, and the node ties it to a cell drawn).
 What it said is written to MAP_CHECK_SAID, for mycelium-map-check
 (map-check.sh) to print; nothing is written when the map never read the
 node.

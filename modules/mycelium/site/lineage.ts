@@ -141,7 +141,10 @@ const BOOK = "book";
  * and the map lays nothing out by that. So is a starter a node says
  * without saying where it read it, as an older node does. A split naming
  * the cell that started it is said once, as the start. `cells` are the
- * records the map draws as cells.
+ * records the map draws as cells, and only a making of one of them is
+ * said. A split is not the node's own knowledge as a start in its book
+ * is: it is what a cell's presence says it split from, or what another's
+ * says it split into, so the page says it as the cell's word.
  */
 function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   const by = new Map<string, string>();
@@ -157,11 +160,14 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
     const lineage = object(record, "lineage") ?? {};
     say(text(record, "cell"), text(lineage, "started_by"), lineage["started_by_from"]);
   }
+  // Only of a cell drawn: a forage can outlast its cell, and a making
+  // counted of a cell the map doesn't draw would be one it can't show.
+  const drawn = new Set(oneCopyEach(cells).map((record) => text(record, "name")));
   const split = splitsOf(forages).filter((each) => by.get(each.cell) !== each.from);
   return [
     ...[...by].map(([cell, maker]) => ({ cell, by: maker })),
     ...split.map((each) => ({ cell: each.cell, by: each.from, split: true as const })),
-  ];
+  ].filter((each) => drawn.has(each.cell));
 }
 
 /**

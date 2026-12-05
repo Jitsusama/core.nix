@@ -5,7 +5,9 @@
 # reaches and names each it misses; with --json it prints what the map
 # said as one line, {"at","cells","count","failures":[{"cell",
 # "orchestration","owner","why"}]}, each why "alone", "unnamed network",
-# "unreachable", "unnamed" or "ungrouped", and the owner a mesh address.
+# "unreachable", "unnamed" or "ungrouped", or, of the map laid out by its
+# cells, "apart from its maker" or "alone though it talks", and the owner
+# a mesh address.
 # For a session named only by where it runs ("unnamed") or drawn in no
 # network with only its machine's cells ("ungrouped"), the owner is its
 # starter, else the lead of its orchestration, and never the session
@@ -47,7 +49,10 @@ mycelium-map-check  whether the map reaches every cell
   or find reaches, which cells of a network it draws alone,
   which networks it names by address alone, which sessions
   it can name only by where they run, and which it draws in
-  no network with only its machine's cells.
+  no network with only its machine's cells. Laid out by its
+  cells, it asks instead which cell stands apart from the
+  cell the node says made it, and which stands alone though
+  the node says it talks with a cell drawn.
 
   Each miss names whom to tell: for such a session, its
   starter, else its orchestration's lead, never itself; for

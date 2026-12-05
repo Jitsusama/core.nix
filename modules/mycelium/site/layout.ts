@@ -179,7 +179,8 @@ const roomOf = (realm: Realm, seeds: Seeds): Map<string, number> =>
 export const layoutKeyOf = (realm: Realm, seeds: Seeds): string => {
   const room = [...roomOf(realm, seeds)].map(([key, r]) => {
     const h = realm.hubs.get(key);
-    return [key, r, h?.machine ?? "", h?.within ?? "", h?.rank ?? 0];
+    // A machine places nothing where the machines stand aside.
+    return [key, r, realm.aside ? "" : (h?.machine ?? ""), h?.within ?? "", h?.rank ?? 0];
   });
   const machines = realm.machines.map((x) => x.name);
   const builders = realm.builders.map((b) => b.name);
@@ -327,7 +328,8 @@ export const layOut = (realm: Realm, seeds: Seeds): Layout => {
   const place = placerOf(disc, placing);
   // The machines stand in a column, so the first machine's arc is turned
   // to sit over it, at the top, and the last one's comes round below.
-  const firstRun = tops.findIndex((h) => h.machine !== tops[0]?.machine);
+  // Standing aside they turn nothing: the first hub sits at the top.
+  const firstRun = realm.aside ? 1 : tops.findIndex((h) => h.machine !== tops[0]?.machine);
   const lead = widths.slice(0, firstRun < 0 ? widths.length : firstRun).reduce((a, b) => a + b, 0);
   let used = -lead / 2;
   tops.forEach((h, i) => {

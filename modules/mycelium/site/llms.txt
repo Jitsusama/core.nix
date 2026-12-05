@@ -2,7 +2,7 @@
 
 > A live, read-only map of Joel's mycelium as it stands: every session a
 > cell, standing by the cell that made it or the one it talks with most,
-> with a line for each making and an arc for each two that talk, redrawn
+> with a line for each making and an arc between cells that talk, redrawn
 > as the node says it changes.
 
 - [The page](index.html): the map, walked by keyboard or pointer, with
