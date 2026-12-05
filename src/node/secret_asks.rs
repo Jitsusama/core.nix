@@ -1566,6 +1566,94 @@ mod tests {
         assert_eq!(stopped.try_recv(), Ok(()), "and its ask is taken back");
     }
 
+    // The council on this change (round -000051 F2, F8, F9, F13): a
+    // session of this machine's own that says `relayedFrom` is no stub,
+    // yet an ask read it as living where the field named, so whatever
+    // wrote its presence here chose where the session was read to be.
+    // And nothing drove a stub, as a link keeps one, from the store to
+    // the asks.
+    #[tokio::test]
+    async fn a_session_here_is_here_whatever_it_says_relayed_it() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let look = |session: &Session| {
+            let sessions = std::slice::from_ref(session);
+            asking.moved(&asked(sessions, "skiff"))
+        };
+        // Tern's node told of a carry of each here.
+        asking.told(&carries(&[
+            ("tern", carry("aaaaaa", "tern", "skiff")),
+            ("tern", carry("bbbbbb", "tern", "skiff")),
+            ("tern", carry("cccccc", "tern", "skiff")),
+            ("tern", carry("dddddd", "tern", "skiff")),
+        ]));
+        let here = |asker: &Session, names: &Value| {
+            let mut landed = carried(asker, "HOME22", "skiff");
+            let mut presence = (*landed.presence).clone();
+            presence["relayedFrom"] = names.clone();
+            landed.presence = presence.into();
+            landed
+        };
+        let named = [json!("wren"), json!("skiff"), json!(""), json!(true)];
+        for (address, names) in ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD"].iter().zip(&named) {
+            let asker = wanting(address, "tern", KIND, Some("{}"));
+            let (_, mut stopped) = look(&asker).pop().expect("one");
+            let landed = here(&asker, names);
+            assert!(look(&landed).is_empty(), "here, it asks the person itself");
+            assert_eq!(
+                stopped.try_recv(),
+                Ok(()),
+                "carried here, the ask it left goes, whatever it names: {names}"
+            );
+        }
+        // Nor has it gone where the field names, though a carry of it
+        // there was told of: a machine has only so many asks at once,
+        // so this one is of a look of its own.
+        let asking = Asking::new(shell("true")).expect("a command");
+        asking.told(&carries(&[("tern", carry("eeeeee", "tern", "wren"))]));
+        let look = |session: &Session| {
+            let sessions = std::slice::from_ref(session);
+            asking.moved(&asked(sessions, "skiff"))
+        };
+        let asker = wanting("EEEEEE", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = look(&asker).pop().expect("one");
+        assert!(
+            look(&here(&asker, &json!("wren"))).is_empty(),
+            "none is run"
+        );
+        assert!(stopped.try_recv().is_err(), "said here, its ask stands");
+
+        // A stub as a link keeps one says no time, so the node reads
+        // it as no session, whatever it says its session wants.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let wants = wanting("FFFFFF", "wren", KIND, Some("{}"));
+        let mut stub = json!({
+            "session": "ffffff",
+            "addresses": ["FFFFFF"],
+            "groups": [],
+            "relayedFrom": "wren",
+            "state": "idle",
+            "wanting": wants.presence["wanting"],
+        });
+        let read = |stub: &Value| {
+            shared
+                .store
+                .start_elsewhere("ffffff", "kestrel", stub.clone());
+            shared.read_sessions();
+            asked(&shared.lock().state.sessions(), "skiff")
+        };
+        let said = read(&stub);
+        assert!(said.asks.is_empty(), "a stub's want isn't asked for");
+        assert!(said.present.is_empty(), "it is no session of kestrel's");
+        assert!(said.on.is_empty(), "and places its session nowhere");
+        // Only the time it lacks keeps it from being one.
+        stub["at"] = json!("2026-12-02T19:00:00Z");
+        let [ask] = &read(&stub).asks[..] else {
+            panic!("kept with a time, it would be asked for as kestrel's");
+        };
+        assert_eq!((&ask.address[..], &ask.machine[..]), ("FFFFFF", "kestrel"));
+    }
+
     // The council on this change: nothing drove a node's own asks
     // through a carry.
     #[tokio::test]
