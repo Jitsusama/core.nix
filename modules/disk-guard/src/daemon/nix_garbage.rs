@@ -506,17 +506,17 @@ impl Guard {
             garbage.budget.of(space.total),
             MOST_PER_BATCH,
         );
-        self.alive_pays_nothing(listing, &mut batches);
+        self.alive_goes_last(listing, &mut batches);
         (batches, running.links)
     }
 
-    /// Sizes each batch without what Nix called alive since the listing,
-    /// and the dead paths that refers to, which it refuses while that
-    /// lives: a path of a GiB come alive let small garbage through a rest
-    /// for little beside it each time it was offered. Past their hold they
-    /// are offered in their batches, so each goes once it dies, rather than
+    /// Moves what Nix called alive, past its hold, and the dead paths that
+    /// refers to, which Nix refuses while it lives, into one batch after
+    /// all others that pays nothing for them: a GiB come alive let small
+    /// garbage through a rest beside it, and a delete meeting a fourth gives
+    /// its batch up as stale. Each still goes once it dies, rather than
     /// waiting on a listing that may be an hour off or failing.
-    fn alive_pays_nothing(&self, listing: &Listing, batches: &mut [Batch]) {
+    fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) {
         if self.revived.is_empty() {
             return;
         }
@@ -526,10 +526,29 @@ impl Guard {
             .filter(|dead| alive.contains(dead.path.as_str()))
             .map(|dead| (dead.path.as_str(), dead.size))
             .collect();
-        for batch in batches {
-            let paths = batch.paths.iter();
-            let unpaid: u64 = paths.filter_map(|path| sizes.get(path.as_str())).sum();
+        let mut last = Batch {
+            paths: Vec::new(),
+            size: 0,
+            newest: f64::MIN,
+            kept: true,
+        };
+        for batch in &mut *batches {
+            let paths = std::mem::take(&mut batch.paths).into_iter();
+            let in_last = |path: &String| sizes.contains_key(path.as_str());
+            let (moved, stay): (Vec<_>, _) = paths.partition(in_last);
+            batch.paths = stay;
+            if moved.is_empty() {
+                continue;
+            }
+            let unpaid: u64 = moved.iter().map(|path| sizes[path.as_str()]).sum();
             batch.size = batch.size.saturating_sub(unpaid);
+            last.newest = last.newest.max(batch.newest);
+            last.kept &= batch.kept;
+            last.paths.extend(moved);
+        }
+        batches.retain(|batch| !batch.paths.is_empty());
+        if !last.paths.is_empty() {
+            batches.push(last);
         }
     }
 

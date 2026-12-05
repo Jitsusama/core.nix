@@ -2106,8 +2106,12 @@ fn nearly_full_an_ask_goes_on_past_garbage_a_rest_for_little_keeps() {
     assert_eq!(deletes(&store), 1, "{:?}", store.log());
     let mut reply = String::new();
     ours.read_to_string(&mut reply).unwrap();
+    // Answered as a pass's end, not refused, and an end neither waiting
+    // nor failed.
+    let ended = reply.contains("\"collected\"") && !reply.contains("failed");
+    assert!(ended, "the ask didn't go on: {reply}");
     assert!(
-        !reply.contains(disk_guard::pass::WAITING) && !reply.contains("Error"),
+        !reply.contains(disk_guard::pass::WAITING),
         "an ask was held at a rest for little: {reply}"
     );
     let passes = store.passes();

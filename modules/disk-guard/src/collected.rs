@@ -45,7 +45,7 @@ pub struct Collected {
     /// The store's paths the system refused to let go, which no later
     /// pass need try.
     pub refused: Vec<String>,
-    /// The store's paths Nix called alive, which no batch need hold again
-    /// before a listing says they died.
+    /// The store's paths Nix called alive, which batches hold out a while
+    /// and then offer last, paying nothing, until a listing says they died.
     pub revived: Vec<String>,
 }
