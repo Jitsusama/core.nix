@@ -45,7 +45,9 @@ reader.
   refusing a record of mycelium that names a commit off the builds'
   line, ending badly with what is laid left; ending badly with
   nothing laid where its branch isn't fetched; and, given signers,
-  laying only from a tip one of them signed
+  laying only from a tip one of them signed, whatever the account's
+  own git is told, with what was laid before left, and saying apart,
+  before it fetches, that it has no `ssh-keygen` to check by
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries

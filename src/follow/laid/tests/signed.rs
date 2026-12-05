@@ -260,3 +260,104 @@ fn only_this_account_and_root_are_no_other() {
         assert_eq!(said, written, "{mode:o} of {owner}");
     }
 }
+
+// Council 000058: the builder's signature on one tip, put on a commit
+// it never signed, is the cheapest tip a hand that only pushes makes.
+#[test]
+fn a_signature_lifted_onto_another_commit_signs_nothing() {
+    let remote = Remote::new();
+    let dir = remote.dir.path();
+    let builder = key(dir, "builder");
+    let signers = signers(dir, &builder);
+    fs::write(remote.at().join("harness.json"), b"{}").expect("written");
+    remote.publishes_signed(&builder);
+    let tip = git(&remote.at(), &["cat-file", "commit", "HEAD"]);
+    let (headers, _) = tip.split_once("\n\n").expect("headers, then its words");
+    let lifted = headers
+        .lines()
+        .skip_while(|line| !line.starts_with("gpgsig "))
+        .take_while(|line| line.starts_with("gpgsig ") || line.starts_with(' '))
+        .collect::<Vec<_>>();
+    assert!(lifted.len() > 1, "its signature, of several lines: {tip}");
+    fs::write(remote.at().join("harness.json"), "another").expect("written");
+    remote.publishes();
+    remote.tips_with(&lifted.join("\n"));
+    let said = remote.held_to(&signers).expect_err("it signed another");
+    assert!(
+        said.contains("signed by no signer") && !said.contains("nobody signed it"),
+        "{said}"
+    );
+    assert!(!said.contains("by no ssh key alone"), "{said}");
+}
+
+// Council 000058: no test held the way to the file's folder, whose
+// refusal named the file and not the folder at fault, and the most
+// links was held only by a link to itself.
+#[test]
+fn the_way_to_signers_is_held_and_its_links_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    let builder = key(dir, "builder");
+    let (loose, inner) = (dir.join("loose"), dir.join("loose/inner"));
+    fs::create_dir_all(&inner).expect("made");
+    mode(&loose, 0o755);
+    mode(&inner, 0o700);
+    let within = signers(&inner, &builder);
+    let named = within.display().to_string();
+    assert_eq!(kept(&within), Ok(named.clone()), "none could move it");
+    mode(&loose, 0o777);
+    let said = kept(&within).expect_err("anyone may move its folder");
+    let at_fault = format!("in place of {}", inner.display());
+    assert!(
+        said.starts_with(&format!("{named} is no file of")),
+        "{said}"
+    );
+    assert!(said.ends_with(&at_fault), "the folder at fault: {said}");
+    mode(&loose, 0o755);
+    let mut links = vec![within];
+    for nth in 1..=9 {
+        let link = inner.join(format!("link{nth}"));
+        symlink(&links[nth - 1], &link).expect("linked");
+        links.push(link);
+    }
+    assert_eq!(kept(&links[8]), Ok(named), "eight links are followed");
+    let said = kept(&links[9]).expect_err("nine are one too many");
+    assert!(
+        said.ends_with("it goes through more than 8 links"),
+        "{said}"
+    );
+}
+
+// Council 000058: the file was judged by its name and read by its name
+// a fetch later, by which time the name could be another file's, and
+// one this account couldn't read was found out only then.
+#[test]
+fn signers_are_read_once_as_judged_into_the_runs_own_folder() {
+    let remote = Remote::new();
+    let dir = remote.dir.path();
+    let builder = key(dir, "builder");
+    let signers = signers(dir, &builder);
+    fs::write(remote.at().join("harness.json"), b"{}").expect("written");
+    remote.publishes_signed(&builder);
+    let own = remote.own();
+    // Root reads any file, so there is none it can't.
+    if !rustix::process::geteuid().is_root() {
+        mode(&signers, 0o000);
+        let said = remote.held_to(&signers).expect_err("it isn't read");
+        assert!(
+            said.contains("is no file of signers") && said.contains("isn't read"),
+            "{said}"
+        );
+        assert!(!own.join("tip").exists(), "and nothing is fetched");
+        mode(&signers, 0o644);
+    }
+    assert_eq!(remote.held_to(&signers), Ok(()), "its builder signed it");
+    let read = own.join("signers");
+    assert_eq!(
+        fs::read(&read).ok(),
+        fs::read(&signers).ok(),
+        "what the tip was held to is what was read as it was judged"
+    );
+    let its = fs::metadata(&read).expect("kept").permissions().mode();
+    assert_eq!(its & 0o777, 0o600, "this account's alone");
+}
