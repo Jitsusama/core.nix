@@ -24,10 +24,17 @@ pub fn owner(
     owners: &BTreeMap<String, String>,
     known: &BTreeSet<String>,
 ) -> Option<String> {
+    lined(unit, owners).or_else(|| address(unit, known))
+}
+
+/// The owner one of Joel's owner lines names for `unit`, as [`owner`]
+/// reads them, and none where only its name carries a session: whoever
+/// starts a unit picks its name, so that is the starter's word, not his.
+#[must_use]
+pub fn lined(unit: &str, owners: &BTreeMap<String, String>) -> Option<String> {
     owner_of(&format!("unit:{unit}"), owners)
         .or_else(|| owner_of(&format!("unstamped:{unit}"), owners))
         .or_else(|| owner_of(&format!("failed:{unit}"), owners))
-        .or_else(|| address(unit, known))
 }
 
 /// Who is told of the tick's broken unit `unit`, whose spell is `key`: a

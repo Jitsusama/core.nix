@@ -10,6 +10,8 @@
 //! the daemons in `daemons`, each changing for its own reason.
 
 mod acts;
+#[cfg(target_os = "linux")]
+pub use acts::thaw_over;
 mod daemons;
 mod keeps;
 mod reads;
@@ -598,7 +600,7 @@ pub fn run(
         Command::System { config, state } => {
             daemons::daemon(env, Scope::System, config, state, err)
         }
-        Command::Thaw => acts::thaw(context, out),
+        Command::Thaw => acts::thaw(context, out, err),
         Command::Keeps { path: None } => keeps::every(env, context, out),
         Command::Keeps { path: Some(path) } => keeps::covering(env, &path, context, out),
         Command::Keep { path, reason } => acts::keep(env, &path, &reason, context, out),

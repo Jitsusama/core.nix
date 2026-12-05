@@ -62,6 +62,17 @@ pub fn parse(mut args: impl Iterator<Item = String>, zone: &TimeZone) -> Result<
         let fix = (!fix.trim().is_empty()).then_some(fix);
         return Ok(Asked::Done { key, fix });
     }
+    // The hour files its asks under `hour:`, each under a key it chose,
+    // and Joel's order ranks them by it. A must filed over one made it a
+    // session's own, of no rank, and one filed first under a key the
+    // hour would use kept the hour from asking at all (#8213's second
+    // round, F44).
+    if key.starts_with(HOURS) {
+        return Err(format!(
+            "{key} opens {HOURS}, as only the hour's own asks do: answer one with --done, \
+             and file yours under a key of your own"
+        ));
+    }
     let (mut axis, mut owner, mut due, mut says) = (None, None, None, None);
     let mut kind = "must".to_owned();
     while let Some(flag) = args.next() {
@@ -84,6 +95,9 @@ pub fn parse(mut args: impl Iterator<Item = String>, zone: &TimeZone) -> Result<
         kind,
     }))
 }
+
+/// How the key of each ask the hour files opens.
+const HOURS: &str = "hour:";
 
 /// `when`, as `2026-11-14T18:00` in `zone`, in seconds since the epoch.
 fn due_at(when: &str, zone: &TimeZone) -> Result<i64, String> {
@@ -590,6 +604,28 @@ mod tests {
             asked(&["security:s2", "--axis", "security"]),
             Err("it needs --owner".to_owned()),
             "a must with no owner was filed"
+        );
+        let over = [
+            "hour:drift",
+            "--axis",
+            "a",
+            "--owner",
+            "S",
+            "--says",
+            "mine",
+        ];
+        assert_eq!(
+            (asked(&over), asked(&["--done", "hour:drift"]).is_ok()),
+            (
+                Err(
+                    "hour:drift opens hour:, as only the hour's own asks do: answer one with \
+                     --done, and file yours under a key of your own"
+                        .to_owned()
+                ),
+                true
+            ),
+            "a must was filed under a key of the hour's, which would take its rank or keep \
+             the hour from asking, or one of the hour's could no longer be answered"
         );
         assert_eq!(
             asked(&["--done", "security:s2"]),

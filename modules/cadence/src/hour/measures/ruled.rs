@@ -254,16 +254,49 @@ const DENIALS: [&str; 10] = [
 /// of claim rather than make one, lower case: "a claim of his rule".
 const CLAIM_OF: [&str; 2] = ["claim", "claims"];
 
-/// The word of looking that, before one of [`CLAIM_OF`], makes what
-/// follows what is looked for, lower case: "it reads for claims of".
+/// The word that, before one of [`CLAIM_OF`] and after one of
+/// [`LOOKING`], makes what follows what is looked for, lower case: "it
+/// reads for claims of".
 const LOOKED_FOR: &str = "for";
+
+/// The words of looking, lower case. A "for" with none before it in its
+/// clause leans on the claim, as "we held the gate for a claim of".
+const LOOKING: [&str; 27] = [
+    "reads",
+    "read",
+    "reading",
+    "looks",
+    "look",
+    "looked",
+    "looking",
+    "searches",
+    "search",
+    "searched",
+    "searching",
+    "checks",
+    "check",
+    "checked",
+    "checking",
+    "scans",
+    "scan",
+    "scanned",
+    "scanning",
+    "watches",
+    "watch",
+    "watched",
+    "watching",
+    "listens",
+    "listening",
+    "greps",
+    "grep",
+];
 
 /// The words one of [`CLAIM_OF`] may take before it, lower case.
 const ARTICLES: [&str; 4] = ["a", "any", "each", "the"];
 
-/// How cadence's own late line goes on from the claim it names, lower
-/// case: "a claim of his rule with no word of his, yours".
-const UNWORDED: &str = "with no word of his";
+/// How cadence's own ask goes on from the claim it names, lower case:
+/// "a claim of his rule with no word of his, yours".
+const UNWORDED: &str = "with no word of his, yours";
 
 /// The words making him who something goes to when just before his name,
 /// lower case: in "the note to Joel says it" the note says it, not he.
@@ -1107,15 +1140,29 @@ fn addressed(before: &str, phrase: &str) -> bool {
             Some(inner) => inner.strip_prefix(['(', '[']),
             None => Some(word),
         };
-        let quoted = |mark: &char| {
-            word.strip_prefix(*mark)
-                .and_then(|word| word.strip_suffix(*mark))
-                == Some("...")
-        };
-        named.is_some_and(|word| word.ends_with(char::is_alphanumeric))
-            || QUOTES_CLOSED.iter().any(quoted)
+        named.is_some_and(|word| word.ends_with(char::is_alphanumeric)) || quoted_whole(word)
     });
     NOTE_SAYS.contains(&phrase) && to_whom && follows
+}
+
+/// Whether `word` is a name quoted whole, as [`unquoted`] leaves
+/// "`a.md`": three dots between one of [`QUOTES_CLOSED`], nothing glued
+/// to either.
+fn quoted_whole(word: &str) -> bool {
+    QUOTES_CLOSED.iter().any(|mark| {
+        word.strip_prefix(*mark)
+            .and_then(|word| word.strip_suffix(*mark))
+            == Some("...")
+    })
+}
+
+/// Whether a clause reads on past `word`: it ends in a letter or a
+/// digit, or is a name quoted whole, a bracket round either aside, as
+/// "message", "`m.text`" and "aside)" do. Any other mark at its end, a
+/// stop, comma, colon or dash, sets what follows apart.
+fn reads_on(word: &str) -> bool {
+    let word = word.trim_end_matches([')', ']']);
+    word.ends_with(char::is_alphanumeric) || quoted_whole(word.trim_start_matches(['(', '[']))
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
@@ -1129,22 +1176,49 @@ fn denied(before: &str) -> bool {
 }
 
 /// Whether the words round a claim make it talk about claims: those
-/// `before` it end in "claim of" or "claims of", and either a word of
-/// looking leads them, as "for claims of", so the claim is what a reader
-/// looks for, or those `after` it are how cadence's own late line goes
-/// on, which says the claim has no word of his. On 5 December a
-/// council's finding passed on word for word, "The hour's `ruled`
-/// measure reads every non-cadence mesh message for claims of Joel's
-/// rule", was asked of the gate seat as a claim of his. Any other
-/// sentence naming a claim leans on it, as "by claim of Joel's rule,
-/// stop" or "we merged on the claim of his rule", and still claims, as
-/// does one set off by a stop or any other mark, as "my claim: of
-/// Joel's rule I say".
+/// `before` it end in "claim of" or "claims of", and either the claim is
+/// what a reader looks for, or the words are cadence's own ask about a
+/// claim. It is looked for where a "for" leads them and a word of
+/// [`LOOKING`] stands before that "for" in its clause, no mark between
+/// but a quoted name's or a bracket's ([`reads_on`]), as "reads every
+/// message for claims of" and "reads `m.text` for claims of". At
+/// #8244's first head a quoted or bracketed word ended the clause, so a
+/// finding naming code in backticks was its relayer's claim (its round,
+/// F1, F8, F24). The words are cadence's own
+/// where they are "a claim of", opening the sentence or straight after a
+/// word ending in a mark, as "Not on it:", the ask's key or a list's
+/// dash, and those `after` the claim go on as [`UNWORDED`] does. On 5
+/// December a council's finding passed on word for word, "The hour's
+/// `ruled` measure reads every non-cadence mesh message for claims of
+/// Joel's rule", was asked of the gate seat as a claim of his. Any
+/// other sentence naming a claim leans on it and still claims: "by claim of
+/// Joel's rule, stop", "we held the gate for a claim of his rule", a
+/// "for" set off by a mark, as "hold it, for claims of Joel's rule bind
+/// us", "a claim of Joel's rule with no word of his needed", and one
+/// set off by a stop or any other mark, as "my claim: of Joel's rule I
+/// say". A sender that words its claim as cadence's own ask, whole, or
+/// puts a word of looking before its "for", is still passed over: the
+/// words are all this reader has.
 fn spoken_of(before: &str, after: &str) -> bool {
     let mut last = before.split_whitespace().rev();
-    let named = last.next() == Some("of") && last.next().is_some_and(|w| CLAIM_OF.contains(&w));
-    let sought = last.find(|word| !ARTICLES.contains(word)) == Some(LOOKED_FOR);
-    named && (sought || after.trim_start().starts_with(UNWORDED))
+    if last.next() != Some("of") || !last.next().is_some_and(|w| CLAIM_OF.contains(&w)) {
+        return false;
+    }
+    let led: Vec<&str> = last.collect();
+    let own = led.first() == Some(&"a")
+        && led
+            .get(1)
+            .is_none_or(|label| !label.ends_with(char::is_alphanumeric))
+        && after.trim_start().starts_with(UNWORDED);
+    let mut back = led
+        .iter()
+        .copied()
+        .skip_while(|word| ARTICLES.contains(word));
+    let sought = back.next() == Some(LOOKED_FOR)
+        && back
+            .take_while(|word| reads_on(word))
+            .any(|word| LOOKING.contains(&word));
+    own || sought
 }
 
 /// Whether `sentence` says when he said something: a date or a clock

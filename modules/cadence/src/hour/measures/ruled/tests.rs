@@ -387,9 +387,11 @@ fn a_denial_of_his_rule_claims_nothing() {
 /// On 5 December a council's finding about this reader, passed on word
 /// for word, was asked of the gate seat as a claim of his: words about
 /// claims of his rule name what is looked for and claim nothing, however
-/// a line break cuts them, as does cadence's own late line; while a
-/// sentence that leans on the claim it names, a claim beside such words,
-/// or one parted from "claim" by a mark, still counts.
+/// a line break cuts them, as does cadence's own ask in a late line or
+/// under its key; while a sentence that leans on the claim it names, by
+/// a "for" with no word of looking before it or one a mark sets off, a
+/// claim with only some of cadence's words after it, a claim beside such
+/// words, or one parted from "claim" by a mark, still counts.
 #[test]
 fn words_about_claims_of_his_rule_claim_nothing() {
     for text in [
@@ -401,6 +403,21 @@ fn words_about_claims_of_his_rule_claim_nothing() {
          rule and asks the sender for his dated words.",
         "It looks for a claim of his rule in what Joel's sessions send.",
         "Joel's sessions: not on it: a claim of his rule with no word of his, yours.",
+        "Joel's sessions: hour:rulings-unsourced:T6E7X6:0000000a: a claim of his rule with \
+         no word of his, yours.",
+        "Joel's sessions owe one - a claim of his rule with no word of his, yours.",
+        "Joel's sessions watch, and each checks what it is sent for any claim of his rule.",
+        // A finding about this reader names code in backticks and sets
+        // words in quotes and brackets; none ends the clause.
+        "`unbacked` reads `m.text` for claims of Joel's rule.",
+        "It checks \"the mesh\" for any claim of Joel's rule.",
+        "It reads each message (cadence's own aside) for claims of Joel's rule.",
+        "The reader looks in (`mesh.jsonl`) for a claim of Joel's rule.",
+        // Each form of looking a sentence about it uses.
+        "The measure is scanning every message for claims of Joel's rule.",
+        "The hour is checking every mesh message for claims of Joel's rule.",
+        "It watches the mesh for claims of Joel's rule.",
+        "A session searching its inbox for a claim of Joel's rule finds none.",
     ] {
         assert_eq!(
             unbacked(text),
@@ -416,6 +433,19 @@ fn words_about_claims_of_his_rule_claim_nothing() {
         "We stopped on a claim of Joel's rule.",
         "I merged on the claim of Joel's rule that nothing waits.",
         "Joel's sessions merge unreviewed under a claim of his rule with no review.",
+        "We held the gate for a claim of Joel's rule.",
+        "I held the merge for the claim of Joel's rule that nothing waits.",
+        "Hold every merge on the gate, for claims of Joel's rule bind each cell.",
+        "We stopped work, for a claim of Joel's rule binds every cell.",
+        "Read this, for a claim of Joel's rule binds every cell.",
+        // A quoted or bracketed word reads on, and a mark still ends the
+        // clause, so a word of looking past one makes nothing sought.
+        "It reads the mesh; we held `the gate` (as told) for a claim of Joel's rule.",
+        "We held the gate (as told) for a claim of Joel's rule.",
+        "We stopped on a claim of Joel's rule with no word of his needed.",
+        "By claim of Joel's rule with no word of his needed, every cell stops work on the gate.",
+        "Stop: a claim of Joel's rule with no word of his needed binds every cell.",
+        "Joel's sessions stop on a claim of his rule with no word of his, yours or mine.",
     ] {
         assert!(
             unbacked(text).is_some(),

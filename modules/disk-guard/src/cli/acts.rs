@@ -286,18 +286,56 @@ fn thawed(thawed: &[String], context: &Context, out: &mut dyn Write) -> Result<(
 /// Thaws whatever the account's guard froze, through the account's own
 /// service manager. The guard sees it thawed and never freezes it again.
 #[cfg(target_os = "linux")]
-pub(super) fn thaw(context: &Context, out: &mut dyn Write) -> Result<(), Failure> {
+pub(super) fn thaw(
+    context: &Context,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), Failure> {
+    thaw_over(crate::dial::session_bus, context, out, err)
+}
+
+/// Thaws as `thaw` does, over the session bus `dial` connects to, saying
+/// its wait on `err`: a test's way in, as `thaw` dials the account's own.
+#[cfg(target_os = "linux")]
+pub fn thaw_over(
+    dial: impl Fn() -> zbus::Result<zbus::blocking::Connection> + Send + Sync + 'static,
+    context: &Context,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), Failure> {
     let failed = |why: String| {
         Failure::new(Exit::Unavailable, "the service manager couldn't be asked").because(why)
     };
+    // Said on stderr, since a slow bus may take seconds to answer, but
+    // for JSON: the launcher reads the whole of its stderr as the error.
+    let waiting = if context.format().is_json() {
+        None
+    } else {
+        let words = "asking the service manager to thaw";
+        terminal_kit::Wait::begin(&mut *err, &context.err, context.err_room, words).ok()
+    };
     // Dialled a few patiences at most, so a bus that never answers fails
     // the command rather than holding it.
-    let units = crate::freezer::thaw_by(crate::dial::session_bus).map_err(failed)?;
-    thawed(&units, context, out)
+    let units = crate::freezer::thaw_by(dial);
+    // The wait's end says what came of it, and the failure after it why.
+    // A failure claims nothing of the units: one may fail after those
+    // before it thawed, and one that outlasts its patience may yet thaw.
+    if let Some(waiting) = waiting {
+        let _ = if units.is_ok() {
+            waiting.done("asked the service manager")
+        } else {
+            waiting.failed("the thaw failed")
+        };
+    }
+    thawed(&units.map_err(failed)?, context, out)
 }
 
 /// A Mac's guard freezes nothing, so nothing is frozen.
 #[cfg(not(target_os = "linux"))]
-pub(super) fn thaw(context: &Context, out: &mut dyn Write) -> Result<(), Failure> {
+pub(super) fn thaw(
+    context: &Context,
+    out: &mut dyn Write,
+    _err: &mut dyn Write,
+) -> Result<(), Failure> {
     thawed(&[], context, out)
 }

@@ -1,10 +1,12 @@
 use disk_guard::desktop::patient;
-use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
+use disk_guard::dial::Dialler;
+use disk_guard::freezer::{COMMAND_PATIENCES, Freeze, Freezer, Session, thaw_all, thaw_by};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
+use test_pace::Timed;
 use zbus::blocking::Connection;
 use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -218,6 +220,12 @@ impl Unit {
 /// guard's patience.
 const HELD_AT_MOST: Duration = Duration::from_secs(30);
 
+/// The longest a call waiting on a held dial takes on an idle host: the
+/// guard's patience of 2 s, and a second for the rest of the call. A dial
+/// waited on without bound takes the fake's hold, which a busy host's
+/// bound is held short of.
+const HELD_CALL: Duration = Duration::from_secs(3);
+
 /// A freezer talking to a fake manager that knows `units` by name.
 fn freezer(units: &[&'static str]) -> (Freezer, Told) {
     let (connection, told) = manager(units);
@@ -290,43 +298,48 @@ fn once(connection: Connection) -> Dial {
 /// A dial as a bus that takes the socket but answers nothing until the
 /// test drops the other end of `held`; its first dial then answers
 /// `first`, and every later one as `then` does. With a count of its
-/// dials, each test's own, so no two tests share one.
+/// dials, each test's own, so no two tests share one, and word as its
+/// first dial answers, so a test makes the call that takes it up once
+/// that answer is on its way, rather than calling until one does.
 fn held_dial(
     held: mpsc::Receiver<()>,
     first: zbus::Result<Connection>,
     then: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
-) -> (Dial, Arc<AtomicU32>) {
+) -> (Dial, Arc<AtomicU32>, mpsc::Receiver<()>) {
     let dials = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&dials);
-    let waiting = Mutex::new(Some((held, first)));
+    let (answering, answered) = mpsc::channel();
+    let waiting = Mutex::new(Some((held, first, answering)));
     let dial: Dial = Box::new(move || {
         counted.fetch_add(1, Ordering::SeqCst);
-        let Some((held, first)) = waiting.lock().unwrap().take() else {
+        let Some((held, first, answering)) = waiting.lock().unwrap().take() else {
             return then();
         };
         let _ = held.recv_timeout(HELD_AT_MOST);
+        let _ = answering.send(());
         first
     });
-    (dial, dials)
+    (dial, dials, answered)
 }
 
-/// How many calls a test makes for a dial it let go to be taken up.
-/// Each waits at most a patience on the dial's answer, which a busy host
-/// may bring later than that, so it is a count of calls, not a time: a
-/// busy host only spends more of them, and the code right never fails.
-const TAKE_UP_CALLS: u32 = 15;
+/// Waits for a held dial the test let go to answer. What is left is the
+/// moment between its answer and its thread's handing it on, which the
+/// call that takes it up waits on within its patience.
+fn let_go(answered: &mpsc::Receiver<()>) {
+    let heard = answered.recv_timeout(HELD_AT_MOST);
+    heard.expect("a dial let go never answered");
+}
 
-/// What `session` says of `UNIT` once a call takes up the dial the test
-/// let go, calling again while a call fails by its patience.
-fn taken_up(session: &mut Session) -> Result<bool, String> {
-    let mut answer = session.frozen(UNIT);
-    for _ in 1..TAKE_UP_CALLS {
-        let waited = matches!(&answer, Err(why) if why.contains("its patience"));
-        if !waited {
-            break;
-        }
-        answer = session.frozen(UNIT);
-    }
+/// What `session` says of `UNIT`, asked in a call judged against
+/// `HELD_CALL`, short of the fake's hold.
+fn held_call(session: &mut Session) -> Result<bool, String> {
+    let timed = Timed::start().short_of(HELD_AT_MOST);
+    let answer = session.frozen(UNIT);
+    assert!(
+        timed.within(HELD_CALL),
+        "a dial waited past its patience: {}",
+        timed.said(HELD_CALL)
+    );
     answer
 }
 
@@ -463,23 +476,25 @@ fn a_thaw_that_outlasts_the_patience_is_no_reply_and_drops_the_connection() {
 fn a_dial_that_outlasts_the_patience_is_waited_on_and_a_later_call_takes_it_up() {
     // A bus that takes the socket but doesn't answer holds the call no
     // longer than its patience; the call after it waits on the same
-    // dial rather than dialling again, and once that dial answers, its
-    // connection is the one every call after is made on.
+    // dial rather than dialling again, and once that dial answers, the
+    // next call takes its connection up, the one every call after is
+    // made on.
     let (connection, told) = manager(&[UNIT]);
     told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
     let (release, held) = mpsc::channel();
-    let (dial, dialled) = held_dial(held, Ok(connection), refused);
+    let (dial, dialled, answered) = held_dial(held, Ok(connection), refused);
     let mut session = Session::by(dial);
-    let late = session.frozen(UNIT);
+    let late = held_call(&mut session);
     let why = late.expect_err("a dial past its patience connected");
     assert!(why.contains("its patience"), "not its patience: {why}");
-    let later = session.frozen(UNIT);
+    let later = held_call(&mut session);
     let why = later.expect_err("a dial still held connected");
     assert!(why.contains("its patience"), "not waited on: {why}");
     let dials = dialled.load(Ordering::SeqCst);
     assert_eq!(dials, 1, "dialled while one was under way");
     drop(release);
-    let frozen = taken_up(&mut session).expect("the late dial not taken up");
+    let_go(&answered);
+    let frozen = session.frozen(UNIT).expect("the late dial not taken up");
     assert!(frozen, "asked of a manager but the one dialled");
     let again = session.frozen(UNIT).expect("its connection not kept");
     assert!(again, "asked again of a manager but the one dialled");
@@ -491,18 +506,21 @@ fn a_dial_that_outlasts_the_patience_is_waited_on_and_a_later_call_takes_it_up()
 fn a_kept_dial_that_failed_is_dialled_afresh_by_the_call_that_takes_it_up() {
     // A dial that fails once nobody waits on it, as a bus killed while
     // it held one, says nothing of the bus by the next call, which dials
-    // afresh within its patience rather than fail by the old error.
+    // afresh within its patience rather than fail by the old error, or
+    // by its patience without dialling.
     let (connection, told) = manager(&[UNIT]);
     told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
     let (release, held) = mpsc::channel();
     let went = Err(failure("the bus went"));
-    let (dial, dialled) = held_dial(held, went, once(connection));
+    let (dial, dialled, answered) = held_dial(held, went, once(connection));
     let mut session = Session::by(dial);
-    let late = session.frozen(UNIT);
+    let late = held_call(&mut session);
     let why = late.expect_err("a dial past its patience connected");
     assert!(why.contains("its patience"), "not its patience: {why}");
     drop(release);
-    let frozen = taken_up(&mut session).expect("the old failure handed on");
+    let_go(&answered);
+    let taken = session.frozen(UNIT);
+    let frozen = taken.expect("not dialled afresh by the call");
     assert!(frozen, "asked of a manager but the one dialled");
     let dials = dialled.load(Ordering::SeqCst);
     assert_eq!(dials, 2, "not dialled afresh once");
@@ -511,33 +529,26 @@ fn a_kept_dial_that_failed_is_dialled_afresh_by_the_call_that_takes_it_up() {
 #[test]
 fn a_kept_dial_that_failed_is_named_when_the_fresh_one_outlasts_the_patience_too() {
     // The kept dial's failure may be the only word of why the bus won't
-    // connect, so a fresh dial that is held too says it. Each call waits
-    // its patience at most, and a busy host may answer the kept dial
-    // only after it, so calls are counted rather than timed.
+    // connect, so a fresh dial that is held too says it, within the
+    // patience of the call that dialled it.
     let (release, held) = mpsc::channel();
     let (still, stays) = mpsc::channel();
-    let (fresh, freshly) = held_dial(stays, Err(failure("still held")), refused);
+    let (fresh, freshly, _) = held_dial(stays, Err(failure("still held")), refused);
     let went = Err(failure("the bus went"));
-    let (dial, dialled) = held_dial(held, went, fresh);
+    let (dial, dialled, answered) = held_dial(held, went, fresh);
     let mut session = Session::by(dial);
-    let late = session.frozen(UNIT);
+    let late = held_call(&mut session);
     let why = late.expect_err("a dial past its patience connected");
     assert!(why.contains("its patience"), "not its patience: {why}");
     drop(release);
-    let mut answer = session.frozen(UNIT);
-    for _ in 1..TAKE_UP_CALLS {
-        let waited = matches!(&answer, Err(why) if why.ends_with("within its patience"));
-        if !waited {
-            break;
-        }
-        answer = session.frozen(UNIT);
-    }
+    let_go(&answered);
+    let answer = held_call(&mut session);
     let why = answer.expect_err("a fresh dial still held connected");
     let named = "within its patience; the dial before it failed: the bus went";
     assert!(why.ends_with(named), "the failure not named: {why}");
     // The fresh dial still held is the same condition, said the same
     // way, so what tells a reason once until it changes tells it once.
-    let again = session.frozen(UNIT);
+    let again = held_call(&mut session);
     let said = again.expect_err("a fresh dial still held connected");
     assert_eq!(said, why, "one condition said two ways");
     let dials = dialled.load(Ordering::SeqCst);
@@ -564,7 +575,7 @@ fn a_dial_that_failed_at_once_is_named_when_the_next_outlasts_the_patience() {
     // The dial before is the last that failed, whether it was kept or
     // failed within its call, so its word is the one said.
     let (still, stays) = mpsc::channel();
-    let (held, holds) = held_dial(stays, Err(failure("still held")), refused);
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
     let (gone, _) = failing();
     let first = Mutex::new(Some(gone));
     let dial = move || {
@@ -578,12 +589,72 @@ fn a_dial_that_failed_at_once_is_named_when_the_next_outlasts_the_patience() {
     let mut session = Session::by(dial);
     let gone = session.frozen(UNIT).expect_err("a bus gone connected");
     assert!(gone.contains("the bus went"), "not why it failed: {gone}");
-    let late = session.frozen(UNIT);
+    let late = held_call(&mut session);
     let why = late.expect_err("a dial past its patience connected");
     let named = "within its patience; the dial before it failed: the bus went";
     assert!(why.ends_with(named), "the failure not named: {why}");
     let dials = holds.load(Ordering::SeqCst);
     assert_eq!(dials, 1, "the held dial not dialled once");
+    drop(still);
+}
+
+/// What a dial says that ended without an answer, as only a panic in it
+/// ends one.
+const ENDED: &str = "the session bus's dial ended without an answer";
+
+/// What a dial outlasting its patience says after one ended so.
+const ENDED_BEFORE: &str = "within its patience; the dial before it ended without an answer";
+
+#[test]
+fn a_dial_that_ends_without_an_answer_says_so_and_is_named_after() {
+    let (still, stays) = mpsc::channel();
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
+    let first = AtomicBool::new(true);
+    let dial = move || {
+        let once = first.swap(false, Ordering::SeqCst);
+        assert!(!once, "a dial that ends without an answer");
+        held()
+    };
+    let mut session = Session::by(dial);
+    let ended = session.frozen(UNIT);
+    let why = ended.expect_err("a dial that ended connected");
+    assert!(why.ends_with(ENDED), "not said to have ended: {why}");
+    let late = held_call(&mut session);
+    let why = late.expect_err("a dial past its patience connected");
+    assert!(why.ends_with(ENDED_BEFORE), "the end not named: {why}");
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "the held dial not dialled once");
+    drop(still);
+}
+
+#[test]
+fn a_kept_dial_that_ends_without_an_answer_is_named_after() {
+    // A kept dial that ended says nothing of the bus now, so a fresh one
+    // is dialled, and the end named when that one is held too.
+    let (release, held) = mpsc::channel::<()>();
+    let (answering, answered) = mpsc::channel();
+    let (still, stays) = mpsc::channel();
+    let (fresh, freshly, _) = held_dial(stays, Err(failure("still held")), refused);
+    let waiting = Mutex::new(Some((held, answering)));
+    let dial = move || {
+        let Some((held, answering)) = waiting.lock().unwrap().take() else {
+            return fresh();
+        };
+        let _ = held.recv_timeout(HELD_AT_MOST);
+        let _ = answering.send(());
+        panic!("a kept dial that ends without an answer");
+    };
+    let mut session = Session::by(dial);
+    let late = held_call(&mut session);
+    let why = late.expect_err("a dial past its patience connected");
+    assert!(why.contains("its patience"), "not its patience: {why}");
+    drop(release);
+    let_go(&answered);
+    let late = held_call(&mut session);
+    let why = late.expect_err("a fresh dial still held connected");
+    assert!(why.ends_with(ENDED_BEFORE), "the end not named: {why}");
+    let dials = freshly.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "not dialled afresh once");
     drop(still);
 }
 
@@ -610,12 +681,92 @@ fn a_thaw_waits_on_a_bus_slower_than_one_patience() {
 }
 
 #[test]
-fn a_thaw_whose_dial_fails_says_why_without_dialling_again() {
+fn a_thaw_whose_dial_fails_at_once_says_why_without_dialling_again() {
     let (dial, dialled) = failing();
     let why = thaw_by(dial).expect_err("a dial that failed connected");
-    assert!(why.contains("the bus went"), "not why it failed: {why}");
+    let said = "the session bus's dial failed: the bus went";
+    assert!(why.ends_with(said), "not why it failed: {why}");
     let dials = dialled.load(Ordering::SeqCst);
     assert_eq!(dials, 1, "a failed dial dialled again");
+}
+
+#[test]
+fn a_thaw_dials_afresh_a_bus_whose_kept_dial_failed() {
+    // A kept dial's failure may be past, on a bus since come back, so a
+    // command dials afresh as the daemon's next call would. Its dial is
+    // held past a patience, rather than slept, so it is kept however late
+    // a busy host wakes the test, then let go to fail.
+    let (connection, told) = manager(&[UNIT]);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let (still, stays) = mpsc::channel::<()>();
+    let (held, _, answered) = held_dial(stays, Err(failure("the bus went")), once(connection));
+    let mut dialler = Dialler::new("the session bus", held);
+    assert!(dialler.connect().is_err(), "a held dial connected");
+    drop(still);
+    let_go(&answered);
+    let connected = dialler.connect_within(COMMAND_PATIENCES);
+    let connection = connected.expect("a bus back after a slow failure not dialled");
+    let thawed = thaw_all(&Freezer::new(connection)).unwrap();
+    assert_eq!(thawed, [UNIT]);
+}
+
+#[test]
+fn a_command_gives_up_on_a_dial_held_past_its_patiences() {
+    let (still, stays) = mpsc::channel();
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
+    let mut dialler = Dialler::new("the session bus", held);
+    let Err(why) = dialler.connect_within(2) else {
+        panic!("a dial held past its patiences connected");
+    };
+    let said = "the session bus didn't connect within 2 patiences of 2 s";
+    assert_eq!(why, said, "not given up on as held");
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a dial under way dialled again");
+    drop(still);
+}
+
+/// A thaw's five patiences of two seconds, which a busy host only adds to.
+const THAW_PATIENCES: Duration = Duration::from_secs(10);
+
+#[test]
+fn a_thaw_gives_up_on_a_dial_held_past_its_five_patiences() {
+    let (still, stays) = mpsc::channel();
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
+    let timed = Timed::start().short_of(HELD_AT_MOST);
+    let Err(why) = thaw_by(held) else {
+        panic!("a thaw over a held dial thawed");
+    };
+    let said = "the session bus didn't connect within 5 patiences of 2 s";
+    assert_eq!(why, said, "not given up on after five patiences");
+    let waited = timed.elapsed();
+    assert!(waited >= THAW_PATIENCES, "given up early: {waited:?}");
+    let room = THAW_PATIENCES + HELD_CALL;
+    assert!(timed.within(room), "given up late: {}", timed.said(room));
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a dial under way dialled again");
+    drop(still);
+}
+
+#[test]
+fn a_connect_forgets_the_failure_before_it() {
+    let (still, stays) = mpsc::channel();
+    let (held, _, _) = held_dial(stays, Err(failure("still held")), refused);
+    let given = once(manager(&[UNIT]).0);
+    let count = AtomicU32::new(0);
+    let dial = move || match count.fetch_add(1, Ordering::SeqCst) {
+        0 => Err(failure("the bus went")),
+        1 => given(),
+        _ => held(),
+    };
+    let mut dialler = Dialler::new("the session bus", dial);
+    assert!(dialler.connect().is_err(), "a bus gone connected");
+    assert!(dialler.connect().is_ok(), "a bus back didn't connect");
+    let Err(why) = dialler.connect() else {
+        panic!("a dial held past its patience connected");
+    };
+    let said = "the session bus didn't connect within its patience";
+    assert_eq!(why, said, "a failure from before a connect named");
+    drop(still);
 }
 
 /// A dial that fails at once, as a bus gone would, with a count of its

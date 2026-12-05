@@ -839,7 +839,8 @@ onLinux {
   # read as no rank, or systemd as its own in a unit's command line, is
   # refused where it's set, read from the types of a rank's name and of
   # each cover, so a pattern that stopped refusing, or refused too much,
-  # fails. The order is set in one place, so two lists are never joined.
+  # fails. The order is set in one place: given twice it is refused rather
+  # than joined, read by evaluating it so, not from the type's name.
   # And each rank is a `--rank` and its word in the day's unit, as the
   # shell would quote them, in the order given, which isn't the order of
   # their names, its covers joined by commas, read off the example laptop
@@ -851,12 +852,17 @@ onLinux {
       names = rank.name.type.check;
       covers = rank.covers.type.check;
       cover = rank.covers.type.nestedTypes.elemType.check;
-      # Each as a name and as a cover: blank, of blanks alone, or holding
-      # what systemd reads or a line break.
+      # Each as a name and as a cover: blank, of blanks alone, a no-break
+      # space and an em space among them, which Rust trims as it does a
+      # space, of marks alone, or holding what systemd reads or a line
+      # break.
       refused = [
         ""
         " "
         "\t"
+        (builtins.fromJSON ''"\u00a0"'')
+        (builtins.fromJSON ''" \u2003"'')
+        "..."
         "%h"
         "$HOME"
         "a%b"
@@ -889,6 +895,16 @@ onLinux {
         ];
       };
       services = ranked.config.home-manager.users.joel.systemd.user.services;
+      # The order as cadence's module alone takes it, each list a
+      # definition of its own.
+      taken =
+        lists:
+        builtins.tryEval (
+          builtins.length
+            (alone.extendModules {
+              modules = map (order: { jitsusama.cadence.order = order; }) lists;
+            }).config.jitsusama.cadence.order
+        );
       # The unit keeps its command as a list of one line.
       day = builtins.unsafeDiscardStringContext (
         lib.concatStringsSep "\n" (lib.toList services.cadence-day.Service.ExecStart)
@@ -910,7 +926,14 @@ onLinux {
     holds "cadence-order-takes-only-ranks-the-day-reads"
       "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the order may be set in two places and joined; or the day's unit, or Asked For's daemon, doesn't name each rank, as the shell would quote it, in the order given."
       (
-        alone.options.jitsusama.cadence.order.type.name == "unique"
+        taken [ given ] == {
+          success = true;
+          value = 2;
+        }
+        && !(taken [
+          given
+          given
+        ]).success
         && !lib.any names refused
         && !lib.any cover refused
         && !names "a=b"

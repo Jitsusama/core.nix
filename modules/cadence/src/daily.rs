@@ -129,8 +129,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     let (late, put, unread) = if sending {
-        let order = &told.order;
-        put_late(&mesh, &mut ledger, state_home, order, running, &logs, now)
+        put_late(&mesh, &mut ledger, state_home, told, running, &logs, now)
     } else {
         (Vec::new(), Vec::new(), None)
     };
@@ -312,16 +311,17 @@ fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
 const UNJUDGED: &str = "Not judged: who is on what, as no session was at work";
 
 /// The day's lines for the orchestrator from `late`, highest rank in
-/// `order` first, as [`order::ranked`] reads them. On a day nobody is
-/// judged, `unjudged` naming the machine, `late` is the musts past their
+/// `told`'s order first, a key an owner's where its owner lines lay it
+/// to him, as [`order::ranked`] reads them. On a day nobody is judged,
+/// `unjudged` naming the machine, `late` is the musts past their
 /// outside time, which the clock alone says and no rank covers, as each
 /// is a session's own, and after them comes that nothing else was
 /// judged there; with no must, nothing, as nobody is there to act on it.
 /// The orchestrator's message holds every line, and the day's note the
 /// first of them its eight lines have room for, so what no rank covers
 /// is what a long day's note cuts.
-fn told_late(late: Vec<hubs::Late>, order: &[Rank], unjudged: Option<&str>) -> Vec<String> {
-    let mut lines = order::ranked(late, order);
+fn told_late(late: Vec<hubs::Late>, told: &Told, unjudged: Option<&str>) -> Vec<String> {
+    let mut lines = order::ranked(late, &told.order, &told.owners);
     if let Some(here) = unjudged
         && !lines.is_empty()
     {
@@ -374,8 +374,8 @@ fn afresh() -> i64 {
 
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
-/// orchestrator of those no hub took, highest in `order` first, and those
-/// put; an owner with no session to answer, as `gone` reads it, is on
+/// orchestrator of those no hub took, highest in `told`'s order first, and
+/// those put; an owner with no session to answer, as `gone` reads it, is on
 /// nothing. With no node to ask, every late finding is a line, and the
 /// journal says why. With no session at work, only a must past its
 /// outside time is said. Last is the line for `logs` that didn't bear
@@ -385,7 +385,7 @@ fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
-    order: &[Rank],
+    told: &Told,
     running: impl Fn(&mesh::Presence) -> bool,
     logs: &Logs,
     now: i64,
@@ -438,7 +438,7 @@ fn put_late(
             presences.len()
         );
         let musts = hubs::past_outside_alone(ledger, now);
-        let lines = told_late(musts, order, Some(&here));
+        let lines = told_late(musts, told, Some(&here));
         return (lines, Vec::new(), unread);
     }
     let takes = |a: &str| gone::takes(a, &presences, logged, &runs, read);
@@ -453,7 +453,7 @@ fn put_late(
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
-    (told_late(late, order, None), put, unread)
+    (told_late(late, told, None), put, unread)
 }
 
 /// The days kept before the one ending at `now`: the newest `BEFORE` that
@@ -894,31 +894,32 @@ mod tests {
     }
 
     /// A judged day's lines are ranked by Joel's order, by key or by the
-    /// owner the ledger keeps. A day nobody is judged has only musts past
-    /// their outside time to say, each a session's own and so of no
-    /// rank, and says last, only beside one, that nobody was judged,
-    /// naming the machine.
+    /// owner his owner lines name for it. A day nobody is judged has only
+    /// musts past their outside time to say, each a session's own and so
+    /// of no rank, and says last, only beside one, that nobody was
+    /// judged, naming the machine.
     #[test]
     fn a_judged_days_lines_are_ranked_and_an_unjudged_day_says_so_last() {
-        let order = [Rank::parse("typing=switch.,cell").unwrap_or_default()];
+        let told = Told {
+            owners: BTreeMap::from([("units".to_owned(), "CELL".to_owned())]),
+            order: vec![Rank::parse("typing=switch.,cell").unwrap_or_default()],
+            ..Told::default()
+        };
         let must = || hubs::Late {
-            parts: Vec::new(),
+            keys: Vec::new(),
             counts: 1,
             text: "Past its outside time: a must".to_owned(),
         };
         let units = hubs::Late {
-            parts: vec![hubs::Part {
-                key: "units".to_owned(),
-                owner: Some("CELL".to_owned()),
-            }],
+            keys: vec!["units".to_owned()],
             counts: 1,
             text: "Not on it: units".to_owned(),
         };
         assert_eq!(
             [
-                told_late(vec![must(), units], &order, None),
-                told_late(vec![must()], &order, Some("here")),
-                told_late(Vec::new(), &order, Some("here")),
+                told_late(vec![must(), units], &told, None),
+                told_late(vec![must()], &told, Some("here")),
+                told_late(Vec::new(), &told, Some("here")),
             ],
             [
                 vec![
