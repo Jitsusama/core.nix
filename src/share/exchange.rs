@@ -223,6 +223,73 @@ impl Places {
         }
     }
 
+    /// Takes quest `id` back from every worker it was given to, to read
+    /// or to write: one that ended is no worker's to be served, and
+    /// opened and shared again it is no worker's to write until a person
+    /// gives it again. Answers the workers it was taken from, and those
+    /// whose gift of it couldn't be taken away, each with why, which
+    /// stands. Only a folder under `given` named as a machine may be is
+    /// a worker's, as [`Self::give`] makes no other; the rest is let be,
+    /// and none is taken where `id` isn't a quest's id. A worker's
+    /// folder that is a link is followed by what serves the worker
+    /// ([`Self::given`]) and not here, so none leads out of `given`: a
+    /// gift it holds stands and is among those answered as left, as is
+    /// an entry of `given` that can't be read or told the kind of.
+    #[must_use]
+    pub fn take_back_from_all(&self, id: &str) -> (Vec<String>, Vec<String>) {
+        let (mut taken, mut left) = (Vec::new(), Vec::new());
+        if !is_quest(id) {
+            return (taken, left);
+        }
+        let given = self.state.join("given");
+        let workers = match fs::read_dir(&given) {
+            Ok(workers) => workers,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return (taken, left),
+            Err(error) => {
+                left.push(format!("any worker ({}: {error})", given.display()));
+                return (taken, left);
+            }
+        };
+        for worker in workers {
+            let worker = match worker {
+                Ok(worker) => worker,
+                Err(error) => {
+                    left.push(format!("a worker ({}: {error})", given.display()));
+                    continue;
+                }
+            };
+            let Some(name) = worker.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if !may_be_machine(&name) {
+                continue;
+            }
+            // Read without following a link, so none leads out of `given`.
+            match worker.file_type() {
+                Ok(kind) if kind.is_dir() => {}
+                Ok(kind) if kind.is_symlink() && self.given(&name, id) => {
+                    left.push(format!(
+                        "{name} (its folder under given is a link, which isn't followed)"
+                    ));
+                    continue;
+                }
+                Ok(_) => continue,
+                Err(error) => {
+                    left.push(format!("{name} ({error})"));
+                    continue;
+                }
+            }
+            match fs::remove_file(worker.path().join(id)) {
+                Ok(()) => taken.push(name),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => left.push(format!("{name} ({error})")),
+            }
+        }
+        taken.sort();
+        left.sort();
+        (taken, left)
+    }
+
     /// Gives quest `id` to worker `worker` to write as well as read, as
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
@@ -2613,7 +2680,9 @@ impl Exchange {
     /// take of a worker's README holds it from before the README is
     /// written, so a look between the two reads both or neither; one
     /// another link stopped since this look began is let be, its ledger
-    /// gone with whose end it was.
+    /// gone with whose end it was. Either end takes the quest back from
+    /// every worker it was given to once its sharing has stopped
+    /// ([`Self::takes_back_ended`]).
     fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
         let ended_by = {
             let held = ledgers.hold(id)?;
@@ -2631,6 +2700,7 @@ impl Exchange {
             }
             let why = format!("has ended here and on {}", self.other);
             self.stop(ledgers, id, &why)?;
+            self.takes_back_ended(id);
             return Ok(true);
         };
         let scratch = self.places.scratch.join(id);
@@ -2643,7 +2713,41 @@ impl Exchange {
         }
         let why = format!("was ended by what {worker}, a worker, wrote of it");
         self.stop(ledgers, id, &why)?;
+        self.takes_back_ended(id);
         Ok(true)
+    }
+
+    /// Takes quest `id`, ended and just stopped, back from every worker
+    /// it was given to ([`Places::take_back_from_all`]), saying which.
+    /// Nothing but an unshare naming the worker took a gift away, so a
+    /// quest that ended, opened and shared again was its worker's to
+    /// write again, unasked.
+    ///
+    /// Once the stop has gone through, never before: a worker's link
+    /// looks only at what its worker is given, so a gift taken ahead of
+    /// a stop that then failed would leave that link never to try the
+    /// stop again. And it fails nothing: a gift that can't be taken
+    /// away is said, with why, and stands. Failing
+    /// the look would keep the link from saying anything of any quest
+    /// for as long as the mark stood, which no later look would mend.
+    fn takes_back_ended(&self, id: &str) {
+        let (taken, left) = self.places.take_back_from_all(id);
+        let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
+        if !taken.is_empty() {
+            said!(
+                "{id} has ended, so it is taken back from each worker it was given \
+                 to: {}",
+                escaped(&taken)
+            );
+        }
+        if !left.is_empty() {
+            said!(
+                "{id} has ended, but it couldn't be taken back from {}: each such \
+                 gift stands and isn't tried again, for `mycelium unshare {id} \
+                 --from MACHINE`, naming the worker, to take once that is mended",
+                escaped(&left)
+            );
+        }
     }
 
     /// Forgets whose writing ended quest `id`, whose README here says it
@@ -11740,6 +11844,190 @@ mod tests {
             "the quest the merge ended is shared no longer"
         );
         assert!(notes.exists(), "and its scratch here is kept");
+    }
+
+    // 259FDF08's 6ab4b78f, from council 000031: nothing but an unshare
+    // naming the worker took a mark in `given` away, so a quest that
+    // ended, opened and shared again was its worker's to write again,
+    // unasked.
+    #[test]
+    fn a_quest_that_ends_here_is_given_to_no_worker_after() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let readme = shared_readme;
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        let given = &skiff.places;
+        given.give_to_write("tern", QUEST).expect("given to write");
+        given.give("heron", QUEST).expect("given to read");
+        let other = "QEST-20261026-IZH11J";
+        given.give("tern", other).expect("another given");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(given.given_to_write("tern", QUEST), "while it lives");
+
+        skiff.write("README.md", &readme("concluded"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !given.ledgers().shares(QUEST),
+            "ended here, it is shared no longer"
+        );
+        assert!(
+            !given.given("tern", QUEST) && !given.given("heron", QUEST),
+            "and given to no worker, to write or to read"
+        );
+        assert!(given.given("tern", other), "another quest's gift stands");
+
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        assert!(
+            !given.given("tern", QUEST),
+            "opened and shared again, it is no worker's until given again"
+        );
+    }
+
+    // Council 000067: the test above ends the quest by a person's
+    // README, so nothing held the take at a worker's end, which is how a
+    // carried quest ends, nor the line the log says of it.
+    #[test]
+    fn a_quest_a_worker_ends_is_given_to_no_worker_after() {
+        let (skiff, tern, notes) = written_by_tern();
+        skiff.places.give("heron", QUEST).expect("given to read");
+        let before = crate::lines::said().len();
+        tern.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let places = &skiff.places;
+        assert!(!places.ledgers().shares(QUEST), "it is shared no longer");
+        assert!(
+            !places.given("tern", QUEST) && !places.given("heron", QUEST),
+            "and given to no worker, the one that ended it or another"
+        );
+        assert!(
+            notes.exists(),
+            "its scratch is kept, as at any worker's end"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("taken back") && line.contains("heron, tern")),
+            "the log names each it was taken back from: {said:?}"
+        );
+    }
+
+    // Council 000067: a mark that couldn't be taken away failed the
+    // look, and with it all the link would say of any quest, at every
+    // look for as long as the mark stood.
+    #[test]
+    fn a_gift_that_cant_be_taken_back_holds_no_end() {
+        let (skiff, tern, _notes) = written_by_tern();
+        let given = skiff.places.state.join("given");
+        // A folder in a mark's place, which nothing that takes a mark
+        // away removes, and a file where a worker's folder would be.
+        fs::create_dir_all(given.join("heron").join(QUEST)).expect("a folder");
+        fs::write(given.join("stray"), "").expect("a stray file");
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest's sharing stops all the same"
+        );
+        assert!(
+            !skiff.places.given("tern", QUEST),
+            "and it is taken back where it can be"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("couldn't be taken back from heron")),
+            "the log says whose gift stands: {said:?}"
+        );
+    }
+
+    // Council 000070: nothing held the order. A gift taken ahead of a
+    // stop that then fails leaves a worker's link, which looks only at
+    // what its worker is given, never to try the stop again.
+    #[test]
+    fn a_stop_that_fails_leaves_the_gift_for_the_look_that_stops_it() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, tern, _notes) = written_by_tern();
+        tern.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        taken_unlooked(&mut near, &mut far);
+        // No ledger can be taken out of a folder locked so.
+        let shared = skiff.places.state.join("shared");
+        let lock = |mode: u32| {
+            fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o555);
+        if fs::create_dir(shared.join(".probe")).is_ok() {
+            fs::remove_dir(shared.join(".probe")).expect("taken away");
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+        near.watch.hear_anything();
+        let looked = near.look();
+        lock(0o755);
+        assert!(looked.is_err(), "a look that can't stop it fails");
+        let places = &skiff.places;
+        assert!(places.ledgers().shares(QUEST), "so it is shared still");
+        assert!(
+            places.given("tern", QUEST),
+            "and given still, so its worker's link looks at it again"
+        );
+
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(!places.ledgers().shares(QUEST), "the look after stops it");
+        assert!(
+            !places.given("tern", QUEST),
+            "and only then is it taken back"
+        );
+    }
+
+    // The same council: a worker's folder under `given` that is a link
+    // is followed by what serves the worker and by nothing that takes a
+    // gift away, so its gift stood with no word of it in the log.
+    #[test]
+    fn a_gift_under_a_linked_folder_is_said_to_stand() {
+        let (skiff, tern, _notes) = written_by_tern();
+        let given = skiff.places.state.join("given");
+        let elsewhere = skiff.places.state.join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("a folder");
+        fs::write(elsewhere.join(QUEST), "").expect("a mark");
+        std::os::unix::fs::symlink(&elsewhere, given.join("heron")).expect("a link");
+        assert!(skiff.places.given("heron", QUEST), "served through it");
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest's sharing stops"
+        );
+        assert!(
+            elsewhere.join(QUEST).exists(),
+            "nothing is taken away through the link"
+        );
+        let said = crate::lines::said()[before..].to_vec();
+        assert!(
+            said.iter()
+                .any(|line| line.contains("couldn't be taken back from heron")),
+            "and the log says whose gift stands: {said:?}"
+        );
     }
 
     /// What a machine says of `body`, a file it changed once.

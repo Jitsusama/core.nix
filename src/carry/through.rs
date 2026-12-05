@@ -368,7 +368,8 @@ impl Hands for Through {
                 if given.is_ok() {
                     said!(
                         "mycelium: {quest} given to {to}, {what}, to write, for a carry; it \
-                         stays so until `mycelium unshare {quest} --from {to}`"
+                         stays so until the quest ends or `mycelium unshare {quest} --from \
+                         {to}`"
                     );
                 }
                 given

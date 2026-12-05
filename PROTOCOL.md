@@ -2254,12 +2254,26 @@ in order and says each step:
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
    as read, since the session arriving there writes the quest it came
-   with: its journal, what it attaches. The rule is that it stays
-   given so until a person takes it back (`mycelium unshare QEST-...
-   --from MACHINE`, which the carry names as it gives): a lane on a
-   room writes its own quest's record. The quest's end stops its
-   sharing and leaves the mark, so one shared again after it ended
-   is that worker's to write again. The session's leaving the
+   with: its journal, what it attaches. It stays given so until a
+   person takes it back (`mycelium unshare QEST-... --from MACHINE`,
+   which the carry names as it gives) or the quest ends: a lane on a
+   room writes its own quest's record. Where a link's look stops
+   the sharing of a quest that ended, by a person's end or by what
+   a worker wrote, the quest is then taken back from every worker
+   it was given to, to read or to write, the one that ended it and
+   any other, and the node's log names each: so one opened and
+   shared again after that is no worker's until it is given again.
+   A mark that can't be taken away stands, and the log says whose
+   and why: so does one in a worker's folder that is a link, which
+   serving the worker follows and taking a gift away doesn't. It is
+   tried once, as the sharing stops, and never again, so the same
+   unshare, naming the worker, takes it once that is mended. An end
+   no link's look has yet stopped takes nothing back, nor does one
+   of a quest a person had unshared before it ended, nor one of a
+   quest shared only for those under it where it stops for having
+   none left there, nor did an end an older mycelium stopped. The
+   session's
+   leaving the
    worker takes nothing back, since its end can't be told from a
    link that dropped, nor does a carry that
    fails at a later step, and a carry made again leaves it given to
