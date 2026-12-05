@@ -6030,6 +6030,45 @@ the machine may still be fetching the build, which the wait doesn't
 cover. A
 machine asked to take mycelium itself answers `restarting` alone.
 
+A machine follows the builds signed for it with `mycelium follow
+--records DIR`, which a timer runs, so no session's turn and no hand
+is in a machine's way to a build. `DIR` holds a record a kind,
+`mycelium.json` and `harness.json`, each one JSON object of which the
+follower reads `v`, which must be 1, `kind`, which must be the file's,
+`sha`, the commit the build was made from, and `path`, its store path;
+what else a record says is read past. A record is believed in nothing
+but the path it names, since a node takes a path only as said above.
+For each kind, mycelium before the harness, the follower does the
+first of these that holds:
+
+1. No record is there: nothing.
+2. The machine's `taken` fact says how a take of the path ended, no
+   earlier than the follower last asked it: that ending is kept and
+   nothing is asked, so a take asked by hand is followed too.
+3. An ending is kept, `took`, `pointed back`, `unproved` or `let go`:
+   nothing, each being the last word on a path.
+4. The node said `restarting` less than thirty minutes ago: nothing,
+   and the run ends there, the harness waiting for a later run.
+5. The record names the build of mycelium the follower's own program
+   runs from: nothing.
+6. The last ask was refused or not answered, or its restart was never
+   settled, less than a gap ago: nothing. The gap is a minute after
+   the first ask of a path and doubles with each, to a day.
+7. Otherwise it asks its own node `"Take"`, with `machine` this
+   machine's name, and keeps the answer. A node that answers
+   `restarting`, or doesn't answer, ends the run.
+
+It keeps a file a kind, `KIND.json` in `--kept DIR`, or in `followed`
+under mycelium's own folder: one JSON line `{"kind", "sha", "path",
+"asks", "ended", "why"?, "at"}`, where `asks` counts the asks of this
+path, `ended` is an ending above, `restarting`, `refused` or
+`unanswered`, and `at` is when, to the second. A record naming
+another path is kept from nothing, in its place. It prints a line a
+kind, `{"kind", "did", "sha"?, "path"?, "asks"?, "ended"?, "why"?}`,
+`did` being `nothing`, `unread`, `settled` or `asked`, and ends 1
+where a record couldn't be read, or an ask was refused or not
+answered.
+
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
 person's login shell there without a terminal (the person's run sent
