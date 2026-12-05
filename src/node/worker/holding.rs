@@ -2,6 +2,7 @@
 //! quest and the groups its presence lists, which bound what it hears,
 //! and which groups it may say to or list.
 
+use serde::Serialize;
 use serde_json::Value;
 
 use super::names;
@@ -31,6 +32,51 @@ pub(super) struct Holding {
     /// The first [`DROPPED_SHOWN`] that don't count, each cut to as many
     /// characters as a word is shown in.
     pub(super) dropped: Vec<String>,
+    /// The first [`MOST_TOLD`] that don't count, each with why, as the
+    /// session is answered, so its harness can say which of what it
+    /// listed it hears nothing by.
+    pub(super) told: Vec<Uncounted>,
+}
+
+/// A group a presence lists that doesn't count, as its session is
+/// told of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(super) struct Uncounted {
+    /// The word as it was listed, where it is one no longer than a
+    /// group may be, so the harness finds it in its own list; a longer
+    /// one is cut to as many characters as a word is shown in, and one
+    /// that is no word is given as JSON writes it, cut likewise.
+    group: String,
+    /// Why it doesn't count.
+    why: String,
+}
+
+/// Why a group a presence lists doesn't count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Why {
+    /// It is no string.
+    NoWord,
+    /// It is longer than [`LONGEST_GROUP`].
+    Long,
+    /// The mesh reads no group in it.
+    Shapeless,
+    /// It is a peer's own group, or one under it.
+    Peers,
+    /// [`MOST_GROUPS`] before it count.
+    Past,
+}
+
+impl Why {
+    /// The reason, as a session is told it.
+    fn said(self) -> String {
+        match self {
+            Self::NoWord => "not a word".to_owned(),
+            Self::Long => format!("longer than {LONGEST_GROUP} bytes"),
+            Self::Shapeless => "of no shape the mesh reads".to_owned(),
+            Self::Peers => "a peer's own, which only its address reaches".to_owned(),
+            Self::Past => format!("past the first {MOST_GROUPS}"),
+        }
+    }
 }
 
 /// How many of the groups a presence lists a session hears, so a watch
@@ -39,6 +85,10 @@ pub(super) const MOST_GROUPS: usize = 64;
 
 /// How many of the groups that don't count the log names.
 const DROPPED_SHOWN: usize = 3;
+
+/// How many of the groups that don't count a session is told of, so
+/// its answer is bounded as the list it hears by is.
+pub(super) const MOST_TOLD: usize = 64;
 
 /// How many characters of a group that doesn't count, or is refused,
 /// are shown.
@@ -91,27 +141,37 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
         groups: Vec::new(),
         uncounted: 0,
         dropped: Vec::new(),
+        told: Vec::new(),
     };
     let listed = presence.get("groups").and_then(Value::as_array);
     for said in listed.into_iter().flatten() {
         let word = said.as_str();
-        let counted = word
-            .and_then(group_said)
-            .filter(|group| holding.groups.len() < MOST_GROUPS || holding.groups.contains(group));
-        match counted {
-            Some(group) if holding.groups.contains(&group) => {}
-            Some(group) => holding.groups.push(group),
-            // Heard by every session of the machine, listed or not.
-            None if word.is_some_and(mesh::machine_wide) => {}
-            None => {
-                holding.uncounted += 1;
-                if holding.dropped.len() < DROPPED_SHOWN {
-                    // As JSON writes it, so what kind of word it was
-                    // shows; the log itself keeps it to one line.
-                    let shown = said.to_string().chars().take(GROUP_SHOWN).collect();
-                    holding.dropped.push(shown);
-                }
+        let why = match word.map_or(Err(Some(Why::NoWord)), group_judged) {
+            Ok(group) if holding.groups.contains(&group) => continue,
+            Ok(group) if holding.groups.len() < MOST_GROUPS => {
+                holding.groups.push(group);
+                continue;
             }
+            Ok(_) => Why::Past,
+            // Heard by every session of the machine, listed or not.
+            Err(None) => continue,
+            Err(Some(why)) => why,
+        };
+        holding.uncounted += 1;
+        // As JSON writes it, so what kind of word it was shows; the
+        // log itself keeps it to one line.
+        let shown = || said.to_string().chars().take(GROUP_SHOWN).collect();
+        if holding.dropped.len() < DROPPED_SHOWN {
+            holding.dropped.push(shown());
+        }
+        if holding.told.len() < MOST_TOLD {
+            let group = match word {
+                Some(word) if word.len() <= LONGEST_GROUP => word.to_owned(),
+                Some(word) => word.chars().take(GROUP_SHOWN).collect(),
+                None => shown(),
+            };
+            let why = why.said();
+            holding.told.push(Uncounted { group, why });
         }
     }
     Ok(holding)
@@ -127,11 +187,30 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
 /// kept, where a link matches a group by its letters as they are
 /// said.
 pub(super) fn group_said(target: &str) -> Option<String> {
-    if !target.starts_with('#') || target.len() > LONGEST_GROUP {
-        return None;
+    group_judged(target).ok()
+}
+
+/// The group `target` names ([`group_said`]), or why it is none a
+/// worker's session may say to or list; the machine's is given no
+/// why, since every session of the machine hears it unlisted.
+fn group_judged(target: &str) -> Result<String, Option<Why>> {
+    if mesh::machine_wide(target) {
+        return Err(None);
     }
-    let group = mesh::group_for(target)?;
+    if target.len() > LONGEST_GROUP {
+        return Err(Some(Why::Long));
+    }
+    let group = (target.strip_prefix('#'))
+        .and_then(|_| mesh::group_for(target))
+        .ok_or(Some(Why::Shapeless))?;
     let written = mesh::target_for(&group);
-    let peers = group.as_str().starts_with("peer.");
-    (!peers && written.starts_with('#') && !mesh::machine_wide(&written)).then_some(written)
+    if group.as_str().starts_with("peer.") {
+        Err(Some(Why::Peers))
+    } else if mesh::machine_wide(&written) {
+        Err(None)
+    } else if written.starts_with('#') {
+        Ok(written)
+    } else {
+        Err(Some(Why::Shapeless))
+    }
 }

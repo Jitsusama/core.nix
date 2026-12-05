@@ -100,6 +100,16 @@ enum Asked {
 enum Said {
     /// Its presence is held.
     Present,
+    /// Its presence is held, and lists groups that don't count: the
+    /// first [`holding::MOST_TOLD`] of them, each with why, and how many `more`
+    /// there are. One that lists none such is answered as before, so
+    /// a client that reads `Present` alone reads what it did.
+    #[serde(rename = "Present")]
+    PresentBut {
+        uncounted: Vec<Uncounted>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        more: Option<usize>,
+    },
     /// Its message is kept, as the node wrote it.
     Sent(Value),
     /// Its watch has begun.
@@ -451,7 +461,7 @@ impl<S: Store> Present<'_, S> {
     fn be(&self, presence: Value) -> Reply {
         // Before anything refuses it: what it says of its fence holds.
         reads::latch(self.shared, (self.pid, self.started), &presence);
-        let holding = holding_of(&presence)?;
+        let mut holding = holding_of(&presence)?;
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
         let taken = self
@@ -516,6 +526,7 @@ impl<S: Store> Present<'_, S> {
         }
         let session = holding.session.clone();
         let (uncounted, dropped) = (holding.uncounted, holding.dropped.join(", "));
+        let told = std::mem::take(&mut holding.told);
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
             let anothers = crate::store::anothers(&error);
@@ -554,7 +565,13 @@ impl<S: Store> Present<'_, S> {
                  through its watch"
             );
         }
-        Ok(Said::Present)
+        if told.is_empty() {
+            return Ok(Said::Present);
+        }
+        Ok(Said::PresentBut {
+            more: Some(uncounted - told.len()).filter(|more| *more > 0),
+            uncounted: told,
+        })
     }
 
     /// Refuses an end of `held` unless this connection holds a presence
@@ -631,7 +648,7 @@ fn parked(body: &Value) -> bool {
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod holding;
-use holding::{Holding, LONGEST_GROUP, MOST_GROUPS, holding_of};
+use holding::{Holding, LONGEST_GROUP, MOST_GROUPS, Uncounted, holding_of};
 
 mod message;
 #[cfg(test)]

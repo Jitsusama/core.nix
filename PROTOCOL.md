@@ -5130,7 +5130,9 @@ away, since no socket there would answer them.
 
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
-"Present"}` or `{"Err": "why"}`, which closes it. The node keeps the
+"Present"}`, or `{"Ok": {"Present": {"uncounted"}}}` where it
+lists groups that don't count (see the watch below), or `{"Err":
+"why"}`, which closes it. The node keeps the
 presence as its own, owned by its own process, without `owner`,
 `machine`, `unreachableSince`, `heldAs`, `startedByAs` or `wake`, and
 with `wake` naming the wake file of the one hold the kernel shows the
@@ -5318,8 +5320,21 @@ carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
 machine's own names apart, with the first three, each cut to 40
 characters, when that is more than it last said of the session and
-it said nothing of it in the last minute; the session itself is
-answered `Present` either way. Each message is judged
+it said nothing of it in the last minute. The session is told at
+each presence that lists any: its answer is then `{"Ok":
+{"Present": {"uncounted": [{"group", "why"}], "more"?}}}`, the
+first 64 that don't count, in the order listed, and how many
+`more` there are where there are more. `group` is the word as it
+was listed, so a client finds it in its own list; one longer than
+128 bytes is cut to its first 40 characters, and one that is no
+word is given as JSON writes it, cut likewise. `why` is one of
+`past the first 64`, `longer than 128 bytes`, `a peer's own, which
+only its address reaches`, `of no shape the mesh reads` and `not a
+word`, for a person to read; a client shows it and matches none of
+it. A
+presence whose groups all count is answered `"Present"` alone, as
+it always was, so a client reads `uncounted` as none where the
+answer holds none. Each message is judged
 by the presence
 as it stands when the watch reads the message, so a pivot its
 orchestrator sends its orchestration is heard, and a client that
