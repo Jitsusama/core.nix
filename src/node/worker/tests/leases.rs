@@ -3,6 +3,7 @@
 //! holding, which the session's account may not, as this machine's
 //! own, and lets it go with the presence.
 
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -42,6 +43,31 @@ fn leases(said: &[Value]) -> Value {
     json!({"Leases": {"leases": said}})
 }
 
+/// A connection to the worker socket at `worker` that holds
+/// `session`, present as `address`.
+fn present_as(worker: &Path, session: &str, address: &str) -> Client {
+    let mut present = Client::connect(worker);
+    let taken = present.ask(&json!({"Presence": {"presence": presence(session, address)}}));
+    assert_eq!(taken, json!({"Ok": "Present"}));
+    present
+}
+
+/// Waits until `store` keeps no presence of `session`: the node lets
+/// a holding go before the presence, so what is read of the holding
+/// after this is read once both are done.
+fn gone(store: &impl Store, session: &str) {
+    comes("its presence was never let go", || {
+        !store.presences().iter().any(|kept| kept.session == session)
+    });
+}
+
+/// Whether `answer` refuses, in words that hold `why`.
+fn refuses(answer: &Value, why: &str) -> bool {
+    answer["Err"]
+        .as_str()
+        .is_some_and(|said| said.contains(why))
+}
+
 // A room's session runs as an account that may not write the mesh's
 // folders, yet its harness wrote `leases/SESSION.json` there, which
 // the node reads and carries: the last file of the session's that
@@ -62,9 +88,7 @@ async fn a_workers_leases_are_kept_as_its_own_and_go_with_its_presence() {
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
     let held = store.clone();
     tokio::task::spawn_blocking(move || {
-        let mut present = Client::connect(&worker);
-        let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
-        assert_eq!(taken, json!({"Ok": "Present"}));
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
         let said = [lease("mycelium:src/a.rs"), lease("mycelium:src/b.rs")];
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
         assert_eq!(
@@ -83,34 +107,34 @@ async fn a_workers_leases_are_kept_as_its_own_and_go_with_its_presence() {
         assert_eq!(present.ask(&leases(&said[1..])), json!({"Ok": "Leased"}));
         let kept = held_for(&held, "01b2").expect("its holding is kept");
         assert_eq!(kept["leases"], json!(said[1..]), "the list said last");
-        // A presence said again says nothing of leases, so they stand.
+        // A presence said again says nothing of leases, so they stand,
+        // and go with the presence all the same as the connection
+        // closes (our round, F32): what the node wrote is the
+        // connection's to remember, not the hold's.
         let again = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(again, json!({"Ok": "Present"}));
         assert!(held_for(&held, "01b2").is_some(), "they stand");
-        // None left empties it.
+        drop(present);
+        gone(&held, "01b2");
+        assert_eq!(held_for(&held, "01b2"), None, "let go with its presence");
+
+        // None left empties it. A harness says so as it opens each
+        // connection (F27), so what a node kept before it started
+        // again, which no connection of the new node's wrote, goes.
+        let stale = json!({"session": "01b2", "leases": [lease("mycelium:old.rs")]});
+        held.hold_here("01b2", stale);
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
         assert_eq!(held_for(&held, "01b2"), None, "an empty list lets it go");
-
-        // And it goes with the presence, as the connection closes.
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
+        assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
+        assert_eq!(held_for(&held, "01b2"), None, "and what it said before");
         drop(present);
-        comes("the holding was never let go", || {
-            held_for(&held, "01b2").is_none()
-        });
-        let gone = held.presences();
-        assert!(
-            !gone.iter().any(|kept| kept.session == "01b2"),
-            "with its presence"
-        );
 
         // One that says no leases leaves what stands for its session.
-        let mut older = Client::connect(&worker);
-        let taken = older.ask(&json!({"Presence": {"presence": presence("01c3", "8WRKR2")}}));
-        assert_eq!(taken, json!({"Ok": "Present"}));
+        let older = present_as(&worker, "01c3", "8WRKR2");
         drop(older);
-        comes("its presence was never let go", || {
-            !held.presences().iter().any(|kept| kept.session == "01c3")
-        });
+        gone(&held, "01c3");
         assert_eq!(
             held_for(&held, "01c3"),
             Some(standing),
@@ -125,8 +149,12 @@ async fn a_workers_leases_are_kept_as_its_own_and_go_with_its_presence() {
 
 // A session writes what it likes, so what it may say is bounded, and
 // one refused leaves what was kept: at most 256 leases, each an
-// object of at most 4096 bytes as JSON. Leases open no connection,
-// since they are the leases of the session a connection holds.
+// object of at most 4096 bytes as the node writes it, and 65536
+// bytes in all. Leases open no connection, since they are the
+// leases of the session a connection holds. One that is no list is
+// refused in words of its own (our round, F33): "not an ask" is
+// what a node from before this says, and tells a harness to write
+// the file itself.
 #[tokio::test]
 async fn leases_past_their_bounds_are_refused_whole_and_none_opens_a_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -139,46 +167,48 @@ async fn leases_past_their_bounds_are_refused_whole_and_none_opens_a_connection(
         let mut first = Client::connect(&worker);
         let refused = first.ask(&leases(&[lease("mycelium:src/a.rs")]));
         assert!(
-            (refused["Err"].as_str())
-                .is_some_and(|why| why.contains("opens with a presence or a watch")),
+            refuses(&refused, "opens with a presence or a watch"),
             "leases as a connection's first ask: {refused}"
         );
         assert!(held.holdings().is_empty(), "and nothing is kept of them");
 
-        let mut present = Client::connect(&worker);
-        let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
-        assert_eq!(taken, json!({"Ok": "Present"}));
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
         let said = [lease("mycelium:src/a.rs")];
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
         let most: Vec<Value> = (0..256).map(|n| lease(&format!("mycelium:{n}"))).collect();
         let mut many = most.clone();
         many.push(lease("mycelium:one-more"));
-        let long = lease(&"s".repeat(4096));
+        // As long as one may be, to the byte, and one byte longer.
+        let bare = lease("").to_string().len();
+        let longest = lease(&"s".repeat(4096 - bare));
+        let longer = lease(&"s".repeat(4097 - bare));
+        let heavy: Vec<Value> = (0..17).map(|_| longest.clone()).collect();
         for (asked, why) in [
             (leases(&many), "at most 256 leases"),
             (leases(&[json!("mycelium:src/a.rs")]), "is an object"),
             (leases(&[said[0].clone(), json!(7)]), "is an object"),
-            (leases(&[long]), "at most 4096 bytes"),
+            (leases(&[longer]), "at most 4096 bytes"),
+            (leases(&heavy), "at most 65536 bytes in all"),
             (
                 json!({"Leases": {"leases": {"kind": "change"}}}),
-                "not an ask",
+                "leases are a list",
             ),
-            (json!({"Leases": {}}), "not an ask"),
+            (json!({"Leases": {}}), "leases are a list"),
         ] {
             let refused = present.ask(&asked);
-            assert!(
-                refused["Err"]
-                    .as_str()
-                    .is_some_and(|said| said.contains(why)),
-                "{why}: {refused}"
-            );
+            assert!(refuses(&refused, why), "{why}: {refused}");
+            assert!(!refuses(&refused, "not an ask"), "{why}: {refused}");
             let kept = held_for(&held, "01b2").expect("what was kept stands");
             assert_eq!(kept["leases"], json!(said), "after {why}");
         }
-        // The most it may say is kept.
+        // The most it may say is kept, and the longest.
         assert_eq!(present.ask(&leases(&most)), json!({"Ok": "Leased"}));
         let kept = held_for(&held, "01b2").expect("its holding is kept");
         assert_eq!(kept["leases"].as_array().map(Vec::len), Some(256));
+        let longest = [longest];
+        assert_eq!(present.ask(&leases(&longest)), json!({"Ok": "Leased"}));
+        let kept = held_for(&held, "01b2").expect("its holding is kept");
+        assert_eq!(kept["leases"], json!(longest), "one of 4096 bytes");
     })
     .await
     .expect("the worker's run");
@@ -192,7 +222,8 @@ async fn leases_past_their_bounds_are_refused_whole_and_none_opens_a_connection(
 // reader takes one that names a machine as carried from it and
 // sends it no further. One carried from another machine under the
 // session's id gives way to what the session says here, as its
-// presence did, and is never let go for a list said empty.
+// presence did, and is never let go for a list said empty. And an
+// older harness's own file stays where its connection says none.
 #[tokio::test]
 async fn the_node_writes_a_workers_holding_as_a_file_of_this_machines_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -200,40 +231,271 @@ async fn the_node_writes_a_workers_holding_as_a_file_of_this_machines_own() {
     let mesh = dir.path().join("mesh");
     let store = Folders::open(&mesh, &dir.path().join("claims")).expect("the folders open");
     let file = mesh.join("leases").join("01b2.json");
-    let read = {
-        let file = file.clone();
-        move || -> Option<Value> { serde_json::from_slice(&std::fs::read(&file).ok()?).ok() }
-    };
+    let read =
+        |file: &Path| -> Option<Value> { serde_json::from_slice(&std::fs::read(file).ok()?).ok() };
     let carried = json!({"session": "01b2", "leases": [lease("core.nix:flake.nix")],
                          "machine": "kestrel"});
     std::fs::write(&file, carried.to_string()).expect("a holding kestrel carried here");
+    let older = mesh.join("leases").join("01c3.json");
+    let standing = json!({"session": "01c3", "leases": [lease("mycelium:flake.nix")]});
+    std::fs::write(&older, standing.to_string()).expect("a holding its harness wrote");
     let worker = dir.path().join("worker").join("socket");
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
     tokio::task::spawn_blocking(move || {
-        let mut present = Client::connect(&worker);
-        let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
-        assert_eq!(taken, json!({"Ok": "Present"}));
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
         assert_eq!(
-            read(),
+            read(&file),
             Some(carried),
             "an empty list lets go no holding another machine carried here"
         );
         let said = [lease("mycelium:src/a.rs")];
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
         assert_eq!(
-            read(),
+            read(&file),
             Some(json!({"session": "01b2", "leases": said})),
             "the file, as a session here writes its own"
         );
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
-        assert_eq!(read(), None, "an empty list takes its own file away");
+        assert_eq!(read(&file), None, "an empty list takes its own file away");
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
         drop(present);
-        comes("the file was never taken away", || read().is_none());
+        gone(&held, "01b2");
+        assert_eq!(read(&file), None, "and it goes with the presence");
+
+        let harness = present_as(&worker, "01c3", "8WRKR2");
+        drop(harness);
+        gone(&held, "01c3");
+        assert_eq!(
+            read(&older),
+            Some(standing),
+            "a file the node didn't write stays as it stood"
+        );
     })
     .await
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #915 (F25, F26): the node lets a session's presence
+// go in three places besides the connection's close, and no test
+// said leases before any of them, so each could lose its letting go
+// unseen. And the node asked nothing of whose the holding was by
+// then: it took away, or wrote over, one another process had
+// written since that process took the session.
+#[tokio::test]
+async fn a_holding_goes_wherever_its_presence_is_let_go_while_it_stands_as_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let said = [lease("mycelium:src/a.rs")];
+        // The connection comes to hold another session, and what
+        // stands for that one is none it wrote.
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
+        assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
+        let next = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR3")}}));
+        assert_eq!(next, json!({"Ok": "Present"}));
+        assert_eq!(held_for(&held, "01b2"), None, "let go with the session");
+        let standing = json!({"session": "01c3", "leases": [lease("mycelium:flake.nix")]});
+        held.hold_here("01c3", standing.clone());
+        drop(present);
+        gone(&held, "01c3");
+        assert_eq!(held_for(&held, "01c3"), Some(standing), "not its to let go");
+
+        // Its session reads as another machine's.
+        let mut present = present_as(&worker, "01d4", "7WRKR4");
+        assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
+        held.start_elsewhere("01d4", "tern", presence("01d4", "7WRKR4"));
+        let refused = present.ask(&json!({"Presence": {"presence": presence("01d4", "7WRKR4")}}));
+        assert!(refuses(&refused, "living or parked"), "{refused}");
+        assert_eq!(held_for(&held, "01d4"), None, "let go as the hold ended");
+        let unheld = present.ask(&leases(&said));
+        assert!(refuses(&unheld, "no presence is held"), "{unheld}");
+        drop(present);
+
+        // Another process here takes its session and writes its own
+        // holding: leases said before the connection's next presence
+        // aren't kept, and what that process wrote is left, then and
+        // as the hold ends.
+        let mut present = present_as(&worker, "01e5", "7WRKR5");
+        assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
+        let mut anothers = presence("01e5", "7WRKR5");
+        anothers["owner"] = json!({"pid": 1});
+        held.start_here("01e5", anothers, true);
+        let theirs = json!({"session": "01e5", "leases": [lease("core.nix:flake.nix")]});
+        held.hold_here("01e5", theirs.clone());
+        let refused = present.ask(&leases(&[lease("mycelium:src/b.rs")]));
+        assert!(
+            refuses(&refused, "aren't kept") && refuses(&refused, "isn't this node's own"),
+            "{refused}"
+        );
+        assert_eq!(held_for(&held, "01e5"), Some(theirs.clone()));
+        let refused = present.ask(&json!({"Presence": {"presence": presence("01e5", "7WRKR5")}}));
+        assert!(refuses(&refused, "isn't kept"), "{refused}");
+        assert_eq!(
+            held_for(&held, "01e5"),
+            Some(theirs),
+            "what another wrote since is not the node's to let go"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #915 (F28, F29): a hand's holding is its hand's to
+// write, counted among its session's, and a session that presented
+// under the hand's id wrote over it or took it away. And nothing
+// paced the ask: each kept list is a write every link carries at
+// once, so a session that said another as fast as it was answered
+// kept the node and its links at nothing else.
+#[tokio::test]
+async fn a_hands_holding_is_left_and_leases_are_kept_60_times_a_minute() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let hands = json!({"session": "01a1-hand", "handOf": "01a1",
+                       "leases": [lease("mycelium:src/a.rs")]});
+    store.hold_here("01a1-hand", hands.clone());
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut hand = present_as(&worker, "01a1-hand", "7WRKR1");
+        let refused = hand.ask(&leases(&[lease("mycelium:src/b.rs")]));
+        assert!(refuses(&refused, "is a hand's"), "{refused}");
+        assert_eq!(hand.ask(&leases(&[])), json!({"Ok": "Leased"}));
+        drop(hand);
+        gone(&held, "01a1-hand");
+        assert_eq!(
+            held_for(&held, "01a1-hand"),
+            Some(hands),
+            "a hand's holding is neither written over nor taken away"
+        );
+
+        let mut present = present_as(&worker, "01b2", "7WRKR2");
+        let nth = |n: usize| [lease(&format!("mycelium:{n}"))];
+        for n in 0..60 {
+            assert_eq!(
+                present.ask(&leases(&nth(n))),
+                json!({"Ok": "Leased"}),
+                "{n}"
+            );
+        }
+        let refused = present.ask(&leases(&nth(60)));
+        assert!(
+            refuses(&refused, "at most 60 times a minute") && refuses(&refused, "again in"),
+            "{refused}"
+        );
+        let kept = held_for(&held, "01b2").expect("what was kept stands");
+        assert_eq!(kept["leases"], json!(nth(59)), "the last kept");
+        // Said again as kept, it writes nothing, so it is no refusal.
+        assert_eq!(present.ask(&leases(&nth(59))), json!({"Ok": "Leased"}));
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// Runs the rules of a session's own holding over `store`, through a
+/// node's worker socket, where `stand` puts a holding under a
+/// session as another writer would and `held` reads what stands.
+async fn own_rules<S: Store>(
+    store: S,
+    stand: impl Fn(&str, Value) + Send + 'static,
+    held: impl Fn(&str) -> Option<Value> + Send + 'static,
+) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        let (first, second) = (lease("mycelium:src/a.rs"), lease("mycelium:src/b.rs"));
+        let own = |leases: &[Value]| json!({"session": "01b2", "leases": leases});
+        // One carried from another machine gives way to what the
+        // session holds here, and is never let go for an empty list.
+        let carried = json!({"session": "01b2", "leases": [second], "machine": "kestrel"});
+        stand("01b2", carried.clone());
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
+        assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
+        assert_eq!(held("01b2"), Some(carried));
+        let said = std::slice::from_ref(&first);
+        assert_eq!(present.ask(&leases(said)), json!({"Ok": "Leased"}));
+        assert_eq!(held("01b2"), Some(own(said)));
+        let served = store.clone().carried_leases();
+        assert_eq!(
+            served.get("01b2").map(Vec::len),
+            Some(1),
+            "a copy of the store serves it at once: {served:?}"
+        );
+        // One written since by another isn't the node's to let go.
+        let theirs = own(std::slice::from_ref(&second));
+        stand("01b2", theirs.clone());
+        drop(present);
+        gone(&store, "01b2");
+        assert_eq!(held("01b2"), Some(theirs), "left as the connection closed");
+        // An empty list takes the session's own away, whoever wrote it.
+        let mut present = present_as(&worker, "01b2", "7WRKR1");
+        assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
+        assert_eq!(held("01b2"), None);
+        // A hand's, or one naming another session, is neither written
+        // over nor taken away.
+        for anothers in [
+            json!({"session": "01b2", "handOf": "01a1", "leases": [first.clone()]}),
+            json!({"session": "01c3", "leases": [first.clone()]}),
+        ] {
+            stand("01b2", anothers.clone());
+            let refused = present.ask(&leases(said));
+            assert!(
+                refuses(&refused, "aren't kept"),
+                "over {anothers}: {refused}"
+            );
+            assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
+            assert_eq!(held("01b2"), Some(anothers));
+        }
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #915 (F31): the fake kept a carried holding by a rule
+// no test ran over it, and the folders an older harness's file by
+// one no test ran over them, so a test that trusted the fake
+// trusted what nothing held it to. The same rules run over both.
+#[tokio::test]
+async fn each_store_keeps_a_sessions_own_holding_by_the_same_rules() {
+    let fake = Memory::default();
+    let (standing, reading) = (fake.clone(), fake.clone());
+    // The rules stand a holding under one session alone, so the one
+    // the fake keeps is that session's, whatever session it names.
+    own_rules(
+        fake,
+        move |session, holding| standing.hold_here(session, holding),
+        move |_| reading.holdings().into_iter().next(),
+    )
+    .await;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mesh = dir.path().join("mesh");
+    let folders = Folders::open(&mesh, &dir.path().join("claims")).expect("the folders open");
+    let file = move |session: &str| mesh.join("leases").join(format!("{session}.json"));
+    let written = file.clone();
+    own_rules(
+        folders,
+        move |session, holding| {
+            std::fs::write(written(session), holding.to_string()).expect("a holding is written");
+        },
+        move |session| serde_json::from_slice(&std::fs::read(file(session)).ok()?).ok(),
+    )
+    .await;
 }

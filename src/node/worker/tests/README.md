@@ -10,6 +10,10 @@ area, each a module of `tests.rs` that shares its helpers:
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
   connection's next presence is judged as a first one.
+- `leases.rs`: the leases a worker's session says it holds. The node
+  writes its holding as this machine's own, within bounds and a pace,
+  and lets it go wherever it lets the session's presence go, while it
+  stands as the node wrote it.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend
