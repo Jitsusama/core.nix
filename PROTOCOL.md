@@ -6480,7 +6480,12 @@ by its address on its machine, and four a machine are before the
 person at once, each until its command has gone: a want past either
 isn't put, its session is answered `unasked` saying why, the log says
 so once, and it is asked for no more, so its session asks with a new
-want once it has room. One kept out only by an ask told to stop, as
+want once it has room. Four such refusals are said for a machine in a
+minute, counted from the first, in the log and to their sessions. The
+log says once in that minute that the rest wait: they are not refused,
+and each look after judges those still wanted again, four more
+refused a minute and one put where it has room by then. One kept out
+only by an ask told to stop, as
 a want is that its session raises as it lowers its last, waits until
 that has gone and is put then. A session is known by its id,
 which it keeps where it is carried, whatever address it lands under,

@@ -81,6 +81,7 @@ use rustix::process::{Pid, Signal};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{oneshot, watch};
+use tokio::time::Instant;
 
 use crate::record::{Session, State};
 
@@ -115,6 +116,13 @@ const EACH_SESSION: usize = 1;
 
 /// The most asks one machine's sessions have before the person at once.
 const EACH_MACHINE: usize = 4;
+
+/// How many refusals are said for a machine, in the log and to their
+/// sessions, within [`REFUSALS_WITHIN`].
+pub(super) const REFUSALS_EACH: usize = 4;
+
+/// The time [`REFUSALS_EACH`] is counted over.
+const REFUSALS_WITHIN: Duration = Duration::from_secs(60);
 
 /// One secret a session on another machine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -532,6 +540,44 @@ struct Runs {
     /// How many answers are kept for each machine that couldn't be
     /// given them.
     keeping: HashMap<String, usize>,
+    /// The machines whose refusals first went unsaid, not yet said so.
+    paced: Vec<String>,
+    /// The refusals said for each machine of late.
+    paces: HashMap<String, Pace>,
+}
+
+/// The refusals said for a machine within [`REFUSALS_WITHIN`] of the first:
+/// when that one was said, how many were since, and whether the rest
+/// were told of. A room names its sessions' wants, and each one
+/// refused costs this node a line of its log and a steer, so no more
+/// than [`REFUSALS_EACH`] are said for a machine in that time.
+struct Pace {
+    since: Instant,
+    said: usize,
+    rest: bool,
+}
+
+impl Pace {
+    /// Whether one more refusal may be said for its machine at `now`,
+    /// which counts it where it may.
+    fn says(&mut self, now: Instant) -> bool {
+        if now.duration_since(self.since) >= REFUSALS_WITHIN {
+            *self = Self::begun(now);
+        }
+        let may = self.said < REFUSALS_EACH;
+        self.said += usize::from(may);
+        may
+    }
+
+    /// None said yet, the time counted from `now`.
+    fn begun(now: Instant) -> Self {
+        let (said, rest) = (0, false);
+        Self {
+            since: now,
+            said,
+            rest,
+        }
+    }
 }
 
 /// A place among the answers kept for a machine that couldn't be given
@@ -702,12 +748,21 @@ impl Asking {
     /// as ended, so it is asked for no more, and waits to be said
     /// refused ([`Self::refused`]); or, kept out only by a run told to
     /// stop, it is left to the next look, which the node makes as that
-    /// run goes.
+    /// run goes. One past the refusals said for its machine of late
+    /// ([`Pace`]) is left to a later look too, unsaid and not kept,
+    /// and its machine named once ([`Self::paced`]).
     pub(super) fn moved(&self, asked: &Asked) -> Vec<(Ask, oneshot::Receiver<()>)> {
         let mut runs = self.runs();
         runs.heard(asked);
         runs.stop_lowered();
-        let Runs { kept, refused, .. } = &mut *runs;
+        let Runs {
+            kept,
+            refused,
+            paces,
+            paced,
+            ..
+        } = &mut *runs;
+        let now = Instant::now();
         let mut put = Vec::new();
         for ask in &asked.asks {
             if kept.contains_key(&ask.key()) {
@@ -715,8 +770,16 @@ impl Asking {
             }
             match past_bound(kept, ask) {
                 Some(Past::Refused(why)) => {
-                    kept.insert(ask.key(), Ran::of(ask, None));
-                    refused.push((ask.clone(), why));
+                    let pace = paces
+                        .entry(ask.machine.clone())
+                        .or_insert_with(|| Pace::begun(now));
+                    if pace.says(now) {
+                        kept.insert(ask.key(), Ran::of(ask, None));
+                        refused.push((ask.clone(), why));
+                    } else if !pace.rest {
+                        pace.rest = true;
+                        paced.push(ask.machine.clone());
+                    }
                     continue;
                 }
                 Some(Past::Waits) => continue,
@@ -728,6 +791,13 @@ impl Asking {
         }
         self.judged.send_replace(runs.word);
         put
+    }
+
+    /// The machines whose refusals first went unsaid since last
+    /// asked, a minute's worth said for each already ([`Pace`]), for
+    /// the node to say so in one line of its log each.
+    pub(super) fn paced(&self) -> Vec<String> {
+        std::mem::take(&mut self.runs().paced)
     }
 
     /// The asks refused since last asked, each with why, for the node
@@ -1638,6 +1708,104 @@ mod tests {
         assert!(look(&all).is_empty() && asking.refused().is_empty());
         assert_eq!(asking.taken_back(&next), Stopped::Lowered);
         assert_eq!(look(&all).len(), 1, "its last gone, its next is put");
+    }
+
+    // The risk recorded against #867 (259FDF08 dc810d18): a room that
+    // names a new want at each look had a log line and a steer for
+    // each one refused.
+    #[tokio::test(start_paused = true)]
+    async fn the_refusals_said_for_a_machine_are_paced() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let look = |sessions: &[Session]| {
+            let put = asking.moved(&asked(sessions, "skiff"));
+            put.into_iter().map(|(ask, _)| ask).collect::<Vec<_>>()
+        };
+        let refused = || {
+            let refused = asking.refused();
+            let said = refused.iter().map(|(ask, _)| {
+                let at = ask.want.rsplit('T').next().unwrap_or_default();
+                format!("{} {}", ask.address, &at[..5])
+            });
+            said.collect::<Vec<_>>()
+        };
+        // Two sessions on tern wanting seven each and one on wren
+        // wanting two: one of each is put, the rest past its bound.
+        let wanting_seven = |address: &str| {
+            let mut many = wanting(address, "tern", KIND, Some("{}"));
+            for minute in 1..=6 {
+                many = wanting_more(&many, &format!("2026-12-02T19:0{minute}:00Z"));
+            }
+            many
+        };
+        let two = wanting("BBBBBB", "wren", KIND, Some("{}"));
+        let two = wanting_more(&two, "2026-12-02T19:01:00Z");
+        let all = [wanting_seven("AAAAAA"), wanting_seven("CCCCCC"), two];
+        let put = look(&all);
+        assert_eq!(put.len(), 3, "one of each session's is put");
+        // Four are said for tern, whichever its session, and wren's.
+        let first = ["AAAAAA 19:01", "AAAAAA 19:02", "AAAAAA 19:03"];
+        let said = refused();
+        assert_eq!(said[..3], first, "tern's first: {said:?}");
+        assert_eq!(said[3..], ["AAAAAA 19:04", "BBBBBB 19:01"], "{said:?}");
+        assert_eq!(asking.paced(), ["tern"], "and the rest get one line");
+        // Looked at again within the minute, nothing more is said; one
+        // left unsaid is put once it has room, having not been refused.
+        assert!(look(&all).is_empty(), "none more is put");
+        assert!(refused().is_empty() && asking.paced().is_empty());
+        asking.ended(&put[0]);
+        let next = look(&all);
+        let [next] = &next[..] else {
+            panic!("its next want is put: {next:?}");
+        };
+        assert_eq!(next.address, "AAAAAA");
+        assert!(next.want.ends_with("T19:05:00Z"), "{}", next.want);
+        tokio::time::advance(Duration::from_secs(59)).await;
+        assert!(look(&all).is_empty(), "nor just before the minute is up");
+        assert!(refused().is_empty() && asking.paced().is_empty());
+        // A minute from the first, four more are, with a line again
+        // for the rest; and the last a minute after those.
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert!(look(&all).is_empty(), "none more is put");
+        let second = [
+            "AAAAAA 19:06",
+            "CCCCCC 19:01",
+            "CCCCCC 19:02",
+            "CCCCCC 19:03",
+        ];
+        assert_eq!(refused(), second);
+        assert_eq!(asking.paced(), ["tern"], "the rest get a line again");
+        tokio::time::advance(Duration::from_secs(60)).await;
+        assert!(look(&all).is_empty(), "none more is put");
+        assert_eq!(refused(), ["CCCCCC 19:04", "CCCCCC 19:05", "CCCCCC 19:06"]);
+        assert!(asking.paced().is_empty(), "with no rest left to tell of");
+    }
+
+    // The same, in the node's log: each refusal, then the rest.
+    #[tokio::test]
+    async fn refusals_past_a_machines_pace_get_one_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let mut many = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        for minute in 1..=6 {
+            many = wanting_more(&many, &format!("2026-12-02T19:0{minute}:00Z"));
+        }
+        shared.lock().state.set_sessions(vec![many]);
+        shared.ask_secrets();
+        // What isn't put is said as the node looks, in order.
+        let said = crate::lines::said();
+        let unput = said.iter().filter(|line| line.contains(" put: "));
+        let unput: Vec<&str> = unput.map(|line| &line[..]).collect();
+        let [first, .., fourth, rest] = &unput[..] else {
+            panic!("four are said and the rest in one line: {said:?}");
+        };
+        assert_eq!(unput.len(), 5, "four and the rest: {said:?}");
+        assert!(first.contains("19:01:00Z) wasn't put: "), "{first}");
+        assert!(fourth.contains("19:04:00Z) wasn't put: "), "{fourth}");
+        assert_eq!(
+            *rest,
+            "more secret asks from tern weren't put: 4 refusals a minute are \
+             said for a machine, so the rest wait"
+        );
     }
 
     #[tokio::test]

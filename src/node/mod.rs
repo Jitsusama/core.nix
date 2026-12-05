@@ -6424,9 +6424,9 @@ impl<S: Store> Shared<S> {
         self.read_reached_apart(&asking);
         for (ask, why) in asking.refused() {
             let shared = self.clone();
+            let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
+            said!("the secret ask from {who} wasn't put: {why}");
             tokio::spawn(async move {
-                let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
-                said!("the secret ask from {who} wasn't put: {why}");
                 let of = format!("the session of the secret ask from {who}");
                 let told = [" was told it wasn't put", " can't be told it wasn't put"];
                 let told = told.map(|told| format!("{of}{told}"));
@@ -6434,6 +6434,15 @@ impl<S: Store> Shared<S> {
                     .answer_ask(&ask, &secret_asks::unasked(&why), told)
                     .await;
             });
+        }
+        // A room names its wants, so what is said of those refused is
+        // paced, with one line for the rest after those that are said.
+        for machine in asking.paced() {
+            let (machine, each) = (machine.escape_debug(), secret_asks::REFUSALS_EACH);
+            said!(
+                "more secret asks from {machine} weren't put: {each} refusals a minute \
+                 are said for a machine, so the rest wait"
+            );
         }
         for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
