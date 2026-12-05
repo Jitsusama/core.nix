@@ -23,7 +23,9 @@
 //! shouldn't be told either. A held file that couldn't be parsed pauses
 //! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
 //! nobody asked for it, and again each week. Each is told again a week
-//! after it was last told, and afresh once an update has gone through.
+//! after it was last told, and afresh once an update the follower asked
+//! for has gone through; a person's ask runs through a pause, so theirs
+//! leaves a pause told as it was.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale; one for
@@ -185,22 +187,20 @@ impl Telling {
     }
 
     /// Counts an update another asker made that went through, as a
-    /// person's: the run of systems not taken starts again, and a notice
-    /// of it still to give is stale. A pause and a failure told stay told,
-    /// since a person's ask runs through a pause and is no sign it ended.
+    /// person's, as `went_through` does, except for a pause: a person's
+    /// ask runs through a pause and is no sign it ended, so a pause told
+    /// stays told, and a pause's notice still to give stands.
     pub fn someone_updated(&mut self) {
+        self.told = None;
         self.untaken = None;
-        if self
-            .untold
-            .as_ref()
-            .is_some_and(|(_, from)| from.starts_with(NOT_TAKEN))
-        {
+        let a_pause = |from: &str| held::paused_by(from).is_some();
+        if !self.untold.as_ref().is_some_and(|(_, from)| a_pause(from)) {
             self.untold = None;
         }
-        if self
+        if !self
             .retell
             .as_ref()
-            .is_some_and(|retell| retell.from.starts_with(NOT_TAKEN))
+            .is_some_and(|retell| a_pause(&retell.from))
         {
             self.retell = None;
         }
@@ -641,6 +641,46 @@ mod tests {
             f.to_tell(1_000 + RETELL_FIRST),
             Some(why),
             "a wait for a hold whose notice failed was never told, since nothing asks again"
+        );
+    }
+
+    #[test]
+    fn a_notice_still_to_give_is_dropped_by_a_persons_update_unless_a_pauses() {
+        // Systems not taken: the person built main here, as it says.
+        let at_hour = 1_000 + NOT_TAKEN_TOLD_AFTER;
+        let mut f = seen_running();
+        answered_at(&mut f, "a", &not_taken("a"), 1_000);
+        let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
+            .expect("systems not taken for an hour went untold");
+        f.not_told(&why, at_hour);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(at_hour + RETELL_AT_MOST),
+            None,
+            "a notice of systems not taken was tried again after a person's update"
+        );
+        // A wait for a hold: the person asked with the grant.
+        let mut f = seen_running();
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
+        let told = f.to_tell(1_000).expect("a wait for a person went untold");
+        f.not_told(&told, 1_000);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(1_000 + RETELL_AT_MOST),
+            None,
+            "a wait for a hold was tried again after a person's update made the switch"
+        );
+        // A pause still stands after a person's ask ran through it.
+        let mut f = seen_running();
+        let now = 1_000 + PAUSE_TOLD_AFTER;
+        let told = answered(&mut f, &paused_at(1_000), now).expect("a pause a day old went untold");
+        f.not_told(&told, now);
+        a_persons_update(&mut f);
+        assert_eq!(
+            f.to_tell(now + RETELL_FIRST),
+            Some(told),
+            "a pause's notice still to give was dropped by a person's update"
         );
     }
 

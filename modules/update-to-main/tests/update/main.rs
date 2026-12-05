@@ -4777,6 +4777,64 @@ fn a_built_system_says_its_followed_inputs_and_is_held_to_them() {
         "the next update didn't find what the system says running: {next:?}"
     );
     assert_eq!(world.builds(), builds, "the next update built main here");
+    // From a main commit older than what runs, with a core newer than it
+    // follows: newer in its input, so it stays one of the system itself,
+    // told if it goes on, rather than no newer.
+    let newest = world.core_commit("newest", true);
+    let behind = world.system("behind");
+    fs::write(behind.join("built-from"), &first).unwrap();
+    fs::write(
+        behind.join("built-with"),
+        format!(r#"{{"core":"{newest}"}}"#),
+    )
+    .unwrap();
+    let now = world.running();
+    let behind = behind.display().to_string();
+    refuses_the_built(&world, &first, &behind, "doesn't descend from", &now);
+}
+
+/// On a hosted main, once a person's update took main's head past the
+/// folder's last change, the follower's system from that change is no
+/// newer than what runs, so it isn't told as one the machine didn't take.
+#[test]
+fn a_hosted_system_from_the_folder_head_behind_what_runs_is_no_newer() {
+    let mut world = unfetchable();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let folder = world.hosted_commit("folder", None);
+    let head = world.unsigned("outside the folder");
+    world.answer();
+    world.system(&head);
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "main's head wasn't switched to"
+    );
+    let ran = world.running();
+    let path = built_elsewhere(&world, &folder).display().to_string();
+    let said = refused_the_built(&world, &folder, &path, "so it isn't newer", &ran);
+    assert!(
+        !said.starts_with(update::NOT_TAKEN),
+        "a system at the folder head behind what runs opens as one of the system itself: {said}"
+    );
+}
+
+/// A system from a commit main was taken back to, past what runs, stays
+/// one of the system itself: main dropped what runs, and nothing lifts
+/// that while main stays there.
+#[test]
+fn a_built_system_from_a_main_taken_back_stays_one_of_the_system() {
+    let (world, first, _) = switched_trusting_a_builder();
+    let second = world.signed("second");
+    world.system(&second);
+    assert_eq!(
+        world.update().1,
+        done(&second),
+        "main's second commit didn't switch"
+    );
+    let ran = world.running();
+    git(&world.origin, &["update-ref", "refs/heads/main", &first]);
+    let path = built_elsewhere(&world, &first).display().to_string();
+    refuses_the_built(&world, &first, &path, "doesn't descend from", &ran);
 }
 
 /// A system built elsewhere that changes what boots, on a machine with a
@@ -4824,7 +4882,7 @@ fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
     }];
     let second = world.signed("second");
     let path = built_elsewhere(&world, &second).display().to_string();
-    refuses_the_built(
+    refused_the_built(
         &world,
         &second,
         &path,
@@ -4849,9 +4907,9 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
     );
 }
 
-/// `refuses_the_built` for a refusal that may not be of the system
-/// itself, as for a holds file that didn't read, which is told as its
-/// pause, or a system no newer than what runs: what it said.
+/// `refuses_the_built` for a refusal that isn't of the system itself, as
+/// for a hold, which a follower never tells as one, or a system no newer
+/// than what runs: what it said.
 fn refused_the_built(world: &World, own: &str, path: &str, why: &str, running: &Path) -> String {
     let builds = world.builds();
     let Line::Refused { why: said, .. } = asked_at(world, &[("self", own), ("system", path)])
@@ -4947,14 +5005,12 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         "a hold's refusal opens as one of the system itself: {unread}"
     );
     fs::remove_file(&held).unwrap();
-    // A hold on a commit only a person's lift ends, so it's one the
-    // follower counts towards telling the machine takes nothing.
     held::ask(
         &world.config,
         &format!("hold {}", "0".repeat(40)),
         Some(1000),
     );
-    refuses_the_built(
+    refused_the_built(
         &world,
         &second,
         &path,

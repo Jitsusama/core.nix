@@ -302,15 +302,16 @@ the command brought into the store and named, at main's commit. While
 the command names none, or fails, it asks nothing at those heads, so
 nothing is built here, and says why once. Where the daemon has refused
 every system built elsewhere for the system or the ask itself (its key,
-its machine, its commits) or for a hold on a commit, for an hour since an
-update last went through, across new heads and any busy ask between, the
-person is told once, since no call or pause ending lifts that; a refusal
-for being busy never is, nor one of a system no newer than what runs,
-which main's next commit lifts. A system older than what runs is no newer,
-as one built at main's last change to the flake's folder is once a
-person's update took a hosted main's head past it. An update a person
-asks for that goes through starts the hour again, and leaves a pause
-already told as told.
+its machine, its commits) for an hour since an update last went through,
+across new heads and any busy ask between, the person is told once, since
+no call or pause ending lifts that; a refusal for being busy or a hold
+never is, nor one of a system no newer than what runs. A system from a
+commit older than what runs, with each input at what runs, is no newer
+while main still holds what runs, as one built at a hosted main's last
+change to the flake's folder is once a person's update took main's head
+past it; the folder's next change lifts that. An update a person asks for
+that goes through starts the hour again, and leaves a pause already told
+as told.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
