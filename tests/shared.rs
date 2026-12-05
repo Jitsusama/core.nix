@@ -443,6 +443,7 @@ fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() 
         let said = (
             said.contains("stays given to skiff to write"),
             said.contains("only to read from now"),
+            said.contains("attachments are given to skiff whole no longer"),
         );
         (line, said)
     };
@@ -452,18 +453,18 @@ fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() 
     let (line, said) = refused(&[]);
     assert_eq!(mark(), b"write\n", "a share refused leaves the writing");
     assert_eq!(line["writing"], "given", "and says it stands: {line}");
-    assert_eq!(said, (true, false), "on stderr too");
+    assert_eq!(said, (true, false, false), "on stderr too");
 
     let (line, said) = refused(&["--read"]);
     assert_eq!(mark(), b"", "refused, it took the writing back as asked");
     assert_eq!(line["writing"], "taken-back", "and says so: {line}");
-    assert_eq!(said, (false, true), "on stderr too");
+    assert_eq!(said, (false, true, false), "on stderr too");
     let (line, said) = refused(&[]);
     assert!(
         line.get("writing").is_none(),
         "and nothing of it after: {line}"
     );
-    assert_eq!(said, (false, false), "nor on stderr");
+    assert_eq!(said, (false, false, false), "nor on stderr");
 
     // Its attachments go as its writing does: a share refused took
     // them back first, and one refused gave none, their mark written
@@ -471,9 +472,12 @@ fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() 
     let attached = ["--read", "--attachments"];
     let (_, line) = share(home, &[&to_skiff[..], &attached].concat());
     assert_eq!(line["attachments"], "given", "given them: {line}");
-    let (line, _) = refused(&["--read"]);
+    let (line, said) = refused(&["--read"]);
     assert_eq!(mark(), b"", "refused, it took the attachments back");
     assert!(line.get("attachments").is_none(), "and says so: {line}");
+    // Council 000115: stderr alone says a share refused took them
+    // back, the answer saying nothing of attachments either way.
+    assert_eq!(said, (false, false, true), "as stderr says");
     let (line, _) = refused(&attached);
     assert_eq!(mark(), b"", "and a share refused gives none");
     assert!(line.get("attachments").is_none(), "nor says any: {line}");
@@ -494,7 +498,10 @@ fn a_share_to_no_folders_name_reads_no_mark_and_says_nothing_of_writing() {
     fs::create_dir_all(&beside).expect("a folder beside");
     fs::write(beside.join(QUEST), "write\n").expect("a file there");
 
-    for more in [&[][..], &["--read"], &["--write"]] {
+    // Council 000115: a share giving attachments reads the writing's
+    // mark once more, after the quest is shared, and is held alike.
+    let attached = &["--read", "--attachments"];
+    for more in [&[][..], &["--read"], &["--write"], attached] {
         let (ran, line) = share(home, &[&["--to", "../tern"], &within[..], more].concat());
         assert_eq!(line["reason"], "refused", "with {more:?}: {line}");
         assert!(
