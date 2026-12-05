@@ -2448,9 +2448,9 @@ hearing the other end is said at the next look:
   of what the stop took, whose end it was among it. All the link
   asked of that quest is forgotten then, so none of it is asked in
   its turn or waited on. An earlier piece is judged with nothing
-  held, so one may be staged as the share stops, where it stays
-  until a link to that machine starts over a day from when it was
-  last written to. Only the taking up of
+  held, so one may be staged as the share stops, where it stays at
+  the longest until a link to that machine starts over a day from
+  when it was last written to. Only the taking up of
   a quest starts a ledger, as a Shares or a Holds from a machine of
   the person's does, and a worker's word does only where a file it
   was given to write was refused here and is heard again. Each link
@@ -2587,11 +2587,11 @@ hearing the other end is said at the next look:
   ask may still come. A link's start clears what was last written to
   over a day from now, behind or ahead as a clock set wrong dates it,
   and what isn't a file's pieces. What it can't remove is said in the
-  log and left, the rest judged as before. Nothing else clears what
-  was staged, so what a machine that links no more left stays; and
-  where a worker's staged files reach their bound, those an earlier
-  link left that no ask awaits yet go with the rest, and are asked
-  from their start.
+  log and left, the rest judged as before. No link to another
+  machine clears it, so what a machine that links no more left
+  stays; and where a worker's staged files reach their bound, those
+  an earlier link left that no ask awaits yet go with the rest, and
+  are asked from their start.
 - `{"File": {"quest", "file", "state", "body", "mode"}}`: the file, in
   base64, or no body once deleted, and its mode's permission bits, so a
   secret at 0600 lands at 0600. Its hash is checked before it is written,

@@ -5202,9 +5202,11 @@ impl Exchange {
             // is hashed as it lands, and asked again from its start
             // if it isn't what was said. That link is over, so no ask
             // of its is still to be answered, as one of this link's
-            // lapsed ask may be: at most the one act it was in may
-            // yet stage a piece, behind which this link's piece
-            // doesn't follow, and its ask lapses.
+            // lapsed ask may be: the one act it was in may yet end,
+            // staging a piece or dropping what it asks from its
+            // start, and this link's next piece then finds what was
+            // staged gone or grown, is passed over, and its ask
+            // lapses.
             let file = (id.to_owned(), key.clone());
             let staged = self.left.remove(&Pieces::name_of(id, &key));
             let staged = staged.and_then(|hash| self.pieces.staged_to(id, &key, &hash));

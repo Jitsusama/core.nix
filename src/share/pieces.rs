@@ -119,7 +119,9 @@ impl Pieces {
     /// instead, as does what isn't a file's under a hash, a folder
     /// among them: one whose machine never asks it on would otherwise
     /// stay for good. Each is judged on its own, so one that can't be
-    /// removed is said and left, and costs the others nothing.
+    /// removed is said and left, and costs the others nothing here:
+    /// [`Self::keep_only`] and [`Self::begin`] still stop at one they
+    /// can't remove.
     pub fn left(&self, kept_for: Duration) -> io::Result<BTreeMap<String, String>> {
         let mut left = BTreeMap::new();
         for entry in self.staged()? {
