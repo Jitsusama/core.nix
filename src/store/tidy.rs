@@ -24,13 +24,26 @@
 //! is moved, and a day's folder goes only once it is empty: a file
 //! that names no time and any other folder are left as they are. One
 //! that reads as no message stays at the top until its week is over.
+//! A name says a time only where it is of an id's whole shape, since
+//! letting go can't be put right: a name that merely opens with a
+//! number, as one for a date or a count does, is no message's.
+//!
+//! A week is counted from this node's clock, and a clock a week ahead
+//! would make everything old at once. So where the newest message the
+//! folder holds, at the top or in a day's folder, is itself over
+//! [`KEPT`] old, a tidy does nothing: no message was sent for a week
+//! or the clock is wrong, and it can't tell which. It holds only
+//! until a message stamped by that clock is kept, which reads as
+//! sent since. What a tidy is refused, reading, moving or letting
+//! go, it counts, and says the first with its reason; a file gone
+//! since it was listed, as another's sweep leaves it, is none.
 //!
 //! What was left beside the messages goes with them. A read marker
 //! holds the id of the last message its session read, and goes once
 //! that message is [`KEPT`] old, so older than any message kept: a
 //! room's sessions each leave one, and none of them comes back for
 //! it. One that holds no id can't be judged, so it is left, and said
-//! once. A write staged and never renamed into place, which only a
+//! once, [`UNREAD_MOST`] more of them each tidy. A write staged and never renamed into place, which only a
 //! writer that died leaves, goes once it was last touched [`KEPT`]
 //! ago: a plain file in the folder's [`WRITING`], or one at the top
 //! ending [`STAGED`], as older code and this store stage theirs.
@@ -46,6 +59,12 @@ use serde_json::Value;
 use super::Store;
 use super::folder::{Folder, Kind};
 use super::folders::{day_of, is_day, is_record_name, read_in, sent_at};
+
+/// The fewest digits that say when a message was sent: milliseconds
+/// since the epoch have had thirteen since 2001, so a shorter number
+/// is a year, a count or a time in seconds, and so is one made that
+/// long with zeros before it.
+const STAMP_DIGITS: usize = 13;
 
 /// How long a message stays at the top, where every reader looks for
 /// new ones, in milliseconds: past the two hours the unanswered list
@@ -68,7 +87,8 @@ const WRITING: &str = ".writing";
 /// How the name of a write staged at the top of the messages ends.
 const STAGED: &str = ".tmp";
 
-/// The most read markers one tidy names as holding no id.
+/// The most read markers a node names after one tidy as holding no
+/// id, of those it hasn't named yet.
 const UNREAD_MOST: usize = 16;
 
 /// The most read markers a node says hold no id, each once; past
@@ -84,9 +104,37 @@ pub struct Tidied {
     pub gone: usize,
     /// How many read markers and staged writes as old it let go.
     pub stale: usize,
-    /// The read markers it left as holding no message's id, the first
-    /// [`UNREAD_MOST`] of them.
+    /// The read markers it left as holding no message's id.
     pub unread: Vec<String>,
+    /// How many files it was refused the reading, moving or letting
+    /// go of, for a reason that isn't what the file is.
+    pub refused: usize,
+    /// The first of those, and why.
+    pub refusal: Option<String>,
+    /// Whether it did nothing, the newest message the folder holds
+    /// being over a week old by the clock it was given, or beyond
+    /// its finding, which is then counted as refused.
+    pub late: bool,
+}
+
+impl Tidied {
+    /// What `done` gave, where it went through; nothing where it
+    /// didn't, counted as refused, and kept where it is the first:
+    /// `name` couldn't be `what`, a word for what was tried. One that
+    /// is there no longer was refused nothing: both sweeps may run,
+    /// and what the other took since the listing is as well gone.
+    fn went<T>(&mut self, name: &str, what: &str, done: io::Result<T>) -> Option<T> {
+        match done {
+            Ok(went) => Some(went),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => {
+                self.refused += 1;
+                (self.refusal)
+                    .get_or_insert_with(|| format!("{name:?} couldn't be {what}: {error}"));
+                None
+            }
+        }
+    }
 }
 
 /// What a message says, of what a tidy reads.
@@ -129,18 +177,36 @@ impl Said {
     }
 }
 
+/// When the id `id` says its message was sent and who by, where it is
+/// of the mesh's shape, `<millis>-<from>-<pid>-<tail>`: a stamp of at
+/// least [`STAMP_DIGITS`] digits that opens with no zero, a sender,
+/// which may hold a `-`, a process's number and letters or digits
+/// after it.
+fn parts(id: &str) -> Option<(i64, &str)> {
+    let (rest, tail) = id.rsplit_once('-')?;
+    let (rest, pid) = rest.rsplit_once('-')?;
+    let (millis, from) = rest.split_once('-')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    let stamp = millis.len() >= STAMP_DIGITS && digits(millis) && !millis.starts_with('0');
+    if !stamp || from.is_empty() || !digits(pid) {
+        return None;
+    }
+    Some((millis.parse().ok().filter(|_| lettered)?, from))
+}
+
 /// When the message file `name` says it was sent, where it is named
-/// as a message and says a time.
+/// as a message is: by an id of the mesh's shape.
 fn stamped(name: &str) -> Option<(&str, i64)> {
     let id = name
         .strip_suffix(".json")
         .filter(|_| is_record_name(name))?;
-    Some((id, sent_at(id).filter(|at| *at > 0)?))
+    Some((id, parts(id)?.0))
 }
 
 /// Who the message `id` says sent it, as its name carries it.
 fn sender(id: &str) -> Option<&str> {
-    id.split('-').nth(1).filter(|from| !from.is_empty())
+    parts(id).map(|(_, from)| from)
 }
 
 /// The day folders under the messages' folder, each opened and listed
@@ -201,26 +267,30 @@ impl<'a> Days<'a> {
 
     /// Moves the message `id` from the top into its day's folder, and
     /// says whether it did: one another's tidy moved first is left to
-    /// it.
-    fn take(&mut self, id: &str) -> bool {
+    /// it, and one it is refused is counted in `tidied`, as a day's
+    /// folder it can't make or open is, once.
+    fn take(&mut self, id: &str, tidied: &mut Tidied) -> bool {
         let Some(day) = sent_at(id).and_then(day_of) else {
             return false;
         };
         let messages = self.messages;
         let into = self.opened.entry(day).or_insert_with_key(|day| {
-            messages.make_folder(day).ok()?;
-            messages.folder(day).ok()
+            tidied.went(day, "made", messages.make_folder(day))?;
+            tidied.went(day, "opened", messages.folder(day))
         });
         (into.as_ref()).is_some_and(|into| {
-            (messages.move_into(&format!("{id}.json"), into)).is_ok_and(|moved| moved)
+            let name = format!("{id}.json");
+            let moved = tidied.went(&name, "moved", messages.move_into(&name, into));
+            moved.is_some_and(|moved| moved)
         })
     }
 }
 
 /// Moves each message of `old`, those at the top stamped over
 /// [`RECENT`] ago, into its day's folder, but a hold that stands and
-/// what answers or replaces one, and says how many it moved.
-fn settle(days: &mut Days, old: &BTreeMap<String, Said>) -> usize {
+/// what answers or replaces one, and counts in `tidied` how many it
+/// moved.
+fn settle(days: &mut Days, old: &BTreeMap<String, Said>, tidied: &mut Tidied) {
     let mut answering: HashMap<&str, Vec<&Said>> = HashMap::new();
     for said in old.values() {
         for answered in said.answered() {
@@ -236,37 +306,39 @@ fn settle(days: &mut Days, old: &BTreeMap<String, Said>) -> usize {
         })
         .map(|(id, _)| id.as_str())
         .collect();
-    (old.iter())
-        .filter(|(id, said)| {
-            !standing.contains(id.as_str())
-                && !said.answered().any(|answered| standing.contains(answered))
-        })
-        .filter(|(id, _)| days.take(id))
-        .count()
+    let settled = (old.iter()).filter(|(id, said)| {
+        !standing.contains(id.as_str())
+            && !said.answered().any(|answered| standing.contains(answered))
+    });
+    for (id, _) in settled {
+        if days.take(id, tidied) {
+            tidied.moved += 1;
+        }
+    }
 }
 
 /// Takes out of each day's folder of `names`, the messages' listing,
 /// what was stamped before `since`, and the folder once it is empty,
-/// and says how many messages went.
-fn expire_days(messages: &Folder, names: &[(String, Kind)], since: i64) -> usize {
-    let mut gone = 0;
+/// and counts in `tidied` how many messages went and what it was
+/// refused.
+fn expire_days(messages: &Folder, names: &[(String, Kind)], since: i64, tidied: &mut Tidied) {
     for (day, kind) in names {
         if *kind != Kind::Folder || !is_day(day) {
             continue;
         }
-        let Ok(folder) = messages.folder(day) else {
+        let Some(folder) = tidied.went(day, "opened", messages.folder(day)) else {
             continue;
         };
-        for (name, kind) in folder.names().unwrap_or_default() {
+        let within = tidied.went(day, "listed", folder.names());
+        for (name, kind) in within.unwrap_or_default() {
             let old = kind == Kind::File && stamped(&name).is_some_and(|(_, at)| at < since);
-            if old && folder.remove(&name).is_ok() {
-                gone += 1;
+            if old && tidied.went(&name, "let go", folder.remove(&name)).is_some() {
+                tidied.gone += 1;
             }
         }
         // Still holding something, or gone already: either is as well.
         let _ = messages.remove_empty(day);
     }
-    gone
 }
 
 /// Lets go of the read marker `name` of `messages` where the message
@@ -274,45 +346,87 @@ fn expire_days(messages: &Folder, names: &[(String, Kind)], since: i64) -> usize
 /// it did; nothing where it holds no message's id to judge it by, as
 /// one that is no plain file doesn't. One gone since it was listed,
 /// as another's sweep leaves it, or written again since it was read,
-/// is left.
-fn clear_marker(messages: &Folder, name: &str, week: i64) -> Option<bool> {
-    let Some(was) = messages.stamp(name).ok()? else {
-        return Some(false);
+/// is left. One it is refused the reading or letting go of is left
+/// too, and counted in `tidied`: that says nothing of what it holds.
+fn clear_marker(messages: &Folder, name: &str, week: i64, tidied: &mut Tidied) -> Option<bool> {
+    let held = (messages.stamp(name)).and_then(|was| Ok(was.zip(messages.read(name)?)));
+    let (was, held) = match held {
+        Ok(Some(found)) => found,
+        Ok(None) => return Some(false),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => return None,
+        Err(error) => return Some(tidied.went::<()>(name, "read", Err(error)).is_some()),
     };
-    let Some(held) = messages.read(name).ok()? else {
-        return Some(false);
-    };
-    let read = (std::str::from_utf8(&held).ok().map(str::trim))
-        .and_then(sent_at)
-        .filter(|at| *at > 0)?;
+    let read = parts(std::str::from_utf8(&held).ok()?.trim())?.0;
     let unmoved = || messages.stamp(name).is_ok_and(|now| now == Some(was));
-    Some(read < week && unmoved() && messages.remove(name).is_ok())
+    Some(read < week && unmoved() && tidied.went(name, "let go", messages.remove(name)).is_some())
 }
 
 /// Lets go of the plain file `name` in `folder` where it was last
-/// touched before `week`, and says whether it did.
-fn clear_old(folder: &Folder, name: &str, week: i64) -> bool {
-    let touched = (folder.stamp(name).ok().flatten()).map(|stamp| stamp.modified_millis());
-    touched.is_some_and(|at| at < week) && folder.remove(name).is_ok()
+/// touched before `week`, and says whether it did; one it is refused
+/// is counted in `tidied`.
+fn clear_old(folder: &Folder, name: &str, week: i64, tidied: &mut Tidied) -> bool {
+    let touched = tidied.went(name, "read", folder.stamp(name)).flatten();
+    touched.is_some_and(|stamp| stamp.modified_millis() < week)
+        && tidied.went(name, "let go", folder.remove(name)).is_some()
 }
 
 /// Lets go of each write staged in `messages`, whose listing is
 /// `names`, and last touched before `week`: a plain file at the top
 /// ending [`STAGED`], or one in its [`WRITING`] folder, opened never
-/// through a link. Says how many went.
-fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64) -> usize {
+/// through a link. Counts in `tidied` how many went.
+fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64, tidied: &mut Tidied) {
     let plain = |(_, kind): &&(String, Kind)| *kind == Kind::File;
-    let at_top = (names.iter().filter(plain))
-        .filter(|(name, _)| name.ends_with(STAGED) && clear_old(messages, name, week))
-        .count();
-    let Ok(writing) = messages.folder(WRITING) else {
-        return at_top;
+    for (name, _) in names.iter().filter(plain) {
+        if name.ends_with(STAGED) && clear_old(messages, name, week, tidied) {
+            tidied.stale += 1;
+        }
+    }
+    let Some(writing) = tidied.went(WRITING, "opened", messages.folder(WRITING)) else {
+        return;
     };
-    let within = writing.names().unwrap_or_default();
-    let in_writing = (within.iter().filter(plain))
-        .filter(|(name, _)| clear_old(&writing, name, week))
-        .count();
-    at_top + in_writing
+    let within = tidied.went(WRITING, "listed", writing.names());
+    for (name, _) in within.iter().flatten().filter(plain) {
+        if clear_old(&writing, name, week, tidied) {
+            tidied.stale += 1;
+        }
+    }
+}
+
+/// Whether the newest message `messages` holds, `names` being its
+/// listing, was sent before `week`: the newest at the top, or where
+/// that is as old or the top holds none, the newest in the latest
+/// day's folder that holds any, since what stays at the top longest
+/// is a hold nobody ended. A day's folder it can't list on the way
+/// leaves it unable to say, which reads as late and is counted in
+/// `tidied`. A folder that holds no message at all isn't late.
+fn late(messages: &Folder, names: &[(String, Kind)], week: i64, tidied: &mut Tidied) -> bool {
+    let latest = |names: &[(String, Kind)]| {
+        (names.iter())
+            .filter(|(_, kind)| *kind == Kind::File)
+            .filter_map(|(name, _)| Some(stamped(name)?.1))
+            .max()
+    };
+    let top = latest(names);
+    if top.is_some_and(|at| at >= week) {
+        return false;
+    }
+    let mut days: Vec<&str> = (names.iter())
+        .filter(|(name, kind)| *kind == Kind::Folder && is_day(name))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    days.sort_unstable_by(|one, other| other.cmp(one));
+    for day in days {
+        let listed = match messages.folder(day).and_then(|folder| folder.names()) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            listed => tidied.went(day, "listed", listed),
+        };
+        match listed.map(|listed| latest(&listed)) {
+            None => return true,
+            Some(Some(at)) => return at < week,
+            Some(None) => {}
+        }
+    }
+    top.is_some()
 }
 
 /// Tidies `messages`, the mesh's folder of them, as of `now` in
@@ -321,18 +435,23 @@ fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64) -> usize
 /// stamped over [`RECENT`] before into its day's folder, but a hold
 /// that stands and its thread. A read marker whose message is as old
 /// as [`KEPT`] goes too, and a write staged that long ago. One it
-/// can't move or remove is left for the next tidy; only a folder that
-/// can't be listed fails it.
+/// can't move or remove is left for the next tidy, and counted; only
+/// a folder that can't be listed fails it. Where the newest message
+/// is itself over [`KEPT`] before `now` it does none of this, and
+/// says so ([`late`]): `now` may be wrong.
 pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
     let names = messages.names()?;
     let mut tidied = Tidied::default();
+    if late(messages, &names, now - KEPT, &mut tidied) {
+        tidied.late = true;
+        return Ok(tidied);
+    }
     let mut old = BTreeMap::new();
     for (name, kind) in &names {
         if name.starts_with(MARKER) {
-            match clear_marker(messages, name, now - KEPT) {
+            match clear_marker(messages, name, now - KEPT, &mut tidied) {
                 Some(gone) => tidied.stale += usize::from(gone),
-                None if tidied.unread.len() < UNREAD_MOST => tidied.unread.push(name.clone()),
-                None => {}
+                None => tidied.unread.push(name.clone()),
             }
             continue;
         }
@@ -340,7 +459,7 @@ pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
             continue;
         };
         if at < now - KEPT {
-            if messages.remove(name).is_ok() {
+            if tidied.went(name, "let go", messages.remove(name)).is_some() {
                 tidied.gone += 1;
             }
         } else if at < now - RECENT
@@ -349,19 +468,24 @@ pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
             old.insert(id.to_owned(), said);
         }
     }
-    tidied.moved = settle(&mut Days::of(messages, &names), &old);
-    tidied.gone += expire_days(messages, &names, now - KEPT);
-    tidied.stale += clear_staged(messages, &names, now - KEPT);
+    settle(&mut Days::of(messages, &names), &old, &mut tidied);
+    expire_days(messages, &names, now - KEPT, &mut tidied);
+    clear_staged(messages, &names, now - KEPT, &mut tidied);
     Ok(tidied)
 }
 
 /// Tidies the messages `store` keeps, now and each hour after by this
 /// node's own clock, until it is dropped: away from the thread that
 /// asked, since a tidy lists a week of files, and saying a line only
-/// where one moved or let go of anything, or failed, and of each read
-/// marker it left as holding no id, once.
+/// where one moved or let go of anything, was refused anything, or
+/// failed; of each read marker it left as holding no id, once, at
+/// most [`UNREAD_MOST`] a tidy; and once where a tidy did nothing as
+/// the newest message is over a week old, until one does again. One
+/// that did nothing as it couldn't find the newest says what it was
+/// refused in its place.
 pub async fn hourly<S: Store>(store: S) {
     let mut named = BTreeSet::new();
+    let mut late = false;
     let mut hours = tokio::time::interval(EVERY);
     hours.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -376,22 +500,90 @@ pub async fn hourly<S: Store>(store: S) {
                 continue;
             }
         };
-        for marker in tidied.unread {
-            if named.len() < NAMED_MOST && named.insert(marker.clone()) {
-                said!(
-                    "mycelium: the read marker {marker:?} names no message its session \
-                     last read, so it is left where it is"
-                );
-            }
+        let was_late = late;
+        late = tidied.late && tidied.refusal.is_none();
+        if late && !was_late {
+            said!(
+                "mycelium: nothing of the mesh's messages is tidied: the newest was sent \
+                 over a week before this node's clock, so none was sent since or the \
+                 clock is ahead"
+            );
+        }
+        let room = (NAMED_MOST.saturating_sub(named.len())).min(UNREAD_MOST);
+        let unnamed = (tidied.unread.into_iter()).filter(|marker| !named.contains(marker));
+        for marker in unnamed.take(room).collect::<Vec<_>>() {
+            said!(
+                "mycelium: the read marker {marker:?} names no message its session \
+                 last read, so it is left where it is"
+            );
+            named.insert(marker);
         }
         let Tidied {
-            moved, gone, stale, ..
+            moved,
+            gone,
+            stale,
+            refused,
+            refusal,
+            ..
         } = tidied;
+        if let Some(first) = refusal {
+            said!(
+                "mycelium: the tidy of the mesh's messages couldn't read, move or let go of \
+                 {refused} of its files, the first: {first}"
+            );
+        }
         if moved + gone + stale > 0 {
             said!(
                 "mycelium: tidied the mesh's messages: {moved} moved to their day's folder, \
                  {gone} a week old let go, {stale} old markers and staged writes cleared"
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A name alone decides what a tidy may move or let go, and letting
+    // go can't be put right. A name that opened with any number said
+    // when a message was sent, and a sender was what stood between the
+    // first two dashes. Only a name of an id's whole shape says a time,
+    // and its sender is all between the stamp and the process.
+    #[test]
+    fn only_a_name_of_an_ids_whole_shape_says_when_and_who_by() {
+        let id = "1795000000000-OWN001-1-0000000a";
+        let sent = 1_795_000_000_000;
+        assert_eq!(stamped(&format!("{id}.json")), Some((id, sent)));
+        assert_eq!(sender(id), Some("OWN001"));
+        let dashed = "1795000000000-HOLD-07-1-0000000a";
+        assert_eq!(stamped(&format!("{dashed}.json")), Some((dashed, sent)));
+        assert_eq!(sender(dashed), Some("HOLD-07"), "a sender may hold a dash");
+        for (name, why) in [
+            (
+                "1795000000000-OWN001-1-0000000a.old.json",
+                "more than an id",
+            ),
+            ("1795000000000-OWN001-1-.json", "nothing after its process"),
+            ("1795000000000--1-0000000a.json", "no sender"),
+            ("1795000000000-OWN001--0000000a.json", "no process"),
+            (
+                "1795000000000-OWN001-one-0000000a.json",
+                "a process unnumbered",
+            ),
+            ("179500000000-OWN001-1-0000000a.json", "twelve digits"),
+            (
+                "0001795000000-OWN001-1-0000000a.json",
+                "zeros before seconds",
+            ),
+            (
+                "1795000000000x-OWN001-1-0000000a.json",
+                "a stamp that is no number",
+            ),
+            ("1795000000000-OWN001-1-0000000a", "no record's ending"),
+            (".1795000000000-OWN001-1-0000000a.json", "a hidden file"),
+        ] {
+            assert_eq!(stamped(name), None, "{why}: {name}");
         }
     }
 }
