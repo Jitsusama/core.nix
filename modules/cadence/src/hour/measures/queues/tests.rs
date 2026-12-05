@@ -124,11 +124,12 @@ fn only_a_vm_runs_send_counts_against_the_vm_runs_target() {
     );
 }
 
-/// Each queue's measure where only the sends' record, `sends`, was read.
+/// Each queue's measure where only the sends' record, `sends`, was read,
+/// as the hour began.
 fn of_sends(sends: &str) -> Vec<Measure> {
     let records = Records {
         outcomes: None,
-        sends: Some(sends),
+        sends: Some((sends, NOW)),
         landed: None,
         aboard: None,
     };
@@ -342,7 +343,7 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
     let unsaid = format!(r#"{{"at":{},"on":"vm-12","seconds":30}}"#, NOW - 60);
     let sent = queues(
         &Records {
-            sends: Some(&unsaid),
+            sends: Some((&unsaid, NOW)),
             ..records
         },
         NOW,
