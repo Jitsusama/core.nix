@@ -757,10 +757,12 @@ async fn the_log_says_an_ask_once_a_minute_and_each_kind_no_more_than_its_most()
 /// second (20JEF4 22906402).
 const SLOWEST: usize = 26_000;
 
-// Our council's round on the asking half (000025), 5 December 2026:
-// the asking end's wait was sized for one answer's crossing, and the
-// answering end may hold two to write at once, so the second asker
-// was told nothing answered while its answer crossed. The wait is the
+// Our council's rounds on the asking half (000025, 000027), 5 December
+// 2026: the asking end's wait was sized for one answer's crossing, and
+// the answering end may hold two to write at once, so the second asker
+// was told nothing answered while its answer crossed. And this end
+// hears no ask while it writes a line, so an ask may wait out as many
+// lines before its turn and its node's time begin. The wait is the
 // asking half's and the bounds it must cover are this half's, so a
 // change to either that parts them fails here.
 #[tokio::test(start_paused = true)]
@@ -778,8 +780,10 @@ async fn an_asking_end_waits_out_the_node_and_each_answer_this_end_may_hold_to_w
     assert!(kept.is_some(), "skiff is asked");
     let answered = asking.await;
     let waited = asked_at.elapsed();
-    let crossing = u64::try_from(AT_ONCE * MOST_WRITTEN / SLOWEST).expect("a few seconds");
-    let longest = NODE_WITHIN + Duration::from_secs(crossing + 1);
+    // Each line this end may hold to write, written before the ask is
+    // heard and again before its own answer has crossed.
+    let lines = u64::try_from(AT_ONCE * MOST_WRITTEN / SLOWEST).expect("a few seconds");
+    let longest = NODE_WITHIN + Duration::from_secs(2 * lines + 1);
     assert!(
         waited >= longest,
         "an answer may come {longest:?} after its ask, and its asker went after {waited:?}: \

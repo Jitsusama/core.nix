@@ -843,9 +843,10 @@ mod tests {
     // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB
     // that takes up to 13 seconds to cross the slowest link, after the
     // 25 seconds the answering end gives its node, and it may follow
-    // another such line. So the half minute a steer is waited on would
-    // give up on an answer still crossing; what the wait must cover is
-    // proved beside the answering end's own bounds.
+    // another such line, its ask unheard while two more were written.
+    // So the half minute a steer is waited on would give up on an
+    // answer still crossing; what the wait must cover is proved beside
+    // the answering end's own bounds.
     #[tokio::test(start_paused = true)]
     async fn a_quest_asked_is_waited_on_past_its_node_and_its_crossing_and_no_longer() {
         let asks = Asks::default();
@@ -864,14 +865,14 @@ mod tests {
         let answered = asking.await;
         let waited = asked_at.elapsed();
         assert!(kept.is_some(), "kestrel is asked");
-        let within = Duration::from_secs(60);
+        let within = Duration::from_secs(90);
         assert!(
             waited >= within && waited < within + Duration::from_secs(1),
-            "a quest's answer is waited on a minute, and no longer: {waited:?}"
+            "a quest's answer is waited on 90 seconds, and no longer: {waited:?}"
         );
         assert_eq!(
             answered,
-            Err("kestrel didn't answer within 60s".to_owned()),
+            Err("kestrel didn't answer within 90s".to_owned()),
             "and its asker is told so"
         );
     }

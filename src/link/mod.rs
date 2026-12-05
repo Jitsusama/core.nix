@@ -25290,24 +25290,22 @@ mod tests {
         let (mut lines, mut far_writing, asks) =
             skiff_asking_tern(dir.path(), realm("tern").hello()).await;
         let quest = "QEST-20261124-SKIFF1";
-        let answer = Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": quest}),
-            document: Some(crate::wire::Document::Said("what it says".to_owned())),
-        }));
-        let alone = Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": quest}),
-            document: None,
-        }));
-        let anothers = Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": "QEST-20261124-OTHER1"}),
-            document: None,
-        }));
+        let of = |record: Value, said: Option<&str>| {
+            let document = said.map(|said| crate::wire::Document::Said(said.to_owned()));
+            Response::Hypha(Box::new(crate::wire::Hypha { record, document }))
+        };
+        let (whole, alone) = (
+            of(json!({"id": quest}), Some("what it says")),
+            of(json!({"id": quest}), None),
+        );
+        let other = json!({"id": "QEST-20261124-OTHER1"});
+        let (readme, text) = (Some("README.md"), Some("another's"));
         // The other end chooses what it answers: only the quest asked
-        // is taken, and a document only where one was asked.
-        let unasked = "tern answered for a quest or a document that wasn't asked";
+        // is taken, with a document where one was asked and only there.
+        let unasked = Err("tern answered another quest or document than was asked".to_owned());
         let answers = [
-            (Some("README.md"), Ok(answer.clone()), Ok(answer.clone())),
-            (None, Ok(alone.clone()), Ok(alone)),
+            (readme, Ok(whole.clone()), Ok(whole.clone())),
+            (None, Ok(alone.clone()), Ok(alone.clone())),
             (
                 None,
                 Err("tern holds none".to_owned()),
@@ -25318,8 +25316,11 @@ mod tests {
                 Ok(Response::Carrying),
                 Err("tern answered a quest's ask as no quest is answered".to_owned()),
             ),
-            (None, Ok(anothers), Err(unasked.to_owned())),
-            (None, Ok(answer), Err(unasked.to_owned())),
+            (None, Ok(of(other.clone(), None)), unasked.clone()),
+            (readme, Ok(of(other, text)), unasked.clone()),
+            (None, Ok(of(json!({}), None)), unasked.clone()),
+            (None, Ok(whole), unasked.clone()),
+            (readme, Ok(alone), unasked),
         ];
         for (document, said, heard) in answers {
             let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
