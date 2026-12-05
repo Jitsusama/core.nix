@@ -359,8 +359,11 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     built_elsewhere.ahead(&config, &mut follower, &heads, &ended, every);
                     None
                 };
-                if let Some(asking) = asking {
-                    say_asking(&heads, &asking);
+                // Asked at the heads its system was built at, which may be
+                // behind the look's (`follow::built_at`); a refusal is held
+                // at the look's, where the command would be run again.
+                if let Some((at, asking)) = asking {
+                    say_asking(&at, &asking);
                     let system = asking.system().map(str::to_owned);
                     // Said like an answer's own ending, since otherwise an
                     // ask that never reached the daemon leaves no trace;
@@ -389,7 +392,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                             Instant::now(),
                         );
                     }
-                    answered(&config, &mut follower, heads, &ending);
+                    answered(&config, &mut follower, at, &ending);
                 }
                 // Kept after any look, since someone else's update changes
                 // what the machine runs too.
@@ -438,6 +441,9 @@ impl Asking {
 struct Elsewhere {
     unbuilt: Option<String>,
     refused: follow::Refused,
+    /// The heads behind the look's a system was last had ahead at, so
+    /// it's said once while the command is run again for the look's.
+    had_behind: Option<Followed>,
 }
 
 impl Elsewhere {
@@ -454,24 +460,35 @@ impl Elsewhere {
     ) {
         if config.built_elsewhere.is_some()
             && follower.should_build_ahead(heads, ended, Instant::now(), every)
-            && let Some(had) = self.asking(config, heads)
+            && let Some((at, had)) = self.asking(config, heads)
         {
-            follower.built_ahead(heads);
+            // One behind the heads is had again at the next look, so the
+            // system at the heads is had once it's built; said once.
+            if at == *heads {
+                follower.built_ahead(heads);
+            } else if self.had_behind.as_ref() == Some(&at) {
+                return;
+            } else {
+                self.had_behind = Some(at.clone());
+            }
             println!(
                 "{}",
-                update_to_main::stamped(&follow::had_ahead_at(heads, had.system()))
+                update_to_main::stamped(&follow::had_ahead_at(&at, had.system()))
             );
         }
     }
 
-    /// What the follower asks at `heads`, by the config's command for a
-    /// system built elsewhere where it has one, or none while that
-    /// command names no system there, so nothing is ever built here in its
-    /// place. While a system refused at these heads is held back the
-    /// command isn't run, so its door isn't asked again either.
-    fn asking(&mut self, config: &Config, heads: &Followed) -> Option<Asking> {
+    /// What the follower asks at `heads`, and the heads it asks at, by
+    /// the config's command for a system built elsewhere where it has
+    /// one, or none while that command names no system there, so nothing
+    /// is ever built here in its place. The system the command names is
+    /// asked for at the heads it says it was built at, which may be
+    /// behind `heads` (`follow::built_at`). While a system refused at
+    /// these heads is held back the command isn't run, so its door isn't
+    /// asked again either.
+    fn asking(&mut self, config: &Config, heads: &Followed) -> Option<(Followed, Asking)> {
         let Some(said) = config.built_elsewhere.as_deref() else {
-            return Some(Asking::Built);
+            return Some((heads.clone(), Asking::Built));
         };
         let why = if let Some(why) = self.refused.holding(heads, Instant::now()) {
             why
@@ -479,13 +496,19 @@ impl Elsewhere {
             follow::no_main()
         } else {
             match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN) {
-                Ok(Some(path)) => match follow::with_system(heads, &path) {
-                    Some(at) => {
-                        self.unbuilt = None;
-                        return Some(Asking::Elsewhere(at));
+                Ok(Some(path)) => {
+                    let runs = follow::system(&config.profile);
+                    match follow::built_at(heads, Path::new(&path), runs.as_deref()) {
+                        Ok(built) => match follow::with_system(&built, &path) {
+                            Some(at) => {
+                                self.unbuilt = None;
+                                return Some((built, Asking::Elsewhere(at)));
+                            }
+                            None => follow::no_main(),
+                        },
+                        Err(why) => why,
                     }
-                    None => follow::no_main(),
-                },
+                }
                 Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
                 Err(why) => why,
             }

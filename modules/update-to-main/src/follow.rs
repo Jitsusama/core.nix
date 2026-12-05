@@ -892,6 +892,52 @@ pub fn with_system(heads: &Followed, system: &str) -> Option<Vec<(String, String
     ])
 }
 
+/// The heads `system`, built elsewhere, was built at by its own files,
+/// where they name other commits than `heads`, the ones the follower
+/// looked at: the command answers the newest system it has signed, which
+/// while main lands faster than a build is a merge or two behind. On 5
+/// December two systems were signed and overtaken by main before either
+/// was asked for, so the machine stayed on one generation for an hour
+/// while each landing waited on the next. Asked for at its own heads, the
+/// ask names the commit the system says, and the follower counts the
+/// ending at those heads, so its next look asks at main's again. `heads`
+/// itself where the system's files name no other heads, or can't be read
+/// whole, since the daemon judges and refuses those as before. An error
+/// where it names others and is `runs`, the system the machine runs, so
+/// what it already took isn't asked for again while the newer builds.
+pub fn built_at(heads: &Followed, system: &Path, runs: Option<&Path>) -> Result<Followed, String> {
+    let Some(said) = said_heads(heads, system) else {
+        return Ok(heads.clone());
+    };
+    if said != *heads && runs == Some(system) {
+        return Err(format!(
+            "the newest system built elsewhere, {}, is the one that runs, and none is built \
+             at these heads yet",
+            system.display()
+        ));
+    }
+    Ok(said)
+}
+
+/// The commit `system` says it was built at for each of `heads`' names:
+/// main's from its `built-from`, each input's from its `built-with`. None
+/// where a file can't be read or names none for one of them.
+fn said_heads(heads: &Followed, system: &Path) -> Option<Followed> {
+    let from = fs::read_to_string(system.join(crate::elsewhere::BUILT_FROM)).ok()?;
+    let with = match fs::read_to_string(system.join(crate::elsewhere::BUILT_WITH)) {
+        Ok(text) => serde_json::from_str::<Followed>(&text).ok()?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Followed::new(),
+        Err(_) => return None,
+    };
+    heads
+        .keys()
+        .map(|name| {
+            let commit = if name == MAIN { &from } else { with.get(name)? };
+            Some((name.clone(), commit.clone()))
+        })
+        .collect()
+}
+
 /// Why a system built elsewhere isn't asked for when main's head isn't
 /// known.
 pub fn no_main() -> String {
@@ -1221,6 +1267,79 @@ pub(crate) mod tests {
             built_elsewhere(&[], &heads, WITHIN).is_err(),
             "an empty command wasn't refused"
         );
+    }
+
+    /// A system's top saying `from` in its built-from and, where given,
+    /// `with` in its built-with.
+    fn built_system(dir: &Path, from: &str, with: Option<&str>) -> PathBuf {
+        let system = dir.join("system");
+        fs::create_dir_all(&system).unwrap();
+        fs::write(system.join(crate::elsewhere::BUILT_FROM), from).unwrap();
+        if let Some(with) = with {
+            fs::write(system.join(crate::elsewhere::BUILT_WITH), with).unwrap();
+        }
+        system
+    }
+
+    const BEHIND: &str = "fedcba9876543210fedcba9876543210fedcba98";
+
+    fn looked() -> Followed {
+        Followed::from([
+            (MAIN.to_owned(), COMMIT.to_owned()),
+            ("core".to_owned(), COMMIT.to_owned()),
+        ])
+    }
+
+    #[test]
+    fn a_system_built_at_the_heads_is_asked_for_at_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let with = format!("{{\"core\":\"{COMMIT}\"}}");
+        let system = built_system(dir.path(), COMMIT, Some(&with));
+        assert_eq!(built_at(&looked(), &system, Some(&system)), Ok(looked()));
+    }
+
+    #[test]
+    fn a_system_built_behind_the_heads_is_asked_for_at_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let with = format!("{{\"core\":\"{BEHIND}\",\"mint\":\"{COMMIT}\"}}");
+        let system = built_system(dir.path(), BEHIND, Some(&with));
+        let own = Followed::from([
+            (MAIN.to_owned(), BEHIND.to_owned()),
+            ("core".to_owned(), BEHIND.to_owned()),
+        ]);
+        assert_eq!(
+            built_at(&looked(), &system, Some(Path::new("/another"))),
+            Ok(own),
+            "a system behind the heads wasn't asked for at the heads it was built at"
+        );
+    }
+
+    #[test]
+    fn a_system_behind_the_heads_that_runs_is_not_asked_for_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let with = format!("{{\"core\":\"{COMMIT}\"}}");
+        let system = built_system(dir.path(), BEHIND, Some(&with));
+        let said = built_at(&looked(), &system, Some(&system));
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.contains("is the one that runs")),
+            "the system that runs was asked for again: {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_system_that_says_its_heads_only_in_part_is_asked_for_at_the_looks() {
+        let dir = tempfile::tempdir().unwrap();
+        let unsaid = built_system(&dir.path().join("unsaid"), BEHIND, None);
+        let unread = built_system(&dir.path().join("unread"), BEHIND, Some("not json"));
+        for system in [unsaid, unread, dir.path().join("none")] {
+            assert_eq!(
+                built_at(&looked(), &system, Some(&system)),
+                Ok(looked()),
+                "{} wasn't left for the daemon to judge at the look's heads",
+                system.display()
+            );
+        }
     }
 
     #[test]
