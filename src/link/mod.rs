@@ -12871,30 +12871,35 @@ mod tests {
         };
         let came = tokio::time::Instant::now();
         let ids: Vec<String> = (0..80).map(|n| recent(0, "SAK9FZ", n)).collect();
-        let left = |ids: &[String]| -> Vec<store::Waited> {
+        let left = |ids: &[String], came: tokio::time::Instant| -> Vec<store::Waited> {
             let body = |id: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"]});
             (ids.iter())
                 .map(|id| (came, id.clone(), body(id)))
                 .collect()
         };
-        skiff.keep_waited("tern", left(&ids[..40]));
-        skiff.keep_waited("tern", left(&ids[40..]));
+        // Those kept second came first (our second round, F39), so
+        // which are taken up goes by when each came, not by which
+        // was kept last.
+        skiff.keep_waited("tern", left(&ids[..40], came + Duration::from_secs(1)));
+        skiff.keep_waited("tern", left(&ids[40..], came));
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening("tern")).await;
         let line = said_holding("takes up").await;
         assert!(
             line.contains("takes up 64 of its messages")
-                && line.contains(&ids[16])
+                && line.contains(&ids[0])
+                && line.contains(&ids[39])
+                && line.contains(&ids[56])
                 && line.contains(&ids[79])
-                && !line.contains(&ids[15]),
+                && !line.contains(&ids[55]),
             "what an earlier link left was written over, or more said than taken: {line}"
         );
         let line = said_holding("a link holds").await;
         assert!(
-            line.contains("16 more of tern's messages") && line.contains(&ids[0]),
+            line.contains("16 more of tern's messages") && line.contains(&ids[40]),
             "which it doesn't take up, the oldest first: {line}"
         );
-        assert!(!line.contains(&ids[16]), "{line}");
+        assert!(!line.contains(&ids[56]), "{line}");
     }
 
     /// A Have of no messages naming `living` as the sessions that
@@ -12948,9 +12953,10 @@ mod tests {
     // watch asked as often still where the ends fell due out of
     // step, each looked at a look on from its own time; the clock
     // here runs itself, a look at a time, so each look is over
-    // before the next and the asks are counted, not bounded; and an
-    // end a session returned from, and a watch started after one
-    // was over, were never tried.
+    // before the next, and the asks are counted half a look off
+    // the looks' own beat, so none falls on the count's edge; and
+    // an end a session returned from, and one left once every
+    // other had gone, were never tried.
     #[tokio::test(start_paused = true)]
     async fn the_ends_links_left_are_looked_at_by_one_watch_a_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12963,13 +12969,13 @@ mod tests {
         let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
         let opening = [Frame::Hello(realm("tern").hello()), naming(&living)];
         says(&mut writing, &opening).await;
-        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
         let before = skiff.claims_tried();
         tokio::time::sleep(LOOK_EVERY * 30).await;
         let tried = skiff.claims_tried() - before;
-        assert!(
-            (29..=31).contains(&tried),
-            "over 30 looks tern's claim was asked for {tried} times: once a look by one \
+        assert_eq!(
+            tried, 30,
+            "how often tern's claim was asked for over 30 looks: once a look by one \
              watch, five where each end is looked at by itself"
         );
         assert!(
@@ -13000,9 +13006,9 @@ mod tests {
         );
         until(&skiff, |store| !standing(store, "lane01")).await;
 
-        // The watch is over once it holds none, and what a link
-        // leaves after starts another.
-        tokio::time::sleep(LOOK_EVERY).await;
+        // What a link leaves once every end has gone is carried out
+        // too: a watch that was over but still listed for its
+        // machine would be handed it and never look.
         let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
         says(&mut writing, &opening).await;
         says(&mut writing, &[ends("seen0"), present("last")]).await;
@@ -14165,7 +14171,10 @@ mod tests {
         let second = [Frame::Hello(realm("tern").hello()), naming(&living)];
         let second_left = ended_holding(&skiff, dir.path(), &second, ("lane02", "fourth")).await;
 
-        tokio::time::sleep_until(first_left + RETURN_WATCHED + LOOK_EVERY * 2).await;
+        // Each count is read half a look off the looks' own beat
+        // (our second round, F41), so no look is under way as it is.
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep_until(first_left + RETURN_WATCHED + off_beat).await;
         let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
         assert!(line.ends_with(": lane01"), "what was given up: {line}");
         assert!(standing(&skiff, "lane01"), "one given up was let go");
@@ -14184,11 +14193,13 @@ mod tests {
         assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
 
         // The second's is tried on, and where the store then refuses
-        // the claim, said so once, and given up at its own time.
-        skiff.fail_removes(false);
+        // the claim, that is said once in its own words, none is
+        // tried, and it is given up at its own time. Removals fail
+        // still (F38), so one tried under no claim would be counted.
         skiff.fail_claims(true);
-        tokio::time::sleep_until(second_left + RETURN_WATCHED + LOOK_EVERY * 2).await;
-        assert_eq!(said_times("couldn't let go of lane02, which tern"), 2);
+        tokio::time::sleep_until(second_left + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
+        assert_eq!(said_times("couldn't take tern's claim to let go"), 1);
         assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
         assert!(standing(&skiff, "lane02"), "one given up was let go");
         // Nothing more is tried once each is given up.
@@ -14200,6 +14211,100 @@ mod tests {
             tries,
             "none was tried under no claim"
         );
+    }
+
+    // Our second round on the fold (F31): ends first refused at one
+    // look had one line between them, naming the first, and the
+    // rest were never named until given up; a link that drops
+    // holding several hands them with one time, the usual shape.
+    #[tokio::test(start_paused = true)]
+    async fn ends_first_refused_at_one_look_are_each_named() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        let lane02 = lane_of("lane02", &["SAK9G2"]);
+        let first = [hello, have, lane(), lane02, ends("lane02")];
+        skiff.fail_removes(true);
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
+        let line = said_holding("couldn't let go of").await;
+        assert!(
+            line.contains("lane01") && line.contains("lane02"),
+            "which were refused: {line}"
+        );
+        assert_eq!(said_times("couldn't let go of"), 1, "each was said apart");
+    }
+
+    // Our second round on the fold (F33, F35): no test ran the one
+    // watch holding a message's time and an end together, so nothing
+    // held the wake a look on that takes up what a link hands a
+    // watch asleep toward something far off; and none gave an end up
+    // under a link that stands, which is decided end by end.
+    #[tokio::test(start_paused = true)]
+    async fn one_watch_holds_what_waited_and_gives_up_each_end_under_a_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        // A message is left waiting, so the watch sleeps toward its
+        // time, two minutes on.
+        let waits = recent(0, "NOBODY", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &[hello.clone(), have.clone(), message]).await;
+        said_holding(&format!("said {waits} as NOBODY")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        tokio::time::sleep(LOOK_EVERY * 5).await;
+
+        // An end handed to it then goes by its own time.
+        let lanes = ["lane02", "lane03"].map(|lane| lane_of(lane, &[lane]));
+        let first = [vec![hello, have, lane()], lanes.to_vec()].concat();
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "seen1")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2).await;
+        assert!(
+            !standing(&skiff, "lane01"),
+            "an end handed to a watch asleep waited on what it slept toward"
+        );
+
+        // Two more links end ten looks apart, each holding an end,
+        // and a link stands over both from then on.
+        let mut living = ["lane02", "lane03", "seen1"].map(str::to_owned).to_vec();
+        let opens = |living: &[String]| [Frame::Hello(realm("tern").hello()), naming(living)];
+        let second = ended_holding(&skiff, dir.path(), &opens(&living), ("lane02", "seen2")).await;
+        living.push("seen2".to_owned());
+        tokio::time::sleep(LOOK_EVERY * 10).await;
+        let third = ended_holding(&skiff, dir.path(), &opens(&living), ("lane03", "seen3")).await;
+        living.push("seen3".to_owned());
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opens(&living)).await;
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep(ENDS_AFTER + off_beat).await;
+        let before = skiff.claims_tried();
+        tokio::time::sleep(LOOK_EVERY * 30).await;
+        assert_eq!(
+            skiff.claims_tried() - before,
+            30,
+            "how often tern's claim was asked for over 30 looks"
+        );
+
+        // Each is given up ten minutes from its own link's end,
+        // standing still, and then nothing more is asked.
+        tokio::time::sleep_until(second + RETURN_WATCHED + off_beat).await;
+        let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
+        assert!(line.ends_with(": lane02"), "what was given up: {line}");
+        assert_eq!(said_times("gave up letting go of"), 1, "the third's too");
+        tokio::time::sleep_until(third + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
+        assert!(
+            standing(&skiff, "lane02") && standing(&skiff, "lane03"),
+            "one given up was let go"
+        );
+        let asked = skiff.claims_tried();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert_eq!(skiff.claims_tried(), asked, "it was looked at on");
     }
 
     // Our round on the fold (F32): an end a later link held again
