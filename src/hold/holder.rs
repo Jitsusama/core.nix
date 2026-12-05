@@ -471,6 +471,34 @@ impl Drop for Files {
     }
 }
 
+/// Why a program that was to start in `folder` didn't, by the system's
+/// `error`: where it is the folder that can't be entered, as a room
+/// login's home can't by the account its node holds as, said as that,
+/// with the folder and how a start names another, since the system's
+/// own words name neither. The folder is its asker's word, so it is
+/// said escaped and within quotes, in one line that ends in these
+/// words, and whoever reads it may stand on another machine or be
+/// starting a parked program again. Only a failure of the kind the
+/// folder itself gives is laid to it; any other is said as it was.
+fn not_started(folder: &Path, error: io::Error) -> io::Error {
+    // A folder is entered where what it holds can be looked up in it.
+    let Err(entering) = fs::metadata(folder.join(".")) else {
+        return error;
+    };
+    if entering.kind() != error.kind() {
+        return error;
+    }
+    let folder = folder.display().to_string();
+    io::Error::new(
+        entering.kind(),
+        format!(
+            "it starts in \"{}\", which the account holding it can't enter ({entering}); \
+             a start names another folder with --folder",
+            folder.escape_debug()
+        ),
+    )
+}
+
 /// How `command` starts, as `holding` says, told its wake, next-command
 /// and steers files.
 fn starting(
@@ -601,8 +629,10 @@ pub async fn hold(
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE)?;
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
-    let start =
-        |command: &[String], size: Size| end.start(starting(holding, command, &files)?, size);
+    let start = |command: &[String], size: Size| {
+        end.start(starting(holding, command, &files)?, size)
+            .map_err(|error| not_started(holding.folder, error))
+    };
     let running = |child: &tokio::process::Child| child.id().unwrap_or_default();
     let mut command = holding.command.to_vec();
     let waits = holding
@@ -5000,6 +5030,63 @@ mod tests {
         };
         let refused = hold(&holding, |_| Ok(())).await;
         assert!(refused.is_err(), "holding nothing is refused");
+    }
+
+    #[tokio::test]
+    async fn a_program_whose_folder_cant_be_entered_says_which_folder() {
+        // Proves a hold that can't start says the folder it couldn't
+        // enter. A start on a room naming no folder was answered
+        // "couldn't hold pi: Permission denied (os error 13)", naming
+        // neither the folder nor what to do (OSPHT4, 5 December 2026).
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let refused = async |id: &str, folder: &Path, program: &str| {
+            let command = vec![program.to_owned()];
+            let holding = Holding {
+                dir: &root.path().join("held"),
+                realm: "harbour",
+                id,
+                command: &command,
+                through: &[],
+                folder,
+                environment: &Given(Vec::new()),
+                journal: &SystemJournal::at(&root.path().join("journal")),
+                ending: Ending::Unsignalled,
+                node: None,
+                timed: None,
+            };
+            hold(&holding, |_| Ok(()))
+                .await
+                .expect_err("nothing starts")
+                .to_string()
+        };
+        // A folder's name is its asker's word, so it is said escaped
+        // and within quotes, and the refusal ends in the holder's own.
+        let gone = root.path().join("gone\nfor good");
+        let said = refused("nowhere", &gone, "true").await;
+        assert!(
+            said.contains("gone\\nfor good\"") && said.ends_with("with --folder"),
+            "it names the folder, in one line, and how a start names another: {said}"
+        );
+        // One closed to the account that holds, as a room's login's home
+        // was to its node's. Root enters any, so it proves nothing there.
+        let closed = root.path().join("closed");
+        fs::create_dir(&closed).expect("a folder");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).expect("closed");
+        if !rustix::process::geteuid().is_root() {
+            let said = refused("closed", &closed, "true").await;
+            assert!(
+                said.contains("closed\"") && said.contains("can't enter"),
+                "a folder closed to the holder is named as one it can't enter: {said}"
+            );
+        }
+        // Any other failure is said as the system says it, of no folder.
+        let said = refused("unfound", root.path(), "/no/such/program").await;
+        assert!(
+            !said.contains("--folder") && !said.contains("can't enter"),
+            "a program that isn't there is no fault of its folder: {said}"
+        );
     }
 
     /// Holds `command` until it ends, with a journal listening, and
