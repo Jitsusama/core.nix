@@ -7,20 +7,33 @@
 //! A machine counts where its node declares that it costs money. Only
 //! one that takes work adds its cores and its sessions: one out of reach
 //! says nothing of what it carries now, and one stopped rents no cores.
-//! One that takes work but doesn't say how busy its cores are, as a node
-//! too old to, adds none of its cores, so busy cores are never set
-//! against cores whose use is unknown.
+//! One that takes work but doesn't say now how busy its cores are, as a
+//! node too old to or one whose facts are too old to place by
+//! ([`STALE_SECONDS`]), adds none of its cores, so busy cores are never
+//! set against cores whose use is unknown; `measured` says how many
+//! machines the cores are summed over, so fewer cores is told apart
+//! from fewer machines saying theirs.
 //!
-//! It counts the machines the node knows: a machine rented that never
-//! linked is not among them, and only its provider can say it.
+//! It is no count of what is rented. Every figure is the counted
+//! machine's own word, as its row's is, which the node doesn't vouch
+//! for. It counts the machines the node answers `machines` with, which
+//! leaves out one past the end it was made to, and, while the node's
+//! book of what it made is in doubt, one that costs money with no end
+//! known; a machine rented that never linked is not among them either.
+//! Only a provider can say those. A machine declaring fewer cores than
+//! it lists says a share of all it lists, so its busy cores read low.
 
 use serde::{Deserialize, Serialize};
 
+use super::STALE_SECONDS;
 use crate::facts::{Machine, Readiness};
 use crate::record::{Session, State};
 
-/// What the machines that cost money carry between them.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// What the machines that cost money carry between them. Each part
+/// reads as none where a line doesn't say it, so a line kept by another
+/// build still reads, loads and all.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Paid {
     /// How many machines cost money.
     pub machines: usize,
@@ -28,19 +41,27 @@ pub struct Paid {
     pub ready: usize,
     /// How many of them are stopped, which rent no cores.
     pub stopped: usize,
-    /// The cores of those that take work and say how busy theirs are.
+    /// How many of those that take work say now how busy their cores
+    /// are: the machines `cores` and `cores_busy` are summed over.
+    pub measured: usize,
+    /// The cores of those, held at the most the number holds.
     pub cores: u32,
     /// How many of those cores are busy, to a hundredth of a core.
     pub cores_busy: f64,
-    /// The sessions held on those that take work: as each one's node
-    /// counts them, or, from a node too old to, those the mesh knows
-    /// running there.
+    /// The sessions held on those that take work: for each, the more of
+    /// what its node counts and what the mesh knows running there, as
+    /// placement fills a machine, since a node counts starts no mesh
+    /// sees and the mesh sessions no node started.
     pub sessions: usize,
 }
 
-/// What `machines` that cost money carry, with `sessions` for those
-/// whose node doesn't count its own, or nothing where none costs money.
-pub(super) fn read(machines: &[Machine], sessions: &[Session]) -> Option<Paid> {
+/// What `machines` that cost money carry as of `now`, with the
+/// `sessions` the mesh knows, or nothing where none costs money.
+pub(super) fn read(
+    machines: &[Machine],
+    sessions: &[Session],
+    now: jiff::Timestamp,
+) -> Option<Paid> {
     let paid: Vec<&Machine> = machines
         .iter()
         .filter(|machine| {
@@ -58,31 +79,35 @@ pub(super) fn read(machines: &[Machine], sessions: &[Session]) -> Option<Paid> {
         machines: paid.len(),
         ready: standing(Readiness::Ready),
         stopped: standing(Readiness::Stopped),
-        cores: 0,
-        cores_busy: 0.0,
-        sessions: 0,
+        ..Paid::default()
     };
     for machine in paid.iter().filter(|one| one.state == Readiness::Ready) {
-        if let (Some(cores), Some(busy)) = (machine.cpu.cores, machine.cpu.busy) {
-            carried.cores += cores;
-            // A share that isn't a number says nothing, so it adds its
-            // cores and none busy rather than making the sum no number.
-            if !busy.is_nan() {
-                carried.cores_busy += f64::from(cores) * busy.clamp(0.0, 1.0);
-            }
+        // Facts that don't say when they were measured are taken as of
+        // now, as its row takes them.
+        let stale = machine
+            .measured_at
+            .parse::<jiff::Timestamp>()
+            .is_ok_and(|measured| now.duration_since(measured).as_secs() > STALE_SECONDS);
+        // A share that is no number says nothing of its cores either.
+        let busy = machine.cpu.busy.filter(|busy| busy.is_finite() && !stale);
+        if let (Some(cores), Some(busy)) = (machine.cpu.cores, busy) {
+            carried.measured += 1;
+            carried.cores = carried.cores.saturating_add(cores);
+            carried.cores_busy += f64::from(cores) * busy.clamp(0.0, 1.0);
         }
-        carried.sessions += machine.holds.map_or_else(
-            || {
-                sessions
-                    .iter()
-                    .filter(|one| one.machine == machine.name)
-                    .filter(|one| matches!(one.state, State::Busy | State::Idle))
-                    .count()
-            },
-            |holds| usize::try_from(holds).unwrap_or(usize::MAX),
-        );
+        let known = sessions
+            .iter()
+            .filter(|one| one.machine == machine.name)
+            .filter(|one| matches!(one.state, State::Busy | State::Idle))
+            .count();
+        let held = machine
+            .holds
+            .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
+        carried.sessions = carried.sessions.saturating_add(known.max(held));
     }
-    carried.cores_busy = (carried.cores_busy * 100.0).round() / 100.0;
+    // Held to the cores counted, where that sum was held at its most.
+    carried.cores_busy =
+        ((carried.cores_busy * 100.0).round() / 100.0).min(f64::from(carried.cores));
     Some(carried)
 }
 

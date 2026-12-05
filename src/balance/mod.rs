@@ -246,7 +246,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
         at: now.to_string(),
         machines: loads,
         imbalance,
-        paid: paid::read(machines, sessions).map(Box::new),
+        paid: paid::read(machines, sessions, now).map(Box::new),
         flags,
         held: None,
     }

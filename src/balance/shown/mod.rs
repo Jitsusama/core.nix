@@ -133,28 +133,47 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
 }
 
 /// What the machines that cost money carry, as the head says it: how
-/// many there are, take work and are stopped, and, where any that takes
-/// work says its cores, how many of those are busy and the sessions
-/// held there.
+/// many there are, are stopped and take work, and, of those that take
+/// work, how many of their cores are busy, on how many where not all
+/// say, and the sessions held there. Those that take work come last, so
+/// the cores and sessions after them read as theirs.
 fn carried(paid: &Paid) -> String {
     let cost = if paid.machines == 1 { "costs" } else { "cost" };
-    let mut said = format!("{} {cost} money, {} ready", paid.machines, paid.ready);
+    let mut said = format!("{} {cost} money", paid.machines);
     if paid.stopped > 0 {
         let _ = write!(said, ", {} stopped", paid.stopped);
     }
+    let _ = write!(said, ", {} ready", paid.ready);
+    if paid.ready == 0 {
+        return said;
+    }
     if paid.cores > 0 {
         let share = paid.cores_busy / f64::from(paid.cores) * 100.0;
-        let sessions = if paid.sessions == 1 {
-            "session"
+        if paid.measured < paid.ready {
+            let _ = write!(
+                said,
+                ": {:.0} of {} cores busy ({share:.0}%) on the {} that {}",
+                paid.cores_busy,
+                paid.cores,
+                paid.measured,
+                if paid.measured == 1 { "says" } else { "say" }
+            );
         } else {
-            "sessions"
-        };
-        let _ = write!(
-            said,
-            ": {:.0} of {} cores busy ({share:.0}%), {} {sessions}",
-            paid.cores_busy, paid.cores, paid.sessions
-        );
+            let _ = write!(
+                said,
+                ": {:.0} of their {} cores busy ({share:.0}%)",
+                paid.cores_busy, paid.cores
+            );
+        }
+    } else {
+        said.push_str(": no cores said");
     }
+    let sessions = if paid.sessions == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    let _ = write!(said, ", {} {sessions}", paid.sessions);
     said
 }
 
