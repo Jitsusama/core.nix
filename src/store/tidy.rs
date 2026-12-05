@@ -21,11 +21,21 @@
 //! holder's own files in the day folders.
 //!
 //! Only a file named as a message and stamped with when it was sent
-//! is moved or let go, and a day's folder only once it is empty: a
-//! file that names no time, a read marker, a staged write and any
-//! other folder are left as they are. One that reads as no message
-//! stays at the top until its week is over. No link is followed, and
-//! nothing outside the messages' folder is touched.
+//! is moved, and a day's folder goes only once it is empty: a file
+//! that names no time and any other folder are left as they are. One
+//! that reads as no message stays at the top until its week is over.
+//!
+//! What was left beside the messages goes with them. A read marker
+//! holds the id of the last message its session read, and goes once
+//! that message is [`KEPT`] old, so older than any message kept: a
+//! room's sessions each leave one, and none of them comes back for
+//! it. One that holds no id can't be judged, so it is left, and said
+//! once. A write staged and never renamed into place, which only a
+//! writer that died leaves, goes once it was last touched [`KEPT`]
+//! ago: a plain file in the folder's [`WRITING`], or one at the top
+//! ending [`STAGED`], as older code and this store stage theirs.
+//! Nothing else goes, however old: never a folder, and no link is
+//! followed, so nothing outside the messages' folder is touched.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io;
@@ -49,13 +59,34 @@ const KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
 /// How often the node tidies.
 const EVERY: Duration = Duration::from_secs(60 * 60);
 
+/// How a read marker's name begins, its session's address after it.
+const MARKER: &str = ".read-";
+
+/// The folder under the messages' that the mesh stages its writes in.
+const WRITING: &str = ".writing";
+
+/// How the name of a write staged at the top of the messages ends.
+const STAGED: &str = ".tmp";
+
+/// The most read markers one tidy names as holding no id.
+const UNREAD_MOST: usize = 16;
+
+/// The most read markers a node says hold no id, each once; past
+/// them it says no more of any, since a session names its own.
+const NAMED_MOST: usize = 256;
+
 /// What a tidy did.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Tidied {
     /// How many messages it moved from the top into their day's folder.
     pub moved: usize,
     /// How many messages a week old it let go.
     pub gone: usize,
+    /// How many read markers and staged writes as old it let go.
+    pub stale: usize,
+    /// The read markers it left as holding no message's id, the first
+    /// [`UNREAD_MOST`] of them.
+    pub unread: Vec<String>,
 }
 
 /// What a message says, of what a tidy reads.
@@ -238,17 +269,73 @@ fn expire_days(messages: &Folder, names: &[(String, Kind)], since: i64) -> usize
     gone
 }
 
+/// Lets go of the read marker `name` of `messages` where the message
+/// it holds as last read was stamped before `week`, and says whether
+/// it did; nothing where it holds no message's id to judge it by, as
+/// one that is no plain file doesn't. One gone since it was listed,
+/// as another's sweep leaves it, or written again since it was read,
+/// is left.
+fn clear_marker(messages: &Folder, name: &str, week: i64) -> Option<bool> {
+    let Some(was) = messages.stamp(name).ok()? else {
+        return Some(false);
+    };
+    let Some(held) = messages.read(name).ok()? else {
+        return Some(false);
+    };
+    let read = (std::str::from_utf8(&held).ok().map(str::trim))
+        .and_then(sent_at)
+        .filter(|at| *at > 0)?;
+    let unmoved = || messages.stamp(name).is_ok_and(|now| now == Some(was));
+    Some(read < week && unmoved() && messages.remove(name).is_ok())
+}
+
+/// Lets go of the plain file `name` in `folder` where it was last
+/// touched before `week`, and says whether it did.
+fn clear_old(folder: &Folder, name: &str, week: i64) -> bool {
+    let touched = (folder.stamp(name).ok().flatten()).map(|stamp| stamp.modified_millis());
+    touched.is_some_and(|at| at < week) && folder.remove(name).is_ok()
+}
+
+/// Lets go of each write staged in `messages`, whose listing is
+/// `names`, and last touched before `week`: a plain file at the top
+/// ending [`STAGED`], or one in its [`WRITING`] folder, opened never
+/// through a link. Says how many went.
+fn clear_staged(messages: &Folder, names: &[(String, Kind)], week: i64) -> usize {
+    let plain = |(_, kind): &&(String, Kind)| *kind == Kind::File;
+    let at_top = (names.iter().filter(plain))
+        .filter(|(name, _)| name.ends_with(STAGED) && clear_old(messages, name, week))
+        .count();
+    let Ok(writing) = messages.folder(WRITING) else {
+        return at_top;
+    };
+    let within = writing.names().unwrap_or_default();
+    let in_writing = (within.iter().filter(plain))
+        .filter(|(name, _)| clear_old(&writing, name, week))
+        .count();
+    at_top + in_writing
+}
+
 /// Tidies `messages`, the mesh's folder of them, as of `now` in
 /// milliseconds: lets go of each message stamped over [`KEPT`] before,
 /// at the top and in each day's folder, and moves each at the top
 /// stamped over [`RECENT`] before into its day's folder, but a hold
-/// that stands and its thread. One it can't move or remove is left
-/// for the next tidy; only a folder that can't be listed fails it.
+/// that stands and its thread. A read marker whose message is as old
+/// as [`KEPT`] goes too, and a write staged that long ago. One it
+/// can't move or remove is left for the next tidy; only a folder that
+/// can't be listed fails it.
 pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
     let names = messages.names()?;
     let mut tidied = Tidied::default();
     let mut old = BTreeMap::new();
     for (name, kind) in &names {
+        if name.starts_with(MARKER) {
+            match clear_marker(messages, name, now - KEPT) {
+                Some(gone) => tidied.stale += usize::from(gone),
+                None if tidied.unread.len() < UNREAD_MOST => tidied.unread.push(name.clone()),
+                None => {}
+            }
+            continue;
+        }
         let Some((id, at)) = stamped(name).filter(|_| *kind == Kind::File) else {
             continue;
         };
@@ -264,14 +351,17 @@ pub(super) fn tidy(messages: &Folder, now: i64) -> io::Result<Tidied> {
     }
     tidied.moved = settle(&mut Days::of(messages, &names), &old);
     tidied.gone += expire_days(messages, &names, now - KEPT);
+    tidied.stale += clear_staged(messages, &names, now - KEPT);
     Ok(tidied)
 }
 
 /// Tidies the messages `store` keeps, now and each hour after by this
 /// node's own clock, until it is dropped: away from the thread that
 /// asked, since a tidy lists a week of files, and saying a line only
-/// where one moved or let go of anything, or failed.
+/// where one moved or let go of anything, or failed, and of each read
+/// marker it left as holding no id, once.
 pub async fn hourly<S: Store>(store: S) {
+    let mut named = BTreeSet::new();
     let mut hours = tokio::time::interval(EVERY);
     hours.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -279,13 +369,29 @@ pub async fn hourly<S: Store>(store: S) {
         let tidying = store.clone();
         let now = jiff::Timestamp::now().as_millisecond();
         let tidied = tokio::task::spawn_blocking(move || tidying.tidy_messages(now)).await;
-        match tidied.map_err(io::Error::other).and_then(|tidied| tidied) {
-            Ok(Tidied { moved: 0, gone: 0 }) => {}
-            Ok(Tidied { moved, gone }) => said!(
+        let tidied = match tidied.map_err(io::Error::other).and_then(|tidied| tidied) {
+            Ok(tidied) => tidied,
+            Err(error) => {
+                said!("mycelium: the mesh's messages weren't tidied: {error}");
+                continue;
+            }
+        };
+        for marker in tidied.unread {
+            if named.len() < NAMED_MOST && named.insert(marker.clone()) {
+                said!(
+                    "mycelium: the read marker {marker:?} names no message its session \
+                     last read, so it is left where it is"
+                );
+            }
+        }
+        let Tidied {
+            moved, gone, stale, ..
+        } = tidied;
+        if moved + gone + stale > 0 {
+            said!(
                 "mycelium: tidied the mesh's messages: {moved} moved to their day's folder, \
-                 {gone} a week old let go"
-            ),
-            Err(error) => said!("mycelium: the mesh's messages weren't tidied: {error}"),
+                 {gone} a week old let go, {stale} old markers and staged writes cleared"
+            );
         }
     }
 }
