@@ -807,18 +807,20 @@ pub async fn hold(
                 // Only a parked program woken resumes; one restarting
                 // never stopped.
                 let mut resuming = None;
+                let mut woke = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
-                    let woke = told.before(woken_within(parked, &terminal, &files, again));
+                    let waking = told.before(woken_within(parked, &terminal, &files, again));
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
-                    let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
+                    let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
                     else {
                         break 'held (status, files.marked_for(0));
                     };
+                    woke = woken;
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
-                    resuming = woken.then(|| Resuming::at(Instant::now()));
+                    resuming = woken.map(|_| Resuming::at(Instant::now()));
                     shown.started();
                     shown.show(FOCUS_OFF);
                 }
@@ -829,6 +831,23 @@ pub async fn hold(
                 // later start; the one named for it wins.
                 let its_own = named(&files.naming);
                 command = named(&files.chosen).or(its_own).unwrap_or(command);
+                // A word that woke it waits its turn, as a first start does,
+                // so a word to every session starts a few at a time.
+                if woke == Some(Woke::Word)
+                    && let Some(node) = holding.node
+                    && let Some(session) = turn::resumed(&command)
+                {
+                    let waited = told.before(its_turn(node, &session, &terminal, &shown, &files));
+                    if joining_until(waited, &socket, &mut joined, &serving)
+                        .await
+                        .is_none()
+                    {
+                        break 'held (status, files.marked_for(0));
+                    }
+                    if let Some(resuming) = &mut resuming {
+                        resuming.finished("turn");
+                    }
+                }
                 // Heard from before it starts, so its first drawing is.
                 let drawn = shown.drew.subscribe();
                 let started = start(&command, terminal.size());
@@ -927,16 +946,21 @@ fn keeps(holding: &Holding<'_>, ended: &Outcome) {
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed
 /// in a joined window starts it now, each window joining meanwhile told
-/// that it waits, and every window told once it is reopening.
+/// that it waits, and every window told once it is reopening. Only a key
+/// starts it sooner: a wake file or a steer is a word sent to it, and a
+/// word to every session would start them all at once.
 async fn its_turn(node: &Path, session: &str, terminal: &Terminal, shown: &Shown, files: &Files) {
-    let parked = terminal.parks();
+    let mut parked = terminal.parks();
     shown.says(WAITING_LINE);
     tokio::select! {
         () = turn::wait(node, session) => {}
-        () = woken(parked, terminal, &files.waking, &files.steering) => {}
+        _ = parked.wait_for(|parked| !*parked) => {}
     }
     // Its turn may have come while it watched for a key.
     terminal.parked.send_replace(false);
+    // A wake written as it waited is spent with its turn: left there, it
+    // would read as the program's own at its next park, and restart it.
+    let _ = fs::remove_file(&files.waking);
     shown.says(REOPENING_LINE);
 }
 
@@ -1086,23 +1110,22 @@ fn stands_parked(record: &Record, shown: &Shown, line: &'static [u8]) {
 
 /// Waits as [`woken`] does, or until `after` has passed, if given: a
 /// program whose pi host is gone tries again by itself, as the host may
-/// be back. Whether it was woken, rather than trying again by itself,
+/// be back. What woke it, or nothing where it tries again by itself,
 /// which is no resume.
 async fn woken_within(
     parked: watch::Receiver<bool>,
     terminal: &Terminal,
     files: &Files,
     after: Option<Duration>,
-) -> bool {
+) -> Option<Woke> {
     let Some(after) = after else {
-        woken(parked, terminal, &files.waking, &files.steering).await;
-        return true;
+        return Some(woken(parked, terminal, &files.waking, &files.steering).await);
     };
     tokio::select! {
-        () = woken(parked, terminal, &files.waking, &files.steering) => true,
+        woke = woken(parked, terminal, &files.waking, &files.steering) => Some(woke),
         () = tokio::time::sleep(after) => {
             terminal.parked.send_replace(false);
-            false
+            None
         }
     }
 }
@@ -1342,13 +1365,14 @@ async fn joining_until<T, Serving: Future<Output = ()> + Send + 'static>(
 /// Waits while the program is `parked`, as [`Terminal::parks`] answered,
 /// until a key is typed in a joined terminal, the file `waking` appears,
 /// or a steer that wakes it lands in an inbox it named in `steering`,
-/// then spends the wake. A key typed since it parked wakes it at once.
+/// then spends the wake, answering which it was. A key typed since it
+/// parked wakes it at once, and counts as the key however else it woke.
 async fn woken(
     mut parked: watch::Receiver<bool>,
     terminal: &Terminal,
     waking: &Path,
     steering: &Path,
-) {
+) -> Woke {
     let steers = Steers::read(steering);
     let (mut watching, mut heard) = steers
         .as_ref()
@@ -1377,10 +1401,25 @@ async fn woken(
             }
         }
     }
-    terminal.parked.send_replace(false);
+    let woke = if terminal.parked.send_replace(false) {
+        Woke::Word
+    } else {
+        Woke::Key
+    };
     // The wake is spent once it has woken the program. One that can't be
     // taken away would only wake it again at its next park.
     let _ = fs::remove_file(waking);
+    woke
+}
+
+/// What woke a parked program.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Woke {
+    /// A key typed in a joined window, which starts it now.
+    Key,
+    /// Its wake file, or a steer landing in an inbox it named: a word
+    /// sent to it, which waits its turn where its node gives turns.
+    Word,
 }
 
 /// What the watch of a parked program's inboxes hears next; never, for a

@@ -1814,7 +1814,8 @@ once never interleave.
 - `resume`: kept by a holder each time a parked session it holds is
   woken (never when it starts again by itself or restarts), or one
   waiting its turn is given it, as `turn` (the wait for
-  the node's turn, at a first start only), `start` (until its program
+  the node's turn, at a first start or once a wake file or a steer
+  woke it, where it asks for one), `start` (until its program
   runs) and `drawn` (until the program first draws, failing there when
   it doesn't within two minutes); `ms` is their sum. Its subject is the
   session the program resumes, or the hold's id where it names none.
@@ -7455,9 +7456,21 @@ Those waiting go in order: sessions whose record wants their person
 for a `question` or an `approval`, then those that were busy, then the
 rest, each in the order it asked. Every joined window says it is
 waiting, and a key typed in one starts it at once, leaving the queue.
+Only a key does: `<id>.wake` written beside its record as it waits
+starts nothing, and is taken away once it starts.
 The queue is the node's memory only: a node that restarts, isn't
 there, or doesn't know turns answers or hangs up, and the program
 starts at once, as before.
+
+A parked program (below) that `<id>.wake` or a steer wakes asks for
+its turn the same way before it starts, where the command it starts
+with resumes a session, and stays `parked` in its record until then:
+a word sent to every session wakes every parked one, and they would
+otherwise all start at once. A key or a focus in a joined window
+starts it at once, with no turn, as does a program that restarts by
+its own word, which never stopped, or tries its pi host again by
+itself. A command named in `<id>.next` as it waits its turn is left
+for its next start.
 
 A program that exits with 75 (sysexits' `EX_TEMPFAIL`) is parked, not
 ended, so a session waiting idle can give its memory back. Its holder
