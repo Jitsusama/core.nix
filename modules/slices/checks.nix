@@ -120,14 +120,14 @@
   # written, once.
   session-memory-is-protected =
     let
-      # A unit file's settings as systemd reads them: a line ending in a
-      # backslash joined to the next, then a key and a value either side of
-      # the first =, each trimmed, with the section it sits under. A
-      # comment's key starts with its mark, so none is taken for a setting.
+      # What a refusal says of a file only a build could read.
       blind = "which can't be read: give it as text";
-      # As systemd reads a unit file: a comment line is dropped before
-      # anything else, even inside a continued line, and a line ending in
-      # a backslash no other backslash escapes goes on to the next.
+      # A unit file's settings as systemd reads them: a line ends at a
+      # newline or a carriage return; a comment line, marked # or ;, is
+      # dropped before anything else, even inside a continued line; a line
+      # ending in a backslash no other backslash escapes goes on to the
+      # next; then a key and a value either side of the first =, each
+      # trimmed, with the section it sits under.
       settingsIn =
         text:
         let
@@ -170,7 +170,7 @@
           read = lib.foldl' step {
             section = "";
             settings = [ ];
-          } (lib.splitString "\n" text);
+          } (lib.splitString "\n" (lib.replaceStrings [ "\r\n" "\r" ] [ "\n" "\n" ] text));
         in
         (if read ? pending then parse read read.pending else read).settings;
       # Each compressed pool ceiling a machine declares on agents.slice, a
@@ -733,6 +733,10 @@
         {
           puts = [ (userUnit "agents.slice" "[Slice]\nMemoryZSwapMax=34G\\") ];
           said = "agents.slice at 34G, in ${units}";
+        }
+        {
+          puts = [ (userUnit "agents.slice" "[Slice]\r\n; a note \\\r${ceiling "36G"}") ];
+          said = "agents.slice at 36G, in ${units}";
         }
         {
           puts = [
