@@ -49,8 +49,9 @@
 //! build as new, or one whose revision can't be read, leaves the link.
 //!
 //! Either way how the take ended is kept as the machine's `taken` fact.
-//! A link that can't be pointed back is left naming the build taken,
-//! and the node runs on, rather than end to be started on that build
+//! A link that can't be pointed back, or whose build was the build
+//! before its trial too, is left naming the build taken, and the node
+//! runs on, rather than end to be started on that build
 //! again: its trial is over, so a later take isn't refused for it, and
 //! its fact says the build stands unproved ([`super::UNPROVED`]), as
 //! does a link beside its own until a trial passes, of it or of a
@@ -391,13 +392,17 @@ fn away(given: &Given, was: &pointed::Was) -> Taken {
 
 /// Points the link back at what `was` says it named, for `why`, and
 /// keeps that as how the take ended, which it answers. Where the link
-/// couldn't be moved it still names the build taken, and no start
-/// after would change that: the trial is let go, so a later take isn't
-/// refused for it, and the ending kept is that the build stands
-/// unproved, and why, which is said beside the link too
-/// ([`pointed::unproved`]).
+/// couldn't be moved, or the build was the one before its trial too
+/// and there is none to point back to, the link still names the build
+/// taken, and no start after would change that: the trial is let go,
+/// so a later take isn't refused for it, and the ending kept is that
+/// the build stands unproved, and why, which is said beside the link
+/// first ([`pointed::unproved`]). A build tried again whose link
+/// another hand pointed away meanwhile is kept as pointed back, its
+/// link left as that hand pointed it.
 fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
     let path = was.path.display();
+    let again = was.was.as_deref() == Some(was.path.as_path());
     if let Err(error) = pointed::back(&given.links, was) {
         said!("mycelium: the link isn't pointed back from {path} as it should be: {error}");
     }
@@ -418,13 +423,17 @@ fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
                  taken after it until it is: {error}"
             );
         }
-        // A build tried again was what its link named before too.
-        let stuck = if was.was.as_deref() == Some(was.path.as_path()) {
-            "its link named it before this trial too, so there is no build to point back to"
+        // A build tried again was what its link named before too, and
+        // one taken where no link was is what the node ran.
+        let stuck = if again {
+            "it was the build before this trial too, so there is no build to point back to"
         } else {
             "its link couldn't be pointed back, and still names it"
         };
         Taken::now(&take_of(was), UNPROVED, Some(format!("{why}; {stuck}")))
+    } else if again {
+        let left = "its link was pointed away from it meanwhile, and is left as it was pointed";
+        Taken::now(&take_of(was), POINTED_BACK, Some(format!("{why}; {left}")))
     } else {
         Taken::now(&take_of(was), POINTED_BACK, Some(why))
     };
