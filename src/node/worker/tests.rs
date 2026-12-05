@@ -19,6 +19,7 @@ mod own;
 mod reads;
 mod said;
 mod sensed;
+mod stands;
 mod tidy;
 mod wanted;
 mod watch;
