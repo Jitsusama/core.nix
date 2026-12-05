@@ -17,6 +17,7 @@ machine runs to drive the desktop. Every file opens with what it is.
 | [`reports.sh`][reports]                             | the reader that wait reads the shell's journal through |
 | [`reports-tools.nix`][reports-tools]                | the tools that reader runs on, on the VM and off it    |
 | [`keeps_pace.py`][keeps-pace], `keeps-pace-test.py` | what keeps-pace reads of its builder, and its cases    |
+| `keeps-pace-proc-test.py`                           | its cases on a stand-in for the builder's `/proc`      |
 | `checks.nix`                                        | the checks of the areas' own logic, off any VM         |
 | [`desktop.nix`][desktop]                            | the machine every area boots, called once per area     |
 
