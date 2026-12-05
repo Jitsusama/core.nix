@@ -401,12 +401,6 @@ async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
-    let watching = |worker: &Path| {
-        let mut watch = Client::connect(worker).patient(Duration::from_secs(10));
-        let asked = json!({"Watch": {"session": "01b8", "recent": 2}});
-        assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
-        watch
-    };
     let (held, at) = (store.clone(), worker.clone());
     let (present, reads) = tokio::task::spawn_blocking(move || {
         let mut present = Client::connect(&at);
@@ -422,7 +416,7 @@ async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
         held.send_here(&id, body);
         let began = Instant::now();
         loop {
-            let state = watching(&at).next();
+            let state = watching_01b8(&at).next();
             if state["MessagesChanged"]["messages"][0]["id"] == json!(id) {
                 break;
             }
@@ -467,6 +461,59 @@ async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our rounds on #1017 (000014 H2, H7, H15; 000015 1 to 4, 6, 7): every
+// watch in the test below is for one session, so "named as the last"
+// held for whichever session the node kept; and one that left at the
+// minute's edge, ahead of the count, took the count onto its own line
+// and named none of theirs. Held here over instants, a session each:
+// the count names the last to leave, and one that leaves while any
+// wait to be counted is counted with them, whatever the time.
+#[test]
+fn watches_left_unsaid_name_the_last_to_leave_whoever_left_first_or_at_the_edge() {
+    use super::super::watch::{Leaving, Left};
+    let began = tokio::time::Instant::now();
+    let at = |seconds: u64| began + Duration::from_secs(seconds);
+    let unsaid = |leaving: &Leaving| matches!(leaving, Leaving::Later(_) | Leaving::Counted);
+    let named = |count: u64, last: &str| Some((count, last.to_owned()));
+    let mut left = Left::default();
+
+    assert!(!unsaid(&left.says(at(0), "01a0")), "the first is said");
+    assert_eq!(
+        left.says(at(1), "01b1"),
+        Leaving::Later(Duration::from_secs(59)),
+        "the next goes unsaid, until the minute since that line is over"
+    );
+    assert_eq!(left.says(at(2), "01c2"), Leaving::Counted);
+    assert_eq!(left.over(at(59)), None, "none is said inside the minute");
+    assert_eq!(
+        left.says(at(60), "01d3"),
+        Leaving::Counted,
+        "one that leaves at the minute's edge, ahead of the count, is counted with them"
+    );
+    assert_eq!(
+        left.over(at(60)),
+        named(3, "01d3"),
+        "and the count names the last to leave, not the first that went unsaid"
+    );
+    assert_eq!(left.over(at(61)), None, "once said, they aren't again");
+
+    assert_eq!(
+        left.says(at(90), "01e4"),
+        Leaving::Later(Duration::from_secs(30)),
+        "the minute after is paced from the count's line"
+    );
+    assert_eq!(
+        left.over(at(120)),
+        named(1, "01e4"),
+        "and its count names its own last, none of the minute before"
+    );
+    assert!(
+        !unsaid(&left.says(at(180), "01f5")),
+        "one that leaves a minute after a count is said"
+    );
+    assert_eq!(left.over(at(240)), None, "and none is counted after it");
 }
 
 /// A watch for 01b8 opened at `worker`, answered that it watches.
