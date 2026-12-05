@@ -1190,13 +1190,22 @@ hearing the other end is said at the next look:
   where the quest ended, then stops sharing it and isn't taken up
   again, its record left as it is. Where the README that ended it is
   one a worker given the quest to write wrote, taken as its writing
-  is, the end stops sharing it the same but takes none of its scratch
-  away, and the log says whose writing ended it and where the scratch
-  is: a worker may end a quest it was given to write, never have that
-  machine's files of it swept at its word. The ended README may cross
-  on before the share stops, and another machine sharing the quest,
-  hearing it ended from a machine of the person's, still takes its own
-  scratch away.
+  is over a README here that said the quest was live, the end stops
+  sharing it the same but takes none of its scratch away, and the log
+  says whose writing ended it and, where there is scratch, where it
+  is kept: a worker may end a quest it was given to write, never have
+  that machine's files of it swept at its word. Whose writing ended
+  it is kept in the quest's ledger before that README is written, so
+  an end started again between the two keeps the scratch still. It is
+  forgotten once the README here says the quest is live, so a quest a
+  person sets live again and ends later is swept as any is, and a
+  README a worker writes of a quest already ended here changes
+  nothing of whose end it is. It goes with the ledger as the share
+  stops, so a quest shared again while its README still says it ended
+  is swept as one a person ended. Each link looks on its own, so the
+  ended README may cross on before the share stops, and another
+  machine sharing the quest that has it by then, hearing it ended
+  from a machine of the person's, still takes its own scratch away.
   An end that names it live after
   that brings it back, as reopening it there does, unless its README's
   changes are this machine's alone: one only this machine wrote, as a

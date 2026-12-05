@@ -1971,22 +1971,88 @@ impl Exchange {
 
     /// Stops sharing quest `id`, ended here and at the other end, once
     /// its scratch here is taken away ([`Self::swept`]), saying whether
-    /// it stopped. One a worker's README ended ([`Ledger::ended_by`])
-    /// stops at once with none of its scratch here taken away, said with
-    /// where that is: a worker given a quest to write may end it, never
-    /// have this machine's files of it swept at its word.
+    /// this look is done with it. One a worker's README ended
+    /// ([`Ledger::ended_by`]) stops at once with none of its scratch
+    /// here taken away, said with where that is: a worker given a quest
+    /// to write may end it, never have this machine's files of it swept
+    /// at its word. Whose end it is is read holding the ledger, as the
+    /// take of a worker's README holds it from before the README is
+    /// written, so a look between the two reads both or neither; one
+    /// another link stopped since this look began is let be, its ledger
+    /// gone with whose end it was.
     fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        let why = match &ledgers.look(id)?.ended_by {
-            Some(worker) => format!(
-                "was ended by what {worker}, a worker, wrote of it, with none of its scratch \
-                 here taken away, which is {}",
-                self.places.scratch.join(id).display()
-            ),
-            None if self.swept(id) => format!("has ended here and on {}", self.other),
-            None => return Ok(false),
+        let ended_by = {
+            let held = ledgers.hold(id)?;
+            if !ledgers.shares(id) {
+                return Ok(true);
+            }
+            if !self.places.ended(id) {
+                return Ok(false);
+            }
+            held.ledger.ended_by.clone()
         };
+        let Some(worker) = ended_by else {
+            if !self.swept(id) {
+                return Ok(false);
+            }
+            let why = format!("has ended here and on {}", self.other);
+            self.stop(ledgers, id, &why)?;
+            return Ok(true);
+        };
+        let scratch = self.places.scratch.join(id);
+        if scratch.exists() {
+            said!(
+                "{id}'s scratch here is kept, at {}, since what {worker}, a worker, wrote \
+                 of it ended it, and no worker's word takes this machine's files away",
+                scratch.display()
+            );
+        }
+        let why = format!("was ended by what {worker}, a worker, wrote of it");
         self.stop(ledgers, id, &why)?;
         Ok(true)
+    }
+
+    /// Forgets whose writing ended quest `id`, whose README here says it
+    /// is live: a worker's end stands only while the quest stays ended,
+    /// so one a person set live again and ends later is the person's to
+    /// end. Read again holding the ledger, as a worker's take keeps
+    /// whose end it is before it writes the README that says so. Answers
+    /// the ledger as it stands after.
+    fn lives_again(&self, ledgers: &Ledgers, id: &str) -> io::Result<Arc<Ledger>> {
+        {
+            let mut held = ledgers.hold(id)?;
+            let live = ledgers.shares(id) && !self.places.ended(id);
+            if live && held.ledger.ended_by.take().is_some() {
+                held.keep()?;
+            }
+        }
+        ledgers.look(id)
+    }
+
+    /// Enters in quest `id`'s held ledger whose writing ends it, as the
+    /// other end's README, a worker's, is about to be taken holding
+    /// `body`: the worker's where its README says the quest ended and
+    /// this machine's doesn't, nobody's where the worker's says it is
+    /// live, and as it stood where both say it ended, since a person's
+    /// end a worker writes again is the person's still. A worker's end
+    /// is kept before its README is written, so no look and no node
+    /// started again between the two finds a README that ended the quest
+    /// with no word of whose writing it is.
+    fn ends_by_worker(&self, id: &str, held: &mut Held, body: Option<&[u8]>) -> io::Result<()> {
+        let ends = body.is_some_and(|body| has_ended(&String::from_utf8_lossy(body)));
+        let ended_by = match (ends, self.places.ended(id)) {
+            (false, _) => None,
+            (true, false) => Some(self.other.clone()),
+            (true, true) => return Ok(()),
+        };
+        if held.ledger.ended_by == ended_by {
+            return Ok(());
+        }
+        held.ledger.ended_by = ended_by;
+        if held.ledger.ended_by.is_some() {
+            held.keep()?;
+        }
+        Ok(())
     }
 
     /// Takes ended quest `id`'s scratch away on this machine, as
@@ -2318,6 +2384,11 @@ impl Exchange {
                 passed_over.insert(id);
                 continue;
             }
+            let looked = if !ended && looked.ended_by.is_some() {
+                self.lives_again(&ledgers, &id)?
+            } else {
+                looked
+            };
             // A quest newly said, or whose whole record this link carries
             // now where it carried only its README, or the other way, is
             // walked and said whole. So is one said ended and live again:
@@ -3993,13 +4064,10 @@ impl Exchange {
             Whole::As(Settled::Keep) => None,
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
-                let written = quest.write(&shared, body, mode)?;
                 if self.worker && key == README {
-                    // Whether its README, now this end's, says the quest
-                    // ended, so its end takes no scratch away here.
-                    let ends = body.is_some_and(|body| has_ended(&String::from_utf8_lossy(body)));
-                    held.ledger.ended_by = ends.then(|| self.other.clone());
+                    self.ends_by_worker(id, &mut held, body)?;
                 }
+                let written = quest.write(&shared, body, mode)?;
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
                     self.journey_taken(id, &mut held.ledger, theirs, text);
