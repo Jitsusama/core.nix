@@ -40429,6 +40429,14 @@ exec sleep 30 >/dev/null 2>&1
                 asked(work, Counts::Run),
                 "cores {what}: as the run of that work is"
             );
+            // Our council's round on this rule: every door refuses a
+            // start naming cores, and one that reached the weighing
+            // all the same is still weighed as the start it is.
+            assert_eq!(
+                asked(work, Counts::Always),
+                (true, true),
+                "cores {what}: only an ask of where is weighed as a run"
+            );
         }
     }
 
@@ -40462,6 +40470,20 @@ exec sleep 30 >/dev/null 2>&1
                 Placement::Refused { .. }
             ),
             "where work would go is refused a machine holding all it holds, as a spawn's start is"
+        );
+        // Our council's round on asks naming cores: the rule was shown
+        // of the weighing alone, never at the door an ask arrives by.
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let by_cores = Work {
+            prefers: vec![four],
+            ..run_of("skiff", "").work
+        };
+        assert!(
+            matches!(
+                placement_through(socket.clone(), Request::Place(by_cores)).await,
+                Placement::Placed { ref machine, .. } if machine == "skiff"
+            ),
+            "but one naming cores asks of a run, so it is told the machine the run reaches"
         );
         let came = run_through(socket.clone(), run_of("skiff", "echo ran"))
             .await
