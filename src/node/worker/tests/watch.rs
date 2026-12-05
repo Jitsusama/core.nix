@@ -169,3 +169,73 @@ async fn a_watchs_first_state_holds_the_end_of_its_hold_whatever_others_ended() 
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+// The follow-up to #953: a watch's first state read each message it
+// holds on the node's one thread, a thousand files for a watch opened
+// again from a marker. So while a disk was slow to open them the node
+// answered nobody, a person's own asks among them.
+#[tokio::test]
+async fn a_watchs_first_state_is_read_while_the_node_answers_others() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = json!({"Presence": {"presence": presence("01b7", "7WRKR7")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+
+        let now = jiff::Timestamp::now();
+        let word = format!("{}-P9R1KI-1-a", now.as_millisecond());
+        let body = json!({
+            "v": 1, "id": word, "at": now.to_string(), "from": "P9R1KI",
+            "to": ["@7WRKR7"], "text": "a word",
+        });
+        held.send_here(&word, body);
+
+        let watching = |recent: usize| {
+            let mut watch = Client::connect(&worker).patient(Duration::from_secs(10));
+            let asked = json!({"Watch": {"session": "01b7", "recent": recent}});
+            assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+            watch
+        };
+        let first = |mut watch: Client| {
+            let state = watch.next();
+            let messages = state["MessagesChanged"]["messages"].as_array().cloned();
+            let ids: Vec<String> = (messages.expect("a first state").iter())
+                .filter_map(|message| message["id"].as_str().map(str::to_owned))
+                .collect();
+            ids
+        };
+        let began = Instant::now();
+        while !first(watching(1)).contains(&word) {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+
+        // Let go as this ends, however it ends, so a node that waits
+        // on a read is let on and the test fails rather than hangs.
+        let reads = held.hold_reads();
+        let slow = watching(1);
+        assert_eq!(
+            first(watching(0)),
+            Vec::<String>::new(),
+            "another watch is answered while the first reads its messages"
+        );
+        drop(reads);
+        assert_eq!(
+            first(slow),
+            [word],
+            "and the first is sent its state once the store gives it"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
