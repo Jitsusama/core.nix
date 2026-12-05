@@ -198,6 +198,26 @@ mod tests {
     }
 
     #[test]
+    fn a_table_that_names_no_list_it_fills_opens_nothing() {
+        // Lists told apart by their place alone would hide which fence
+        // each unit is opened to from whoever reads the file.
+        for text in [
+            r#"[["changes/git.example/jsama/tern"], [], []]"#,
+            r#"[["changes/git.example/jsama/tern"]]"#,
+            r#"[[], [], ["changes/git.example/jsama/tern"]]"#,
+            "[]",
+        ] {
+            let (open, why) = table(text);
+            assert_eq!(open, Open::shut(), "{text} opens nothing");
+            assert!(
+                why.as_deref()
+                    .is_some_and(|why| why.contains("expected a map")),
+                "{text} says why: {why:?}"
+            );
+        }
+    }
+
+    #[test]
     fn only_a_sealed_table_is_taken_and_an_unnamed_one_opens_nothing() {
         let tern = unit("changes/git.example/jsama/tern/12");
         let folder = tempfile::tempdir().expect("a folder");
