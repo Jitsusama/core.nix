@@ -32593,6 +32593,70 @@ esac
         drop(holders);
     }
 
+    // Council 000037: a waiting holder heard nothing, so it couldn't tell
+    // its place in a queue from a node that took its ask and would never
+    // answer, and a program woken under such a node waited until a key.
+    #[tokio::test]
+    async fn a_holder_that_asks_is_told_its_turn_waits_until_it_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let at = jiff::Timestamp::now().to_string();
+        let heard = |session: &str, one: usize, at: &str| {
+            json!({"session": session, "addresses": [format!("TURN0{one}")],
+                   "groups": [], "busy": false, "state": "listening", "at": at})
+        };
+        let sessions = [
+            "s-turn-0", "s-turn-1", "s-turn-2", "s-turn-3", "s-told", "s-quiet",
+        ];
+        for (one, session) in sessions.iter().enumerate() {
+            store.start_here(session, heard(session, one, &at), false);
+        }
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        // As many as go at once take every place.
+        let mut holders = Vec::new();
+        for session in &sessions[..4] {
+            let mut holder = Speaking::to(&socket).await;
+            holder.ask(json!({"Turn": {"session": session}})).await;
+            let answered = holder.next().await;
+            assert_eq!(answered, json!({"Ok": "Turn"}), "it goes at once");
+            holders.push(holder);
+        }
+        // The next, asking to be told, hears that it waits, and again.
+        let mut told = Speaking::to(&socket).await;
+        told.ask(json!({"TurnTold": {"session": "s-told"}})).await;
+        for said in ["at once", "again"] {
+            let waits = told.next().await;
+            assert_eq!(waits, json!({"Ok": "Waits"}), "it is told it waits, {said}");
+        }
+        // One that doesn't ask hears nothing until its turn, as before.
+        let mut quiet = Speaking::to(&socket).await;
+        quiet.ask(json!({"Turn": {"session": "s-quiet"}})).await;
+        let silent = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(silent.is_err(), "it hears nothing as it waits: {silent:?}");
+        // A turn its session is done with lets the one told through.
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("soon")
+            .to_string();
+        store.start_here("s-turn-0", heard("s-turn-0", 0, &later), false);
+        let turned = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = told.next().await;
+                if said != json!({"Ok": "Waits"}) {
+                    break said;
+                }
+            }
+        })
+        .await
+        .expect("its turn comes");
+        assert_eq!(turned, json!({"Ok": "Turn"}), "then it is given its turn");
+        let still = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(still.is_err(), "the one behind it waits on: {still:?}");
+        drop(holders);
+    }
+
     // WCJQSG (2026-11-18): a refused start must never wait on the person,
     // so one with room again within a minute waits and goes through.
     #[tokio::test]
