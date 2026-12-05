@@ -7994,9 +7994,12 @@ impl<S: Store> Shared<S> {
         if let Some(log) = &self.placements {
             let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
             // An ask of where is kept once a minute, since every look
-            // at where work would go is one; work placed to run or to
-            // start is kept each time.
-            let kept = if counts == Counts::Never {
+            // at where work would go is one, and so is an ask to start
+            // that was placed nowhere, which its asker makes again each
+            // minute while the machine it needs is gone; work placed to
+            // run or to start is kept each time.
+            let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
+            let kept = if counts == Counts::Never || nowhere {
                 log.keep(&record, day)
             } else {
                 log.keep_each(&record, day)
@@ -36245,6 +36248,7 @@ esac
                 ask(&Request::PlaceToStart(work(nowhere.clone()))),
                 ask(&Request::Place(work(Vec::new()))),
                 ask(&Request::PlaceToStart(work(nowhere))),
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -36261,7 +36265,14 @@ esac
         let skiff = Some("skiff".to_owned());
         assert_eq!(
             placed,
-            [skiff.clone(), skiff.clone(), None, skiff, None],
+            [
+                skiff.clone(),
+                skiff.clone(),
+                None,
+                skiff.clone(),
+                None,
+                skiff
+            ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         let mut records: Vec<placements::Record> = fs::read_dir(&kept)
@@ -36277,9 +36288,12 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, false],
-            "only the ask its asker starts here is kept as a start; each ask to start \
-             is kept, and the plain ask within a minute of the first isn't"
+            [false, true, false, true],
+            "only an ask its asker starts here is kept as a start, each time; one \
+             placed nowhere is kept once a minute, beside the plain asks and not \
+             in their place, so the first is and the one within a minute of it \
+             isn't: a start held for a machine that is gone is asked again each \
+             minute, and each line holds every machine's facts"
         );
         let placed = |record: &placements::Record, machine: &str| {
             record.loads.get(machine).map_or(0, |load| load.placed)

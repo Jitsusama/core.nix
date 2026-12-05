@@ -4312,6 +4312,11 @@ same. An ask of where work would go, a `"Place"` or a judgement of
 `"Takes"`, is kept at most once a minute, by its `at`, since each
 line holds every machine's facts and a busy node is asked thousands
 of times an hour; work placed to start or to run is kept each time.
+An ask to start or to run that is placed nowhere is kept at most
+once a minute too, since one held for a machine that is gone is
+asked again each minute; any ask placed nowhere is counted apart
+from those placed, so it never takes the minute's line from one a
+replay reads. A `"Start"` placed nowhere is still kept each time.
 When a day's file is
 first written, and as a node keeps its first line, the files of days
 more than 3 before it are let go, so the log holds about three days;
