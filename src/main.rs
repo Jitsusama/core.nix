@@ -4924,6 +4924,7 @@ fn shared_within(
     let (tell, told) = std::sync::mpsc::channel();
     let run = (quest.clone(), to.clone(), Arc::clone(&done));
     let (marks, socket) = (shares.clone(), socket.to_owned());
+    let read = matches!(gift, Gift::Read);
     std::thread::spawn(move || {
         let (quest, to, done) = run;
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
@@ -4964,26 +4965,37 @@ fn shared_within(
             })
         });
     let taken = done.1.load(Ordering::Relaxed);
-    (reached, writing_left(&marks, (&to, &quest), taken))
+    (reached, writing_left(&marks, (&to, &quest), (read, taken)))
 }
 
 /// What stands of the machine `to`'s writing of `quest` as a share
-/// answers, `taken` saying whether that share took it back: `given`
-/// where its mark says then that it writes the quest, `taken-back`
-/// where the share took it back and none gave it since, and nothing
-/// where it only reads it. A writing taken back and given again since,
-/// as a carry waiting on the quest's ledger gives it, is said on stderr
-/// with what takes it back, so what the share said as it took it
-/// doesn't stand unmended.
-fn writing_left(marks: &Places, (to, quest): (&str, &str), taken: bool) -> Option<&'static str> {
+/// answers, `read` saying whether that share asked `--read` and `taken`
+/// whether it took the writing back: `given` where its mark says then
+/// that it writes the quest, `taken-back` where the share took it back
+/// and none gave it since, and nothing where it only reads it. A
+/// writing that stands as a `--read` answers, given since that share
+/// took it back or found none to take, as a carry waiting on the
+/// quest's ledger gives it, is said on stderr with the command that
+/// takes it back, so what the share was asked doesn't stand unmended
+/// and unsaid.
+fn writing_left(
+    marks: &Places,
+    (to, quest): (&str, &str),
+    (read, taken): (bool, bool),
+) -> Option<&'static str> {
     if !writes_it(marks, to, quest) {
         return taken.then_some("taken-back");
     }
-    if taken {
+    if read {
+        let though = if taken {
+            "again, though this share took its writing back"
+        } else {
+            "as this share answers, though --read asked that it only read"
+        };
         tell!(
-            "mycelium: {quest} is given to {to} to write again, though this share took \
-             its writing back: another gave it since, as a carry of it does. Share it \
-             with --read again to take it back"
+            "mycelium: {quest} is given to {to} to write {though}: another gave it \
+             since, as a carry of it does. `mycelium share {quest} --to {to} --wait \
+             --read` takes it back"
         );
     }
     Some("given")
