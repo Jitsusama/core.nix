@@ -4680,9 +4680,13 @@ Scope {
     // the launcher opens, since the places before were left.
     property var lastPlace: null
     property var placeHeld: []
+    // How many times the steps have been set, counted in place so counting
+    // tells no binding, for a fill to say how many of them were its own.
+    readonly property var stepsSet: ({ times: 0 })
     // Called as held changes, before the field is set for the new place,
     // so where the launcher is still says where the place left was left.
     onHeldChanged: {
+        stepsSet.times += 1;
         Qt.callLater(rowsPlaced);
         // Leaving the line a page offered ends its foot and its Return's wait, so a line
         // reached later at the same depth isn't said to be a page's.
@@ -9286,8 +9290,17 @@ Scope {
     // 126 after one closed at home (Y2YBTS, 2026-11-10). Each is written
     // only when it holds something, since every write of held sets off
     // every binding that reads it, the same steps or not.
-    function leaveSteps() {
-        if (held.length > 0)
+    //
+    // Asked to let them stand, as a kept place's fill does of the steps
+    // its chord drew (Held.standsOpened), they're kept, and home is the
+    // place the next step leaves, as it was when they were emptied first:
+    // the place then set over them weighs the foot's room afresh and lets
+    // a flash go, as a place opening does, where over its own steps it
+    // would do neither.
+    function leaveSteps(stand) {
+        if (stand === true)
+            placeHeld = [];
+        else if (held.length > 0)
             held = [];
         if (jumpsBack.length > 0)
             jumpsBack = [];
@@ -11795,8 +11808,12 @@ Scope {
         open = true;
         openingInto = false;
         feltSpan("opening", opened);
-        if (!source)
+        if (!source) {
+            // Steps a fill let stand for a place no collection is any more.
+            if (held.length > 0)
+                held = [];
             return;
+        }
         held = [placeStep(source)];
         entering = null;
         const placed = KeyTimes.now();
@@ -12230,9 +12247,14 @@ Scope {
             listedInDrawer = false;
             // Left behind once the card is gone (leaveSteps), so an opening
             // finds home already there and pays only for steps taken while
-            // shut.
+            // shut. A kept place's fill finds the steps its chord drew, and
+            // steps into the same place the moment this is done, so they
+            // stand: emptied here and set again there, every binding that
+            // reads them ran out to home and back, 8 ms of the longest stall
+            // in 38 of Joel's 61 openings into a kept place, and in one of
+            // his 28 of home (2026-12-03 to 04).
             leavingLater.stop();
-            leaveSteps();
+            leaveSteps(Held.standsOpened(held, fillingPlace));
             lap("forgetting");
             often = picks.counts();
             lately = picks.lately();
@@ -13322,6 +13344,7 @@ Scope {
         waking = true;
         // A place a chord opened, opened whole now, as its chord would.
         const place = openInto;
+        const setBefore = stepsSet.times;
         // Cleared however the fill ends, so no later open defers home
         // with no slice to follow.
         fillOpening = true;
@@ -13345,6 +13368,7 @@ Scope {
             fillOpening = false;
         }
         fillJoined = choicesJoined - joinedBefore;
+        fillStepped = stepsSet.times - setBefore;
         wakeBegan = KeyTimes.now();
         feltSpan("filling", began);
         wakeLater();
@@ -13510,9 +13534,11 @@ Scope {
     property bool fillFinding: false
     property bool fillFindsHome: false
     // Whether filled() is opening it, as only a fill it runs has a slice
-    // to come, and how many times the choices were joined inside it.
+    // to come, and how many times the choices were joined and the steps
+    // set inside it.
     property bool fillOpening: false
     property int fillJoined: 0
+    property int fillStepped: 0
     // What ran it, whether it searched home again, when after the fill,
     // what it took and how many times it joined the choices, said with
     // the sources' waking.
@@ -14172,7 +14198,7 @@ Scope {
     function fillSaid(took) {
         const worked = Math.round(fillWorked);
         const figures = { filling: Math.round(took), fillWorked: worked, fillParts: fillParts,
-            fillJoined: fillJoined,
+            fillJoined: fillJoined, fillStepped: fillStepped,
             fillFrom: Math.round(fillFrom), verbs: openVerbsWeighed,
             filledBy: openFilledBy,
             woke: openWoke,

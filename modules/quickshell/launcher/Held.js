@@ -389,6 +389,16 @@ function placeOf(steps) {
     }).join("\u0001");
 }
 
+// Whether an opening lets the steps it finds stand rather than emptying
+// them to home: only a fill opening a kept place whole (`filling`) does,
+// of steps it found, since its chord drew that place's steps before its
+// frame and the fill sets the same place the moment the opening is done.
+// Any other opening finds what the last one left, or what was stepped
+// into while shut, and those go.
+function standsOpened(steps, filling) {
+    return filling === true && steps.length > 0;
+}
+
 // What the launcher's remaking answers its caller, from `made`: "made"
 // when every step was made again, "kept" when one was kept as it was,
 // and "left" when steps were left.
