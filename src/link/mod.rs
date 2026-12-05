@@ -898,12 +898,14 @@ impl Homed {
             (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
                 "{other} spoke of a quest having said nothing of what its machine declares, \
                  as an end whose node doesn't answer does, so until that node answers it is \
-                 shared only the quests given to it, and nothing it says of one is taken, as \
-                 with a worker"
+                 shared only the quests given to it, and of what it says of one only what \
+                 it was given to write is taken, as with a worker, though no quest it names \
+                 is taken up as one it began"
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
-                 it, and nothing it says of one is taken"
+                 it, and of what it says of one only what it was given to write is taken, a \
+                 quest it began among them"
             )),
             (_, _, Carrying::AsMade) => None,
         }
@@ -5271,8 +5273,15 @@ impl<S: Store> End<S> {
                 // Served as a worker in what is shared alone: the gates
                 // a worker's way in is given, and what a worker may not
                 // ask ([`Self::refused_of_worker`]), go by the way in.
+                // One that never said it is a worker begins no quest:
+                // that would mark for good what a slow node misled.
                 if carrying == Carrying::AsWorker {
-                    self.exchange = self.exchange.take().map(Exchange::for_worker);
+                    let served = if self.homed.there == There::Worker {
+                        Exchange::for_worker
+                    } else {
+                        Exchange::for_worker_undeclared
+                    };
+                    self.exchange = self.exchange.take().map(served);
                 }
                 self.homed.began_said(carrying, &self.other)
             }
@@ -20143,6 +20152,51 @@ mod tests {
             shared.iter().any(|frame| names(frame, CHILD)),
             "tern is a worker by its way in, so skiff waits on nothing it declares and \
              says the child given to it at its first look: {shared:?}"
+        );
+    }
+
+    // Council 000039, where a worker's begun quest met this rule: an end
+    // served as a worker only for speaking of a quest undeclared, as a
+    // machine of the person's own whose node is slow is, had each quest
+    // it named that this machine didn't know taken up as one a worker
+    // began, and marked so for good, though the link ends the minute its
+    // node answers.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_served_as_a_worker_for_speaking_undeclared_begins_no_quest() {
+        const NEW: &str = "QEST-20261205-BEGUN1";
+        let names_new = || {
+            Frame::Share(Say::Shares {
+                quests: vec![NEW.to_owned()],
+                scratch: BTreeMap::new(),
+                clones: BTreeMap::new(),
+                ended: BTreeSet::new(),
+                above: BTreeSet::new(),
+            })
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (undeclared, declared) = (dir.path().join("undeclared"), dir.path().join("declared"));
+        let home = top_and_child(&undeclared, None);
+        let starting = starting_declaring(&undeclared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(None);
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            !home.ledgers().shares(NEW),
+            "tern, undeclared, names a quest skiff doesn't know, and skiff takes up none \
+             as one a worker began on the word of an end that never said it is one"
+        );
+
+        let home = top_and_child(&declared, None);
+        let starting = starting_declaring(&declared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(Some(declares(true)));
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            home.ledgers().shares(NEW),
+            "tern, which declares itself a worker, names the same, and skiff takes it up \
+             as one tern began"
         );
     }
 

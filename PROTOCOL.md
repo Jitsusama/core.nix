@@ -872,8 +872,9 @@ Three seams shape a link:
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
-  of any quest is taken: what it writes to one it was given stays on
-  it, as does a quest it began. Its `Ended` for a session this node
+  of a quest is taken unless that quest was given to it to write, as
+  one it began is once taken up: what it writes to one it was given
+  to read stays on it. Its `Ended` for a session this node
   keeps through its machine's link is held 20 seconds by a node that
   is nobody's worker, counted from the first said, before it is
   carried out, and dropped where the session returns first: a
@@ -1192,6 +1193,51 @@ machines sharing the quest, so none of its runs reaches this machine's
 trees. Each file taken is said in the node's log, with the worker that
 wrote it.
 
+A quest a worker began is taken up, so what a lane on a room makes
+reaches the machines this one shares with. One a worker names in
+`Shares`, for the first time on a link, under an id shaped as a
+quest's, of which this machine has no record and no ledger, is marked
+in `given` as given to that worker to write, by the node itself, and
+shared from here. Its
+files then come as a worker's of any quest given to write do, each a
+new file, and it is served on as any quest here is; the node's log
+says once which worker began which. Only an end that is a worker by
+its way in, or that declares itself one, begins a quest. One served
+as a worker for speaking of a quest undeclared, as below, begins none
+while that link stands, even once it declares itself a worker: the
+mark is for good, and its node may yet answer that it is none. At most
+64 quests one worker began
+stand here at once, each marked in `begun` for good: one stands while
+this machine shares it, and for a day after it was begun, so a worker
+ending each it began begins no more for that. The next is refused and
+said, and waits for the next link, as does one that couldn't be taken
+up and one this machine comes not to know later on a link, since a
+worker says a quest whole only when it is new to a link; others new
+to the link are judged still. A quest this machine knows is refused
+as ever: one whose record is here, shared or not, one this machine
+gave that worker by a person's act, and one that worker began that
+was taken up, which its mark in `begun` says for good, so one a
+person here took back, stopped and took away stays away. Known is
+judged on this machine
+alone, so a worker that names the id of a quest another machine holds
+unshared has that machine, served the quest from here, set its own
+record aside in `before-share/` and take the worker's. That machine's
+log says the move, where the copy lies and which machine it took the
+quest from, though not that a worker began it, which this machine's
+log alone says; nothing takes a copy set aside away. No gate or lend
+is started, and no gate's file and no outbox file taken, of a quest a
+worker began, since those run this machine's commands and such a quest
+is here by the worker's word alone. For the same reason no group of
+sessions is told a finding of one, which names its group by its own
+README: the node's log says it. A begun quest whose README says it
+ended is shared here no longer once that README lands, as any ended
+quest a worker names no more is, so files of it not yet come stay on
+the worker. On the worker, `mycelium share
+QEST-... --to MACHINE --wait` shares the quest and waits until this
+machine holds each file the worker does, so it ends `behind` where the
+worker holds a harness log or a file past 16 MiB, though the rest is
+here.
+
 A machine that declares itself a worker, as a room does, shares quests
 only over a link whose other end has declared itself none, as the
 machine it works for does, whichever end dialled, or whose other end
@@ -1273,7 +1319,9 @@ saying falsely to a worker that it is no worker, or that it made the
 worker, is heard as the worker's home is: it reads the quests that
 worker shares and writes into them, as the home does, and the worker
 says what was written on to its home as its own, where a worker's
-files are taken only of a quest given to it to write. An end saying
+files are taken only of a quest given to it to write, as a quest that
+end plants on the worker is once the worker names it to its home, as
+one the worker began. An end saying
 falsely to a machine that is no worker that it is none either, or
 that it declares nothing, as a room on a link it dialled could, is
 shared with as the person's own: it is sent every quest that machine
