@@ -28464,6 +28464,206 @@ esac
         );
     }
 
+    /// Has the person's own login tell HARBOR, on the tern `tern`
+    /// plays, a word as its ask `id`, under `talk` where it names
+    /// one, and tern take it: the id the word went to tern under,
+    /// which names its talk.
+    async fn tells_harbour(tern: &mut PlayedTern, id: u64, talk: Option<&str>) -> String {
+        let mut steer = json!({"text": "how goes it?", "from": "joel"});
+        if let Some(talk) = talk {
+            steer["id"] = json!(talk);
+        }
+        let asking = json!({"id": id, "ask": "steer", "address": "HARBOR", "steer": steer});
+        tern.client.ask(asking).await;
+        let link::Frame::Steer { ask, steer, .. } = tern.asked().await else {
+            panic!("skiff asks tern to tell it");
+        };
+        let took = link::Frame::Started {
+            ask,
+            reply: Ok(Response::Steered {
+                machine: "tern".to_owned(),
+                by: None,
+                carries_on: false,
+                carries_with: false,
+            }),
+        };
+        says(&mut tern.writing, &[took]).await;
+        let answered = tern.client.next().await;
+        assert!(answered["error"].is_null(), "it is told: {answered}");
+        let talk = steer["id"].as_str().expect("it goes with a talk");
+        talk.to_owned()
+    }
+
+    /// The word of the person's the node at `socket` keeps under `id`.
+    fn persons_word(socket: &Path, id: &str) -> Value {
+        let kept = fs::read_to_string(socket.with_file_name("said.jsonl"))
+            .expect("the person's words are kept");
+        let mut words = kept
+            .lines()
+            .map(|word| serde_json::from_str::<Value>(word).expect("a JSON line"));
+        words
+            .find(|word| word["id"] == id)
+            .unwrap_or_else(|| panic!("a word is kept under {id}: {kept}"))
+    }
+
+    /// The `said` record the node `client` speaks to serves under
+    /// `id`, listed as its ask `ask`.
+    async fn said_record(client: &mut Speaking, ask: u64, id: &str) -> Value {
+        let listing = json!({"id": ask, "ask": "list", "kind": "said"});
+        client.ask(listing).await;
+        let records = client.next().await["records"].clone();
+        let key = json!(format!("said:{id}"));
+        let served = records.as_array().into_iter().flatten();
+        let mut served = served.filter(|record| record["key"] == key);
+        let record = served.next().cloned();
+        record.unwrap_or_else(|| panic!("a record is served under {id}: {records}"))
+    }
+
+    /// The lines the node said of a talk told to tern that holds `part`.
+    fn said_of_talks(part: &str) -> Vec<String> {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.contains(" of what HARBOR on tern is told "))
+            .filter(|line| line.contains(part))
+            .collect()
+    }
+
+    // 259FDF08's ruling on #923 (81f5a15c): a word kept naming a talk
+    // that never opened here names one nothing will ever mark.
+    #[tokio::test]
+    async fn a_word_whose_talk_didnt_open_here_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        // One whose talk opens is kept with it, as it was.
+        let talk = tells_harbour(&mut tern, 2, None).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(word["talk"], json!(talk), "kept with its talk: {word}");
+        assert!(
+            replies.join(format!("{talk}.jsonl")).is_file(),
+            "which stands here"
+        );
+        assert_eq!(
+            said_of_talks(""),
+            Vec::<String>::new(),
+            "and of a talk that stands the log says nothing"
+        );
+        // A file stands where its talks were, so the next opens none.
+        fs::remove_dir_all(&replies).expect("its talks go");
+        fs::write(&replies, "").expect("a file in their place");
+        let talk = tells_harbour(&mut tern, 3, None).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(
+            (&word["text"], &word["machine"], word.get("talk")),
+            (&json!("how goes it?"), &json!("tern"), None),
+            "kept under the id it went to tern by, and naming no talk: {word}"
+        );
+        let unopened = said_of_talks(" didn't open here: ");
+        let line = format!("the talk {talk} of what HARBOR on tern is told didn't open here: ");
+        assert!(
+            unopened.len() == 1 && unopened[0].starts_with(&line),
+            "and the log names it by that id, once: {unopened:?}"
+        );
+    }
+
+    // The council on that change: the link keeps what the far end
+    // answers by whether the talk's file stands, not by whether it
+    // opened, so the word goes by that too.
+    #[tokio::test]
+    async fn a_word_whose_talk_opened_but_doesnt_stand_here_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        // What stands under its id opens, but is no file to keep lines.
+        fs::create_dir_all(&replies).expect("its talks' folder");
+        std::os::unix::fs::symlink("/dev/null", replies.join("t2.jsonl")).expect("a link");
+        let talk = tells_harbour(&mut tern, 2, Some("t2")).await;
+        let word = persons_word(&socket, &talk);
+        assert_eq!(
+            (talk.as_str(), word.get("talk")),
+            ("t2", None),
+            "kept under its id, naming no talk: {word}"
+        );
+        assert_eq!(
+            said_of_talks(" didn't open here: "),
+            Vec::<String>::new(),
+            "it opened"
+        );
+        let unkept = said_of_talks("the talk t2 ");
+        let line = " doesn't stand as a file, so the person's word names no talk";
+        assert!(
+            unkept.len() == 1 && unkept[0].ends_with(line),
+            "and the log says its word names none: {unkept:?}"
+        );
+    }
+
+    // The third council on that change: a word for a session here
+    // goes by the same rule, its talk opened onto what is no file.
+    #[tokio::test]
+    async fn a_word_for_a_session_here_whose_talk_is_no_file_is_kept_without_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let folder = dir.path().join("skiff");
+        let mut private = fs::DirBuilder::new();
+        private.recursive(true).mode(0o700);
+        private.create(folder).expect("the node's folder");
+        let store = Memory::default();
+        let here = json!({
+            "session": "1e51", "addresses": ["OAR002"],
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        store.start_here("1e51", here, true);
+        let replies = inboxes(&socket).join("OAR002").join("replies");
+        fs::create_dir_all(&replies).expect("its talks' folder");
+        std::os::unix::fs::symlink("/dev/null", replies.join("t2.jsonl")).expect("a link");
+        let _node = alone(&store, "skiff", &socket);
+        listed(socket.clone(), "1e51").await;
+        asks_as_person(&socket);
+        let said = Request::Steer {
+            address: "OAR002".to_owned(),
+            steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+        };
+        let told = ask(socket.clone(), said).await;
+        assert!(
+            matches!(told, Ok(Response::Steered { .. })),
+            "it is told: {told:?}"
+        );
+        let word = persons_word(&socket, "t2");
+        assert_eq!(word.get("talk"), None, "kept naming no talk: {word}");
+        let said = crate::lines::said().into_iter();
+        let line = "the talk t2 of what OAR002 on skiff is told opened here but doesn't stand";
+        let unkept: Vec<String> = said.filter(|said| said.starts_with(line)).collect();
+        assert_eq!(unkept.len(), 1, "and the log says so, once: {unkept:?}");
+    }
+
+    #[tokio::test]
+    async fn a_word_kept_without_its_talk_is_served_unmarked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
+        let replies = inboxes(&socket).join("HARBOR").join("replies");
+        fs::create_dir_all(replies.parent().expect("its inbox")).expect("its inbox");
+        fs::write(&replies, "").expect("a file where its talks would be");
+        let talk = tells_harbour(&mut tern, 2, None).await;
+        // A file under its id comes to stand since, saying it was
+        // taken up.
+        fs::remove_file(&replies).expect("the file goes");
+        fs::create_dir_all(&replies).expect("its talks are there again");
+        let delivered = json!({"stage": "delivered", "at": "2026-11-15T12:00:01Z"});
+        fs::write(
+            replies.join(format!("{talk}.jsonl")),
+            format!("{delivered}\n"),
+        )
+        .expect("a line under its id");
+        let record = said_record(&mut tern.client, 3, &talk).await;
+        assert_eq!(
+            (record.get("talk"), record.get("taken_up")),
+            (None, None),
+            "served with no talk, and unmarked: {record}"
+        );
+    }
+
     #[tokio::test]
     async fn an_agents_start_goes_to_another_machine_on_ground_as_firm() {
         let dir = tempfile::tempdir().expect("a temporary folder");
