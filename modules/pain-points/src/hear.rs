@@ -1312,7 +1312,11 @@ fn route_waiting(
 /// Asks the ledgers' keeper to steer the pains no owner has, those heard
 /// too late for their owners, and marks each the note names as gone to
 /// the keeper once the note went; one it had no room to name waits for
-/// the next run's note, since only a note naming it joins its thread. Of
+/// the next run's note, since only a note naming it joins its thread. A
+/// note that failed spends a try of every pain waiting, named or not: a
+/// keeper that can't be sent this note can't be sent the next, so all
+/// are given up on together and said so, where one waiting untried
+/// behind the named would pass a day old with nothing said of it. Of
 /// a pain an owner was sent it hears nothing: that owner answers it, and
 /// a note of it cost the keeper a turn for words that were another's to
 /// act on. The hour counts those for the card.
@@ -1358,16 +1362,13 @@ fn note_for_keeper(
         .collect();
     let answer = send(keeper, &note);
     for n in late {
-        if !named.contains(&kept[n].key) {
-            continue;
-        }
         match answer {
-            Sent::Went => {
+            Sent::Went if named.contains(&kept[n].key) => {
                 kept[n].to = Some(keeper.clone());
                 kept[n].routed_at = Some(ears.at);
             }
             Sent::Failed | Sent::Late => kept[n].tries = kept[n].tries.max(SEND_TRIES) + 1,
-            Sent::Held | Sent::OutOfTime | Sent::Unstarted => {}
+            Sent::Went | Sent::Held | Sent::OutOfTime | Sent::Unstarted => {}
         }
     }
     let _ = keep(heard_at, kept);

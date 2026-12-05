@@ -421,15 +421,12 @@ fn a_keepers_note_marks_only_the_pains_it_names_and_the_next_takes_the_rest() {
     assert_eq!(failed.len(), 1, "one note a run: {failed:?}");
     let heard = place.heard();
     assert!(
-        heard.iter().all(|h| h.routed_at.is_none()
-            && h.tries
-                == if named(&failed[0], h) {
-                    SEND_TRIES + 1
-                } else {
-                    0
-                }),
-        "a note that failed marked a pain sent, or didn't spend a try of each pain it \
-         named and of those alone: {heard:?}"
+        heard.iter().filter(|h| named(&failed[0], h)).count() == route::NOTED_AT_MOST
+            && heard
+                .iter()
+                .all(|h| h.routed_at.is_none() && h.tries == SEND_TRIES + 1),
+        "a note that failed marked a pain sent, or didn't spend a try of every pain \
+         waiting, the two it had no room to name too: {heard:?}"
     );
     assert!(
         troubles.iter().any(|t| t == "1 sends failed"),
@@ -457,6 +454,31 @@ fn a_keepers_note_marks_only_the_pains_it_names_and_the_next_takes_the_rest() {
             && ["#e0,", "#e1,"].iter().all(|entry| next[0].contains(entry)),
         "the two said last, which the first note had no room for, didn't go in the next: \
          {next:?} {heard:?}"
+    );
+}
+
+/// Were only the named to spend a try, they would head each note until
+/// their tries ran out, and a pain behind them could pass a day old
+/// untried, in no note and counted in no trouble.
+#[test]
+fn a_keeper_no_note_reaches_is_given_up_on_for_every_pain_waiting() {
+    let place = Place::new("noted-never");
+    place.routes();
+    seventeen_heard_late(&place);
+    let mut troubles = Vec::new();
+    for _ in 0..SEND_TRIES {
+        (_, troubles) = keeper_noted(&place, Sent::Failed);
+    }
+    let given_up = format!("gave up on 17 pains the node never took after {SEND_TRIES} sends each");
+    assert!(
+        troubles.contains(&given_up),
+        "the two a failing keeper's notes had no room for weren't given up on with the \
+         fifteen named, so nothing said they went to no one: {troubles:?}"
+    );
+    let (after, _) = keeper_noted(&place, Sent::Went);
+    assert!(
+        after.is_empty(),
+        "a pain given up on was put in a note again: {after:?}"
     );
 }
 
