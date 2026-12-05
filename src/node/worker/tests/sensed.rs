@@ -585,3 +585,93 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
 }
+
+/// Each line the node said on this thread that opens with `opening`.
+fn said_opening(opening: &str) -> Vec<String> {
+    (crate::lines::said().into_iter())
+        .filter(|line| line.starts_with(opening))
+        .collect()
+}
+
+// A read a hold is refused is said on the node's log, by the hold the
+// kernel names and never by a word of the ask: the address asked for
+// is the asker's own text, so the line holds none of it. It is said
+// once a minute, however often it is asked.
+#[tokio::test]
+async fn a_hold_refused_a_cells_tray_is_said_once_by_its_hold_and_not_its_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    // Below 4343, so in b0b0d1ce, which no other read here is said by.
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4343), true));
+    tokio::task::spawn_blocking(move || {
+        for asked in [
+            json!({"Sensed": {"cell": "N0SUCH1"}}),
+            json!({"SensedWithin": {"cell": "N0SUCH1", "within": 30}}),
+        ] {
+            let answer = Client::connect(&worker).ask(&asked);
+            assert!(
+                answer["Ok"]["Unheld"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("runs no cell that senses by that address")),
+                "{asked} was answered {answer}"
+            );
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+    let refused = said_opening("b0b0d1ce, held here, asked what a cell senses");
+    assert_eq!(refused.len(), 1, "said once: {refused:?}");
+    assert!(
+        refused[0].ends_with("runs no cell that senses by that address"),
+        "{refused:?}"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("N0SUCH1")),
+        "no line holds what the ask said: {said:?}"
+    );
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
+
+// A process the node can name no one hold for is refused too, and that
+// is said as the worker account's, with why.
+#[tokio::test]
+async fn a_process_in_two_holds_refused_a_cells_tray_is_said_as_the_worker_accounts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    // The program of 5e551011 runs below that of b0b0d1ce, so this
+    // process runs in both.
+    let program = dir.path().join("proc").join("4242");
+    std::fs::create_dir_all(&program).expect("its folder is made");
+    std::fs::write(program.join("status"), "Name:\tpi\nPPid:\t4343\n").expect("it is written");
+    tokio::task::spawn_blocking(move || {
+        let answer = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "N0SUCH2"}}));
+        assert!(
+            answer["Ok"]["Unheld"]
+                .as_str()
+                .is_some_and(|why| why.contains("runs in more than one hold here")),
+            "it was answered {answer}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+    let refused = said_opening("a process of the worker's account asked what a cell senses");
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].ends_with("runs in more than one hold here"),
+        "{refused:?}"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("N0SUCH2")),
+        "no line holds what the ask said: {said:?}"
+    );
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
