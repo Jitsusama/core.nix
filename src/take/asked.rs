@@ -1,9 +1,11 @@
 //! What the node that asked another machine to take a build answers its
 //! asker.
 //!
-//! A harness taken is answered by the far machine itself. A machine that
-//! takes mycelium answers only that it restarts, and may end its link
-//! before even that crosses, so how its take ended is read from its
+//! A harness taken is answered by the far machine itself, and so is a
+//! build of mycelium it runs by its link already. A machine that takes
+//! any other build of mycelium answers only that it restarts, and may
+//! end its link before even that crosses, so how its take ended is read
+//! from its
 //! `taken` fact, as its link says it again: the asking node waits for
 //! that fact to move and to name the build, on the watch its machines'
 //! facts move, for at most [`BACK_WITHIN`]. That is the sum of the

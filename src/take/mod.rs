@@ -51,6 +51,8 @@
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
 //! the record, since a node that takes mycelium restarts before it knows.
+//! A take of the build a node runs by its link already changes nothing,
+//! so it is answered and the fact left as it was.
 //! The node that asked waits on that fact ([`asked`]).
 //!
 //! Each node asked a take says so in its log, with who asked, and what
@@ -432,7 +434,9 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
 
 /// Takes `take` on this machine: fetched, checked as signed, and then by
 /// its kind. Answers how it ended, as [`Taken::value`] says it: a harness
-/// as taken, mycelium as restarting.
+/// as taken, mycelium as restarting, or as taken where the node runs it
+/// by its link already. Neither is while a build of mycelium taken
+/// before is on trial.
 ///
 /// # Errors
 ///
@@ -441,6 +445,11 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
 pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     checked(&given.store, &take.path)?;
     let _turn = given.busy.lock().await;
+    // Of either kind: both end in the one `taken` fact, which a
+    // harness taken meanwhile would write over the trial's.
+    if let Some(proving) = pointed::read(&given.links) {
+        return Err(proving.holds_off(&take.path));
+    }
     match take.kind {
         Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
@@ -458,7 +467,8 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// Fetches `take`'s build and checks it, has nix hold it and the build
 /// the link names now against its collection ([`rooted`]), points the
 /// node's link at it and asks the node to restart on it, answering
-/// that it does.
+/// that it does; or that it took, where the node runs it by its link
+/// already ([`pointed::stands`]).
 async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let path = take.path.display();
     let Some(key) = given.key.as_deref() else {
@@ -467,16 +477,14 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
              node --take-key` gives it one, so {path} isn't taken"
         ));
     };
-    if let Some(proving) = pointed::read(&given.links) {
-        return Err(format!(
-            "the build taken last, {}, hasn't proved itself yet, so {path} waits: ask again \
-             once the `taken` fact says how that ended",
-            proving.path.display()
-        ));
+    let ran = build_of(&given.store, &given.runs);
+    if pointed::stands(&given.links, &given.kept, &take.path, ran.as_deref()) {
+        // Answered and not kept: nothing here changed, and the fact
+        // may be another take's ending its asker has yet to read.
+        return Ok(Taken::now(take, TOOK, None).value());
     }
     std::fs::create_dir_all(&given.links)
         .map_err(|error| format!("{} can't be made: {error}", given.links.display()))?;
-    let ran = build_of(&given.store, &given.runs);
     // Held apart while it is checked, so a build refused moves no root
     // of the node's, and is held by nothing once it is.
     let apart = given.links.join(pointed::FETCHED);
