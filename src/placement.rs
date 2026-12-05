@@ -211,7 +211,12 @@ impl Need {
             // itself that the machine's node adds names it as the worker
             // it is. A cutter of trees is preferred only by the node
             // placing a start carrying a zone, for that start alone.
-            Self::Cloud | Self::Trees => false,
+            // Cores are met here too, from what the machine's room said
+            // of its runs in hand: its own node may be too old to read
+            // them, and its queue takes the run or turns it away
+            // whatever was read here. Another machine than one named is
+            // met here as well, by the name of the machine chosen.
+            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Other(_) => false,
         }
     }
 }
@@ -241,6 +246,20 @@ pub enum Need {
     /// says ([`Declared::trees`]): preferred by a start carrying a zone,
     /// so its zone is cut where one can be.
     Trees,
+    /// A machine with this many of its cores free: those neither said by
+    /// the heavy runs its queue has in hand ([`crate::room::InHand`]) nor
+    /// busy now ([`cores_free`]). Unknown of a machine whose room says no
+    /// runs in hand, so needed it keeps a run off such a machine, and
+    /// preferred it sends a run first to one known to have them. Unknown
+    /// of every machine not yet made, so none is made for it. Never none:
+    /// work that takes no core names no need of them.
+    Cores(std::num::NonZeroU32),
+    /// Any machine but this one, by name: what a run asks as it is asked
+    /// again once this machine's queue turned it away, so it is placed
+    /// on the next. Unknown of every machine not yet made, so none is
+    /// made for it: it passes over a machine standing, and is no lever
+    /// to rent a new one beside it.
+    Other(String),
 }
 
 /// Where work goes.
@@ -317,6 +336,9 @@ impl fmt::Display for Need {
             Need::Tool(tool) => write!(f, "tool {tool}"),
             Need::Cloud => write!(f, "a cloud machine"),
             Need::Trees => write!(f, "a machine cutting trees"),
+            Need::Cores(asked) if asked.get() == 1 => write!(f, "1 core free"),
+            Need::Cores(asked) => write!(f, "{asked} cores free"),
+            Need::Other(name) => write!(f, "a machine other than {name}"),
         }
     }
 }
@@ -326,6 +348,7 @@ impl fmt::Display for Because {
         match self {
             Because::Lacks(Need::Machine(name)) => write!(f, "isn't {name}"),
             Because::Lacks(Need::Cloud) => write!(f, "isn't a cloud machine"),
+            Because::Lacks(Need::Other(_)) => write!(f, "is the machine it asks another than"),
             Because::Lacks(need) => write!(f, "lacks {need}"),
             Because::Unknown(need) => write!(f, "hasn't said {need}"),
             Because::Refuses(taint) => write!(f, "refuses: {}", taint.why),
@@ -1618,8 +1641,12 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         Need::System(system) => shape.system.as_ref().map(|its| its == system),
         Need::Arch(arch) => shape.arch.as_ref().map(|its| its == arch),
         Need::Reach(network) => reaches(shape.declared.as_ref(), &BTreeMap::new(), network),
-        // What a machine not yet made would carry isn't offered yet.
-        Need::Accelerator(_) | Need::Tool(_) => None,
+        // What a machine not yet made would carry isn't offered yet. Nor
+        // are cores free: one just made says no runs in hand, so the work
+        // placed again on it would find them unknown, and none is made
+        // for a need it couldn't then be shown to meet. Nor is one made
+        // to be another than a machine standing, though it would be.
+        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) | Need::Other(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
         Need::Trees => shape
@@ -1975,8 +2002,17 @@ fn judge(
             hard.push(Because::LeavesFirst(leaves));
         }
     }
+    let away = machine.state != Readiness::Ready;
     for need in &work.needs {
-        match is(machine, need) {
+        // A machine away is judged for cores by what no return changes
+        // alone: what its room last said of them says nothing of them
+        // once it is back, and a miss for that would keep work that may
+        // wait from waiting for it.
+        let has = match need {
+            Need::Cores(asked) if away => cores_ever(machine, asked.get()),
+            _ => is(machine, need, now),
+        };
+        match has {
             Some(true) => {}
             Some(false) => hard.push(Because::Lacks(need.clone())),
             None => hard.push(Because::Unknown(need.clone())),
@@ -2030,7 +2066,7 @@ fn judge(
         preferred: work
             .prefers
             .iter()
-            .map(|need| is(machine, need) == Some(true))
+            .map(|need| is(machine, need, now) == Some(true))
             .collect(),
         headroom: headroom(machine, load, weighed, lately, weights),
         over,
@@ -2045,8 +2081,8 @@ fn judge(
     }
 }
 
-/// Whether `machine` is what `need` asks, or unknown.
-fn is(machine: &Machine, need: &Need) -> Option<bool> {
+/// Whether `machine` is what `need` asks as of `now`, or unknown.
+fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
     match need {
         Need::Machine(name) => Some(&machine.name == name),
         Need::System(system) => machine.system.as_ref().map(|its| its == system),
@@ -2065,7 +2101,103 @@ fn is(machine: &Machine, need: &Need) -> Option<bool> {
             .declared
             .as_ref()
             .map(|declared| declared.trees.is_some()),
+        Need::Cores(asked) => cores_free(machine, asked.get(), now),
+        Need::Other(name) => Some(&machine.name != name),
     }
+}
+
+/// Whether `machine` has `asked` of its cores free as of `now`, or
+/// unknown where what is taken of them is ([`cores_taken`]). That is
+/// the rule by which a machine's own queue turns a run away, with the
+/// cores busy where the queue reads its load, each counted whole, so a
+/// run sent by this is seldom turned away there, and the queue's word
+/// is still the last.
+fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
+    let (cores, taken) = cores_taken(machine, now)?;
+    Some(taken + f64::from(asked) <= f64::from(cores))
+}
+
+/// The cores work on `machine` may use and how many of them are taken
+/// as of `now`, or unknown: where it says neither the cores work there
+/// may use nor those it has, where its room, said within
+/// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
+/// those runs said no cores and nothing covers them. One count, for
+/// placing a run that names its cores and for weighing whether the
+/// machines that cost money pack ([`crate::balance`]), so the two agree.
+///
+/// Its cores are those it declares work may use, as [`headroom`] counts
+/// them, else those it shows ([`cores_of`]). Taken are the greater of
+/// the cores its runs in hand said, running and waiting, and the cores
+/// busy now ([`busy_cores`]), never their sum: a run in hand isn't
+/// counted twice, while work nobody said still counts.
+///
+/// A run running that said no cores is covered by the cores busy, which
+/// may all be its own, so there the two are summed, and it is unknown
+/// where the cores busy are unsaid. A run waiting uses nothing yet, so
+/// one that said none, or whose cores its harness doesn't say, is
+/// covered by nothing.
+pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u32, f64)> {
+    let cores = cores_of(machine)?;
+    let in_hand = machine
+        .room
+        .as_ref()?
+        .in_hand
+        .filter(|_| heard(machine, now))?;
+    let waiting = match in_hand.waiting_cores {
+        Some(waiting) if waiting.unsaid == 0 => waiting.said,
+        None if in_hand.waiting == 0 => 0,
+        _ => return None,
+    };
+    let busy = busy_cores(machine, now);
+    let said = f64::from(in_hand.cores.said) + f64::from(waiting);
+    let taken = if in_hand.cores.unsaid > 0 {
+        said + busy?
+    } else {
+        said.max(busy.unwrap_or(0.0))
+    };
+    Some((cores, taken))
+}
+
+/// The cores work on `machine` may use: those it declares, else those
+/// it shows.
+fn cores_of(machine: &Machine) -> Option<u32> {
+    let declared = machine.declared.as_ref().and_then(|said| said.cores);
+    declared.or(machine.cpu.cores)
+}
+
+/// Whether `machine`, away now, could have `asked` of its cores free
+/// once it is back: unknown where it says no cores or its room last
+/// said no runs in hand, as it then never may, whatever count is asked;
+/// not where it has fewer in all; and otherwise it could, whatever its
+/// room last said of them.
+fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
+    let cores = cores_of(machine)?;
+    machine.room.as_ref()?.in_hand?;
+    Some(asked <= cores)
+}
+
+/// How many of `machine`'s cores are busy as of `now`, counted whole as
+/// a queue counts its load, so part of a busy core takes none: the share
+/// busy of those it shows, one below none read as none busy, since a
+/// share is a peer's word and less than none would give back cores its
+/// runs said. None where it says no share, or one that is
+/// no number, where it shows no cores, or where the share was measured
+/// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
+/// either way, or at no time it says. None too of a machine that
+/// declares its cores: it is given a share of its host, its busy share
+/// is of the processors that host lists ([`crate::busy`]), and it says
+/// only the cores it is given, so the share is of a count nobody says.
+fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
+    let declares = |said: &Declared| said.cores.is_some();
+    if machine.declared.as_ref().is_some_and(declares) {
+        return None;
+    }
+    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok()?;
+    if now.duration_since(measured).abs() > ROOM_HEARD_WITHIN {
+        return None;
+    }
+    let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
+    Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
 /// Whether a machine `declared` so reaches `network`: always, as its
@@ -5389,6 +5521,589 @@ pub(crate) mod tests {
             serde_json::to_value(Need::Tool("gcloud".to_owned())).expect("a need says itself"),
             serde_json::json!({"tool": "gcloud"}),
             "as PROTOCOL.md says it"
+        );
+    }
+
+    /// `machine` whose room says its runs in hand said `said` cores and
+    /// those waiting `waiting`, with its cores `busy` where given.
+    fn with_runs(
+        mut machine: Machine,
+        said: u32,
+        waiting: Option<u32>,
+        busy: Option<f64>,
+    ) -> Machine {
+        use crate::room::{Cores, InHand};
+        machine.room.as_mut().expect("a room").in_hand = Some(InHand {
+            running: 1,
+            waiting: u32::from(waiting.is_some()),
+            cores: Cores { said, unsaid: 0 },
+            waiting_cores: waiting.map(|said| Cores { said, unsaid: 0 }),
+            turned_away: None,
+        });
+        machine.cpu.busy = busy;
+        // Measured as its room was said.
+        machine.measured_at = "2026-10-29T06:00:00Z".to_owned();
+        machine
+    }
+
+    /// As many cores free as a run names, as a need.
+    fn cores(asked: u32) -> Need {
+        Need::Cores(std::num::NonZeroU32::new(asked).expect("more than none"))
+    }
+
+    #[test]
+    fn a_run_that_needs_cores_goes_where_a_room_says_they_are_free() {
+        // Each of eight cores. The fullest has the most memory free, so
+        // nothing but its cores passes it over.
+        let full = with_runs(machine("kestrel", "linux", 60, &[]), 6, None, None);
+        let fits = with_runs(machine("osprey", "linux", 8, &[]), 2, Some(2), None);
+        let unsaid = machine("tern", "linux", 32, &[]);
+        let realm = [full.clone(), unsaid.clone(), fits.clone()];
+        let Placement::Placed { machine, passed } = place(&needing(vec![cores(4)]), &realm) else {
+            panic!("the room with four cores free takes it")
+        };
+        assert_eq!(
+            machine, "osprey",
+            "two said and two waiting of eight leave four"
+        );
+        assert_eq!(
+            passed,
+            [
+                Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Lacks(cores(4))],
+                },
+                Miss {
+                    machine: "tern".to_owned(),
+                    because: vec![Because::Unknown(cores(4))],
+                },
+            ],
+            "six of eight said leave two, and a room that says no runs in hand hasn't said"
+        );
+        assert_eq!(
+            placed(&place(&needing(vec![cores(5)]), &realm)),
+            None,
+            "a run past every room's cores goes nowhere: its asker is told, and none is tried"
+        );
+        let preferring = |asked: u32| Work {
+            prefers: vec![cores(asked)],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            placed(&place(
+                &needing(Vec::new()),
+                &[unsaid.clone(), fits.clone()]
+            )),
+            Some("tern"),
+            "with no cores named the roomier machine takes it"
+        );
+        assert_eq!(
+            placed(&place(&preferring(4), &[unsaid.clone(), fits])),
+            Some("osprey"),
+            "preferred, a room known to fit goes ahead of one that hasn't said"
+        );
+        assert_eq!(
+            placed(&place(&preferring(4), &[full, unsaid])),
+            Some("kestrel"),
+            "where none is known to fit, one known to lack them and one that hasn't said rank \
+             alike and the roomier takes it, as with no cores named: its own queue decides"
+        );
+    }
+
+    /// Why `machine` alone is missed by work needing `asked` cores as of
+    /// `now`, or none where the work is placed on it.
+    fn because(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<Vec<Because>> {
+        let work = needing(vec![cores(asked)]);
+        let machines = std::slice::from_ref(machine);
+        match place_at(&work, machines, &Loads::new(), now, &mut first) {
+            Placement::Placed { .. } => None,
+            Placement::Pending { misses } | Placement::Refused { misses } => {
+                Some(misses[0].because.clone())
+            }
+        }
+    }
+
+    #[test]
+    fn cores_free_are_those_neither_said_by_its_runs_nor_busy_now() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let quiet = with_runs(kestrel(), 0, None, Some(0.75));
+        assert_eq!(
+            because(&quiet, 2, now()),
+            None,
+            "six of eight busy leave two, whatever its runs said"
+        );
+        assert_eq!(
+            because(&quiet, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "work nobody said still takes the cores it is busy on"
+        );
+        let said = with_runs(kestrel(), 6, None, Some(0.25));
+        assert_eq!(
+            because(&said, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "cores its runs said are taken though they sit idle now"
+        );
+        assert_eq!(
+            because(&with_runs(kestrel(), 4, None, Some(0.5)), 4, now()),
+            None,
+            "the greater of the two, not their sum: a run in hand isn't counted twice"
+        );
+        assert_eq!(
+            because(&with_runs(kestrel(), 4, None, Some(f64::NAN)), 4, now()),
+            None,
+            "a busy share that is no number counts for nothing"
+        );
+        assert_eq!(
+            because(
+                &with_runs(kestrel(), u32::MAX, Some(u32::MAX), None),
+                1,
+                now()
+            ),
+            Some(vec![Because::Lacks(cores(1))]),
+            "sums past any count are still more than its cores"
+        );
+        assert_eq!(
+            because(&with_runs(kestrel(), 0, None, None), 8, now()),
+            None,
+            "an idle room takes a run asking every core"
+        );
+        assert_eq!(
+            because(&with_runs(kestrel(), 0, None, Some(0.01)), 8, now()),
+            None,
+            "as does one a hundredth busy: busy cores are counted whole, as its queue counts them"
+        );
+        let stirring = with_runs(kestrel(), 0, None, Some(0.26));
+        assert_eq!(
+            (because(&stirring, 6, now()), because(&stirring, 7, now())),
+            (None, Some(vec![Because::Lacks(cores(7))])),
+            "a little over two of eight busy takes two"
+        );
+
+        // The cores work there may use, where the machine shows more.
+        let mut given = with_runs(kestrel(), 2, None, None);
+        given.declared.as_mut().expect("declared").cores = Some(4);
+        assert_eq!(
+            (because(&given, 2, now()), because(&given, 3, now())),
+            (None, Some(vec![Because::Lacks(cores(3))])),
+            "a machine given four of the eight it shows has four, less the two its runs said"
+        );
+        let mut uncounted = with_runs(kestrel(), 0, None, None);
+        uncounted.cpu.cores = None;
+        assert_eq!(
+            because(&uncounted, 1, now()),
+            Some(vec![Because::Unknown(cores(1))]),
+            "and a machine that doesn't say how many it has hasn't said"
+        );
+    }
+
+    // What nobody said is covered only by what is busy now.
+    #[test]
+    fn cores_no_run_said_are_covered_only_by_those_busy_now() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(cores(asked))]);
+        let in_hand = |change: fn(&mut crate::room::InHand), busy| {
+            let mut machine = with_runs(kestrel(), 2, Some(2), busy);
+            let room = machine.room.as_mut().expect("a room");
+            change(room.in_hand.as_mut().expect("runs in hand"));
+            machine
+        };
+        let one_unsaid = |hand: &mut crate::room::InHand| hand.cores.unsaid = 1;
+        assert_eq!(
+            because(&in_hand(one_unsaid, None), 1, now()),
+            unknown(1),
+            "a run that said no cores takes nobody knows how many"
+        );
+        let covered = in_hand(one_unsaid, Some(0.25));
+        assert_eq!(
+            (because(&covered, 2, now()), because(&covered, 3, now())),
+            (None, Some(vec![Because::Lacks(cores(3))])),
+            "unless its cores say how busy they are: the two busy may all be its own, so \
+             they count beside the four its other runs said, never within them"
+        );
+        let mut stale = in_hand(one_unsaid, Some(0.5));
+        stale.measured_at = "2026-10-29T05:00:00Z".to_owned();
+        assert_eq!(
+            because(&stale, 1, now()),
+            unknown(1),
+            "a share measured too long ago covers nothing"
+        );
+        let waiting_unsaid = |hand: &mut crate::room::InHand| {
+            hand.waiting_cores = Some(crate::room::Cores { said: 2, unsaid: 1 });
+        };
+        assert_eq!(
+            because(&in_hand(waiting_unsaid, Some(0.5)), 1, now()),
+            unknown(1),
+            "a run waiting uses nothing yet, so nothing covers one that said no cores"
+        );
+        let waiting_untold = |hand: &mut crate::room::InHand| {
+            hand.waiting = 3;
+            hand.waiting_cores = None;
+        };
+        assert_eq!(
+            because(&in_hand(waiting_untold, Some(0.5)), 1, now()),
+            unknown(1),
+            "nor runs waiting whose cores its harness doesn't say"
+        );
+    }
+
+    // A room's word of its runs holds while the room is heard, and a
+    // machine away is missed for being away, whatever its room last said.
+    #[test]
+    fn cores_are_read_of_a_room_heard_lately_and_never_of_a_machine_away() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(cores(asked))]);
+        let said_at: jiff::Timestamp = "2026-10-29T06:00:00Z".parse().expect("a time");
+        let at_the_line = said_at.checked_add(ROOM_HEARD_WITHIN).expect("a time");
+        let later = at_the_line
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("a later time");
+        assert_eq!(
+            (
+                because(&with_runs(kestrel(), 0, None, None), 1, at_the_line),
+                because(&with_runs(kestrel(), 0, None, None), 1, later),
+            ),
+            (None, unknown(1)),
+            "a room said longer ago than it is heard within says nothing of its cores now"
+        );
+
+        // A machine away is missed for that alone, whatever its room last
+        // said: work that may wait still waits for it.
+        let mut away = with_runs(kestrel(), 8, None, None);
+        away.state = Readiness::Unreachable;
+        let mut waits = needing(vec![cores(4)]);
+        waits.may_wait = true;
+        for at in [now(), later] {
+            let asleep = std::slice::from_ref(&away);
+            let Placement::Pending { misses } =
+                place_at(&waits, asleep, &Loads::new(), at, &mut first)
+            else {
+                panic!("work that may wait waits for a machine out of reach")
+            };
+            assert_eq!(misses[0].because, [Because::Unreachable]);
+        }
+    }
+
+    // Second round of our council on the need of cores (5 December): a
+    // busy share covered a run that said no cores only through the
+    // greater of two figures, so it counted for none wherever the runs
+    // that said theirs sat idle.
+    #[test]
+    fn a_run_that_said_no_cores_counts_beside_those_said_never_within_them() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unsaid = |said: u32, busy: f64| {
+            let mut machine = with_runs(kestrel(), said, None, Some(busy));
+            let room = machine.room.as_mut().expect("a room");
+            room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+            machine
+        };
+        let idle = unsaid(6, 0.25);
+        assert_eq!(
+            because(&idle, 1, now()),
+            Some(vec![Because::Lacks(cores(1))]),
+            "six said and two busy that may all be the unsaid run's leave none of eight"
+        );
+        let light = unsaid(2, 0.25);
+        assert_eq!(
+            (because(&light, 4, now()), because(&light, 5, now())),
+            (None, Some(vec![Because::Lacks(cores(5))])),
+            "two said and two busy leave four"
+        );
+        assert_eq!(
+            because(&with_runs(kestrel(), 6, None, Some(0.25)), 2, now()),
+            None,
+            "where every run said its cores, the greater of the two still stands"
+        );
+    }
+
+    // KP0L6A, reading #1051: a share is a peer's word, and one below
+    // none took cores back from what its runs said.
+    #[test]
+    fn a_busy_share_below_none_gives_back_no_cores_its_runs_said() {
+        let mut machine = with_runs(machine("kestrel", "linux", 60, &[]), 6, None, Some(-0.5));
+        let room = machine.room.as_mut().expect("a room");
+        room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+        assert_eq!(
+            because(&machine, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "six said of eight leave two, whatever share below none its node says busy"
+        );
+        assert_eq!(because(&machine, 2, now()), None);
+    }
+
+    // The same round: a busy share is of the processors a machine lists,
+    // and one given a share of its host says only the cores it is given.
+    #[test]
+    fn a_machine_given_a_share_of_its_host_counts_no_busy_cores() {
+        // As its node says it: the cores it is given, in both places.
+        let given = |busy, unsaid: u32| {
+            let mut machine = with_runs(machine("kestrel", "linux", 60, &[]), 0, None, busy);
+            machine.declared.as_mut().expect("declared").cores = Some(4);
+            machine.cpu.cores = Some(4);
+            let room = machine.room.as_mut().expect("a room");
+            room.in_hand.as_mut().expect("runs in hand").cores.unsaid = unsaid;
+            machine
+        };
+        assert_eq!(
+            because(&given(Some(0.5), 0), 4, now()),
+            None,
+            "a share of the host's processors says nothing of the four it is given"
+        );
+        assert_eq!(
+            because(&given(Some(0.5), 1), 1, now()),
+            Some(vec![Because::Unknown(cores(1))]),
+            "so it covers no run that said no cores either"
+        );
+    }
+
+    // The same round: the filter of a share that is no number, counting
+    // down rather than to the nearest, and the share's own age were each
+    // held by no case.
+    #[test]
+    fn a_busy_share_counts_whole_cores_and_only_where_it_is_dated() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(cores(asked))]);
+        let unsaid = |busy: f64, measured: &str| {
+            let mut machine = with_runs(kestrel(), 0, None, Some(busy));
+            let room = machine.room.as_mut().expect("a room");
+            room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+            measured.clone_into(&mut machine.measured_at);
+            machine
+        };
+        let said = "2026-10-29T06:00:00Z";
+        let nearly_two = with_runs(kestrel(), 0, None, Some(0.24));
+        assert_eq!(
+            (
+                because(&nearly_two, 7, now()),
+                because(&nearly_two, 8, now())
+            ),
+            (None, Some(vec![Because::Lacks(cores(8))])),
+            "1.92 cores busy take one: counted down, never to the nearest"
+        );
+        assert_eq!(
+            because(
+                &with_runs(kestrel(), 0, None, Some(f64::INFINITY)),
+                8,
+                now()
+            ),
+            None,
+            "a share past any number counts for nothing"
+        );
+        for no_number in [f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                because(&unsaid(no_number, said), 1, now()),
+                unknown(1),
+                "and covers no run that said no cores"
+            );
+        }
+        assert_eq!(
+            because(&unsaid(0.25, ""), 1, now()),
+            unknown(1),
+            "a share nobody can date covers nothing"
+        );
+        let measured: jiff::Timestamp = said.parse().expect("a time");
+        let within = jiff::SignedDuration::from_secs(30);
+        for (at, covers) in [
+            (measured.checked_add(within), true),
+            (measured.checked_sub(within), true),
+            (measured.checked_sub(ROOM_HEARD_WITHIN), true),
+            (measured.checked_sub(ROOM_HEARD_WITHIN + within), false),
+        ] {
+            let at = at.expect("a time");
+            // The room is said as it is read, so only the share's age
+            // decides.
+            let mut machine = unsaid(0.25, said);
+            machine.room.as_mut().expect("a room").said_at = at.to_string();
+            assert_eq!(
+                because(&machine, 1, at).is_none(),
+                covers,
+                "a share measured {measured}, read at {at}"
+            );
+        }
+    }
+
+    // The same round: a machine away was passed for that alone even for
+    // cores no return could give it.
+    #[test]
+    fn a_machine_away_is_still_missed_for_cores_it_could_never_have() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let mut waits = needing(vec![cores(9)]);
+        waits.may_wait = true;
+        let judged = |machine: &Machine, work: &Work| {
+            place_at(
+                work,
+                std::slice::from_ref(machine),
+                &Loads::new(),
+                now(),
+                &mut first,
+            )
+        };
+        let mut away = with_runs(kestrel(), 0, None, None);
+        away.state = Readiness::Unreachable;
+        assert_eq!(
+            judged(&away, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Unreachable, Because::Lacks(cores(9))],
+                }]
+            },
+            "nine of a machine's eight are no more there once it is back"
+        );
+        waits.needs = vec![cores(8)];
+        let mut silent = kestrel();
+        silent.state = Readiness::Unreachable;
+        assert_eq!(
+            judged(&silent, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Unreachable, Because::Unknown(cores(8))],
+                }]
+            },
+            "nor does work wait for a machine whose room said no runs in hand"
+        );
+        waits.needs = vec![cores(9)];
+        assert_eq!(
+            judged(&silent, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Unreachable, Because::Unknown(cores(9))],
+                }]
+            },
+            "and it hasn't said whatever count is asked, past all its cores too"
+        );
+        waits.needs = vec![cores(8)];
+        let mut stopped = with_runs(kestrel(), 8, None, None);
+        stopped.state = Readiness::Stopped;
+        assert_eq!(
+            judged(&stopped, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Stopped(None)],
+                }]
+            },
+            "a machine stopped is passed for that alone, as one out of reach is"
+        );
+    }
+
+    #[test]
+    fn cores_are_a_need_said_as_a_count_and_met_only_where_work_is_placed() {
+        assert_eq!(
+            Because::Lacks(cores(12)).to_string(),
+            "lacks 12 cores free",
+            "a miss says it in words"
+        );
+        assert_eq!(
+            Because::Unknown(cores(12)).to_string(),
+            "hasn't said 12 cores free"
+        );
+        assert_eq!(Because::Lacks(cores(1)).to_string(), "lacks 1 core free");
+        assert_eq!(
+            serde_json::to_value(cores(12)).expect("a need says itself"),
+            serde_json::json!({"cores": 12}),
+            "as PROTOCOL.md says it"
+        );
+        assert_eq!(
+            serde_json::from_str::<Need>(r#"{"cores": 12}"#).ok(),
+            Some(cores(12)),
+            "and is read back"
+        );
+        for written in [
+            r#"{"cores": 0}"#,
+            r#"{"cores": -1}"#,
+            r#"{"cores": 1.5}"#,
+            r#"{"cores": "12"}"#,
+            r#"{"cores": 4294967296}"#,
+            r#"{"cores": null}"#,
+            r#""cores""#,
+        ] {
+            assert!(
+                serde_json::from_str::<Need>(written).is_err(),
+                "{written} is no count of cores, and is refused as it is read"
+            );
+        }
+        let work = Work {
+            prefers: vec![cores(12)],
+            ..needing(vec![cores(12), Need::System("linux".to_owned())])
+        };
+        let there = work.asked_there();
+        assert_eq!(
+            (there.needs, there.prefers),
+            (vec![Need::System("linux".to_owned())], Vec::new()),
+            "the machine chosen is asked none of it: its node may be too old to read it"
+        );
+        let hard = |has: Option<u32>, asked: u32| {
+            let mut offer = offer("small", "0.12", None, &[]);
+            offer.facts.cores = has;
+            judge_offer(&needing(vec![cores(asked)]), &offer).hard
+        };
+        assert_eq!(
+            (hard(Some(8), 8), hard(None, 1)),
+            (
+                vec![Because::Unknown(cores(8))],
+                vec![Because::Unknown(cores(1))]
+            ),
+            "no machine is made for cores: one just made says no runs in hand, and so \
+             couldn't be shown to have them"
+        );
+    }
+
+    #[test]
+    fn work_asking_another_machine_than_one_is_kept_off_it() {
+        let other = |name: &str| Need::Other(name.to_owned());
+        // The roomier of the two is the one asked around.
+        let realm = [
+            machine("tern", "linux", 60, &[]),
+            machine("osprey", "linux", 8, &[]),
+        ];
+        let Placement::Placed { machine, passed } = place(&needing(vec![other("tern")]), &realm)
+        else {
+            panic!("the machine that isn't the one named takes it")
+        };
+        assert_eq!(machine, "osprey");
+        assert_eq!(
+            passed,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Lacks(other("tern"))],
+            }],
+            "the one named is passed for being it, however much room it has"
+        );
+        assert_eq!(
+            passed[0].because[0].to_string(),
+            "is the machine it asks another than"
+        );
+        assert_eq!(other("tern").to_string(), "a machine other than tern");
+        assert_eq!(
+            placed(&place(
+                &needing(vec![other("tern"), other("osprey")]),
+                &realm
+            )),
+            None,
+            "asked around each in turn, it goes nowhere, and its asker is told"
+        );
+        assert_eq!(
+            serde_json::from_str::<Need>(r#"{"other": "tern"}"#).ok(),
+            Some(other("tern")),
+            "as it is written on the wire"
+        );
+        let there = needing(vec![other("tern"), Need::System("linux".to_owned())]).asked_there();
+        assert_eq!(
+            there.needs,
+            [Need::System("linux".to_owned())],
+            "met where the work is placed, and never asked of the machine chosen"
+        );
+        assert_eq!(
+            judge_offer(
+                &needing(vec![other("tern")]),
+                &offer("small", "0.12", None, &[])
+            )
+            .hard,
+            [Because::Unknown(other("tern"))],
+            "no machine is made to be another: the word passes over one standing, and \
+             is no lever to rent a new one beside it"
         );
     }
 

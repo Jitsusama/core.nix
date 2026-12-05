@@ -1753,8 +1753,28 @@ impl Store for Folders {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
-        let owned = read_in::<Facts>(&presence, &file)
-            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        // The node's hold of the session says whose it is. A file
+        // over it that another wrote and stands for no session takes
+        // nothing from it, as where the presence is read; nor does
+        // one that is gone or holds no presence, as where a machine's
+        // presence is put over such a file, though the reading leaves
+        // that session out meanwhile. A fenced session's harness
+        // writes that file a moment before the node does, naming a
+        // process of its fence. One the node can't open or read says
+        // nothing of whose the session is: nothing is kept on it.
+        let Some((mine, _)) = self.own_presences().get(session).cloned() else {
+            return Err(super::not_the_nodes(session));
+        };
+        let over = (presence.read(&file))
+            .map_err(|error| super::presence_unread(session, &error))?
+            .and_then(|bytes| {
+                let body: Value = serde_json::from_slice(&bytes).ok()?;
+                Some((Facts::deserialize(&body).ok()?, body))
+            });
+        let owned = over.is_none_or(|(held, was)| {
+            (held.owner == Some(Owner::mine()) && held.machine.is_none())
+                || self.gives_way(&mine, &held, &was, boot_id().as_deref())
+        });
         if !owned {
             return Err(super::not_the_nodes(session));
         }
@@ -1815,6 +1835,22 @@ impl Store for Folders {
         drop(workers);
         machines.sort_by(|a, b| a.name.cmp(&b.name));
         machines
+    }
+
+    fn machine_said(&self, machine: &str) -> io::Result<bool> {
+        // A name no record is kept by is no machine's.
+        let Ok(name) = safe(machine) else {
+            return Ok(false);
+        };
+        let record = self.claims.join(format!("{name}{SAID}"));
+        match fs::symlink_metadata(&record) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", record.display()),
+            )),
+        }
     }
 
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {

@@ -52,7 +52,10 @@
 //! A link that can't be pointed back is left naming the build taken,
 //! and the node runs on, rather than end to be started on that build
 //! again: its trial is over, so a later take isn't refused for it, and
-//! its fact says the build stands unproved ([`super::UNPROVED`]).
+//! its fact says the build stands unproved ([`super::UNPROVED`]), as
+//! does a link beside its own until a trial passes, of it or of a
+//! build taken after it ([`pointed::unproved`]), whatever is taken
+//! meanwhile and pointed back.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -264,6 +267,13 @@ pub async fn prove(
                 was.path.display()
             );
         }
+        if let Err(error) = pointed::passed(&given.links) {
+            said!(
+                "mycelium: mycelium.unproved beside the link of {} isn't let go, so what \
+                 it names is tried again each time it is taken, until it is removed: {error}",
+                was.path.display()
+            );
+        }
         let taken = Taken::now(&take_of(was), TOOK, None);
         keep(&given.kept, &taken);
         return taken;
@@ -384,7 +394,8 @@ fn away(given: &Given, was: &pointed::Was) -> Taken {
 /// couldn't be moved it still names the build taken, and no start
 /// after would change that: the trial is let go, so a later take isn't
 /// refused for it, and the ending kept is that the build stands
-/// unproved, and why.
+/// unproved, and why, which is said beside the link too
+/// ([`pointed::unproved`]).
 fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
     let path = was.path.display();
     if let Err(error) = pointed::back(&given.links, was) {
@@ -392,14 +403,28 @@ fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
     }
     let stays = pointed::named(&given.links).as_deref() == Some(was.path.as_path());
     let taken = if stays {
+        // Beside the link, since the fact holds one ending and the
+        // next take of either kind writes over this one; and before
+        // the trial is let go, which is what lets the next take in.
+        if let Err(error) = pointed::unproved(&given.links, &was.path) {
+            said!(
+                "mycelium: that {path} stands unproved is said by its fact alone, so it \
+                 answers that it took once another take ends: {error}"
+            );
+        }
         if let Err(error) = pointed::proven(&given.links) {
             said!(
                 "mycelium: the record of the take of {path} isn't let go, so no build is \
                  taken after it until it is: {error}"
             );
         }
-        let why = format!("{why}; its link couldn't be pointed back, and still names it");
-        Taken::now(&take_of(was), UNPROVED, Some(why))
+        // A build tried again was what its link named before too.
+        let stuck = if was.was.as_deref() == Some(was.path.as_path()) {
+            "its link named it before this trial too, so there is no build to point back to"
+        } else {
+            "its link couldn't be pointed back, and still names it"
+        };
+        Taken::now(&take_of(was), UNPROVED, Some(format!("{why}; {stuck}")))
     } else {
         Taken::now(&take_of(was), POINTED_BACK, Some(why))
     };

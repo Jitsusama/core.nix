@@ -38,6 +38,7 @@ fn reading(machines: Vec<Load>, imbalance: Option<f64>, flags: Vec<Flag>) -> Rea
         machines,
         imbalance,
         paid: None,
+        pack: None,
         flags,
         held: None,
     }

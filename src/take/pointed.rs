@@ -21,6 +21,10 @@
 //! - `mycelium.pointed-back` names a build on trial that what starts the
 //!   node pointed back from, left for the node it then starts to say
 //!   ([`super::started`]).
+//! - `mycelium.unproved` names a build whose trial ended with the link
+//!   still naming it, since it couldn't be pointed back, until a trial
+//!   passes, of it or of a build taken after it. The node's alone: no
+//!   unit's script reads it.
 //!
 //! Nix collects a build nothing roots, and a link in a state folder
 //! roots none. So a take has nix make two roots beside the link,
@@ -62,6 +66,9 @@ const LINKED: &str = "mycelium.linked";
 /// The name beside it of the link to a build pointed back from by what
 /// starts the node.
 const POINTED_BACK: &str = "mycelium.pointed-back";
+
+/// The name beside it of the link to a build that stands unproved.
+const UNPROVED: &str = "mycelium.unproved";
 
 /// The sibling a new link is written as before it is moved into place.
 const NEXT: &str = ".mycelium.new";
@@ -112,15 +119,56 @@ impl Was {
 /// build the link names and the node doesn't run is still to restart
 /// on, and one the node runs by no link is still to point at, since
 /// its unit starts what the link names from then. Nor does it stand
-/// on one the fact in `kept` says stands unproved
-/// ([`super::UNPROVED`]): taken again it is tried again, which is the
-/// one way it is ever proved.
+/// on one that stands unproved ([`super::UNPROVED`]): taken again it
+/// is tried again, which is the one way it is ever proved. That is
+/// said beside the link ([`unproved`]), which outlasts whatever is
+/// taken since, and by the fact in `kept` while that is the last
+/// ending: the fact holds one, and is all there is where what was
+/// beside the link couldn't be written, or a build before this one
+/// wrote none.
 #[must_use]
 pub fn stands(links: &Path, kept: &Path, path: &Path, ran: Option<&Path>) -> bool {
-    let unproved = super::last(kept).is_some_and(|last| {
-        last["ended"] == super::UNPROVED && last["path"].as_str().map(Path::new) == Some(path)
-    });
+    let said = std::fs::read_link(links.join(UNPROVED)).ok().as_deref() == Some(path);
+    let unproved = said
+        || super::last(kept).is_some_and(|last| {
+            last["ended"] == super::UNPROVED && last["path"].as_str().map(Path::new) == Some(path)
+        });
     ran == Some(path) && named(links).as_deref() == ran && !unproved
+}
+
+/// Says beside the link in `links` that the build at `path` stands
+/// unproved, until a trial passes there ([`passed`]). Whatever is
+/// taken meanwhile leaves it: another build pointed back to this one
+/// proves nothing of it. Written in its own place and by no sibling,
+/// since a sibling in the way may be why the link couldn't be pointed
+/// back. What says so of this build already is left as it is, so a
+/// second trial of it that ends the same can't lose it to a disk too
+/// full to write it again.
+///
+/// # Errors
+///
+/// When it can't be written, and only the `taken` fact then says so,
+/// while it is the last.
+pub fn unproved(links: &Path, path: &Path) -> io::Result<()> {
+    let said = links.join(UNPROVED);
+    if std::fs::read_link(&said).ok().as_deref() == Some(path) {
+        return Ok(());
+    }
+    gone(&said)?;
+    std::os::unix::fs::symlink(path, said)
+}
+
+/// Lets go of what says a build stands unproved in `links`, as a
+/// trial passed there: of that build, or of one taken after it,
+/// which the link names now, so the other stands no more and what
+/// was said of it would only mislead whoever reads the folder.
+///
+/// # Errors
+///
+/// When it can't be removed, and the build it names is then tried
+/// again each time it is taken.
+pub fn passed(links: &Path) -> io::Result<()> {
+    gone(&links.join(UNPROVED))
 }
 
 /// The take in `links` that has yet to prove itself, or none where
@@ -189,9 +237,9 @@ pub fn proven(links: &Path) -> io::Result<()> {
 }
 
 /// Takes away the link in `links`, and then what says a take there
-/// waits to be proved and both of nix's roots, so what starts the node
-/// starts its unit's own build and nothing there names a build to go
-/// back to. Answers what of those couldn't be removed once the link
+/// waits to be proved or stands unproved and both of nix's roots, so
+/// what starts the node starts its unit's own build and nothing
+/// there names a build to go back to. Answers what of those couldn't be removed once the link
 /// was gone, each with why, since the link is let go all the same.
 ///
 /// # Errors
@@ -199,7 +247,7 @@ pub fn proven(links: &Path) -> io::Result<()> {
 /// When the link itself can't be removed, and nothing else is then.
 pub fn let_go(links: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     gone(&links.join(LINK))?;
-    let left = [WAS, STARTED, LINKED, BEFORE, TAKEN]
+    let left = [WAS, STARTED, LINKED, UNPROVED, BEFORE, TAKEN]
         .into_iter()
         .filter_map(|name| {
             let file = links.join(name);

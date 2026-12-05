@@ -263,6 +263,15 @@ mod tests {
     use super::*;
     use crate::record::Want;
 
+    // A holder told that its turn waits hears it each look, and takes
+    // a node silent for ten of them as one that won't answer: a look
+    // made rarer without that bound raised starts programs out of turn
+    // (council 000070).
+    const _: () = assert!(
+        crate::hold::turn::SILENT_MOST.as_millis() >= 10 * LOOKS_EVERY.as_millis(),
+        "a holder waits ten of a node's looks before it takes it for silent"
+    );
+
     /// A session `id`, standing as `state`, last heard `at`, its presence
     /// saying it was `busy`.
     fn session(id: &str, state: State, at: &str, busy: bool) -> Session {

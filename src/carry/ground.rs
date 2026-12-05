@@ -402,22 +402,34 @@ pub fn brought_back(
              fence"
         ));
     }
+    holds_none(to, declared, kind).or_else(|| {
+        [Kind::Fence, Kind::Strict]
+            .into_iter()
+            .find_map(|kind| runs_nothing_there(kind, to, declared))
+    })
+}
+
+/// Why the start that brings a session running in `kind`, carried to
+/// `to`, declaring itself as `declared` says, back would be refused
+/// there for the fence it would start in, if it would: that fence
+/// declares that it holds no session of the agent's
+/// ([`Declared::holds_no_agent`]), and the start is the agent's own,
+/// whoever asks the carry. The fence it runs in, and for one unfenced,
+/// or whose fence can't be told, the agent fence too, which a machine
+/// whose sessions run as an account of their own raises it to.
+#[must_use]
+pub fn holds_none(to: &str, declared: Option<&Declared>, kind: Option<Kind>) -> Option<String> {
     let starts_in = match kind {
         Some(Kind::Strict) => [Kind::Strict, Kind::Strict],
         Some(Kind::Fence) => [Kind::Fence, Kind::Fence],
         Some(Kind::None) | None => [Kind::None, Kind::Fence],
     };
-    if let Some(held) = starts_in
+    starts_in
         .into_iter()
         .find(|kind| declared.is_some_and(|declared| declared.holds_no_agent(*kind)))
-    {
-        return Some(format!(
-            "{to} declares that no agent's session starts {held} there, as this one would"
-        ));
-    }
-    [Kind::Fence, Kind::Strict]
-        .into_iter()
-        .find_map(|kind| runs_nothing_there(kind, to, declared))
+        .map(|held| {
+            format!("{to} declares that no agent's session starts {held} there, as this one would")
+        })
 }
 
 /// Why the start that brings a session running in `kind`, carried to

@@ -84,6 +84,18 @@ const WAKE: &str = "wake";
 /// The stages that end a talk; after one, nothing more is followed.
 const ENDED: [&str; 2] = ["replied", "failed"];
 
+/// The most bytes of a talk one read of it hands back, so that what a
+/// link carries of one talk in one line has a most. Said as JSON these
+/// four mebibytes are at the most six times as many, since a talk need
+/// only be UTF-8 and a control byte is said in six, and the line holds
+/// the talk's address, its id and where the lines start besides. It is
+/// the most of each talk at a look and not of a look: a link holds as
+/// much for every talk it follows that grew. A link's line must cross
+/// within the three minutes a write may take, so a link slower than
+/// some 23 KiB a second, or 140 KiB where every byte is escaped, ends
+/// on a line of the most and tries again.
+pub const READ_MOST: usize = 4 * 1024 * 1024;
+
 /// How long a talk not yet ended is still followed after it was last
 /// written, so one whose session never answered isn't followed forever.
 pub const FOLLOWED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
@@ -453,9 +465,19 @@ pub fn open_talk(inboxes: &Path, address: &str, talk: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// The whole lines a talk's file holds from byte `from` on, each with its
-/// newline, and where the next would start; a line still being written is
-/// left for the next read. A file not there yet holds none.
+/// What a talk's file holds from byte `from` on, to the end of its last
+/// whole line, and where the next read would start: [`READ_MOST`] bytes
+/// at the most, the rest left for the next read, as a line still being
+/// written is. A line longer than that most is handed back in parts, each
+/// ending with a character, since one left until it is whole would keep
+/// back all that follows it. So what is handed back begins within a line
+/// where the read before ended within one, and ends without a newline
+/// where it is such a part. A file not there yet holds none.
+///
+/// # Errors
+///
+/// When the file can't be read, or what would be handed back isn't
+/// UTF-8.
 pub fn lines_from(path: &Path, from: u64) -> io::Result<(String, u64)> {
     let mut file = match fs::File::open(path) {
         Ok(file) => file,
@@ -463,11 +485,22 @@ pub fn lines_from(path: &Path, from: u64) -> io::Result<(String, u64)> {
         Err(error) => return Err(error),
     };
     file.seek(SeekFrom::Start(from))?;
-    let mut read = String::new();
-    file.read_to_string(&mut read)?;
-    let whole = read.rfind('\n').map_or(0, |last| last + 1);
-    read.truncate(whole);
-    let next = from + u64::try_from(whole).map_err(io::Error::other)?;
+    let mut read = Vec::new();
+    file.take(u64::try_from(READ_MOST).map_err(io::Error::other)?)
+        .read_to_end(&mut read)?;
+    let kept = match read.iter().rposition(|byte| *byte == b'\n') {
+        Some(last) => last + 1,
+        None if read.len() < READ_MOST => 0,
+        None => match std::str::from_utf8(&read) {
+            // Only its last character is cut short, by where the read ended.
+            Err(cut) if cut.error_len().is_none() => cut.valid_up_to(),
+            _ => read.len(),
+        },
+    };
+    read.truncate(kept);
+    let read = String::from_utf8(read)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "the talk isn't UTF-8"))?;
+    let next = from + u64::try_from(kept).map_err(io::Error::other)?;
     Ok((read, next))
 }
 
@@ -506,6 +539,159 @@ pub fn ends(lines: &str) -> bool {
             })
             .unwrap_or(false)
     })
+}
+
+/// Whether `lines`, read from byte `from` of the talk's file at `path`,
+/// hold a stage that ends the talk. Their first may be the end of a line
+/// that began before `from`, as one longer than a read hands back is; it
+/// is judged as a line read whole is, read again from where it began.
+///
+/// # Errors
+///
+/// When the line that began before `from` can't be read again.
+pub fn ended_by(path: &Path, from: u64, lines: &str) -> io::Result<bool> {
+    if ends(lines) {
+        return Ok(true);
+    }
+    let Some(first) = lines.find('\n') else {
+        return Ok(false);
+    };
+    let ended = from + u64::try_from(first).map_err(io::Error::other)?;
+    let mut file = fs::File::open(path)?;
+    let Some(began) = began_before(&mut file, from)? else {
+        return Ok(false);
+    };
+    file.seek(SeekFrom::Start(began))?;
+    // Read as it goes by and no further than the line's end, so a long
+    // line is never held whole, nor one event read out of two lines.
+    let line = io::BufReader::new(file.take(ended.saturating_sub(began)));
+    let mut events = serde_json::Deserializer::from_reader(line).into_iter::<Ending>();
+    let ends = matches!(events.next(), Some(Ok(Ending(true))));
+    // One event and nothing after it, as [`ends`] takes a line.
+    Ok(ends && events.next().is_none())
+}
+
+/// Where the line that byte `from` of `file` falls in began, if before
+/// `from`; none where a line begins at `from`.
+fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
+    /// How much is read at once, looking back for where the line began.
+    const BLOCK: u64 = 64 * 1024;
+    let mut block = Vec::new();
+    let mut end = from;
+    // One byte first: all but a line handed back in parts begins where
+    // the read before it ended.
+    let mut size = 1;
+    while end > 0 {
+        let start = end.saturating_sub(size);
+        file.seek(SeekFrom::Start(start))?;
+        block.resize(usize::try_from(end - start).map_err(io::Error::other)?, 0);
+        file.read_exact(&mut block)?;
+        if let Some(last) = block.iter().rposition(|byte| *byte == b'\n') {
+            let began = start + u64::try_from(last + 1).map_err(io::Error::other)?;
+            return Ok((began != from).then_some(began));
+        }
+        end = start;
+        size = BLOCK;
+    }
+    Ok((from != 0).then_some(0))
+}
+
+/// Whether one of a talk's events names a stage that ends the talk, read
+/// as it goes by: its other fields are passed over unkept, and of its
+/// keys and its stage only the one being read is held.
+struct Ending(bool);
+
+impl<'de> serde::Deserialize<'de> for Ending {
+    fn deserialize<D: serde::Deserializer<'de>>(event: D) -> Result<Self, D::Error> {
+        struct Fields;
+
+        impl<'de> serde::de::Visitor<'de> for Fields {
+            type Value = Ending;
+
+            fn expecting(&self, said: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                said.write_str("an event of a talk")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut fields: A,
+            ) -> Result<Ending, A::Error> {
+                // The last stage an event names is its stage, as it is
+                // of one read whole.
+                let mut ends = false;
+                while let Some(Word(stage)) = fields.next_key_seed(Among(&["stage"]))? {
+                    if stage {
+                        ends = fields.next_value_seed(Among(&ENDED))?.0;
+                    } else {
+                        fields.next_value::<serde::de::IgnoredAny>()?;
+                    }
+                }
+                Ok(Ending(ends))
+            }
+        }
+
+        event.deserialize_map(Fields)
+    }
+}
+
+/// Whether a value read was one of the words asked after.
+struct Word(bool);
+
+/// Reads a value as whether it is one of these words, keeping none of
+/// it: a value that is no word is passed over and is none of them.
+struct Among(&'static [&'static str]);
+
+impl<'de> serde::de::DeserializeSeed<'de> for Among {
+    type Value = Word;
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, value: D) -> Result<Word, D::Error> {
+        value.deserialize_any(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for Among {
+    type Value = Word;
+
+    fn expecting(&self, said: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        said.write_str("any value")
+    }
+
+    fn visit_str<E: serde::de::Error>(self, word: &str) -> Result<Word, E> {
+        Ok(Word(self.0.contains(&word)))
+    }
+
+    fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Word, E> {
+        Ok(Word(false))
+    }
+
+    fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Word, E> {
+        Ok(Word(false))
+    }
+
+    fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Word, E> {
+        Ok(Word(false))
+    }
+
+    fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Word, E> {
+        Ok(Word(false))
+    }
+
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Word, E> {
+        Ok(Word(false))
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut items: A) -> Result<Word, A::Error> {
+        while items.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+        Ok(Word(false))
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut fields: A) -> Result<Word, A::Error> {
+        while fields
+            .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+            .is_some()
+        {}
+        Ok(Word(false))
+    }
 }
 
 /// A talk being followed, and how much of it this end has.
@@ -864,6 +1050,105 @@ mod tests {
             "the lines follow in order"
         );
         assert!(ends(&more), "a reply ends the talk");
+    }
+
+    /// The most bytes of a talk one read of it hands back.
+    const MOST: usize = READ_MOST;
+
+    // Our council on the most a line of a link may be, second round
+    // (F68): a talk was read from where the other end's copy ends to
+    // its own end, however much it had grown, and said in one line of
+    // a link, which nothing bounded.
+    #[test]
+    fn a_read_of_a_talk_hands_back_no_more_than_a_look_carries() {
+        let inboxes = inboxes();
+        let far = inboxes.path().join("far.jsonl");
+        let near = inboxes.path().join("near.jsonl");
+        // Six thousand lines of a kibibyte and a little: under six
+        // mebibytes.
+        let line = format!(
+            "{{\"stage\":\"delivered\",\"text\":\"{}\"}}\n",
+            "a".repeat(1000)
+        );
+        let written = line.repeat(6000);
+        fs::write(&far, &written).expect("written");
+        let mut from = 0;
+        let mut reads = 0;
+        loop {
+            let (lines, next) = lines_from(&far, from).expect("read");
+            if lines.is_empty() {
+                break;
+            }
+            assert!(
+                lines.len() <= MOST,
+                "one read hands back {} bytes, past the most a look carries",
+                lines.len()
+            );
+            assert!(lines.ends_with('\n'), "and whole lines");
+            append(&near, from, &lines).expect("appended");
+            from = next;
+            reads += 1;
+        }
+        assert_eq!(reads, 2, "the rest comes at the next read");
+        // Matched rather than compared, which would print the talk.
+        assert!(
+            fs::read(&near).expect("read") == written.as_bytes(),
+            "all of it crosses, in order"
+        );
+    }
+
+    // The same finding: a line longer than a look carries can't wait
+    // for its end, or nothing after it would ever cross.
+    #[test]
+    fn a_line_longer_than_a_look_carries_crosses_in_parts_that_end_with_a_character() {
+        let inboxes = inboxes();
+        let far = inboxes.path().join("far.jsonl");
+        let near = inboxes.path().join("near.jsonl");
+        // Ten mebibytes of characters two bytes each, begun at an odd
+        // byte, so a part cut at the most's own byte would cut one.
+        let written = format!(
+            "{{\"stage\":\"replied\",\"text\":\"{}\"}}\n{{\"stage\":\"failed\"}}\n",
+            "\u{e9}".repeat(5 * 1024 * 1024)
+        );
+        fs::write(&far, &written).expect("written");
+        let mut from = 0;
+        let mut reads = 0;
+        loop {
+            let (lines, next) = lines_from(&far, from).expect("read");
+            if lines.is_empty() {
+                break;
+            }
+            assert!(
+                lines.len() <= MOST,
+                "one read hands back {} bytes, past the most a look carries",
+                lines.len()
+            );
+            append(&near, from, &lines).expect("appended");
+            from = next;
+            reads += 1;
+        }
+        assert_eq!(reads, 3, "the line crosses in parts, and what follows it");
+        assert!(
+            fs::read(&near).expect("read") == written.as_bytes(),
+            "all of it crosses, in order, no character cut"
+        );
+
+        // What stays as it was rides here, since alone it would pass
+        // without the most: a talk that isn't UTF-8 is read as none,
+        // wherever in a read that falls. Among whole lines, at the start
+        // of a line longer than a look carries, and where the first
+        // part of such a line would end.
+        let mut at_its_start = vec![0xff];
+        at_its_start.resize(MOST + 1, b'a');
+        let mut at_its_cut = vec![b'a'; MOST - 1];
+        at_its_cut.extend_from_slice(b"\xffaaaa");
+        for written in [b"{}\n\xff\n{}\n".to_vec(), at_its_start, at_its_cut] {
+            fs::write(&far, written).expect("written");
+            assert!(
+                matches!(lines_from(&far, 0), Err(error) if error.kind() == io::ErrorKind::InvalidData),
+                "a talk that isn't UTF-8 is read as none"
+            );
+        }
     }
 
     // The council on #721 (fix-afters D and E): what may go with a

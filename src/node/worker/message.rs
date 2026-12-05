@@ -13,21 +13,6 @@ use crate::mesh;
 // message is kept only where a tidy will later move it and let it go.
 pub(super) use crate::store::folders::id_parts;
 
-/// How many bytes a message's `omni` may take, as the node writes it:
-/// four times the largest record its harness says today, a question to
-/// the person whole at one to two kilobytes, so what a harness adds to
-/// a message is a few kilobytes on every link and in every watch that
-/// carries it.
-const OMNI_AT_MOST: usize = 8 * 1024;
-
-/// How many objects and lists deep a message's `omni` may nest, itself
-/// counted: twice what a question's record nests today. A line is read
-/// only so deep, 128 as the node reads one, and a message is said in
-/// lines that wrap it deeper than the one a worker sends it in, as a
-/// list of messages does. So without this a session could say one its
-/// node kept and no such line could then be read with.
-const OMNI_DEEPEST: usize = 8;
-
 /// `message`, as a worker's session `holding` sent it at `now` (in
 /// milliseconds), written again by the node with only the fields the mesh
 /// reads, each judged: its id of the mesh's shape, naming its sender and
@@ -35,9 +20,9 @@ const OMNI_DEEPEST: usize = 8;
 /// millisecond; its sender one of the session's names; each it goes to a
 /// peer by address or a group, never the machine's; no intent but
 /// news, a question or a finding; and what it withdraws one of its own.
-/// Its `omni` is kept beside them where it is an object the node writes
-/// in [`OMNI_AT_MOST`] bytes or fewer, nesting no deeper than
-/// [`OMNI_DEEPEST`] ([`omni`]). Anything else in it
+/// Its `omni` is kept beside them where it is one a worker may say
+/// ([`mesh::omni`]), and one that isn't refuses the message rather
+/// than send it short of what its text counts on. Anything else in it
 /// is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where
@@ -126,57 +111,10 @@ pub(super) fn rebuilt(
         }
         body["invite"] = json!(invite);
     }
-    if let Some(omni) = omni(message.get("omni"))? {
+    if let Some(omni) = mesh::omni(message.get("omni"))? {
         body["omni"] = omni.clone();
     }
     Ok((id.to_owned(), body))
-}
-
-/// What a message says as its `omni`, where it says one a worker may:
-/// an object the node writes in [`OMNI_AT_MOST`] bytes or fewer, that
-/// nests no deeper than [`OMNI_DEEPEST`]. It is the harness's own, as
-/// a question to the person carries its record and each later state
-/// of it, and the node reads nothing in it: a name there that the mesh
-/// reads at a message's top, as `intent`, `re` or `endsHold`, steers,
-/// answers and ends nothing, and who said it is the message's sender,
-/// whatever it names. So its reader is the harness alone, which takes
-/// it as its sender's word. Anything but an object, and one past
-/// either bound, refuses the message rather than send it short of
-/// what its text counts on, saying the bound and nothing it held,
-/// which is a session's to write.
-fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
-    match said {
-        None | Some(Value::Null) => Ok(None),
-        Some(object @ Value::Object(_)) => {
-            let deep = depth(object);
-            if deep > OMNI_DEEPEST {
-                return Err(format!(
-                    "its omni nests {deep} deep, and a worker says one at most \
-                     {OMNI_DEEPEST} deep"
-                ));
-            }
-            let bytes = object.to_string().len();
-            if bytes > OMNI_AT_MOST {
-                return Err(format!(
-                    "its omni is {bytes} bytes as the node writes it, and a worker says \
-                     one of at most {OMNI_AT_MOST}"
-                ));
-            }
-            Ok(Some(object))
-        }
-        Some(_) => Err("its omni isn't an object".to_owned()),
-    }
-}
-
-/// How many objects and lists deep `value` nests, itself counted where
-/// it is one. It was read from a line, so it nests no deeper than a
-/// line is read.
-fn depth(value: &Value) -> usize {
-    match value {
-        Value::Object(within) => 1 + within.values().map(depth).max().unwrap_or(0),
-        Value::Array(within) => 1 + within.iter().map(depth).max().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 /// The groups `to` names, each as the mesh writes it, when each is one

@@ -41,7 +41,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use crate::facts::{Machine, Readiness, Stopped};
+use crate::facts::{ArrivalFence, Attended, Machine, Readiness, Stopped};
 use crate::link::tally::Tally;
 
 /// Why [`Store::put_own_presence`] refused a presence whose session is
@@ -304,6 +304,17 @@ pub(crate) fn not_the_nodes(session: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::PermissionDenied,
         format!("the presence of {session} here isn't this node's own"),
+    )
+}
+
+/// The refusal of leases for `session`, whose presence here the store
+/// couldn't open or read for `error`, so that it says nothing of
+/// whose the session is.
+#[must_use]
+pub(crate) fn presence_unread(session: &str, error: &io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!("the presence of {session} here couldn't be read: {error}"),
     )
 }
 
@@ -703,9 +714,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Where the session's presence here isn't the node's own, since
-    /// it speaks for no session another process or machine holds, or
-    /// the holding that stands is a hand's or names another session
+    /// Where the node holds no presence of the session, or the file
+    /// over the one it holds stands for a session another process or
+    /// machine holds, since it speaks for none of theirs: a file that
+    /// doesn't read, or that another wrote and stands for no session,
+    /// takes nothing from what the node holds. Or the holding that
+    /// stands is a hand's or names another session
     /// ([`anothers_holding`]), or it can't be written.
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
 
@@ -739,6 +753,17 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// last put of it, whatever its record says: the records outlive the
     /// node, and a session may write them.
     fn machines(&self) -> Vec<Machine>;
+
+    /// Whether a machine named `machine` said what it is here
+    /// ([`Store::put_machine`]), or why that can't be told. It is
+    /// asked by the name alone, so a store that keeps each in a file
+    /// answers for a record that doesn't read and where its records
+    /// can't be listed, both of which [`Store::machines`] leaves out.
+    /// A link is let say a name by this, so what can't be told is an
+    /// error rather than a machine unknown.
+    fn machine_said(&self, machine: &str) -> io::Result<bool> {
+        Ok(self.machines().iter().any(|one| one.name == machine))
+    }
 
     /// Keeps what another machine, `machine.name`, says it is, in place of
     /// what it said before.
@@ -1101,14 +1126,32 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
 /// line from each one's node heard, while they read out of reach for over
 /// an hour, since their nodes had stopped measuring and so said nothing
 /// of their machines over a new link. One that says what it is still
-/// replaces the record as it always did.
+/// replaces the record as it always did. Until it does, for as long as
+/// its node stays silent, the record says neither who works there nor
+/// that it keeps the fence an arrival declares: what was said before
+/// the link dropped may be another run's, and a link's end measuring
+/// alone says neither, so a carry there is judged as to a node that
+/// doesn't tell, and a session it would have taken stays where it
+/// runs. The drop is logged, since the refusal a carry then gets
+/// names only a node too old to say. The rest it said is kept, though
+/// as old: what it declares, without which no carry lands there at
+/// all, and whether it fences held starts, which an end measuring
+/// alone says by its build whatever its node does.
 pub fn reached(store: &impl Store, machine: &str) {
     if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
         && said.state == Readiness::Unreachable
     {
+        let told = said.attended != Attended::Untold || said.arrival_fence.is_as_declared();
         said.state = Readiness::Ready;
-        if let Err(error) = store.put_machine(&said) {
-            said!("couldn't mark {machine} reached: {error}");
+        said.attended = Attended::Untold;
+        said.arrival_fence = ArrivalFence::Strict;
+        match store.put_machine(&said) {
+            Err(error) => said!("couldn't mark {machine} reached: {error}"),
+            Ok(()) if told => said!(
+                "{machine} is back in reach: who works there, and whether it keeps the fence \
+                 an arrival declares, go unsaid until its node says its machine again"
+            ),
+            Ok(()) => {}
         }
     }
 }

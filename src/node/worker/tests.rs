@@ -10,6 +10,7 @@ use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
 mod again;
+mod far;
 mod groups;
 mod hold;
 mod hyphae;
@@ -31,6 +32,13 @@ use crate::store::memory::Memory;
 /// quest `kp0l6a`.
 fn holding() -> Holding {
     holding_of(&presence("01b2", "7WRKR1")).expect("a presence of a session")
+}
+
+/// The lines the node said on this thread that start with `start`.
+fn said_starting(start: &str) -> Vec<String> {
+    let mut said = crate::lines::said();
+    said.retain(|line| line.starts_with(start));
+    said
 }
 
 pub(super) fn presence(session: &str, address: &str) -> Value {
@@ -535,7 +543,8 @@ fn a_watch_from_a_marker_hears_what_came_after_it() {
 
 /// A worker socket in `dir` whose node holds `5e551011`, the program
 /// `4242`, and `b0b0d1ce`, the program `4343`, and whose stand-in for
-/// `/proc` says this process runs below `program`, if any.
+/// `/proc` says this process runs below `program`, if any, and when
+/// it started, as a kernel says of every process that runs.
 pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
     let held = dir.join("held");
     fs::create_dir(&held).expect("the held folder is made");
@@ -565,6 +574,7 @@ pub(super) fn worker_within(dir: &Path, program: Option<u32>) -> Given {
         format!("Name:\tpi\nPPid:\t{parent}\n"),
     )
     .expect("its status is written");
+    reads::started(dir, 500);
     Given {
         held,
         processes: Processes::Folder(procs),

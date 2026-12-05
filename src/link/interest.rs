@@ -9,7 +9,7 @@
 //!
 //! - No worker runs the person's launcher, so what only its lists read
 //!   ([`LAUNCHER`]) goes to none, and a change of those alone sends
-//!   nothing.
+//!   nothing. Nor is any told a session's fence ([`UNTOLD`]).
 //! - A worker's sessions work with a few of this machine's: the hub that
 //!   started them, and the cells of their own quest and those above and
 //!   below it. So a session goes whole, but for the launcher's fields,
@@ -17,12 +17,13 @@
 //!   quest group of one at or under the other's, or by the quest itself,
 //!   or names it as what orchestrates or stewards it. Every
 //!   other goes as a stub of who it is ([`STUB`]): what mesh routing,
-//!   need routing, carries, placement and wakes read of it, so the
-//!   worker's sessions still find it, stop it and are placed by it, and
-//!   the stub changes only when one of those does.
+//!   need routing, carries and wakes read of it, so the worker's
+//!   sessions still find it and stop it, and the stub changes only
+//!   when one of those does.
 //!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
-//! sessions' groups, so it can make any session wanted.
+//! sessions' groups, so it can make any session wanted. The fence is
+//! the one thing kept from it, wanted or not.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -47,9 +48,15 @@ pub const LAUNCHER: [&str; 8] = [
     "paused",
 ];
 
+/// The field no worker is told of this machine's sessions, whole or as
+/// a stub: a worker is lent, nothing on one decides by another
+/// machine's fence, and which sessions here run unfenced says where a
+/// word of its own would land hardest.
+pub const UNTOLD: &str = "fence";
+
 /// The fields a stub keeps: what mesh routing (`addresses`, `groups`,
 /// `stops`), need routing (`worksOn`, and `subjects`, which the node's
-/// hubs are made of), carries (`driven`), placement (`fence`) and wakes
+/// hubs are made of), carries (`driven`) and wakes
 /// (`wake`) read, the folder a start bringing it back there opens in
 /// (`cwd`), and what tells who a session is, its quest and whether it is
 /// there. The harness's peers read `orchestrates` to send a pivot or a
@@ -57,7 +64,7 @@ pub const LAUNCHER: [&str; 8] = [
 /// use, so both go too. What else the node's records read of it
 /// (`doing`, `step`, `events`) goes only where it is wanted. `owner`, the
 /// process facts the receiving store drops, goes in neither.
-pub const STUB: [&str; 24] = [
+pub const STUB: [&str; 23] = [
     "session",
     "machine",
     "addresses",
@@ -66,7 +73,6 @@ pub const STUB: [&str; 24] = [
     "worksOn",
     "subjects",
     "driven",
-    "fence",
     "wake",
     "state",
     "busy",
@@ -166,7 +172,8 @@ fn within(inner: &str, outer: &str) -> bool {
 }
 
 /// `body` as a worker reads it: but for the [`LAUNCHER`]'s fields where
-/// it is `wanted`, and else cut to its [`STUB`] fields.
+/// it is `wanted`, and else cut to its [`STUB`] fields, without its
+/// fence ([`UNTOLD`]) either way.
 #[must_use]
 pub fn cut(body: &Value, wanted: bool) -> Value {
     let Some(fields) = body.as_object() else {
@@ -177,7 +184,7 @@ pub fn cut(body: &Value, wanted: bool) -> Value {
             .iter()
             .filter(|(name, _)| {
                 if wanted {
-                    !LAUNCHER.contains(&name.as_str())
+                    !LAUNCHER.contains(&name.as_str()) && name.as_str() != UNTOLD
                 } else {
                     STUB.contains(&name.as_str())
                 }
@@ -330,7 +337,7 @@ mod tests {
             cut(&body(), true),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
-                "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "worksOn": "much", "wake": {}, "driven": true,
                 "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
                 "doing": "reading", "events": [],
             })
@@ -338,12 +345,12 @@ mod tests {
     }
 
     #[test]
-    fn a_stub_keeps_what_routing_carries_placement_and_wakes_read() {
+    fn a_stub_keeps_what_routing_carries_and_wakes_read() {
         assert_eq!(
             cut(&body(), false),
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
-                "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "worksOn": "much", "wake": {}, "driven": true,
                 "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
             })
         );
@@ -377,5 +384,18 @@ mod tests {
             json!({"session": "s", "state": "busy"}),
             "turned back to a stub, it loses what only the whole keeps"
         );
+
+        // A fence is told no worker, so one that moves alone moves
+        // nothing a worker reads, whole or as a stub.
+        let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
+        let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
+        for wanted in [true, false] {
+            let before = cuts.of("f", &loose, wanted);
+            let after = cuts.of("f", &strict, wanted);
+            assert!(
+                Arc::ptr_eq(&before, &after),
+                "a fence moving alone made a new cut (wanted: {wanted})"
+            );
+        }
     }
 }

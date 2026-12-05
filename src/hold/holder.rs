@@ -72,10 +72,20 @@ pub const UNASKED: i32 = 79;
 /// as [`UNASKED`] is, started again at once.
 pub const UNASKED_SIGNAL: i32 = rustix::process::Signal::USR2.as_raw();
 
+/// The exit code that says [`UNASKED_SIGNAL`] ended a program its
+/// holder doesn't start itself: a session a room runs is the child of
+/// a first process of its own, which ends with 128 and the number of
+/// the signal that ended its pi, as a shell does, so its holder sees
+/// no signal.
+pub const UNASKED_BELOW: i32 = 128 + UNASKED_SIGNAL;
+
 /// Whether a run that ended as `status` quit though nobody asked it to:
-/// with [`UNASKED`], or killed by [`UNASKED_SIGNAL`].
+/// with [`UNASKED`], killed by [`UNASKED_SIGNAL`], or with
+/// [`UNASKED_BELOW`]. A program that exits with that last code of its
+/// own accord is started again too, and parked where it keeps at it.
 fn ended_unasked(status: ExitStatus) -> bool {
-    status.code() == Some(UNASKED) || status.signal() == Some(UNASKED_SIGNAL)
+    matches!(status.code(), Some(UNASKED | UNASKED_BELOW))
+        || status.signal() == Some(UNASKED_SIGNAL)
 }
 
 /// How many unasked quits within [`UNASKED_WITHIN`] of the newest are
@@ -429,18 +439,26 @@ impl Files {
     }
 
     /// Whether an end asked for was marked for the run of `pid`, or for
-    /// none, as one parked or waiting for its turn runs, where `pid` is 0,
-    /// taking the mark away either way: one naming another run was left
-    /// from it, or planted, and says nothing of this one.
+    /// none, as one parked or waiting for its turn runs, where `pid` is 0.
+    /// A mark naming another run was left from it, or planted, says
+    /// nothing of this one and is taken away. One naming this run stays
+    /// until these files go, after the hold's record: the node reads it
+    /// as the program hangs up, which is as the holder takes the
+    /// program's end, and a mark gone by then would have the node keep
+    /// the session for a hold that starts nothing again. The holder ends
+    /// once it reads its run's mark, so none is read twice as two ends.
     fn marked_for(&self, pid: u32) -> bool {
         let said = super::read_small(&self.ending);
-        let _ = fs::remove_file(&self.ending);
         let run = if pid == 0 {
             String::new()
         } else {
             pid.to_string()
         };
-        said.is_some_and(|said| said.trim() == run)
+        let ours = said.is_some_and(|said| said.trim() == run);
+        if !ours {
+            let _ = fs::remove_file(&self.ending);
+        }
+        ours
     }
 
     /// Takes every file away, as each says nothing once the program is
@@ -599,8 +617,8 @@ fn on_end(
 /// for it from outside if any was (see [`super::name_next`]), else with
 /// the one it named itself; one that wrote its wake file before it went is restarting,
 /// and starts again at once, never shown as parked, as does one exiting
-/// with [`UNASKED`] or killed by [`UNASKED_SIGNAL`], until it has quit
-/// so too often. One exiting with
+/// with [`UNASKED`] or [`UNASKED_BELOW`] or killed by
+/// [`UNASKED_SIGNAL`], until it has quit so too often. One exiting with
 /// [`GONE`] having written its gone file, its pi host away, is kept as a
 /// parked one is and also starts
 /// again by itself after [`gone_pause`]. How each run ended, parked or
@@ -3334,9 +3352,21 @@ mod tests {
         // As a pi whose name lookup held its exit dies, by its own signal.
         window.types("echo then $((60 + 6)); kill -USR2 $$\r").await;
         window.sees("then 66").await;
-        runs_anew(&dir, &mut changes, second).await;
+        let third = runs_anew(&dir, &mut changes, second).await;
         window.types("echo again $((50 + 5))\r").await;
         window.sees("again 55").await;
+        // As one a room runs ends: its first process says the signal
+        // that ended the pi below it in its own exit, as a shell does.
+        // Its third quit within the minute, which is all the bound lets
+        // start again ([`UNASKED_MOST`]): one more here would park it.
+        let below = 128 + UNASKED_SIGNAL;
+        window
+            .types(&format!("echo below $((70 + 7)); exit {below}\r"))
+            .await;
+        window.sees("below 77").await;
+        runs_anew(&dir, &mut changes, third).await;
+        window.types("echo once more $((30 + 3))\r").await;
+        window.sees("once more 33").await;
         assert!(
             !window.seen.contains("Parked") && !window.seen.contains("parked"),
             "it is never shown as parked: {:?}",
@@ -3352,8 +3382,11 @@ mod tests {
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
         let mut pid = held.pid;
         for run in 1..=UNASKED_MOST {
+            // The first as a room's first process says its signal, which
+            // counts as each does, or the last would start again.
+            let code = if run == 1 { 128 + UNASKED_SIGNAL } else { 79 };
             window
-                .types(&format!("echo run $(({run} * 11)); exit 79\r"))
+                .types(&format!("echo run $(({run} * 11)); exit {code}\r"))
                 .await;
             window.sees(&format!("run {}", run * 11)).await;
             pid = runs_anew(&dir, &mut changes, pid).await;
@@ -3410,6 +3443,33 @@ mod tests {
                 !ended_unasked(ExitStatus::from_raw(signal)),
                 "signal {signal}"
             );
+        }
+    }
+
+    // A room's session runs below a first process of its own, which
+    // ends with 128 and the number of the signal that ended its pi, so
+    // its holder saw a pi that quit unasked by its signal as an exit it
+    // meant, and its window went with it (read from the room's reaper,
+    // 5 December 2026).
+    #[test]
+    fn its_signal_said_by_a_first_process_says_a_program_quit_unasked() {
+        let exited = |code: i32| ExitStatus::from_raw(code << 8);
+        let below = 128 + UNASKED_SIGNAL;
+        assert!(
+            ended_unasked(exited(below)),
+            "exit {below} is its signal, as a first process says one"
+        );
+        #[cfg(target_os = "linux")]
+        assert_eq!(below, 140, "the number the protocol gives for Linux");
+        let others = [Signal::TERM, Signal::KILL, Signal::HUP, Signal::USR1];
+        for meant in others.map(|signal| 128 + signal.as_raw()) {
+            assert!(
+                !ended_unasked(exited(meant)),
+                "exit {meant} says another signal"
+            );
+        }
+        for meant in [128, UNASKED_SIGNAL] {
+            assert!(!ended_unasked(exited(meant)), "exit {meant} says none");
         }
     }
 
@@ -3566,6 +3626,14 @@ mod tests {
             again.pid != 0 && again.pid != held.pid,
             "a key starts it again as a new process"
         );
+        // So does one whose quit a room's first process says as its
+        // unasked signal: it said it parks, so it isn't started again.
+        let below = 128 + UNASKED_SIGNAL;
+        let parks = format!("echo then $((20 + 3)); : > \"$MYCELIUM_PARKED\"; exit {below}\r");
+        window.types(&parks).await;
+        window.sees("then 23").await;
+        let parked = listed_parked(&dir, &mut changes, true).await;
+        assert_eq!(parked.pid, 0, "it is parked again, not started");
     }
 
     #[tokio::test]
@@ -3810,6 +3878,45 @@ mod tests {
         (go, node)
     }
 
+    // Council 000037: a node that took a holder's ask and never answered
+    // kept its program waiting until a key.
+    #[tokio::test]
+    async fn a_program_whose_node_says_nothing_starts_by_itself() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let node = root.path().join("work.sock");
+        // It takes the ask, says that the turn waits once it is told
+        // to, and keeps the connection, saying nothing more.
+        let listener = tokio::net::UnixListener::bind(&node).expect("the node's socket binds");
+        let (says, told) = oneshot::channel::<()>();
+        let _silent = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("a holder asks");
+            let _ = told.await;
+            let _ = stream.write_all(b"{\"Ok\":\"Waits\"}\n").await;
+            std::future::pending::<()>().await;
+        });
+        let (dir, held, _holder) = holding_in(
+            root.path(),
+            Vec::new(),
+            Given(Vec::new()),
+            resuming(),
+            Some(node),
+        )
+        .await;
+        let mut window = Joined::join(socket(&dir, &held.id), FIRST_SIZE, None);
+        window.sees("Waiting its turn").await;
+        let began = Instant::now();
+        says.send(()).expect("the node stands");
+        window.sees("resumed-01a1-ab").await;
+        assert!(
+            began.elapsed() >= Duration::from_secs(10),
+            "it starts only once its node has said nothing for ten seconds: {:?}",
+            began.elapsed()
+        );
+        // Its wait is a step of its resume all the same.
+        let kept = resumes_kept(root.path(), 1).await;
+        assert_eq!(steps_of(&kept[0]), ["turn", "start", "drawn"], "{kept:?}");
+    }
+
     #[tokio::test]
     async fn a_resuming_program_waits_for_its_turn_from_the_node() {
         let root = tempfile::tempdir().expect("a temporary folder");
@@ -3847,10 +3954,10 @@ mod tests {
         let asked = asked.await.expect("the node was asked");
         assert_eq!(
             serde_json::from_str::<crate::wire::Request>(&asked).ok(),
-            Some(crate::wire::Request::Turn {
+            Some(crate::wire::Request::TurnTold {
                 session: "01a1-ab".to_owned()
             }),
-            "for the session it resumes"
+            "for the session it resumes, told while it waits"
         );
         // Its wait for its turn is a step of its resume, named by the
         // session its program resumes.
@@ -5658,6 +5765,33 @@ mod tests {
             .expect("it reads")
             .expect("how it ended is kept");
         assert_eq!(kept.how(), "exited 3", "{kept:?}");
+    }
+
+    // The node reads the mark as the program's connection to it
+    // closes, to tell a program its hold starts again from one that
+    // was asked to end. The holder took the mark away as it read it,
+    // which is as the program ends too, so which of the two read it
+    // first was chance, and the node that lost left the session
+    // standing for a hold that was ending (the round on the change
+    // that had the node read it, 5 December 2026). A mark that names
+    // the run stays until the holder's files go, after its record.
+    #[test]
+    fn a_mark_of_this_run_stays_until_the_holders_files_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let marked = ending(dir.path(), "marked1");
+        let files = Files::fresh(dir.path(), "marked1");
+        for (said, run) in [("77", 77), ("", 0)] {
+            fs::write(&marked, said).expect("the mark is written");
+            assert!(files.marked_for(run), "it names run {run}");
+            assert!(marked.exists(), "and stays for whoever reads it next");
+        }
+        fs::write(&marked, "78").expect("a mark another run left");
+        assert!(!files.marked_for(77), "another run's says nothing of this");
+        assert!(!marked.exists(), "and is taken away");
+        fs::write(&marked, "77").expect("the mark is written");
+        assert!(files.marked_for(77), "it names the run");
+        drop(files);
+        assert!(!marked.exists(), "it goes with the holder's files");
     }
 
     /// Whether `id` is listed as held in `dir`.

@@ -185,7 +185,7 @@ fn make(
     now: i64,
     linked: impl Fn(&str) -> Option<i64>,
 ) -> Made {
-    let held = held_by(presences);
+    let held = held_by(presences, now);
     let linked = asked_once(linked);
     let made: Made = presences
         .iter()
@@ -460,13 +460,17 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
-/// worker's word of a name is judged ([`super::stands`]).
+/// worker's word of a name is judged ([`super::stands`]), less the
+/// addresses of one on a machine long out of reach at `now`, which
+/// holds none against such a word ([`super::holds_name`]): a lane
+/// kept with a name so is told with it.
 /// A session answers to its own id too ([`super::names`]), so an id
 /// counts as one of its names, once.
-fn held_by(presences: &[Presence]) -> HashMap<String, usize> {
+fn held_by(presences: &[Presence], now: i64) -> HashMap<String, usize> {
     let mut held = HashMap::new();
     for presence in presences.iter().filter(|presence| super::stands(presence)) {
         let mut names = addresses(&presence.body);
+        names.retain(|name| super::holds_name(presence, name, now));
         let id = presence.session.to_ascii_uppercase();
         if !names.contains(&id) {
             names.push(id);
@@ -1086,6 +1090,44 @@ mod tests {
             "a peer's new sessions are told though other workers' filled the cap first"
         );
         assert_eq!(to_wren.stubs.len(), MOST, "and the cap still holds");
+    }
+
+    // A lane kept with a name whose holder's machine is long out of
+    // reach was told to every other link without it, as a name two
+    // sessions go by, so no session past its own room could reach it
+    // by the name it was given.
+    #[test]
+    fn a_session_long_out_of_reach_takes_no_address_from_a_lane_told() {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let left = now - 9 * 3_600_000;
+        let gone = |session: &str, machine: &str, name: &str, seen_for: i64| Presence {
+            unreachable_since: Some(left),
+            ..presence(
+                session,
+                Some(machine),
+                json!({
+                    "session": session,
+                    "addresses": [name],
+                    "unreachableSince": left,
+                    "unreachableSeen": now - seen_for,
+                }),
+            )
+        };
+        // This node has seen heron gone eleven minutes and kite one.
+        let presences = [
+            gone("heron61", "heron", "QUEST61", 11 * 60_000),
+            gone("kite61", "kite", "QUEST62", 60_000),
+            lane("w1", "wren", &["QUEST61", "QUEST62", "W1W1W1"]),
+        ];
+
+        let to_tern = told(&presences, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["w1"]["addresses"],
+            json!(["QUEST61", "W1W1W1"]),
+            "a name whose holder is long out of reach is the lane's alone, and one \
+             whose holder's link dropped a minute ago is two sessions' still"
+        );
     }
 
     #[test]
