@@ -40,11 +40,11 @@ pub const HERD_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_secs(60
 /// How many placements to one machine within [`HERD_WITHIN`] are a herd.
 pub const HERD_OF: usize = 3;
 
-/// The share of judged placements regretted past which placement is
-/// flagged as choosing badly.
+/// The share of judged placements regretted, or of those that filled a
+/// machine crowded, past which placement is flagged as choosing badly.
 pub const REGRETFUL: f64 = 0.1;
 
-/// The fewest judged placements a share of regrets is flagged on, so one
+/// The fewest judged placements either share is flagged on, so one
 /// unlucky placement in a quiet hour isn't a pattern.
 pub const REGRETFUL_OF: usize = 5;
 
@@ -158,7 +158,9 @@ pub fn judge(records: &[Record], readings: &[Reading]) -> Hindsight {
     let mut filled = 0;
     let mut crowded = Vec::new();
     for one in &placed {
-        let Some((reading, load)) = judged_by(one, &readings) else {
+        let judging = judged_by(one, &readings)
+            .filter(|(reading, _)| !one.filled() || filled::heard(one, reading));
+        let Some((reading, load)) = judging else {
             continue;
         };
         judged += 1;

@@ -3,7 +3,8 @@
 //! rest. The room placement passed for such a machine was passed on
 //! purpose, so the start is no regret and no part of a herd; what can
 //! go wrong with it is that the machine was filled past its room, so it
-//! is judged by whether its machine was over a minute on.
+//! is judged by whether its machine was over a minute on, and not at
+//! all where its machine wasn't heard since.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +20,24 @@ pub struct Crowded {
     pub machine: String,
     /// Its load when judged.
     pub load: f64,
+}
+
+/// Whether `reading` says anything of `one` since it was placed: not
+/// where the facts it holds of its machine are older than the start,
+/// as of one filled until its node said nothing more, which would read
+/// as filled and fine by what it said before. Facts that don't say
+/// their age are taken as said since.
+pub(super) fn heard(one: &super::Placed, reading: &Reading) -> bool {
+    let Ok(at) = reading.at.parse::<jiff::Timestamp>() else {
+        return true;
+    };
+    let since = at.duration_since(one.at).as_secs();
+    reading
+        .machines
+        .iter()
+        .find(|carried| carried.machine == one.machine)
+        .and_then(|carried| carried.age)
+        .is_none_or(|age| age <= since)
 }
 
 /// What `reading` says of `one`, a start onto a machine being filled

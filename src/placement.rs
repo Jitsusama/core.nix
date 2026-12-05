@@ -911,8 +911,10 @@ pub struct Judgement {
     /// for the rest.
     pub chance: f64,
     /// Whether the draw fell among it as a machine that costs money
-    /// filled tightest first, so a roomier one was passed for it on
-    /// purpose. Records kept before it was judged read as not.
+    /// filled tightest first while a roomier one near the best was
+    /// passed for it on purpose: not where the tightest are the very
+    /// machines drawn among before. Records kept before it was judged
+    /// read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub filled: bool,
 }
@@ -1330,8 +1332,9 @@ fn decide_at(
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.name.cmp(&other.name))
     });
-    // The draw, and whether it is among rooms being filled.
-    let (near, filling) = ranked.first().map_or_else(Default::default, |&first| {
+    // The draw, and where it is among rooms being filled the headroom
+    // of the roomiest machine near the best that was passed for them.
+    let (near, passed) = ranked.first().map_or_else(Default::default, |&first| {
         let best = &judged[first];
         // Those as good as the best but for headroom, most first.
         let alike: Vec<usize> = ranked
@@ -1357,8 +1360,12 @@ fn decide_at(
             .filter(|_| near.iter().all(|&at| fills(&machines[at])))
             .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
             .filter(|fits| !fits.is_empty());
-        let filling = packed.is_some();
-        (packed.unwrap_or(near), filling)
+        // Those near the best are most first, so the first left out.
+        let passed = packed.as_ref().and_then(|fits| {
+            let roomiest = near.iter().find(|at| !fits.contains(at))?;
+            Some(judged[*roomiest].headroom)
+        });
+        (packed.unwrap_or(near), passed)
     });
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
@@ -1375,7 +1382,7 @@ fn decide_at(
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
-            filled: filling && near.contains(&at),
+            filled: near.contains(&at) && passed.is_some_and(|roomier| roomier > one.headroom),
         })
         .collect();
     let chosen = (!near.is_empty()).then(|| near[pick(near.len()).min(near.len() - 1)]);
