@@ -3944,7 +3944,10 @@ refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD` in
 the node's environment instead, which such a build reads past; a
 node given it there starts itself again with it as the flag and
 without the variable, as with a key below, so nothing the node starts
-is told of the record. Either left empty tells the node of none.
+is told of the record. Either left empty tells the node of none, and
+so does a name not whole from the root in the variable, which the
+node says in its log and starts: a node kept down before its start is
+counted could be mended by no take.
 Where it is told of one, the room
 is still its kernel's and only `takes` is the record's, of none where
 nobody keeps it: the record is a session's word, so its memory,
@@ -3953,10 +3956,16 @@ plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
 either way. One that isn't there, can't be read, is no record or is of
 another shape takes none too, and the node says why in its log, once
-when that begins or changes and once when the record reads again. A
+when that begins or changes and once when the record reads again; a
+fault that differs from the last only in its numbers, as where the
+record stops reading, is the same fault. A
 node told of such a record no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
+A link another machine dialled measures by itself while the node
+doesn't answer it within five seconds, as while it restarts, and is
+told of no record: for that minute it says the room by its own
+login's, of none on a room.
 Untold, the room is `null` where its own login's record is of another
 shape or unwritten for two minutes, since a harness that stopped is a
 fault no reading should hide; told or not, where the
