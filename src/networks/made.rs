@@ -330,7 +330,7 @@ fn bare(name: String, is: Is) -> Cell {
 /// A receptor's record as a cell, named for its source and its machine,
 /// or none for one naming no source a receptor senses, or no machine.
 fn receptor_cell(record: &Value) -> Option<Cell> {
-    let source = Source::named(record["source"].as_str()?)?;
+    let source = Source::of(record["source"].as_str()?)?;
     let machine = record["machine"].as_str()?.to_owned();
     // A record is what its receptor wrote, which nothing vouches for, so
     // only a time is drawn as its since and only a state's word as its
@@ -351,6 +351,7 @@ fn receptor_cell(record: &Value) -> Option<Cell> {
         since,
         state,
         counts: serde_json::from_value::<Counts>(record["counts"].clone()).ok(),
+        wanted: record["wanted"].as_u64(),
         networks: vec![source.network()],
         ..bare(name, Is::Receptor)
     })
