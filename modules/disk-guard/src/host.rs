@@ -284,8 +284,12 @@ pub struct Reclaim<'a> {
 /// What a pass's deletes of Nix's garbage came to. Nix ends each delete
 /// it runs by reading every entry of its links folder, minutes whatever it
 /// deleted, so short of nearly full a pass makes one and the guard rests
-/// after it.
+/// after it, and nearly full too once the last freed too little.
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own about a pass's deletes; `for_little` qualifies `spaced`"
+)]
 pub struct Deletes {
     /// How long the last delete Nix ran this pass took, in seconds: the
     /// one a rest follows, as a pass nearly full runs them back to back
@@ -304,6 +308,11 @@ pub struct Deletes {
     /// for or a user daemon's ask names: a garbage pass aims for healthy
     /// whatever the disk reads, and any account may ask in any band.
     spaced: bool,
+    /// Whether they're spaced only as the last delete freed too little on
+    /// a nearly full disk, so garbage kept for that doesn't end a pass
+    /// reaching for room: what else it would take is what the disk needs
+    /// when its garbage frees so little.
+    for_little: bool,
 }
 
 /// Another filesystem the guard watches, as it was when a pass began.
@@ -418,12 +427,15 @@ impl<'a> Reclaim<'a> {
     }
 
     /// For a pass on a store whose disk the guard last measured short of
-    /// nearly full, `spaced`, which spaces its deletes, and begun while the
-    /// guard rests after its last delete, `resting`.
+    /// nearly full, or nearly full after a delete that freed too little,
+    /// `spaced`, which spaces its deletes, and begun while the guard rests
+    /// after its last delete, `resting`; `for_little` when only that
+    /// delete spaces them.
     #[must_use]
-    pub fn spacing_deletes(mut self, spaced: bool, resting: bool) -> Self {
+    pub fn spacing_deletes(mut self, spaced: bool, resting: bool, for_little: bool) -> Self {
         self.deletes.spaced = spaced;
         self.deletes.resting = resting;
+        self.deletes.for_little = spaced && for_little;
         self
     }
 
@@ -586,7 +598,7 @@ impl Reclaimer for Reclaim<'_> {
     }
 
     fn waiting(&self) -> bool {
-        self.deletes.again || self.system_waits
+        (self.deletes.again && !self.deletes.for_little) || self.system_waits
     }
 
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {

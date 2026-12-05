@@ -24,8 +24,32 @@ pub enum Band {
 /// forecast of that band, which starts a pass only
 /// as long before as a pass takes, which a rest would use up. An ask names
 /// no forecast, so no account can end the spacing by naming a band.
-pub fn spaces_deletes(measured: Band, forecast: Option<Band>) -> bool {
-    measured < Band::NearlyFull && forecast.is_none_or(|band| band < Band::NearlyFull)
+/// Nearly full they are spaced too once the last delete freed less than
+/// [`DELETE_PAYS`], `unpaid`, unless the guard's own forecast is of
+/// critically full: on 4 December a laptop's system guard, 95% full, ran
+/// 31 passes in two hours, each with a delete reading Nix's whole links
+/// folder for 90 to 500 s, 17 of them freeing nothing and one a GiB, as
+/// the disk filled about as fast as they freed. Critically full, room
+/// comes first whatever the last delete freed.
+pub fn spaces_deletes(measured: Band, forecast: Option<Band>, unpaid: bool) -> bool {
+    let short = measured < Band::NearlyFull && forecast.is_none_or(|band| band < Band::NearlyFull);
+    let unpaid = unpaid
+        && measured == Band::NearlyFull
+        && forecast.is_none_or(|band| band < Band::CriticallyFull);
+    short || unpaid
+}
+
+/// What a pass's Nix delete must free, measured, for the next on a nearly
+/// full disk to go at once: a delete costs a read of every entry in Nix's
+/// links folder whatever it frees, and less than this a pass leaves the
+/// disk no further from full than a minute of the writers filling it.
+pub const DELETE_PAYS: u64 = 1 << 30;
+
+/// Whether a pass whose delete ran and that freed `freed`, measured, left
+/// the next delete on a nearly full disk to rest, as [`spaces_deletes`]
+/// says.
+pub fn delete_unpaid(freed: u64) -> bool {
+    freed < DELETE_PAYS
 }
 
 /// A filesystem's space as the guard reads it: `free` is what an

@@ -531,7 +531,14 @@ or launchd, and [`home.nix`][2] the account's.
   its place, and so does an account's guard whose ask the system's
   guard answers `waiting`. Where the guard can't tell whether anything writes, it says
   so once on its standard error and waits for none. Nearly full and
-  past, room comes first: batches go back to back, writer or none. A
+  past, room comes first: batches go back to back, writer or none, until
+  a pass whose delete ran frees less than a GiB, measured. Nearly full,
+  the next delete then rests and waits for writers as one short of
+  nearly full does, until one frees a GiB, and the guard says so on its
+  standard error as the rest begins: what fills the disk is then mostly
+  what it doesn't take. Garbage kept for that rest doesn't end a pass
+  reaching for room, which goes on to what else it may take. Critically
+  full, or forecast to be, no delete rests. A
   batch runs at most half an hour over all its Nix runs, and keeps the
   paths it deleted when stopped, as Nix deletes each in turn. It expires
   generations, never the current, running or booted one, the

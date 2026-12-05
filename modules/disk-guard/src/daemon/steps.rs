@@ -111,6 +111,7 @@ impl Guard {
             collect: false,
             collect_rest: None,
             deletes_rest: None,
+            deletes_unpaid: false,
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,

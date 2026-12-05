@@ -2034,6 +2034,42 @@ fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
     });
 }
 
+// On 4 December a laptop's system guard, 95% full, ran 31 passes in two
+// hours, each deleting what a process had just let go and reading Nix's
+// whole links folder for it, 90 to 500 s apiece: 17 freed nothing and one
+// a GiB, as the disk filled about as fast as they freed.
+#[test]
+fn nearly_full_a_delete_that_frees_too_little_rests_the_next_four_times_as_long() {
+    let store = Store::new();
+    let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(held.exists(), "a temporary root holds it");
+    // The process ends, which would bring a delete of what it held at once
+    // nearly full; but the delete before freed no measured room in its two
+    // seconds and more, so the next waits eight from its end.
+    fs::remove_file(&root).unwrap();
+    step_later(&mut guard, 1.0, &CALM);
+    assert!(
+        held.exists(),
+        "deleted again within its rest nearly full: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), 1, "{:?}", store.log());
+    let pass = store
+        .passes()
+        .iter()
+        .filter_map(|pass| pass["seconds"].as_f64())
+        .fold(0.0, f64::max);
+    step_later_until(&store, &mut guard, 4.0 * pass + 3.0, &CALM, |_, _| {
+        !held.exists()
+    });
+}
+
 #[test]
 fn nearly_full_a_pass_deletes_back_to_back_while_another_process_writes() {
     // Room comes first: a build waiting a few seconds on the database

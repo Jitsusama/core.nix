@@ -204,7 +204,8 @@ impl Guard {
         let Some(watched) = self.watched.get(&device) else {
             return;
         };
-        if (watched.band < Band::NearlyFull && self.deletes_resting(now))
+        if (crate::band::spaces_deletes(watched.band, None, self.deletes_unpaid)
+            && self.deletes_resting(now))
             || held_off(self.writers_held, watched.band)
         {
             // Looked at again once the rest is over.
@@ -260,11 +261,22 @@ impl Guard {
     /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
     /// took, from when the pass ended, and has the garbage looked at again
     /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes) {
-        if let Some(took) = deletes.last {
-            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            self.deletes_rest = Some(ended + DELETE_REST * took);
+    /// garbage's own rest allows, whatever kind of pass it was. A pass whose
+    /// delete ran and that freed `freed` too little rests a nearly full
+    /// disk's next delete too, saying so as the rest begins when it `tells`,
+    /// since a guard that holds off nearly full owes the person the reason.
+    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes, freed: u64, tells: bool) {
+        let Some(took) = deletes.last else {
+            self.collect |= deletes.again;
+            return;
+        };
+        let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
+        let rest = DELETE_REST * took;
+        self.deletes_rest = Some(ended + rest);
+        self.deletes_unpaid = crate::band::delete_unpaid(freed);
+        if self.deletes_unpaid && tells {
+            let when = crate::clock::stamp(ended);
+            say!("{}", crate::pass::unpaid_line(freed, took, rest, &when));
         }
         self.collect |= deletes.again;
     }

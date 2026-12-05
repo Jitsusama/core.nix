@@ -235,19 +235,59 @@ fn a_name_holding_a_space_is_never_given_to_nix() {
 fn deletes_are_spaced_short_of_nearly_full_but_not_for_the_guards_own_forecast() {
     use disk_guard::band::{Band, spaces_deletes};
     assert!(
-        spaces_deletes(Band::Filling, None),
+        spaces_deletes(Band::Filling, None, false),
         "an ask or upkeep on a filling disk went unspaced"
     );
     assert!(
-        spaces_deletes(Band::Filling, Some(Band::Filling)),
+        spaces_deletes(Band::Filling, Some(Band::Filling), false),
         "the guard's own pass on a filling disk went unspaced"
     );
     assert!(
-        !spaces_deletes(Band::Filling, Some(Band::NearlyFull)),
+        !spaces_deletes(Band::Filling, Some(Band::NearlyFull), false),
         "a forecast of nearly full was spaced, using up its lead"
     );
     assert!(
-        !spaces_deletes(Band::NearlyFull, None),
-        "a nearly full disk was spaced"
+        !spaces_deletes(Band::NearlyFull, None, false),
+        "a nearly full disk was spaced after a delete that paid"
     );
+}
+
+#[test]
+fn nearly_full_deletes_are_spaced_after_one_that_freed_too_little_but_not_critically_full() {
+    use disk_guard::band::{Band, DELETE_PAYS, delete_unpaid, spaces_deletes};
+    assert!(
+        spaces_deletes(Band::NearlyFull, None, true),
+        "a nearly full disk deleted again at once after a delete that freed too little"
+    );
+    assert!(
+        spaces_deletes(Band::NearlyFull, Some(Band::NearlyFull), true),
+        "the guard's own nearly full pass deleted again at once after one that freed too little"
+    );
+    assert!(
+        !spaces_deletes(Band::NearlyFull, Some(Band::CriticallyFull), true),
+        "a forecast of critically full was spaced, using up its lead"
+    );
+    assert!(
+        !spaces_deletes(Band::CriticallyFull, None, true),
+        "a critically full disk was spaced"
+    );
+    assert!(
+        !spaces_deletes(Band::Healthy, Some(Band::CriticallyFull), true),
+        "a forecast of critically full on a healthy disk was spaced"
+    );
+    assert!(delete_unpaid(DELETE_PAYS - 1), "just under the floor paid");
+    assert!(!delete_unpaid(DELETE_PAYS), "the floor itself didn't pay");
+    assert!(delete_unpaid(0), "nothing freed paid");
+}
+
+#[test]
+fn a_rest_for_too_little_says_what_was_freed_and_how_long_the_next_waits() {
+    let line = disk_guard::pass::unpaid_line(140 << 20, 230.5, 922.0, "2026-12-04 19:43:24");
+    assert!(
+        line.starts_with("disk-guard: at 2026-12-04 19:43:24 a pass while nearly full"),
+        "{line}"
+    );
+    for said in ["140.0 MiB", "230.5 s", "1.0 GiB", "922 s"] {
+        assert!(line.contains(said), "{said} unsaid: {line}");
+    }
 }
