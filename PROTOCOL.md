@@ -4906,7 +4906,11 @@ park marker of this boot names a running holder, whatever its record
 says. One live in a pi of its own is never woken through a marker.
 A talk's file, `<ADDRESS>/replies/<id>.jsonl`, is opened on the asking machine
 first, and the lines its session writes are carried back to it, so a
-talk reads the same wherever its session runs.
+talk reads the same wherever its session runs. Where it can't be opened
+there, a steer for a session on that machine fails, saying so; one for a
+session on another machine goes all the same, the log saying once it
+is told that its talk didn't open: what it answers is kept there only
+where that file stands all the same.
 An `act` of `wake`, alone, as the launcher's Wake asks, puts nothing in
 the inbox, since the harness has no such act, and only wakes the session
 there, so the launcher wakes one without starting a program to write its

@@ -8441,10 +8441,12 @@ impl<S: Store> Shared<S> {
         running.sort();
         running.dedup();
         let machine = steered_to(&address, &running, only, &sessions)?;
-        if let Some(talk) = steer.talk() {
-            steer::open_talk(&self.steers, &address, talk)
-                .map_err(|error| format!("its talk didn't open here: {error}"))?;
-        }
+        // Only what a session elsewhere answers lands in its talk here,
+        // so its words still go to it; one here is told nothing, since
+        // the person would never see it take them up.
+        let unopened = steer
+            .talk()
+            .and_then(|talk| steer::open_talk(&self.steers, &address, talk).err());
         if machine != self.machine {
             // The far end of a link puts a steer in the inbox there but
             // wakes nothing, so a wake carried would only be left unread.
@@ -8454,10 +8456,23 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let steered = self.asks.steer(&machine, steer.clone()).await;
-            if person && matches!(steered, Ok(Response::Steered { .. })) {
-                self.keep_word(&steer, &machine);
+            if matches!(steered, Ok(Response::Steered { .. })) {
+                // Said only once it is told, so the log never speaks of
+                // an answer to words that didn't arrive.
+                if let Some((talk, error)) = steer.talk().zip(unopened) {
+                    said!(
+                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
+                        machine.escape_debug()
+                    );
+                }
+                if person {
+                    self.keep_word(&steer, &machine);
+                }
             }
             return steered;
+        }
+        if let Some(error) = unopened {
+            return Err(format!("its talk didn't open here: {error}"));
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
