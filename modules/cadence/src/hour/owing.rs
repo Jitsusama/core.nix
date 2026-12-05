@@ -25,8 +25,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, SLIPS, UNRUN, UNSEEN,
-    UNTAKEN, UNTESTED, apps, at_risk, causes, held_for_good, held_unseen, holds,
-    parent_of_childless, rounds, ruled, site, spared, told_late, unproven, wear, worst,
+    UNTAKEN, UNTESTED, apps, at_risk, causes, childless_of, held_for_good, held_unseen, holds,
+    rounds, ruled, site, spared, told_late, unproven, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -108,29 +108,45 @@ fn quoted(text: &str) -> String {
 /// What a routed line names, by what stays while it's red: a cell by its
 /// address, the first word of a line that goes on to say how long it's
 /// been idle; a report by its quest and id, before how long ago it was
-/// drafted; a parent's children no cell took up by the parent, so the
-/// line is the same one as children leave it or join it, asked once a
-/// day and not at each; and anything else, as a file by its path, by
-/// its whole line.
+/// drafted; and anything else, as a file by its path, by its whole
+/// line. A parent's children are named apart (see `names_of`).
 /// A whole line that changes as it waits asks again, which is noise; a
 /// name shared by two things would leave the second unasked, so a line
 /// not known to open with its cell never takes its first word, though a
 /// sentence it quotes opens with one.
 fn name_of(key: &str, line: &str) -> String {
     let first = line.split_whitespace().next().unwrap_or_default();
-    let parent = (key == UNTAKEN)
-        .then_some(line)
-        .and_then(parent_of_childless);
     if OPENS_WITH_CELL.contains(&key) && address(first) {
         first.to_owned()
-    } else if let Some(parent) = parent {
-        format!("children of {parent}")
     } else if key == REPORTS {
         line.split_once(", drafted ")
             .map_or(line, |(named, _)| named)
             .to_owned()
     } else {
         line.to_owned()
+    }
+}
+
+/// Everything a routed line names (see `name_of`): one name, save for
+/// a parent's children no cell took up, each of which is a name of its
+/// own under its parent. So the line asks nothing again as a child
+/// leaves it, each heard of within the day, while a child that joins
+/// once the parent's ask has closed is new and is asked of at once:
+/// named by the parent alone, a parent that had started its two was
+/// asked nothing of thirteen more for the rest of the day. A line whose
+/// parent or a child reads as no id is named whole, since its words
+/// are a README's and not cadence's.
+fn names_of(key: &str, line: &str) -> Vec<String> {
+    let children = (key == UNTAKEN)
+        .then_some(line)
+        .and_then(childless_of)
+        .filter(|(parent, children)| address(parent) && children.iter().all(|c| address(c)));
+    match children {
+        Some((parent, children)) => children
+            .into_iter()
+            .map(|child| format!("{child} of {parent}"))
+            .collect(),
+        None => vec![name_of(key, line)],
     }
 }
 
@@ -451,7 +467,7 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                     .map(|f| quoted(f))
                     .collect::<Vec<_>>()
                     .join(", ");
-                let names = lines.iter().map(|f| name_of(&m.key, f)).collect();
+                let names = lines.iter().flat_map(|f| names_of(&m.key, f)).collect();
                 let (things, closes) = match (m.class, m.key.as_str()) {
                     (Class::Cells, REPORTS) => ("reports", "none of them is left"),
                     (Class::Cells, key) if key.starts_with(QUESTS) => {
@@ -3677,65 +3693,87 @@ mod tests {
         );
     }
 
-    /// A parent's children no cell took up are one line, named by the
-    /// parent: at 04:10 on 5 December seven parents had between four and
-    /// thirteen such children each, and a line named by its words would
-    /// ask its parent again as each child came or went.
+    /// A parent's children no cell took up are one line, each child a
+    /// name of its own: at 04:10 on 5 December seven parents had between
+    /// four and thirteen such children each, and a line named by its
+    /// words would ask its parent again as each child left it, while one
+    /// named by its parent alone kept a new child from it for a day.
     #[test]
-    fn a_parents_children_are_asked_of_it_once_a_day_as_they_come_and_go() {
-        let two = "2 children of PARENT active with no cell: AAAAAA, BBBBBB";
+    fn a_parents_children_are_asked_of_it_as_new_ones_join_and_not_as_they_leave() {
+        let two = "2 children of PARENT active with no cell: AAAAAA driving, BBBBBB";
         assert_eq!(
-            name_of(UNTAKEN, two),
-            "children of PARENT",
-            "a parent's children weren't named by their parent"
+            names_of(UNTAKEN, two),
+            ["AAAAAA of PARENT", "BBBBBB of PARENT"],
+            "a parent's children weren't each named under their parent"
         );
         let alone = "AAAAAA driving, no cell the node knows";
-        assert_eq!(
-            name_of(UNTAKEN, alone),
-            alone,
-            "a quest under no parent wasn't named by its line"
-        );
-        assert_eq!(
-            name_of("quests-cells-ended", two),
-            two,
-            "another measure's line was named as a parent's children"
-        );
-        let untaken = |line: &str| {
-            let mut m = measure(UNTAKEN, Class::Cells, 1.0, Some(0.0));
-            m.behind = vec![format!("{line} · PARENT")];
+        let odd = "1 child of some parent active with no cell: AAAAAA";
+        for (key, line) in [
+            (UNTAKEN, alone),
+            ("quests-cells-ended", two),
+            (UNTAKEN, odd),
+        ] {
+            assert_eq!(
+                names_of(key, line),
+                [line],
+                "a quest under no parent, another measure's line, or a line whose \
+                 parent reads as no id wasn't named by its whole line"
+            );
+        }
+        // One owner's lines of two parents' children, and none.
+        let untaken = |lines: &[&str]| {
+            let now = if lines.is_empty() { 0.0 } else { 1.0 };
+            let mut m = measure(UNTAKEN, Class::Cells, now, Some(0.0));
+            m.behind = lines.iter().map(|line| format!("{line} · OWNER")).collect();
             m
         };
+        let asked = |ledger: &mut Vec<Entry>, lines: &[&str], at: i64| {
+            file(ledger, &[untaken(lines)], "2026-12-05", at)
+        };
+        let other = "1 child of OTHERP active with no cell: XXXXXX";
         let mut ledger = Vec::new();
-        let mut asked = |line: &str, at: i64| file(&mut ledger, &[untaken(line)], "2026-12-05", at);
-        let told = asked(two, 1000);
-        assert_eq!(told.len(), 1, "the parent wasn't asked of its children");
+        let told = asked(&mut ledger, &[two, other], 1000);
+        assert_eq!(told.len(), 1, "the owner wasn't asked once of both lines");
         assert!(
-            told[0].0 == "PARENT" && told[0].1.contains("these of its quests are yours"),
-            "the parent wasn't asked, or its quests were called cells: {told:?}"
+            told[0].0 == "OWNER" && told[0].1.contains("these of its quests are yours"),
+            "the owner wasn't asked, or its quests were called cells: {told:?}"
         );
         let fewer = "1 child of PARENT active with no cell: BBBBBB";
+        let joined = "2 children of OTHERP active with no cell: XXXXXX, YYYYYY";
         assert!(
-            asked(fewer, 4600).is_empty(),
-            "the parent was asked again while its ask stood open"
+            asked(&mut ledger, &[fewer, joined], 4600).is_empty(),
+            "the owner was asked again while its ask stood open"
         );
-        let mut none = untaken(fewer);
-        none.now = 0.0;
-        none.behind.clear();
-        file(&mut ledger, &[none], "2026-12-05", 8200);
+        assert!(
+            asked(&mut ledger, &[], 8200).is_empty(),
+            "the owner was asked with no child left"
+        );
         assert!(
             ledger.iter().all(|e| !e.open),
             "the ask stayed open with no child left"
         );
-        let mut asked = |line: &str, at: i64| file(&mut ledger, &[untaken(line)], "2026-12-05", at);
-        let more = "3 children of PARENT active with no cell: BBBBBB, CCCCCC, DDDDDD";
         assert!(
-            asked(more, 11_800).is_empty(),
-            "the parent was asked again within the day as its children changed"
+            asked(&mut ledger, &[fewer, other], 11_800).is_empty(),
+            "the owner was asked again within the day of children it had heard of"
+        );
+        let more = "2 children of PARENT active with no cell: BBBBBB, CCCCCC";
+        assert_eq!(
+            asked(&mut ledger, &[more, other], 15_400).len(),
+            1,
+            "a child that joined once the ask had closed wasn't asked of at once"
+        );
+        assert!(
+            asked(&mut ledger, &[], 19_000).is_empty(),
+            "the owner was asked with no child left, the second time"
+        );
+        assert!(
+            asked(&mut ledger, &[more], 22_600).is_empty(),
+            "the owner was asked again within the day of the child that joined"
         );
         assert_eq!(
-            asked(more, 1000 + DAY + 1).len(),
+            asked(&mut ledger, &[more], 15_400 + DAY + 1).len(),
             1,
-            "the parent wasn't asked again a day on"
+            "the owner wasn't asked again a day after it last heard of them"
         );
     }
 

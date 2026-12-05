@@ -804,9 +804,21 @@ const CHILDLESS: &str = " active with no cell: ";
 /// The one line of the quests `of` under `parent` that no cell took up,
 /// laid to `to`. A child leaves it once a cell takes it up, it is
 /// benched or put off, or it ends, so the line goes when its parent has
-/// dealt with each, and the measure counts parents, not children.
+/// dealt with each, and the measure counts parents, not children. One
+/// that is driving says so after its name, as its own line did, so its
+/// parent sees which of them to start first.
 fn childless(parent: &str, of: &[&Quest], to: &str) -> String {
-    let names: Vec<&str> = of.iter().map(|q| short_id(&q.id)).collect();
+    let names: Vec<String> = of
+        .iter()
+        .map(|q| {
+            let named = short_id(&q.id);
+            if q.priority == "driving" {
+                format!("{named} driving")
+            } else {
+                named.to_owned()
+            }
+        })
+        .collect();
     let noun = if names.len() == 1 {
         "child"
     } else {
@@ -819,12 +831,15 @@ fn childless(parent: &str, of: &[&Quest], to: &str) -> String {
     )
 }
 
-/// The parent a line of children no cell took up names (see
-/// `childless`), which stays while any of them is left; none for any
-/// other line.
-pub(in crate::hour) fn parent_of_childless(line: &str) -> Option<&str> {
-    let (said, _) = line.split_once(CHILDLESS)?;
-    said.rsplit(' ').next()
+/// The parent a line of children no cell took up names, and each child
+/// by its short id (see `childless`); none for any other line.
+pub(in crate::hour) fn childless_of(line: &str) -> Option<(&str, Vec<&str>)> {
+    let (said, names) = line.split_once(CHILDLESS)?;
+    let children = names
+        .split(", ")
+        .filter_map(|name| name.split(' ').next())
+        .collect();
+    Some((said.rsplit(' ').next()?, children))
 }
 
 /// Whether a cell on `q` runs at `now` (see `Cell::on` and `Cell::runs`).
@@ -1591,7 +1606,7 @@ pub(super) mod tests {
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
-            ["1 child of PARENT active with no cell: AAAAAA · PARENT"],
+            ["1 child of PARENT active with no cell: AAAAAA driving · PARENT"],
             "a quest with no cell was missed, or one benched, running, done or in a \
              realm not read counted"
         );
@@ -1761,7 +1776,7 @@ pub(super) mod tests {
             q
         };
         let quests = [
-            child("AAAAAA", "active", "active"),
+            child("AAAAAA", "driving", "active"),
             under("BBBBBB", "PARENT", true),
             child("CCCCCC", "bench", "active"),
             child("DDDDDD", "someday", "active"),
@@ -1799,9 +1814,11 @@ pub(super) mod tests {
                 "TTTTTT driving, no cell the node knows · FALLBK",
                 "UUUUUU driving, no cell the node knows · FALLBK",
                 "1 child of OTHERP active with no cell: GGGGGG · OTHERP",
-                "3 children of PARENT active with no cell: AAAAAA, BBBBBB, IIIIII · PARENT",
+                "3 children of PARENT active with no cell: AAAAAA driving, BBBBBB, IIIIII \
+                 · PARENT",
             ],
-            "a parent's children weren't one line to its cell, one benched, put off, \
+            "a parent's children weren't one line to its cell, a driving one saying so, \
+             one benched, put off, \
              ended or in a move was among them, or a subquest, a sidequest or one \
              naming its parent in another case wasn't; a quest whose name a cell at \
              work keeps, in any case or as its own address, counted, or one an ended \
@@ -2207,7 +2224,7 @@ pub(super) mod tests {
             measure(&all, "quests-without-cells").behind,
             [
                 "1LABEL active, no cell the node knows · FALLBK",
-                "1 child of LABEL active with no cell: ZZZZZZ · LABEL",
+                "1 child of LABEL active with no cell: ZZZZZZ driving · LABEL",
             ],
             "a quest with no cell to ask left the name its tree gives it, or one nothing \
              names left the hour's orchestrator"
@@ -2426,7 +2443,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
-            ["1 child of MIDDLE active with no cell: YYYYYY · TOPPPP"],
+            ["1 child of MIDDLE active with no cell: YYYYYY driving · TOPPPP"],
             "a quest's line didn't climb to the cell two quests up"
         );
         assert_eq!(
@@ -2735,7 +2752,7 @@ pub(super) mod tests {
             );
             assert_eq!(
                 measure(&resuming, "quests-without-cells").behind,
-                ["1 child of PARENT active with no cell: AAAAAA · PARENT"],
+                ["1 child of PARENT active with no cell: AAAAAA driving · PARENT"],
                 "mid_resume changed a measure's lines rather than only its judgment"
             );
         }
