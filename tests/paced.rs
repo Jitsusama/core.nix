@@ -150,6 +150,45 @@ fn a_node_whose_pace_file_is_not_there_ends_naming_it() {
     );
 }
 
+// KP0L6A's read of #954 (9950c676): a node starting took a pace file
+// its group or anyone may write, though it names a program the node
+// runs, and only the reads after the start refused it.
+#[test]
+fn a_node_whose_pace_file_others_may_write_ends_saying_so() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    runtime_in(home);
+    let pace = home.join("pace.json");
+    pace_written_as(&pace, r#"{"bytesPerMinute": 6000000}"#, 0o664);
+    let said = home.join("said");
+    let mut node = Running(
+        mycelium(
+            home,
+            &["node", "--pace-shares", &pace.display().to_string()],
+        )
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts"),
+    );
+    let status = ended(&mut node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(
+        !status.success(),
+        "the node ran on a pace its group may write: {said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "{} paces no share: its group or anyone may write it",
+            pace.display()
+        )),
+        "the node didn't say why it took no pace: {said}"
+    );
+    assert!(
+        !home.join("r").join("mycelium").join("work.sock").exists(),
+        "the node took its socket before it read its pace"
+    );
+}
+
 /// A quest kestrel shares with tern.
 const QUEST: &str = "QEST-20261204-PACED1";
 
@@ -550,13 +589,11 @@ fn a_pace_file_that_becomes_a_pipe_is_refused_and_the_file_after_it_taken() {
         "the node never refused a pace file that is a pipe: {told}"
     );
     // Round judge-20261205T043740847-000048 (F5): it was said to be a
-    // file no node would start with, though a start waits on a pipe
-    // and takes whatever is written to it. Round
-    // judge-20261205T052054061-000054 (F4): and then to be one a start
-    // reads all the same, which a folder, refused in the same words,
-    // is not.
+    // file no node would start with, while a start still waited on a
+    // pipe and took whatever was written to it. A start is now held
+    // to what these reads are, so it is.
     assert!(
-        told.contains("though a node starting reads it unchecked: it waits on a pipe"),
+        told.contains("and a node would not start with it"),
         "the node never said what its next start makes of a pipe: {told}"
     );
 
@@ -620,18 +657,26 @@ fn a_refused_pace_link_pointed_at_another_refused_alike_is_said_again() {
             .and_then(|file| file.set_modified(written))
             .expect("its time set");
     }
-    std::os::unix::fs::symlink(&one, &pace).expect("the link is made");
+    // A start takes no file others may write, so the node starts on
+    // one its owner alone may, and its link is pointed at each after.
+    let started = home.join("started.json");
+    pace_written(&started, r#"{"bytesPerMinute": 6000000}"#);
+    let pointed_at = |file: &Path| {
+        let aside = home.join("pace.aside");
+        std::os::unix::fs::symlink(file, &aside).expect("the link is made aside");
+        fs::rename(&aside, &pace).expect("the link is moved into place");
+    };
+    pointed_at(&started);
     let _node = node_paced(home, &pace, &said);
+    pointed_at(&one);
     let kept = "shares keep the pace last read";
     let told = said_with(&said, kept);
     assert!(
         told.contains(kept),
-        "the node never said it won't follow the file it started with: {told}"
+        "the node never said it won't follow the file its link came to name: {told}"
     );
 
-    let aside = home.join("pace.aside");
-    std::os::unix::fs::symlink(&other, &aside).expect("the link is made aside");
-    fs::rename(&aside, &pace).expect("the link is moved into place");
+    pointed_at(&other);
     let told = said_times(&said, kept, 2);
     assert_eq!(
         told.matches(kept).count(),
@@ -661,9 +706,11 @@ fn a_pace_file_others_may_write_is_not_read_again_as_the_node_runs() {
         !told.contains(CHANGED),
         "the node took a pace others may write: {told}"
     );
+    // #954's judge (F56): the line named the mode, which invites
+    // setting it where the file lies, and said a start may take it.
     assert!(
-        told.contains("though a node starting is held to less and may take it"),
-        "the node never said its next start may take the file all the same: {told}"
+        told.contains("and a node would not start with it; write it anew and move it into place"),
+        "the node never said how such a file is put right: {told}"
     );
 }
 
@@ -711,22 +758,24 @@ fn a_refused_pace_files_program_is_never_run() {
     );
 }
 
-// Round judge-20261205T032137885-000038: a file the start takes and
-// the reads after it refuse was said once, seconds in, and never
-// again, so a rate lowered in it later changed nothing and said
-// nothing.
+// Round judge-20261205T032137885-000038: a file the reads of a
+// running node refuse was said once, seconds in, and never again, so
+// a rate lowered in it later changed nothing and said nothing. A
+// start then took such a file; it no longer does, so the file is
+// made one others may write once the node runs.
 #[test]
 fn a_pace_file_refused_as_the_node_runs_is_said_again_once_written_again() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
     let (pace, said) = (home.join("pace.json"), home.join("said"));
-    pace_written_as(&pace, r#"{"bytesPerMinute": 6000000}"#, 0o666);
+    pace_written(&pace, r#"{"bytesPerMinute": 6000000}"#);
     let _node = node_paced(home, &pace, &said);
+    pace_written_as(&pace, r#"{"bytesPerMinute": 6000000}"#, 0o666);
     let kept = "shares keep the pace last read";
     let told = said_with(&said, kept);
     assert!(
         told.contains(kept),
-        "the node never said it won't follow the file it started with: {told}"
+        "the node never said it won't follow a file others may write: {told}"
     );
 
     pace_written_as(&pace, r#"{"bytesPerMinute": 3000000}"#, 0o666);
@@ -760,7 +809,10 @@ fn a_pace_file_put_right_is_said_to_be_taken_again() {
         "the node never refused a pace others may write: {told}"
     );
 
-    fs::set_permissions(&pace, fs::Permissions::from_mode(0o644)).expect("its mode set");
+    // Written anew and moved into place, as the refusal says to: a
+    // mode put right where the file lies leaves it open to whoever
+    // had it open to write.
+    pace_written(&pace, r#"{"bytesPerMinute": 6000000}"#);
     let again = "is taken as this node's pace again";
     let told = said_with(&said, again);
     assert!(

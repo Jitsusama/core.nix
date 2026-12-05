@@ -917,6 +917,10 @@ impl Followed {
         }
     }
 
+    /// Takes what a read of the file gave, and tells `pace` what it
+    /// changed to.
+    fn heard(&mut self, _read: Result<String, crate::link::discovery::Untaken>, _pace: &Pace) {}
+
     /// Tells `pace` what `settings`, just read, changed to; and where
     /// a refusal was said since a file was last taken, says this one
     /// is, changed or not, and how long a refusal of it would go
@@ -1985,6 +1989,13 @@ mod tests {
         }
     }
 
+    // The reads these tests count are a read every two seconds, five
+    // to the first wait and eighteen hundred to the longest: a beat
+    // changed fails here by name, before every count below does.
+    const _: () = assert!(
+        READ_AGAIN_EVERY.as_secs() == 2 && SAID_AGAIN_AFTER == 5 && SAID_AGAIN_AT_MOST == 1800
+    );
+
     /// The lines said on this thread that refuse a pace file.
     fn refusals() -> Vec<String> {
         crate::lines::said()
@@ -2012,8 +2023,10 @@ mod tests {
     fn others_may_write() -> (tempfile::TempDir, PathBuf, Followed) {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("pace.json");
-        pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o666);
+        let settings = r#"{"bytesPerMinute": 6000}"#;
+        pace_file(&file, settings, 0o644);
         let taken = Settings::read(&file).expect("settings");
+        pace_file(&file, settings, 0o666);
         let followed = Followed::of(&file, taken);
         (dir, file, followed)
     }
@@ -2307,7 +2320,7 @@ mod tests {
         // wait, where whoever reads it looks last.
         assert!(
             refusals[0].contains("can't be taken as this node's pace: it isn't a plain file; ")
-                && refusals[0].ends_with("and doesn't start with a folder"),
+                && refusals[0].ends_with("and a node would not start with it"),
             "{refusals:?}"
         );
         assert!(
@@ -2462,9 +2475,11 @@ mod tests {
     fn a_pace_file_put_back_is_taken_by_the_pace_its_links_hold() {
         let dir = tempfile::tempdir().expect("a folder");
         let file = dir.path().join("pace.json");
-        // Six bytes a minute, which earns nothing in the moments this
-        // takes, so what is owed is told to the millisecond.
-        pace_file(&file, r#"{"bytesPerMinute": 6}"#, 0o644);
+        // A byte a minute, which earns nothing in the minute this may
+        // take, so what is owed is told to the millisecond: the take
+        // below goes by the machine's clock, and at six a minute ten
+        // seconds of it earned a byte (#954's judge, F57).
+        pace_file(&file, r#"{"bytesPerMinute": 1}"#, 0o644);
         let taken = Settings::read(&file).expect("settings");
         let pace = Pace::new(taken.rates(), saying(true));
         let mut followed = Followed::of(&file, taken);
@@ -2473,11 +2488,11 @@ mod tests {
             followed.read(&pace);
         }
         assert_eq!(refusals().len(), 1, "{:?}", crate::lines::said());
-        // The pace stands as last read: a minute's six bytes, then a
+        // The pace stands as last read: a minute's one byte, then a
         // wait of a minute.
         assert_eq!(
             (
-                pace.owed_unasked_at(6, at(0)),
+                pace.owed_unasked_at(1, at(0)),
                 pace.owed_unasked_at(1, at(0))
             ),
             (Duration::ZERO, at(60))
@@ -2492,8 +2507,232 @@ mod tests {
             )),
             "{said:?}"
         );
-        // The seven bytes owed are now paid at two hundred a second.
-        assert_eq!(pace.owed_unasked_at(1, at(0)), Duration::from_millis(35));
+        // The two bytes owed are now paid at two hundred a second.
+        assert_eq!(pace.owed_unasked_at(1, at(0)), Duration::from_millis(10));
+    }
+
+    // KP0L6A's read of #954 (9950c676): a node starting took a pace
+    // file whoever owned it or might write it, though the file names
+    // a program the node runs, and waited on a pipe for good.
+    #[test]
+    fn a_node_starting_takes_no_pace_file_another_may_write_and_waits_on_no_pipe() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        let settings = r#"{"bytesPerMinute": 6000}"#;
+        pace_file(&file, settings, 0o664);
+        let refused = Settings::read(&file).expect_err("a file its group may write");
+        assert!(
+            refused
+                .to_string()
+                .ends_with("paces no share: its group or anyone may write it"),
+            "{refused}"
+        );
+        pace_file(&file, settings, 0o644);
+        assert!(Settings::read(&file).is_ok(), "its owner's alone is taken");
+
+        let pipe = dir.path().join("pipe");
+        let made = Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the pipe is made");
+        let (reading, read) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let refused = Settings::read(&pipe)
+                .map(drop)
+                .map_err(|why| why.to_string());
+            drop(reading.send(refused));
+        });
+        let refused = read.recv_timeout(GUARD).expect("a start waits on no pipe");
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.ends_with("paces no share: it isn't a plain file")),
+            "{refused:?}"
+        );
+    }
+
+    // Round judge-20261205T085658155-000002 (F58) on #954: a path that
+    // came to name a large file was read whole every two seconds.
+    #[test]
+    fn a_pace_file_too_long_to_be_settings_is_refused_at_a_start_and_as_it_is_read_again() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        let settings = r#"{"bytesPerMinute": 6000}"#;
+        let padded = |bytes: usize| format!("{settings}{}", " ".repeat(bytes - settings.len()));
+        pace_file(&file, &padded(64 * 1024), 0o644);
+        let taken = Settings::read(&file).expect("settings of 64 KiB are taken");
+        let mut followed = Followed::of(&file, taken);
+
+        pace_file(&file, &padded(64 * 1024 + 1), 0o644);
+        let refused = Settings::read(&file).expect_err("a byte past 64 KiB");
+        assert!(
+            refused
+                .to_string()
+                .ends_with("paces no share: it holds more than 65536 bytes"),
+            "{refused}"
+        );
+        assert_eq!(refused_at(&mut followed, 3, |_| {}), [2]);
+        let refusals = refusals();
+        assert!(
+            refusals[0]
+                .contains("can't be taken as this node's pace: it holds more than 65536 bytes; ")
+                && refusals[0].ends_with("and a node would not start with it"),
+            "{refusals:?}"
+        );
+    }
+
+    // The same round (F52 to F54): every take told the pace anew, so
+    // a file whose rate alone moved had the person asked after afresh
+    // at each, and one moving every read never learned where they
+    // were; which settings ask after the person another way was held
+    // for `call` alone, and a read of the file unchanged by nothing.
+    #[test]
+    fn a_pace_file_taken_asks_after_the_person_anew_only_where_it_changed_how() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        let settings = |rate: u64, changed: Option<(&str, serde_json::Value)>| {
+            let mut all = serde_json::json!({
+                "bytesPerMinute": rate,
+                "afterSeconds": 600,
+                "mark": dir.path().join("mark"),
+                "seen": dir.path().join("seen"),
+                "call": [],
+            });
+            if let Some((key, value)) = changed {
+                all[key] = value;
+            }
+            all.to_string()
+        };
+        // The file followed since its settings were taken, and a pace
+        // that has asked once after a person the test counts.
+        let followed_since_asked = || {
+            pace_file(&file, &settings(RATE, None), 0o644);
+            let followed = Followed::of(&file, Settings::read(&file).expect("settings"));
+            let (pace, _, asked) = told(true, None);
+            assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+            (followed, pace, asked)
+        };
+        let times = |asked: &AtomicUsize| asked.load(Ordering::SeqCst);
+
+        let (mut followed, pace, asked) = followed_since_asked();
+        followed.read(&pace);
+        pace.owed_at(1, at(2));
+        assert_eq!(
+            (times(&asked), crate::lines::said().len()),
+            (2, 0),
+            "a file read again unchanged leaves the pace asking as it did, and says nothing"
+        );
+
+        pace_file(&file, &settings(2 * RATE, None), 0o644);
+        followed.read(&pace);
+        let said = crate::lines::said().pop().expect("a line said");
+        assert!(
+            said.contains("now go at most 12000 bytes") && !said.contains("asked after"),
+            "{said}"
+        );
+        pace.owed_at(1, at(2));
+        assert_eq!(
+            times(&asked),
+            2,
+            "a rate changed alone leaves when the person was last asked after"
+        );
+        pace.owed_at(1, at(4));
+        assert_eq!(times(&asked), 3, "and asks after them the way it did");
+
+        let elsewhere = |name: &str| serde_json::json!(dir.path().join(name));
+        for (key, value) in [
+            ("afterSeconds", serde_json::json!(60)),
+            ("mark", elsewhere("another mark")),
+            ("seen", elsewhere("another record")),
+            ("call", serde_json::json!(["true"])),
+        ] {
+            for (rate, words) in [
+                (RATE, "still go at most 6000 bytes"),
+                (2 * RATE, "now go at most 12000 bytes"),
+            ] {
+                let (mut followed, pace, asked) = followed_since_asked();
+                pace_file(&file, &settings(rate, Some((key, value.clone()))), 0o644);
+                followed.read(&pace);
+                let said = crate::lines::said().pop().expect("a line said");
+                assert!(
+                    said.contains(words) && said.contains(", the person now asked after as "),
+                    "{key} changed at {rate}: {said}"
+                );
+                pace.owed_at(1, at(10));
+                assert_eq!(
+                    times(&asked),
+                    1,
+                    "{key} changed at {rate} asks after the person the way now told"
+                );
+            }
+        }
+    }
+
+    // The same round (F56): the line refusing a file others may write
+    // named its mode, which invites setting the mode where the file
+    // lies, and said a start may take it, which invites a restart.
+    #[test]
+    fn a_pace_file_others_may_write_is_said_to_be_one_to_write_anew_and_move_into_place() {
+        let (_dir, _file, mut followed) = others_may_write();
+        assert_eq!(refused_at(&mut followed, 3, |_| {}), [2]);
+        let refusals = refusals();
+        assert!(
+            refusals[0].contains(
+                "can't be taken as this node's pace: its group or anyone may write it; shares \
+                 keep the pace last read, and a node would not start with it; write it anew \
+                 and move it into place, as one put right where it lies can still be written \
+                 by whoever has it open"
+            ),
+            "{refusals:?}"
+        );
+    }
+
+    // A leftover of #938's rounds: a bout of faults that are the
+    // node's own, as being out of open files is, was counted as the
+    // file refused, so it doubled how long a refusal of the file then
+    // went unsaid, and was said to be the file's.
+    #[test]
+    fn a_bout_of_the_nodes_own_faults_is_said_apart_and_leaves_a_refusals_wait_as_it_was() {
+        use crate::link::discovery::Untaken;
+        let (_dir, file, mut followed) = others_may_write();
+        let (pace, _, _) = told(true, None);
+        let out_of_files = || {
+            let fault = rustix::io::Errno::MFILE.raw_os_error();
+            Err(Untaken::Unread(io::Error::from_raw_os_error(fault)))
+        };
+        // Refused at the second read, five reads to its next.
+        followed.read(&pace);
+        followed.read(&pace);
+        for _ in 3..=8 {
+            followed.heard(out_of_files(), &pace);
+        }
+        written_at(&file, 9);
+        followed.read(&pace);
+        let said = crate::lines::said();
+        let [refused, fault, again] = said.as_slice() else {
+            panic!("a refusal, the fault once, and a refusal: {said:?}");
+        };
+        assert!(
+            refused.contains("can't be taken as this node's pace: its group or anyone may write"),
+            "{refused}"
+        );
+        assert!(
+            fault.contains("couldn't be read as this node's pace: ")
+                && fault.contains("(os error ")
+                && fault.ends_with(
+                    "shares keep the pace last read, and a node that couldn't read it \
+                     would not start"
+                ),
+            "{fault}"
+        );
+        // Seven reads after the refusal said, past its five, and the
+        // next waits twice that: ten reads, not the faults' as well.
+        assert!(
+            again.contains("can't be taken as this node's pace: its group or anyone may write")
+                && again.contains("another refusal of it in the next 20 seconds"),
+            "{again}"
+        );
     }
 
     // A file written in place may be read half written.

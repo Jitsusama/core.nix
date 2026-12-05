@@ -402,6 +402,40 @@ pub(crate) const OTHERS_OWN: &str = "another user owns it";
 /// Why [`read`] refuses a file its group or anyone may write.
 pub(crate) const OTHERS_MAY_WRITE: &str = "its group or anyone may write it";
 
+/// Why a file isn't taken as this user's own to read ([`read_within`]).
+#[derive(Debug)]
+pub(crate) enum Untaken {
+    /// It isn't a plain file: a pipe, a folder or a device.
+    NotPlain,
+    /// A user other than this one or root owns it.
+    OthersOwn,
+    /// Its group or anyone may write it.
+    OthersMayWrite,
+    /// It holds more than this many bytes.
+    TooLong(u64),
+    /// It couldn't be opened, asked about or read, which may be this
+    /// process's own fault and none of the file's.
+    Unread(std::io::Error),
+}
+
+impl std::fmt::Display for Untaken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotPlain => f.write_str(NOT_PLAIN),
+            Self::OthersOwn => f.write_str(OTHERS_OWN),
+            Self::OthersMayWrite => f.write_str(OTHERS_MAY_WRITE),
+            Self::TooLong(most) => write!(f, "it holds more than {most} bytes"),
+            Self::Unread(error) => error.fmt(f),
+        }
+    }
+}
+
+/// Whether the user `me` takes a file as its own to read: one that is
+/// `plain` or not, that the user `owner` owns, and of the mode `mode`.
+pub(crate) fn judged(_plain: bool, _owner: u32, _mode: u32, _me: u32) -> Result<(), Untaken> {
+    Ok(())
+}
+
 /// What the links file at `file` says, refused where a user other than
 /// this one or root owns it, or its group or anyone may write it. The
 /// taints file is held to the same ([`crate::node::demand::Demand::tainted`]).
@@ -605,6 +639,45 @@ mod tests {
         assert_eq!(first, ["aquifer-link:tern"]);
         assert_eq!(grown, ["aquifer-link:tern"], "a line still growing waits");
         assert_eq!(settled, ["aquifer-link:tern", "aquifer-link:skiff"]);
+    }
+
+    // Round judge-20261205T085658155-000002 (F55) on #954: who may
+    // own a file had no test, since none can give a file away without
+    // being root; the rule could go, or turn about, and nothing failed.
+    #[test]
+    fn a_file_is_taken_only_as_a_plain_one_this_user_or_root_owns_and_none_other_may_write() {
+        const ME: u32 = 1000;
+        let plain = 0o100_000;
+        for (is_plain, owner, mode, why) in [
+            (true, ME, plain | 0o644, None),
+            (true, ME, plain | 0o600, None),
+            (true, 0, plain | 0o444, None),
+            (true, 1001, plain | 0o644, Some(OTHERS_OWN)),
+            (true, 1001, plain | 0o600, Some(OTHERS_OWN)),
+            (true, ME, plain | 0o664, Some(OTHERS_MAY_WRITE)),
+            (true, ME, plain | 0o646, Some(OTHERS_MAY_WRITE)),
+            (true, 0, plain | 0o664, Some(OTHERS_MAY_WRITE)),
+            // What it is comes before whose it is, and that before
+            // who may write it.
+            (false, ME, 0o644, Some(NOT_PLAIN)),
+            (false, 1001, 0o666, Some(NOT_PLAIN)),
+            (true, 1001, plain | 0o666, Some(OTHERS_OWN)),
+        ] {
+            assert_eq!(
+                judged(is_plain, owner, mode, ME)
+                    .err()
+                    .map(|why| why.to_string()),
+                why.map(str::to_owned),
+                "a file {owner} owns, of mode {mode:o}, plain or not ({is_plain}), read by {ME}"
+            );
+        }
+        assert_eq!(
+            judged(true, ME, plain | 0o644, 0)
+                .err()
+                .map(|why| why.to_string()),
+            Some(OTHERS_OWN.to_owned()),
+            "root takes its own alone"
+        );
     }
 
     #[test]
