@@ -106,8 +106,9 @@ pub(super) fn thaw(
                 // has running already, is let go rather than asked again
                 // at every step for good; one it won't say of is kept.
                 Err(why) => {
-                    // Refused by the manager's reply, it waited nothing;
-                    // failed otherwise, it may have waited out patience.
+                    // Refused by a reply, it waited less than its patience;
+                    // failed otherwise, it may have waited it out. Read
+                    // before the question, whose own call it would name.
                     if !freeze.replied() {
                         silences.spent(&frozen.unit);
                     }
