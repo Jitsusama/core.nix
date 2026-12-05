@@ -82,6 +82,8 @@ system() {
 #!${BASH}
 printf 'switch-to-configuration %s\n' "\$*" >> ${asked}
 [ ! -e ${work}/dry-activate-fails ] || { echo 'it must be run as root' >&2; exit 1; }
+# A dry-activate that hangs: it sleeps past the 2 seconds the reader is
+# given, so only the reader's own limit ends it.
 [ ! -e ${work}/dry-activate-slow ] || exec sleep 60
 cat ${work}/system-said
 [ -e ${work}/dry-activate-unsure ] || echo 'would activate the configuration...'

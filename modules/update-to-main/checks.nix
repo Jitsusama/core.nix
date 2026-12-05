@@ -245,8 +245,9 @@ in
   # settings it's given hold the keys it reads.
   update-to-main-reads-what-a-switch-restarts =
     let
-      command =
-        (lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere).command;
+      inherit ((lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere))
+        command
+        ;
       script = builtins.elemAt command 1;
       given = builtins.elemAt command 2;
     in
