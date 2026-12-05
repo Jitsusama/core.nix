@@ -692,8 +692,10 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
-/// node's own: it says only what its queue would start now, and nothing
-/// where nobody keeps it or it can't be read ([`Sources::told_fault`]),
+/// node's own: it says only what its queue would start now and the
+/// heavy runs it has in hand, which nothing places or eases by, and
+/// nothing where nobody keeps it or it can't be read
+/// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
 /// what places work or eases a machine. A machine within another, and
@@ -721,10 +723,12 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     if declared.is_some_and(|declared| declared.within.is_some()) {
         return None;
     }
-    let takes = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
+    let said = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
+    let takes = said.map(|said| said.takes);
     room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
         io_full_minute: io_full_minute(declared, sources),
         takes: takes.unwrap_or(felt.takes),
+        in_hand: said.and_then(|said| said.in_hand),
         ..felt
     })
 }
@@ -817,8 +821,16 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .as_ref()
         .and_then(|declared| declared.within.as_ref())
         .and_then(|within| within::told(&within.file, now));
+    // The runs in hand stay its host's to say, whose queue has them:
+    // said by both, whatever sums them would count them twice.
     let (power, room) = match host {
-        Some(host) => (host.power, host.room),
+        Some(host) => (
+            host.power,
+            host.room.map(|room| Room {
+                in_hand: None,
+                ..room
+            }),
+        ),
         None => (read.power, room),
     };
     let disk = disk_of(&sources.home);
@@ -2580,6 +2592,53 @@ mod tests {
     }
 
     #[test]
+    fn a_told_record_s_runs_in_hand_are_said_beside_its_kernel_s_room() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let record = |heartbeat: i64| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "machine": {"cores": 16, "availableGib": 4096.0},
+                "room": {"vms": 6, "builds": 84,
+                    "running": {"build": 2}, "waiting": 1,
+                    "runningCores": {"said": 48, "unsaid": 0},
+                    "waitingCores": {"said": 24, "unsaid": 0}}
+            })
+            .to_string()
+        };
+        std::fs::write(&told, record(now.as_second())).expect("kept");
+        let room = measure("tern", &sources).room.expect("its kernel's room");
+        assert_eq!(
+            room.in_hand.map(|in_hand| (
+                in_hand.running,
+                in_hand.waiting,
+                in_hand.cores.said,
+                in_hand.waiting_cores.map(|cores| cores.said)
+            )),
+            Some((2, 1, 48, Some(24))),
+            "the heavy runs the room's queue has in hand are said as its harness counts them"
+        );
+        assert_eq!(
+            room.memory_available,
+            1024 * 1024,
+            "beside the memory its kernel says is free, never the record's"
+        );
+        std::fs::write(&told, record(now.as_second() - 3600)).expect("kept");
+        assert_eq!(
+            measure("tern", &sources).room.map(|room| room.in_hand),
+            Some(None),
+            "and none from a record nobody keeps, which says what ran before"
+        );
+    }
+
+    #[test]
     fn a_told_record_dated_ahead_is_kept_by_nobody() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let told = home.path().join("told.json");
@@ -2796,6 +2855,54 @@ mod tests {
             "and reads its own once its host has long said nothing"
         );
         assert_ne!(power(&sources), Some(draining), "read alone too");
+    }
+
+    #[test]
+    fn a_machine_within_another_says_none_of_its_host_s_runs_in_hand() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let hosts = Room {
+            in_hand: Some(room::InHand {
+                running: 2,
+                waiting: 1,
+                cores: room::Cores {
+                    said: 48,
+                    unsaid: 0,
+                },
+                waiting_cores: None,
+                turned_away: None,
+            }),
+            ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
+        };
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(hosts.clone()),
+        };
+        within::tell(&host_says, &said).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                in_hand: None,
+                ..hosts
+            }),
+            "its room is its host's, and the runs in hand stay the host's to say, \
+             whose queue has them: said by both, they would be counted twice"
+        );
     }
 
     #[test]

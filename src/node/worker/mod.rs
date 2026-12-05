@@ -41,13 +41,6 @@ const SENT_WITHIN: i64 = 60_000;
 /// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
 
-/// The kinds of file in the mesh's folder that this node's own tidy
-/// clears each hour ([`crate::store::tidy_hourly`]), as a harness's
-/// sweep does where no node tidies: the messages, the read markers
-/// and the staged writes. Said to a session that asks, so its harness
-/// leaves each to the node.
-const TIDIES: [&str; 3] = ["messages", "markers", "staged"];
-
 /// What a worker's session asks, a line each.
 #[derive(Debug, Deserialize)]
 enum Asked {
@@ -73,9 +66,11 @@ enum Asked {
         #[serde(default)]
         leases: Value,
     },
-    /// What of the mesh's folder this node tidies ([`TIDIES`]), on
-    /// the connection that holds its presence. It names nothing.
-    Tidies {},
+    /// What of the mesh's folder this node tidies, as its store says
+    /// ([`Store::tidies`]), on the connection that holds its presence.
+    /// It names nothing, and one that names anything is refused: the
+    /// answer is of the node's own folder, whatever an ask names.
+    Tidies(serde_json::Map<String, Value>),
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
     End {
@@ -160,8 +155,9 @@ enum Said {
     Sent(Value),
     /// Its leases are kept, as the node wrote its holding.
     Leased,
-    /// The kinds of file this node tidies, so its harness needn't.
-    Tidies { kinds: [&'static str; 3] },
+    /// The kinds of file this node's store tidies, so its harness
+    /// needn't; none where it tidies nothing.
+    Tidies { kinds: &'static [&'static str] },
     /// Its watch has begun.
     Watching,
     /// The hold it runs in is ending, as it asked: its program is told
@@ -280,13 +276,19 @@ impl Holdings {
         self.lock().uncounted_said.rose(session, [uncounted, 0])
     }
 
-    /// Whether a watch that left just now, as its first state was
-    /// read, is to be said, and how many went unsaid since the last
-    /// ([`watch::Left::says`]): once a minute a node, whatever the
-    /// sessions, so a worker that opens watches and leaves them fills
-    /// no log.
-    fn watch_left(&self) -> Option<u64> {
-        (self.lock().watches_left).says(std::time::Instant::now())
+    /// What is said of a watch for `session` that left just now, as
+    /// its first state was read ([`watch::Left::says`]): once a minute
+    /// a node, whatever the sessions, so a worker that opens watches
+    /// and leaves them fills no log.
+    fn watch_left(&self, session: &str) -> watch::Leaving {
+        (self.lock().watches_left).says(tokio::time::Instant::now(), session)
+    }
+
+    /// How many watches left unsaid in the minute now over since a
+    /// line was last said, and the session of the last of them, if
+    /// any did ([`watch::Left::over`]).
+    fn watches_left_unsaid(&self) -> Option<(u64, String)> {
+        (self.lock().watches_left).over(tokio::time::Instant::now())
     }
 
     /// What connection `id` holds.
@@ -448,7 +450,7 @@ pub(super) async fn serve<S: Store>(
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies {}) => {
+        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
         }
@@ -490,7 +492,12 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
                     Ok(Asked::Leases { leases }) => self.lease(&leases),
-                    Ok(Asked::Tidies {}) => Ok(Said::Tidies { kinds: TIDIES }),
+                    Ok(Asked::Tidies(named)) if !named.is_empty() => {
+                        Err("an ask of what the node tidies names nothing".to_owned())
+                    }
+                    Ok(Asked::Tidies(_)) => Ok(Said::Tidies {
+                        kinds: self.shared.store.tidies(),
+                    }),
                     Ok(Asked::End { held }) => {
                         let owned = self.own_hold(&held);
                         if owned.is_ok() {

@@ -73,6 +73,12 @@ const KEPT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 /// The most lanes one notice lists; past it, the rest are counted.
 const LISTED_MOST: usize = 20;
 
+/// The most a harness's note of a session's jobs may hold and be read:
+/// a mebibyte. The harness is not in this tree; where its notes were
+/// looked at, each was a plain file of a few hundred bytes, one line
+/// for each job out.
+const NOTE_MOST: u64 = 1 << 20;
+
 /// A lane's idle stretch: its session and when its last turn ended.
 type Stretch = (String, jiff::Timestamp);
 
@@ -173,7 +179,12 @@ pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
 /// pi, as a pid reused started at another second. A note that can't be
 /// read counts as waiting, and a folder that can't be read, though there,
 /// is none at all, so a lane at work is never told idle for want of a
-/// read; a machine whose harness notes nothing has no jobs out.
+/// read; a machine whose harness notes nothing has no jobs out. A note
+/// is read only where it is a plain file of at most [`NOTE_MOST`],
+/// never through a link and never waiting on a pipe's writer, since a
+/// session's harness writes the folder and no one note there may hold
+/// its reader or flood it: any other is unread. The notes are not
+/// counted, so a folder of very many still costs a read of each.
 pub fn with_jobs(
     running: &Path,
     runs: impl Fn(i64, Option<i64>) -> bool,
@@ -193,8 +204,8 @@ pub fn with_jobs(
         let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        let read = fs::read_to_string(&path).ok();
-        let Some(note) = read.and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+        let read = forage::read_at_most(&path, NOTE_MOST);
+        let Some(note) = read.and_then(|text| serde_json::from_slice::<Value>(&text).ok()) else {
             waiting.insert(session.to_owned());
             continue;
         };
@@ -610,6 +621,52 @@ mod tests {
             "a pid reused started another time"
         );
         assert!(!pi_runs(0, None), "no pi is pid 0");
+    }
+
+    // Round -000003 on #737 (E): a note was read through a link and
+    // waited on a pipe's writer, whatever it held.
+    #[test]
+    fn a_note_no_plain_file_of_a_notes_size_is_unread_and_never_waited_on() {
+        let running = tempfile::tempdir().expect("a folder");
+        let aside = tempfile::tempdir().expect("a folder aside");
+        let quiet = json!({"owner": 41, "started": 7, "jobs": []}).to_string();
+        let at = |name: &str| running.path().join(name);
+        fs::write(at("s-quiet.json"), &quiet).expect("a note");
+        // One of a mebibyte whole is read still.
+        let most = format!("{quiet}{}", " ".repeat((1 << 20) - quiet.len()));
+        fs::write(at("s-most.json"), &most).expect("a note of a mebibyte");
+        // One that is a link, one a pipe no writer holds, and one a
+        // byte longer than a note may be.
+        let linked = aside.path().join("quiet.json");
+        fs::write(&linked, &quiet).expect("a note aside");
+        std::os::unix::fs::symlink(&linked, at("s-link.json")).expect("a link");
+        let pipe = std::process::Command::new("mkfifo")
+            .arg(at("s-pipe.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(pipe.success(), "mkfifo made no pipe: {pipe}");
+        fs::write(at("s-long.json"), format!("{most} ")).expect("a long note");
+
+        let (done, read) = std::sync::mpsc::channel();
+        let folder = running.path().to_owned();
+        let reading = std::thread::spawn(move || done.send(with_jobs(&folder, |_, _| true)));
+        let waiting = read.recv_timeout(std::time::Duration::from_secs(30));
+        // A reader held on the pipe is let go by a writer come and gone.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(
+            at("s-pipe.json"),
+            flags,
+            rustix::fs::Mode::empty(),
+        ));
+        drop(reading);
+
+        let waiting = waiting.expect("no note is waited on");
+        let unread = ["s-link", "s-pipe", "s-long"].map(str::to_owned);
+        assert_eq!(
+            waiting,
+            Some(HashSet::from(unread)),
+            "each unread counts as waiting, and the plain ones are read"
+        );
     }
 
     /// The notices for `sessions` on kestrel, each marked sent.

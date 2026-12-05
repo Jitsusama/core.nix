@@ -371,6 +371,15 @@ pub trait Store: Clone + Send + Sync + 'static {
         Ok(Tidied::default())
     }
 
+    /// The kinds of file in the mesh's folder that
+    /// [`Store::tidy_messages`] clears, as a harness's sweep does
+    /// where no node tidies. A node says them to a session that asks,
+    /// and its harness stops sweeping each, so a store names only
+    /// what its own tidy clears: one that tidies nothing names none.
+    fn tidies(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Every presence held, this machine's and others', as one reading,
     /// which a store may share among its readers until presence changes:
     /// never past a write it made itself, nor past a change it was told.

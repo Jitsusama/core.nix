@@ -6530,6 +6530,17 @@ impl<S: Store> Shared<S> {
         Some(waiting)
     }
 
+    /// What [`Self::waiting_here`] answers at `now`, read apart from
+    /// the node's one thread, since the leases and the harness's notes
+    /// are files; none where that reading stopped, as where the notes
+    /// can't be read. Each asking reads for itself and waits for as
+    /// long as the disk takes.
+    async fn waiting_here_apart(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
+        let shared = self.clone();
+        let read = tokio::task::spawn_blocking(move || shared.waiting_here(now));
+        read.await.ok().flatten()
+    }
+
     /// Runs the command given for secrets once for each secret ask a
     /// session on another machine raised since last looked at, and stops
     /// each whose want was lowered (`secret_asks`). What each run answers
@@ -9068,9 +9079,12 @@ impl<S: Store> Shared<S> {
                         return Err(why);
                     };
                     let barred = (held, &self.machine[..]);
-                    // As they stand now, past the records' reads above.
+                    let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+                    // The sessions as they stand now, past the records'
+                    // reads above. The jobs were read just before, so
+                    // what they say is the older by as long as that read
+                    // waited and took.
                     let now = self.lock().state.sessions();
-                    let working = self.waiting_here(jiff::Timestamp::now());
                     let inboxes = (self.steers.as_path(), working.as_ref());
                     if let Err(why) = orphan_barred(barred, &orphaned, &now, inboxes) {
                         said!(
@@ -9160,6 +9174,8 @@ impl<S: Store> Shared<S> {
             ));
         }
         if let Some(orphaned) = orphaned {
+            let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+            // The sessions past that read, as an end asked here has them.
             let sessions = self.lock().state.sessions();
             let inboxes = self.steers.clone();
             // The book here names no starter of a relayed start, since the
@@ -9168,7 +9184,6 @@ impl<S: Store> Shared<S> {
             // node sees its own sessions afresh, so a starter standing
             // here bars it.
             let barred = (held, &self.machine[..]);
-            let working = self.waiting_here(jiff::Timestamp::now());
             let inboxes = (inboxes.as_path(), working.as_ref());
             if let Err(why) = orphan_barred(barred, orphaned, &sessions, inboxes) {
                 said!(
@@ -19028,6 +19043,7 @@ mod tests {
                 cpu_minute: None,
                 memory_full_minute: None,
                 io_full_minute: None,
+                in_hand: None,
             }),
             ..kestrel_at("2026-10-29T06:00:00Z")
         };
@@ -21328,6 +21344,124 @@ esac
         }
     }
 
+    /// Holds each read of `store`'s leases until the test lets go or a
+    /// while has passed, since a node reading them on its one thread
+    /// would hold the test's thread too and never fail it: what tells
+    /// of each read begun, what lets go, whether it lapsed, and the
+    /// holding itself.
+    fn leases_held(
+        store: &Memory,
+    ) -> (
+        std::sync::mpsc::Receiver<()>,
+        std::sync::mpsc::Sender<()>,
+        Arc<std::sync::atomic::AtomicBool>,
+        std::thread::JoinHandle<()>,
+    ) {
+        let (begin, begins) = std::sync::mpsc::channel();
+        let reads = store.hold_holdings(begin);
+        let (letting_go, let_go) = std::sync::mpsc::channel::<()>();
+        let lapsed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let holding = std::thread::spawn({
+            let lapsed = Arc::clone(&lapsed);
+            move || {
+                // Longer than a read is waited for to begin, so a test
+                // too slow to reach its read fails saying that.
+                let told = let_go.recv_timeout(2 * PATIENCE);
+                lapsed.store(told.is_err(), std::sync::atomic::Ordering::SeqCst);
+                drop(reads);
+            }
+        });
+        (begins, letting_go, lapsed, holding)
+    }
+
+    // Round -000012 on #738 (B): an orphan's end read its lane's leases
+    // and the harness's notes on the node's one thread, which a disk
+    // too busy to open them then held from every client.
+    #[tokio::test]
+    async fn an_orphans_end_from_afar_reads_its_lanes_jobs_apart_from_the_nodes_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let started = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "HARBOR",
+                             "machine": "skiff", "held": "e0d4", "relayed_from": "wren"});
+        fs::write(dir.path().join("starts.jsonl"), format!("{started}\n")).expect("a book");
+        let store = Memory::default();
+        let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+        let mut skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+        skiff.client = Some(1);
+        let orphaned = hold::end::Orphaned {
+            starter: "KESTRL".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: hold::end::Tree::Pushed,
+        };
+        let (begins, letting_go, lapsed, holding) = leases_held(&store);
+
+        let ending = tokio::spawn(async move {
+            let orphaned = Some(&orphaned);
+            skiff.end_start("e0d4", "wren", "HARBOR", orphaned).await
+        });
+        begun(begins).await.expect("its lane's leases are read");
+
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "the node's thread turns while the leases' read is held"
+        );
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+        let refused = ending.await.expect("its end runs whole");
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.starts_with("unreachable: no presence on skiff")),
+            "read, it is judged as before: {refused:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_orphans_end_asked_here_reads_its_lanes_jobs_apart_from_the_nodes_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, _held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
+        let (begins, letting_go, lapsed, holding) = leases_held(&store);
+
+        let ending = tokio::spawn({
+            let socket = socket.clone();
+            async move { ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await }
+        });
+        begun(begins).await.expect("its lane's leases are read");
+
+        // The node takes a client and answers it meanwhile.
+        assert!(
+            answers(&socket).await.expect("the client asks"),
+            "the node answers"
+        );
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "the client is answered while the leases' read is held"
+        );
+        // A lease taken while the read is held is in what it answers,
+        // which decides the end as before.
+        let leases = |leases: Value| json!({"session": "s-harbour", "leases": leases});
+        let job = json!([{"kind": "heavy", "subject": "background sleep 9"}]);
+        store.hold_here("s-harbour", leases(job));
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+        let barred = ending.await.expect("its end runs whole");
+        let job = "busy: HARBOR waits on a job of its own in e0d4";
+        assert!(
+            barred.as_ref().is_err_and(|why| why.starts_with(job)),
+            "its lane holds a job's lease: {barred:?}"
+        );
+        store.hold_here("s-harbour", leases(json!([])));
+        let ended = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Drop)).await;
+        assert!(ended.is_ok(), "its job done, it ends: {ended:?}");
+        assert!(
+            !runs(holder) && !runs(program),
+            "its holder and program are gone"
+        );
+    }
+
     /// A node on `socket` as [`orchestrated_in`] runs it, keeping its
     /// sessions in `store` beside the presences `also`, with HARBOR's
     /// session held for real as `e0d4`, which this node's book says
@@ -23272,6 +23406,7 @@ esac
             cpu_minute: None,
             memory_full_minute: None,
             io_full_minute: None,
+            in_hand: None,
         });
         tern
     }
@@ -31714,6 +31849,7 @@ esac
                 cpu_minute: None,
                 memory_full_minute: None,
                 io_full_minute: None,
+                in_hand: None,
             }),
             ..fenced("osprey", &["remote"])
         };
@@ -46969,6 +47105,7 @@ esac
                 cpu_minute: None,
                 memory_full_minute: None,
                 io_full_minute: None,
+                in_hand: None,
             };
             let said = within::Said {
                 at: now,
