@@ -214,8 +214,9 @@ impl Need {
             // Cores are met here too, from what the machine's room said
             // of its runs in hand: its own node may be too old to read
             // them, and its queue takes the run or turns it away
-            // whatever was read here.
-            Self::Cloud | Self::Trees | Self::Cores(_) => false,
+            // whatever was read here. Another machine than one named is
+            // met here as well, by the name of the machine chosen.
+            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Other(_) => false,
         }
     }
 }
@@ -253,6 +254,11 @@ pub enum Need {
     /// of every machine not yet made, so none is made for it. Never none:
     /// work that takes no core names no need of them.
     Cores(std::num::NonZeroU32),
+    /// Any machine but this one, by name: what a run asks as it is asked
+    /// again once this machine's queue turned it away, so it is placed
+    /// on the next. Met by every machine not yet made, which takes a
+    /// name of its own.
+    Other(String),
 }
 
 /// Where work goes.
@@ -331,6 +337,7 @@ impl fmt::Display for Need {
             Need::Trees => write!(f, "a machine cutting trees"),
             Need::Cores(asked) if asked.get() == 1 => write!(f, "1 core free"),
             Need::Cores(asked) => write!(f, "{asked} cores free"),
+            Need::Other(name) => write!(f, "a machine other than {name}"),
         }
     }
 }
@@ -340,6 +347,7 @@ impl fmt::Display for Because {
         match self {
             Because::Lacks(Need::Machine(name)) => write!(f, "isn't {name}"),
             Because::Lacks(Need::Cloud) => write!(f, "isn't a cloud machine"),
+            Because::Lacks(Need::Other(_)) => write!(f, "is the machine it asks another than"),
             Because::Lacks(need) => write!(f, "lacks {need}"),
             Because::Unknown(need) => write!(f, "hasn't said {need}"),
             Because::Refuses(taint) => write!(f, "refuses: {}", taint.why),
@@ -1636,7 +1644,7 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         // are cores free: one just made says no runs in hand, so the work
         // placed again on it would find them unknown, and none is made
         // for a need it couldn't then be shown to meet.
-        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) => None,
+        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) | Need::Other(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
         Need::Trees => shape
@@ -2092,6 +2100,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
             .as_ref()
             .map(|declared| declared.trees.is_some()),
         Need::Cores(asked) => cores_free(machine, asked.get(), now),
+        Need::Other(_) => None,
     }
 }
 
@@ -5998,6 +6007,62 @@ pub(crate) mod tests {
             ),
             "no machine is made for cores: one just made says no runs in hand, and so \
              couldn't be shown to have them"
+        );
+    }
+
+    #[test]
+    fn work_asking_another_machine_than_one_is_kept_off_it() {
+        let other = |name: &str| Need::Other(name.to_owned());
+        // The roomier of the two is the one asked around.
+        let realm = [
+            machine("tern", "linux", 60, &[]),
+            machine("osprey", "linux", 8, &[]),
+        ];
+        let Placement::Placed { machine, passed } = place(&needing(vec![other("tern")]), &realm)
+        else {
+            panic!("the machine that isn't the one named takes it")
+        };
+        assert_eq!(machine, "osprey");
+        assert_eq!(
+            passed,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Lacks(other("tern"))],
+            }],
+            "the one named is passed for being it, however much room it has"
+        );
+        assert_eq!(
+            passed[0].because[0].to_string(),
+            "is the machine it asks another than"
+        );
+        assert_eq!(other("tern").to_string(), "a machine other than tern");
+        assert_eq!(
+            placed(&place(
+                &needing(vec![other("tern"), other("osprey")]),
+                &realm
+            )),
+            None,
+            "asked around each in turn, it goes nowhere, and its asker is told"
+        );
+        assert_eq!(
+            serde_json::from_str::<Need>(r#"{"other": "tern"}"#).ok(),
+            Some(other("tern")),
+            "as it is written on the wire"
+        );
+        let there = needing(vec![other("tern"), Need::System("linux".to_owned())]).asked_there();
+        assert_eq!(
+            there.needs,
+            [Need::System("linux".to_owned())],
+            "met where the work is placed, and never asked of the machine chosen"
+        );
+        assert_eq!(
+            judge_offer(
+                &needing(vec![other("tern")]),
+                &offer("small", "0.12", None, &[])
+            )
+            .hard,
+            Vec::new(),
+            "a machine not yet made takes a name of its own, so it is another"
         );
     }
 

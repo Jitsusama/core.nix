@@ -6147,6 +6147,39 @@ fn lend_serve(listen: &Path, node: PathBuf, budget: Option<String>) -> io::Resul
 /// does.
 const DIDNT_RUN: u8 = 255;
 
+/// What a run ends with when the machine it was sent to turned it away,
+/// as a machine's queue does a run past its cores (sysexits'
+/// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
+/// machine that could take it has.
+const TURNED_AWAY: u8 = 75;
+
+/// How one asking of a run went.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Went {
+    /// It was sent to `machine`, and ended there with `code`.
+    Ended { machine: String, code: u8 },
+    /// The node sent it nowhere, saying why.
+    Refused(String),
+}
+
+/// Asks for a run of `work` by `ask` until a machine takes it, and
+/// answers what `mycelium run` ends with, telling `say` each machine
+/// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
+/// again, needing another machine than each that did, only where its
+/// work names cores, since only such a run was sent where they were
+/// free, and names no machine itself, since one named has no second.
+/// It ends when a run ends any other way, or when the node sends it
+/// nowhere: turned away where a machine turned it away before that,
+/// and as one that couldn't run where none did.
+fn run_where_taken(
+    work: Work,
+    ask: impl FnMut(&Work) -> io::Result<Went>,
+    say: impl FnMut(String),
+) -> io::Result<u8> {
+    let _ = (work, ask, say, TURNED_AWAY);
+    Err(io::Error::other("a run turned away isn't asked again yet"))
+}
+
 /// Asks the node to run `command` where placement says `work` should go,
 /// writing what it writes as it comes, and ends as it ended.
 fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
@@ -7117,12 +7150,13 @@ mod tests {
     }
 
     use super::{
-        Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining, held_through,
-        in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
-        orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
-        words_of, write_line,
+        Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, Went,
+        asked_of, asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining,
+        held_through, in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake,
+        need, not_held, orchestrates, processes_here, reader_left, run_where_taken, said_text,
+        swarm_asked, tree, width, within, words_of, write_line,
     };
+    use mycelium::placement::{Need, Work};
 
     // Round council-20261202T074457221-000004: an attach said only that
     // the session ended, and one whose hold ended as it joined failed
@@ -7215,9 +7249,129 @@ mod tests {
         assert_eq!(journal_marked("one\ntwo"), "<3>one\n<3>two\n");
     }
 
+    /// Runs [`run_where_taken`] over `work`, each asking answered by the
+    /// next of `goes`, and answers its code, the needs each asking
+    /// carried and what it said.
+    fn taken(work: Work, goes: &[Went]) -> (u8, Vec<Vec<Need>>, Vec<String>) {
+        let (mut asked, mut said, mut goes) = (Vec::new(), Vec::new(), goes.iter());
+        let ask = |work: &Work| {
+            asked.push(work.needs.clone());
+            goes.next()
+                .cloned()
+                .ok_or_else(|| io::Error::other("asked once more than it should"))
+        };
+        let code = run_where_taken(work, ask, |line| said.push(line)).expect("it ends");
+        (code, asked, said)
+    }
+
+    fn ended(machine: &str, code: u8) -> Went {
+        Went::Ended {
+            machine: machine.to_owned(),
+            code,
+        }
+    }
+
+    fn working(needs: &[&str]) -> Work {
+        Work {
+            needs: needs
+                .iter()
+                .map(|said| need(said).expect("a need"))
+                .collect(),
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        }
+    }
+
+    #[test]
+    fn a_run_naming_cores_that_a_machine_turned_away_is_asked_of_another() {
+        let (code, asked, said) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("osprey", 3)],
+        );
+        assert_eq!(code, 3, "it ends as the run the second machine took ended");
+        let twelve = need("cores=12").expect("a need");
+        assert_eq!(
+            asked,
+            [
+                vec![twelve.clone()],
+                vec![twelve, Need::Other("tern".to_owned())]
+            ],
+            "asked again needing another machine than the one that turned it away"
+        );
+        assert_eq!(
+            said,
+            ["tern turned the run away; asking for another machine"]
+        );
+        let preferring = Work {
+            prefers: vec![need("cores=12").expect("a need")],
+            ..working(&[])
+        };
+        let (code, asked, _) = taken(preferring, &[ended("tern", 75), ended("osprey", 0)]);
+        assert_eq!(
+            (code, asked.len()),
+            (0, 2),
+            "a run that only prefers the cores is asked again too"
+        );
+    }
+
+    #[test]
+    fn a_run_every_machine_turned_away_ends_75_naming_each() {
+        let refused = Went::Refused("no machine takes it: osprey lacks 12 cores free".to_owned());
+        let (code, asked, said) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("skiff", 75), refused.clone()],
+        );
+        assert_eq!(
+            (code, asked.len()),
+            (75, 3),
+            "its asker reads the same code a machine's queue gave: try again later"
+        );
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some(
+                "turned away by tern, skiff, and no other machine takes it: no machine takes \
+                 it: osprey lacks 12 cores free"
+            ),
+            "each machine that turned it away, and why the rest don't take it"
+        );
+        let (code, asked, said) = taken(working(&["cores=12"]), &[refused]);
+        assert_eq!(
+            (code, asked.len(), said.len()),
+            (255, 1, 1),
+            "a run no machine was ever sent couldn't run, as before"
+        );
+        // A node that sent it back where it was turned away is not asked
+        // a third time.
+        let (code, asked, _) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("tern", 75)],
+        );
+        assert_eq!((code, asked.len()), (75, 2));
+    }
+
+    #[test]
+    fn a_run_is_asked_once_where_nothing_sent_it_to_free_cores() {
+        for (needs, went, ends) in [
+            (&["system=linux"][..], ended("tern", 75), 75),
+            (&["cores=12", "machine=tern"][..], ended("tern", 75), 75),
+            (&["cores=12"][..], ended("tern", 1), 1),
+            (&["cores=12"][..], ended("tern", 255), 255),
+        ] {
+            let (code, asked, said) = taken(working(needs), &[went]);
+            assert_eq!(
+                (code, asked.len(), said.len()),
+                (ends, 1, 0),
+                "{needs:?}: a run that names no cores, or its own machine, or that ended \
+                 any other way, ends as it ended"
+            );
+        }
+    }
+
     #[test]
     fn the_cloud_is_a_need_with_no_value() {
-        use mycelium::placement::Need;
         assert_eq!(need("cloud"), Ok(Need::Cloud));
         assert_eq!(need("reach=basin"), Ok(Need::Reach("basin".to_owned())));
         assert!(
@@ -7228,7 +7382,6 @@ mod tests {
 
     #[test]
     fn cores_are_a_need_said_as_a_count() {
-        use mycelium::placement::Need;
         let twelve = std::num::NonZeroU32::new(12).expect("more than none");
         assert_eq!(need("cores=12"), Ok(Need::Cores(twelve)));
         for said in [
