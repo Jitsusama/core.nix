@@ -317,10 +317,10 @@ its ornament.
 
 <!-- A count: the number, what it counts, where and when it was read. -->
 <div class="tally">
-  <p class="number">58 <span class="unit">in a hundred</span></p>
+  <p class="number">68 <span class="unit">in a hundred</span></p>
   <div>
     <p>messages pass through the same four cells.</p>
-    <p class="note">Read on the laptop at 09:40 on 3 March.</p>
+    <p class="note">Read on the laptop at 09:40 on 5 December.</p>
   </div>
 </div>
 

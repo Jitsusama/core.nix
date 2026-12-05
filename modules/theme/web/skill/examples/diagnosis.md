@@ -1,17 +1,20 @@
 # A Diagnosis and Its Plan: The Forest Floor
 
 The Forest Floor is a site of five pages that says where a system falls short
-of its own idea, and orders the changes that would close the gap. Its name
-and its counts are made up here, from a real site Joel loved, and the design
-is as it was. Its subject is kept, because its world comes from the subject's
-own name: the mycelium, core.nix's own network of working agents
-(`modules/mycelium`). The titles quoted here are the site's own but for the
-counts in them: every count here is made up, and no cell, machine or owner is
-named, so nothing below reports how that system stands. The site holds the
-system to the fungus: where the work still runs through a few points, what a
-mycelium does instead, how he would talk to it, the changes in order of
-importance, and its map redrawn. Its readers are Joel, who
-decides from it, and the owners of each part, who build from it. He said of
+of its own idea, and orders the changes that would close the gap. It is a
+real site Joel loved, and its design is as it was. Its name is made up here,
+and so is each count it took of the system: how many counts its first page
+holds, what share of messages pass through how many cells, how many machines
+and threads its first drawing joins, and how many changes it orders. No cell,
+machine or owner is named. The rest is the site's own: its subject, kept
+because its world comes from the subject's own name (the mycelium, core.nix's
+own network of working agents, `modules/mycelium`), its finding that the work
+still runs through one point, the numbers that belong to its design (five
+pages, seven threads in its mark, a thousand cells folded into forty), and
+what Joel said of it and when. The site holds the system to the fungus: where
+the work still runs through a few points, what a mycelium does instead, how
+he would talk to it, the changes in order of importance, and its map redrawn.
+Its readers are Joel, who decides from it, and the owners of each part, who build from it. He said of
 it, "i really love the visuals and style ... they are beautiful and the text
 is pretty nice to read", and asked "how can we make everything default to
 those design and text, and layout concepts?" (2026-12-05). It got there
@@ -107,7 +110,7 @@ with the kit's `.pages` instead:
 </header>
 <figure class="hero"><svg viewBox="-520 -395 1040 800" role="img"
   aria-label="One machine in the middle, eleven others each joined to it
-  by one thread, and three dashed threads from one to its siblings"> ...
+  by one thread, and two dashed threads from one to its siblings"> ...
 ```
 
 The CSS that sets it, trimmed:
