@@ -72,7 +72,8 @@
 //! it held was the other end's to choose, and a file went as it stood
 //! when asked for, minutes before. A file asked again while its ask or
 //! its bytes still wait is kept once, so what waits never grows past
-//! the parts the other end has asked for, nor past [`MOST_ASKED`].
+//! the parts the other end has asked for, nor past [`MOST_ASKED`], nor
+//! do the names those asks carry past [`MOST_ASKED_BYTES`].
 
 use std::collections::{HashSet, VecDeque};
 use std::io;
@@ -91,8 +92,25 @@ use crate::link::share_pace::{self, Pace};
 /// what it asks past it is let go: the other end asks for that again
 /// only as this one next says it holds the file, or as the link is made
 /// anew. At under 200 bytes an ask, as an honest end's are, each kept
-/// twice, this many is some 20 MiB; nothing holds an ask to that size.
+/// twice, this many is some 20 MiB, and [`MOST_ASKED_BYTES`] holds
+/// the asks of an end that isn't to as much.
 pub(super) const MOST_ASKED: usize = 65_536;
+
+/// How many bytes the quests and files named by the asks kept still to
+/// read take together, each ask's counted once. Each ask is kept
+/// twice, and the one last read once more and uncounted, so at most
+/// about three times this is held of names. An ask is kept as it
+/// came and a line has no most length, so until this bound an end
+/// asking for files by names a mebibyte long had this one hold 64 GiB
+/// of them before [`MOST_ASKED`] let any go (our council on #788). An
+/// honest end's asks, a few dozen of under 200 bytes, come nowhere
+/// near it, and what is asked past it is let go as past the count.
+/// It bounds what the outbox keeps and nothing before it. Neither how
+/// long a line read off the link may be nor how many frames read wait
+/// their turn here is bounded yet, both where the link reads its
+/// frames, so an end can still have this one hold as much there, by
+/// a line that never ends or by asks sent faster than they are taken.
+const MOST_ASKED_BYTES: usize = 16 * 1024 * 1024;
 
 /// How long the pace is waited on to say how long a file's bytes wait:
 /// a second past what an ask after the person may be out
@@ -136,11 +154,16 @@ pub(super) struct Outbox {
     asked: VecDeque<Wanted>,
     /// Those of `asked`, to tell one asked again.
     unread: HashSet<Wanted>,
+    /// How many bytes the quests and files `asked` names take.
+    asked_bytes: usize,
     /// The file last given to be read, whose bytes may still wait in
     /// `said`.
     read: Option<Wanted>,
     /// Whether an ask was let go for want of room, so it is said once.
     overfull: bool,
+    /// Whether an ask was let go for the bytes its names take, so it is
+    /// said once.
+    overlong: bool,
     /// Whether the pace was given up on, so it is said once.
     gave_up: bool,
     /// The first of `said` that keeps its place and sends what was said
@@ -241,8 +264,10 @@ impl Outbox {
             said: VecDeque::new(),
             asked: VecDeque::new(),
             unread: HashSet::new(),
+            asked_bytes: 0,
             read: None,
             overfull: false,
+            overlong: false,
             gave_up: false,
             pull: None,
             pulls_kept: 0,
@@ -321,7 +346,9 @@ impl Outbox {
 
     /// Keeps a file the other end asked for, to be read once all said
     /// before has gone. One asked again while its ask or its bytes still
-    /// wait is kept once, and one past [`MOST_ASKED`] is let go.
+    /// wait is kept once, and one past [`MOST_ASKED`] is let go, as is
+    /// one whose names would take what is kept past
+    /// [`MOST_ASKED_BYTES`].
     pub(super) fn ask(&mut self, wanted: Wanted) {
         let answering =
             self.read.as_ref() == Some(&wanted) && self.said.iter().any(|frame| carried(frame) > 0);
@@ -341,6 +368,21 @@ impl Outbox {
             self.overfull = true;
             return;
         }
+        let named = named_bytes(&wanted);
+        if self.asked_bytes.saturating_add(named) > MOST_ASKED_BYTES {
+            if !self.overlong {
+                said!(
+                    "the link to {} was asked for files whose names take more than \
+                     {MOST_ASKED_BYTES} bytes before it could read them, so what it is asked \
+                     past that is let go until some are read; {0} asks for those again as \
+                     it is next told this end holds them, or as the link is made anew",
+                    self.other
+                );
+            }
+            self.overlong = true;
+            return;
+        }
+        self.asked_bytes = self.asked_bytes.saturating_add(named);
         self.unread.insert(wanted.clone());
         self.asked.push_back(wanted);
     }
@@ -374,6 +416,7 @@ impl Outbox {
                     return std::future::pending().await;
                 };
                 self.unread.remove(&wanted);
+                self.asked_bytes = self.asked_bytes.saturating_sub(named_bytes(&wanted));
                 self.read = Some(wanted.clone());
                 return Ok(Next::Read(wanted));
             };
@@ -576,6 +619,11 @@ impl Drop for Outbox {
             }
         });
     }
+}
+
+/// How many bytes the quest and the file `wanted` names take.
+const fn named_bytes(wanted: &Wanted) -> usize {
+    wanted.quest.len().saturating_add(wanted.file.len())
 }
 
 /// Asks `pace`, away from the link's own work, how long `bytes` of a
