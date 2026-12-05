@@ -1471,7 +1471,9 @@ const NUDGE_HELD: Duration = Duration::from_millis(500);
 /// that was drawing for its own reasons as the nudge came still reads it.
 const NUDGE_SEEN: Duration = Duration::from_millis(50);
 
-/// The program's terminal, as every joined terminal shares it.
+/// The program's terminal, as every joined terminal shares it. The
+/// tests alone kill the program it names as it is dropped (their
+/// `Drop` for it, below): a holder that goes leaves its program be.
 struct Terminal {
     writing: tokio::sync::Mutex<OwnedWritePty>,
     size: Mutex<Size>,
@@ -2601,6 +2603,28 @@ mod tests {
             .expect("it held")
     }
 
+    /// In these tests alone, a program still running as its holder lets
+    /// its terminal go is killed with all it started. A test's end drops
+    /// its holder where it stands, and nothing else ends a program that
+    /// took no terminal, which no terminal's end then hangs up: one led
+    /// by awk was still looping seven minutes past its run, starting a
+    /// sleep twenty times a second (5 December 2026). The terminal names
+    /// the program only until its holder has seen it end, so a group
+    /// whose leader the holder saw end, its number free for another to
+    /// take, is not the one killed; one that ended unseen as the holder
+    /// was dropped is still named, for the instant its number could be
+    /// taken anew. The group is the program's own: what it started in
+    /// a session of its own runs on, and so does a program whose
+    /// holder failed before it had a terminal.
+    impl Drop for Terminal {
+        fn drop(&mut self) {
+            let pid = self.running.load(Ordering::SeqCst);
+            if let Some(group) = i32::try_from(pid).ok().and_then(Pid::from_raw) {
+                let _ = kill_process_group(group, Signal::KILL);
+            }
+        }
+    }
+
     /// Holds `sh` in a new folder of held sessions, answering the folder,
     /// the record once it can be joined, and the holder's end.
     async fn holding_sh(root: &Path) -> (PathBuf, Held, JoinHandle<io::Result<Option<i32>>>) {
@@ -2879,6 +2903,101 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_program_still_running_as_its_test_ends_is_ended_with_its_holder() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        // Awk leads, as above, so no terminal is taken and none hangs up
+        // on what it leads as its holder goes. The shell it starts, which
+        // only a word to the whole group reaches, holds a pipe open to
+        // write: the pipe reads as ended once the shell and every sleep
+        // it started have gone, whoever is left to wait on them, where
+        // asking after a process finds one ended and not yet waited on.
+        let program = concat!(
+            "BEGIN { getline go; ",
+            "system(\"mkfifo alive; exec 3> alive; echo $((6 * 7)) set; ",
+            "while :; do sleep 0.05; done\") }",
+        );
+        let command = ["awk", program].map(str::to_owned).to_vec();
+        let (dir, held, holder) =
+            holding_in(root.path(), Vec::new(), Given(Vec::new()), command, None).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("go\n").await;
+        let alive = root.path().join("alive");
+        appears_within(&alive, PATIENCE).await;
+        // The shell goes on once its pipe has a reader.
+        let mut alive = tokio::net::unix::pipe::OpenOptions::new()
+            .open_receiver(&alive)
+            .expect("the pipe is read");
+        window.sees("42 set").await;
+
+        // A test's end drops its holder where it stands, as this does.
+        holder.abort();
+        let _ = holder.await;
+        let mut buffer = [0u8; 8];
+        let ended = tokio::time::timeout(PATIENCE, alive.read(&mut buffer)).await;
+        // One left running is ended here, so a failure leaves none behind.
+        if ended.is_err()
+            && let Some(group) = i32::try_from(held.pid).ok().and_then(Pid::from_raw)
+        {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+        assert!(
+            matches!(ended, Ok(Ok(0))),
+            "the tests' guard ends a program and its group as its holder goes: {ended:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_program_started_again_is_ended_with_its_holder_as_its_first_run_was() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        // Awk leads, as above. Its first run parks, and the run a key
+        // starts after it is the one that loops, so only a guard that
+        // follows the program through each start reaches what is left.
+        let program = concat!(
+            "BEGIN { getline go; ",
+            "if (system(\"test -e started\") != 0) { system(\": > started\"); exit 75 } ",
+            "system(\"mkfifo alive; exec 3> alive; echo $((6 * 7)) set; ",
+            "while :; do sleep 0.05; done\") }",
+        );
+        let command = ["awk", program].map(str::to_owned).to_vec();
+        let (dir, held, holder) =
+            holding_in(root.path(), Vec::new(), Given(Vec::new()), command, None).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("go\n").await;
+        window.sees("Parked").await;
+        listed_parked(&dir, &mut changes, true).await;
+        // The key that wakes it is not the program's.
+        window.types("x").await;
+        let again = listed_parked(&dir, &mut changes, false).await;
+        assert!(
+            again.pid != 0 && again.pid != held.pid,
+            "it runs as a new process"
+        );
+        window.types("go\n").await;
+        let alive = root.path().join("alive");
+        appears_within(&alive, PATIENCE).await;
+        let mut alive = tokio::net::unix::pipe::OpenOptions::new()
+            .open_receiver(&alive)
+            .expect("the pipe is read");
+        window.sees("42 set").await;
+
+        holder.abort();
+        let _ = holder.await;
+        let mut buffer = [0u8; 8];
+        let ended = tokio::time::timeout(PATIENCE, alive.read(&mut buffer)).await;
+        // One left running is ended here, so a failure leaves none behind.
+        if ended.is_err()
+            && let Some(group) = i32::try_from(again.pid).ok().and_then(Pid::from_raw)
+        {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+        assert!(
+            matches!(ended, Ok(Ok(0))),
+            "the tests' guard ends the run a key started as its holder goes: {ended:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_program_joined_at_the_size_it_has_is_told_its_size_changed() {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
@@ -2910,14 +3029,22 @@ mod tests {
         // build's output can while the window can't keep up. It floods
         // only once told the window showed its first line: flooding at
         // once, a window slow to its first look, as under a loaded gate,
-        // fell behind before it had shown that line, and missed it.
+        // fell behind before it had shown that line, and missed it. It
+        // heeds a new size only from then: a shell answers one between
+        // its sleeps, but only once a flood under way has ended, so told
+        // of one as it waited it would draw before the window fell
+        // behind. It asks for its modes first, the screen before the
+        // mouse, where the holder gives them back screen last, and each
+        // line of its flood sets the title to its count, so the window
+        // can tell what the holder gave it and how old what follows is.
         let script = root.path().join("floods");
         fs::write(
             &script,
-            "trap 'printf \"drawn %s\\n\" whole' WINCH\n\
-             echo \"$((6 * 7)) set\"\n\
+            "printf '\\033[?1049h\\033[?1006h%s\\n' \"$((6 * 7)) set\"\n\
              until [ -e shown ]; do sleep 0.05; done\n\
-             head -c 16000000 /dev/zero | tr '\\0' x\n\
+             trap 'printf \"drawn %s\\n\" whole' WINCH\n\
+             awk 'BEGIN { while (i++ < 160000) \
+             printf \"\\033]2;%d\\007%088d\\n\", i, 0 }' | cat\n\
              : > flooded\n\
              while :; do sleep 0.05; done\n",
         )
@@ -2930,6 +3057,26 @@ mod tests {
         // terminal has stalled, so it falls behind and misses output.
         appears_within(&root.path().join("flooded"), FLOODED_WITHIN).await;
         window.sees("drawn whole").await;
+        // Caught up as a window joining is, it is given the modes again,
+        // and the title set last with them. What of the flood still
+        // waited as it fell behind is let go with what it missed: shown
+        // any of it, the window would read a title older than one it had.
+        // The title follows the modes at once, as a join gives them, so
+        // the newest title stands between what the window had and what
+        // follows; a window not given both fails saying what it was.
+        window.sees("\u{1b}[?1006h\u{1b}[?1049h\u{1b}]2;").await;
+        // A title cut short where the window missed output sets none.
+        let titles: Vec<u32> = window
+            .seen
+            .split("\u{1b}]2;")
+            .skip(1)
+            .filter_map(|set| set.split_once('\u{7}')?.0.parse().ok())
+            .collect();
+        assert_eq!(
+            titles.windows(2).find(|pair| pair[1] < pair[0]),
+            None,
+            "a window caught up is shown nothing older than what it was given"
+        );
     }
 
     #[tokio::test]
