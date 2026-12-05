@@ -687,7 +687,9 @@ pub enum Document {
     Kept(Kept),
 }
 
-/// Why a document stays on the node that holds it.
+/// Why a document stays on the node that holds it. A later node may
+/// give a reason this one doesn't know, which it reads as
+/// [`Kept::Otherwise`] rather than failing to read the answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kept {
     /// Its quest is marked to keep its documents home.
@@ -696,6 +698,9 @@ pub enum Kept {
     Token,
     /// It is longer than an answer may be.
     Long,
+    /// For a reason this reader doesn't know.
+    #[serde(other)]
+    Otherwise,
 }
 
 /// The folders a node was started with, as it reads and writes them,

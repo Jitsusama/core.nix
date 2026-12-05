@@ -1,33 +1,95 @@
 //! One document of one quest this node's store holds, got by the name
-//! its hypha lists it under, and never sent unasked. The index
+//! its hypha lists it under, and never sent unasked: quests looked up
+//! across links, its second step (5 December). The index
 //! ([`super::hyphae`]) says which quests there are and names their
 //! documents; this says what one of them holds, to whoever asks this
-//! node for it.
+//! node for it, within the terms ISXEG8 set (1 December):
 //!
-//! Nothing is read yet: these are the shapes the node answers the ask
-//! through and its tests are written against, each answering nothing,
-//! so the tests fail for what is missing rather than for what isn't
-//! wired.
+//! - the node's log says who asked for which document of which quest
+//!   and how it was answered, never a word of what the document holds
+//!   and no name an asker made up;
+//! - a document that holds anything shaped like a token isn't sent: one
+//!   whose name says it holds a secret
+//!   ([`crate::carry::secrets::names_a_secret`], as a carry judges a
+//!   handover's files), or whose text holds one of the shapes
+//!   [`shape_of`] lists;
+//! - only a document the quest's hypha names is ever opened, so its
+//!   attachments, its scratch, its sessions and its memory are never
+//!   sent, nor is anything reached through a link: the quest's folder,
+//!   the document's folder and the document are each opened from the
+//!   folder holding them, as what they are, so none swapped for a link
+//!   meanwhile leads anywhere else;
+//! - an answer is capped: a document past [`MOST_SENT`] bytes isn't
+//!   sent, and none is ever cut short, since half a plan reads as a
+//!   whole one;
+//! - a quest marked to keep its documents home, by `documents: home` in
+//!   its README's front matter, is answered by its record alone.
+//!
+//! A document that isn't sent is answered with the quest's record and
+//! why ([`Kept`]), so its reader knows it is there and asks its owner.
+//! Where a term can't be judged it is read as met: a README whose front
+//! matter can't be read to its end keeps its quest's documents home,
+//! and a store that can't be read is said to be so, never to hold
+//! nothing.
 
+use std::collections::VecDeque;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
+use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 use serde_json::Value;
 use tokio::sync::Semaphore;
 
-use super::Shared;
-use super::hyphae::Hyphae;
+use super::hyphae::{self, Hyphae};
+use super::{Processes, Shared};
 use crate::store::Store;
-use crate::wire::{Hypha, Reply, Response};
+use crate::wire::{Document, Hypha, Kept, Reply, Response};
+use crate::{daemon, forage};
 
 #[cfg(test)]
 mod tests;
 
-/// The most bytes of a document an answer holds.
+/// The most bytes of a document an answer holds: 256 KiB, past every
+/// plan a person reads whole, and little enough that an asker can't have
+/// the node hold much for it.
 pub(super) const MOST_SENT: u64 = 256 * 1024;
+
+/// How far into a README its front matter is looked for, as the index
+/// reads it.
+const README_READ: u64 = 1024 * 1024;
+
+/// How many documents are read at once, each on a thread of its own;
+/// one asked meanwhile waits its turn.
+const READING_AT_ONCE: usize = 4;
+
+/// How long an ask waits for its turn before it is told to ask again:
+/// a store that stops answering holds the turns it was given for as
+/// long as it likes, and no asker waits on it for good.
+const TURN_WAIT: Duration = Duration::from_secs(10);
+
+/// What an ask is told that found no turn within [`TURN_WAIT`].
+const BUSY: &str = "this node is reading as many documents as it reads at once; ask again";
+
+/// How long the log leaves a line unsaid once it has said it, so an
+/// asker repeating one ask fills no log.
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
+
+/// The most lines the log is remembered to have said.
+const TOLD_MOST: usize = 64;
+
+/// The longest unbroken run of letters and digits after a `_` that is
+/// still read as a word: a token minted with a prefix, as most are now,
+/// follows it with thirty or more.
+const PREFIXED: usize = 30;
+
+/// The longest a signed web token's first part is looked along, and the
+/// longest a web address's name and password are: past it neither is
+/// one, and no text is walked twice over for either.
+const LONGEST_PART: usize = 4096;
 
 /// The documents of the quests a store holds, each got by name.
 pub(super) struct Documents {
@@ -35,10 +97,12 @@ pub(super) struct Documents {
     store: Option<PathBuf>,
     /// The index that names each quest's documents.
     hyphae: Arc<Hyphae>,
-    /// The turns to read that are given out.
+    /// The turns [`READING_AT_ONCE`] gives out.
     reading: Arc<Semaphore>,
-    /// How long an ask waits for its turn.
+    /// How long an ask waits for its turn ([`TURN_WAIT`]).
     patience: Duration,
+    /// The lines the log said within the last [`TOLD_AGAIN`].
+    said: Mutex<VecDeque<(String, Instant)>>,
 }
 
 impl Documents {
@@ -47,109 +111,536 @@ impl Documents {
         Self {
             store,
             hyphae,
-            reading: Arc::new(Semaphore::new(1)),
-            patience: Duration::ZERO,
+            reading: Arc::new(Semaphore::new(READING_AT_ONCE)),
+            patience: TURN_WAIT,
+            said: Mutex::default(),
         }
     }
 
-    /// [`Self::got`], in its turn.
+    /// [`Self::got`], in its turn and on a thread of its own, since a
+    /// store may be slow to answer: at most [`READING_AT_ONCE`] are
+    /// read at once, and the turn is held until the read ends, whether
+    /// or not its asker still waits.
     ///
     /// # Errors
     ///
-    /// As [`Self::got`].
+    /// As [`Self::got`], and when no turn came within the wait.
     pub(super) async fn asked(
         self: Arc<Self>,
         asker: String,
         quest: String,
         name: String,
     ) -> Result<Hypha, String> {
-        let _ = (&self.reading, self.patience);
-        self.got(&asker, &quest, &name)
+        let turn = Arc::clone(&self.reading).acquire_owned();
+        let Ok(Ok(turn)) = tokio::time::timeout(self.patience, turn).await else {
+            self.told(format!(
+                "mycelium: {asker} asked for a document while {READING_AT_ONCE} were being read, \
+                 and was told to ask again"
+            ));
+            return Err(BUSY.to_owned());
+        };
+        let read = move || {
+            let _turn = turn;
+            self.got(&asker, &quest, &name)
+        };
+        tokio::task::spawn_blocking(read)
+            .await
+            .map_err(|error| format!("the read of a document stopped: {error}"))?
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked for
-    /// it, with the quest's record: whole, or kept and why.
+    /// it, with the quest's record: whole, or kept and why. The log says
+    /// who asked for which and how it went, never what it holds.
     ///
     /// # Errors
     ///
-    /// Always, for now, and with no word of why.
+    /// When this node holds no such quest, when its hypha names no such
+    /// document, when the document isn't text, and when the store can't
+    /// be read now.
     pub(super) fn got(&self, asker: &str, quest: &str, name: &str) -> Result<Hypha, String> {
-        let _ = (&self.store, &self.hyphae, asker, quest, name);
-        Err(String::new())
+        let answered = self.read(quest, name);
+        // What an asker names is said only once the store is known to
+        // hold it: a quest as a folder there is named, a document as
+        // its hypha names it. A shape is the node's own word for what
+        // it found, never what it found.
+        let which = match &answered {
+            Err(Missing::Quest) => "a quest this node doesn't hold",
+            Err(Missing::Index) => &format!("a document of {quest}, which its index doesn't hold"),
+            Err(Missing::Document) => &format!("a document {quest} doesn't name"),
+            Err(Missing::Text) => &format!("{quest}'s {name}, which isn't text"),
+            Err(Missing::Store(error)) => {
+                &format!("a document while the quest store can't be read: {error}")
+            }
+            Ok(Sent::Whole(_, _)) => &format!("{quest}'s {name}, which was sent"),
+            Ok(Sent::Home(_)) => &format!("a document of {quest}, which keeps its documents home"),
+            Ok(Sent::Long(_)) => {
+                &format!("{quest}'s {name}, kept since it is past {MOST_SENT} bytes")
+            }
+            Ok(Sent::Token(_, shape)) => &format!(
+                "{quest}'s {name}, kept since it holds something shaped like a token: {shape}"
+            ),
+        };
+        self.told(format!("mycelium: {asker} asked for {which}"));
+        answered
+            .map(Sent::answer)
+            .map_err(|missing| missing.said().to_owned())
+    }
+
+    /// Says `line` on the node's log unless it said the same within the
+    /// last minute and still remembers it: who asked for which is said
+    /// once, however often it is asked.
+    fn told(&self, line: String) {
+        let mut recent = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        recent.retain(|(_, at)| at.elapsed() < TOLD_AGAIN);
+        if recent.iter().any(|(said, _)| *said == line) {
+            return;
+        }
+        said!("{line}");
+        if recent.len() == TOLD_MOST {
+            recent.pop_front();
+        }
+        recent.push_back((line, Instant::now()));
+    }
+
+    /// The document `name` of the quest `quest` and the quest's record,
+    /// or what is missing. The store is looked at first, as a get of
+    /// the kind looks at it.
+    fn read(&self, quest: &str, name: &str) -> Result<Sent, Missing> {
+        let store = self.store.as_deref().ok_or(Missing::Quest)?;
+        if !forage::is_quest_id(quest) {
+            return Err(Missing::Quest);
+        }
+        self.hyphae.ready(Instant::now());
+        let record = self
+            .hyphae
+            .records()
+            .remove(&daemon::key(hyphae::KIND, quest))
+            .map(|record| record.value());
+        sent(store, record, quest, name)
     }
 }
 
-/// What an ask is answered: none, for now.
-enum Sent {}
+/// What an ask is answered: the quest's record, and the document or
+/// why it stays.
+#[derive(Debug)]
+enum Sent {
+    /// The document, whole.
+    Whole(Value, String),
+    /// The quest keeps its documents home.
+    Home(Value),
+    /// The document is past [`MOST_SENT`].
+    Long(Value),
+    /// The document holds something shaped like a token, and which
+    /// shape, in the node's own words.
+    Token(Value, &'static str),
+}
 
 impl Sent {
     /// It as the wire says it.
     fn answer(self) -> Hypha {
-        match self {}
+        let (record, document) = match self {
+            Self::Whole(record, text) => (record, Document::Said(text)),
+            Self::Home(record) => (record, Document::Kept(Kept::Home)),
+            Self::Long(record) => (record, Document::Kept(Kept::Long)),
+            Self::Token(record, _) => (record, Document::Kept(Kept::Token)),
+        };
+        Hypha { record, document }
     }
 }
 
+/// The document `name` of the quest `quest` in `store`, whose hypha the
+/// index held as `record`, if it held one. Nothing the record says is
+/// trusted to still be so: each name is opened from the folder holding
+/// it, as what it is.
+fn sent(store: &Path, record: Option<Value>, quest: &str, name: &str) -> Result<Sent, Missing> {
+    let root = root_at(store)?.ok_or(Missing::Quest)?;
+    let folder = folder_in(&root, quest)?.ok_or(Missing::Quest)?;
+    let readme = file_in(&folder, "README.md")?.ok_or(Missing::Quest)?;
+    // The store holds the quest. Where the index doesn't, a look is
+    // under way or the quest is past the most it holds: neither says
+    // the quest isn't there.
+    let record = record.ok_or(Missing::Index)?;
+    let mut front = Vec::new();
+    readme.take(README_READ).read_to_end(&mut front)?;
+    if keeps_home(&String::from_utf8_lossy(&front)) {
+        return Ok(Sent::Home(record));
+    }
+    let names = |document: &Value| document["name"].as_str() == Some(name);
+    if !record["documents"]
+        .as_array()
+        .is_some_and(|documents| documents.iter().any(names))
+    {
+        return Err(Missing::Document);
+    }
+    let (within, file) = name
+        .rsplit_once('/')
+        .map_or((None, name), |(within, file)| (Some(within), file));
+    if crate::carry::secrets::names_a_secret(file) {
+        return Ok(Sent::Token(record, "its name says it holds a secret"));
+    }
+    let within = match within {
+        Some(within) => &folder_in(&folder, within)?.ok_or(Missing::Document)?,
+        None => &folder,
+    };
+    let document = file_in(within, file)?.ok_or(Missing::Document)?;
+    let mut bytes = Vec::new();
+    document.take(MOST_SENT + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).is_ok_and(|read| read > MOST_SENT) {
+        return Ok(Sent::Long(record));
+    }
+    let text = String::from_utf8(bytes).map_err(|_| Missing::Text)?;
+    Ok(match shape_of(&text) {
+        Some(shape) => Sent::Token(record, shape),
+        None => Sent::Whole(record, text),
+    })
+}
+
 /// What an ask for a document found missing.
+#[derive(Debug)]
 enum Missing {
-    /// Everything, for now.
-    Unwritten,
+    /// The quest: this node's store holds none by that id.
+    Quest,
+    /// The quest's hypha: the store holds the quest and the index
+    /// doesn't, yet or at all.
+    Index,
+    /// The document: the quest's hypha names none by that name, or it
+    /// went since the hypha was read.
+    Document,
+    /// Its text: it isn't text.
+    Text,
+    /// The store: it is there and can't be read now.
+    Store(Errno),
 }
 
 impl Missing {
     /// What the asker is told.
     const fn said(&self) -> &'static str {
         match self {
-            Self::Unwritten => "",
+            Self::Quest => "this node holds no such quest",
+            Self::Index => "this node's store holds that quest and its index doesn't; ask again",
+            Self::Document => "the quest's hypha names no such document",
+            Self::Text => "the document isn't text",
+            Self::Store(_) => "the quest store can't be read now",
         }
     }
 }
 
-/// The document `name` of the quest `quest` in `store`, whose hypha the
-/// index held as `record`, if it held one.
-fn sent(store: &Path, record: Option<Value>, quest: &str, name: &str) -> Result<Sent, Missing> {
-    let _ = (store, record, quest, name);
-    Err(Missing::Unwritten)
+impl From<Errno> for Missing {
+    fn from(error: Errno) -> Self {
+        Self::Store(error)
+    }
 }
 
-/// The store at `path`, opened wherever its owner's path leads.
+impl From<std::io::Error> for Missing {
+    fn from(error: std::io::Error) -> Self {
+        Self::Store(Errno::from_io_error(&error).unwrap_or(Errno::IO))
+    }
+}
+
+/// `found`, or none where the name isn't what was looked for there:
+/// absent, a link, no folder, or not this account's to read, as the
+/// index reads each. Any other failure says the store can't be read
+/// now, which is no word on what it holds.
+fn if_there<T>(found: Result<T, Errno>) -> Result<Option<T>, Errno> {
+    match found {
+        Ok(found) => Ok(Some(found)),
+        Err(
+            Errno::NOENT
+            | Errno::NOTDIR
+            | Errno::LOOP
+            | Errno::MLINK
+            | Errno::ACCESS
+            | Errno::PERM
+            | Errno::NAMETOOLONG,
+        ) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// How a folder is opened: as a folder and never through a link.
+const AS_FOLDER: OFlags = OFlags::RDONLY
+    .union(OFlags::DIRECTORY)
+    .union(OFlags::NOFOLLOW)
+    .union(OFlags::CLOEXEC);
+
+/// The store at `path`, opened as the index opens it: wherever its
+/// owner's path leads, since that path is the owner's own word; every
+/// name below it is opened from the folder holding it. None only where
+/// nothing is there: a store that is there and is no folder, or isn't
+/// this account's to read, can't be read, which says nothing of what
+/// it holds.
 fn root_at(path: &Path) -> Result<Option<fs::File>, Errno> {
-    let _ = path;
-    Ok(None)
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    match rustix::fs::open(path, flags, Mode::empty()) {
+        Ok(root) => Ok(Some(fs::File::from(root))),
+        Err(Errno::NOENT) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// The folder named `name` in `folder`, or none when it is a link or no
 /// folder.
 fn folder_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
-    let _ = (folder, name);
-    Ok(None)
+    let opened = rustix::fs::openat(folder, name, AS_FOLDER, Mode::empty());
+    Ok(if_there(opened)?.map(fs::File::from))
 }
 
 /// The regular file named `name` in `folder`, opened never through a
-/// link, or none when it isn't one.
+/// link and without waiting on a writer, or none when it isn't one.
 fn file_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
-    let _ = (folder, name);
-    Ok(None)
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let Some(opened) = if_there(rustix::fs::openat(folder, name, flags, Mode::empty()))? else {
+        return Ok(None);
+    };
+    let file = fs::File::from(opened);
+    let regular = file.metadata().is_ok_and(|meta| meta.file_type().is_file());
+    Ok(regular.then_some(file))
+}
+
+/// Whether a quest's README, of which `readme` is the beginning, marks
+/// it to keep its documents home: its front matter, read as the index
+/// reads it, a mark of byte order or blank lines before it or not, says
+/// `documents: home`. A mark misspelt is a mark still, so any word said
+/// for `documents`, in any case, keeps them. So does a README whose
+/// front matter doesn't close within what was read, and one that holds
+/// nothing, as one caught being written does: what either would have
+/// said can't be known.
+fn keeps_home(readme: &str) -> bool {
+    let mut lines = readme.lines().map(str::to_owned).peekable();
+    let blank = |line: &String| line.trim_matches(['\u{feff}', ' ', '\t']).is_empty();
+    while lines.next_if(blank).is_some() {}
+    let opens = |line: &String| line.trim_start_matches('\u{feff}').trim_end() == "---";
+    if lines.next_if(opens).is_none() {
+        return lines.peek().is_none();
+    }
+    let rest: Vec<String> = lines.collect();
+    if !rest.iter().any(|line| line.trim_end() == "---") {
+        return true;
+    }
+    let mut whole = std::iter::once("---".to_owned()).chain(rest);
+    forage::front_matter(&mut whole)
+        .keys()
+        .any(|key| key.trim().eq_ignore_ascii_case("documents"))
+}
+
+/// How many bytes from `at` on `fits` holds of, counting no further
+/// than `most`.
+fn run(bytes: &[u8], at: usize, most: usize, fits: impl Fn(u8) -> bool) -> usize {
+    bytes.get(at..).map_or(0, |rest| {
+        rest.iter()
+            .take(most)
+            .take_while(|byte| fits(**byte))
+            .count()
+    })
+}
+
+/// Whether `at` begins a word: nothing, or no letter or digit, is before
+/// it.
+fn begins_word(bytes: &[u8], at: usize) -> bool {
+    at.checked_sub(1)
+        .and_then(|before| bytes.get(before))
+        .is_none_or(|before| !before.is_ascii_alphanumeric())
+}
+
+/// A letter or digit.
+const fn plain(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric()
+}
+
+/// A letter or digit of a token's body, or `-` or `_`.
+const fn of_a_token(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+}
+
+/// A capital or a digit.
+const fn capital(byte: u8) -> bool {
+    byte.is_ascii_uppercase() || byte.is_ascii_digit()
+}
+
+/// A token told by how it opens: what it opens with, how many more
+/// follow at the least, and what those are.
+type Opened = (&'static [u8], usize, fn(u8) -> bool);
+
+/// The tokens told by how they open, at a word's start.
+const OPENED: [Opened; 12] = [
+    // A key some services mint.
+    (b"sk-", 20, of_a_token),
+    // A payments service's secret and restricted keys.
+    (b"sk_live_", 16, plain),
+    (b"sk_test_", 16, plain),
+    (b"rk_live_", 16, plain),
+    (b"rk_test_", 16, plain),
+    // A cloud's access key, lasting and passing.
+    (b"AKIA", 16, capital),
+    (b"ASIA", 16, capital),
+    // Another cloud's key, and its token for a signed-in account.
+    (b"AIza", 35, of_a_token),
+    (b"ya29.", 20, of_a_token),
+    // A forge's own token, and a package index's.
+    (b"glpat-", 20, of_a_token),
+    (b"pypi-", 20, of_a_token),
+    // A file-encryption tool's secret key.
+    (b"AGE-SECRET-KEY-1", 20, capital),
+];
+
+/// Whether a token told by how it opens begins at `at`, a word's start:
+/// one of [`OPENED`], or a chat service's, `xox`, a letter, a `-` and
+/// ten or more. None is looked along further than its least.
+fn opened_at(bytes: &[u8], at: usize) -> bool {
+    let rest = &bytes[at..];
+    let at_least =
+        |from: usize, least: usize, fits: fn(u8) -> bool| run(bytes, from, least, fits) == least;
+    let chat = rest.starts_with(b"xox")
+        && bytes.get(at + 3).is_some_and(u8::is_ascii_lowercase)
+        && bytes.get(at + 4) == Some(&b'-')
+        && at_least(at + 5, 10, of_a_token);
+    chat || OPENED.iter().any(|(opens, least, fits)| {
+        rest.starts_with(opens) && at_least(at + opens.len(), *least, *fits)
+    })
+}
+
+/// Whether a signed web token begins at `at`: two parts each beginning
+/// `eyJ` and ten or more long, a `.` between. It is looked for only
+/// where a run of a token's letters begins, so no run is walked from
+/// each of its own letters.
+fn signed_at(bytes: &[u8], at: usize) -> bool {
+    let begins = at
+        .checked_sub(1)
+        .and_then(|before| bytes.get(before))
+        .is_none_or(|before| !of_a_token(*before));
+    if !begins || !bytes[at..].starts_with(b"eyJ") {
+        return false;
+    }
+    let first = run(bytes, at, LONGEST_PART, of_a_token);
+    let second = at + first + 1;
+    first >= 10
+        && bytes.get(at + first) == Some(&b'.')
+        && bytes
+            .get(second..)
+            .is_some_and(|rest| rest.starts_with(b"eyJ"))
+        && run(bytes, second, 10, of_a_token) == 10
+}
+
+/// Whether what a request's header carries begins at `at`, a word's
+/// start: the word `bearer`, a space, and twenty or more unbroken with
+/// a digit among them; or the word `basic`, a space, and twenty or more
+/// of the letters a name and password are carried in, which no word
+/// after it in a sentence is.
+fn borne_at(bytes: &[u8], at: usize) -> bool {
+    let opens = |word: &[u8]| {
+        bytes
+            .get(at..at + word.len())
+            .is_some_and(|found| found.eq_ignore_ascii_case(word))
+            .then_some(at + word.len())
+    };
+    if let Some(body) = opens(b"basic ") {
+        let carried = |byte: u8| plain(byte) || b"+/=".contains(&byte);
+        return run(bytes, body, 20, carried) == 20;
+    }
+    let Some(body) = opens(b"bearer ") else {
+        return false;
+    };
+    let carried = |byte: u8| of_a_token(byte) || b"._~+/=".contains(&byte);
+    let long = run(bytes, body, usize::MAX, carried);
+    long >= 20 && bytes[body..body + long].iter().any(u8::is_ascii_digit)
+}
+
+/// Whether the address whose `://` ends at `at` carries a secret before
+/// its `@`: a `:` and a password, after a name or none, as a remote
+/// does that was given a token to push with; or a name alone that is
+/// twenty or more long with a letter and a digit, as a token given for
+/// the name is.
+fn carries_a_password(bytes: &[u8], at: usize) -> bool {
+    let ends = |byte: u8| byte == b'/' || byte == b'@' || byte.is_ascii_whitespace();
+    let named = run(bytes, at, LONGEST_PART, |byte| {
+        !ends(byte) && !b"\"'<>`".contains(&byte)
+    });
+    if bytes.get(at + named) != Some(&b'@') {
+        return false;
+    }
+    let named_as = &bytes[at..at + named];
+    match named_as.iter().position(|byte| *byte == b':') {
+        Some(colon) => colon + 1 < named,
+        None => {
+            named >= 20
+                && named_as.iter().any(u8::is_ascii_digit)
+                && named_as.iter().any(u8::is_ascii_alphabetic)
+        }
+    }
 }
 
 /// The shape of a token `text` holds, in the node's own words, if it
-/// holds any.
+/// holds any: no document that does leaves this node. The shapes, few,
+/// and each told in one walk of the text however it was written:
+///
+/// - a private key's opening line, `-----BEGIN` … `PRIVATE KEY`;
+/// - a token minted with a prefix: a letter or digit, a `_`, then
+///   [`PREFIXED`] or more letters and digits unbroken with both among
+///   them, as a forge's and a shop's tokens are;
+/// - a token told by how it opens ([`opened_at`]), at a word's start
+///   and as long as it is minted;
+/// - a signed web token: two runs each beginning `eyJ`, a `.` between;
+/// - what a request's header carries: the word `bearer`, a space, and
+///   twenty or more unbroken with a digit among them, or the word
+///   `basic`, a space, and twenty or more letters, digits, `+`, `/`
+///   and `=`;
+/// - a web address carrying a password, `://name:word@`, or a token for
+///   its name.
+///
+/// A commit's id, a checksum and a store path are none of these, so a
+/// plan that names them is sent; one joined to a word by a `_`, and an
+/// address written out with a password though it is nobody's, read as
+/// tokens, since nothing tells them from one.
 pub(super) fn shape_of(text: &str) -> Option<&'static str> {
-    let _ = text;
-    None
+    let bytes = text.as_bytes();
+    let key = text.lines().any(|line| {
+        line.split_once("-----BEGIN ")
+            .is_some_and(|(_, rest)| rest.contains("PRIVATE KEY"))
+    });
+    if key {
+        return Some("a private key");
+    }
+    (0..bytes.len()).find_map(|at| match bytes[at] {
+        b'_' => {
+            let long = run(bytes, at + 1, usize::MAX, plain);
+            let body = &bytes[at + 1..at + 1 + long];
+            let minted = at > 0
+                && plain(bytes[at - 1])
+                && long >= PREFIXED
+                && body.iter().any(u8::is_ascii_digit)
+                && body.iter().any(u8::is_ascii_alphabetic);
+            minted.then_some("a token minted with a prefix")
+        }
+        b':' if bytes[at..].starts_with(b"://") => {
+            carries_a_password(bytes, at + 3).then_some("an address carrying a password")
+        }
+        _ if signed_at(bytes, at) => Some("a signed web token"),
+        _ if !begins_word(bytes, at) => None,
+        _ if opened_at(bytes, at) => Some("a token told by how it opens"),
+        _ => borne_at(bytes, at).then_some("what a request's header carries"),
+    })
 }
 
 impl<S: Store> Shared<S> {
     /// The answer to a client of this node's own socket asking for the
-    /// document `name` of the quest `quest`.
+    /// document `name` of the quest `quest`, the log naming it as the
+    /// kernel does: its process, its account and its control group,
+    /// which says what it was long after the process is gone.
     pub(super) async fn hypha(&self, quest: String, name: String) -> Reply {
-        let asker = "a client".to_owned();
+        let procs = match self.processes.kernel() {
+            Processes::Folder(procs) => Some(procs.as_path()),
+            _ => None,
+        };
+        let client = (self.client, self.client_user);
+        let asker = crate::take::told::Asker::of(client, procs, None).to_string();
         self.document(asker, quest, name)
             .await
             .map(|hypha| Response::Hypha(Box::new(hypha)))
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked this
-    /// node for it, whichever way it asked.
+    /// node for it, whichever way it asked: every term a document is
+    /// sent on is held here, behind them all.
     ///
     /// # Errors
     ///

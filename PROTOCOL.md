@@ -2753,6 +2753,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
+| `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, one document of a quest this node's store holds, whole or kept and why ([Hyphae](#hyphae)) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -7768,6 +7769,108 @@ no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
 nobody, and no link carries it: each node indexes its own store.
+
+#### One Document of a Quest
+
+What a document holds is said only when it is asked for, one document
+an ask, and never sent unasked. On the node's own socket
+`{"Hypha": {"quest": "QEST-20261116-KESTRL", "document":
+"plans/PLAN-20261116-HOVERS.md"}}` asks for one by its quest's id and
+the `name` the quest's hypha lists it under, and is answered
+`{"Ok": {"Hypha": {"record", "document"}}}`: the quest's hypha as
+the kind holds it, and the document, one of
+
+| `document` | What it says |
+| --- | --- |
+| `{"Said": text}` | the document whole |
+| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Token"}` | it holds something shaped like a token |
+| `{"Kept": "Long"}` | it is longer than an answer may be |
+
+A kept document stays where it is, and the record says it is there,
+for its reader to ask whoever owns the quest. A later node may keep
+one for a reason not listed here, which a reader takes as kept all
+the same. An ask is refused, `{"Err": why}`, for a quest this node's
+store doesn't hold, for a document the quest's hypha doesn't name,
+and for one that isn't text. One the node can't answer now is refused
+as one to ask again, and never as a quest or a document that isn't
+there: where the store can't be read, where the store holds the quest
+and the index doesn't, as while its first look is under way, and
+where no turn to read came within ten seconds. These are the terms a
+document is sent on (ISXEG8, 1 December), which hold for every way
+one is asked for:
+
+- Only a document the quest's hypha names is ever opened, so nothing
+  else is sent: no attachment, no scratch, no session and no memory.
+  The quest's folder, the document's folder and the document are each
+  opened from the folder holding them, as what they are and none
+  through a link, so one swapped for a link or a pipe since the store
+  was looked at leads nowhere. A document past the 128 a hypha names
+  can't be asked for.
+- A quest whose README's front matter says `documents: home` keeps
+  its documents home: whatever is asked of it, a document it names or
+  not, is answered `{"Kept": "Home"}` with its record alone. The
+  front matter is read as the index reads it. A mark misspelt is a
+  mark still, so any word said for `documents`, in any case, keeps
+  them; only a quest that says none, or null, sends them. So does a
+  README whose front matter doesn't close in its first 1 MiB, and one
+  that holds nothing, as one caught being written does, since what
+  either would have said can't be known.
+- A document that holds anything shaped like a token isn't sent: one
+  whose file's name says it holds a secret, as a carry judges a
+  handover's files ([Carrying a Quest](#carrying-a-quest)), such as
+  `research/the-tokens.md`; or whose text holds one of the shapes
+  below.
+- An answer is capped. A document past 256 KiB isn't sent, and none
+  is ever cut short, since half a plan reads as a whole one.
+- The node's log says who asked for which document of which quest and
+  how it was answered, and never a word of what the document holds:
+  one line an ask, the same line said once a minute however often it
+  is asked. It names a quest only where the store holds it, and a
+  document only where the hypha names it, so nothing an asker made up
+  is written there. A kept token is said by its shape, in the node's
+  own words. A client of the node's own socket is named as the kernel
+  names it, by its process, its account and its control group.
+
+The shapes of a token, few, and each told in one walk of the text
+however it was written:
+
+- a private key's opening line, `-----BEGIN` … `PRIVATE KEY`;
+- a token minted with a prefix: a letter or digit, a `_`, then thirty
+  or more letters and digits unbroken with both among them;
+- at a word's start, a token told by how it opens: `sk-` and twenty
+  or more letters, digits, `-` and `_`; `sk_live_`, `sk_test_`,
+  `rk_live_` or `rk_test_` and sixteen or more letters and digits;
+  `xox`, a letter, `-` and ten or more; `AKIA` or `ASIA` and sixteen
+  or more capitals and digits; `AIza` and thirty-five or more;
+  `ya29.`, `glpat-` or `pypi-` and twenty or more;
+  `AGE-SECRET-KEY-1` and twenty or more capitals and digits;
+- a signed web token: two runs of ten or more each beginning `eyJ`,
+  a `.` between them;
+- what a request's header carries, at a word's start: the word
+  `bearer`, a space, and twenty or more letters, digits and `-._~+/=`
+  unbroken with a digit among them; or the word `basic`, a space, and
+  twenty or more letters, digits, `+`, `/` and `=`;
+- a web address carrying a password, `://name:word@` with a name or
+  none, or carrying for its name twenty or more unbroken with a letter
+  and a digit among them.
+
+A commit's id, a checksum and a store's path standing alone are none
+of these, so a plan that names them is sent. One joined to a word by
+a `_`, as `rev_` and forty letters and digits are, reads as a token
+minted with a prefix, and an address written out with a password
+reads as one though the password is nobody's: nothing tells either
+from a token, and a document kept for it is asked of its owner. The
+shapes catch what is minted to be told apart; a token of a kind not
+listed, and a password written out in words, are caught by none, so a
+quest that holds such things is marked to keep its documents home.
+
+A document is read on a thread of its own, four at once and the rest
+in their turn, after the store is looked at as a get of the kind
+looks at it. A turn is held until its read ends, whoever still waits
+for it, and an ask that finds none within ten seconds is told to ask
+again, so a store that stops answering holds four threads and no
+asker.
 
 ## A Held Session
 
