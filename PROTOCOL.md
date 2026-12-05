@@ -6519,6 +6519,17 @@ at most 96 such lines to the log in a minute: a change that would say
 more isn't taken, its going among them, and stands as it was until the
 minute turns, which is said once, so nothing is taken that isn't said.
 
+A receptor asks the cover of its source with `mycelium receptors wants
+SOURCE`, which asks the node's own socket for the kind and prints each
+unit of that source on a line, in the order units sort by, and nothing
+of which cell wants it. No line and a run that ended well mean no cell
+senses the source. A run that didn't end well prints nothing, so a
+receptor never takes a failure for nothing being wanted: a word that is
+no source ends 64 before any node is asked, and no node, a node too old
+to hold the kind or an answer holding what is no unit ends 1. Each unit
+is read by the grammar again before any is printed, so what a receptor
+is handed to read holds a unit's letters and no others.
+
 A build before this one refuses `--senses` and holds no `wanted`, so
 the flag is given only to a node of this build or a later one, and a
 node put back to an earlier build is started without it.
