@@ -8124,12 +8124,13 @@ writes them, and said by a watch as every other field a file adds;
 as they do, it stays in its realm, since a flow carries a message's
 text alone. An `omni` that is a list, words, a number or a flag, or
 past either bound, refuses the message, saying the bound and nothing
-it held; a node built before it lets it go unsaid, so the `Sent`
-message carries none. The home end of a worker's link keeps it as
-the worker's node sent it, unjudged, as it keeps every field a file
-adds, and judges a whole kind, the receptors' network and
+it held, and one said as `null` is none; a node built before it lets
+it go unsaid, so the `Sent` message carries none. The home end of a
+worker's link judges it, a whole kind, the receptors' network and
 what a message withdraws the same way, and lets go one its node
-should have refused. What the
+should have refused, its log saying why; a home end built before
+`omni` keeps any it is sent, as it keeps every field a file adds, so
+the bounds hold of every `omni` only once both ends are. What the
 machine's group says it hears, and can answer only by a message of
 its own, by address, naming none it answers: one naming what the
 machine's group said is the machine's too, and refused. Its `pid` is

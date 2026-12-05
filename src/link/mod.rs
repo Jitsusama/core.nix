@@ -4143,6 +4143,9 @@ impl<S: Store> End<S> {
                  which a worker can't"
             )));
         }
+        if let Err(why) = mesh::omni(body.get("omni")) {
+            return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let (told, for_name) = self.tell_refused(id, from, presences);
@@ -17933,6 +17936,109 @@ mod tests {
         assert!(
             skiff.message(&own).is_some(),
             "one withdrawing what its own sender said isn't taken"
+        );
+    }
+
+    // Our round on #1027 (council 000017): a worker's own node holds
+    // what a message carries for its harness, `omni`, to an object of
+    // 8 KiB and eight deep, and the home end of its link kept any it
+    // was sent, so the bounds a reader counts on held only against a
+    // node that kept them. One within them crosses whole.
+    #[tokio::test]
+    async fn a_workers_omni_past_a_bound_is_let_go_by_the_home_end_too() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let [listed, deep, long, sound, plain] =
+            [1, 2, 3, 4, 5].map(|count| recent(0, "SAK9FZ", count));
+        let message = |id: &str, omni: Option<Value>| {
+            let mut body =
+                json!({"id": id, "from": "SAK9FZ", "to": ["#repo/mycelium"], "text": "done"});
+            if let Some(omni) = omni {
+                body["omni"] = omni;
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        // Nine deep, itself counted, beside a word at each level; and
+        // a byte past 8 KiB as it is written, `{"pad":""}` being ten.
+        let nine = (1..9).fold(
+            json!({"a": "leaf"}),
+            |within, _| json!({"a": "leaf", "nested": within}),
+        );
+        let past = json!({"pad": "x".repeat(8 * 1024 + 1 - 10)});
+        let ask = json!({
+            "ask": {"choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]},
+            "intent": "hold",
+            "re": "17-WCJQSG-1-a",
+        });
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&listed, Some(json!(["an ask in a list"]))),
+                message(&deep, Some(nine)),
+                message(&long, Some(past)),
+                message(&sound, Some(ask.clone())),
+                message(&plain, None),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&plain).is_some()).await;
+        assert!(
+            skiff.message(&listed).is_none(),
+            "one whose omni is a list is taken"
+        );
+        assert!(
+            skiff.message(&deep).is_none(),
+            "one whose omni nests nine deep is taken"
+        );
+        assert!(
+            skiff.message(&long).is_none(),
+            "one whose omni is a byte past the bound is taken"
+        );
+        let kept = skiff
+            .message(&sound)
+            .expect("one within the bounds is kept");
+        assert_eq!(
+            (kept.get("omni"), kept.get("intent"), kept.get("re")),
+            (Some(&ask), None, None),
+            "whole, and nothing in it read as the message's own"
+        );
+        let said = crate::lines::said();
+        let told = |id: &String, why: &str| {
+            let lines = said.iter().filter(|line| line.contains(id.as_str()));
+            lines.filter(|line| line.contains(why)).count()
+        };
+        assert_eq!(
+            [
+                told(&listed, "its omni isn't an object"),
+                told(
+                    &deep,
+                    "its omni nests 9 deep, and a worker says one at most 8 deep"
+                ),
+                told(&long, "its omni is 8193 bytes as the node writes it"),
+            ],
+            [1, 1, 1],
+            "and the log says why of each, once"
+        );
+        assert_eq!(
+            told(&long, "xxxx") + told(&deep, "leaf") + told(&listed, "an ask"),
+            0,
+            "and nothing of what any held"
         );
     }
 
