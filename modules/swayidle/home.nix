@@ -140,15 +140,19 @@ in
       # Nothing else locks the screen as Joel steps away, and while none
       # runs the mark stays up, so another is started however many have
       # died: systemd's own limit of five starts in ten seconds would
-      # leave the unit failed once the display was gone for a second.
+      # leave the unit failed once the display was gone for a second. The
+      # cost is that one which can never start no longer ends as a failed
+      # unit: it shows as a unit starting over and over, in the journal
+      # and to whatever counts a unit's restarts, with the mark up and no
+      # lock the while.
       StartLimitIntervalSec = 0;
     };
     Service = {
       ExecStart = "${lib.getExe away} ${toString unmarked} ${toString locked} ${toString screensOff}";
       ExecStopPost = "${watcherEnded} ${here}";
       Restart = "always";
-      # Far enough apart that a display gone for a while costs a line in
-      # the journal each time and no more.
+      # Far enough apart that a display gone for a while costs a start
+      # and its few lines in the journal every two seconds and no more.
       RestartSec = 2;
     };
     Install.WantedBy = [ "graphical-session.target" ];
@@ -159,8 +163,9 @@ in
   # until its units have stopped, and a watcher that died as the compositor
   # went puts the mark up. So this stops once swayidle-away has, which is
   # what starting before it means, and takes the mark down last. A switch
-  # leaves it be, since stopping it would take the mark down under Joel's
-  # hands.
+  # that changes it leaves it be, since stopping it would take the mark
+  # down under Joel's hands; one that removes it, as a roll back past
+  # this would, stops it, and the mark is back at his next key.
   systemd.user.services.mark-goes-with-the-session = {
     Unit = {
       Description = "Marks nobody at the machine once the session has ended";

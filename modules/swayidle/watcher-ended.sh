@@ -10,8 +10,8 @@
 # up with nobody there holds back everything that waits for Joel to be
 # away. One run with nothing saying how the watcher ended takes it as dead
 # too. systemd calls an end clean when the watcher left by itself with no
-# error as well; the next watcher, started at once, marks Joel at his next
-# key.
+# error as well; the next watcher, started two seconds later, marks Joel at
+# his next key.
 #
 # It asks systemd nothing. It once asked whether the session carried on,
 # to take the mark down with a session that ended, but a session being
