@@ -1071,6 +1071,10 @@ enum Above {
 struct Theirs {
     /// Every one.
     quests: BTreeSet<String>,
+    /// Those it names whose files this end asks it for: every one, or
+    /// of a worker's, none of which is kept as one it shares, each it
+    /// was given to write.
+    written: BTreeSet<String>,
     /// Those that have ended there.
     ended: BTreeSet<String>,
     /// Those it shares only as quests above others.
@@ -1364,10 +1368,12 @@ impl Exchange {
         for (key, theirs) in files {
             let file = (id.to_owned(), key.clone());
             // Said again, it is judged again, so one queued under what
-            // it was isn't asked where it no longer would be.
+            // it was isn't asked where it no longer would be, nor one
+            // whose ask lapsed waited on where nothing of it is to come.
             if let Some(queued) = self.to_want.get_mut(id) {
                 queued.remove(key);
             }
+            let lapsed = self.unanswered.remove(&file);
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
             let Some(shared) =
@@ -1377,9 +1383,15 @@ impl Exchange {
             };
             // One under what isn't a hash holds nothing any node writes.
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
-                || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
             {
+                continue;
+            }
+            // One doubted is waited on as it was, though not asked.
+            if self.is_untrue(&file, theirs) {
+                if lapsed {
+                    self.unanswered.insert(file);
+                }
                 continue;
             }
             // One only behind is never asked for: where its version
@@ -1405,6 +1417,11 @@ impl Exchange {
             if beside_it || self.stands_yet(&file, theirs, &ledger) {
                 beside.insert(key.clone(), theirs.version.clone());
                 continue;
+            }
+            // Still to come, one whose ask lapsed is waited on as it was,
+            // and a late piece of it taken as one asked for.
+            if lapsed {
+                self.unanswered.insert(file.clone());
             }
             let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
             if queued >= most && !self.wanted.contains_key(&file) {
@@ -3256,14 +3273,16 @@ impl Exchange {
         mut ended: BTreeSet<String>,
         mut above: BTreeSet<String>,
     ) -> Theirs {
+        let written: BTreeSet<String> =
+            quests.iter().filter(|id| self.takes(id)).cloned().collect();
         // A worker shares nothing in its own right, not even a quest it
         // was given to write, so none of its scratch, clones or runs
         // reaches this machine's.
-        let taken: BTreeSet<String> = quests
-            .iter()
-            .filter(|id| self.takes(id) && !self.worker)
-            .cloned()
-            .collect();
+        let taken = if self.worker {
+            BTreeSet::new()
+        } else {
+            written.clone()
+        };
         quests.retain(|id| taken.contains(id));
         scratch.retain(|id, _| taken.contains(id));
         clones.retain(|id, _| taken.contains(id));
@@ -3271,6 +3290,7 @@ impl Exchange {
         above.retain(|id| taken.contains(id));
         Theirs {
             quests: quests.into_iter().collect(),
+            written,
             ended,
             above,
             scratch,
@@ -3647,13 +3667,18 @@ impl Exchange {
         let named = self.theirs.as_ref().map(|theirs| &theirs.quests);
         self.held_back
             .retain(|quest, _| named.is_some_and(|named| named.contains(quest)));
-        // Nor is anything asked of one any longer: the other end answers
-        // no ask of a quest it doesn't share, so each would lapse and the
-        // next be asked, for as long as the link stands.
         if let Some(named) = named {
             self.refused.retain(|quest| named.contains(quest));
             self.refused_holds.retain(|quest, _| named.contains(quest));
             self.stopped_holds.retain(|quest, _| named.contains(quest));
+        }
+        // Nor is anything asked of one any longer: the other end answers
+        // no ask of a quest it doesn't share, so each would lapse and the
+        // next be asked, for as long as the link stands. What is asked of
+        // a quest it names still stands, a worker's given it to write
+        // among them, or its saying what it shares again, as it does
+        // each time that changes, would let go all still to come of each.
+        if let Some(named) = self.theirs.as_ref().map(|theirs| &theirs.written) {
             self.owed
                 .retain(|say| say.quest().is_none_or(|quest| named.contains(quest)));
             self.to_want.retain(|quest, _| named.contains(quest));
@@ -10742,6 +10767,95 @@ mod tests {
         assert!(
             !near.gives(BEGAN),
             "though no gate or lend is started of it, here by a worker's word alone"
+        );
+    }
+
+    // Council 000022 on the room-made quest: a worker says `Shares` again
+    // whenever what it shares changes, as when a second lane on a room
+    // makes a quest, and this end then let go every ask it had made of
+    // that worker and every file still in its turn, so a quest of more
+    // than eight files stayed here in part until the link was made again.
+    #[test]
+    fn a_worker_saying_its_shares_again_loses_no_file_asked_of_it() {
+        const FIRST: &str = "QEST-20261015-TERNQS";
+        const SECOND: &str = "QEST-20261015-TERNQT";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        let more = |nth: usize| format!("plans/PLAN-20261204-MORE{nth:02}.md");
+        shared(&tern, FIRST, "# The first\n");
+        for nth in 0..12 {
+            put(
+                &tern.places.quests,
+                &format!("{FIRST}/{}", more(nth)),
+                "# More\n",
+            );
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let hear = |end: &mut Exchange, says: Vec<Say>| -> Vec<Say> {
+            let heard = says.into_iter().map(|say| end.hear(say).expect("heard"));
+            heard.flatten().collect()
+        };
+        far.watch.hear_anything();
+        let said = far.look().expect("the worker looks");
+        // Asked for, eight at once and the rest in their turn, and none
+        // answered yet.
+        let mut to_far = hear(&mut near, said);
+        assert!(!to_far.is_empty(), "the first is asked for");
+
+        shared(&tern, SECOND, "# The second\n");
+        far.watch.hear_anything();
+        let again = far.look().expect("the worker looks again");
+        assert!(
+            again.iter().any(|say| matches!(say, Say::Shares { .. })),
+            "it says what it shares again"
+        );
+        to_far.extend(hear(&mut near, again));
+        for _ in 0..40 {
+            if to_far.is_empty() {
+                break;
+            }
+            let to_near = hear(&mut far, std::mem::take(&mut to_far));
+            to_far = hear(&mut near, to_near);
+        }
+
+        let landed = |quest: &str, path: &str| skiff.places.quests.join(quest).join(path).exists();
+        assert_eq!(
+            (0..12).filter(|nth| landed(FIRST, &more(*nth))).count(),
+            12,
+            "each file asked of the first, and each in its turn, still comes"
+        );
+        assert!(
+            landed(FIRST, "README.md") && landed(SECOND, "README.md"),
+            "as does the second"
+        );
+    }
+
+    // The Mac's round on that change, 5 December: what is asked of a
+    // worker now stands as it says what it shares again, and a file
+    // whose ask had lapsed stood with it after the worker said it
+    // deleted, waited on until the link was made again, so a machine
+    // leaving was held for a file there was none of.
+    #[test]
+    fn a_lapsed_ask_of_a_file_the_worker_then_deletes_is_waited_on_no_more() {
+        const NOTES: &str = "record/attachments/notes.md";
+        let (_skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let named = BTreeMap::from([(NOTES.to_owned(), terns("tern's\n", 1))]);
+        let wants = near.written_by_worker(QUEST, &named);
+        assert_eq!(asked(&wants), [(QUEST, NOTES)], "the file is asked for");
+        near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(near.waiting(), 1, "its ask lapsed, it is waited on still");
+
+        let deleted = State {
+            hash: None,
+            version: terns("", 2).version,
+        };
+        near.written_by_worker(QUEST, &BTreeMap::from([(NOTES.to_owned(), deleted)]));
+
+        assert_eq!(
+            near.waiting(),
+            0,
+            "said deleted, there is nothing of it to wait on"
         );
     }
 
