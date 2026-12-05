@@ -10828,11 +10828,7 @@ impl<S: Store> Shared<S> {
         // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
         let system = there.as_ref().and_then(|machine| machine.system.as_deref());
-        let fences_held = there.as_ref().is_some_and(|machine| machine.fences_held);
-        let look = |kind| {
-            ground::brought_back(to, declared, system, fences_held, kind)
-                .or_else(|| ground::turns_strict(to, there.as_ref(), kind))
-        };
+        let look = |kind| ground::refused_there(to, there.as_ref(), kind);
         let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
         let refused = look(kind).or_else(|| {
             let raised = raised.filter(|raised| Some(*raised) != kind)?;
