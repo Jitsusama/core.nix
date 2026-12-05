@@ -93,9 +93,9 @@ impl Freeze for Freezer {
 }
 
 /// The account's own service manager, on its session bus, connected when
-/// first needed and again after a failed call, since the bus can go and
-/// come back while the guard runs; and whether its last call failed by
-/// the manager's own reply.
+/// first needed and again after a call failed short of a reply, as the
+/// bus can go and come back while the guard runs; and whether its last
+/// call failed by a reply on the bus.
 #[derive(Default)]
 pub struct Session {
     freezer: Option<Freezer>,
@@ -103,6 +103,17 @@ pub struct Session {
 }
 
 impl Session {
+    /// A session over `freezer`, connected already, as to a test's own
+    /// manager; the session bus is dialled only once a call fails short
+    /// of a reply.
+    #[must_use]
+    pub fn over(freezer: Freezer) -> Session {
+        Session {
+            freezer: Some(freezer),
+            replied: false,
+        }
+    }
+
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
         self.replied = false;
         if self.freezer.is_none() {
@@ -112,14 +123,24 @@ impl Session {
             self.freezer = Some(Freezer::new(connection));
         }
         let result = call(self.freezer.as_ref().expect("connected just now"));
-        if result.is_err() {
+        self.replied = by_reply(&result);
+        // A reply says the connection still carries answers, so it's kept;
+        // any other failure may be a connection gone stale, which the next
+        // call makes afresh.
+        if result.is_err() && !self.replied {
             self.freezer = None;
         }
-        // A call that runs out its patience fails as an I/O error that
-        // timed out, never as a method error, which only a reply brings.
-        self.replied = matches!(result, Err(zbus::Error::MethodError(..)));
         result.map_err(|error| error.to_string())
     }
+}
+
+/// Whether `result` failed by a reply on the bus, the manager's refusal
+/// or the bus's own word for a manager gone, which comes within the
+/// call's patience though not always at once. A call that runs out its
+/// patience fails as an I/O error that timed out, never as a method
+/// error, which only a reply brings.
+fn by_reply<T>(result: &zbus::Result<T>) -> bool {
+    matches!(result, Err(zbus::Error::MethodError(..)))
 }
 
 impl Freeze for Session {

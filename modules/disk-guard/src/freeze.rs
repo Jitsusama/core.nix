@@ -22,10 +22,13 @@ pub trait Freeze {
     /// Freezes `unit` where it stands, a scope a failed freeze left.
     fn freeze_in_place(&mut self, unit: &str) -> Result<(), String>;
     fn thaw(&mut self, unit: &str) -> Result<(), String>;
-    /// Whether the last call failed by the manager's own reply, as a
-    /// unit it no longer has or one still freezing is refused, which
-    /// came before its patience ran out; one that ran it out, or lost
-    /// the connection, may have waited it out. A stand-in says no.
+    /// Whether the last call failed by a reply on the bus, as a unit the
+    /// manager no longer has or one still freezing is refused, which came
+    /// within its patience; one that ran it out, or lost the connection,
+    /// may have waited it out. True to its word read straight after a
+    /// thaw, one call: a freeze makes several, and a reply to its first
+    /// may follow waits. A stand-in, and a bare freezer, say no, which
+    /// counts a refusal as a wait: a writer put off a step, no cap lost.
     #[must_use]
     fn replied(&self) -> bool {
         false

@@ -1,5 +1,5 @@
 use disk_guard::desktop::patient;
-use disk_guard::freezer::{Freezer, thaw_all};
+use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
@@ -7,8 +7,9 @@ use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// What the fake manager was asked, the units it has, each unit's freezer
-/// state, and how many freezes it fails, then refuses as under way, then
-/// cancels, before one holds.
+/// state, how many freezes it fails, then refuses as under way, then
+/// cancels, before one holds, and how many thaws it refuses, then answers
+/// only past the guard's patience.
 #[derive(Clone, Default)]
 struct Told {
     calls: Arc<Mutex<Vec<String>>>,
@@ -17,6 +18,8 @@ struct Told {
     fails: Arc<Mutex<u32>>,
     busy: Arc<Mutex<u32>>,
     cancels: Arc<Mutex<u32>>,
+    thaws_refused: Arc<Mutex<u32>>,
+    thaws_slow: Arc<Mutex<u32>>,
 }
 
 /// A freeze refused, named as systemd names it.
@@ -116,9 +119,17 @@ impl Manager {
         Ok(())
     }
 
-    fn thaw_unit(&self, name: String) {
+    fn thaw_unit(&self, name: String) -> Result<(), Refused> {
         self.0.calls.lock().unwrap().push(format!("thaw {name}"));
+        if took(&self.0.thaws_refused) {
+            return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
+        }
+        if took(&self.0.thaws_slow) {
+            // Half a second past the guard's two of patience.
+            std::thread::sleep(std::time::Duration::from_millis(2500));
+        }
         self.0.units.lock().unwrap().insert(name, "running");
+        Ok(())
     }
 
     /// A unit's path, or for one it doesn't have the refusal systemd gives,
@@ -314,6 +325,38 @@ fn a_freeze_still_under_way_counts_as_frozen_and_is_not_thawed() {
     let start = format!("start {UNIT} fail Some([10])");
     assert_eq!(told.calls(), [start, format!("freeze {UNIT}")]);
     assert!(freezer.frozen(UNIT).unwrap(), "the freeze under way undone");
+}
+
+#[test]
+fn a_thaw_refused_by_reply_is_said_so_and_keeps_the_connection() {
+    // A refusal waited less than the guard's patience, so it spends no
+    // wait; and as the connection carries answers, the call after it is
+    // made on it rather than on a session bus dialled afresh.
+    let (freezer, told) = freezer(&[UNIT]);
+    let mut session = Session::over(freezer);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    *told.thaws_refused.lock().unwrap() = 1;
+    let refused = session.thaw(UNIT);
+    assert!(refused.is_err(), "a refused thaw held");
+    assert!(session.replied(), "a refusal read as a wait");
+    // Only the fake manager has it, and has it frozen.
+    let frozen = session.frozen(UNIT).expect("asked off the connection kept");
+    assert!(frozen, "asked of a manager but the one kept");
+    assert!(!session.replied(), "an answer read as a refusal");
+    assert_eq!(told.calls(), [format!("thaw {UNIT}")]);
+}
+
+#[test]
+fn a_thaw_that_outlasts_the_patience_is_no_reply() {
+    // One that ran out its patience may have waited it out, so the step
+    // counts it as a wait.
+    let (freezer, told) = freezer(&[UNIT]);
+    let mut session = Session::over(freezer);
+    *told.thaws_slow.lock().unwrap() = 1;
+    let late = session.thaw(UNIT);
+    let why = late.expect_err("a thaw past its patience held");
+    assert!(why.contains("timed out"), "not the patience run out: {why}");
+    assert!(!session.replied(), "a wait read as a refusal");
 }
 
 #[test]
