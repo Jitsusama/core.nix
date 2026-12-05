@@ -1121,7 +1121,10 @@ The lines are:
     of a quest any worker began, and none its quest's ledger says a
     worker wrote, so a quest under this end's that another worker
     writes is answered until that worker writes its README, and not
-    after. Nothing above a quest is answered yet: a parent is a
+    after. A mark of a quest a worker began that the answering
+    machine can't look at is read as a mark, so nothing is answered
+    through a quest it can't say no worker began, and its log says
+    which and why. Nothing above a quest is answered yet: a parent is a
     README's word, the store keeps no lasting record of whose word a
     README is, and a worker that once wrote one could name any quest
     above it. What a ledger says a worker wrote ends with the ledger,
