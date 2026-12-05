@@ -23,10 +23,14 @@ fn of_bytes(bytes: usize) -> Value {
 
 /// An `omni` that nests `deep` objects and lists, itself counted: an
 /// object in a list in an object, and so on down, itself an object.
+/// Each holds a word ahead of what it nests, and the innermost a word
+/// alone, which a count of words as levels, or of the first or the
+/// shallowest a level holds, gets wrong.
 fn of_depth(deep: usize) -> Value {
-    (1..deep).fold(json!({}), |within, level| match (deep - level) % 2 {
-        1 => json!({"nested": within}),
-        _ => json!([within]),
+    let innermost = json!({"a": "leaf"});
+    (1..deep).fold(innermost, |within, level| match (deep - level) % 2 {
+        1 => json!({"a": "leaf", "nested": within}),
+        _ => json!(["leaf", within]),
     })
 }
 
@@ -120,20 +124,18 @@ fn an_omni_that_is_no_object_or_past_a_bound_refuses_the_message() {
             "{unlike} is refused, and nothing of it said"
         );
     }
-    let long = refused(&carrying(of_bytes(8 * 1024 + 1)));
-    assert!(
-        long.contains("8193 bytes") && long.contains("at most 8192"),
-        "{long:?} says what it took and its bound"
+    assert_eq!(
+        refused(&carrying(of_bytes(8 * 1024 + 1))),
+        "its omni is 8193 bytes as the node writes it, and a worker says one of at most 8192",
+        "it says what it took and its bound, and nothing of what it held"
     );
-    let deep = refused(&carrying(of_depth(9)));
-    assert!(
-        deep.contains("nests 9 deep") && deep.contains("at most 8"),
-        "{deep:?} says how deep it nests and its bound"
-    );
-    for refusal in [long, deep] {
-        assert!(
-            !refusal.contains("xx") && !refusal.contains("nested"),
-            "and nothing of what it held: {refusal:?}"
+    // Whichever of what a level holds nests deepest, the first here
+    // and the last there, is the one counted.
+    for deep in [of_depth(9), json!({"deep": of_depth(8), "z": "leaf"})] {
+        assert_eq!(
+            refused(&carrying(deep)),
+            "its omni nests 9 deep, and a worker says one at most 8 deep",
+            "it says how deep it nests and its bound, and nothing of what it held"
         );
     }
 }

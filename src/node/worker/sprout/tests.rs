@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::super::super::LEAVING_EVERY;
 use super::super::super::tests::{
     alone_with, declares_agent_fence, declares_runs, runs_of, stand_in_holder,
 };
@@ -371,6 +372,14 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
         book.join("\n") + "\n",
     )
     .expect("the book is written");
+    // Records of no hold, laid before the node watches, for the leg
+    // below to take away: an empty one is read as no hold's.
+    let mut scratch: Vec<PathBuf> = (0..250)
+        .map(|n| held.join(format!("0a0a{n:04x}.json")))
+        .collect();
+    for one in &scratch {
+        fs::write(one, "").expect("a scratch record");
+    }
     let (stop, node) = alone_with(&store, &socket, node_given);
     let began = Instant::now();
     while ["c1c1c1c1", "c2c2c2c2"]
@@ -386,6 +395,29 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     for id in ["5e551011", "b0b0d1ce", "c3c3c3c3"] {
         assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
     }
+    // One whose parent goes while the node runs ends as what is held
+    // changes, before the minute's own look would end it: the node
+    // began after `began`, its look as it starts is over before the
+    // parent goes, and its next is a minute on. A change that comes
+    // while a sweep runs is passed over, so what is held is changed
+    // again at each look here, and as a hold's going changes it: by a
+    // record taken away, never one written.
+    fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    let before_the_minute = LEAVING_EVERY.saturating_sub(Duration::from_secs(5));
+    let unended = "the sprout of a hold that went while the node ran never ended \
+                   before the minute's look; a node whose log says what is held \
+                   isn't watched sweeps at no change";
+    while held.join("c3c3c3c3.json").exists() {
+        assert!(began.elapsed() < before_the_minute, "{unended}");
+        if let Some(one) = scratch.pop() {
+            fs::remove_file(one).expect("what is held changes");
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // Once more, since a look held up past the minute would find it
+    // ended by the minute's own.
+    assert!(began.elapsed() < before_the_minute, "{unended}");
+    assert!(held.join("b0b0d1ce.json").exists(), "b0b0d1ce stands");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
