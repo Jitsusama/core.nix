@@ -1863,6 +1863,44 @@ mod tests {
         );
     }
 
+    /// What `outbox` gives next once its pace has answered and the time
+    /// it said is waited out. The pace counts by the machine's clock to
+    /// the millisecond, so a second count inside the first's millisecond
+    /// owes one, which the link's clock, standing still, never passes:
+    /// a test that counts twice waits it out by hand. The guard is
+    /// against a hang.
+    async fn given_once_waited_out(outbox: &mut Outbox) -> Next {
+        let guard = std::time::Instant::now() + GUARD;
+        loop {
+            if let Some(next) = given(outbox) {
+                return next;
+            }
+            if matches!(outbox.first, First::Goes(_)) {
+                tokio::time::advance(Duration::from_secs(60)).await;
+            }
+            assert!(
+                std::time::Instant::now() < guard,
+                "the pace never let what waits go"
+            );
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// What `outbox` gives next once the pace asked of it, which says
+    /// through `asking` that it was, is given up on and what it then
+    /// owes is waited out.
+    async fn given_up_and_waited_out(
+        outbox: &mut Outbox,
+        asking: &std::sync::mpsc::Receiver<()>,
+    ) -> Next {
+        assert_eq!(given(outbox), None, "the share waits on its pace");
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person");
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        given_once_waited_out(outbox).await
+    }
+
     // Our council on #796 (its second round, F27): the line was said
     // once in a link's life, so a pace given up on anew once its file
     // named another way went unsaid for as long as the link stood. Our
@@ -1871,38 +1909,6 @@ mod tests {
     // which hung as the first did, went as unsaid.
     #[tokio::test(start_paused = true)]
     async fn a_pace_told_another_way_and_given_up_on_again_is_said_again() {
-        /// What `outbox` gives next once its pace has answered and the
-        /// time it said is waited out. The guard is against a hang.
-        async fn given_once_waited_out(outbox: &mut Outbox) -> Next {
-            let guard = std::time::Instant::now() + GUARD;
-            loop {
-                if let Some(next) = given(outbox) {
-                    return next;
-                }
-                if matches!(outbox.first, First::Goes(_)) {
-                    tokio::time::advance(Duration::from_secs(60)).await;
-                }
-                assert!(
-                    std::time::Instant::now() < guard,
-                    "the pace never let what waits go"
-                );
-                tokio::task::yield_now().await;
-            }
-        }
-        /// What `outbox` gives next once the pace asked of it, which
-        /// says through `asking` that it was, is given up on and what
-        /// it then owes is waited out.
-        async fn given_up_and_waited_out(
-            outbox: &mut Outbox,
-            asking: &std::sync::mpsc::Receiver<()>,
-        ) -> Next {
-            assert_eq!(given(outbox), None, "the share waits on its pace");
-            asking
-                .recv_timeout(GUARD)
-                .expect("the pace asks after the person");
-            tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
-            given_once_waited_out(outbox).await
-        }
         let rates = Rates {
             here: u64::MAX,
             away: None,
@@ -1972,7 +1978,7 @@ mod tests {
         pace.retold(rates, Box::new(NeverAnswers { asked, ended }));
         tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
         assert_eq!(
-            given_once_answered(&mut outbox).await,
+            given_once_waited_out(&mut outbox).await,
             Next::Goes(piece("a", 0, "abcd")),
             "the piece goes once its ask has been out too long"
         );
@@ -1983,9 +1989,11 @@ mod tests {
         );
 
         // The way told since never answers either, and that is said.
+        // Its piece is the second counted, so what it may owe is
+        // waited out.
         outbox.keep(piece("a", 4, "efgh"));
         assert_eq!(
-            given_up_on(&mut outbox, &asking).await,
+            given_up_and_waited_out(&mut outbox, &asking).await,
             Next::Goes(piece("a", 4, "efgh"))
         );
         let said = crate::lines::said();
