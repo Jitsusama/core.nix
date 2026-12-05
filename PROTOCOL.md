@@ -10586,10 +10586,14 @@ starts at once, as before.
 A holder may ask `{"TurnTold": {"session"}}` instead, and is given
 its turn the same way, told while it waits: where its turn isn't
 given at once the node answers `"Waits"` as the wait begins and again
-each second, and then `"Turn"`. A node that took the ask and says
-nothing for many of those seconds won't answer, which a holder asking
-`"Turn"` can't tell from its place in the queue. A holder the node
-can't tell has gone, and leaves the queue as one that hangs up does.
+each second, and then `"Turn"`. A turn given as it is asked is
+answered `"Turn"` with no `"Waits"` before it, and the second that
+brings a waiting holder its turn says `"Turn"` in place of that
+second's `"Waits"`; a `"Waits"` being written as the turn is given
+may still come just before it. A node that took the ask and says
+nothing for many of those seconds won't answer, which a holder
+asking `"Turn"` can't tell from its place in the queue. A holder
+the node can't tell has gone, and leaves the queue as one that hangs up does.
 
 A holder asks so first. Once it has heard `"Waits"`, one that then
 hears nothing for 10 seconds starts its program, as it does where

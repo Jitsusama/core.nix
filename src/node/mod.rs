@@ -16695,7 +16695,12 @@ async fn keep_watching<S: Store>(
 /// hangs up first leaves the queue. One that asked to be `told` hears
 /// at each look that its turn waits, the first as its wait begins, so
 /// its node's silence is never its queue; one that can't be told has
-/// gone, and leaves the queue too.
+/// gone, and leaves the queue too. A holder given its turn as it
+/// asks hears that alone, and the look that brings a waiting one
+/// its turn says that in place of that it waits: its turn is read
+/// again after each look, before anything is said. One given its
+/// turn while it is being told that it waits, as by another holder's
+/// look, hears its turn next.
 async fn take_turn<S: Store>(
     shared: &Shared<S>,
     session: &str,
@@ -16710,6 +16715,14 @@ async fn take_turn<S: Store>(
                 _ = &mut go => break,
                 _ = look.tick() => {
                     shared.pass_turns();
+                    // Read again, since this look may have given it,
+                    // or it was given as the look fell due. Anything
+                    // but empty ends the wait, a closed sender too,
+                    // since `go` can't be read again after either.
+                    let given = go.try_recv();
+                    if !matches!(given, Err(tokio::sync::oneshot::error::TryRecvError::Empty)) {
+                        break;
+                    }
                     let waits = Reply::Ok(Response::Waits);
                     if told && write(&mut writing, &waits).await.is_err() {
                         shared.lock().turns.leave(ticket);
