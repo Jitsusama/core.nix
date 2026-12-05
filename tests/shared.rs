@@ -217,6 +217,111 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
     );
 }
 
+// KP0L6A's reader rule left a worker that only reads a quest without
+// its attachments over 256 KiB, and no command gave them: the mark was
+// written by hand. `--read --attachments` gives them, a share that
+// names neither leaves them, and `--read` alone takes them back.
+#[test]
+fn a_share_gives_a_reader_its_attachments_and_takes_them_back_by_name() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = |more: &[&str]| {
+        let (ran, line) = share(
+            home,
+            &[&["--to", "skiff", "--wait", "--within", "1"], more].concat(),
+        );
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        let said = (
+            said.contains(&format!("skiff is given {QUEST}'s attachments whole")),
+            said.contains("attachments are given to skiff whole no longer"),
+        );
+        (line, said)
+    };
+
+    let (line, said) = to_skiff(&["--read", "--attachments"]);
+    assert_eq!(mark(), b"attachments\n", "given its attachments");
+    assert_eq!(line["attachments"], "given", "the answer says so: {line}");
+    assert_eq!(said, (true, false), "and so does stderr");
+    // A mark written again reads for a moment as a plain reader's, so
+    // one that stands is left as it is: dated, it keeps its date.
+    let written = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(86_400);
+    let marked = home.join("s/mycelium/given/skiff").join(QUEST);
+    let dated = || fs::metadata(&marked).and_then(|mark| mark.modified());
+    let standing = fs::File::options().append(true).open(&marked);
+    let standing = standing.expect("its mark opened");
+    standing.set_modified(written).expect("its mark dated");
+    drop(standing);
+    let (line, said) = to_skiff(&["--read", "--attachments"]);
+    assert_eq!(mark(), b"attachments\n", "asked again, they stay given");
+    assert_eq!(
+        dated().expect("its mark read"),
+        written,
+        "by the mark that stood, not one written again"
+    );
+    assert_eq!(line["attachments"], "given", "{line}");
+    assert_eq!(said, (false, false), "and nothing is said given anew");
+    let (line, said) = to_skiff(&[]);
+    assert_eq!(mark(), b"attachments\n", "a share naming none leaves them");
+    assert_eq!(line["attachments"], "given", "and says so: {line}");
+    assert_eq!(said, (false, false), "with nothing said on stderr");
+
+    let (line, said) = to_skiff(&["--read"]);
+    assert_eq!(mark(), b"", "--read alone takes them back");
+    assert!(line.get("attachments").is_none(), "{line}");
+    assert_eq!(said, (false, true), "and stderr says so");
+    let (_, said) = to_skiff(&["--read"]);
+    assert_eq!(said, (false, false), "once, where there were any");
+
+    let (line, _) = to_skiff(&["--write"]);
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let (line, said) = to_skiff(&["--read", "--attachments"]);
+    assert_eq!(mark(), b"attachments\n", "a writer is left to read them");
+    assert_eq!(
+        (&line["writing"], &line["attachments"]),
+        (&Value::from("taken-back"), &Value::from("given")),
+        "its writing taken back and its attachments given: {line}"
+    );
+    assert_eq!(said, (true, false), "which stderr says too");
+    let (line, _) = to_skiff(&["--write"]);
+    assert_eq!(
+        mark(),
+        b"write\n",
+        "--write gives the writing in their place"
+    );
+    assert!(line.get("attachments").is_none(), "{line}");
+}
+
+// A name that is no machine's is given nothing, attachments or not.
+#[test]
+fn a_share_gives_no_attachments_to_a_name_that_is_no_machines() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let (ran, line) = share(
+        home,
+        &[
+            &["--to", "../tern", "--wait", "--within", "1"][..],
+            &["--read", "--attachments"],
+        ]
+        .concat(),
+    );
+    assert!(!ran.status.success(), "a share to no machine's name fails");
+    assert_eq!(line["reason"], "refused", "{line}");
+    let why = line["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("can't be a machine's name"),
+        "refused as no machine's name: {line}"
+    );
+    assert!(line.get("attachments").is_none(), "{line}");
+    assert!(
+        !home.join("s/mycelium/tern").exists(),
+        "and writes nothing outside the gifts' folder"
+    );
+}
+
 // Council 000080: `--read` took the writing back only once the quest was
 // shared, so one refused for a reason that is none of the writing's left
 // the machine writing, and the answer of a share refused said nothing of

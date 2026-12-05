@@ -23,7 +23,9 @@
 //!
 //! A reading also says what the machines that cost money carry between
 //! them ([`Paid`]), which is no part of a machine's load, so the measures
-//! keep their name; a line kept before it was said lacks it.
+//! keep their name; a line kept before it was said lacks it. It says
+//! too whether those machines could carry their work on one fewer, or
+//! want one more ([`Pack`]), which nothing here acts on.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -38,10 +40,12 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
+mod pack;
 mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict};
 pub use paid::Paid;
 pub use shown::said;
 
@@ -114,6 +118,14 @@ pub struct Reading {
     /// so a reading held in a choice stays the size it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid: Option<Box<Paid>>,
+    /// Whether the machines that cost money and take work pack, none
+    /// where none does or in a reading kept before it was said.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "pack::or_none"
+    )]
+    pub pack: Option<Box<Pack>>,
     /// What is wrong now.
     pub flags: Vec<Flag>,
     /// What a [`Watch`] holds wrong over the last readings, where one
@@ -243,12 +255,14 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
     if imbalance.is_some_and(|spread| spread > IMBALANCE) {
         flags.push(Flag::Imbalanced);
     }
+    let pack = pack::read(machines, sessions, &loads, now).map(Box::new);
     Reading {
         measures: MEASURES.to_owned(),
         at: now.to_string(),
         machines: loads,
         imbalance,
         paid: paid::read(machines, sessions, now).map(Box::new),
+        pack,
         flags,
         held: None,
     }
