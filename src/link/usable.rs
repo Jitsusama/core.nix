@@ -145,6 +145,7 @@ pub(super) fn group_written(said: &str) -> String {
 }
 
 /// What a message is sent to, where it can be judged.
+#[derive(Debug)]
 enum Target {
     /// A peer, by its address, upper case.
     Address(String),
@@ -184,6 +185,69 @@ impl Target {
         let under = group.strip_prefix("#peer/")?;
         let (peer, _) = under.split_once('/').unwrap_or((under, ""));
         (!peer.is_empty()).then(|| peer.to_ascii_uppercase())
+    }
+}
+
+/// The most peers and groups a link keeps of a message it holds back
+/// ([`Aim::of`]).
+const MOST_AIMED: usize = 64;
+
+/// The most bytes of names a link keeps of a message it holds back.
+const MOST_AIMED_BYTES: usize = 4096;
+
+/// What a message is judged by: what it is sent to and what it
+/// answers. A link keeps this of each message it holds back, so
+/// judging it again, as a presence at the other end moves or a minute
+/// passes, reads no file: read from the store each time, a node
+/// linked to 32 rooms made 340,000 reads a second on 5 December to
+/// send 50 messages in a minute. The store keeps a message as it
+/// first came, so what one names never moves under what is kept.
+#[derive(Debug)]
+pub struct Aim {
+    /// Each it is sent to, none for one that can't be judged; none
+    /// where it lists none at all.
+    to: Option<Vec<Option<Target>>>,
+    /// What it answers.
+    answers: Answers,
+}
+
+/// The message a message answers, as far as it is known.
+#[derive(Debug)]
+enum Answers {
+    /// It answers none.
+    Nothing,
+    /// It answers the message of this id, which the store has yet to
+    /// hold: it is looked for again at each judging, as it may come.
+    Unfound(String),
+    /// It answers one from this peer, upper case, or one that names
+    /// no sender.
+    From(Option<String>),
+}
+
+impl Aim {
+    /// What `body`, a message, is judged by, however much it names.
+    fn whole(body: &Value) -> Self {
+        let to = body.get("to").and_then(Value::as_array);
+        let answers = body.get("re").and_then(Value::as_str);
+        Self {
+            to: to.map(|to| to.iter().map(Target::of).collect()),
+            answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound(id.to_owned())),
+        }
+    }
+
+    /// What `body`, a message, is judged by, for a link to keep while
+    /// it holds the message back; none for one that names over
+    /// [`MOST_AIMED`] or over [`MOST_AIMED_BYTES`] of names, which is
+    /// read from the store at each judging instead, so what a link
+    /// keeps of each held back is bounded whatever a message lists.
+    #[must_use]
+    pub fn of(body: &Value) -> Option<Self> {
+        let to = body.get("to").and_then(Value::as_array);
+        let listed = to.map_or(0, Vec::len);
+        let named = |name: &Value| name.as_str().map_or(0, str::len);
+        let bytes =
+            to.into_iter().flatten().map(named).sum::<usize>() + body.get("re").map_or(0, named);
+        (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then(|| Self::whole(body))
     }
 }
 
@@ -266,14 +330,23 @@ impl Lives {
     /// ([`Target::peers_own`]).
     #[must_use]
     pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
-        let Some(to) = body.get("to").and_then(Value::as_array) else {
+        self.aimed(&mut Aim::whole(body), earlier)
+    }
+
+    /// Whether the far end can use the message `aim` was kept of, as
+    /// [`Self::use_for`] judges it whole: a message it answers that
+    /// `earlier` finds is kept in `aim` once found, so it is looked
+    /// for no more.
+    #[must_use]
+    pub fn aimed(&self, aim: &mut Aim, earlier: impl Fn(&str) -> Option<Value>) -> bool {
+        let Some(to) = &aim.to else {
             return true;
         };
         if to.is_empty() {
             return true;
         }
         for target in to {
-            let Some(target) = Target::of(target) else {
+            let Some(target) = target else {
                 return true;
             };
             if !self.worker && matches!(target, Target::Group(_)) {
@@ -297,16 +370,18 @@ impl Lives {
             // goes, since a session may hear one its presence doesn't
             // name.
             let held = self.worker
-                && matches!(&target, Target::Address(address) if !self.said.contains(address));
-            if self.there.named(&target) || (!held && !self.anywhere.named(&target)) {
+                && matches!(target, Target::Address(address) if !self.said.contains(address));
+            if self.there.named(target) || (!held && !self.anywhere.named(target)) {
                 return true;
             }
         }
-        body.get("re")
-            .and_then(Value::as_str)
-            .and_then(earlier)
-            .and_then(|answered| answered.get("from")?.as_str().map(str::to_ascii_uppercase))
-            .is_some_and(|from| self.there.addresses.contains(&from))
+        if let Answers::Unfound(id) = &aim.answers
+            && let Some(answered) = earlier(id)
+        {
+            let from = answered.get("from").and_then(Value::as_str);
+            aim.answers = Answers::From(from.map(str::to_ascii_uppercase));
+        }
+        matches!(&aim.answers, Answers::From(Some(from)) if self.there.addresses.contains(from))
     }
 }
 

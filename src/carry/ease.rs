@@ -779,9 +779,11 @@ fn carried(
     };
     // The carry refuses a machine the start bringing a session back can't
     // run on, so each is left out before placing and the next machine is
-    // placed instead. A Mac takes only an unfenced session, so the
-    // machines are first screened as for one, and again for each cell.
-    let (peers, left_out) = bringing_back(peers, Some(Kind::None));
+    // placed instead. A Mac takes only an unfenced session and a machine
+    // that starts no agent's session unfenced only a fenced one, so the
+    // machines no session at all could go to are left out first, and
+    // the rest screened again for each cell.
+    let (peers, left_out) = bringing_any_back(peers);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() {
@@ -1053,26 +1055,50 @@ fn best_alone(
     })
 }
 
+/// Why the start bringing back a session in the fence `kind`, carried
+/// to `machine`, would be refused there, if it would, by the look the
+/// carry itself makes as it is made ([`ground::refused_there`]).
+fn not_brought_back(machine: &Machine, kind: Option<Kind>) -> Option<String> {
+    ground::refused_there(&machine.name, Some(machine), kind)
+}
+
 /// Those of `peers` the start bringing back a session in the fence `kind`
 /// would run on, and why each other is left out.
 fn bringing_back(peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, Vec<String>) {
     let mut left_out = Vec::new();
     let taken = peers
         .iter()
+        .filter(|machine| match not_brought_back(machine, kind) {
+            Some(why) => {
+                left_out.push(why);
+                false
+            }
+            None => true,
+        })
+        .cloned()
+        .collect();
+    (taken, left_out)
+}
+
+/// Those of `peers` the start bringing back a session in some fence
+/// would run on, and why each other is left out: why an unfenced session
+/// isn't brought back there, the one most machines take. No one fence is
+/// the loosest ask, since a Mac takes only an unfenced session and a
+/// machine that starts no agent's session unfenced only a fenced one.
+fn bringing_any_back(peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
+    let mut left_out = Vec::new();
+    let taken = peers
+        .iter()
         .filter(|machine| {
-            let back = ground::brought_back(
-                &machine.name,
-                machine.declared.as_ref(),
-                machine.system.as_deref(),
-                machine.fences_held,
-                kind,
-            );
-            match back {
-                Some(why) => {
+            let fenced_goes = [Kind::Fence, Kind::Strict]
+                .into_iter()
+                .any(|kind| not_brought_back(machine, Some(kind)).is_none());
+            match not_brought_back(machine, Some(Kind::None)) {
+                Some(why) if !fenced_goes => {
                     left_out.push(why);
                     false
                 }
-                None => true,
+                _ => true,
             }
         })
         .cloned()
@@ -3760,6 +3786,126 @@ pub(super) mod tests {
             why_not(&chosen(&realm, &strict)),
             unsaid,
             "where this machine can't say its system, none is its own"
+        );
+    }
+
+    /// `kinds` declared as [`declaring`] does, each of `held` declaring
+    /// besides that it holds no session of the agent's.
+    fn holding_no_agent(kinds: &[Kind], held: &[Kind]) -> Declared {
+        let mut declared = declaring(kinds);
+        let fences = declared.fence.as_mut().expect("its fences");
+        for kind in held {
+            fences.get_mut(kind).expect("the fence").holds_no_agent = true;
+        }
+        declared
+    }
+
+    // 4 December: a room started a carried session's arrival strict,
+    // where it holds no session of the agent's, and refused it once the
+    // session had ended at home. The carry's own look refuses that now,
+    // so easing passes such a machine over for the next rather than
+    // choose one its carry refuses, minute after minute.
+    #[test]
+    fn a_machine_that_may_start_an_arrival_strict_and_refuse_it_is_passed_over() {
+        // Only tern's node knows whether a person works there, so it is
+        // judged by what that node says it keeps, whatever it costs.
+        let strict = [Kind::Strict];
+        let mut realm = realm();
+        realm[1].declared = Some(holding_no_agent(&[Kind::Fence, Kind::Strict], &strict));
+        realm.push(machine("osprey", 20.0));
+        let history = hot_for(&realm, 11);
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &history)),
+            Some(("s1", "osprey")),
+            "tern has the most room, but doesn't say it keeps an arrival's fence"
+        );
+        realm[1].arrival_fence = true.into();
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &history)),
+            Some(("s1", "tern")),
+            "one that says it keeps the fence takes it"
+        );
+        // Each session is judged by its own fence besides: tern keeps
+        // only a fence an arrival declares, and an unfenced one's
+        // declares none, though every machine here runs one unfenced.
+        // A realm of its own, so nothing above decides it.
+        let each = [Kind::None, Kind::Fence, Kind::Strict];
+        let mut open = vec![
+            machine("skiff", 86.0),
+            machine("tern", 4.6),
+            machine("osprey", 20.0),
+        ];
+        for machine in &mut open {
+            machine.declared = Some(declaring(&each));
+        }
+        open[1].declared = Some(holding_no_agent(&each, &strict));
+        open[1].arrival_fence = true.into();
+        let mut unfenced = cell("s2");
+        unfenced.fence = Some(Kind::None);
+        assert_eq!(
+            carries(&chose(&open, &[unfenced.clone()], &hot_for(&open, 11))),
+            Some(("s2", "osprey")),
+            "an unfenced session has no fence kept on tern, so it goes to the next"
+        );
+        open.pop();
+        // A refusal is cut short where it is told, so its start is read.
+        let choice = chose(&open, &[unfenced], &hot_for(&open, 11));
+        assert!(
+            why_not(&choice).starts_with(
+                "S2: \"tern keeps only the fence a carried session's arrival declares, \
+                 and this one's declares no agent fence, so where no person works there \
+                 it starts strictly fenced"
+            ),
+            "with no other machine, it is told why by its own fence: {choice:?}"
+        );
+        realm[1].arrival_fence = false.into();
+        realm.pop();
+        let history = hot_for(&realm, 11);
+        let choice = chose(&realm, &[cell("s1")], &history);
+        assert!(
+            why_not(&choice).starts_with(
+                "\"tern doesn't say it keeps the fence a carried session ran in, or its \
+                 node is too old to say, so it may start this one strictly fenced"
+            ),
+            "with no machine any session could go to, the look says why: {choice:?}"
+        );
+    }
+
+    // The machines are screened once before any session is known. A
+    // machine that starts no agent's session unfenced still takes a
+    // fenced one, so that screen leaves out only a machine no session
+    // at all, unfenced, fenced or strict, could be carried to.
+    #[test]
+    fn a_machine_refusing_only_an_unfenced_session_still_takes_a_fenced_one() {
+        let mut realm = realm();
+        let unheld = [Kind::None];
+        realm[1].declared = Some(holding_no_agent(&[Kind::None, Kind::Fence], &unheld));
+        let history = hot_for(&realm, 11);
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &history)),
+            Some(("s1", "tern")),
+            "a fenced session starts fenced there, which it holds"
+        );
+        let mut unfenced = cell("s2");
+        unfenced.fence = Some(Kind::None);
+        assert_eq!(
+            why_not(&chose(&realm, &[unfenced], &history)),
+            "S2: \"tern declares that no agent's session starts unfenced there, as this \
+             one would\"",
+            "an unfenced one is still refused it, by its own judgement"
+        );
+        // Council 000044 (F2, F6, F13, F17): the strict leg. A machine
+        // that holds no agent's session unfenced or fenced still takes a
+        // strict one, so it isn't left out before any session is known:
+        // a fenced one is told why by its own fence, not the unfenced
+        // refusal every session would be told had it been left out.
+        let each = [Kind::None, Kind::Fence, Kind::Strict];
+        realm[1].declared = Some(holding_no_agent(&each, &[Kind::None, Kind::Fence]));
+        assert_eq!(
+            why_not(&chose(&realm, &[cell("s1")], &history)),
+            "S1: \"tern declares that no agent's session starts fenced there, as this one \
+             would\"",
+            "it stays for a strict session, so a fenced one is judged as itself"
         );
     }
 

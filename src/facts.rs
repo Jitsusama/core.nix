@@ -136,6 +136,71 @@ impl From<ArrivalFence> for bool {
     }
 }
 
+/// Whether a person works at a machine, as its node alone says it, by
+/// how it was started: nothing else a machine says tells it, not what
+/// it costs, when it leaves or who lent it. It crosses as `true` or
+/// `false`, and not at all where it can't be told.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Option<bool>", into = "Option<bool>")]
+pub enum Attended {
+    /// Not told: a node too old to say, or a machine only measured.
+    #[default]
+    Untold,
+    /// A person works there, whose link's end relays as theirs.
+    ByAPerson,
+    /// No person works there, as in a room: every asker is an agent.
+    ByNone,
+}
+
+impl Attended {
+    /// Whether it can't be told, as of a machine measured.
+    #[must_use]
+    pub fn is_untold(&self) -> bool {
+        *self == Self::Untold
+    }
+
+    /// The word as another machine's node said it, or untold where it
+    /// is neither `true` nor `false`, so that a newer node's word costs
+    /// its record only this, never the whole machine, and what can't be
+    /// read is never taken as either.
+    ///
+    /// # Errors
+    ///
+    /// Fails only where what was said can't be read as a value at all.
+    pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        Ok(match serde_json::Value::deserialize(said)? {
+            serde_json::Value::Bool(by_a_person) => by_a_person.into(),
+            _ => Self::Untold,
+        })
+    }
+}
+
+impl From<bool> for Attended {
+    fn from(by_a_person: bool) -> Self {
+        if by_a_person {
+            Self::ByAPerson
+        } else {
+            Self::ByNone
+        }
+    }
+}
+
+impl From<Option<bool>> for Attended {
+    fn from(said: Option<bool>) -> Self {
+        said.map_or(Self::Untold, Self::from)
+    }
+}
+
+impl From<Attended> for Option<bool> {
+    fn from(attended: Attended) -> Self {
+        match attended {
+            Attended::Untold => None,
+            Attended::ByAPerson => Some(true),
+            Attended::ByNone => Some(false),
+        }
+    }
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -291,6 +356,23 @@ pub struct Machine {
         skip_serializing_if = "ArrivalFence::is_strict"
     )]
     pub arrival_fence: ArrivalFence,
+    /// Whether a person works there, as its node says by how it was
+    /// started, so a node carrying a session there can tell a machine
+    /// that starts an arrival as the person's from one that starts it as
+    /// an agent's. Measuring leaves it untold; the node says it, so a
+    /// link's end that measures alone, as while its node restarts,
+    /// says none. It says how the node was started, not what it will
+    /// make of an arrival: a node a person works at still refuses a
+    /// carry whose link's end it judges an agent's. A worker's is its
+    /// own word, as all it says of itself is, and a record keeps the
+    /// last one said after its link has gone. A word that is neither
+    /// `true` nor `false` reads as untold.
+    #[serde(
+        default,
+        skip_serializing_if = "Attended::is_untold",
+        deserialize_with = "Attended::or_untold"
+    )]
+    pub attended: Attended,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -742,6 +824,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         fences_held: FENCES_HELD,
         // Only a node says it, of how it would start one.
         arrival_fence: ArrivalFence::Strict,
+        // Only a node says it, of how it was started.
+        attended: Attended::Untold,
         holds: None,
     }
 }
@@ -1453,6 +1537,56 @@ mod tests {
         assert!(
             again.get("arrives_as_declared").is_none(),
             "and false reads as one that starts it strict, left out again"
+        );
+    }
+
+    // Council 000047 (F1, F8, F10, F13, F18, F20): a node reading whether
+    // a person works at a machine acts on each of the three, so each is
+    // held as read, and a word this build can't read costs only itself:
+    // it is untold, never either, and the rest of the machine stays.
+    #[test]
+    fn a_word_on_whether_a_person_works_there_that_cant_be_read_is_untold() {
+        let mut said = serde_json::to_value(measure("osprey", &Sources::nowhere()))
+            .expect("a machine says itself");
+        let mut heard_as = |word: Option<serde_json::Value>| {
+            match word {
+                Some(word) => said["attended"] = word,
+                None => drop(said.as_object_mut().expect("an object").remove("attended")),
+            }
+            let heard: Machine = serde_json::from_value(said.clone()).expect("the rest is heard");
+            let again = serde_json::to_value(&heard).expect("a machine says itself");
+            (heard.attended, again.get("attended").cloned())
+        };
+        for unread in [
+            "sometimes".into(),
+            1.into(),
+            serde_json::json!({"by": "one"}),
+        ] {
+            assert_eq!(
+                heard_as(Some(unread)),
+                (Attended::Untold, None),
+                "a word that is neither is untold, and left out again"
+            );
+        }
+        assert_eq!(
+            heard_as(Some(false.into())),
+            (Attended::ByNone, Some(false.into())),
+            "false is no person, said again as false, never as silence"
+        );
+        assert_eq!(
+            heard_as(Some(true.into())),
+            (Attended::ByAPerson, Some(true.into())),
+            "true is a person, said again as true"
+        );
+        assert_eq!(
+            heard_as(Some(serde_json::Value::Null)),
+            (Attended::Untold, None),
+            "null is untold"
+        );
+        assert_eq!(
+            heard_as(None),
+            (Attended::Untold, None),
+            "and so is a node too old to say"
         );
     }
 

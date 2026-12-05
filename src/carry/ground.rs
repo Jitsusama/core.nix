@@ -420,6 +420,66 @@ pub fn brought_back(
         .find_map(|kind| runs_nothing_there(kind, to, declared))
 }
 
+/// Why the start that brings a session running in `kind`, carried to
+/// `to`, back would be refused once `there`'s node raised it to strict,
+/// if it would. A machine where no person works starts an arrival
+/// strict unless its node keeps the fence the arrival declares, which
+/// only a node that says so does ([`Machine::arrival_fence`]): one that
+/// doesn't say it, as a room whose agent fence opens something of the
+/// person's, or a node too old to say, may start it strict, so it is
+/// refused where the strict fence there declares that it holds no
+/// session of the agent's ([`Declared::holds_no_agent`]). One that says
+/// it keeps only a fence the arrival declares, and an unfenced
+/// session's declares none, as does one whose fence can't be told, so
+/// either is refused there all the same. Whether a person works there
+/// is its node's alone to know, by how it was started, and nothing a
+/// machine says tells it: what it costs, when it leaves and who lent
+/// it are no word of that (council 000043). So every machine is judged
+/// as one where none may, by what its node says it keeps: a node a
+/// person works at says it keeps an arrival's fence, so only one too
+/// old to say is refused a fenced session for it, until it is updated,
+/// and an unfenced session is refused a machine a person works at
+/// whose strict fence holds no agent, where it would have started as
+/// the person's. Each errs to a session that stays where it runs. A
+/// strict session is [`brought_back`]'s to judge, since it starts
+/// strict either way.
+#[must_use]
+pub fn turns_strict(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> Option<String> {
+    let there = there?;
+    let declared = there.declared.as_ref()?;
+    if !declared.holds_no_agent(Kind::Strict) || kind == Some(Kind::Strict) {
+        return None;
+    }
+    let held = "and it declares that no agent's session starts strictly fenced there";
+    if !there.arrival_fence.is_as_declared() {
+        return Some(format!(
+            "{to} doesn't say it keeps the fence a carried session ran in, or its node is \
+             too old to say, so it may start this one strictly fenced, {held}"
+        ));
+    }
+    (kind != Some(Kind::Fence)).then(|| {
+        format!(
+            "{to} keeps only the fence a carried session's arrival declares, and this one's \
+             declares no agent fence, so where no person works there it starts strictly \
+             fenced, {held}"
+        )
+    })
+}
+
+/// Why the start that brings a session running in `kind`, carried to
+/// `to`, back would be refused on `there`, if it would: by the fence it
+/// would start in ([`brought_back`]), then by the strict one its node
+/// may raise it to ([`turns_strict`]). The one look a node makes before
+/// a carry of its own and easing makes of each machine it might choose,
+/// so easing chooses no carry that look then refuses.
+#[must_use]
+pub fn refused_there(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> Option<String> {
+    let declared = there.and_then(|machine| machine.declared.as_ref());
+    let system = there.and_then(|machine| machine.system.as_deref());
+    let fences_held = there.is_some_and(|machine| machine.fences_held);
+    brought_back(to, declared, system, fences_held, kind).or_else(|| turns_strict(to, there, kind))
+}
+
 /// Why a session in the fence `kind` may not be carried by a node from
 /// `here`, a machine of the system `ours`, to `to`, one of `theirs`, if it
 /// may not. A strict session goes only between machines of one system,
