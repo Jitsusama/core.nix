@@ -11172,6 +11172,50 @@ mod tests {
         );
     }
 
+    // Council 000070: nothing held the order. A gift taken ahead of a
+    // stop that then fails leaves a worker's link, which looks only at
+    // what its worker is given, never to try the stop again.
+    #[test]
+    fn a_stop_that_fails_leaves_the_gift_for_the_look_that_stops_it() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, tern, _notes) = written_by_tern();
+        tern.write("README.md", &shared_readme("concluded"));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        taken_unlooked(&mut near, &mut far);
+        // No ledger can be taken out of a folder locked so.
+        let shared = skiff.places.state.join("shared");
+        let lock = |mode: u32| {
+            fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o555);
+        if fs::create_dir(shared.join(".probe")).is_ok() {
+            fs::remove_dir(shared.join(".probe")).expect("taken away");
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+        near.watch.hear_anything();
+        let looked = near.look();
+        lock(0o755);
+        assert!(looked.is_err(), "a look that can't stop it fails");
+        let places = &skiff.places;
+        assert!(places.ledgers().shares(QUEST), "so it is shared still");
+        assert!(
+            places.given("tern", QUEST),
+            "and given still, so its worker's link looks at it again"
+        );
+
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(!places.ledgers().shares(QUEST), "the look after stops it");
+        assert!(
+            !places.given("tern", QUEST),
+            "and only then is it taken back"
+        );
+    }
+
     /// What a machine says of `body`, a file it changed once.
     fn said_once(by: &str, body: &[u8]) -> State {
         State {
