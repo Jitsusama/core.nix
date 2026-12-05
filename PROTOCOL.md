@@ -1874,9 +1874,15 @@ Three seams shape a link:
   then every membership on that machine, its node's and each dialled
   end's, refuses that machine's hello as `osprey is held off until
   TIME by a word said on kestrel (mycelium hold-off)`, kept and given
-  by `health` as any refusal's why. A dialled end whose other end's
-  machine is held off since looks every two seconds and ends with the
-  same words. Said again while a hold stands, the word names the time
+  by `health` as any refusal's why. A link that stands as its other
+  end's machine is held off, whichever end dialled it, looks every
+  two seconds and ends with the same words, leaving as any link that
+  ends does: the machine held off reads out of reach from then, and
+  its sessions with it. A dialled end that ends so, or that refused
+  the hello so, says nothing more to its other end, which reads that
+  as the link's end and hangs up; what the end was asked before then
+  is finished before its process ends, as at any end of a link.
+  Said again while a hold stands, the word names the time
   that stood and sets the new one from now, so none reaches further
   than 30 minutes from the last word; `--end` or `--minutes 0` takes
   the file away and names the time that stood. A time that has passed,
@@ -1886,10 +1892,7 @@ Three seams shape a link:
   changes: the machine's sessions run on, its links with every other
   machine stand, and the machine held off dials again as after any
   refusal, from 2 seconds doubling to a minute, and is admitted at
-  the first dial past the time. Five limits. A link the node itself
-  dialled to the machine held off stands until it next drops, since
-  only a dialled end looks; a room's link to its home is a dialled
-  end, so a room holding its home off ends it within two seconds.
+  the first dial past the time. Four limits.
   The far machine reads the words only in its node's log, where its
   dial's failure is said, since its own `health` says of that link
   only that it is down. An end says its own hello before it hears

@@ -4594,10 +4594,6 @@ fn run_link(
 /// ([`HeldOff`]).
 const HELD_OFF: &str = "held-off";
 
-/// How often a link that stands looks whether its other end's machine
-/// is held off since.
-const HELD_OFF_LOOKED: std::time::Duration = std::time::Duration::from_secs(2);
-
 /// Holds `machine`'s link off this machine for `minutes` from now, or
 /// no longer where they are none, saying what stood and what stands.
 /// The hold is kept where this machine's node at `socket` says it
@@ -4629,17 +4625,6 @@ fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Resul
         }
     };
     writeln!(io::stdout().lock(), "{said}")
-}
-
-/// Why the end `membership` admitted is admitted no longer, once it
-/// isn't: looked at every [`HELD_OFF_LOOKED`].
-async fn withdrawn(membership: &impl Membership) -> String {
-    loop {
-        tokio::time::sleep(HELD_OFF_LOOKED).await;
-        if let Some(why) = membership.withdrawn() {
-            return why;
-        }
-    }
 }
 
 /// Raises this process's limit on open files as far as it goes, saying
@@ -4699,17 +4684,17 @@ fn serve_link(
                 tell!("{} is installed now, so this link ends for it", newer.display());
                 Ok(())
             }
-            // Its other end's machine held off since ends it as a hello
-            // refused does, so its dialler reads why.
-            why = withdrawn(membership) => {
-                Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
-            }
         }
     });
     // Its read of this process's input is one no drop ends, so an end
-    // that ends itself, its other end's machine refused or held off,
-    // would stand on until the other end said more.
-    runtime.shutdown_background();
+    // that ended for a hold would stand on, its other end waiting on a
+    // link that carries nothing. It says no more instead, which the
+    // other end reads as the link's end and hangs up on; what this end
+    // was asked before then is finished as its runtime drops, as ever.
+    if membership.withdrawn().is_some() {
+        rustix::stdio::dup2_stdout(std::fs::File::open("/dev/null")?)?;
+    }
+    drop(runtime);
     ended
 }
 

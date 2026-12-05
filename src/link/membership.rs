@@ -9,6 +9,7 @@
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::time::Duration;
 use std::{fs, io, process};
 
 use jiff::{SignedDuration, Timestamp};
@@ -249,6 +250,22 @@ impl HeldOff {
     }
 }
 
+/// How often a link that stands looks whether its other end's machine
+/// is admitted no longer.
+const WITHDRAWN_LOOKED: Duration = Duration::from_secs(2);
+
+/// Why the end `membership` admitted is admitted no longer, once it
+/// isn't: looked at every [`WITHDRAWN_LOOKED`], by the link that
+/// stands, which then leaves as any link that ends does.
+pub(crate) async fn withdrawn(membership: &impl Membership) -> String {
+    loop {
+        tokio::time::sleep(WITHDRAWN_LOOKED).await;
+        if let Some(why) = membership.withdrawn() {
+            return why;
+        }
+    }
+}
+
 /// The furthest off a hold set at `now` ends.
 fn furthest(now: Timestamp) -> Option<Timestamp> {
     now.checked_add(SignedDuration::from_mins(i64::from(HELD_OFF_MOST)))
@@ -258,12 +275,14 @@ fn furthest(now: Timestamp) -> Option<Timestamp> {
 /// A membership that admits what `by` admits but for a machine held
 /// off ([`HeldOff`]), which it refuses in words saying until when, and
 /// which withdraws the machine it admitted once that is held off.
-/// Each is one link's: a clone has admitted none yet.
+/// Each is one link's: a clone has heard none yet.
 #[derive(Debug)]
 pub struct Holding<M> {
     by: M,
     holds: HeldOff,
-    admitted: OnceLock<String>,
+    /// The link's other end, once `by` admitted it: held off as it
+    /// said hello or not.
+    other: OnceLock<String>,
 }
 
 impl<M> Holding<M> {
@@ -272,7 +291,7 @@ impl<M> Holding<M> {
         Self {
             by,
             holds,
-            admitted: OnceLock::new(),
+            other: OnceLock::new(),
         }
     }
 }
@@ -301,12 +320,10 @@ impl<M: Membership> Membership for Holding<M> {
 
     fn admit(&self, other: &Hello) -> Result<(), String> {
         self.by.admit(other)?;
-        if let Some(why) = self.held_off(&other.machine) {
-            return Err(why);
-        }
-        // The first admitted is the link's other end.
-        let _ = self.admitted.set(other.machine.clone());
-        Ok(())
+        // The first `by` admits is the link's other end, kept though it
+        // is held off now, so the link's end can be read as a hold's.
+        let _ = self.other.set(other.machine.clone());
+        self.held_off(&other.machine).map_or(Ok(()), Err)
     }
 
     fn proves(&self) -> bool {
@@ -314,7 +331,9 @@ impl<M: Membership> Membership for Holding<M> {
     }
 
     fn withdrawn(&self) -> Option<String> {
-        self.held_off(self.admitted.get()?)
+        (self.other.get())
+            .and_then(|other| self.held_off(other))
+            .or_else(|| self.by.withdrawn())
     }
 }
 

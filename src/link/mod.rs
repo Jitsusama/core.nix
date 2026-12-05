@@ -1478,6 +1478,12 @@ async fn run_paced(
             io::ErrorKind::ConnectionAborted,
             format!("a newer link with {other_machine} took over"),
         )),
+        // Admitted no longer, as a machine held off since is, it leaves
+        // as any link that ends does, so its machine reads out of reach.
+        // Its look is kept apart, so the link's run is no larger for it.
+        why = Box::pin(membership::withdrawn(membership)) => {
+            Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
+        }
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
