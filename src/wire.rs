@@ -325,7 +325,8 @@ pub enum Request {
     },
     /// What the cell at `cell` is told of what it senses: each of its
     /// senses' records that moved after the count `after`. Answered
-    /// only to the session that is that cell.
+    /// only to the session that is that cell, and to the person's own
+    /// login, which reads any cell's that senses here.
     Sensed {
         /// The cell's address.
         cell: String,

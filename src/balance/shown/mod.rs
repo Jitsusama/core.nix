@@ -1,10 +1,11 @@
 //! A reading of the realm's balance as a person reads it: a line saying
-//! the realm, a row for each machine, and a sentence for each thing wrong
-//! saying what it means and what follows.
+//! the realm and what its machines that cost money carry, a row for each
+//! machine, and a sentence for each thing wrong saying what it means and
+//! what follows.
 
 use std::fmt::Write as _;
 
-use super::{Flag, IMBALANCE, Load, Reading};
+use super::{Flag, IMBALANCE, Load, Paid, Reading};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -54,6 +55,9 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
             let _ = write!(head, " · loads spread {spread:.2}");
         }
         None => {}
+    }
+    if let Some(paid) = &reading.paid {
+        let _ = write!(head, " · {}", carried(paid));
     }
     // The head keeps to the width as the table under it does, its later
     // lines hung under the first.
@@ -126,6 +130,64 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         out.push_str(&wrapped(&paint(BOLD, word), word, &rest, width));
     }
     out
+}
+
+/// What the machines that cost money carry, as the head says it: how
+/// many there are, are stopped, are out of reach and take work, the
+/// sessions those that take work hold, as a least where not all say
+/// theirs, and how many of their cores are busy, on how many where not
+/// all say. Those that take work come last with their sessions beside
+/// them, so the sessions read as all of theirs and the cores after as
+/// those of the ones that say.
+fn carried(paid: &Paid) -> String {
+    let cost = if paid.machines == 1 { "costs" } else { "cost" };
+    let mut said = format!("{} {cost} money", paid.machines);
+    if paid.stopped > 0 {
+        let _ = write!(said, ", {} stopped", paid.stopped);
+    }
+    let unreached = paid
+        .machines
+        .saturating_sub(paid.ready.saturating_add(paid.stopped));
+    if unreached > 0 {
+        let _ = write!(said, ", {unreached} out of reach");
+    }
+    let _ = write!(said, ", {} ready", paid.ready);
+    if paid.ready == 0 {
+        return said;
+    }
+    let least = if paid.holding < paid.ready {
+        "at least "
+    } else {
+        ""
+    };
+    let sessions = if paid.sessions == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    let _ = write!(said, " with {least}{} {sessions}", paid.sessions);
+    if paid.cores > 0 {
+        let share = paid.cores_busy / f64::from(paid.cores) * 100.0;
+        if paid.measured < paid.ready {
+            let _ = write!(
+                said,
+                ": {:.0} of {} cores busy ({share:.0}%) on the {} that {}",
+                paid.cores_busy,
+                paid.cores,
+                paid.measured,
+                if paid.measured == 1 { "says" } else { "say" }
+            );
+        } else {
+            let _ = write!(
+                said,
+                ": {:.0} of their {} cores busy ({share:.0}%)",
+                paid.cores_busy, paid.cores
+            );
+        }
+    } else {
+        said.push_str(": no cores said");
+    }
+    said
 }
 
 /// The sentences under the table, each as its word and the rest: what

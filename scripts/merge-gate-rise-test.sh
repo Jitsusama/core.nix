@@ -116,7 +116,7 @@ ran_outside="${work}/ran-outside"
 sharper_reader="if [[ \${1:-} == --name-lines ]]; then touch '${ran_outside}'; fi"$'\n'
 sharper_reader+="$(cat "${work}/dull-counts.sh")"
 # A head off this main holding each `path=text` named, with every check
-# passed, its reader named as `named` says.
+# a merge waits for passed, its reader named as `named` says.
 sharpened() {
   git checkout -q -B sharpened "${sharp_main}"
   local pair
@@ -189,7 +189,8 @@ pass "${sha}" mycelium-tests-pass-in-dev
 printf '%s\n' "${split_named}" > "${named_file}"
 rm -f "${asked_file}"
 said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "${sha}" 2>&1 || true)
-if [[ ${said} != *"checks.x86_64-linux.mycelium"* || ${said} == *"lets src/split.rs"* ]]; then
+if [[ ${said} != *"${sha:0:12}: checks.x86_64-linux.mycelium-tests-pass-in-dev. Build"* ||
+  ${said} == *"lets src/split.rs"* ]]; then
   echo "FAIL a rise on a head lacking a check isn't said as let through: ${said}" >&2
   failed=1
 fi

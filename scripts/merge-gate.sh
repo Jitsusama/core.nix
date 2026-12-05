@@ -7,15 +7,22 @@
 #
 #   merge-gate.sh SHA
 #   merge-gate.sh --after SHA
+#   merge-gate.sh --asks
+#   merge-gate.sh --asks --after
 #
 # A merge waits for the checks that prove the join, and no longer for the
 # release builds and their tests: on 5 December 2026 those took 29 of a
 # train's 32 minutes, rustc building the crate and every test in release
 # twice, while the tests themselves ran in two; the same tests in a debug
-# build took under six. So the release builds are left for main, named as
-# a head merges, and --after says whether main at SHA may be taken, by a
-# lock in core.nix or by a node: SHA is on main, and every Linux check
-# passed there, those left for main among them. Nothing takes a main
+# build took under six. The release tests have since been built in a
+# profile of their own (nix/checks.nix), and the three checks together
+# still took 15 to 17 minutes that day on a room building a tip beside
+# them, against 8 to 10 for the twelve a merge waits for. So a tip lands
+# on about ten minutes of checks, those that prove the join, and the
+# release builds stay left for main, named as a head merges, and --after
+# says whether main at SHA may be taken, by a lock in core.nix or by a
+# node: SHA is on main, and every Linux check passed there, those left
+# for main among them. Nothing takes a main
 # before that, and a check red there reverts the change it names. The yes
 # is for SHA and all it held, so it covers every landing before it, and
 # SHA must be on main's own line, its first parents: a rider's own head,
@@ -31,6 +38,34 @@
 #     bash -c "${gate}" merge-gate.sh --after SHA
 #
 # The yes is the line it says; an end without that line is no yes.
+#
+# One yes covers every main it holds, so the release builds needn't run
+# at each landing: on a room that builds one set at a time they run at
+# the newest main as the set before ends. Whether an older main is held
+# is read, never remembered, and read as --after reads a landing: the
+# older is on the newer's own line, so `git rev-list --first-parent
+# NEWER` names it. `git merge-base --is-ancestor OLDER NEWER` ending 0
+# is needed and isn't enough, being as true of a rider's own head. A
+# set red at a main holding several landings names none of them green:
+# build the set at each main between, oldest first, to find the landing
+# that broke, and revert the change it names.
+#
+# --asks names each check a merge waits for by its whole name, a line
+# each, and --asks --after each one left for main, reading no checkout,
+# so whatever builds a tip or a main asks the gate rather than keep a
+# list of its own to fall behind. A list with nothing in it is refused,
+# so an end that names nothing is never taken for nothing to build. Main
+# is fetched first, as for a merge, and the names go on as lines, which
+# a Mac's zsh passes on as bash does where an unquoted word would stay
+# whole there:
+#
+#   git fetch -q origin main &&
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
+#     printf '%s\n' "${asks}" |
+#       xargs nix-offload there github:Jitsusama/mycelium/TIP
+#
+# Its end is no yes: only a line the gate says of a commit is one.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -49,16 +84,28 @@ set -euo pipefail
 # What is asked is said one way only: a word out of place, or a commit not
 # named whole, asks nothing rather than the weaker question.
 usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
+usage+="; or ask for the checks by name, and no commit: merge-gate.sh --asks, or"
+usage+=" merge-gate.sh --asks --after"
+asks=0
+if [[ ${1:-} == --asks ]]; then
+  asks=1
+  shift
+fi
 after_landing=0
 if [[ ${1:-} == --after ]]; then
   after_landing=1
   shift
 fi
-if (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
+if ((asks)); then
+  if (($# != 0)); then
+    echo "merge-gate: ${usage}" >&2
+    exit 1
+  fi
+elif (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
   echo "merge-gate: ${usage}" >&2
   exit 1
 fi
-sha=$1
+sha=${1:-}
 system=x86_64-linux
 # Every check the flake has on Linux is in one of these two lists;
 # nix/checks.nix fails when they and the flake's part ways. These a merge
@@ -83,6 +130,23 @@ after=(
   mycelium-as-shipped
   mycelium-needs-no-libraries
 )
+
+# The lists themselves, asked for by name: said before anything reads a
+# checkout or what was kept, since they are the same wherever asked.
+if ((asks)); then
+  named=("${checks[@]}")
+  if ((after_landing)); then
+    named=("${after[@]}")
+  fi
+  if ((${#named[@]} == 0)); then
+    echo "merge-gate: the gate names no check there, which is no list to build." >&2
+    exit 1
+  fi
+  for check in "${named[@]}"; do
+    echo "checks.${system}.${check}"
+  done
+  exit 0
+fi
 
 passed=${MERGE_GATE_PASSED:-}
 if [[ -z ${passed} ]]; then

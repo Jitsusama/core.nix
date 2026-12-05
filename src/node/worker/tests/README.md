@@ -44,3 +44,6 @@ area, each a module of `tests.rs` that shares its helpers:
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing
   on a connection of its own.
+- `watch.rs`: what a watch is first sent. The latest of what its
+  session may hear, after its marker, however much the node took for
+  others meanwhile.

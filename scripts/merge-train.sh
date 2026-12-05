@@ -35,9 +35,14 @@
 # and takes no other, since anyone who can push a branch could push a
 # train dated as no landing allows, or under another's name. The tip is pushed as train/<its
 # first twelve>, so a builder can fetch it, and said on the last line.
-# Build every check the gate asks of a merge there:
+# Build every check the gate asks of a merge there, as the gate names
+# them:
 #
-#   nix-offload there github:Jitsusama/mycelium/TIP checks.x86_64-linux.merge-gate-holds ...
+#   git fetch -q origin main &&
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
+#     printf '%s\n' "${asks}" |
+#       xargs nix-offload there github:Jitsusama/mycelium/TIP
 #
 # land asks main's own merge gate whether the tip may merge (it holds main
 # and every check a merge waits for passed at it), then moves main to it

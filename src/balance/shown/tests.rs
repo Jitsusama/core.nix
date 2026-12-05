@@ -37,6 +37,7 @@ fn reading(machines: Vec<Load>, imbalance: Option<f64>, flags: Vec<Flag>) -> Rea
         at: "2026-11-16T12:30:00Z".to_owned(),
         machines,
         imbalance,
+        paid: None,
         flags,
         held: None,
     }
