@@ -27,7 +27,8 @@
 # 38 more that day for a switch's new pace reaching a node that runs on,
 # unrestarted: the activation that writes the file, the unit a switch
 # leaves be and the node's own read of it, which only a VM's switch shows
-# together, and
+# together, then by 26 for that test saying what failed and switching once
+# more to no pace, which takes the file from under the node, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
@@ -49,7 +50,7 @@
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45920;
+    vm-test-lines = 45946;
   };
   setOn = {
     duplicated-lines = "2026-12-05";
