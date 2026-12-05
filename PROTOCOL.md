@@ -4157,8 +4157,9 @@ whether a kit is refused. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
 so asks alike spread rather than herd. Where the first and each within
-0.05 of it declare `costs_money`, the choice is instead among those as
-good but for headroom that declare it too and have room of every kind:
+0.05 of it are rooms this node holds for agents (`agent-rooms`) that
+declare `costs_money`, the choice is instead among such rooms as good
+but for headroom that have room of every kind:
 the one with the least headroom and each within 0.05 above it, so the
 machine chosen may be the one with the least headroom of those and its
 `chance` one in as many as that draw was among. A machine has room of
@@ -4167,11 +4168,16 @@ would rather not have the work, its headroom before this start is 1.0
 or more (`KEEPS_WEIGHT`), a quarter or more of its memory is available
 and of its processors idle (`KEEPS_PART`), and fewer than four starts
 this node placed on it are ones its room doesn't yet show
-(`PACKS_AT_ONCE`). A machine that costs money is paid for by being up,
-so work fills one and leaves another to empty and be let go. Where no
-machine has such room, or one that doesn't cost money is within 0.05 of
-the first, one is chosen as above, among those with the most, so a
-machine of the person's own keeps the share of the draw it had. A node
+(`PACKS_AT_ONCE`). Such a room is paid for by being up, so work fills
+one and leaves another to empty and be let go. Where no room has such
+room, or a machine that is no such room is within 0.05 of the first,
+one is chosen as above, among those with the most, so a machine of the
+person's own keeps the share of the draw it had: one of the person's
+in the cloud costs money too and is never let go, so it is never
+filled, and a node whose `agent-rooms` names none fills nothing. A run
+(`"Run"`) fills nothing either and goes among those with the most: no
+start is kept for a run, so nothing would move a burst of them on from
+the tightest room, and its decision's weights say no `keeps`. A node
 places by the weights it was built with; going back to the machine
 with the most room is a change to them. Headroom is one sum, its weights
 named in `src/placement.rs` to be tuned:
@@ -4197,7 +4203,9 @@ there, since an idle one's memory is already gone from
 `"Start"`, or by a `"PlaceToStart"` answered with this machine, that its
 room doesn't yet show: each counts until the machine says its room
 thirty seconds or more after it, since a room said sooner can't yet
-show a session begun, or for five minutes at most, kept in memory only,
+show a session begun, and no sooner than thirty seconds on by this
+node's clock, whatever time the room says it is, or for five minutes at
+most, kept in memory only,
 so a burst of starts spreads across machines alike rather than piling
 on whichever led. A `prefer_not` taint such as `disk-filling` is only
 a weight, so a machine idle beside one busy may take work despite it;
