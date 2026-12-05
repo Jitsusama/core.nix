@@ -87,3 +87,20 @@ for answer in "$refused" "$failed" "{}"; do
 	fi
 	grep -qF "$answer" "$work/why" || fail "the node's answer wasn't said: $answer"
 done
+
+# Asked with fewer words than a program, a realm, a name and a group, it
+# ends 64 as a command asked wrongly does, having read and sent nothing:
+# a name with no group would be sent to nobody and count as told.
+wrongly() {
+	local ended=0
+	"$tells" "$@" 2>"$work/why" || ended=$?
+	[ "$ended" -eq 64 ] || fail "asked as '$*' it ended $ended, not 64"
+	grep -q 'MYCELIUM REALM FROM GROUP' "$work/why" ||
+		fail "asked as '$*' it didn't say its usage"
+	[ ! -e "$work/calls" ] || fail "asked as '$*' it still ran mycelium"
+}
+standin "$line" 0
+wrongly
+wrongly "$work/mycelium"
+wrongly "$work/mycelium" home
+wrongly "$work/mycelium" home BALANCE
