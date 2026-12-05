@@ -39065,12 +39065,46 @@ exec sleep 30 >/dev/null 2>&1
             Some("FENCED=fence"),
             "and one an orchestrator ordered"
         );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("QEST-20261107-HARBOR", "tern", None)
+            )
+            .await,
+            Some("FENCED=strict"),
+            "the arrival of a quest's own trees, which opens no session, strict"
+        );
+        // Council 000038 (F10): a room's own session, saying its link
+        // was proved, speaks for no link.
+        let mut session = link.clone();
+        session.client = Some(50);
+        session.client_started = Some(500);
+        session
+            .relayed_over("tern", arriving("s-wren", "tern", None), true)
+            .await
+            .expect_err("asked by a room's own session, it starts strict");
         let ran = ("s-crane".to_owned(), crate::declared::Kind::Strict);
         link.fences.raise(&BTreeMap::from([ran]));
         let mut shaped = arriving("s-wren", "tern", None);
         shaped.command.push("one word more".to_owned());
         for (asked, proven, what) in [
             (arriving("s-wren", "tern", None), false, "no key proved"),
+            // Council 000038 (F1, F13): the machine it left raises its
+            // fence only where it is named exactly, so only that is told.
+            (
+                arriving("s-wren", "TERN", None),
+                true,
+                "naming the machine that relayed it in other letters",
+            ),
+            // (F14): pi takes a log's path for a session, which no fence
+            // seen is kept by.
+            (
+                arriving("logs/2026-12-04T00-00-00-000Z_s-crane.jsonl", "tern", None),
+                true,
+                "whose session is named by its log's path",
+            ),
             (
                 arriving("s-wren", "kestrel", None),
                 true,
@@ -39111,6 +39145,30 @@ exec sleep 30 >/dev/null 2>&1
             says(&link),
             Some(json!(true)),
             "a room whose agent fence opens nothing keeps an arrival's fence"
+        );
+        // Council 000038 (F2, F18, F20): said only where the node could
+        // keep one, so a node carrying a session there isn't told a
+        // fence its arrival never gets.
+        let room = link.processes.clone();
+        link.processes = Arc::new(Processes::Listed.unattended());
+        assert_eq!(
+            says(&link),
+            None,
+            "a room whose kernel proves no link's end, as a Mac's, starts it strict"
+        );
+        link.processes = room;
+        let seen = link.fences.clone();
+        link.fences = Arc::new(fences::Seen::at(dir.path().to_owned()));
+        assert_eq!(
+            says(&link),
+            None,
+            "one that can't tell the fence a session was seen in starts it strict"
+        );
+        link.fences = seen;
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "and says so again once it can"
         );
         link.starts_apart = false;
         assert_eq!(

@@ -1425,6 +1425,34 @@ mod tests {
         assert_eq!(back.heard, Heard::Unheard, "and false reads as unheard");
     }
 
+    // Council 000038 (F12): a node carrying a session judges the strict
+    // fence of a machine that doesn't say the word, so how it is heard,
+    // absent or false, is held as how it is said.
+    #[test]
+    fn a_machine_keeping_an_arrivals_fence_says_so_as_true_and_one_that_doesnt_leaves_it_out() {
+        let mut said = serde_json::to_value(measure("osprey", &Sources::nowhere()))
+            .expect("a machine says itself");
+        assert!(
+            said.get("arrives_as_declared").is_none(),
+            "measuring leaves it out, as a node too old to say does"
+        );
+        said["arrives_as_declared"] = true.into();
+        let heard: Machine = serde_json::from_value(said.clone()).expect("heard");
+        let again = serde_json::to_value(&heard).expect("a machine says itself");
+        assert_eq!(
+            again.get("arrives_as_declared"),
+            Some(&serde_json::Value::Bool(true)),
+            "one that keeps it is heard and said again as true"
+        );
+        said["arrives_as_declared"] = false.into();
+        let heard: Machine = serde_json::from_value(said).expect("heard");
+        let again = serde_json::to_value(&heard).expect("a machine says itself");
+        assert!(
+            again.get("arrives_as_declared").is_none(),
+            "and false reads as one that starts it strict, left out again"
+        );
+    }
+
     #[test]
     fn a_machine_naming_a_band_this_build_doesnt_know_keeps_the_rest() {
         let mut said = serde_json::to_value(Machine {
