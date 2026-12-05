@@ -44,6 +44,13 @@ const SETTLED_AFTER: Duration = Duration::from_millis(20);
 /// shows a session's latest talks rather than every one it was ever told.
 pub const TALKS_EACH: usize = 20;
 
+/// How many talks still open are served of each inbox beside its newest.
+pub const OPEN_EACH: usize = 20;
+
+/// How many of an inbox's talks written before its newest are read to
+/// tell whether they are still open.
+const JUDGED_EACH: usize = 100;
+
 /// Where one kind's records are kept, as the node serves them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
@@ -1433,7 +1440,8 @@ mod tests {
         );
         fs::write(dir.path().join("HERE12/1-a.json"), "{}").expect("a steer");
         for at in 0..=TALKS_EACH {
-            talk(dir.path(), "BUSY34", &format!("talk-{at:02}"), "");
+            let ended = "{\"stage\":\"replied\"}\n";
+            talk(dir.path(), "BUSY34", &format!("talk-{at:02}"), ended);
         }
         let held = read("talk", &talks(dir.path()));
         assert_eq!(held.refused, None, "it reads");
@@ -1470,6 +1478,97 @@ mod tests {
             read("talk", &talks(&dir.path().join("gone"))),
             Read::default(),
             "no inboxes yet hold no talks"
+        );
+    }
+
+    /// Writes a talk's file as [`talk`] does, last written `minutes` ago.
+    fn talk_aged(inboxes: &Path, address: &str, id: &str, lines: &str, minutes: u64) {
+        talk(inboxes, address, id, lines);
+        let path = inboxes.join(format!("{address}/replies/{id}.jsonl"));
+        let then = std::time::SystemTime::now() - Duration::from_secs(60 * minutes);
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(then))
+            .expect("its time is set");
+    }
+
+    // #721's fix-after (259FDF08 c2af68a8): the person's acts open talks
+    // too, and twenty ended since pushed a talk still waiting on its
+    // answer out of what is served.
+    #[test]
+    fn a_talk_still_open_is_served_beside_an_inboxs_newest() {
+        const OPEN: &str = "{\"stage\":\"delivered\"}\n";
+        const ENDED: &str = "{\"stage\":\"delivered\"}\n{\"stage\":\"failed\"}\n";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let written = |address: &str, id: &str, lines: &str, minutes: u64| {
+            talk_aged(dir.path(), address, id, lines, minutes);
+        };
+        let count = |count: usize| u64::try_from(count).expect("a count");
+        let (each, open, judged) = (count(TALKS_EACH), count(OPEN_EACH), count(JUDGED_EACH));
+        // One open an hour, one left open longer than a link follows it,
+        // and one more ended since than an inbox's newest hold.
+        written("BUSY34", "open", OPEN, 60);
+        let left = crate::steer::FOLLOWED_FOR.as_secs() / 60 + 60;
+        written("BUSY34", "left", OPEN, left);
+        for at in 0..=each {
+            written("BUSY34", &format!("ended-{at:02}"), ENDED, 1 + at);
+        }
+        // Alone in its inbox, one left open is among its newest.
+        written("HERE12", "left", OPEN, left);
+        // More open than are served beside the newest, all written before.
+        for at in 0..each {
+            written("MANY78", &format!("ended-{at:02}"), ENDED, 1 + at);
+        }
+        for at in 0..=open {
+            written("MANY78", &format!("open-{at:02}"), OPEN, 60 + at);
+        }
+        // One answered since more stood open than are served beside.
+        written("FULL90", "answered", ENDED, 1);
+        for at in 0..=open {
+            written("FULL90", &format!("open-{at:02}"), OPEN, 10 + at);
+        }
+        // One open the last that is read to tell, and one before it.
+        for at in 0..each + judged - 1 {
+            written("LATE56", &format!("ended-{at:03}"), ENDED, 1 + at);
+        }
+        written("LATE56", "edge", OPEN, 500);
+        written("LATE56", "open", OPEN, 600);
+        let held = read("talk", &talks(dir.path()));
+        let served = |address: &str| -> Vec<String> {
+            let of = format!("talk:{address}/");
+            let ids = held.records.keys().filter_map(|key| key.strip_prefix(&of));
+            ids.map(str::to_owned).collect()
+        };
+        let ended = |from: u64, to: u64| (from..to).map(|at| format!("ended-{at:02}"));
+        let busy: Vec<_> = ended(0, each).chain(["open".to_owned()]).collect();
+        assert_eq!(
+            served("BUSY34"),
+            busy,
+            "its newest, and beside them the one still open, not the one left"
+        );
+        assert_eq!(
+            served("HERE12"),
+            ["left"],
+            "the newest are served as they are"
+        );
+        let many: Vec<_> = ended(0, each)
+            .chain((0..open).map(|at| format!("open-{at:02}")))
+            .collect();
+        assert_eq!(served("MANY78"), many, "the newest of those open, so many");
+        let full: Vec<_> = ["answered".to_owned()]
+            .into_iter()
+            .chain((0..=open).map(|at| format!("open-{at:02}")))
+            .collect();
+        assert_eq!(served("FULL90"), full, "one answered is served still");
+        let late: Vec<_> = ["edge".to_owned()]
+            .into_iter()
+            .chain((0..each).map(|at| format!("ended-{at:03}")))
+            .collect();
+        assert_eq!(
+            served("LATE56"),
+            late,
+            "the last read to tell is served, one further back is not"
         );
     }
 
