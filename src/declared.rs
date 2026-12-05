@@ -2361,48 +2361,52 @@ mod tests {
 
     // KP0L6A, reading #1051: a rule naming cores read, and every sprout
     // it matched was then refused at its start, naming neither the rule
-    // nor its folder.
+    // nor its folder. Its council: left out whole, the rule's other
+    // needs went with its cores, and its work was placed with none.
     #[test]
-    fn a_rule_naming_cores_is_left_out_as_it_is_read_saying_why() {
+    fn cores_are_left_out_of_a_rule_as_it_is_read_and_the_rest_of_it_stands() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let file = folder.path().join("declared.json");
         let declared = r#"{"reach": [], "outlives": [], "costs_money": false, "taints": [],
             "needs_in": [
-                {"folders": ["build"], "needs": [{"system": "linux"}, {"cores": 12}]},
+                {"folders": ["build"], "needs": [{"reach": "inner"}, {"cores": 12}]},
                 {"folders": ["repo"], "needs": [{"system": "linux"}]}],
             "prefers_in": [
                 {"folders": ["build"], "prefers": [{"cores": 12}]},
-                {"folders": ["repo"], "prefers": ["cloud"]}]}"#;
+                {"folders": ["repo"], "prefers": [{"cores": 4}, "cloud"]}]}"#;
         fs::write(&file, declared).expect("written");
         let before = crate::lines::said().len();
-        let read = read(&file).expect("a rule naming cores spoils only itself");
-        let folders = |rule: &[PathBuf]| rule.to_vec();
+        let read = read(&file).expect("a rule naming cores spoils nothing beside them");
+        let needs: Vec<_> = read.needs_in.iter().map(|rule| &rule.needs).collect();
         assert_eq!(
-            read.needs_in
-                .iter()
-                .map(|rule| folders(&rule.folders))
-                .collect::<Vec<_>>(),
-            [[PathBuf::from("repo")]],
-            "the rule needing cores is left out and the one beside it kept"
+            needs,
+            [
+                &vec![Need::Reach("inner".to_owned())],
+                &vec![Need::System("linux".to_owned())]
+            ],
+            "a rule needing cores keeps what else it needs, so its work is still held to it"
         );
+        let prefers: Vec<_> = read.prefers_in.iter().map(|rule| &rule.prefers).collect();
         assert_eq!(
-            read.prefers_in
-                .iter()
-                .map(|rule| folders(&rule.folders))
-                .collect::<Vec<_>>(),
-            [[PathBuf::from("repo")]],
-            "as is the rule preferring them"
+            prefers,
+            [&vec![Need::Cloud]],
+            "a rule preferring cores prefers what else it names, and one naming them \
+             alone prefers nothing, so it is left out as such a rule is"
         );
         let said = crate::lines::said();
-        let why = |key: &str| {
+        let why = |rule: &str| {
             said[before..]
                 .iter()
-                .filter(|line| line.contains(key) && line.contains("cores are a run's need"))
+                .filter(|line| line.contains(rule) && line.contains("cores are a run's need"))
                 .count()
         };
         assert_eq!(
-            (why("needs_in rule 0"), why("prefers_in rule 0")),
-            (1, 1),
+            (
+                why("needs_in rule 0"),
+                why("prefers_in rule 0"),
+                why("prefers_in rule 1")
+            ),
+            (1, 1, 1),
             "each is said once with its place in the list and why: {said:?}"
         );
     }

@@ -5942,6 +5942,18 @@ pub(crate) mod tests {
             },
             "nor does work wait for a machine whose room said no runs in hand"
         );
+        waits.needs = vec![cores(9)];
+        assert_eq!(
+            judged(&silent, &waits),
+            Placement::Refused {
+                misses: vec![Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Unreachable, Because::Unknown(cores(9))],
+                }]
+            },
+            "and it hasn't said whatever count is asked, past all its cores too"
+        );
+        waits.needs = vec![cores(8)];
         let mut stopped = with_runs(kestrel(), 8, None, None);
         stopped.state = Readiness::Stopped;
         assert_eq!(
