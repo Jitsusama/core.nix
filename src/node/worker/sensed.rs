@@ -158,7 +158,12 @@ async fn found_on<S: Store>(
 fn hold_of<S: Store>(shared: &Shared<S>, asker: reads::Asker) -> Result<(String, String), String> {
     let (pid, started) = asker;
     let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
-    if started.is_none() || started_at(Some(pid), &shared.processes) != started {
+    let Some(began) = started else {
+        let unread = "when the process that asked started can't be read here, so it can't be \
+                      told from one that took its number since";
+        return Err(unread.to_owned());
+    };
+    if started_at(Some(pid), &shared.processes) != Some(began) {
         let taken = "the process that asked can't be told from one that took its number since";
         return Err(taken.to_owned());
     }
