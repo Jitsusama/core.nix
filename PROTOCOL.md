@@ -5431,16 +5431,38 @@ so the asker can't lead it into a tree it doesn't write. It answers
 `{"Ok": {"Sprouted": {"machine", "held"}}}`
 or `{"Err": "why"}`, one line. Its line in `starts.jsonl` names the
 hold it sprouted from as `sprouted_from`, and the node's log says
-who asked, in which hold and folder, never the words. A sprout on a
-connection holding a presence is refused.
+who asked, in which hold and folder, never the words. The node keeps
+that hold's id for as long as the sprout is held too, on a line in a
+file named by the sprout's id in `starts.sprouted`, a folder beside
+that book: its own, as the book is, and nowhere a held program is
+told to write. The file is written once the sprout is held, or at the
+next sweep that finds the book naming a held sprout with none or with
+another parent, and taken away once nothing of its hold is left. The
+node keeps and believes files only in a folder its own account owns
+and no other may write in, never through a link to one; where the
+folder isn't that, or can't be read, or a sprout can't be kept, the
+log says so once, with why, and the book alone names a sprout's
+parent until it can. A sprout on a connection holding a presence is
+refused.
 
 Once a hold a sprout came from is gone here, the node ends the hold
 sprouted from it, and each sprouted from that in turn, as what is
 held changes and each minute after, as the person's own end does.
 Ending the session that asked, its quest or its orchestration ends
-its hold, so this one rule ends their sprouts too. A book line past
-the 2,048 the node holds no longer names its hold's parent, so that
-hold outlives its parent's end.
+its hold, so this one rule ends their sprouts too. A sprout's parent
+is the one its newest line in the book of starts names, and a hold
+whose newest line there is no sprout's isn't one. Only for a hold the
+book has no line of is it the one kept in `starts.sprouted`, so a
+sprout whose line the book has let go, as it does for room once 2,048
+newer starts are held, still ends with its parent. Anything else in
+that folder the node looked at, a name or a line that is no id, a
+link, a folder or what isn't a plain file, says nothing and is taken
+away, the log naming it. What it couldn't look at, as where it is out
+of open files, is left as it is, the log saying why once. Nor is a
+hold taken as gone whose record is a file that is there and can't be
+read, or that reads and is held when the node looks again, as one a
+fault that has passed kept it from reading: a sprout of it stands
+until it is read as gone.
 
 A connection may open with `{"Lend": {"quest", "id"}}`, a builder
 borrowed of the machine that made this one ([A Worker's
