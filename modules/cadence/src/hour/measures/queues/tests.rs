@@ -122,6 +122,135 @@ fn only_a_vm_runs_send_counts_against_the_vm_runs_target() {
     );
 }
 
+/// Each queue's measure where only the sends' record, `sends`, was read.
+fn of_sends(sends: &str) -> Vec<Measure> {
+    let records = Records {
+        outcomes: None,
+        sends: Some(sends),
+        landed: None,
+        aboard: None,
+    };
+    queues(&records, NOW)
+}
+
+#[test]
+fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
+    let records = |sends: &str| found(&of_sends(sends), "sends").says.clone();
+    // Three VM runs, the latest 20 hours ago and not the first written,
+    // and a quick send a minute ago, which is no VM run's end.
+    let old = [
+        send(NOW - 23 * 3600, "vm-11", 30),
+        send(NOW - 20 * 3600 - 59, "vm-12", 450),
+        send(NOW - 22 * 3600, "vm-11", 60),
+        send(NOW - 60, "nearby", 0),
+    ]
+    .join("\n");
+    assert_eq!(
+        records(&old),
+        "p90 seconds waiting for a VM run's builder (median 60, worst 450; 3 ended in a day, \
+         the last 20 h ago, few waits)",
+        "waits about to age out weren't said to be old, by their latest"
+    );
+    // Minutes under two hours, hours from there.
+    for (ago, said) in [(2 * 3600 - 1, "119 min"), (2 * 3600, "2 h")] {
+        let says = records(&send(NOW - ago, "vm-12", 30));
+        assert!(
+            says.contains(&format!("1 ended in a day, the last {said} ago,")),
+            "a VM run {ago} s ago wasn't said {said} ago: {says}"
+        );
+    }
+    // One that says no wait still says when it ended.
+    let unsaid = format!(r#"{{"at":{},"on":"vm-12","seconds":30}}"#, NOW - 60);
+    assert!(
+        records(&unsaid).ends_with(": 1 ended in a day, the last 1 min ago, no wait said"),
+        "a VM run with no wait said lost when it ended: {}",
+        records(&unsaid)
+    );
+}
+
+/// A line as nix-offload notes a part that was sent nowhere: built here,
+/// or kept as already passed.
+fn unsent_line(at: i64) -> String {
+    format!(r#"{{"at":{at},"on":null,"seconds":0,"status":0,"sent":null}}"#)
+}
+
+#[test]
+fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
+    let read = of_sends;
+    // The last send of any kind left ten days ago; the lines since were
+    // sent nowhere, one of them within the hour.
+    let gone = [
+        send(NOW - 12 * DAY, "vm-12", 450),
+        send(NOW - 10 * DAY - 3600, "nearby", 0),
+        unsent_line(NOW - DAY),
+        unsent_line(NOW - 60),
+    ]
+    .join("\n");
+    let measures = read(&gone);
+    let sent = found(&measures, "sends");
+    assert_eq!(
+        (sent.says.as_str(), sent.target, sent.owner.as_str()),
+        (
+            "seconds waiting for a VM run's builder: none sent from here in over a week, the \
+             last 10 days ago",
+            None,
+            KEEPER
+        ),
+        "sends long gone were judged, read as sent by a line sent nowhere, or didn't say \
+         when the last was"
+    );
+    assert!(
+        answered("queue:sends", &measures),
+        "an ask of sends nothing sends any more stayed open"
+    );
+    // Silent on the edge, a day past an ask's week, the sends are unsent;
+    // a second inside they are quiet, which keeps the ask, as a machine
+    // idle a weekend or one whose every send is wedged reads so.
+    let edge = read(&send(NOW - DUE - DAY, "nearby", 0));
+    assert!(
+        found(&edge, "sends").says.contains(UNSENT) && answered("queue:sends", &edge),
+        "sends silent a day past an ask's week weren't said unsent"
+    );
+    for (what, record) in [
+        (
+            "silent a second less",
+            send(NOW - DUE - DAY + 1, "nearby", 0),
+        ),
+        ("silent two days", send(NOW - 2 * DAY, "vm-12", 450)),
+        // A send ahead of a clock set back says something still sends.
+        (
+            "sent ahead of the hour",
+            [
+                send(NOW - 10 * DAY, "vm-12", 450),
+                send(NOW + 60, "vm-12", 5),
+            ]
+            .join("\n"),
+        ),
+        // No send the hour can read may be a record it can't.
+        ("unread lines", "not a line\n".to_owned()),
+        ("no line", String::new()),
+        ("no send", unsent_line(NOW - 10 * DAY)),
+        (
+            "a time that is no count",
+            r#"{"at":"2026-11-01T00:00:00Z","on":"vm-12","waited":450}"#.to_owned(),
+        ),
+    ] {
+        let measures = read(&record);
+        let sent = found(&measures, "sends");
+        assert!(
+            sent.says.ends_with(QUIET) && !answered("queue:sends", &measures),
+            "sends {what} answered the ask, or weren't said quiet: {sent:?}"
+        );
+    }
+    // A time as far back as a line can say leaves a span to say, not a
+    // count past what the hour can hold.
+    let far = format!(r#"{{"at":{},"on":"vm-12"}}"#, i64::MIN);
+    assert!(
+        found(&read(&far), "sends").says.contains(UNSENT),
+        "a send timed before any day wasn't said unsent"
+    );
+}
+
 #[test]
 fn a_riders_wait_counts_from_boarding_and_one_still_aboard_counts_so_far() {
     let landed = [
@@ -332,6 +461,10 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_to
         "an unread record answered the ask"
     );
     assert!(answered(key, &[]), "a queue gone from the hour is answered");
+    assert!(
+        answered(key, &[queue(&format!("x{UNSENT}, y"), 0.0, None)]),
+        "sends nothing sends any more kept their ask"
+    );
     let idle = Measure {
         key: "queue:trains".to_owned(),
         ..queue(&format!("x{QUIET}"), 0.0, None)
@@ -339,6 +472,14 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_to
     assert!(
         !answered("queue:trains", std::slice::from_ref(&idle)),
         "a quiet train answered its ask, though one that can't start reads quiet too"
+    );
+    let worded = Measure {
+        key: "queue:trains".to_owned(),
+        ..queue(&format!("x{UNSENT}"), 0.0, None)
+    };
+    assert!(
+        !answered("queue:trains", std::slice::from_ref(&worded)),
+        "the sends' words answered another queue's ask"
     );
 }
 

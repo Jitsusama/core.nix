@@ -28,9 +28,9 @@ use super::measures::{
     spared, wear, worst,
 };
 
-/// How long a queue's ask has before it goes late: long enough for the
-/// dated change it asks for to land.
-const QUEUE_DUE: i64 = 7 * DAY;
+/// How long a queue's ask has before it goes late, as the queues say it,
+/// since the sends' silence answers an ask only once it's past.
+const QUEUE_DUE: i64 = queues::DUE;
 
 /// How long the ask about a claim of his rule is given. Its claim is at
 /// most a day old when it's filed and leaves the count a day after it was

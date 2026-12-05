@@ -54,7 +54,7 @@ fn marked(entry: &Entry, now: i64) -> bool {
 /// The open findings in the ledger in `folder`. A line that isn't an entry
 /// is left out, as the daily run leaves it out, and no ledger is none.
 pub fn gather(folder: &Path) -> Vec<Entry> {
-    fs::read_to_string(folder.join("findings.jsonl"))
+    fs::read_to_string(folder.join(crate::findings::KEPT))
         .map(|text| open(&text))
         .unwrap_or_default()
 }

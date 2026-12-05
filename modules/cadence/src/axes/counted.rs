@@ -278,7 +278,7 @@ fn count(n: usize) -> f64 {
 pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
     Sources {
         findings: folder
-            .join("findings.jsonl")
+            .join(crate::findings::KEPT)
             .exists()
             .then(|| open::gather(folder)),
         health: fs::read_to_string(health_file(state_home, now))
