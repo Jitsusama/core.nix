@@ -36,9 +36,10 @@ pub const NEEDS_HOLD: &str = "switching would change";
 
 /// How a refusal of a system built elsewhere for the system or the ask
 /// itself opens (its key, its machine, its commits, what the ask names),
-/// rather than for being busy, a pause, a hold or a held change: no call
-/// or pause ending lifts it, so the follower tells it once the machine has
-/// taken none for an hour (`crate::tell::NOT_TAKEN_TOLD_AFTER`).
+/// or for a hold on a commit, rather than for being busy, a pause, a held
+/// change or a system no newer than what runs: no call or pause ending
+/// lifts it, so the follower tells it once the machine has taken none for
+/// an hour (`crate::tell::NOT_TAKEN_TOLD_AFTER`).
 pub const NOT_TAKEN: &str = "the system built elsewhere isn't taken: ";
 
 /// Why the machine boots what it booted before while a boot check runs,
@@ -418,8 +419,8 @@ fn switch_built(
     if let Err(failure) = elsewhere::built_by_a_trusted_builder(config, system) {
         return not_taken(failure.why);
     }
-    if let Some(why) = a_hold_stands(config) {
-        return Line::Refused { commit: last, why };
+    if let Some(refusal) = a_hold_refuses(config, last.as_deref()) {
+        return refusal;
     }
     if system::waits_on_its_boot_check(config, system) {
         return not_taken(format!(
@@ -452,9 +453,11 @@ fn switch_built(
     if let Some(why) = busy::quiet(config, following)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
-        .or_else(|| a_hold_stands(config))
     {
         return Line::Refused { commit: last, why };
+    }
+    if let Some(refusal) = a_hold_refuses(config, last.as_deref()) {
+        return refusal;
     }
     tell(&Line::Switching {
         commit: floor.clone(),
@@ -523,6 +526,20 @@ fn judge_built(
     // Descending from what runs, and signed where main is trusted by its
     // signature, as a head is before it's built.
     match untrusted(config, &main, Some(floor), &said.commit) {
+        // One older than what runs is no newer, as a system built at
+        // main's folder head is once a person's update took main's head
+        // past it: main's next change to the folder lifts that, so the
+        // follower isn't told it took nothing.
+        Some(Line::Refused { .. }) if older(config, &main, floor, &said.commit) => {
+            return Err(Line::Refused {
+                commit: last(),
+                why: format!(
+                    "{shown} was built from {}, which what this machine runs descends from, \
+                     so it isn't newer; ask without a {SYSTEM}",
+                    git::short(&said.commit)
+                ),
+            });
+        }
         Some(Line::Refused { why, .. }) => return Err(refused(why)),
         Some(ending) => return Err(ending),
         None => {}
@@ -564,23 +581,44 @@ fn judge_built(
     Ok(said)
 }
 
-/// Why a system built elsewhere is refused for a hold, if one stands: any
+/// Whether `commit` is older than `floor`, what the machine runs: one
+/// `floor` descends from. Where that can't be read it isn't, so the
+/// refusal stands as the system's own.
+fn older(config: &Config, main: &Repo<'_>, floor: &str, commit: &str) -> bool {
+    let descends = match &config.hosted {
+        Some(_) => hosted::descends(config, commit, floor),
+        None => git::descends(main, commit, floor),
+    };
+    matches!(descends, Ok(true))
+}
+
+/// The refusal of a system built elsewhere for a hold, if one stands: any
 /// hold on a commit, since main isn't built to judge what it would hold,
 /// or a holds file that didn't read, which was written to hold something.
-fn a_hold_stands(config: &Config) -> Option<String> {
+/// A hold on a commit is marked as of the system itself: only a person's
+/// lift ends it, and the follower never builds here in its place, so it
+/// counts towards the hour after which the person is told. A holds file
+/// that didn't read pauses too, and is told as that pause.
+fn a_hold_refuses(config: &Config, last: Option<&str>) -> Option<Line> {
     let held = held::read(config);
+    let commit = last.map(str::to_owned);
     if held.paused == Some(held::UNPARSED) {
-        return Some(format!(
-            "the holds file doesn't read, so the holds it keeps can't be judged; ask without \
-             a {SYSTEM}"
-        ));
+        return Some(Line::Refused {
+            commit,
+            why: format!(
+                "the holds file doesn't read, so the holds it keeps can't be judged; ask \
+                 without a {SYSTEM}"
+            ),
+        });
     }
-    held.commits.first().map(|hold| {
-        format!(
-            "a hold on {} stands, and a {SYSTEM} built elsewhere is refused while any does, \
-             since nothing here builds main to judge what it holds; ask without one",
+    held.commits.first().map(|hold| Line::Refused {
+        commit,
+        why: format!(
+            "{NOT_TAKEN}a hold on {} stands, and a {SYSTEM} built elsewhere is refused while \
+             any does, since nothing here builds main to judge what it holds; lift it, or ask \
+             without a {SYSTEM}",
             git::short(&hold.commit)
-        )
+        ),
     })
 }
 

@@ -184,6 +184,28 @@ impl Telling {
         self.untaken = None;
     }
 
+    /// Counts an update another asker made that went through, as a
+    /// person's: the run of systems not taken starts again, and a notice
+    /// of it still to give is stale. A pause and a failure told stay told,
+    /// since a person's ask runs through a pause and is no sign it ended.
+    pub fn someone_updated(&mut self) {
+        self.untaken = None;
+        if self
+            .untold
+            .as_ref()
+            .is_some_and(|(_, from)| from.starts_with(NOT_TAKEN))
+        {
+            self.untold = None;
+        }
+        if self
+            .retell
+            .as_ref()
+            .is_some_and(|retell| retell.from.starts_with(NOT_TAKEN))
+        {
+            self.retell = None;
+        }
+    }
+
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
     /// telling a pause once it's a day old and again each week, and
     /// systems built elsewhere not taken once that has gone on an hour.
@@ -548,6 +570,41 @@ mod tests {
             answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN + 60),
             None,
             "the same pause was told again a minute on"
+        );
+    }
+
+    #[test]
+    fn a_pause_told_stays_told_across_a_persons_update() {
+        let mut f = Follower::default();
+        let ended = |line: &Line| format!("{}\n", line.json());
+        let before = Line::Unchanged {
+            commit: "a".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        f.saw_ended(&at("a"), &ended(&before));
+        let paused = paused_at(1_000);
+        let first = 1_000 + PAUSE_TOLD_AFTER * 2;
+        answered(&mut f, &paused, first).expect("a pause two days old went untold");
+        f.told();
+        // A person's ask runs through the pause, which stands after it.
+        let theirs = Line::Done {
+            commit: "b".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        f.saw_ended(&at("b"), &ended(&theirs));
+        assert_eq!(
+            answered(&mut f, &paused, first + 20 * 60),
+            None,
+            "a pause told was told again after a person's update ran through it"
+        );
+        assert!(
+            answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN).is_some(),
+            "a pause that stood wasn't told again a week after its notice"
         );
     }
 

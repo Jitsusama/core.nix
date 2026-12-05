@@ -4677,13 +4677,26 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
         done(&second),
         "this machine's system from a newer commit wasn't switched to"
     );
-    // Back past what runs now, though no generation names it.
+    // Back past what runs now, though no generation names it: no newer,
+    // as a system at main's folder head is once a person's update took
+    // main past it, so it isn't one of the system itself, which the
+    // follower would tell as taking nothing.
     let older = world.root.join("systems/older");
     fs::rename(&ran, &older).unwrap();
     fs::write(older.join("built-from"), &first).unwrap();
     let older_path = older.display().to_string();
     let now = world.running();
-    refuses_the_built(&world, &first, &older_path, "doesn't descend from", &now);
+    let no_newer = refused_the_built(
+        &world,
+        &first,
+        &older_path,
+        "which what this machine runs descends from, so it isn't newer",
+        &now,
+    );
+    assert!(
+        !no_newer.starts_with(update::NOT_TAKEN),
+        "a system older than what runs opens as one of the system itself: {no_newer}"
+    );
     assert!(
         !world.config.behind_file().exists(),
         "a system built elsewhere marked the machine behind"
@@ -4775,6 +4788,30 @@ fn a_built_system_says_its_followed_inputs_and_is_held_to_them() {
     assert_eq!(world.builds(), builds, "the next update built main here");
 }
 
+/// A system built elsewhere that changes what boots, on a machine with a
+/// boot check, is refused as one of the system itself: each system after
+/// it changes what boots too, and the follower never builds here in its
+/// place, so it's what the follower tells after an hour.
+#[test]
+fn a_built_system_that_changes_what_boots_is_refused_as_one_of_the_system() {
+    let mut world = World::new();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let first = world.signed("first");
+    world.system(&first);
+    assert_eq!(
+        world.update().1,
+        done(&first),
+        "main's first commit didn't switch"
+    );
+    let ran = world.running();
+    let second = world.signed("second");
+    a_new_initrd(&mut world, &second, "exit 0");
+    let system = built_elsewhere(&world, &second);
+    fs::write(system.join("initrd"), "three").unwrap();
+    let path = system.display().to_string();
+    refuses_the_built(&world, &second, &path, "changes what boots", &ran);
+}
+
 /// A hold asked while a system built elsewhere waits for quiet refuses its
 /// switch, as one asked before the ask does: the wait can last an hour.
 #[test]
@@ -4814,7 +4851,7 @@ fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
     }];
     let second = world.signed("second");
     let path = built_elsewhere(&world, &second).display().to_string();
-    refused_the_built(
+    refuses_the_built(
         &world,
         &second,
         &path,
@@ -4839,8 +4876,9 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
     );
 }
 
-/// `refuses_the_built` for a refusal that isn't of the system itself, as
-/// for a hold, which a follower never tells as one: what it said.
+/// `refuses_the_built` for a refusal that may not be of the system
+/// itself, as for a holds file that didn't read, which is told as its
+/// pause, or a system no newer than what runs: what it said.
 fn refused_the_built(world: &World, own: &str, path: &str, why: &str, running: &Path) -> String {
     let builds = world.builds();
     let Line::Refused { why: said, .. } = asked_at(world, &[("self", own), ("system", path)])
@@ -4936,12 +4974,14 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         "a hold's refusal opens as one of the system itself: {unread}"
     );
     fs::remove_file(&held).unwrap();
+    // A hold on a commit only a person's lift ends, so it's one the
+    // follower counts towards telling the machine takes nothing.
     held::ask(
         &world.config,
         &format!("hold {}", "0".repeat(40)),
         Some(1000),
     );
-    refused_the_built(
+    refuses_the_built(
         &world,
         &second,
         &path,
