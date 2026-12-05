@@ -7050,7 +7050,14 @@ mod tests {
         use mycelium::placement::Need;
         let twelve = std::num::NonZeroU32::new(12).expect("more than none");
         assert_eq!(need("cores=12"), Ok(Need::Cores(twelve)));
-        for said in ["cores=0", "cores=-1", "cores=1.5", "cores=many", "cores=", "cores"] {
+        for said in [
+            "cores=0",
+            "cores=-1",
+            "cores=1.5",
+            "cores=many",
+            "cores=",
+            "cores",
+        ] {
             assert!(
                 need(said).is_err_and(|why| why.contains("cores=12")),
                 "{said} names no count of cores, and is told how one is said"
