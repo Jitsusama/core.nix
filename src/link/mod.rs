@@ -10588,15 +10588,18 @@ mod tests {
         for id in ids {
             skiff.send_here(id, json!({"text": "said"}));
         }
-        // A first link reaches back to nothing, so this is no first.
+        // A first link reaches back to nothing, so this is no first,
+        // and one long enough ago that a slow test's ids stay in reach.
         skiff
-            .mark_linked("kestrel", now() - 60_000)
+            .mark_linked("kestrel", now() - 60 * 60_000)
             .expect("a memory store marks");
         let before = crate::lines::said().len();
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
         let mut lines = BufReader::new(far_reading).lines();
-        let have = tokio::time::timeout(PATIENCE, async {
+        // A Have at its most is 48 MiB through a small pipe, so it is
+        // given longer than a line is elsewhere.
+        let have = tokio::time::timeout(PATIENCE * 4, async {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
                 let line = line.expect("skiff says its Have");
@@ -10633,12 +10636,15 @@ mod tests {
     // frame with no largest is bounded where it is made first. A Have
     // named every message held within the week's reach in one line,
     // so the line grew with what the machine held. The most is 48 MiB
-    // of ids, held here to the byte: 48 ids counted a MiB each are
-    // all named, and one more id is one too many.
+    // of ids, held here to the byte from both sides: ids counted at
+    // 48 MiB are all named, and a byte more leaves the oldest.
     #[tokio::test]
     async fn a_have_names_all_the_ids_that_fit_its_most_and_past_it_leaves_the_oldest() {
         let first = now() - 60_000;
         let mut ids: Vec<String> = (1..=48).map(|n| long_id(first + n, "p", MIB - 3)).collect();
+        // The newest is 18 bytes short, and the oldest is counted 18.
+        ids[47].truncate(MIB - 3 - 18);
+        ids.insert(0, format!("{first}-b"));
         assert_eq!(
             ids.iter().map(|id| counted(id.len())).sum::<usize>(),
             48 * MIB
@@ -10652,65 +10658,67 @@ mod tests {
         );
         assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
 
-        // One more, older and a few bytes long, is past the most.
-        ids.insert(0, format!("{first}-b"));
+        // The oldest a byte longer is a byte past the most.
+        ids[0] = format!("{first}-bb");
         let (named, said) = named_in_a_have(&ids).await;
         assert!(
             named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
-            "past the most the newest that fit are named and the oldest left: {} of {}",
+            "a byte past the most the newest that fit are named and the oldest left: {} of {}",
             named.len(),
             ids.len()
         );
         assert_eq!(said.len(), 1, "which the log says once: {said:?}");
         assert!(
-            said[0].contains("the newest 48 messages")
-                && said[0].contains("older ones left unnamed: 1,"),
+            said[0].contains("is told of 48 messages")
+                && said[0].contains("the rest left unnamed: 1,"),
             "with how many it named and how many it left: {said:?}"
         );
     }
 
     // Our council on the most of a Have: nothing held the order the
     // ids are taken in, which two ends must cut alike, and an id
-    // stamped ahead of now took a newer one's place for good.
+    // stamped ahead of now took a newer one's place for good. One
+    // stamped up to ten minutes ahead, as a clock that runs fast
+    // stamps it, is the newest still; one past that is the oldest.
     #[tokio::test]
     async fn a_have_past_its_most_names_by_when_each_was_sent_until_one_does_not_fit() {
-        let (at, day) = (now() - 60_000, 24 * 60 * 60 * 1_000);
+        let (at, minute) = (now() - 60_000, 60_000);
         // Oldest first, as sent: two short ones; two of one
         // millisecond, the second a byte too long to be the 48th MiB;
-        // 45 of a MiB; the newest, spelled to sort before them all;
-        // and two stamped a day from now.
+        // 44 of a MiB; the newest sent by now, spelled to sort before
+        // them all; one stamped nine minutes from now; and two past
+        // the ten, at eleven minutes and at a day.
         let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
         let tied = [
             long_id(at + 2, "ta", MIB - 3),
             long_id(at + 2, "tb", MIB - 2),
         ];
-        let plain: Vec<String> = (0..45).map(|n| long_id(at + 3 + n, "p", MIB - 3)).collect();
+        let plain: Vec<String> = (0..44).map(|n| long_id(at + 3 + n, "p", MIB - 3)).collect();
         let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
+        let soon = long_id(now() + 9 * minute, "n", MIB - 3);
         let ahead = [
-            long_id(now() + day, "a1", MIB - 3),
-            long_id(now() + day + 1, "a2", MIB - 3),
+            long_id(now() + 11 * minute, "a1", MIB - 3),
+            long_id(now() + 24 * 60 * minute, "a2", MIB - 3),
         ];
         let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
             .concat()
             .into_iter()
-            .chain([newest.clone()])
+            .chain([newest.clone(), soon.clone()])
             .collect();
 
         let (named, said) = named_in_a_have(&ids).await;
         let named: BTreeSet<&String> = named.iter().collect();
-        let tagged = |id: &&String| {
-            id.chars()
-                .skip_while(|c| *c != '-')
-                .take(3)
-                .collect::<String>()
-        };
         assert!(
             named.contains(&newest),
             "the newest by its stamp is named, however its id is spelled"
         );
         assert!(
+            named.contains(&soon),
+            "as is one stamped nine minutes from now, which a fast clock may stamp"
+        );
+        assert!(
             plain.iter().all(|id| named.contains(id)),
-            "as are those sent after the cut"
+            "and those sent after the cut"
         );
         assert!(
             named.contains(&tied[0]) && !named.contains(&tied[1]),
@@ -10721,45 +10729,69 @@ mod tests {
             "none older than the first that doesn't fit is named, though it would fit"
         );
         assert!(
-            !ahead.iter().any(|id| named.contains(id)),
-            "and one stamped a day from now is taken as the oldest: {:?}",
-            named.iter().map(tagged).collect::<Vec<_>>()
+            !named.contains(&ahead[0]) && !named.contains(&ahead[1]),
+            "and one stamped eleven minutes from now, or a day, is taken as the oldest"
         );
         assert_eq!(named.len(), 47, "so 47 are named");
         assert!(
-            said.len() == 1 && said[0].contains("older ones left unnamed: 5,"),
+            said.len() == 1 && said[0].contains("the rest left unnamed: 5,"),
             "and five said to be left: {said:?}"
+        );
+        assert!(
+            said[0].contains("ahead of this clock: 2"),
+            "two of them for their stamps, so a clock that is wrong shows: {said:?}"
         );
     }
 
     // The same round: nothing held that an id written escaped is
-    // counted at the most it could take, which is what keeps the
-    // count over what is written. Seven such ids of a MiB count 42
-    // MiB and are written as seven.
+    // counted at the most it could take, or that the count stays over
+    // what is written. Eight ids all of a control byte past their
+    // stamps, each written six bytes a byte, are counted 24 bytes
+    // under the most, and written within a KiB of it.
     #[tokio::test]
     async fn a_have_counts_an_id_written_escaped_at_the_most_it_could_take() {
         let at = now() - 60_000;
-        let short: Vec<String> = (0..6).map(|n| format!("{}-s", at + n)).collect();
-        let plain: Vec<String> = (0..6).map(|n| long_id(at + 10 + n, "p", MIB - 3)).collect();
-        let escaped: Vec<String> = ["\"", "\\", "\u{1}", "\"", "\\", "\u{1f}", "\""]
-            .iter()
-            .zip(20..)
-            .map(|(tag, n)| long_id(at + n, tag, MIB - 3))
+        let escaped: Vec<String> = (1..=8)
+            .map(|n| {
+                let stamp = format!("{}-", at + n);
+                format!("{stamp}{}", "\u{1}".repeat(MIB - 1 - stamp.len()))
+            })
             .collect();
-        let ids = [&short[..], &plain, &escaped].concat();
-        // Counted, they are three bytes past the most; written, 13 MiB.
-        let all = 7 * (6 * (MIB - 3) + 3) + 6 * MIB + 6 * counted(short[0].len());
-        assert_eq!(all, 48 * MIB + 3);
+        let counted_escaped = |id: &String| 6 * id.len() + 3;
+        assert_eq!(
+            escaped.iter().map(counted_escaped).sum::<usize>(),
+            48 * MIB - 24
+        );
+        // An older id counted 24 is the last byte of the most.
+        let mut ids = vec![long_id(at, "f", 21)];
+        ids.extend(escaped);
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids counted at the most are all named: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+        let written = serde_json::to_string(&named).expect("ids are written");
+        assert!(
+            written.len() <= 48 * MIB && written.len() > 48 * MIB - 1024,
+            "what is written of them is under the count, and within a KiB of it: {}",
+            written.len()
+        );
 
+        // That older id a byte longer is left, for what the escaped
+        // could take.
+        ids[0] = long_id(at, "l", 22);
         let (named, said) = named_in_a_have(&ids).await;
         assert!(
             named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
-            "the oldest is left for the bytes the escaped could take: {} of {} named",
+            "a byte more leaves the oldest: {} of {} named",
             named.len(),
             ids.len()
         );
         assert!(
-            said.len() == 1 && said[0].contains("older ones left unnamed: 1,"),
+            said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
             "which the log says: {said:?}"
         );
     }
