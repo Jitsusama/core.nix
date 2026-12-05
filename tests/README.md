@@ -5,6 +5,11 @@ across one: what it reads from its environment, what it leaves on disk,
 and how much memory it holds.
 The rest of the tests sit beside the code they prove, in `src/`.
 
+Many entries because cargo builds a test of its own only from an entry
+right in this folder, and each is one thing the command does across a
+process, named for it, so two sharing a file would hide one from a
+reader.
+
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
