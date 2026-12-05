@@ -1169,6 +1169,10 @@ impl Store for Folders {
         super::tidy::tidy(&self.folder("messages")?, now)
     }
 
+    fn tidies(&self) -> &'static [&'static str] {
+        &["messages", "markers", "staged"]
+    }
+
     fn reading(&self) -> Arc<Reading> {
         // One reading a generation, shared by every clone: the links told
         // of one change read the folder once between them.

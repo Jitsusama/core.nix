@@ -41,13 +41,6 @@ const SENT_WITHIN: i64 = 60_000;
 /// marker is first sent, when it names no count of its own.
 const SINCE_AT_MOST: usize = 1000;
 
-/// The kinds of file in the mesh's folder that this node's own tidy
-/// clears each hour ([`crate::store::tidy_hourly`]), as a harness's
-/// sweep does where no node tidies: the messages, the read markers
-/// and the staged writes. Said to a session that asks, so its harness
-/// leaves each to the node.
-const TIDIES: [&str; 3] = ["messages", "markers", "staged"];
-
 /// What a worker's session asks, a line each.
 #[derive(Debug, Deserialize)]
 enum Asked {
@@ -73,8 +66,9 @@ enum Asked {
         #[serde(default)]
         leases: Value,
     },
-    /// What of the mesh's folder this node tidies ([`TIDIES`]), on
-    /// the connection that holds its presence. It names nothing.
+    /// What of the mesh's folder this node tidies, as its store says
+    /// ([`Store::tidies`]), on the connection that holds its presence.
+    /// It names nothing.
     Tidies {},
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
@@ -160,8 +154,9 @@ enum Said {
     Sent(Value),
     /// Its leases are kept, as the node wrote its holding.
     Leased,
-    /// The kinds of file this node tidies, so its harness needn't.
-    Tidies { kinds: [&'static str; 3] },
+    /// The kinds of file this node's store tidies, so its harness
+    /// needn't; none where it tidies nothing.
+    Tidies { kinds: &'static [&'static str] },
     /// Its watch has begun.
     Watching,
     /// The hold it runs in is ending, as it asked: its program is told
@@ -482,7 +477,9 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
                     Ok(Asked::Leases { leases }) => self.lease(&leases),
-                    Ok(Asked::Tidies {}) => Ok(Said::Tidies { kinds: TIDIES }),
+                    Ok(Asked::Tidies {}) => Ok(Said::Tidies {
+                        kinds: self.shared.store.tidies(),
+                    }),
                     Ok(Asked::End { held }) => {
                         let owned = self.own_hold(&held);
                         if owned.is_ok() {
