@@ -35,12 +35,12 @@
 # raise here leaves behind.
 {
   held = {
-    duplicated-lines = 10770;
+    duplicated-lines = 10760;
     suppressions = 564;
     vm-test-lines = 45699;
   };
   setOn = {
-    duplicated-lines = "2026-12-04";
+    duplicated-lines = "2026-12-05";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-04";
   };

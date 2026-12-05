@@ -11,7 +11,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The ref main is kept at in root's copy.
 const MAIN: &str = "refs/heads/main";
@@ -221,21 +221,30 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
     if !has(repo, older) {
         return Ok(false);
     }
-    if among_first_parents(repo, older, newer, 0)? {
+    let onward = among_first_parents(repo, older, newer, 0)?;
+    if onward == Some(true) {
         return Ok(true);
     }
     // A commit can't descend from one of its own first parents, history
     // having no cycles; the parents start past `older` itself, so a
     // `newer` named otherwise than `older` isn't taken as before it.
-    if among_first_parents(repo, newer, older, 1)? {
+    let back = among_first_parents(repo, newer, older, 1)?;
+    if back == Some(true) {
         return Ok(false);
     }
+    let why = if onward.is_some() && back.is_some() {
+        "neither is among the other's nearest first parents"
+    } else {
+        "their first parents couldn't be read"
+    };
     eprintln!(
-        "{} isn't among {}'s nearest first parents in {}, nor the other way round, so their whole history is walked",
+        "{} and {} in {}: {why}, so the whole history \
+         between them is walked",
         short(older),
         short(newer),
         repo.called
     );
+    let began = Instant::now();
     // No commit graph is read: a hosted copy borrows a checkout's objects,
     // where its account could write a graph naming parents of its own, and
     // git trusts a graph's parents without reading the commits they name.
@@ -251,6 +260,13 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
         .stderr(std::process::Stdio::null());
     let what = format!("checking {}'s history", repo.called);
     let ((), status) = run::reading(walk, &what, |_| ((), run::Hearing::All))?;
+    eprintln!(
+        "walking {}'s history between {} and {} took {} s",
+        repo.called,
+        short(older),
+        short(newer),
+        began.elapsed().as_secs()
+    );
     match status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -264,7 +280,8 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
 
 /// How many of a commit's first parents are read for another before the
 /// whole history is walked. It bounds what a miss costs: up to this many
-/// commits read, signed ones of about a kilobyte each, and then the walk.
+/// commits read each way, signed ones of about a kilobyte each, so twice
+/// this many at most, and then the walk.
 /// It is many times the longest gap seen between two switches, 1,721
 /// merges on 4 December, so an earlier main is found long before it.
 const FIRST_PARENTS: &str = "100000";
@@ -278,13 +295,14 @@ const FIRST_PARENTS: &str = "100000";
 /// and gigabytes, once a repository's history is imported. A miss isn't
 /// an answer, only a sign the walk must say. A match is one whatever the
 /// read did after it, since each id it says was reached by reading real
-/// first parents; a read that failed before one says nothing either way.
+/// first parents; a read that failed before one says nothing either way,
+/// and is none.
 fn among_first_parents(
     repo: &Repo,
     older: &str,
     newer: &str,
     past: usize,
-) -> Result<bool, Failure> {
+) -> Result<Option<bool>, Failure> {
     let mut read = git(repo);
     read.args(["-c", "core.commitGraph=false"])
         .args([
@@ -297,15 +315,21 @@ fn among_first_parents(
         ])
         .stderr(std::process::Stdio::null());
     let what = format!("reading {}'s first parents", repo.called);
-    let (found, _) = run::reading(read, &what, |said| {
+    let (found, status) = run::reading(read, &what, |said| {
         let found = BufReader::new(said)
             .lines()
             .map_while(Result::ok)
             .skip(past)
             .any(|commit| commit == older);
-        (found, run::Hearing::Enough)
+        // A read with no match has been read to its end already.
+        let heard = if found {
+            run::Hearing::Enough
+        } else {
+            run::Hearing::All
+        };
+        (found, heard)
     })?;
-    Ok(found)
+    Ok((found || status.success()).then_some(found))
 }
 
 /// The file at `path` in `commit`, or none when the commit hasn't one.
