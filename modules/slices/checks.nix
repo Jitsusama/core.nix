@@ -197,13 +197,14 @@
         let
           inherit (machine) systemd;
           # The settings home-manager writes from an account's sections,
-          # rendered as the text it writes and read as systemd reads it, so
-          # a key or value with space around it or a line inside it is read
-          # as the file it becomes.
+          # rendered as the text it writes, a blank line between sections,
+          # and read as systemd reads it, so a key or value with space
+          # around it, a line inside it or a backslash ending it is read as
+          # the file it becomes.
           settingsOf =
             sections:
             settingsIn (
-              lib.concatStrings (
+              lib.concatStringsSep "\n" (
                 lib.mapAttrsToList (
                   section: settings:
                   "[${section}]\n"
@@ -218,9 +219,10 @@
                 ) sections
               )
             );
-          # A file's text, or its source's where that's a file in the
-          # flake, given as a path or as a string naming one; null where
-          # only a build could say it.
+          # A file's source where that's a file in the flake, given as a
+          # path or as a string naming one, since the source is what's
+          # linked; else its text, from which a build makes the source;
+          # null where only a build could say it.
           inFlake =
             source:
             builtins.isString source
@@ -234,12 +236,12 @@
               local = builtins.isPath source || inFlake source;
               readable = local && builtins.readFileType source == "regular";
             in
-            if file.text or null != null then
-              file.text
-            else if readable then
+            if readable then
               builtins.readFile source
+            else if local then
+              null
             else
-              null;
+              file.text or null;
           # A target as its folder is matched, spelled the one way: with no
           # slash or ./ leading it and none doubled, however many times.
           spelled =
@@ -441,27 +443,29 @@
           # scope, or nothing the check read writes it or its template
           # whole (a prefix's whole file is never its own), since its slice
           # is then given as it starts; and so does one with a file that
-          # can't be read, which might name agents.slice. systemd ignores a
-          # Slice= it can't load as a slice, so an empty one or one naming
-          # no slice names none; one with a specifier might name agents.slice
+          # can't be read, which might name agents.slice. systemd reads a
+          # Slice= only in its type's own section and ignores one it can't
+          # load as a slice, so one elsewhere, an empty one or one that
+          # isn't a slice's valid name names none; one with a specifier might name agents.slice
           # once filled in, so it counts. Only the types that run processes
           # take a slice; a slice's place is its name.
           inAgents =
             unit: reached:
             let
               settings = lib.concatMap (entry: entry.settings) reached;
-              placing =
-                setting:
-                setting.key == "Slice"
-                && lib.elem setting.section [
-                  "Service"
-                  "Scope"
-                  "Socket"
-                  "Mount"
-                  "Swap"
-                ];
-              values = map (setting: setting.value) (lib.filter placing settings);
-              named = lib.filter (value: lib.hasSuffix ".slice" value && value != ".slice") values;
+              sectionOf = {
+                service = "Service";
+                scope = "Scope";
+                socket = "Socket";
+                mount = "Mount";
+                swap = "Swap";
+              };
+              type = lib.last (lib.splitString "." unit);
+              own = sectionOf.${type} or null;
+              taking = setting: setting.key == "Slice" && setting.section == own;
+              values = map (setting: setting.value) (lib.filter taking settings);
+              valid = value: builtins.match "[-A-Za-z0-9:_.\\\\]+[.]slice" value != null;
+              named = lib.filter valid values;
               filled = lib.any (lib.hasInfix "%") values;
               halves = lib.splitString "@" unit;
               template = "${lib.head halves}@.${lib.last (lib.splitString "." unit)}";
@@ -542,8 +546,29 @@
                   reached = lib.concatMap (name: groups.${name} or [ ]) (reach unit);
                 in
                 lib.optionals (every ? ${unit} || counts unit reached) (lib.concatMap said reached);
+              # Only a template is declared, so each is judged too as every
+              # instance a file is written for, which reaches the files of
+              # its prefixes' instances that its template never does.
+              names = lib.attrNames groups;
+              instanceOf =
+                name:
+                let
+                  halves = lib.splitString "@" name;
+                  type = lib.last (lib.splitString "." name);
+                in
+                lib.optional (lib.length halves > 1) {
+                  stem = lib.head halves;
+                  inherit type;
+                  given = lib.removeSuffix ".${type}" (lib.concatStringsSep "@" (lib.tail halves));
+                };
+              found = lib.concatMap instanceOf names;
+              given = lib.unique (map (one: one.given) (lib.filter (one: one.given != "") found));
+              templates = lib.filter (one: one.given == "") found;
+              made = lib.concatMap (
+                template: map (instance: "${template.stem}@${instance}.${template.type}") given
+              ) templates;
             in
-            lib.concatMap one (lib.attrNames groups);
+            lib.concatMap one (lib.unique (names ++ made));
           accounts = lib.mapAttrs accountUnits (machine.home-manager.users or { });
         in
         {
@@ -940,6 +965,52 @@
           said = "every socket at 56G, in ${wrote}/socket.d/c.conf";
         }
         {
+          puts = [ (etcFile "systemd/user/mount.d/c.conf" "[Mount]\n${ceiling "62G"}") ];
+          said = "every mount at 62G, in ${wrote}/mount.d/c.conf";
+        }
+        {
+          puts = [ (etcFile "systemd/user/swap.d/c.conf" "[Swap]\n${ceiling "63G"}") ];
+          said = "every swap at 63G, in ${wrote}/swap.d/c.conf";
+        }
+        {
+          puts = [ (built "systemd/system.control") ];
+          said = "every unit in /etc/systemd/system.control, ${folderBlind}";
+        }
+        {
+          puts = [
+            (wholeUnit "foo-bar@.service" placed)
+            (etcFile "systemd/user/foo-@one.service.d/c.conf" "${elsewhere}${ceiling "64G"}")
+          ];
+          said = "foo-@one.service at 64G, in ${wrote}/foo-@one.service.d/c.conf";
+        }
+        {
+          puts = [ (userUnit "probe.service" "[Socket]\nSlice=app.slice\n${ceiling "65G"}") ];
+          said = "probe.service at 65G, in ${units}";
+        }
+        {
+          puts = [ (userUnit "probe.service" "[Service]\nSlice=a b.slice\n${ceiling "66G"}") ];
+          said = "probe.service at 66G, in ${units}";
+        }
+        {
+          puts = [
+            (section "services" "probe" {
+              Install.WantedBy = "default.target \\";
+              Service.Slice = "agents.slice";
+              Service.MemoryZSwapMax = "67G";
+            })
+          ];
+          said = "someone's probe.service at 67G, in home-manager's systemd.user.services";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/both.conf" ] {
+              text = "[Slice]\nMemoryLow=1G\n";
+              source = ./pool-ceiling-test.conf;
+            })
+          ];
+          said = "agents.slice at 30G, in ${wrote}/agents.slice.d/both.conf";
+        }
+        {
           puts = [ (etcFile "/systemd/user//./agents.slice.d///c.conf" (slice "57G")) ];
           said = "agents.slice at 57G, in ${wrote}/agents.slice.d/c.conf";
         }
@@ -1186,14 +1257,6 @@
             })
           ];
           said = "a file that isn't written";
-        }
-        {
-          puts = [
-            (lib.setAttrByPath [ "environment" "etc" "systemd/user/other.slice.d/read.conf" ] {
-              source = ./pool-ceiling-test.conf;
-            })
-          ];
-          said = "a drop-in given by a file in the flake, read rather than refused";
         }
         {
           puts = [
