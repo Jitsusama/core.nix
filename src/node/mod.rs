@@ -7204,7 +7204,7 @@ impl<S: Store> Shared<S> {
         // theirs, in the fence it declares; a room keeps a proven
         // relay's where its agent fence opens nothing
         // ([`Self::relayed_as_an_agents`]).
-        here.arrives = (!self.processes.is_unattended() || self.opens_nothing()).into();
+        here.arrival_fence = self.keeps_an_arrivals_fence().into();
         here.holds = Some(hold::running(&self.held));
         here
     }
@@ -11497,16 +11497,27 @@ impl<S: Store> Shared<S> {
     /// asks ([`Self::carried_back`]), and one that opens a session
     /// ([`crate::carry::arrives`]), not the arrival of a quest's own
     /// trees. The session it opens is told, and it ran on the machine
-    /// that sends it, whose node declared the fence it ran in there. Here
-    /// it declares at least the strictest fence it was seen in, strict
-    /// where that can't be read, and the one this node's book says a
-    /// start here ran it in, so one carried away from here and back
-    /// comes back no looser than it ran. One never seen here declares as
-    /// it was sent, unlike a reopening, which must have ended here.
+    /// that sends it, whose node declared the fence it ran in there:
+    /// that node raises it only where the arrival names it exactly
+    /// ([`declaring_carried`]), so one naming `from` in other letters
+    /// isn't told, nor one whose session isn't an id's letters, as a
+    /// log's path, which pi takes for a session and no fence seen is
+    /// kept by. Here it declares at least the strictest fence it was seen
+    /// in, strict where that can't be read, and the one this node's book
+    /// says a start here ran it in, so one carried away from here and
+    /// back comes back no looser than it ran. One never seen here
+    /// declares as it was sent, unlike a reopening, which must have
+    /// ended here.
     fn arrived_no_looser_than_it_ran(&self, from: &str, mut asked: Start) -> (Start, bool) {
         use crate::declared::Kind;
-        let opens_a_session = crate::carry::arrives(&asked.command).is_some();
-        let Some(session) = Self::carried_back(from, &asked).filter(|_| opens_a_session) else {
+        let an_id = |session: &str| {
+            session
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        };
+        let names_it_exactly = crate::carry::arrives(&asked.command)
+            .is_some_and(|arrives| arrives.from == from && an_id(arrives.session));
+        let Some(session) = Self::carried_back(from, &asked).filter(|_| names_it_exactly) else {
             return (asked, false);
         };
         let seen = self.fences.strictest(&session).unwrap_or(Kind::Strict);
@@ -12071,7 +12082,7 @@ impl<S: Store> Shared<S> {
         // looser than it ran, as a start asked here does, so a room taking
         // a proven relay's declaration never lets it down to that.
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
-        let (asked, arrives) = self.arrived_no_looser_than_it_ran(from, asked);
+        let (asked, a_carrys_arrival) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
         let judged = judged_as(
             by,
@@ -12105,7 +12116,7 @@ impl<S: Store> Shared<S> {
         // strict. A new session of a bare pi, as a sprout or a harness's
         // held spawn opens one, reopens nothing, so it is told too, and
         // so is the session a carry from the relaying machine brings.
-        let told = arrives
+        let told = a_carrys_arrival
             || starts::tells_what_it_opens(&asked.command)
             || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
@@ -12167,6 +12178,22 @@ impl<S: Store> Shared<S> {
                 relay_refused(&self.machine, unattended, &judged, &why)
             }
         })
+    }
+
+    /// Whether this node could start a carried session's arrival in the
+    /// fence it declares, as it says of itself
+    /// ([`facts::Machine::arrival_fence`]): where a person works, whose
+    /// link's end relays it as theirs, and on a room that could keep a
+    /// proven relay's ([`Self::relayed_as_an_agents`]), as far as can be
+    /// told ahead of one: its agent fence opens nothing, its kernel can
+    /// prove a link's end ([`link_end::speaks_for_a_link`]), as a Mac's
+    /// can't, and the fences its sessions were seen in can be told, since
+    /// it raises every arrival to strict where they can't.
+    fn keeps_an_arrivals_fence(&self) -> bool {
+        !self.processes.is_unattended()
+            || (self.opens_nothing()
+                && matches!(self.processes.kernel(), Processes::Folder(_))
+                && self.fences.strictest("").is_ok())
     }
 
     /// Whether a session in this machine's agent fence holds nothing of

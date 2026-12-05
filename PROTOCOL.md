@@ -501,13 +501,15 @@ same code, each line a JSON value:
    come back looser through it; any other bare `pi` starts strict,
    since the login finds it on a path a session there may write. A
    carried session's arrival is told too, where it is word for word
-   the start a carry asks and names the machine relaying it as the
-   one it left: that machine's node declared the fence the session
-   ran in there, and the arrival keeps it, no looser than the
-   strictest fence the session was seen to run in here or the node's
-   book says a start here ran it in. One only shaped as an arrival,
-   one naming another machine, and the arrival of a quest's own
-   trees, which opens no session, start strict. First
+   the start a carry asks, names the machine relaying it, letter for
+   letter, as the one it left, and names its session in an id's
+   letters: that machine's node declared the fence the session ran in
+   there, and the arrival keeps it, no looser than the strictest
+   fence the session was seen to run in here or the node's book says
+   a start here ran it in. One only shaped as an arrival, one naming
+   another machine or the same in other letters, one whose session is
+   a path, and the arrival of a quest's own trees, which opens no
+   session, start strict. First
    words beginning `@`, `/` or `!`, past any space, or only spaces,
    which pi may read as a file, a command or a shell line, any other
    flag, such as `-e`, `--session=`, `-c` or `--continue`, a pi by any
@@ -2967,12 +2969,18 @@ in the node's state folder, where a session on the node's own machine
 could write one, so it keeps out a stale record, not a session set on
 faking a link.
 
-Its `arrives_as_declared` is `true` where its node starts a carried
-session's arrival, relayed over a link its key proved, in the fence
-the arrival declares: a machine a person works at, whose link's end
-relays it as the person's, and one where no person works that keeps a
-proven relay's fence (see The Socket). It is absent where the node
-would start it strict, and from a node too old to say.
+Its `arrives_as_declared` is `true` where its node could start a
+carried session's arrival, relayed over a link its key proved, in the
+fence the arrival declares: a machine a person works at, where the
+link's end relays it as the person's, and one where no person works
+that keeps a proven relay's fence (see The Socket), whose kernel can
+prove a link's end and whose record of the fences its sessions were
+seen in can be read. It is absent where the node would start every
+arrival strict, and from a node too old to say. It says what the node
+could do, not what it will: an arrival is still started strict where
+it declares no fence on a machine no person works at, and raised
+where its session ran stricter there, so a node carrying a session
+judges the fence it would start in as well.
 
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a

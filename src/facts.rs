@@ -92,18 +92,21 @@ impl From<Heard> for bool {
 /// It crosses as `true` or `false`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "bool", into = "bool")]
-pub enum Arrives {
+pub enum ArrivalFence {
     /// Strict, whatever the arrival declares, as a room whose agent
     /// fence opens something of the person's starts it, or a node too
     /// old to say.
     #[default]
     Strict,
-    /// The fence the arrival declares: a machine a person works at, or a
-    /// room whose agent fence opens nothing of the person's.
+    /// The fence the arrival declares, strict where it declares none on
+    /// a machine no person works at: a machine a person works at, or a
+    /// room whose agent fence opens nothing of the person's. It says
+    /// what the node could do, not what it will: a relay may still be
+    /// raised, as one no key proved, or of a session seen strict there.
     AsDeclared,
 }
 
-impl Arrives {
+impl ArrivalFence {
     /// Whether an arrival keeps the fence it declares there.
     #[must_use]
     pub fn is_as_declared(&self) -> bool {
@@ -117,7 +120,7 @@ impl Arrives {
     }
 }
 
-impl From<bool> for Arrives {
+impl From<bool> for ArrivalFence {
     fn from(as_declared: bool) -> Self {
         if as_declared {
             Self::AsDeclared
@@ -127,9 +130,9 @@ impl From<bool> for Arrives {
     }
 }
 
-impl From<Arrives> for bool {
-    fn from(arrives: Arrives) -> Self {
-        arrives.is_as_declared()
+impl From<ArrivalFence> for bool {
+    fn from(fence: ArrivalFence) -> Self {
+        fence.is_as_declared()
     }
 }
 
@@ -285,9 +288,9 @@ pub struct Machine {
     #[serde(
         default,
         rename = "arrives_as_declared",
-        skip_serializing_if = "Arrives::is_strict"
+        skip_serializing_if = "ArrivalFence::is_strict"
     )]
-    pub arrives: Arrives,
+    pub arrival_fence: ArrivalFence,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -738,7 +741,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         held_for: HeldFor::AsBooked,
         fences_held: FENCES_HELD,
         // Only a node says it, of how it would start one.
-        arrives: Arrives::Strict,
+        arrival_fence: ArrivalFence::Strict,
         holds: None,
     }
 }
