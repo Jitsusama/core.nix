@@ -7728,8 +7728,16 @@ away, and a hand's is not said so yet. At most 256 leases are said,
 each an object of at most 4096 bytes as the node writes it, with no
 space between its parts, and 65536 bytes in all; a list past that is
 refused whole with `{"Err": "why"}` and what was kept stands. So is
-one said while the session's presence here is not the node's own, as
-when another process has taken the session. A list said again as it
+one said while the file over the session's presence stands for a
+session that is not the node's, as when another process that lives
+has taken it, another machine carries it, a holder parked it or a pi
+host woke it. A file over it that stands for none, that holds no
+presence or that is gone takes nothing from what the node holds of
+the session, so its leases are kept: a fenced session's harness
+writes that file a moment before the node does, naming its own
+process as its fence numbers it. One the node can't open or read
+says nothing of whose the session is, so a list said then is refused
+too, with why. A list said again as it
 was kept writes nothing. A connection's leases are kept anew at most
 60 times a minute, and one past that is refused, saying in how many
 seconds to say it again. Leases opening a connection, or said on one
