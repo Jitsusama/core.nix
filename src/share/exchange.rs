@@ -11288,8 +11288,8 @@ mod tests {
     // at some 160,000 files, so no most could be set on a link's line
     // that an honest end didn't pass. An end that takes an ended quest
     // up again reads the README out of the Holds it hears, so it is in
-    // the first. Council 000104: a Holds a file
-    // passed as this did, so each but the last is held to be filled.
+    // the first. Council 000104: Holds of a file each passed this as
+    // it stood, so the first of the two is held to be filled.
     #[test]
     fn a_quest_is_said_in_holds_of_a_most_length_its_readme_in_the_first() {
         const MOST: usize = 4 << 20;
@@ -11362,6 +11362,8 @@ mod tests {
             "the README first, the long one alone behind it, and none empty"
         );
         skiff.write("JOURNEY.md", "began\nwent on\n");
+        // Found whether or not the watcher has told of the write yet.
+        near.watch.hear_anything();
         let after = near.look().expect("skiff looks");
         assert_eq!(
             keys_of(&after),
