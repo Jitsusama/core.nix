@@ -185,8 +185,8 @@ const MOST_MOVING: usize = 64;
 /// how long after it the session returned ([`End::ended`]): a return
 /// past the hold is the measure that says the hold is too short. It
 /// is this link's memory alone, so a return over a later link isn't
-/// said so. It is also how long a watch of ends a link left goes on
-/// ([`settle_left`]).
+/// said so. It is also how long after its link ended an end that
+/// link left is given up ([`settle_left`]).
 const RETURN_WATCHED: Duration = Duration::from_secs(10 * 60);
 
 /// How many ends carried out are remembered so at once.
@@ -1118,8 +1118,10 @@ async fn run_paced(
     // judged and the store no longer keeps.
     if let Err(error) = end.open(&mut writing).await {
         end.keep_tally(&writing.tally);
-        end.leave_waiting();
-        return end.leave(Err(error));
+        let waited = end.leave_waiting();
+        let result = end.leave(Err(error));
+        end.watch_left(Vec::new(), waited);
+        return result;
     }
     let _handing = handing_through(&end.lender, &end.said).map(|lender| {
         hands::Handing::start(
@@ -1185,10 +1187,10 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
-    end.leave_waiting();
+    let waited = end.leave_waiting();
     let held = end.leave_held();
     let result = end.leave(result);
-    end.watch_left(held);
+    end.watch_left(held, waited);
     result
 }
 
@@ -1199,9 +1201,15 @@ async fn run_paced(
 /// judges each.
 fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     let mut waiting = waiting::Waiting::default();
-    let waited = store.take_waited(machine, None);
-    if !waited.is_empty() {
-        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+    // More than one link holds are kept only where a link ended with
+    // some still kept, which none does as links take turns today:
+    // the oldest then go, said, as when too many wait on one link.
+    let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
+        .filter_map(|(came, id, body)| waiting.hold(came, id, body))
+        .map(|id| cut(&id))
+        .collect();
+    let ids: Vec<String> = waiting.ids().iter().map(|id| cut(id)).collect();
+    if !ids.is_empty() {
         said!(
             "the link with {machine} takes up {} of its messages that waited for a presence \
              as its last link ended: {}",
@@ -1209,8 +1217,14 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
             ids.join(", ")
         );
     }
-    for (came, id, body) in waited {
-        waiting.hold(came, id, body);
+    if !let_go.is_empty() {
+        said!(
+            "{} more of {machine}'s messages waited as its links ended than the {} a link \
+             holds, so the oldest aren't taken up: {}",
+            let_go.len(),
+            waiting::MOST,
+            let_go.join(", ")
+        );
     }
     waiting
 }
@@ -3234,11 +3248,13 @@ impl<S: Store> End<S> {
     /// minute before this one was last heard ([`reach_start`]), so one
     /// that waited longer would be lost with time still to wait. Each
     /// keeps the time it came, and one no link comes for within its
-    /// own time is let go and said ([`waiting::lapse`]).
-    fn leave_waiting(&mut self) {
+    /// own time is let go and said by the machine's watch
+    /// ([`settle_left`]), which is handed when each came, as given
+    /// here ([`Self::watch_left`]).
+    fn leave_waiting(&mut self) -> Vec<tokio::time::Instant> {
         let waited = self.waiting.take();
         if waited.is_empty() {
-            return;
+            return Vec::new();
         }
         let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
         let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
@@ -3251,7 +3267,7 @@ impl<S: Store> End<S> {
             ids.join(", ")
         );
         self.store.keep_waited(&self.other, waited);
-        tokio::spawn(waiting::lapse(self.store.clone(), self.other.clone(), came));
+        came
     }
 
     /// Holds again a worker's message `id`, which came at `came` and
@@ -3962,9 +3978,11 @@ impl<S: Store> End<S> {
         held
     }
 
-    /// Hands the ends `held` as the link ended to a watch that
-    /// outlives it ([`settle_left`]), once the link has marked its
-    /// machine's sessions out of reach ([`Self::leave`]): each goes
+    /// Hands the ends `held` as the link ended, and when each message
+    /// it left `waited` came, to the one watch its machine has, which
+    /// outlives the link ([`settle_left`]), and starts that watch
+    /// where none runs. It is handed once the link has marked its
+    /// machine's sessions out of reach ([`Self::leave`]): each end goes
     /// with the mark its session then reads, which stands until the
     /// session's presence is kept again, so the watch can tell one
     /// that returned over a later link, and went out of reach again
@@ -3973,29 +3991,35 @@ impl<S: Store> End<S> {
     /// next Have. One a later link's Have named as living, whose
     /// presence that link never kept, reads as one that never
     /// returned.
-    fn watch_left(&self, held: Vec<(String, tokio::time::Instant)>) {
-        if held.is_empty() {
-            return;
-        }
-        let marks: HashMap<String, i64> = (self.store.presences().into_iter())
-            .filter(|presence| presence.elsewhere.as_deref() == Some(self.other.as_str()))
-            .filter_map(|presence| Some((presence.session, presence.unreachable_since?)))
-            .collect();
-        let held = (held.into_iter())
-            .filter_map(|(session, due)| {
+    fn watch_left(
+        &self,
+        held: Vec<(String, tokio::time::Instant)>,
+        waited: Vec<tokio::time::Instant>,
+    ) {
+        let mut ended = Vec::new();
+        if !held.is_empty() {
+            let link_ended = tokio::time::Instant::now();
+            let marks: HashMap<String, i64> = (self.store.presences().into_iter())
+                .filter(|presence| presence.elsewhere.as_deref() == Some(self.other.as_str()))
+                .filter_map(|presence| Some((presence.session, presence.unreachable_since?)))
+                .collect();
+            ended.extend(held.into_iter().filter_map(|(session, due)| {
                 let mark = *marks.get(&session)?;
-                Some(Left {
+                Some(store::Ended {
                     session,
                     due,
                     mark,
-                    tries: 0,
+                    link_ended,
                 })
-            })
-            .collect();
+            }));
+        }
+        let leavings = store::Leavings { ended, waited };
+        if leavings.is_empty() || !self.store.hand_left(&self.other, leavings) {
+            return;
+        }
         drop(tokio::spawn(settle_left(
             self.store.clone(),
             self.other.clone(),
-            held,
         )));
     }
 
@@ -6552,77 +6576,109 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
     )
 }
 
-/// Carries out the ends a link with `machine`, a worker, held as it
-/// ended ([`End::leave_held`]), each `held` session as its time
-/// comes, so an end outlives the link that held it. One whose session
-/// has said its presence again by then, or that a link carried out,
-/// is settled already: the store keeps it without the mark it read
-/// as that link ended, or not at all. A link's claim on the machine
-/// is taken for the moment each is let go, which a link opening then
-/// waits out. While a link with the machine stands, the rest are left
-/// to it, since its Have holds again each session it doesn't name,
-/// and are looked at again each [`LOOK_EVERY`], reading nothing; so
-/// an end is carried out at the first moment past its time that no
-/// link with its machine stands, where no link held it its whole
-/// time. Those let go are said in one line as they go, since no link
-/// stands to remember them for their return ([`End::returned`]). One
-/// the store can't let go is tried again ever less often, as a link
-/// tries its own ([`End::end_one`]), and said at the first. It runs
-/// with the node: one that stops leaves these as any session of a
-/// machine out of reach, for the worker's next Have. After
-/// [`RETURN_WATCHED`] it gives up on those that still stand as their
-/// link left them, saying which: a link stood at each look since, or
-/// the store let none go.
-async fn settle_left<S: Store>(store: S, machine: String, mut held: Vec<Left>) {
-    let gives_up = tokio::time::Instant::now() + RETURN_WATCHED;
-    let mut failed = false;
-    while let Some(first) = held.iter().map(|left| left.due).min() {
-        tokio::time::sleep_until(first.min(gives_up)).await;
-        let now = tokio::time::Instant::now();
-        let last = now >= gives_up;
-        let (due, later): (Vec<_>, Vec<_>) =
-            (held.into_iter()).partition(|left| last || left.due <= now);
-        let tried = sessions_said(&due);
-        let (reading, of) = (store.clone(), machine.clone());
-        let settled =
-            tokio::task::spawn_blocking(move || let_go_left(&reading, &of, due, (now, last)));
-        let Settled { left, gone, error } = settled.await.unwrap_or_else(|error| {
-            said!(
-                "lost track of the sessions {machine} said ended before its link did, \
-                 which its next link's Have settles: {error}: {tried}"
-            );
-            Settled::default()
-        });
-        if !gone.is_empty() {
-            said!(
-                "let go of {} sessions {machine} said ended before its link did, as their \
-                 time came with no link with it standing: {}",
-                gone.len(),
-                crate::declared::controls_escaped(&gone.join(", "))
-            );
-        }
-        if let Some((session, error)) = error.filter(|_| !std::mem::replace(&mut failed, true)) {
-            said!(
-                "couldn't let go of {}, which {machine} said ended before its link did, so \
-                 it is tried again, ever less often, as any after it is: {error}",
-                crate::declared::controls_escaped(&session)
-            );
-        }
-        if last {
-            if !left.is_empty() {
-                said!(
-                    "gave up letting go of {} sessions {machine} said ended before its \
-                     link did, with a link standing or the store refusing at each look \
-                     since, which its next link's Have settles: {}",
-                    left.len(),
-                    sessions_said(&left)
-                );
-            }
+/// Settles what the links with `machine`, a worker, left as they
+/// ended, one watch for them all ([`End::watch_left`]): the ends they
+/// held ([`End::leave_held`]), each carried out as its time comes,
+/// so an end outlives the link that held it, and the messages they
+/// kept for the next link ([`End::leave_waiting`]), each let go as
+/// its own time comes where no link took it up. What a link leaves
+/// while this runs is handed to it, taken up within a look, and it
+/// is over once it holds nothing and nothing was handed; so a machine
+/// has one of these however many of its links ended, where one a
+/// link each read the same store at every look.
+///
+/// An end whose session has said its presence again by its time, or
+/// that a link carried out, is settled already: the store keeps it
+/// without the mark it read as its link ended, or not at all. One
+/// handed again for a session held already is taken up as that end
+/// or in its place ([`Left::take_up`]). A link's
+/// claim on the machine is taken for the moment each is let go, which
+/// a link opening then waits out. While a link with the machine
+/// stands, the rest are left to it, since its Have holds again each
+/// session it doesn't name, and are looked at again each
+/// [`LOOK_EVERY`], reading nothing; so an end is carried out at the
+/// first moment past its time that no link with its machine stands,
+/// where no link held it its whole time. Those let go are said in
+/// one line as they go, since no link stands to remember them for
+/// their return ([`End::returned`]). One the store can't let go is
+/// tried again ever less often, as a link tries its own
+/// ([`End::end_one`]), and named the first time it is refused.
+/// Where the store refuses the machine's claim none is tried, the
+/// claim is asked for again a look on, and that is said at the
+/// first of a run of refusals.
+/// It runs with the node: one that stops leaves these as any session
+/// of a machine out of reach, for the worker's next Have.
+/// [`RETURN_WATCHED`] after its link ended it gives up on each end
+/// that still stands as that link left it, saying which: a link
+/// stood at each look since, or the store let none go.
+async fn settle_left<S: Store>(store: S, machine: String) {
+    let mut held: Vec<Left> = Vec::new();
+    // When each message that waited is let go, each time once.
+    let mut lapses: BTreeSet<tokio::time::Instant> = BTreeSet::new();
+    // No look at the ends before this, a look on from the last.
+    let mut looks_from = tokio::time::Instant::now();
+    let mut claim_refused = false;
+    loop {
+        let holds = !(held.is_empty() && lapses.is_empty());
+        let Some(handed) = store.left_to_watch(&machine, holds) else {
             return;
+        };
+        for ended in handed.ended {
+            Left::take_up(&mut held, ended);
         }
-        held = later;
-        held.extend(left);
+        lapses.extend((handed.waited.into_iter()).map(|came| came + waiting::WAITS_FOR));
+        let now = tokio::time::Instant::now();
+        if lapses.first().is_some_and(|lapse| *lapse <= now) {
+            lapses.retain(|lapse| *lapse > now);
+            waiting::let_go_lapsed(&store, &machine);
+        }
+        // Every end whose time has come is looked at in the one look,
+        // and no look begins within a look of the last one's end, so
+        // the machine's claim is asked for once a look however far
+        // apart the ends fell due, and a store slower than a look is
+        // never asked back to back. An end is carried out within a
+        // look of its time, or of when its link handed it where that
+        // came later: nothing wakes this as a link hands it more.
+        if now >= looks_from && held.iter().any(|left| left.next() <= now) {
+            let (due, later): (Vec<_>, Vec<_>) =
+                (held.into_iter()).partition(|left| left.next() <= now);
+            let settled = look_at_left(&store, &machine, due, now).await;
+            claim_refused = settled.said(&machine, claim_refused);
+            held = later;
+            held.extend(settled.left);
+            looks_from = tokio::time::Instant::now() + LOOK_EVERY;
+        }
+        let now = tokio::time::Instant::now();
+        let next = (held.iter().map(|left| left.next().max(looks_from)))
+            .chain(lapses.first().copied())
+            .min();
+        // No later than a look on, so what a link hands meanwhile is
+        // taken up then; with nothing held, at once, to end or go on.
+        if let Some(next) = next {
+            tokio::time::sleep_until(next.min(now + LOOK_EVERY)).await;
+        }
     }
+}
+
+/// Looks at `due`, the ends links with `machine` left whose time has
+/// come as of `now`, off the thread the links share
+/// ([`let_go_left`]).
+async fn look_at_left<S: Store>(
+    store: &S,
+    machine: &str,
+    due: Vec<Left>,
+    now: tokio::time::Instant,
+) -> Settled {
+    let tried = sessions_said(&due);
+    let (reading, of) = (store.clone(), machine.to_owned());
+    let settled = tokio::task::spawn_blocking(move || let_go_left(&reading, &of, due, now));
+    settled.await.unwrap_or_else(|error| {
+        said!(
+            "lost track of the sessions {machine} said ended before its link did, \
+             which its next link's Have settles: {error}: {tried}"
+        );
+        Settled::default()
+    })
 }
 
 /// The sessions of `left`, as a line names them.
@@ -6642,17 +6698,112 @@ struct Left {
     mark: i64,
     /// How many times the store has refused to let it go.
     tries: u32,
+    /// When it is given up, [`RETURN_WATCHED`] after its link ended.
+    gives_up: tokio::time::Instant,
 }
 
-/// What a look at the ends a link left came to ([`let_go_left`]).
+impl Left {
+    /// The end `ended`, as its link handed it, not yet tried.
+    fn of(ended: store::Ended) -> Self {
+        Self {
+            session: ended.session,
+            due: ended.due,
+            mark: ended.mark,
+            tries: 0,
+            gives_up: ended.link_ended + RETURN_WATCHED,
+        }
+    }
+
+    /// Takes up `ended` among `held`. One held already for its
+    /// session, with the mark it reads, is the same end, which a
+    /// later link held again from its Have: it stays due as it first
+    /// was, since an end is counted from the worker's word whatever
+    /// links come, and is given up by the later link's time. One
+    /// held with another mark is an end the session has returned
+    /// from since, so the newer takes its place.
+    fn take_up(held: &mut Vec<Self>, ended: store::Ended) {
+        let new = Self::of(ended);
+        match held.iter_mut().find(|left| left.session == new.session) {
+            Some(same) if same.mark == new.mark => {
+                same.due = same.due.min(new.due);
+                same.gives_up = same.gives_up.max(new.gives_up);
+            }
+            Some(older) => *older = new,
+            None => held.push(new),
+        }
+    }
+
+    /// When it is next looked at: as it is due, or as it is given up.
+    fn next(&self) -> tokio::time::Instant {
+        self.due.min(self.gives_up)
+    }
+}
+
+/// What a look at the ends links left came to ([`let_go_left`]).
 #[derive(Default)]
 struct Settled {
     /// Those still to settle, each with when it is next looked at.
     left: Vec<Left>,
     /// The sessions let go.
     gone: Vec<String>,
-    /// The first the store refused to let go, and why.
-    error: Option<(String, String)>,
+    /// The sessions given up, which still stand as their link left
+    /// them.
+    given_up: Vec<String>,
+    /// The sessions the store refused to let go at this look that
+    /// it hadn't refused before.
+    refused: Vec<String>,
+    /// Why it refused the first of those.
+    why: String,
+    /// Why the store refused the machine's claim, where it did, so
+    /// none was tried.
+    claim_refused: Option<String>,
+}
+
+impl Settled {
+    /// Says what the look came to for `machine`'s sessions, and
+    /// whether the store refused the machine's claim, having
+    /// `refused` it at the look before. A refusal to let an end go is
+    /// said the first time that end meets one, since one watch holds
+    /// the ends of many links and one end's trouble is not
+    /// another's: those first refused at one look are named in one
+    /// line, with why the first was. A refusal of the claim is said
+    /// in its own words, at the first of a run of them, since the
+    /// claim is asked for again at each look and no end is tried.
+    fn said(&self, machine: &str, refused: bool) -> bool {
+        if !self.gone.is_empty() {
+            said!(
+                "let go of {} sessions {machine} said ended before its link did, as their \
+                 time came with no link with it standing: {}",
+                self.gone.len(),
+                crate::declared::controls_escaped(&self.gone.join(", "))
+            );
+        }
+        if !self.refused.is_empty() {
+            said!(
+                "couldn't let go of {}, which {machine} said ended before its link did, so \
+                 each is tried again, ever less often: {}",
+                crate::declared::controls_escaped(&self.refused.join(", ")),
+                self.why
+            );
+        }
+        if let Some(error) = self.claim_refused.as_ref().filter(|_| !refused) {
+            said!(
+                "couldn't take {machine}'s claim to let go of the sessions it said ended \
+                 before its link did, so none is tried and it is asked for again at each \
+                 look: {error}"
+            );
+        }
+        if !self.given_up.is_empty() {
+            said!(
+                "gave up letting go of {} sessions {machine} said ended before its \
+                 link did, with a link standing or the store refusing at each look \
+                 since, which its next link's Have settles: {}",
+                self.given_up.len(),
+                crate::declared::controls_escaped(&self.given_up.join(", "))
+            );
+        }
+        self.claim_refused.is_some()
+    }
 }
 
 /// When a link leaves, as [`now`] but never the same millisecond
@@ -6669,56 +6820,66 @@ fn left_now() -> i64 {
 
 /// Lets go of each of `sessions` that still stands out of reach
 /// through `machine` as its link left it, where no link with it
-/// stands ([`settle_left`]), as of `now`. While one stands nothing is
-/// read and each is looked at again a look on, but at the `last`
-/// look, which reads which still stand so, to say them.
+/// stands ([`settle_left`]), as of `now`. While one stands, or the
+/// store refuses the machine's claim, none is tried: nothing is
+/// read and each is looked at again a look on, unless one of them is
+/// given up at this look: which still stand so is then read, to say
+/// those given up and no other.
 fn let_go_left<S: Store>(
     store: &S,
     machine: &str,
     sessions: Vec<Left>,
-    (now, last): (tokio::time::Instant, bool),
+    now: tokio::time::Instant,
 ) -> Settled {
     let again = |left: Left, looks: u32| Left {
         due: now + LOOK_EVERY * looks,
         ..left
     };
+    let over = |left: &Left| left.gives_up <= now;
+    let mut settled = Settled::default();
     // A link holds its machine's claim for as long as it runs.
-    let claim = match store.claim(machine) {
-        Ok(claim) => claim,
-        Err(error) => {
-            let first = sessions.first().map(|left| left.session.clone());
-            return Settled {
-                error: first.map(|session| (session, error.to_string())),
-                left: (sessions.into_iter()).map(|left| again(left, 1)).collect(),
-                gone: Vec::new(),
-            };
-        }
-    };
-    if claim.is_none() && !last {
-        return Settled {
-            left: (sessions.into_iter()).map(|left| again(left, 1)).collect(),
-            ..Settled::default()
-        };
+    let claim = store.claim(machine).unwrap_or_else(|error| {
+        settled.claim_refused = Some(error.to_string());
+        None
+    });
+    if claim.is_none() && !sessions.iter().any(over) {
+        settled.left = (sessions.into_iter()).map(|left| again(left, 1)).collect();
+        return settled;
     }
     let marks: HashMap<String, i64> = (store.presences().into_iter())
         .filter(|presence| presence.elsewhere.as_deref() == Some(machine))
         .filter_map(|presence| Some((presence.session, presence.unreachable_since?)))
         .collect();
-    let mut settled = Settled::default();
     for left in sessions {
         if marks.get(&left.session) != Some(&left.mark) {
             continue;
         }
+        let last = over(&left);
         if claim.is_none() {
-            settled.left.push(again(left, 1));
+            // A link stands, which holds it again from its Have, or
+            // the claim was refused.
+            if last {
+                settled.given_up.push(left.session);
+            } else {
+                settled.left.push(again(left, 1));
+            }
             continue;
         }
         match store.remove_presence(&left.session, machine) {
             Ok(()) => settled.gone.push(left.session),
             Err(error) => {
-                (settled.error).get_or_insert_with(|| (left.session.clone(), error.to_string()));
-                let tries = left.tries.saturating_add(1);
-                (settled.left).push(again(Left { tries, ..left }, looks_after(tries)));
+                if left.tries == 0 {
+                    if settled.refused.is_empty() {
+                        settled.why = error.to_string();
+                    }
+                    settled.refused.push(left.session.clone());
+                }
+                if last {
+                    settled.given_up.push(left.session);
+                } else {
+                    let tries = left.tries.saturating_add(1);
+                    (settled.left).push(again(Left { tries, ..left }, looks_after(tries)));
+                }
             }
         }
     }
@@ -13810,6 +13971,169 @@ mod tests {
         );
     }
 
+    // KP0L6A's review of #830: what a link kept as it ended wrote
+    // over what was kept already, with no line. Our round on the
+    // fold (F30, F35): links take turns at a machine's claim, and
+    // each takes up all that is kept as it begins, so none is kept
+    // as a link ends today and the two here are kept by hand; the
+    // adding guards the order links end in. A link that finds more
+    // than it holds says what it took up, and which it didn't.
+    #[tokio::test]
+    async fn what_two_links_left_waiting_is_kept_together_for_the_next() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let came = tokio::time::Instant::now();
+        let ids: Vec<String> = (0..80).map(|n| recent(0, "SAK9FZ", n)).collect();
+        let left = |ids: &[String], came: tokio::time::Instant| -> Vec<store::Waited> {
+            let body = |id: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"]});
+            (ids.iter())
+                .map(|id| (came, id.clone(), body(id)))
+                .collect()
+        };
+        // Those kept second came first (our second round, F39), so
+        // which are taken up goes by when each came, not by which
+        // was kept last.
+        skiff.keep_waited("tern", left(&ids[..40], came + Duration::from_secs(1)));
+        skiff.keep_waited("tern", left(&ids[40..], came));
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        let line = said_holding("takes up").await;
+        assert!(
+            line.contains("takes up 64 of its messages")
+                && line.contains(&ids[0])
+                && line.contains(&ids[39])
+                && line.contains(&ids[56])
+                && line.contains(&ids[79])
+                && !line.contains(&ids[55]),
+            "what an earlier link left was written over, or more said than taken: {line}"
+        );
+        let line = said_holding("a link holds").await;
+        assert!(
+            line.contains("16 more of tern's messages") && line.contains(&ids[40]),
+            "which it doesn't take up, the oldest first: {line}"
+        );
+        assert!(!line.contains(&ids[56]), "{line}");
+    }
+
+    /// A Have of no messages naming `living` as the sessions that
+    /// live.
+    fn naming(living: &[String]) -> Frame {
+        Frame::Have {
+            messages: Vec::new(),
+            living: Some(living.to_vec()),
+        }
+    }
+
+    /// Five links with tern over `skiff` in turn, each ended holding
+    /// the end of one more of `lanes` and each naming every session
+    /// as living, so none holds an end another left. A fifth of a
+    /// look passes between them, so each end falls due at a time of
+    /// its own. Gives the sessions tern has living after.
+    async fn five_ended_holding(
+        skiff: &Memory,
+        dir: &std::path::Path,
+        lanes: [&str; 5],
+    ) -> Vec<String> {
+        let mut living: Vec<String> = Vec::new();
+        for (n, ending) in lanes.into_iter().enumerate() {
+            let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir);
+            let opening = [Frame::Hello(realm("tern").hello()), naming(&living)];
+            says(&mut writing, &opening).await;
+            if n == 0 {
+                let said: Vec<Frame> = (lanes.iter().enumerate())
+                    .map(|(n, lane)| lane_of(lane, &[&format!("SAK9G{n}")]))
+                    .collect();
+                says(&mut writing, &said).await;
+                living.extend(lanes.map(str::to_owned));
+            }
+            let seen = format!("seen{n}");
+            says(&mut writing, &[ends(ending), present(&seen)]).await;
+            until(skiff, |store| standing(store, &seen)).await;
+            living.push(seen);
+            drop((reading, writing));
+            let _ = tern_end.await;
+            tokio::time::sleep(LOOK_EVERY / 5).await;
+        }
+        living
+    }
+
+    // KP0L6A's ruling on #801 and #830: each link that ended holding
+    // an end started a watch of its own, and each that left messages
+    // waiting another, so a worker whose link came and went had as
+    // many reading the store at every look as it had links that
+    // ended. A machine has one, which every link hands what it
+    // leaves. Our round on the fold (F28, F29, F31, F32): the one
+    // watch asked as often still where the ends fell due out of
+    // step, each looked at a look on from its own time; the clock
+    // here runs itself, a look at a time, so each look is over
+    // before the next, and the asks are counted half a look off
+    // the looks' own beat, so none falls on the count's edge; and
+    // an end a session returned from, and one left once every
+    // other had gone, were never tried.
+    #[tokio::test(start_paused = true)]
+    async fn the_ends_links_left_are_looked_at_by_one_watch_a_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let lanes = ["lane01", "lane02", "lane03", "lane04", "lane05"];
+        let living = five_ended_holding(&skiff, dir.path(), lanes).await;
+
+        // A sixth stands past every end's time, so each is looked at
+        // again a look on, and none is let go.
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        let opening = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        says(&mut writing, &opening).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
+        let before = skiff.claims_tried();
+        tokio::time::sleep(LOOK_EVERY * 30).await;
+        let tried = skiff.claims_tried() - before;
+        assert_eq!(
+            tried, 30,
+            "how often tern's claim was asked for over 30 looks: once a look by one \
+             watch, five where each end is looked at by itself"
+        );
+        assert!(
+            lanes.iter().all(|lane| standing(&skiff, lane)),
+            "an end went with a link with its machine standing"
+        );
+
+        // One of them returns over the sixth and ends again, so the
+        // end the sixth leaves of it takes the place of the one the
+        // first left: it goes by its new time, the rest at once, as
+        // what each link handed is the one watch's to carry out once
+        // none stands.
+        let again = [
+            lane_of("lane01", &["SAK9G0"]),
+            ends("lane01"),
+            present("back"),
+        ];
+        says(&mut writing, &again).await;
+        until(&skiff, |store| standing(store, "back")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        for lane in &lanes[1..] {
+            until(&skiff, |store| !standing(store, lane)).await;
+        }
+        assert!(
+            standing(&skiff, "lane01"),
+            "one that returned was carried out by the end it returned from"
+        );
+        until(&skiff, |store| !standing(store, "lane01")).await;
+
+        // What a link leaves once every end has gone is carried out
+        // too: a watch that was over but still listed for its
+        // machine would be handed it and never look.
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening).await;
+        says(&mut writing, &[ends("seen0"), present("last")]).await;
+        until(&skiff, |store| standing(store, "last")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        until(&skiff, |store| !standing(store, "seen0")).await;
+    }
+
     // Our round on #830 (F26): what a link left waiting was looked at
     // once, as the last of it came to its time, so one older than that
     // was kept past its own time, by as long as the last came after
@@ -15115,35 +15439,222 @@ mod tests {
         assert!(line.ends_with(": lane01"), "what went: {line}");
     }
 
+    /// A link with tern over `skiff` that says `first`, then `ends`
+    /// the session named and says `seen` after it, and drops holding
+    /// that end. Gives when it ended.
+    async fn ended_holding(
+        skiff: &Memory,
+        dir: &std::path::Path,
+        first: &[Frame],
+        (ending, seen): (&str, &str),
+    ) -> tokio::time::Instant {
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir);
+        says(&mut writing, first).await;
+        says(&mut writing, &[ends(ending), present(seen)]).await;
+        until(skiff, |store| standing(store, seen)).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        tokio::time::Instant::now()
+    }
+
+    /// How many lines said hold `words`.
+    fn said_times(words: &str) -> usize {
+        let said = crate::lines::said();
+        said.iter().filter(|line| line.contains(words)).count()
+    }
+
     // F127: and one the store never lets go is given up ten minutes
     // on, said with its session, which stands for the worker's next
-    // Have to settle.
+    // Have to settle. Our round on the fold (F32, F33): the one
+    // watch holds the ends of links that ended minutes apart, so
+    // each is given up ten minutes from its own link's end, each
+    // one's refusal is said, and a claim the store refuses gives an
+    // end up as a removal it refuses does.
     #[tokio::test(start_paused = true)]
     async fn an_end_a_link_left_is_given_up_ten_minutes_on_and_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
-        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
-        says(&mut tern_writing, &opening("tern")).await;
-        says(&mut tern_writing, &[lane(), present("another")]).await;
-        until(&skiff, |store| standing(store, "another")).await;
-        says(&mut tern_writing, &[ends("lane01"), present("third")]).await;
-        until(&skiff, |store| standing(store, "third")).await;
+        let [hello, have] = opening("tern");
+        let first = [hello, have, lane(), lane_of("lane02", &["SAK9G2"])];
         skiff.fail_removes(true);
-        drop((tern_reading, tern_writing));
-        let _ = tern_end.await;
+        let first_left = ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(Duration::from_secs(4 * 60)).await;
+        let living = ["lane01", "lane02", "third"].map(str::to_owned);
+        let second = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        let second_left = ended_holding(&skiff, dir.path(), &second, ("lane02", "fourth")).await;
 
-        tokio::time::sleep(Duration::from_secs(10 * 60)).await;
+        // Each count is read half a look off the looks' own beat
+        // (our second round, F41), so no look is under way as it is.
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep_until(first_left + RETURN_WATCHED + off_beat).await;
         let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
         assert!(line.ends_with(": lane01"), "what was given up: {line}");
         assert!(standing(&skiff, "lane01"), "one given up was let go");
+        assert_eq!(
+            said_times("gave up letting go of"),
+            1,
+            "the second's went too"
+        );
         let tries = skiff.removes_failed();
         assert!(
-            (60..90).contains(&tries),
-            "ten minutes tried {tries} times, where every 8 looks is some 75"
+            (95..135).contains(&tries),
+            "ten minutes of one and six of the other tried {tries} times, where every 8 \
+             looks is some 75 and 45"
         );
-        // Nothing more is tried once it is given up.
+        assert_eq!(said_times("couldn't let go of lane01, which tern"), 1);
+        assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
+
+        // The second's is tried on, and where the store then refuses
+        // the claim, that is said once in its own words, none is
+        // tried, and it is given up at its own time. Removals fail
+        // still (F38), so one tried under no claim would be counted.
+        skiff.fail_claims(true);
+        tokio::time::sleep_until(second_left + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
+        assert_eq!(said_times("couldn't take tern's claim to let go"), 1);
+        assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
+        assert!(standing(&skiff, "lane02"), "one given up was let go");
+        // Nothing more is tried once each is given up.
+        let asked = skiff.claims_tried();
         tokio::time::sleep(Duration::from_secs(60)).await;
-        assert_eq!(skiff.removes_failed(), tries, "it was tried on");
+        assert_eq!(skiff.claims_tried(), asked, "it was tried on");
+        assert_eq!(
+            skiff.removes_failed(),
+            tries,
+            "none was tried under no claim"
+        );
+    }
+
+    // Our second round on the fold (F31): ends first refused at one
+    // look had one line between them, naming the first, and the
+    // rest were never named until given up; a link that drops
+    // holding several hands them with one time, the usual shape.
+    #[tokio::test(start_paused = true)]
+    async fn ends_first_refused_at_one_look_are_each_named() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        let lane02 = lane_of("lane02", &["SAK9G2"]);
+        let first = [hello, have, lane(), lane02, ends("lane02")];
+        skiff.fail_removes(true);
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
+        let line = said_holding("couldn't let go of").await;
+        assert!(
+            line.contains("lane01") && line.contains("lane02"),
+            "which were refused: {line}"
+        );
+        assert_eq!(said_times("couldn't let go of"), 1, "each was said apart");
+    }
+
+    // Our second round on the fold (F33, F35): no test ran the one
+    // watch holding a message's time and an end together, so nothing
+    // held the wake a look on that takes up what a link hands a
+    // watch asleep toward something far off; and none gave an end up
+    // under a link that stands, which is decided end by end.
+    #[tokio::test(start_paused = true)]
+    async fn one_watch_holds_what_waited_and_gives_up_each_end_under_a_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        // A message is left waiting, so the watch sleeps toward its
+        // time, two minutes on.
+        let waits = recent(0, "NOBODY", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &[hello.clone(), have.clone(), message]).await;
+        said_holding(&format!("said {waits} as NOBODY")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        tokio::time::sleep(LOOK_EVERY * 5).await;
+
+        // An end handed to it then goes by its own time.
+        let lanes = ["lane02", "lane03"].map(|lane| lane_of(lane, &[lane]));
+        let first = [vec![hello, have, lane()], lanes.to_vec()].concat();
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "seen1")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2).await;
+        assert!(
+            !standing(&skiff, "lane01"),
+            "an end handed to a watch asleep waited on what it slept toward"
+        );
+
+        // Two more links end ten looks apart, each holding an end,
+        // and a link stands over both from then on.
+        let mut living = ["lane02", "lane03", "seen1"].map(str::to_owned).to_vec();
+        let opens = |living: &[String]| [Frame::Hello(realm("tern").hello()), naming(living)];
+        let second = ended_holding(&skiff, dir.path(), &opens(&living), ("lane02", "seen2")).await;
+        living.push("seen2".to_owned());
+        tokio::time::sleep(LOOK_EVERY * 10).await;
+        let third = ended_holding(&skiff, dir.path(), &opens(&living), ("lane03", "seen3")).await;
+        living.push("seen3".to_owned());
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opens(&living)).await;
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep(ENDS_AFTER + off_beat).await;
+        let before = skiff.claims_tried();
+        tokio::time::sleep(LOOK_EVERY * 30).await;
+        assert_eq!(
+            skiff.claims_tried() - before,
+            30,
+            "how often tern's claim was asked for over 30 looks"
+        );
+
+        // Each is given up ten minutes from its own link's end,
+        // standing still, and then nothing more is asked.
+        tokio::time::sleep_until(second + RETURN_WATCHED + off_beat).await;
+        let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
+        assert!(line.ends_with(": lane02"), "what was given up: {line}");
+        assert_eq!(said_times("gave up letting go of"), 1, "the third's too");
+        tokio::time::sleep_until(third + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
+        assert!(
+            standing(&skiff, "lane02") && standing(&skiff, "lane03"),
+            "one given up was let go"
+        );
+        let asked = skiff.claims_tried();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert_eq!(skiff.claims_tried(), asked, "it was looked at on");
+    }
+
+    // Our round on the fold (F32): an end a later link held again
+    // from its Have is the one end, handed twice, and is given up
+    // once, ten minutes from the later link's end. A watch a link
+    // said it given up ten minutes from the first, while the
+    // second's tried it on.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_later_link_held_again_is_given_up_once_by_that_links_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        skiff.fail_removes(true);
+        let first = [hello, have, lane()];
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(Duration::from_secs(4 * 60)).await;
+        // Its Have names every session but that one, which it holds
+        // the end of again; it then ends another, to be told from.
+        let living = ["third"].map(str::to_owned);
+        let second = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        let second_left = ended_holding(&skiff, dir.path(), &second, ("third", "fourth")).await;
+
+        tokio::time::sleep_until(second_left + RETURN_WATCHED - LOOK_EVERY * 2).await;
+        assert_eq!(
+            said_times("gave up letting go of"),
+            0,
+            "given up by its first link's time: {:?}",
+            crate::lines::said()
+        );
+        tokio::time::sleep(LOOK_EVERY * 4).await;
+        let line = said_holding("gave up letting go of 2 sessions tern said ended").await;
+        assert!(line.contains("lane01") && line.contains("third"), "{line}");
+        assert_eq!(
+            said_times("gave up letting go of"),
+            1,
+            "it was given up twice"
+        );
+        assert!(standing(&skiff, "lane01"), "one given up was let go");
     }
 
     // Our round on #794 (F35), and its owner's first fix-after: a Have

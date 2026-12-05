@@ -895,8 +895,15 @@ Three seams shape a link:
   machine stands then, which holds each session its `Have` doesn't
   name; so one is carried out at the first moment past its time that
   no link with its machine stands, where no link held it its whole
-  time. A home node stopped inside a hold leaves them as any session
-  of a machine out of reach, for the worker's next `Have`. A session
+  time. One a later link held again from its `Have` and left in
+  turn is the same end, due as it first was. A machine has one
+  watch for what its links left, these ends and the messages that
+  waited (below), however many of its links ended, so its record is
+  read once a look for them all, whenever each fell due: an end is
+  carried out within a look of its time, or of its link's end where
+  that came later. A home node stopped inside
+  a hold leaves them as any session of a machine out of reach, for
+  the worker's next `Have`. A session
   that returns after its end was carried out at its time went and
   came back, and this node's log says how long that took and how far
   past the hold it was, for ten minutes after, where the link that
@@ -934,8 +941,13 @@ Three seams shape a link:
   One that waits is in no list of what this end has. As the link
   ends, by dropping or by a newer link taking over, what waits is
   kept in this node's memory for the worker's next link, which takes
-  it up unsaid and judges it by the time it first came; one no link
-  of the worker's comes for in its own time is let go then, and this
+  it up unsaid and judges each by the time it first came. Links
+  take turns, each taking up all that is kept as it begins, so what
+  is kept is one link's; should a link ever end with some kept
+  still, what it leaves is kept beside that, never over it, and the
+  link that finds more than it holds takes the newest 64 while
+  this node's log names the rest. One no link of the worker's
+  comes for in its own time is let go then, and this
   node's log names it. A home node that stops, or that ends the link
   itself as when its line leaves the links file, keeps none of
   it, so the worker says again over the next link only what it sent

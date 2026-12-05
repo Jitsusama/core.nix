@@ -156,6 +156,9 @@ pub struct Folders {
     /// Each worker's messages that waited for their sender's presence
     /// as its link ended, until its next link takes them up.
     waited: super::waited::Kept,
+    /// What each worker's links left to be watched once they ended,
+    /// until the machine's one watch takes it up.
+    watched: super::left::Watched,
     /// A gate a test shuts on the next scan of the presence folder, so
     /// it can ask beside a scan still under way.
     #[cfg(test)]
@@ -323,6 +326,7 @@ impl Folders {
             left: Arc::default(),
             own: Arc::default(),
             waited: super::waited::Kept::default(),
+            watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
             #[cfg(test)]
@@ -930,6 +934,14 @@ impl Store for Folders {
 
     fn take_waited(&self, machine: &str, at_least: Option<Duration>) -> Vec<super::Waited> {
         self.waited.take(machine, at_least)
+    }
+
+    fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
+        self.watched.hand(machine, leavings)
+    }
+
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Leavings> {
+        self.watched.take(machine, holds)
     }
 
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {

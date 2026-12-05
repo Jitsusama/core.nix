@@ -34,6 +34,11 @@ struct Held {
     gone: Vec<Presence>,
     holdings: BTreeMap<String, Value>,
     claimed: BTreeSet<String>,
+    /// How many times a machine's claim has been asked for.
+    claims_tried: usize,
+    /// How asking for a machine's claim fails, while it does, as a
+    /// folder of claims the account can't read does.
+    claims_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
@@ -60,6 +65,8 @@ struct Held {
     /// Each worker's messages that waited as its link ended, kept for
     /// its next.
     waited: super::waited::Kept,
+    /// What each worker's links left to be watched once they ended.
+    watched: super::left::Watched,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -323,6 +330,19 @@ impl Memory {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
+    /// Has every ask for a machine's claim fail, or work again, as
+    /// `failing` says.
+    pub fn fail_claims(&self, failing: bool) {
+        self.held().claims_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// How many times a machine's claim has been asked for, given or
+    /// not: what reads the store while a link stands asks for it at
+    /// each look.
+    pub fn claims_tried(&self) -> usize {
+        self.held().claims_tried
+    }
+
     /// How many removals of a machine's presence have failed.
     pub fn removes_failed(&self) -> usize {
         self.held().removes_failed
@@ -562,9 +582,15 @@ impl Store for Memory {
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
-        if !self.held().claimed.insert(machine.to_owned()) {
+        let mut held = self.held();
+        held.claims_tried += 1;
+        if let Some(kind) = held.claims_fail {
+            return Err(io::Error::new(kind, "the claim can't be asked for"));
+        }
+        if !held.claimed.insert(machine.to_owned()) {
             return Ok(None);
         }
+        drop(held);
         Ok(Some(Box::new(Claimed {
             store: self.clone(),
             machine: machine.to_owned(),
@@ -628,6 +654,14 @@ impl Store for Memory {
         at_least: Option<std::time::Duration>,
     ) -> Vec<super::Waited> {
         self.held().waited.take(machine, at_least)
+    }
+
+    fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
+        self.held().watched.hand(machine, leavings)
+    }
+
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Leavings> {
+        self.held().watched.take(machine, holds)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
