@@ -16,12 +16,12 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use crate::mesh::within;
+use crate::mesh::{group_for, target_for, within};
 use crate::store::Presence;
 
 /// The addresses and groups of some machine's sessions, as presences name
-/// them: addresses upper case and groups lower case, as targets are
-/// matched.
+/// them: addresses upper case and groups as the mesh writes them
+/// ([`group_written`]), as targets are matched.
 #[derive(Debug, Default)]
 struct Members {
     addresses: HashSet<String>,
@@ -44,7 +44,7 @@ impl Members {
         self.addresses
             .extend(names("addresses").into_iter().map(str::to_ascii_uppercase));
         self.groups
-            .extend(names("groups").into_iter().map(str::to_ascii_lowercase));
+            .extend(names("groups").into_iter().map(group_written));
     }
 
     /// Whether `target`, a message's, names one of these.
@@ -56,11 +56,29 @@ impl Members {
     }
 }
 
+/// A group `said` in a presence or as a message's target, as it is
+/// matched: as the mesh writes it, lower case with `/` between its
+/// parts, where the mesh reads a group in it. The mesh reads `.` and
+/// `/` alike there, and a worker's socket keeps the groups a session
+/// lists as the mesh writes them, so one spelled either way is the
+/// same group here as it is there. A word the mesh reads no group in,
+/// or reads as a peer's own, is matched by its letters, lower case,
+/// as every group once was. One holding a letter beyond ASCII is too,
+/// since the mesh folds case by Unicode and a spelling that only
+/// that folds into a group is none of it, as with an address.
+fn group_written(said: &str) -> String {
+    let written = (said.is_ascii().then_some(said))
+        .and_then(group_for)
+        .map(|group| target_for(&group))
+        .filter(|written| written.starts_with('#'));
+    written.unwrap_or_else(|| said.to_ascii_lowercase())
+}
+
 /// What a message is sent to, where it can be judged.
 enum Target {
     /// A peer, by its address, upper case.
     Address(String),
-    /// A group, lower case.
+    /// A group, as the mesh writes it ([`group_written`]).
     Group(String),
 }
 
@@ -71,7 +89,7 @@ impl Target {
         if let Some(address) = to.strip_prefix('@') {
             Some(Self::Address(address.to_ascii_uppercase()))
         } else if to.len() > 1 && to.starts_with('#') {
-            Some(Self::Group(to.to_ascii_lowercase()))
+            Some(Self::Group(group_written(to)))
         } else {
             None
         }

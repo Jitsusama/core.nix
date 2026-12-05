@@ -308,7 +308,11 @@ same code, each line a JSON value:
    judged only over a link to a worker, which passes no message on;
    over any other link a message for a group goes, since presences
    cross one link and that end may pass it to members this end never
-   heard of. The rest are held back, and judged again each minute and
+   heard of. A group is matched as the mesh writes it, lower case
+   with `/` between its parts, however a presence or a message spells
+   it, since the mesh reads `.` and `/` alike there; a word it reads
+   no group in is matched by its letters, lower case. The rest are
+   held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
