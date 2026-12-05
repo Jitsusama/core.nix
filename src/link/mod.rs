@@ -798,6 +798,20 @@ impl Homed {
         matches!(self.course, Course::Waiting { .. } | Course::Over)
     }
 
+    /// Whether this end tells the other of no more than
+    /// [`stubs::MOST_FROM`] of its machine's sessions: it declares itself
+    /// a worker, and the other end did too, or has yet to say its
+    /// machine, which an end that takes facts does as the link opens.
+    /// Never so the end that made this machine, which is its home
+    /// whatever it declares, and is told every session.
+    const fn tells_few(&self) -> bool {
+        !self.made
+            && matches!(
+                (self.here, self.there),
+                (Here::Worker, There::Unheard | There::Worker)
+            )
+    }
+
     /// Marks that this end keeps its handover back, and says whether the
     /// log has yet to hear so.
     const fn keeps_back(&mut self) -> bool {
@@ -1043,6 +1057,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        untold: HashSet::new(),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -2300,6 +2315,10 @@ struct End<S> {
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// Each of this machine's sessions the other end, a worker as this
+    /// one is, isn't told of now, being past the most it is told
+    /// ([`Self::fewer`]), so the log hears of each once while it is.
+    untold: HashSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -2877,7 +2896,7 @@ impl<S: Store> End<S> {
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
             }
-            Frame::Machine(said) => self.keep_machine(*said),
+            Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start } if self.worker => self.answer_gate(ask, &start),
             Frame::Start { ask, start } => self.answer(ask, start),
@@ -5198,6 +5217,20 @@ impl<S: Store> End<S> {
         });
     }
 
+    /// Keeps what the other end says its machine is
+    /// ([`Self::keep_machine`]), and tells it this machine's sessions
+    /// anew where that moved how many of them it is told
+    /// ([`Self::retell`]).
+    async fn hear_machine(
+        &mut self,
+        said: Machine,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let few = self.homed.tells_few();
+        self.keep_machine(said);
+        self.retell(few, writing).await
+    }
+
     /// Keeps what the other end says its machine is, which only it can
     /// say: a machine named otherwise is refused, and it is ready while
     /// this link carries it, whatever it claims. A worker is withheld the
@@ -5355,8 +5388,10 @@ impl<S: Store> End<S> {
         mut machine: Machine,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let few = self.homed.tells_few();
         self.homed.said(&machine);
         self.rehome();
+        self.retell(few, writing).await?;
         if !self.said.facts {
             return Ok(());
         }
@@ -5851,12 +5886,14 @@ impl<S: Store> End<S> {
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
+        let unsaid = self.fewer(&mut living);
         let stubbed = self.stubs_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
             .keys()
             .filter(|session| !living.contains_key(*session))
             .cloned()
+            .chain(unsaid)
             .collect();
         if !ended.is_empty() {
             self.send_last_held(&ended, interest.as_ref(), writing)
@@ -5932,6 +5969,71 @@ impl<S: Store> End<S> {
             self.pacing.sent(&session, now);
             let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
+        }
+        Ok(())
+    }
+
+    /// Leaves in `living`, this machine's sessions, no more than
+    /// [`stubs::MOST_FROM`] where both ends declare themselves workers
+    /// ([`Homed::tells_few`]), as a home tells a room no more of another
+    /// room's: those the other end was told before keep their place, so
+    /// one new can't end a living session there, the rest go in the
+    /// order of their ids, and each left out is named to the log once
+    /// while it is. One told before and left out now ends at the other
+    /// end, as one that ended here does.
+    ///
+    /// What is given back is each newly left out that this link never
+    /// told, to be said ended once as well: a link before this one may
+    /// have told it, and the Have that opened this one named it as
+    /// living, so the other end keeps it, out of reach, until it hears
+    /// its end.
+    fn fewer(&mut self, living: &mut Living) -> Vec<String> {
+        if !self.homed.tells_few() || living.len() <= stubs::MOST_FROM {
+            self.untold.clear();
+            return Vec::new();
+        }
+        let mut told: Vec<(bool, String)> = living
+            .keys()
+            .map(|session| (!self.sent.contains_key(session), session.clone()))
+            .collect();
+        told.sort();
+        let untold: HashSet<String> = told
+            .split_off(stubs::MOST_FROM)
+            .into_iter()
+            .map(|(_, session)| session)
+            .collect();
+        let mut unsaid = Vec::new();
+        for session in &untold {
+            living.remove(session);
+            if !self.untold.contains(session) {
+                said!(
+                    "{} isn't told of {}, living here: a worker tells another of {} of its \
+                     sessions",
+                    self.other,
+                    crate::declared::controls_escaped(session),
+                    stubs::MOST_FROM
+                );
+                if !self.sent.contains_key(session) {
+                    unsaid.push(session.clone());
+                }
+            }
+        }
+        self.untold = untold;
+        unsaid
+    }
+
+    /// Tells the other end this machine's sessions anew where what it is
+    /// told of them moved with what either end is: those left out when it
+    /// was told `few` go now that it isn't, and those past the most end
+    /// there now that it is.
+    async fn retell(
+        &mut self,
+        few: bool,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let moved = few != self.homed.tells_few();
+        if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
+            self.send_presence(writing).await?;
         }
         Ok(())
     }
