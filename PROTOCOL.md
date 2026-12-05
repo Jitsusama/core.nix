@@ -3571,7 +3571,23 @@ given no worker account, or its own, judges no folder. An agent's
 `"Run"` there is held to the same.
 The answer is the `machine`, the `held`
 id, the `folder` it began in, and `attach`, the words that join it from
-a terminal on the asking machine, to be run as given. A start that
+a terminal on the asking machine, to be run as given. It comes the
+moment its holder holds, so it never says how the program fares. The
+node looks every three seconds, for a minute and a half, at a start
+it made that resumes no session, and says `hold <id> parked within
+<n>s of its start` on its log, once, where the hold's record says its
+program is parked, or the program has said it quits to park
+(`<id>.parked`, see A Held Session) with no `<id>.wake` beside that
+word: its program quit to park, or quit unasked too often, which
+takes up to a minute, and nothing runs in it until it is woken, or
+its pi host is away, and it tries again by itself. One that quit to
+start again by itself, a wake said beside its word, isn't parked. It
+looks no more once the hold has ended, and a node stopped meanwhile
+looks at none of the starts it made before. The starter is told
+nothing, and one that parks after those looks is said nowhere: both
+read it from `mycelium holds`. One resuming a session is never looked
+at, since its record says parked while it waits for its turn, and it
+starts by itself. A start that
 isn't placed, or doesn't start, is an error saying why, such as
 `nowhere: skiff isn't kestrel`. An agent's start is held to its own
 ground as its run is (`"Run"`): every machine looser than this one,

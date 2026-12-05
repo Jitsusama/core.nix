@@ -13630,6 +13630,9 @@ impl<S: Store> Shared<S> {
             .vouched
             .as_ref()
             .is_some_and(|vouched| vouched.sprouted_from.is_some());
+        // One resuming a session is recorded parked while it waits for
+        // its turn, and starts by itself, so it isn't looked at.
+        let resumes = hold::turn::resumed(&command).is_some();
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let held = tokio::task::spawn_blocking(move || {
@@ -13638,6 +13641,9 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
         .map_err(|error| format!("it didn't start: {error}"))?;
+        if !resumes {
+            tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
+        }
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
@@ -14535,6 +14541,36 @@ impl Inner {
         if sender.try_send(event.clone()).is_err() {
             self.watches.remove(&id);
             self.routes.remove(&id);
+        }
+    }
+}
+
+/// Says on the node's log, once, that the program held as `id` in `held`
+/// parked soon after its start, where it did, off the answer's path. It
+/// looks each time the time a start is watched for passes
+/// ([`start::ENDS_AT_ONCE`]), until [`start::PARKS_EARLY`] is over or the
+/// hold has ended: a launcher finding no room for its session parks
+/// within seconds, and a program quitting unasked is parked only at its
+/// fourth quit, which one look as it began would miss. Such a program
+/// ends nothing: its hold stands, and its start was answered the moment
+/// its holder held, so nothing else tells a session waiting to be woken
+/// from one at work (9R6RA6, 4 Dec). `mycelium holds` says it of one
+/// that parks later, and a node stopped meanwhile looks no more.
+async fn says_one_parked_early(held: PathBuf, id: String) {
+    let began = tokio::time::Instant::now();
+    while began.elapsed() < start::PARKS_EARLY {
+        tokio::time::sleep(start::ENDS_AT_ONCE).await;
+        let (folder, looked) = (held.clone(), id.clone());
+        let fares = tokio::task::spawn_blocking(move || start::parked_early(&folder, &looked));
+        match fares.await {
+            Ok(start::Early::Parked) => {
+                let within = began.elapsed().as_secs();
+                said!("hold {id} parked within {within}s of its start");
+                return;
+            }
+            Ok(start::Early::Stands) => {}
+            // Ended, or the look itself stopped as the node does.
+            Ok(start::Early::Gone) | Err(_) => return,
         }
     }
 }
