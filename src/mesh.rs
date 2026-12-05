@@ -1710,4 +1710,37 @@ mod tests {
             "a session in a process of its own has no host"
         );
     }
+
+    // A message is written and read again at each link and each
+    // store it crosses, and what a harness adds to one is held to a
+    // count of the bytes it is written in (round 000026, S13). A
+    // number read back a step from the one written is written anew
+    // at another length, so the two ends of a link could count the
+    // same message differently, and a reader would find a number the
+    // sender never said.
+    #[test]
+    fn a_number_reads_back_as_it_was_written() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut off = Vec::new();
+        for _ in 0..200_000 {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let number = f64::from_bits(state);
+            if !number.is_finite() {
+                continue;
+            }
+            let written = serde_json::to_string(&number).expect("a number is written");
+            let read: Value = serde_json::from_str(&written).expect("and read");
+            if read.as_f64().map(f64::to_bits) != Some(number.to_bits()) {
+                off.push(written);
+            }
+        }
+        assert!(
+            off.is_empty(),
+            "{} numbers read back as another, the first {:?}",
+            off.len(),
+            off.iter().take(3).collect::<Vec<_>>()
+        );
+    }
 }
