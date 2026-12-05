@@ -40861,6 +40861,37 @@ exec sleep 30 >/dev/null 2>&1
             theirs.join("src").join("reef"),
             "in that account's home, not the node's"
         );
+        // That home is the one this machine's records give the account
+        // its worker socket serves, found once as the node is made: here
+        // the first account of any machine, which the tests never run as.
+        if rustix::process::geteuid().as_raw() == 0 {
+            return;
+        }
+        let room = dir.path().join("room");
+        fs::create_dir(&room).expect("made");
+        let given = Given {
+            worker: Some(Worker {
+                socket: room.join("worker").join("socket"),
+                uid: 0,
+                senses: false,
+            }),
+            runs: run::Given::at(&room),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let at = (membership.hello(), room.join("node.sock"));
+        let (made, _) = Shared::of(Memory::default(), at, given, to_dial);
+        assert_eq!(made.launches_as, Some(0), "its launcher runs them as it");
+        let recorded = enters::home_of(0);
+        assert!(recorded.is_some(), "this machine records that account");
+        assert_eq!(
+            made.launches_home, recorded,
+            "a node serving another account's sessions finds that account's home"
+        );
     }
 
     /// Skiff as a room: its sessions run apart, as the account its fences'

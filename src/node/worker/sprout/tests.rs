@@ -386,6 +386,18 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     for id in ["5e551011", "b0b0d1ce", "c3c3c3c3"] {
         assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
     }
+    // One whose parent goes while the node runs ends as what is held
+    // changes, well before the minute's own look would end it.
+    fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
+    let went = Instant::now();
+    while held.join("c3c3c3c3.json").exists() {
+        assert!(
+            went.elapsed() < Duration::from_secs(20),
+            "the sprout of a hold that went while the node ran never ended"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(held.join("b0b0d1ce.json").exists(), "b0b0d1ce stands");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
