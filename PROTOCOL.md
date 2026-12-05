@@ -2373,9 +2373,12 @@ One held up that asked `--write` ends as it answers, and may yet
 mark the machine in that instant, after its answer was made. A
 `--read` that can't take the writing back is refused, saying that it
 stands and why. Stderr says writing taken back as well, and writing
-a share with neither flag found and left. A machine that only reads
-the quest is said no `writing`, nor is a `--to` that is no one
-folder's name, for which no mark is read.
+a share with neither flag found and left. Where a `--read` took the
+writing back and its mark says as the share answers that the machine
+writes the quest again, stderr says that too, and that `--read` asked
+again takes it back; the share ends by what its wait found all the
+same. A machine that only reads the quest is said no `writing`, nor
+is a `--to` that is no one folder's name, for which no mark is read.
 
 ## Carrying a Quest
 
@@ -2523,13 +2526,18 @@ in order and says each step:
    as read, since the session arriving there writes the quest it came
    with: its journal, what it attaches. It stays given so until a
    person takes it back (`mycelium unshare QEST-... --from MACHINE`,
-   which the carry names as it gives) or the quest ends: a lane on a
-   room writes its own quest's record. Where a link's look stops
-   the sharing of a quest that ended, by a person's end or by what
-   a worker wrote, the quest is then taken back from every worker
-   it was given to, to read or to write, the one that ended it and
-   any other, and the node's log names each: so one opened and
-   shared again after that is no worker's until it is given again.
+   which the carry names as it gives and which stops the machine
+   reading the quest as well, or `mycelium share QEST-... --to
+   MACHINE --read`, which leaves it reading) or the quest ends: a
+   lane on a room writes its own quest's record. A carry of the
+   quest to that machine that runs beside such a `--read` may give
+   the writing again after it, which that share says as it answers.
+   Where a link's look stops the sharing of a quest that ended, by a
+   person's end or by what a worker wrote, the quest is then taken
+   back from every worker it was given to, to read or to write, the
+   one that ended it and any other, and the node's log names each: so
+   one opened and shared again after that is no worker's until it is
+   given again.
    A mark that can't be taken away stands, and the log says whose
    and why: so does one in a worker's folder that is a link, which
    serving the worker follows and taking a gift away doesn't. It is

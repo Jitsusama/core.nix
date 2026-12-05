@@ -1690,8 +1690,9 @@ enum Gift {
     Read,
 }
 
-/// A share's answer: what its wait found, and as `writing` what the share
-/// left of the machine's writing, where there is any to speak of.
+/// A share's answer: what its wait found, and as `writing` what stands
+/// of the machine's writing as the share answers, where there is any to
+/// speak of ([`writing_left`]).
 #[derive(serde::Serialize)]
 struct Shared<'a> {
     #[serde(flatten)]
@@ -4895,8 +4896,9 @@ fn given_as(
 /// bound, answering what [`reached::reach`] found, and what stands of the
 /// machine's writing as it answers: `given` where its mark says then
 /// that it writes the quest, by this share, one before it or one since
-/// this took it back; `taken-back` where this share took it back and
-/// none gave it since; and nothing where it only reads it. Each of
+/// this took it back, which is then said on stderr too; `taken-back`
+/// where this share took it back and none gave it since; and nothing
+/// where it only reads it ([`writing_left`]). Each of
 /// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
@@ -4961,12 +4963,30 @@ fn shared_within(
                 ..Reached::refused(&quest, &to, why)
             })
         });
-    let writing = if writes_it(&marks, &to, &quest) {
-        Some("given")
-    } else {
-        done.1.load(Ordering::Relaxed).then_some("taken-back")
-    };
-    (reached, writing)
+    let taken = done.1.load(Ordering::Relaxed);
+    (reached, writing_left(&marks, (&to, &quest), taken))
+}
+
+/// What stands of the machine `to`'s writing of `quest` as a share
+/// answers, `taken` saying whether that share took it back: `given`
+/// where its mark says then that it writes the quest, `taken-back`
+/// where the share took it back and none gave it since, and nothing
+/// where it only reads it. A writing taken back and given again since,
+/// as a carry waiting on the quest's ledger gives it, is said on stderr
+/// with what takes it back, so what the share said as it took it
+/// doesn't stand unmended.
+fn writing_left(marks: &Places, (to, quest): (&str, &str), taken: bool) -> Option<&'static str> {
+    if !writes_it(marks, to, quest) {
+        return taken.then_some("taken-back");
+    }
+    if taken {
+        tell!(
+            "mycelium: {quest} is given to {to} to write again, though this share took \
+             its writing back: another gave it since, as a carry of it does. Share it \
+             with --read again to take it back"
+        );
+    }
+    Some("given")
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
