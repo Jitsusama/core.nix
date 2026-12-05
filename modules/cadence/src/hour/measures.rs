@@ -62,7 +62,7 @@ pub use misses::{
     checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
-pub use pains::{keeper, pains, summary};
+pub use pains::{PAINS_OPEN, keeper, pains, summary};
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
 
 const DAY: i64 = 86_400;

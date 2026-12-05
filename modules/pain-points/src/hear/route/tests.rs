@@ -647,8 +647,8 @@ fn the_ledgers_keeper_is_asked_to_steer_each_pain_no_owner_has_in_a_line() {
     let note = ledger_note(&[&a, &b], &cells, 0);
     assert!(
         note.starts_with(
-            "2 pains heard from Joel that no owner has; yours to steer: name an owner for each \
-             or take it:"
+            "2 pains heard from Joel that no owner has; yours to steer: take each, or send \
+             it on to its owner naming its #entry."
         ),
         "{note}"
     );
@@ -656,9 +656,66 @@ fn the_ledgers_keeper_is_asked_to_steer_each_pain_no_owner_has_in_a_line() {
     assert!(note.contains("GHI789"), "{note}");
     let one = ledger_note(&[&a], &cells, 0);
     assert!(
-        one.starts_with("1 pain heard from Joel") && one.contains("name an owner for it or"),
+        one.starts_with("1 pain heard from Joel") && one.contains("steer: take it, or send"),
         "a note of one pain spoke of several: {one}"
     );
+}
+
+/// An answer to the note takes up each pain it names as the answerer's
+/// (landed.rs), so an owner named in one was never sent the pain.
+#[test]
+fn the_keepers_note_asks_for_no_owner_named_in_an_answer_and_says_how_one_is_given_a_pain() {
+    let cells = cells(SESSIONS);
+    let a = pain("s-live", "e1", "the bar is tight", 1);
+    let note = ledger_note(&[&a], &cells, 0);
+    let first = note.lines().next().unwrap_or_default();
+    assert!(
+        !first.contains("name an owner")
+            && first.contains("one that only names an owner reaches nobody")
+            && first.contains("pain-points test --miss AT --owner CELL"),
+        "the note still asked for an owner named in an answer, which sends the pain to \
+         nobody, or didn't say how its misses line is given to one: {first}"
+    );
+    assert!(
+        note.contains("\n1. 18:55, mycelium:cell/ABC123#e1, "),
+        "the pain's line lost the time --miss takes or the #entry a send on names: {note}"
+    );
+}
+
+/// A note joins the thread of each pain it names, so the listener marks
+/// as gone to the keeper those [`noted`] gives and no other.
+#[test]
+fn a_note_names_the_worst_fifteen_and_says_the_rest_wait_for_their_own() {
+    let cells = cells(SESSIONS);
+    let many: Vec<Heard> = (0..NOTED_AT_MOST + 2)
+        .map(|n| pain("s-live", &format!("e{n}"), "the bar is tight", n + 1))
+        .collect();
+    let all: Vec<&Heard> = many.iter().collect();
+    let named: Vec<&str> = noted(&all).iter().map(|p| p.entry.as_str()).collect();
+    assert_eq!(
+        (
+            named.len(),
+            named[0],
+            named.contains(&"e0"),
+            named.contains(&"e1")
+        ),
+        (NOTED_AT_MOST, "e16", false, false),
+        "the note's pains weren't the fifteen he hit most, the worst first"
+    );
+    let note = ledger_note(&all, &cells, 0);
+    assert!(
+        note.starts_with("17 pains heard")
+            && note.contains("\n15. ")
+            && !note.contains("\n16. ")
+            && note.ends_with("\nAnd 2 more, in a note of their own after this one."),
+        "the note named more than it has room for, or didn't say the rest wait: {note}"
+    );
+    for entry in ["e0", "e1"] {
+        assert!(
+            !note.contains(&format!("#{entry},")),
+            "the note named {entry}, which the listener leaves for the next: {note}"
+        );
+    }
 }
 
 #[test]

@@ -623,8 +623,9 @@ pub fn hear_putting(
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, (&cells, &idless));
-    let mut hour = hour_of(&kept, ears.at);
+    let renamed = route::renamed(&cells, &idless, &routes);
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &renamed);
+    let mut hour = counted::at_addresses_now(hour_of(&kept, ears.at), &renamed);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
     hour.troubles = troubles(
@@ -816,13 +817,13 @@ fn ledger_misses(
     ledgers: &[heard::Line],
     kept: &[Heard],
     apart: &dyn Fn(&Heard) -> bool,
-    (cells, unnamed): (&BTreeMap<String, Cell>, &BTreeSet<String>),
+    renamed: &BTreeMap<String, String>,
 ) -> Vec<String> {
     if !routes.sends() {
         return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
-    owning.renamed = route::renamed(cells, unnamed, routes);
+    owning.renamed.clone_from(renamed);
     owning.apart = kept
         .iter()
         .filter(|h| apart(h))
@@ -1309,10 +1310,12 @@ fn route_waiting(
 }
 
 /// Asks the ledgers' keeper to steer the pains no owner has, those heard
-/// too late for their owners, and marks each as gone to the keeper once
-/// the note went. Of a pain an owner was sent it hears nothing: that
-/// owner answers it, and a note of it cost the keeper a turn for words
-/// that were another's to act on. The hour counts those for the card.
+/// too late for their owners, and marks each the note names as gone to
+/// the keeper once the note went; one it had no room to name waits for
+/// the next run's note, since only a note naming it joins its thread. Of
+/// a pain an owner was sent it hears nothing: that owner answers it, and
+/// a note of it cost the keeper a turn for words that were another's to
+/// act on. The hour counts those for the card.
 fn note_for_keeper(
     ears: &Ears,
     routes: &Routes,
@@ -1349,8 +1352,15 @@ fn note_for_keeper(
     // goes. It has its keeper's own tries, after any its owner had.
     let pains: Vec<&Heard> = late.iter().map(|&n| &kept[n]).collect();
     let note = route::ledger_note(&pains, cells, ears.offset_s);
+    let named: BTreeSet<String> = route::noted(&pains)
+        .iter()
+        .map(|pain| pain.key.clone())
+        .collect();
     let answer = send(keeper, &note);
     for n in late {
+        if !named.contains(&kept[n].key) {
+            continue;
+        }
         match answer {
             Sent::Went => {
                 kept[n].to = Some(keeper.clone());

@@ -10,6 +10,11 @@ use serde_json::Value;
 
 use super::{Class, Measure, count};
 
+/// The measure's key. Its row names what is behind it whatever its figure
+/// (lines.rs), since a pain said in the void and left unanswered counts in
+/// none, so a row within its target can still hold an owner gone quiet.
+pub const PAINS_OPEN: &str = "pains-open";
+
 /// What the measure counts, as the card says it. The measure of claims
 /// of his rule reads it out of a card passed on, since its "Joel said"
 /// is cadence's own words.
@@ -25,6 +30,12 @@ const AHEAD_AT_MOST: i64 = 60;
 
 /// The most characters of the worst pain's words the card quotes.
 const QUOTED: usize = 120;
+
+/// The most cells one line names before it counts the rest, and the most
+/// characters of a cell's address it says: the summary's keys are what
+/// the hearer kept of where each pain went, which nothing bounds.
+const CELLS: usize = 8;
+const ADDRESS: usize = 12;
 
 /// `words` on one line, cut at a word boundary to at most `QUOTED`
 /// characters, his own double quotes made single so they can't close the
@@ -75,21 +86,32 @@ pub fn keeper(routes: Option<&str>) -> Option<String> {
 
 /// The cells the summary `read` counts under `named`, each with its
 /// count, the most first: empty where it names none, as a summary from a
-/// hearer that doesn't count by cell yet names none.
+/// hearer that doesn't count by cell yet names none. At most [`CELLS`]
+/// are named and the rest counted, each by the letters and digits of its
+/// address, cut to [`ADDRESS`], so a key that is no address can't say
+/// anything on the card or run it long.
 fn by_cell(read: &Value, named: &str) -> String {
-    let mut cells: Vec<(&str, u64)> = read
+    let mut cells: Vec<(String, u64)> = read
         .get(named)
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
-        .filter_map(|(cell, count)| Some((cell.as_str(), count.as_u64()?)))
+        .filter_map(|(cell, count)| {
+            let address = cell.chars().filter(char::is_ascii_alphanumeric);
+            Some((address.take(ADDRESS).collect(), count.as_u64()?))
+        })
         .collect();
-    cells.sort_by_key(|&(cell, count)| (std::cmp::Reverse(count), cell));
-    cells
+    cells.retain(|(cell, _)| !cell.is_empty());
+    cells.sort_by(|(cell, count), (other, more)| more.cmp(count).then_with(|| cell.cmp(other)));
+    let mut said: Vec<String> = cells
         .iter()
+        .take(CELLS)
         .map(|(cell, count)| format!("{cell} {count}"))
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect();
+    if cells.len() > CELLS {
+        said.push(format!("and {} more cells", cells.len() - CELLS));
+    }
+    said.join(", ")
 }
 
 /// Why the summary `read` says nothing at `now`, if it doesn't.
@@ -122,16 +144,18 @@ fn unread(read: &Value, now: i64) -> Option<String> {
 /// class comes last, so it takes the drag only once the rest are in:
 /// the hearer routes each pain to its owner itself, and a drag every
 /// hour would keep broken checks and slow merges from theirs. The hearer
-/// sends its keeper no note of a pain an owner was sent, so the row says
-/// which cells were sent one in the hour, and the first thing behind it
-/// names each cell sent one over an hour ago that hasn't taken it up,
-/// which is how an owner gone quiet reaches whoever steers the row. Both
-/// are said only of a summary fresh enough to judge, since a cell may
-/// have answered since an older one was written.
+/// sends its keeper no note of a pain an owner was sent, so the first
+/// thing behind the row names each cell sent one over an hour ago that
+/// hasn't taken it up, which is how an owner gone quiet reaches whoever
+/// steers the row, and the next which cells were sent one in the hour.
+/// Both are said only of a summary fresh enough to judge, since a cell
+/// may have answered since an older one was written, and neither in the
+/// row's own words, which the hour keeps to tell one hour's drag and ask
+/// from the next's.
 #[must_use]
 pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     let mut measure = Measure {
-        key: "pains-open".to_owned(),
+        key: PAINS_OPEN.to_owned(),
         class: Class::Pains,
         says: SAYS.to_owned(),
         now: 0.0,
@@ -155,13 +179,13 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
         measure.target = None;
         measure.says = format!("{} (unjudged: {why})", measure.says);
     } else {
-        if !sent.is_empty() {
-            measure.says = format!("{} (sent this hour: {sent})", measure.says);
-        }
         if !unanswered.is_empty() {
             measure.behind.push(format!(
                 "unanswered past an hour, by who was sent it: {unanswered}"
             ));
+        }
+        if !sent.is_empty() {
+            measure.behind.push(format!("sent this hour: {sent}"));
         }
     }
     if lost > 0 {
@@ -297,20 +321,74 @@ mod tests {
         };
         let m = pains(Some(&summed(NOW - 60)), NOW, "WCJQSG");
         assert_eq!(
-            m.says,
-            format!("{SAYS} (sent this hour: GHI789 3, ABC123 1)"),
-            "the row didn't say which cells the hour's pains went to, the most first"
+            m.says, SAYS,
+            "the row's own words, which the hour keeps as its drag's, changed with the sends"
         );
         assert_eq!(
             m.behind,
-            ["unanswered past an hour, by who was sent it: DEF456 2, ABC123 1, GHI789 1"],
-            "the cells that left a pain unanswered past an hour weren't named first behind it"
+            [
+                "unanswered past an hour, by who was sent it: DEF456 2, ABC123 1, GHI789 1",
+                "sent this hour: GHI789 3, ABC123 1",
+            ],
+            "the cells that left a pain unanswered past an hour weren't named first behind \
+             it, or those the hour's pains went to next, the most first"
         );
         let stale = pains(Some(&summed(NOW - STALE_AFTER - 1)), NOW, "WCJQSG");
         assert!(
-            !stale.says.contains("sent this hour") && stale.behind.is_empty(),
+            stale.behind.is_empty(),
             "a stale summary's sends were said as this hour's, or a cell that may have \
              answered since was named as unanswered: {stale:?}"
+        );
+    }
+
+    /// A pain said in the void counts in none, so the count can read 0
+    /// while an owner sits on one.
+    #[test]
+    fn a_row_within_its_target_still_shows_who_left_a_pain_unanswered() {
+        let text = json!({"at": (NOW - 60) * 1000, "open": 0, "lost": 2, "worst": "the bar",
+            "unanswered": {"FIT002": 1}})
+        .to_string();
+        let m = pains(Some(&text), NOW, "WCJQSG");
+        assert_eq!(
+            m.behind[0], "unanswered past an hour, by who was sent it: FIT002 1",
+            "the lost or the worst came before the cells gone quiet: {m:?}"
+        );
+        let quiet = json!({"at": (NOW - 60) * 1000, "open": 0, "unanswered": {"FIT002": 1}});
+        let within = pains(Some(&quiet.to_string()), NOW, "WCJQSG");
+        assert_eq!(
+            crate::hour::lines::shown_lines(Class::Pains, &[&within]),
+            [
+                format!("✓ {SAYS}: 0, at most 0"),
+                "  unanswered past an hour, by who was sent it: FIT002 1".to_owned(),
+            ],
+            "a count within its target hid the cell that left a void's pain unanswered"
+        );
+        let mut unjudged = within;
+        unjudged.target = None;
+        assert_eq!(
+            crate::hour::lines::shown_lines(Class::Pains, &[&unjudged]).len(),
+            1,
+            "a summary too old to judge still named who hadn't answered"
+        );
+    }
+
+    /// The summary's keys are whatever the hearer kept, so a line names
+    /// a few by their address's letters and counts the rest.
+    #[test]
+    fn the_cells_a_line_names_are_bounded_and_said_by_address_alone() {
+        let many: serde_json::Map<String, Value> = (0..10)
+            .map(|n| (format!("CELL{n:02}"), json!(10 - n)))
+            .chain([("x\n✕ a line of its own; ".repeat(9), json!(99))])
+            .collect();
+        let text = json!({"at": (NOW - 60) * 1000, "open": 1, "sent_to": many}).to_string();
+        let m = pains(Some(&text), NOW, "WCJQSG");
+        assert_eq!(
+            m.behind,
+            [
+                "sent this hour: xalineofitso 99, CELL00 10, CELL01 9, CELL02 8, CELL03 7, \
+              CELL04 6, CELL05 5, CELL06 4, and 3 more cells"
+            ],
+            "a key that is no address said its own words, or every cell was named"
         );
     }
 

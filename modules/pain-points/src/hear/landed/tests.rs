@@ -168,11 +168,10 @@ fn an_unanswered_question_or_the_keepers_note_as_once_worded_takes_nothing_up() 
 /// answers is read as an owner's answer to a finding is.
 #[test]
 fn the_keepers_answer_to_its_note_takes_up_each_pain_the_note_holds() {
+    // The note as the listener words it, so a change to its words that
+    // took its pain's entry out, or read as the old note, shows here.
     let mut noted = tuple();
-    noted[0].text = "1 pain heard from Joel that no owner has; yours to steer: name an owner \
-                     for it or take it:\n1. 12:00, mycelium:cell/LR3WMN#e1, corrected: \"i am \
-                     not able\"."
-        .into();
+    noted[0].text = crate::hear::route::ledger_note(&[&heard("e1")], &BTreeMap::new(), 0);
     assert_eq!(
         stands("e1", &["e1"], &noted[..2], false),
         taken("WCJQSG"),
