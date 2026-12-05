@@ -3810,6 +3810,45 @@ mod tests {
         (go, node)
     }
 
+    // Council 000037: a node that took a holder's ask and never answered
+    // kept its program waiting until a key.
+    #[tokio::test]
+    async fn a_program_whose_node_says_nothing_starts_by_itself() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let node = root.path().join("work.sock");
+        // It takes the ask, says that the turn waits once it is told
+        // to, and keeps the connection, saying nothing more.
+        let listener = tokio::net::UnixListener::bind(&node).expect("the node's socket binds");
+        let (says, told) = oneshot::channel::<()>();
+        let _silent = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("a holder asks");
+            let _ = told.await;
+            let _ = stream.write_all(b"{\"Ok\":\"Waits\"}\n").await;
+            std::future::pending::<()>().await;
+        });
+        let (dir, held, _holder) = holding_in(
+            root.path(),
+            Vec::new(),
+            Given(Vec::new()),
+            resuming(),
+            Some(node),
+        )
+        .await;
+        let mut window = Joined::join(socket(&dir, &held.id), FIRST_SIZE, None);
+        window.sees("Waiting its turn").await;
+        let began = Instant::now();
+        says.send(()).expect("the node stands");
+        window.sees("resumed-01a1-ab").await;
+        assert!(
+            began.elapsed() >= Duration::from_secs(10),
+            "it starts only once its node has said nothing for ten seconds: {:?}",
+            began.elapsed()
+        );
+        // Its wait is a step of its resume all the same.
+        let kept = resumes_kept(root.path(), 1).await;
+        assert_eq!(steps_of(&kept[0]), ["turn", "start", "drawn"], "{kept:?}");
+    }
+
     #[tokio::test]
     async fn a_resuming_program_waits_for_its_turn_from_the_node() {
         let root = tempfile::tempdir().expect("a temporary folder");
@@ -3847,10 +3886,10 @@ mod tests {
         let asked = asked.await.expect("the node was asked");
         assert_eq!(
             serde_json::from_str::<crate::wire::Request>(&asked).ok(),
-            Some(crate::wire::Request::Turn {
+            Some(crate::wire::Request::TurnTold {
                 session: "01a1-ab".to_owned()
             }),
-            "for the session it resumes"
+            "for the session it resumes, told while it waits"
         );
         // Its wait for its turn is a step of its resume, named by the
         // session its program resumes.
