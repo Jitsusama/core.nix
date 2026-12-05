@@ -247,6 +247,79 @@ function keptPlaceListed(place) {
     return opensKept(place.shared) ? "kept" : "";
 }
 
+// Which of the places a source leads to have their rows laid in the shut
+// card now, ahead of their first opening (Launcher.qml's layLedAhead):
+// each kept and not yet laid since the shell started (`places`, each `{
+// name, kept, laid }`), once the shell has warmed (`warmed`) and while
+// the card is shut with home held (`shut`, `homeHeld`), since laying them
+// takes the card from home for a turn. `later` says to ask again once
+// it's shut, with some still to lay and the card not theirs to take, or
+// with the shell still warming, when none is kept yet to be owed: a
+// notice come then would otherwise be asked for once, owe nothing, and
+// never be laid. Two shells' first Super+N onto the notices on screen
+// laid their rows in 19 and 13 ms, 36 and 51 to the frame, where the five
+// other openings onto them laid theirs in 3 to 7 and took 17 to 25, a
+// third shell's first among them, which had opened On ten times before
+// it (Joel's journal, 2026-12-03 16:21 to 2026-12-04 12:05).
+function laidAhead(card) {
+    const yet = card.places.filter(place => place.kept && !place.laid).map(place => place.name);
+    const free = card.warmed && card.shut && card.homeHeld;
+    return { lay: free ? yet : [], later: !free && (yet.length > 0 || !card.warmed) };
+}
+
+// What puts a laying off, for the journal, since a first Super+N that
+// still lays its rows late has no laying said before it and each cause
+// wants another fix: "" when nothing does. A card that isn't shut is up
+// for Joel (`up`), being drawn ahead by the shell with nobody looking
+// (`drawnAhead`), or on its way down.
+function laidAheadWaits(card) {
+    if (!card.warmed) {
+        return "the shell is still warming";
+    }
+    if (!card.shut && card.up) {
+        return "the card is up";
+    }
+    if (!card.shut) {
+        return card.drawnAhead ? "the card is being drawn ahead" : "the card hasn't fallen clear";
+    }
+    return card.homeHeld ? "" : "home isn't held";
+}
+
+// Whether every led place is laid since the shell started, when what
+// comes or is told owes no try: the notices' source tells on each word
+// from its daemon for as long as the shell runs, and each try woke the
+// shell half a second on to lay nothing.
+function ledAllLaid(places) {
+    return places.every(place => place.laid === true);
+}
+
+// What an ask for a try does, given whether one is owed (`due`), whether
+// one is waited for (`running`) and when that one was first asked
+// (`askedAt`): whether it starts the half second afresh, and the first
+// ask's time to keep. It starts it only within `LED_LATEST` ms of the
+// first ask the waiting try answers, so a run of notices closer together
+// than the half second, a chat program catching up after a resume, is
+// laid within that of its first and not when it goes quiet, which is
+// when Super+N is likeliest pressed. An ask with no try waiting is a
+// first one.
+const LED_LATEST = 2000;
+
+function ledAsk(ask, now) {
+    if (!ask.due) {
+        return { askedAt: ask.askedAt, restarts: false };
+    }
+    const askedAt = ask.running ? ask.askedAt : now;
+    return { askedAt, restarts: now - askedAt < LED_LATEST };
+}
+
+// Whether what a led place lists holds a notice's row, which is what it's
+// laid ahead for and what marks it laid. Desktop always lists its History,
+// so a place laid for any row would be laid once with that alone as the
+// shell started, and no notice come after it laid before its opening.
+function holdsNotice(rows) {
+    return rows.some(row => row.notice !== undefined);
+}
+
 // What a share begun as an opening shows what it kept does (Launcher.qml's
 // sharedMidOpening): "fill" fills it in at once, while it's yet to be
 // (`unfilled`), and "find" finds home at once, while it's yet to be found

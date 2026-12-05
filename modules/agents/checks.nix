@@ -26,6 +26,29 @@ onLinux {
   # needs Joel, who works and the day's dollars; and every word comes from
   # the launcher's own vocabulary.
   agents-makes-the-launchers-rows = pkgs.callPackage ./package.nix { };
+  # The kind of want the daemon and the shell leave to where a secret is
+  # released is the kind the node core locks reads such asks by, each read
+  # from its own line of code, so a lock moving to a mycelium that renamed
+  # it, or either rule's spelling drifting, fails here rather than the want
+  # quietly being listed in Needs You again.
+  a-secret-ask-is-spelt-as-its-node-spells-it =
+    let
+      kind = "secret-ask";
+      nodes = "${self.inputs.mycelium}/src/node/secret_asks.rs";
+      says =
+        file: pattern:
+        builtins.pathExists file
+        && lib.any (line: builtins.match pattern line != null) (
+          lib.splitString "\n" (builtins.readFile file)
+        );
+    in
+    holds "a-secret-ask-is-spelt-as-its-node-spells-it"
+      "The mycelium core locks (src/node/secret_asks.rs's KIND), the agents daemon (src/session.rs's SECRET_ASK) and the shell (Waiting.js's asksJoel) no longer all spell a secret ask's kind \"${kind}\", so a session asking for a secret would be listed in Needs You beside the ask itself: bring the three back to one spelling."
+      (
+        says nodes "[[:space:]]*(pub(\\([a-z:]+\\))? )?const KIND: &str = \"${kind}\";.*"
+        && says ./src/session.rs "const SECRET_ASK: &str = \"${kind}\";"
+        && says ../quickshell/Waiting.js "[[:space:]]*return wants\\.kind !== \"${kind}\";"
+      );
   # clippy finds nothing in the agents daemon, its tests included.
   agents-passes-clippy = passesClippy "agents-passes-clippy" (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account of a machine in a realm, following

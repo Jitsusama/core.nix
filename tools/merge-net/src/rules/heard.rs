@@ -59,6 +59,12 @@ pub fn speaks(
 /// The name git gives the list this program was built with, which each
 /// `needs` line keeps, or nothing when git can't say.
 pub fn answered_from() -> Option<String> {
+    named_by_git(rules::built_in())
+}
+
+/// The name git gives `text` as a file's contents, or nothing when git
+/// can't say.
+pub fn named_by_git(text: &str) -> Option<String> {
     let mut git = Command::new("git")
         .args(["hash-object", "--stdin"])
         .stdin(Stdio::piped())
@@ -66,12 +72,9 @@ pub fn answered_from() -> Option<String> {
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
-    // The list is a few thousand bytes, less than a pipe holds, so git
-    // reading it all before it prints can't stall this write.
-    git.stdin
-        .take()?
-        .write_all(rules::built_in().as_bytes())
-        .ok()?;
+    // git prints nothing until it has read it all, so this write can't
+    // stall on a pipe git has stopped reading.
+    git.stdin.take()?.write_all(text.as_bytes()).ok()?;
     let said = git.wait_with_output().ok()?;
     said.status
         .success()

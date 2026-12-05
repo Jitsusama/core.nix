@@ -36,6 +36,8 @@ mod git;
 mod holders;
 #[cfg(target_os = "linux")]
 mod host;
+#[cfg(target_os = "linux")]
+mod host_deletes;
 mod journal;
 mod keeps;
 mod ledger;

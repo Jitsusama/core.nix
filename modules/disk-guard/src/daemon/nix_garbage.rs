@@ -9,7 +9,6 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::host::Deletes;
 use crate::journal::Line;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
@@ -92,15 +91,6 @@ pub(super) const HELD_ENDED_GAP: f64 = 120.0;
 pub(super) const COLLECT_FIRST_REST: f64 = 120.0;
 
 pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
-
-/// How many times its own length the guard rests after a pass's delete
-/// before another short of nearly full, so deleting takes at most a fifth
-/// of the store's time. Nix ends every delete reading each entry of its
-/// links folder, whatever it deleted: on 21 November a machine's guard
-/// made 97 deletes, one pass's three finishing five to eight minutes
-/// apart, and one freeing 408 bytes nine minutes after the one before.
-/// Past nearly full the batches go back to back, room coming first.
-pub(super) const DELETE_REST: f64 = 4.0;
 
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes at most a
@@ -204,9 +194,11 @@ impl Guard {
         let Some(watched) = self.watched.get(&device) else {
             return;
         };
-        if (watched.band < Band::NearlyFull && self.deletes_resting(now))
-            || held_off(self.writers_held, watched.band)
-        {
+        let unpaid = self.delete_rest.unpaid();
+        let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
+            && self.delete_rest.resting(now)
+            && !self.pays_through_rest(watched.band, now);
+        if rested || held_off(self.writers_held, watched.band) {
             // Looked at again once the rest is over.
             self.collect = true;
             return;
@@ -250,23 +242,6 @@ impl Guard {
                 .flat_map(|batch| batch.paths)
                 .collect()
         })
-    }
-
-    /// Whether Nix's deletes still rest after the last at `now`.
-    pub(super) fn deletes_resting(&self, now: f64) -> bool {
-        self.deletes_rest.is_some_and(|until| now < until)
-    }
-
-    /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
-    /// took, from when the pass ended, and has the garbage looked at again
-    /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes) {
-        if let Some(took) = deletes.last {
-            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            self.deletes_rest = Some(ended + DELETE_REST * took);
-        }
-        self.collect |= deletes.again;
     }
 
     /// Rests the garbage's own passes once one left every path it was

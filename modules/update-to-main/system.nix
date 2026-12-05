@@ -2,7 +2,10 @@
 # the machine follows, the system it builds from them, whose signatures
 # count, who may ask, and how to tell the machine is whole after a switch.
 # nixos.nix and darwin.nix add what differs between them and run it as
-# root. src/lib.rs says what it does with an ask.
+# root. src/lib.rs says what it does with an ask. Long because it's one
+# set of options and the one config file they're written to, which the
+# daemon reads whole and refuses on a key it doesn't know, so each option
+# and the line it writes stay together.
 {
   config,
   lib,
@@ -547,6 +550,30 @@ in
         only log it.
       '';
     };
+    trustedBuilders = mkOption {
+      # An ed25519 public key, as Nix writes one, so a mistyped key fails
+      # here rather than refusing every ask as an unsigned system would.
+      type = types.listOf (types.strMatching "[^:[:space:]]+:[A-Za-z0-9+/]{43}=");
+      default = [ ];
+      example = [ "systems-1:6Ux3vGtMbb0Kc+/Lp5Vb0Q2uQfPBRp1aDhGcPI9lPvw=" ];
+      description = ''
+        Public keys, as Nix writes them (name:base64), a verified
+        signature by one of which on a system built elsewhere lets
+        `update-to-main ask --at self=COMMIT --at system=PATH` switch to
+        it without fetching, evaluating or building anything here. That
+        the system is this machine's main is the key holder's word, so
+        name only a key made for this door and this one machine, that
+        signs nothing but systems its holder built from this machine's
+        main: never a builder daemon's key, which signs every path it
+        builds for anyone who asks, nor one the machine takes paths by.
+        Only the system's own path is verified against these keys; what
+        it refers to is trusted as the store trusts it. The system must
+        also name this machine in its etc/hostname and, in a file
+        built-from at its top, the commit of main it was built from,
+        newer than the one the machine runs. None to build every system
+        here.
+      '';
+    };
     health = mkOption {
       type = types.listOf (types.nonEmptyListOf types.str);
       description = ''
@@ -646,6 +673,10 @@ in
           cfg.holdRestarts ++ cfg.holdChanges == [ ] && cfg.holdAccountRestarts == { }
           || cfg.system ? hold_given;
         message = "jitsusama.update-to-main's holds are for NixOS, where an asker can grant one.";
+      }
+      {
+        assertion = !(cfg.follows ? system);
+        message = "jitsusama.update-to-main.follows can't name an input system: an ask names a built system by it.";
       }
       {
         assertion = (cfg.builders == null && cfg.here == null) || cfg.elsewhere;
@@ -765,6 +796,10 @@ in
               curl = lib.getExe pkgs.curl;
             }
             // cfg.system.tools;
+          }
+          # Only when named, so a binary from before it never meets it.
+          // lib.optionalAttrs (cfg.trustedBuilders != [ ]) {
+            trusted_builders = cfg.trustedBuilders;
           }
           // removeAttrs cfg.system [
             "tools"

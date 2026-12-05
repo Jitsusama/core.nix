@@ -1,4 +1,6 @@
-use disk_guard::band::{Band, BtrfsSpace, Space, Thresholds};
+use disk_guard::band::{
+    Band, BtrfsSpace, DELETE_PAYS, DeleteRest, PassDeletes, RestBegun, Space, Thresholds,
+};
 use disk_guard::config::Bands;
 use disk_guard::units::Size;
 
@@ -137,4 +139,105 @@ fn btrfs_short_of_metadata_room_is_critically_full_whatever_data_says() {
     };
     tight.btrfs = Some(unallocated);
     assert_eq!(t.band(&tight, Band::Healthy), Band::Healthy);
+}
+
+/// The filesystems the store's rest is judged on: the store's own, and
+/// another the guard watches.
+const STORE: u64 = 7;
+const ELSEWHERE: u64 = 9;
+
+/// A pass on `device`, made `band`, whose last delete took two seconds
+/// and garbage the listing sized at `listed`, ending at `ended`.
+fn pass_on(device: u64, band: Band, listed: Option<u64>, ended: f64) -> PassDeletes {
+    PassDeletes {
+        store: Some(STORE),
+        device,
+        band,
+        last: Some(2.0),
+        listed,
+        ended,
+    }
+}
+
+#[test]
+fn only_a_pass_on_the_stores_disk_judges_its_rest_for_little() {
+    // A laptop's store can be a volume of its own beside its data: passes
+    // on the data's disk, in another band, would end the store's rest
+    // within minutes, and the deletes go back to back again.
+    let mut rest = DeleteRest::default();
+    assert_eq!(
+        rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 100.0)),
+        Some(RestBegun {
+            listed: 4096,
+            took: 2.0,
+            rest: 8.0
+        })
+    );
+    assert!(rest.unpaid(), "a nearly full delete of 4 KiB began no rest");
+    for band in [Band::Healthy, Band::Filling, Band::CriticallyFull] {
+        rest.after(pass_on(ELSEWHERE, band, None, 101.0));
+        assert!(rest.unpaid(), "a pass on another disk, {band:?}, ended it");
+    }
+    let paid = pass_on(ELSEWHERE, Band::NearlyFull, Some(DELETE_PAYS), 102.0);
+    rest.after(paid);
+    assert!(rest.unpaid(), "another disk's GiB ended it");
+    let unknown = PassDeletes {
+        store: None,
+        ..pass_on(STORE, Band::Healthy, None, 103.0)
+    };
+    rest.after(unknown);
+    assert!(rest.unpaid(), "a pass with the store unknown ended it");
+    rest.after(pass_on(STORE, Band::Filling, None, 104.0));
+    assert!(!rest.unpaid(), "the store's disk filling kept it");
+}
+
+#[test]
+fn a_rest_for_little_is_said_as_it_begins_and_not_again_until_one_pays() {
+    let mut rest = DeleteRest::default();
+    let little = |rest: &mut DeleteRest, ended| {
+        rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), ended))
+    };
+    assert!(little(&mut rest, 100.0).is_some(), "a rest began unsaid");
+    assert_eq!(little(&mut rest, 200.0), None, "said again while it held");
+    let paid = rest.after(pass_on(STORE, Band::NearlyFull, Some(DELETE_PAYS), 300.0));
+    assert_eq!(paid, None, "said as it ended");
+    assert!(!rest.unpaid(), "a GiB delete kept it");
+    assert!(little(&mut rest, 400.0).is_some(), "a new rest went unsaid");
+    // A pass whose deletes took nothing says nothing either way.
+    let nothing = PassDeletes {
+        last: None,
+        ..pass_on(STORE, Band::NearlyFull, None, 500.0)
+    };
+    assert_eq!(rest.after(nothing), None);
+    assert!(rest.unpaid(), "a pass that took nothing ended it");
+}
+
+#[test]
+fn the_rest_runs_from_the_last_deletes_end_and_a_pass_without_one_moves_it_not() {
+    let mut rest = DeleteRest::default();
+    assert!(!rest.resting(0.0), "rested before any delete");
+    rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 100.0));
+    assert!(rest.resting(107.9), "went within four times the last");
+    assert!(!rest.resting(108.0), "held past four times the last");
+    let none = PassDeletes {
+        last: None,
+        ..pass_on(ELSEWHERE, Band::Healthy, None, 200.0)
+    };
+    rest.after(none);
+    assert!(rest.resting(107.9), "a pass with no delete moved the rest");
+}
+
+#[test]
+fn the_stores_disk_measured_short_of_nearly_full_ends_a_rest_for_little_between_passes() {
+    // A disk freed by hand while its pass rests, then filling again, would
+    // otherwise arrive at nearly full already resting.
+    let mut rest = DeleteRest::default();
+    rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 100.0));
+    rest.measured(Band::NearlyFull);
+    assert!(rest.unpaid(), "nearly full ended it");
+    rest.measured(Band::CriticallyFull);
+    assert!(!rest.unpaid(), "critically full kept it");
+    rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 200.0));
+    rest.measured(Band::Filling);
+    assert!(!rest.unpaid(), "filling kept it");
 }

@@ -262,7 +262,31 @@ forward to go, and holds judge it as they judge a head. `--at
 self=COMMIT` pins the flake's own repository the same way: the machine
 builds main at COMMIT, once main's head is shown to hold it, rather than
 at a head that moved since, so a switch can build exactly what a build
-made ahead of it was made from. An input of an
+made ahead of it was made from. `--at system=PATH` beside `--at
+self=COMMIT` switches to a system built elsewhere, fetching, evaluating
+and building nothing here, for a machine whose person would feel its own
+build. PATH must be in the store, a system the machine's kind switches
+to, not content-addressed, and signed by one of the public keys the
+module's `trustedBuilders` names, as Nix verifies; none are named by
+default. Only PATH itself is verified against those keys; what it
+refers to is trusted as the store trusts it. That PATH is main's build
+is the key holder's word, so a key is named only when it is made for
+this door and this one machine, never a builder daemon's, which signs
+whatever it builds, nor one the machine takes paths by. A signature
+doesn't age, so PATH must also say, in its own files, that it's this
+machine's and which commit of main it was built from: `etc/hostname`
+naming what the running system names, and `built-from` holding the
+commit as 40 lowercase hex with no newline, which a machine's
+configuration writes with `system.systemBuilderCommands` where its builder
+gives the commit. That commit must be COMMIT, be on main, and descend from
+the one the machine last switched to without being it, so an older system
+the key signed, a branch's, or another machine's, is refused; once switched, it's the commit
+the next update judges main from. A hold on any commit, a holds file that
+doesn't read or a held change refuses the ask, no input may be named
+beside `self`, and a system whose boot is checked is built here. PATH is
+kept from collection once nothing cheap refuses it, so the asker needn't
+root it. A key is taken out by dropping it from the option and switching.
+An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
 main: it moves when an ask names it, or as its lock moves, so a merge to a
