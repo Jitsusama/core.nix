@@ -144,8 +144,11 @@ fn based(repo: &Path, head: &str, main: &str) -> Option<String> {
 }
 
 /// Whether `lock-after.txt` at the merge base of `head` and `main`, where
-/// `needs` read it, is as `main` holds it; a list neither holds is the
-/// same, and lets nothing through.
+/// `needs` read it, names the inputs `main`'s does; a list neither holds
+/// is the same, and lets nothing through. The inputs are compared, as
+/// must-run.txt's areas are, never the file's text: by its text, a
+/// comment edited on main sent each open lock change to take main in
+/// and gate again for nothing.
 fn lock_same(repo: &Path, head: &str, main: &str) -> bool {
     let Ok(base) = crate::git_at(repo, &["merge-base", head, main]) else {
         return false;
@@ -154,13 +157,13 @@ fn lock_same(repo: &Path, head: &str, main: &str) -> bool {
         crate::git_at(
             repo,
             &[
-                "rev-parse",
-                "--verify",
-                "--quiet",
+                "cat-file",
+                "blob",
                 &format!("{commit}:{}", lock::LOCK_AFTER),
             ],
         )
         .ok()
+        .map(|text| lock::lock_after(&text))
     };
     named(&base) == named(main)
 }
@@ -345,6 +348,33 @@ mod tests {
         assert!(
             !judge.speaks("old", Some(&mains)),
             "a lock judged by another list of inputs than main's spoke"
+        );
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn a_locks_list_of_inputs_is_compared_by_the_inputs_it_names() {
+        // #8100's council, F30 and F51: the list was compared by its
+        // text, so a comment on main held off a lock it changed nothing
+        // for.
+        let repo = repo("lock-inputs");
+        let git = |arguments: &[&str]| crate::tests::git_in(&repo, arguments);
+        git(&["checkout", "-q", "main"]);
+        std::fs::write(
+            repo.join(lock::LOCK_AFTER),
+            "# the nodes' own input\nmycelium\n",
+        )
+        .unwrap();
+        git(&["commit", "-qam", "say what the list holds"]);
+        assert!(
+            lock_same(&repo, "new", "main"),
+            "a comment in main's list of inputs held off a lock it names the same inputs for"
+        );
+        std::fs::write(repo.join(lock::LOCK_AFTER), "mycelium\nnixpkgs\n").unwrap();
+        git(&["commit", "-qam", "let nixpkgs move alone"]);
+        assert!(
+            !lock_same(&repo, "new", "main"),
+            "a lock judged by fewer inputs than main's list names was taken as judged by it"
         );
         std::fs::remove_dir_all(&repo).unwrap();
     }
