@@ -1,0 +1,427 @@
+use std::sync::Arc;
+
+use serde_json::json;
+
+use super::*;
+
+/// When each case judges, past every mark its presences carry.
+const NOW: i64 = 1_796_321_306_621;
+
+fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {
+    Presence {
+        session: session.to_owned(),
+        body: Arc::new(body),
+        elsewhere: elsewhere.map(str::to_owned),
+        lives: true,
+        unreachable_since: None,
+    }
+}
+
+/// Where kestrel's, osprey's and this machine's sessions live, as a
+/// link to kestrel, a `worker` or not, judges them.
+fn lives_as(worker: bool) -> Lives {
+    Lives::of(
+        &[
+            presence(
+                "kestrel-1",
+                Some("kestrel"),
+                json!({"addresses": ["20KSI7"], "groups": ["#quest/root/4uhc5q"]}),
+            ),
+            presence(
+                "osprey-1",
+                Some("osprey"),
+                json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
+            ),
+            presence("here-1", None, json!({"addresses": ["7ARV2T"]})),
+        ],
+        "kestrel",
+        worker,
+        NOW,
+    )
+}
+
+fn lives() -> Lives {
+    lives_as(true)
+}
+
+#[test]
+fn a_message_goes_where_a_peer_it_names_lives_or_none_is_known() {
+    // Proves a message is used where its addressee or a member of its
+    // group lives, or, over a link not a worker's, where it names a
+    // peer known nowhere, and not where every peer it names lives
+    // elsewhere.
+    let lives = lives();
+    let passing = lives_as(false);
+    let none = |_: &str| None;
+
+    assert!(lives.use_for(&json!({"to": ["@20ksi7"]}), none));
+    assert!(lives.use_for(&json!({"to": ["#quest/4uhc5q"]}), none));
+    assert!(lives.use_for(&json!({"to": ["#quest/root"]}), none));
+    assert!(passing.use_for(&json!({"to": ["@CIJMZQ"]}), none));
+    assert!(passing.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), none));
+    assert!(!lives.use_for(&json!({"to": ["@16V6F4"]}), none));
+    assert!(!lives.use_for(&json!({"to": ["@7ARV2T", "#harness"]}), none));
+}
+
+#[test]
+fn a_group_is_judged_only_over_a_link_to_a_worker() {
+    // Proves a message for a group whose only known member lives on
+    // osprey still goes to kestrel when kestrel is no worker, since it
+    // may pass it on to members never heard of here, and is held back
+    // from kestrel only as a worker; an address is judged either way.
+    let unknown = |_: &str| None;
+    let node = lives_as(false);
+    let worker = lives_as(true);
+
+    assert!(node.use_for(&json!({"to": ["#harness"]}), unknown));
+    assert!(!worker.use_for(&json!({"to": ["#harness"]}), unknown));
+    assert!(!node.use_for(&json!({"to": ["@16V6F4"]}), unknown));
+}
+
+#[test]
+fn a_worker_is_sent_no_message_for_a_peer_no_presence_names() {
+    // Proves a message for a peer no presence names is held back from
+    // a worker, which passes no message on, and still goes to a far
+    // end that may. Sent to workers too, each peer that ended, or
+    // whose presence was gone for a moment, had its last hour of
+    // messages sent over every room's link: 146 to each room for one
+    // peer in one minute on 5 December.
+    let unknown = |_: &str| None;
+    let node = lives_as(false);
+    let worker = lives_as(true);
+
+    assert!(node.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+    assert!(!worker.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+    assert!(!worker.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), unknown));
+    assert!(worker.use_for(&json!({"to": ["@20KSI7", "@CIJMZQ"]}), unknown));
+    assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "@20KSI7"]}), unknown));
+    assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "#nobody"]}), unknown));
+
+    // A session the worker sent that says the address, as one its
+    // presence lists or as its own id, is reached by it there,
+    // whatever was kept of its presence; one known elsewhere isn't.
+    let said = [
+        Reached::said("lane-1", &json!({"addresses": ["cijmzq", "16V6F4"]})),
+        Reached::said("lane-2", &json!({})),
+    ];
+    let heard = lives_as(true).hearing(&said);
+    assert!(heard.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+    assert!(heard.use_for(&json!({"to": ["@lane-2"]}), unknown));
+    assert!(!heard.use_for(&json!({"to": ["@LANE-3"]}), unknown));
+    assert!(!heard.use_for(&json!({"to": ["@16V6F4"]}), unknown));
+    let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
+    assert!(worker.use_for(&json!({"to": ["@CIJMZQ"], "re": "asked"}), answers));
+}
+
+// The owner's ruling with #891's go: a worker's session may list
+// no peer's own group, so none was ever named over a worker's link
+// and a word sent to one, known nowhere as a group, went to every
+// worker there is, as a word to a peer no presence names did until
+// it was held back. It is that peer's address spelled another way.
+#[test]
+fn a_peers_own_group_goes_to_a_worker_only_where_its_address_would() {
+    let none = |_: &str| None;
+    let to = |target: &str| json!({"to": [target]});
+    let worker = lives_as(true);
+
+    // Where a session of the worker's is that peer, however the
+    // group is spelled, and one under it too.
+    for there in ["#peer/20ksi7", "#Peer.20KSI7", "#peer/20ksi7/notes"] {
+        assert!(worker.use_for(&to(there), none), "{there}");
+    }
+    // Not where the peer lives elsewhere, nor where no presence
+    // names it and no session of the worker's says it is that peer.
+    for elsewhere in [
+        "#peer/16v6f4",
+        "#PEER.16V6F4",
+        "#peer/16v6f4/notes",
+        "#peer/cijmzq",
+        "#peer.cijmzq.notes",
+    ] {
+        assert!(!worker.use_for(&to(elsewhere), none), "{elsewhere}");
+    }
+    // A session the worker sent that says the address is reached
+    // by the group as it is by the address, whatever was kept of it.
+    let names = json!({"addresses": ["cijmzq", "16V6F4"]});
+    let said = [Reached::said("lane-1", &names)];
+    let heard = lives_as(true).hearing(&said);
+    assert!(heard.use_for(&to("#peer/cijmzq"), none));
+    assert!(heard.use_for(&to("#peer/lane-1"), none), "its own id");
+    assert!(!heard.use_for(&to("#peer/16v6f4"), none), "known elsewhere");
+    // It answers a message from there, as a word to an address may.
+    let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
+    let answer = json!({"to": ["#peer/cijmzq"], "re": "asked"});
+    assert!(worker.use_for(&answer, answers));
+    // One held back leaves the rest it is sent to still judged.
+    let both = |one: &str, other: &str| json!({"to": [one, other]});
+    assert!(worker.use_for(&both("#peer/16v6f4", "@20KSI7"), none));
+    assert!(worker.use_for(&both("#peer/cijmzq", "#nobody"), none));
+    assert!(!worker.use_for(&both("#peer/16v6f4", "#harness"), none));
+
+    // The group of every peer, named alone, is no one peer's: it
+    // goes as a group known nowhere does. So does a word that names
+    // no peer after it.
+    for every in ["#peer", "#peer/", "#peer//notes"] {
+        assert!(worker.use_for(&to(every), none), "{every}");
+    }
+    // Another link may pass it on, so there it goes as any group,
+    // one of a peer known elsewhere too, whose address is held.
+    assert!(lives_as(false).use_for(&to("#peer/cijmzq"), none));
+    assert!(lives_as(false).use_for(&to("#peer/16v6f4"), none));
+    assert!(!lives_as(false).use_for(&to("@16V6F4"), none));
+}
+
+#[test]
+fn what_a_session_says_it_is_reached_by_is_what_its_presence_is_judged_by() {
+    // Proves a session's word counts for its own id, the address
+    // it always has and the addresses its presence is judged by,
+    // those spelled as an address and the first 64 of them, and
+    // for nothing else it lists: a link holds what each of a
+    // worker's sessions said for as long as it lives, a presence
+    // may list as many names as a frame holds, and a name past
+    // those judged was named in no refusal and kept in no
+    // presence, yet took mail (our council, 5 December 2026). Its
+    // own address is listed last, after each quest it was on, so
+    // it counts however many come before it.
+    let session = "20261205-0a1b2c3d4e5f";
+    let mut many = vec!["not an address".to_owned()];
+    many.extend((0..2000).map(|n| format!("addr{n:04}")));
+    many.push("2c3d4e5f".to_owned());
+    let Reached(counted) = Reached::said(session, &json!({"addresses": many}));
+    assert!(
+        counted.len() <= 66,
+        "{} names are counted for one session",
+        counted.len()
+    );
+    assert!(
+        ["20261205-0A1B2C3D4E5F", "ADDR0000", "ADDR0063"]
+            .iter()
+            .all(|name| counted.contains(*name)),
+        "its own id and the first 64 addresses it lists count"
+    );
+    assert!(
+        counted.contains("2C3D4E5F"),
+        "its own address counts, listed past the 64 as it is"
+    );
+    let Reached(unlisted) = Reached::said(session, &json!({"addresses": ["addr0000"]}));
+    assert!(
+        !unlisted.contains("2C3D4E5F"),
+        "one that doesn't list its own address isn't reached by it"
+    );
+    assert!(
+        !counted.contains("NOT AN ADDRESS"),
+        "one no address is spelled as counts for nothing"
+    );
+    assert!(
+        !counted.contains("ADDR0064") && !counted.contains("ADDR1999"),
+        "one past the 64 counts for nothing"
+    );
+}
+
+#[test]
+fn a_message_whose_addressing_cant_be_judged_goes() {
+    // Proves a message with no targets, or one that isn't an address
+    // or a group, is taken as usable anywhere.
+    let lives = lives();
+    let none = |_: &str| None;
+
+    assert!(lives.use_for(&json!({"text": "no one named"}), none));
+    assert!(lives.use_for(&json!({"to": []}), none));
+    assert!(lives.use_for(&json!({"to": ["@16V6F4", "person"]}), none));
+    assert!(lives.use_for(&json!({"to": [7]}), none));
+    assert!(lives.use_for(&json!({"to": ["@"]}), none));
+    assert!(lives.use_for(&json!({"to": ["#"]}), none));
+}
+
+#[test]
+fn an_answer_goes_where_what_it_answers_came_from() {
+    // Proves a message answering one from a peer there is used there,
+    // though it is sent to a peer elsewhere.
+    let lives = lives();
+    let earlier = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
+
+    assert!(lives.use_for(&json!({"to": ["@16V6F4"], "re": "asked"}), earlier));
+    assert!(!lives.use_for(&json!({"to": ["@16V6F4"], "re": "other"}), earlier));
+}
+
+#[test]
+fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
+    // Proves a message for a peer on a machine out of reach still goes
+    // over a link that may carry it there, as though no presence named
+    // the peer, while one reached is judged as ever; a worker, which
+    // carries nothing on, is sent neither.
+    let mut unreached = presence(
+        "osprey-1",
+        Some("osprey"),
+        json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
+    );
+    unreached.unreachable_since = Some(1_793_046_604_647);
+    let reached = presence("tern-1", Some("tern"), json!({"addresses": ["2AF2DH"]}));
+    let known = [unreached, reached];
+    let lives = Lives::of(&known, "kestrel", false, NOW);
+    let worker = Lives::of(&known, "kestrel", true, NOW);
+    let none = |_: &str| None;
+
+    assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
+    assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
+    assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
+    assert!(!worker.use_for(&json!({"to": ["@16V6F4"]}), none));
+    assert!(worker.use_for(&json!({"to": ["#harness"]}), none));
+}
+
+#[test]
+fn a_peer_whose_machine_is_linking_again_still_lives_where_it_was() {
+    // Proves a peer on a machine out of reach for less than
+    // UNREACHED_STILL_COUNTS, as every machine is just after a node
+    // starts again, still counts on that machine, so what is held back
+    // for it stays held back from kestrel; at the limit it is gone.
+    let unreached = |since: i64| {
+        let mut osprey = presence(
+            "osprey-1",
+            Some("osprey"),
+            json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
+        );
+        osprey.unreachable_since = Some(since);
+        osprey
+    };
+    let none = |_: &str| None;
+    let just = Lives::of(&[unreached(NOW - 9_000)], "kestrel", false, NOW);
+    assert!(!just.use_for(&json!({"to": ["@16V6F4"]}), none));
+    let lent = Lives::of(&[unreached(NOW - 9_000)], "kestrel", true, NOW);
+    assert!(!lent.use_for(&json!({"to": ["#harness"]}), none));
+
+    let since = NOW - UNREACHED_STILL_COUNTS;
+    let gone = Lives::of(&[unreached(since)], "kestrel", false, NOW);
+    assert!(gone.use_for(&json!({"to": ["@16V6F4"]}), none));
+}
+
+#[test]
+fn a_spelling_that_folds_into_another_address_hears_nothing_of_it() {
+    // Proves an address is folded as ASCII alone: kestrel spelling
+    // osprey's address with a long s, which Unicode upper cases to S,
+    // is sent none of osprey's words.
+    let lives = Lives::of(
+        &[
+            presence(
+                "kestrel-1",
+                Some("kestrel"),
+                json!({"addresses": ["\u{17f}AK9FZ"]}),
+            ),
+            presence("osprey-1", Some("osprey"), json!({"addresses": ["SAK9FZ"]})),
+        ],
+        "kestrel",
+        true,
+        NOW,
+    );
+
+    assert!(!lives.use_for(&json!({"to": ["@SAK9FZ"]}), |_: &str| None));
+}
+
+/// Where kestrel's one session lists `kestrels` and osprey's
+/// `ospreys`, as kestrel's link, a worker's, judges.
+fn listing(kestrels: &str, ospreys: &str) -> Lives {
+    Lives::of(
+        &[
+            presence("kestrel-1", Some("kestrel"), json!({"groups": [kestrels]})),
+            presence("osprey-1", Some("osprey"), json!({"groups": [ospreys]})),
+        ],
+        "kestrel",
+        true,
+        NOW,
+    )
+}
+
+// The owner's note on #819: a worker's socket keeps a group as
+// the mesh writes it, and the link matched one by its letters as
+// they were said, lower case. The mesh reads `.` and `/` alike
+// between a group's parts, so a session that listed a group one
+// way was held to live outside it when a message, or a member
+// elsewhere, spelled it the other, and heard none of it.
+#[test]
+fn a_group_is_matched_as_the_mesh_writes_it_however_it_is_spelled() {
+    let none = |_: &str| None;
+    let to = |group: &str| json!({"to": [group]});
+
+    let dotted = listing("#Repo.Mycelium", "#repo/mycelium");
+    assert!(dotted.use_for(&to("#repo/mycelium"), none), "a member");
+    assert!(dotted.use_for(&to("#REPO.MYCELIUM"), none), "a member");
+    assert!(dotted.use_for(&to("#repo"), none), "one above its group");
+    let slashed = listing("#repo/mycelium", "#repo.mycelium");
+    assert!(slashed.use_for(&to("#Repo.Mycelium"), none), "a member");
+
+    // One only another machine's session lists is still held back,
+    // however either spells it: the first by how a presence is
+    // read, the second by how a target is too.
+    let elsewhere = listing("#harness", "#Repo.Mycelium");
+    assert!(!elsewhere.use_for(&to("#repo/mycelium"), none));
+    assert!(
+        !elsewhere.use_for(&to("#repo.mycelium"), none),
+        "a target is read as a presence's group is"
+    );
+}
+
+// Our round on #850 (F25 to F31): the rule first read a group
+// through the mesh and kept the letters of any word it read none
+// in, of a peer's own, and of one beyond ASCII. A word kept so and
+// one rewritten no longer met, so some that matched before
+// stopped; and the mesh and a worker's socket fold by Unicode,
+// which the link refused. It is one rule for every word. In each
+// row osprey lists what makes the group known, so a miss at
+// kestrel is held back and no row passes as known nowhere. Our
+// second round (F56, F57): a target read wrongly is known nowhere
+// and goes everywhere, so each odd spelling is sent to in a row
+// that must be held back; and nothing held the `.` being read
+// before the case is lowered.
+#[test]
+fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
+    let none = |_: &str| None;
+    let to = |group: &str| json!({"to": [group]});
+    // What kestrel lists, what osprey lists, what is sent to, and
+    // whether kestrel's link uses it.
+    let rows = [
+        // No group to the mesh: by its letters, lower case.
+        ("#Odd Word", "#odd word", "#odd word", true),
+        ("#harness", "#Odd Word", "#odd word", false),
+        ("#harness", "#odd word", "#ODD Word", false),
+        // A group to the mesh, sent to in capitals and dotted.
+        ("#harness", "#repo/mycelium", "#REPO.MYCELIUM", false),
+        // Nor is its `.` told from its `/`.
+        ("#Odd Word.x", "#odd word/x", "#odd word/x", true),
+        // One under a group, itself no group to the mesh, is under
+        // it still, as it was by its letters.
+        ("#a.b/c d", "#a.b", "#a.b", true),
+        ("#a.b/caf\u{e9}", "#a/b", "#A.B", true),
+        // A peer's own spelled as a group is no session's to list
+        // over a worker's link, so listing it there brings none of
+        // it, and it is held back where its peer lists it elsewhere.
+        ("#peer.abc", "#peer/abc", "#Peer/ABC", false),
+        ("#harness", "#peer.abc", "#peer/abc", false),
+        ("#peer.abc/x", "#peer/abc", "#peer.abc", false),
+        // An address listed as a group is under no group.
+        ("@a.b", "#peer/a/b", "#peer/a", false),
+        // A quest named down another's chain, dotted.
+        ("#Quest.root.4uhc5q", "#quest/4uhc5q", "#quest/4uhc5q", true),
+        // Case folds as the mesh folds it, by Unicode: the Kelvin
+        // sign is a `k` there, in a presence and in a target.
+        ("#\u{212a}in", "#kin", "#kin", true),
+        ("#harness", "#kin", "#\u{212a}in", false),
+        ("#harness", "#\u{212a}in", "#kin", false),
+        // A capital sigma is lowered by what follows it, a `.` read
+        // past and a `/` not: the `.` is read first, so the word
+        // spelled both ways is one.
+        (
+            "#\u{391}\u{3a3}.x",
+            "#\u{391}\u{3a3}/x",
+            "#\u{391}\u{3a3}/x",
+            true,
+        ),
+    ];
+    for (kestrels, ospreys, sent, used) in rows {
+        let lives = listing(kestrels, ospreys);
+        assert_eq!(
+            lives.use_for(&to(sent), none),
+            used,
+            "kestrel lists {kestrels}, osprey {ospreys}, sent to {sent}"
+        );
+    }
+}
