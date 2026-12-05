@@ -34,6 +34,9 @@
 //! the asker's word of itself. So one room reads from another a
 //! quest both hold while the machine that made them can't be
 //! reached, and the record is as fresh as the maker's last word.
+//! Unlike the marks above, this one says why it couldn't be looked
+//! at, and one this machine last kept with a fault, or whose maker's
+//! name it can't read, is no yes either.
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
@@ -347,8 +350,8 @@ enum Went {
     /// The other end doesn't reach the quest.
     Unreached,
     /// This machine can't say whether the other end reaches the
-    /// quest, and why, as the log says it: a ledger or a README of
-    /// its own it couldn't read.
+    /// quest, and why, as the log says it: a ledger, a README or a
+    /// record of its own it couldn't read.
     Unread(String),
     /// This machine's node answered it.
     Answered,
@@ -554,8 +557,10 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
 pub(super) enum Unreached {
     /// By this machine's marks, each read, it doesn't reach the quest.
     ByMarks,
-    /// A ledger or a README on the way couldn't be read, so this
-    /// machine can't say that it reaches the quest: which, and why.
+    /// A ledger or a README on the way couldn't be read, or, of a
+    /// machine beside this one, the record of what it was given, so
+    /// this machine can't say that it reaches the quest: which, and
+    /// why.
     Unread(String),
 }
 

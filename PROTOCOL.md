@@ -1075,14 +1075,25 @@ The lines are:
     shares still in its own right which the machine that made it
     said this end was given too
     ([A Shared Quest](#a-shared-quest), `given`), by that record on
-    its own disk and never by this end's word. Nothing under or
-    above such a quest is reached through it, a record the
-    answering machine can't look at is no yes, and any other quest
-    is refused in one line, the same whether it is held there or
-    not. So a room reads a quest it was given from a room beside it
-    while the machine that made them both can't be reached, once a
-    room's node asks one. Any other end is refused.
-    And it answers only for a quest this end reaches by the answering
+    its own disk and never by this end's word. The record is read
+    under this end's name, so the name must be more than its
+    hello's: its link came in by a key pinned to it. A link the
+    answering machine dialled proves an address and no name, so of
+    two rooms the one that dialled answers the other none yet, and
+    says so: between two rooms the larger name dials, so a room
+    with the smaller name is refused by one with a larger, until a
+    dialled line its maker told a room is taken for proof too.
+    Nothing under or above such a quest is reached through
+    it, a record the answering machine can't look at, or last kept
+    with a fault, is no yes, and any other quest is refused in one
+    line, the same whether it is held there or not. Until the
+    answering machine's own node has said what it declares, it
+    refuses a machine beside it as one to `ask again`. So a room
+    reads a quest it was given from a room beside it while the
+    machine that made them both can't be reached, once a room's
+    node asks one. Any other end is refused.
+    A worker, or a machine made, is answered only for a quest it
+    reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
     it was given that is shared still in its own right, and one under
     such a quest that no worker began, as the READMEs there name each
@@ -2452,6 +2463,11 @@ link. By that record alone a room answers a room beside it for a quest
 both were given ([A Link](#a-link), `Hypha`), so it is as fresh as the
 maker's last word: a machine taken out of a quest's set while no link
 to the maker stands is answered until the maker says the set again.
+A record kept with a fault leaves a file `siblings-unkept` beside it
+until one is next kept with none, and no ask is answered by the record
+while that file is there, nor while `made-by` can't be read or names
+no machine; a folder of the record that is a link is no record. Where
+the disk takes no file at all, the record stands as it was.
 
 Nothing is kept of what the other end says of a quest while none is
 shared with it. A link ends, and is dialled again, where its ends

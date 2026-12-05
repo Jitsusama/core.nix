@@ -464,7 +464,9 @@ pub enum Frame {
     /// says it ([`hyphae`]). Sent only to an end that said it `hyphae`.
     /// Answered by [`Frame::Started`], and only where the asking end is
     /// a worker of this machine or a machine its node made, and reaches
-    /// the quest by this machine's own marks ([`hyphae::reaches`]).
+    /// the quest by this machine's own marks ([`hyphae::reaches`]), or
+    /// is a machine beside this one that the machine that made this
+    /// one said was given the quest too ([`hyphae::reaches_beside`]).
     Hypha {
         /// Which ask, so what it answers finds it.
         ask: u64,
@@ -2355,6 +2357,70 @@ fn lends_to(starting: Option<&Starting>, borrows: bool) -> Lending {
     }
 }
 
+/// How an end that asks this one for a quest stands to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    /// It is this machine's worker, or a machine its node made, and
+    /// is answered by what this machine gave it.
+    Given,
+    /// It is a machine beside this one, answered by what the machine
+    /// that made this one said both were given.
+    Is,
+    /// It would be one beside, once this machine's own node says
+    /// what it declares.
+    NotYet,
+    /// It would be one beside, had its link come in by its own key:
+    /// its name is its hello's word alone.
+    Unproven,
+    /// It is neither, and is answered no quest.
+    Neither,
+}
+
+impl Beside {
+    /// Why `other` is answered no quest by `here`, where it isn't.
+    fn refusal(self, here: &str, other: &str) -> Option<String> {
+        match self {
+            Self::Given | Self::Is => None,
+            Self::NotYet => Some(format!(
+                "{here} answers {other}, a machine beside it, once its own node says what \
+                 it declares; ask again"
+            )),
+            Self::Unproven => Some(format!(
+                "{here} answers a machine beside it only over a link that came in by that \
+                 machine's own key, and this one with {other} didn't"
+            )),
+            Self::Neither => Some(format!(
+                "{here} answers a quest only for its workers and the machines it made, and \
+                 {other} is neither"
+            )),
+        }
+    }
+}
+
+/// How an end that is neither this machine's worker nor a machine it
+/// made stands to it when it asks for a quest, by what each end is
+/// (`here` and `there`), whether the other `made` this machine, and
+/// whether the other is `proven` to be its machine. Only a machine
+/// that declared itself a worker, and didn't make this one, is one
+/// beside it, and only a machine that declares itself a worker
+/// answers one: a lasting machine was made by none, so no record it
+/// holds is its maker's word. The record is read under the asker's
+/// name, so that name must be more than its hello's word: the link
+/// came in by a key pinned to it. A link this machine dialled proves
+/// an address and not a name (20JEF4 85e24afc), so of two rooms the
+/// one that dialled answers the other nothing yet.
+const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
+    if made || !matches!(there, There::Worker) {
+        return Beside::Neither;
+    }
+    match here {
+        Here::Worker if proven => Beside::Is,
+        Here::Worker => Beside::Unproven,
+        Here::Asking | Here::Unsaid => Beside::NotYet,
+        Here::Unjudged | Here::Lasting => Beside::Neither,
+    }
+}
+
 /// What this end lends the other machine: through its lender, where the
 /// other end is a worker of this machine or one its way in releases, a
 /// machine its node made, such as one made for the person; nothing,
@@ -3978,8 +4044,10 @@ impl<S: Store> End<S> {
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
             // A worker's ask for a quest is judged as it's answered
-            // ([`Self::hypha_here`]), by what this machine gave it. One
-            // from an end yet to say what it declares is no worker's.
+            // ([`Self::hypha_here`]), by what this machine gave it, or,
+            // of a machine beside this one, by what its maker said both
+            // were given. One from an end yet to say what it declares
+            // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
@@ -4840,31 +4908,25 @@ impl<S: Store> End<S> {
     /// from the link's own work, only when the other end is a worker of
     /// this machine or a machine its node made, as for a lend, and this
     /// end holds its node's socket and the marks of what it gave
-    /// ([`hyphae::Answering::answer`]); or when it is neither, didn't
-    /// make this machine, and both machines have declared themselves
-    /// workers, as two rooms that link each other do: a machine beside
-    /// this one, answered only by what the machine that made this one
-    /// said both were given ([`hyphae::Answering::answer_beside`]). A
-    /// lasting machine was made by none, so it answers none beside it,
-    /// whatever record it holds, and an end yet to declare itself is
-    /// refused as a peer is.
+    /// ([`hyphae::Answering::answer`]); or when it is a machine beside
+    /// this one ([`stands_beside`]), answered only by what the machine
+    /// that made this one said both were given
+    /// ([`hyphae::Answering::answer_beside`]).
     fn hypha_here(&self, ask: u64, asked: hyphae::Asked) {
         let places = self
             .exchange
             .as_ref()
             .map(|exchange| exchange.places().clone());
-        let beside = matches!(self.lender, Lending::NotToIt)
-            && !self.homed.made
-            && matches!(
-                (self.homed.here, self.homed.there),
-                (Here::Worker, There::Worker)
-            );
-        let hands = if matches!(self.lender, Lending::NotToIt) && !beside {
-            Err(format!(
-                "{} answers a quest only for its workers and the machines it made, and {} \
-                 is neither",
-                self.here, self.other
-            ))
+        let (here, other) = (&self.here, &self.other);
+        let stands = if matches!(self.lender, Lending::NotToIt) {
+            let homed = &self.homed;
+            stands_beside((homed.here, homed.there), homed.made, self.proven)
+        } else {
+            Beside::Given
+        };
+        let beside = matches!(stands, Beside::Is);
+        let hands = if let Some(why) = stands.refusal(here, other) {
+            Err(why)
         } else {
             (self.node.clone().zip(places))
                 .ok_or_else(|| format!("{} answers no quest over this link", self.here))
