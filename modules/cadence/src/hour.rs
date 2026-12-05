@@ -29,7 +29,7 @@ mod good;
 // record, by this rule; the hour reads it only to keep what it holds.
 pub(crate) mod ledger;
 mod lines;
-// The axes read an ask's dates as the hour's measures do.
+// The axes read an ask's dates by the reader kept here (promised.rs).
 pub(crate) mod measures;
 mod met;
 mod moved;
@@ -57,7 +57,7 @@ use crate::mesh::{Mesh, Message, Presence, Rosters, running};
 use crate::paused::Pause;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
-// names an ask's owner and reads its dates as the hour does
+// names an ask's owner and reads its dates by the readers kept here
 // (axes/asked.rs).
 pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
@@ -65,7 +65,9 @@ use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
-pub use owing::{closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder};
+pub use owing::{
+    closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
+};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
@@ -380,6 +382,14 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
+    // The queue's record is this machine's own, so every run in it
+    // started here.
+    let outcomes = tail(
+        &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
+        RECORD_READ,
+    );
+    let heavy = measures::heavy::heavy(outcomes.as_deref(), &sessions, now, fallback);
+    measures.push(heavy);
     let mut less = cell_less.clone();
     measures.extend(measures::cells_since(
         &sessions,
@@ -945,7 +955,7 @@ fn gather(
     let (pains, read_at) = measures::summary(&hearer);
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
-    let owner = keeper.as_deref().unwrap_or(measures::ASKS);
+    let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
     all.push(measures::pains(pains.as_deref(), read_at, owner));
     let outcomes = tail(
         &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
@@ -1058,7 +1068,7 @@ fn rounds_per_merge(
         &fixes,
         landed,
         now,
-        measures::ASKS,
+        measures::ORCHESTRATOR,
     )
 }
 
@@ -1090,7 +1100,7 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
         notes.iter().map(|m| (m.from.as_str(), m.text.as_str())),
         |address| measures::spent::quest_of(&presences, address),
     );
-    measures::spent::beside(collection.as_deref(), &landed, measures::ASKS)
+    measures::spent::beside(collection.as_deref(), &landed, measures::ORCHESTRATOR)
 }
 
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
@@ -1105,13 +1115,13 @@ fn spend_watch_measures() -> [Measure; 2] {
             collection.as_deref(),
             status.as_deref(),
             now,
-            measures::ASKS,
+            measures::ORCHESTRATOR,
         ),
         measures::unresolved::unresolved(
             collection.as_deref(),
             status.as_deref(),
             now,
-            measures::ASKS,
+            measures::ORCHESTRATOR,
         ),
     ]
 }

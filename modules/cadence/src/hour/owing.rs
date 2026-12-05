@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::DAY;
+use crate::card::one_line;
 use crate::findings::Entry;
 use crate::owe::{self, Owed};
 
@@ -23,8 +24,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
-    UNTESTED, apps, causes, childless_of, held_for_good, held_unseen, rounds, ruled, site, spared,
-    wear, worst,
+    UNTESTED, apps, causes, childless_of, heavy, held_for_good, held_unseen, rounds, ruled, site,
+    spared, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -435,17 +436,18 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                     (Class::Cells, key) if key.starts_with(QUESTS) => {
                         ("quests", "none of them is left")
                     }
+                    (Class::Cells, heavy::KEY) => ("runs", "an hour ends with none of yours"),
                     (Class::Cells, _) => ("cells", "none of them is left"),
                     _ => ("files", "its figure is back in"),
                 };
+                let asked = asked_of_routed(m);
                 Filed {
                     key: format!("hour:{}:{owner}", m.key),
                     says: format!("{says}, yours: {files}"),
                     names,
                     text: format!(
                         "cadence hour: {is} {says}, and these of \
-                         its {things} are yours: {files}. Please reply with their cause and fix \
-                         in his order of importance, never by a date, or why they can't move. \
+                         its {things} are yours: {files}. {asked} \
                          It closes by itself once {closes}."
                     ),
                     owner,
@@ -472,6 +474,31 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
         ),
         says,
     }]
+}
+
+/// What the owner of a routed measure `m`'s lines is asked for: their
+/// cause and fix; and for a heavy run started here, which is over once
+/// it's counted, what starts the next off this machine, with where a
+/// cell says that its run must start here, which the measure's owner,
+/// the hour's orchestrator, rules on case by case.
+fn asked_of_routed(m: &Measure) -> String {
+    if m.key == heavy::KEY {
+        // A look by hand names no orchestrator.
+        let rules = if m.owner.is_empty() {
+            "the orchestrator"
+        } else {
+            &m.owner
+        };
+        format!(
+            "Please reply with what starts the next of them off this machine, in his order of \
+             importance, never by a date. A cell that holds its run must start here says why \
+             to {rules}, who rules on that one case."
+        )
+    } else {
+        "Please reply with their cause and fix in his order of importance, never by a date, or \
+         why they can't move."
+            .to_owned()
+    }
 }
 
 /// What a measure of the way the sessions' calls go out names, by its
@@ -1159,8 +1186,12 @@ fn waiting(
 
 /// The measures cadence made from the asks list until nobody kept it:
 /// its slips, its dates at risk and told late, its undated holds, the
-/// time from an ask to its first slice and the asks unproven.
-const RETIRED: [&str; 6] = [
+/// time from an ask to its first slice and the asks unproven. The list,
+/// [`retired`] and what reads it may go once no ledger on any machine
+/// holds one of these keys open; until then no measure takes one of
+/// these names, alone or before a `:` or a `-`, or the hour would close
+/// each ask it filed, which a test of the keys its page names keeps.
+pub(super) const RETIRED: [&str; 6] = [
     "slips",
     "dates-at-risk",
     "dates-told-late",
@@ -1178,6 +1209,14 @@ fn retired(key: &str) -> bool {
         key.strip_prefix(gone)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))
     })
+}
+
+/// Whether `key`, as the ledger files it, asks of a measure cadence
+/// retired, so its owner's word on it after the hour closed it is told
+/// so (see `owe::done`), and no measure the hour holds is keyed so.
+#[must_use]
+pub fn withdrawn(key: &str) -> bool {
+    key.strip_prefix("hour:").is_some_and(retired)
 }
 
 /// Closes each ask of the hour's in `ledger` that is answered at `now`. A
@@ -1200,7 +1239,7 @@ fn close_the_answered(
             Some(key) if retired(key) => {
                 eprintln!(
                     "cadence: {} asks of a measure cadence makes no more, so it is closed",
-                    e.key
+                    one_line(&e.key)
                 );
                 e.open = false;
             }
@@ -2819,6 +2858,47 @@ mod tests {
         assert!(
             ledger.iter().all(|e| !e.open),
             "back in closes every owner's"
+        );
+    }
+
+    /// A heavy run is over once it's counted, so its cell is asked what
+    /// starts the next off this machine and told where to say that one
+    /// must start here, and its ask closes once an hour holds none of its.
+    #[test]
+    fn a_heavy_run_asks_its_cell_what_starts_the_next_off_this_machine() {
+        let mut runs = measure(heavy::KEY, Class::Cells, 1.0, Some(0.0));
+        runs.owner = "ORCH".to_owned();
+        runs.behind = vec![
+            "AAAAAA ran nix build for 2 min · AAAAAA".to_owned(),
+            "AAAAAA started heavy runs here two hours running: 1 this hour, 1 the hour before \
+             · ORCH"
+                .to_owned(),
+        ];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[runs.clone()], "2026-12-05", 1000);
+        let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
+        assert_eq!(
+            owners,
+            ["AAAAAA", "ORCH"],
+            "the cell, and the orchestrator of its repeating, are told"
+        );
+        assert_ordered(&told);
+        assert!(
+            told[0].1.ends_with(
+                "these of its runs are yours: \"AAAAAA ran nix build for 2 min\". Please reply \
+                 with what starts the next of them off this machine, in his order of \
+                 importance, never by a date. A cell that holds its run must start here says \
+                 why to ORCH, who rules on that one case. It closes by itself once an hour \
+                 ends with none of yours."
+            ) && told[1].1.contains("two hours running: 1 this hour"),
+            "a heavy run's cell wasn't asked what starts the next elsewhere: {told:?}"
+        );
+        runs.now = 0.0;
+        runs.behind.clear();
+        file(&mut ledger, &[runs], "2026-12-05", 4600);
+        assert!(
+            ledger.iter().all(|e| !e.open),
+            "an hour with no heavy run left an ask open"
         );
     }
 

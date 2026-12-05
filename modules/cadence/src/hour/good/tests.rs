@@ -13,12 +13,10 @@ const fn falling_hour(at: i64, red: usize) -> super::super::falling::Hour {
     }
 }
 
-/// World cells here judged while a World node is `live`, and unjudged
-/// while none is.
-fn world_here(live: bool) -> Measure {
-    let state = if live { "ready" } else { "gone" };
+/// World cells here while a World node is live, which once judged them.
+fn world_here() -> Measure {
     let machines = serde_json::json!({"Ok": {"Machines": [
-        {"name": "world", "state": state, "declared": {"costs_money": true}},
+        {"name": "world", "state": "ready", "declared": {"costs_money": true}},
     ]}});
     let sessions = serde_json::json!({"Ok": {"Sessions": []}});
     measures::world_here(
@@ -114,8 +112,8 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),
         measures::unresolved::unresolved(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
-        world_here(true),
-        world_here(false),
+        world_here(),
+        measures::heavy::heavy(Some(""), &[], NOW, "OWNER"),
         measures::mapped(None, "", "OWNER"),
         measures::cited::unread(""),
         measures::ruled::unsourced(&[], NOW),
@@ -187,20 +185,47 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     );
 }
 
+/// The hour closes every ask filed for a measure cadence makes no more,
+/// by its name, so a measure the page gives one of those names, or a
+/// family that takes one in, would have each ask it files closed.
+#[test]
+fn no_measure_on_the_page_takes_the_name_of_one_cadence_makes_no_more() {
+    let taken: Vec<String> = sections(PAGE)
+        .iter()
+        .flat_map(|section| section.keys.clone())
+        .filter(|pattern| {
+            let stem = pattern.strip_suffix('*').unwrap_or(pattern);
+            crate::hour::withdrawn(&format!("hour:{stem}"))
+                || super::super::owing::RETIRED
+                    .iter()
+                    .any(|gone| names(pattern, gone))
+        })
+        .collect();
+    assert_eq!(
+        taken,
+        Vec::<String>::new(),
+        "the page names a measure the hour closes every ask of"
+    );
+    assert!(
+        crate::hour::withdrawn("hour:slips:CELL:0000000a") && !crate::hour::withdrawn("slips"),
+        "a withdrawn measure's ask isn't known by the key the ledger files it as"
+    );
+}
+
 /// A measure the hour never judges can't differ from its page's target,
 /// as `unheld` reads it, so the page's own words are read for one that
 /// once was judged, lest it still give a target the hour dropped.
 #[test]
-fn the_wifis_video_class_is_said_unjudged_on_the_page() {
+fn a_measure_the_hour_stopped_judging_is_said_unjudged_on_the_page() {
     let page = sections(PAGE);
-    let wifi = page
-        .iter()
-        .find(|s| s.keys.iter().any(|k| names(k, measures::wifi::KEY)));
-    assert_eq!(
-        wifi.and_then(|s| s.target),
-        Some(Target::Unjudged),
-        "the page gives the Wi-Fi's video class a target the hour never holds it to"
-    );
+    for key in [measures::wifi::KEY, "world-here"] {
+        let section = page.iter().find(|s| s.keys.iter().any(|k| names(k, key)));
+        assert_eq!(
+            section.and_then(|s| s.target),
+            Some(Target::Unjudged),
+            "the page gives {key} a target the hour never holds it to"
+        );
+    }
 }
 
 #[test]
