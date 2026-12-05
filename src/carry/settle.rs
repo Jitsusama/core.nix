@@ -787,14 +787,16 @@ pub(super) fn locked(lock: &Path, waited: Duration) -> io::Result<File> {
 /// is taken away first and the file aside made anew, so nothing is
 /// written through a link; and where `file` is there it is made shut
 /// to all but its owner and then given the mode `file` has, before a
-/// line is written, so writing the lines again opens them no wider.
-/// Its owner and group are a new file's, whatever `file`'s were. One
-/// with no file to replace takes a new file's mode.
+/// line is written, so writing the lines again gives them no mode
+/// wider. Its owner and group are a new file's, whatever `file`'s
+/// were, so its group's bits then speak for that group. One with no
+/// file to replace takes a new file's mode.
 ///
 /// # Errors
 ///
-/// When the file's mode can't be read, or the file aside can't be
-/// made, written or moved into place.
+/// When what stands where it is set aside can't be taken away, the
+/// file's mode can't be read, or the file aside can't be made,
+/// written or moved into place.
 pub(super) fn put_whole(file: &Path, whole: &[u8]) -> io::Result<()> {
     use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
     let aside = file.with_extension("jsonl.new");

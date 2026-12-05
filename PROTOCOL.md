@@ -3450,7 +3450,8 @@ state folder, writes the file aside and moves it into place: a reader
 sees the old lines or the new. Where it keeps a session seen back,
 which it does on its loop, it asks for that lock for two seconds at
 most, and once it gave up each such keeping after asks once, until
-one has the lock: a line not kept so is tried at the next look, as
+one has the lock or fails another way: a line not kept so is tried at
+the next look, as
 one whose file can't be written is. A settling keeps what it came to
 off the loop, and waits on the lock for as long as another holds it,
 saying so in the log each minute. The file aside is made anew,
@@ -8098,12 +8099,15 @@ where it asked from, never sent to the address it landed under, and
 so is one where another session, by its id, has come to go by the
 address on that machine: an answer is for the session that asked. An
 inbox is kept by address, though, so a session that takes the asker's
-address on its machine reads what is left there whatever a node
-checks, and an answer written in the 20 seconds a worker's word of an
-end is held, its session living that long to this node, is one such
-line: no word sent with an answer keeps it from that session. An
-answer is thus no place for what only its asker may read; were one
-ever to carry such, the mend would be an inbox kept by session, which
+address on its machine reads what lies there unread, whatever a node
+checked as it was written, and an answer sent in the 20 seconds a
+worker's word of an end is held, its session living that long to
+this node, is written there too. The asker's id isn't sent with an
+answer for the far end to refuse by: a node older than that word
+couldn't refuse by it, and it would keep no line already lying there
+from the session that takes the address. What an answer says is thus
+open to whichever session next goes by its asker's address on that
+machine; keeping it to its asker takes an inbox kept by session, which
 is the harness's to make. Its
 error output goes
 nowhere, and the node's log names who asked, escaped, and how it went,

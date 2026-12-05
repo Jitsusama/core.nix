@@ -765,8 +765,9 @@ mod tests {
 
     // The councils on this change: letting lines go must never cost
     // the one being kept, which the bare append it follows kept though
-    // its folder took no new file. Only a failure to begin writing
-    // aside is played here; one part way wants a disk that fills.
+    // its folder took no new file. Only a failure to clear the way
+    // for writing aside is played here; one part way through writing
+    // wants a disk that fills.
     #[test]
     fn a_line_of_a_carry_asked_is_kept_though_none_can_be_let_go() {
         let dir = tempfile::tempdir().expect("a temporary folder");
