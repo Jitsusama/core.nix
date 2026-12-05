@@ -169,7 +169,7 @@ fn what_freed_something_failed_at_nothing_or_ran_while_healthy_isnt_an_error() {
 // garbage, and each left an error line though the guard lists again.
 #[test]
 fn a_batch_gone_stale_since_the_listing_isnt_an_error() {
-    let stale = || Outcome::Failed("3 paths came alive since the listing".to_string());
+    let stale = || Outcome::Failed(disk_guard::garbage::gave_up());
     let switched = report(0, vec![Outcome::Kept("in use".to_string()), stale()]);
     assert_eq!(
         failing(&switched),

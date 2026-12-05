@@ -590,9 +590,14 @@ in
         path, or prints nothing while none is built there yet. Set, the
         follower asks only for a system the command names and never has one
         built here; a command that fails asks nothing at those heads, and
-        says why. The follower waits on it, so it is ended after fifteen
-        minutes, and a copy cut short is taken up at the next look. None to
-        have the follower's asks built as any other.
+        says why. The follower waits on it, so after fifteen minutes it is
+        sent SIGTERM, then SIGKILL five seconds on, with all it started;
+        what it leaves running once it ends is ended the same way. So the
+        command must be safe to end at any moment, and a copy cut short is
+        taken up at the next look only where it resumes path by path. A
+        system the daemon refuses is held back at those heads for five
+        minutes, with the command not run meanwhile. None to have the
+        follower's asks built as any other.
       '';
     };
     health = mkOption {

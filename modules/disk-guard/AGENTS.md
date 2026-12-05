@@ -561,12 +561,16 @@ or launchd, and [`home.nix`][2] the account's.
   what it refers to, for 15 minutes after its first refusal, doubling
   with each after to four hours, since each costs Nix its look for roots;
   then it's offered again in one batch after all the others, kept while
-  any of it would be. A delete meeting four of them there, where Nix
-  gives up, holds every one in the batch longer, not only the four it
-  named, and leaves the listing offered. An indirect root whose
-  target went, or a process holding the store ending, sets every hold
-  back to the first 15 minutes from its last refusal, since either may
-  be what kept it alive; the first hold stays a floor, as roots come and
+  any of it would be. A delete meeting four of them there gives up, a
+  limit of the guard's own, holds those four longer, and leaves the
+  listing offered. The batch waits a first hold from the end of that
+  step, so it costs at most four looks for roots each 15 minutes, as
+  when its every path was held; for a second, the rest, never tried, is
+  offered without the four, so a dead one is reached rather than held
+  behind four live ones it was never judged beside. An indirect root
+  whose target went, or a process holding the store ending, sets every
+  hold back to the first 15 minutes from its last refusal, since either
+  may be what kept it alive; the first hold stays a floor, as roots come and
   go all day. A root re-pointed or removed another way isn't heard, and
   its paths wait the hold out. The
   rest follows the last delete that took

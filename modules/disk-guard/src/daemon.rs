@@ -276,6 +276,10 @@ pub struct Guard {
     /// time, and then offered again, so a dead one still goes; kept until
     /// the next listing, which says whether it died.
     revived: BTreeMap<String, (f64, u32)>,
+    /// When the step whose batch of what Nix called alive last gave up at
+    /// the fourth it met began and ended, until a listing: the next try
+    /// waits a first hold and leaves out those it met for a second.
+    alive_gave_up: Option<(f64, f64)>,
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,
@@ -526,10 +530,12 @@ mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
+    use super::revived::{held_at, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
     use crate::pass::End;
+    use std::collections::BTreeMap;
 
     #[test]
     fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
@@ -642,6 +648,42 @@ mod tests {
             [300.0, 600.0, 1200.0, 2400.0, 3600.0, 3600.0, 3600.0],
             "failures in a row waited other than 5, 10, 20 and 40 minutes, then hourly"
         );
+    }
+
+    #[test]
+    fn a_path_nix_keeps_calling_alive_is_held_twice_as_long_each_time_up_to_four_hours() {
+        let holds = [0, 1, 2, 3, 4, 5, u32::MAX].map(revived_hold);
+        assert_eq!(
+            holds,
+            [900.0, 1800.0, 3600.0, 7200.0, 14400.0, 14400.0, 14400.0],
+            "refusals after the first held other than 15, 30 and 60 minutes, two hours, then four"
+        );
+    }
+
+    #[test]
+    fn a_given_up_alive_batch_waits_a_first_hold_then_leaves_out_the_four_it_met() {
+        fn held(revived: &BTreeMap<String, (f64, u32)>, now: f64) -> Vec<&str> {
+            let held = held_at(revived, Some((100.0, 110.0)), now).into_iter();
+            held.map(String::as_str).collect()
+        }
+        // Four met in a give-up's step from 100 s to 110 s, their holds set
+        // back to the first by a root leaving, beside one it never tried,
+        // due since before the step, and one refused at 600 s.
+        let met = ["a", "b", "c", "d"].map(|path| (path.to_owned(), (109.0, 0)));
+        let others = [("e".to_owned(), (-1000.0, 0)), ("f".to_owned(), (600.0, 0))];
+        let revived: BTreeMap<_, _> = met.into_iter().chain(others).collect();
+        let every = ["a", "b", "c", "d", "e", "f"];
+        let in_step = held(&revived, 100.0);
+        assert_eq!(in_step, every, "tried in the give-up's own step");
+        let all = held(&revived, 1009.0);
+        assert_eq!(all, every, "tried in a first hold");
+        let four = held(&revived, 1450.0);
+        let own = ["a", "b", "c", "d", "f"];
+        assert_eq!(four, own, "the four met, or one in its own hold, tried");
+        let none = held(&revived, 1911.0);
+        assert!(none.is_empty(), "held past a second hold: {none:?}");
+        let set_back = held(&revived, 50.0);
+        assert_eq!(set_back, own, "held past their own holds before the step");
     }
 
     fn walked(seconds: f64) -> Walked {
