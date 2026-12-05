@@ -35,7 +35,11 @@
 //! a failure in the listed subtests alone, as the net judges one, and
 //! nix-offload keeps the test's pass with that run's: the way through
 //! a listed subtest that fails every time, which running the check
-//! alone again never ends.
+//! alone again never ends. That run builds every VM test the change
+//! moved and keeps a pass only when all of it passes, and one
+//! nix-offload replayed onto a main a lent builder keeps is kept under
+//! the replay's commit, which isn't the commit merged (round 2 of
+//! #8135); a machine no builder is lent to replays none.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -237,7 +241,10 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
              . checks.{SYSTEM}.NAME, which keeps its pass. Subtests sent with run-subtests \
              pass none of these. One that main's quarantine list names subtests of keeps \
              no pass that way while those fail: changed-checks --build at the clean tree \
-             builds it whole, excuses a failure in those alone and keeps its pass.",
+             builds it whole, excuses a failure in those alone and keeps its pass. That \
+             run builds every VM test the change moved and keeps a pass only when all of \
+             it passes; where nix-offload says it replayed the change, the pass is kept \
+             under the replay's commit, which ready doesn't read.",
             owed.whole.join(" ")
         );
     }
@@ -449,6 +456,8 @@ mod tests {
             "run-subtests --there NAME WORDS",
             "changed-checks --build at the clean tree",
             "excuses a failure in those alone and keeps its pass",
+            "keeps a pass only when all of it passes",
+            "under the replay's commit, which ready doesn't read",
             "passed/COMMIT",
             "/state/passed-elsewhere/0123456789abcdef",
         ] {
