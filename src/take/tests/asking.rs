@@ -41,6 +41,38 @@ fn asks(places: &harness::Places, path: &Path) {
     harness::write(places, path, "sha256-AAAA").expect("the ask is written");
 }
 
+/// What the unit of `tern` is asked by `take`, a harness's, once its
+/// ask is moved into place. No unit reads an ask here, so the take is
+/// left waiting on one, and one that ends before it asks is a failure.
+pub(super) async fn asked_of_its_unit(tern: &Stood, take: &Take) -> String {
+    let ask = tern.given.harness.asks.join(harness::NAME);
+    let (heard, mut moved) = mpsc::unbounded_channel();
+    let mut watching = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+        let _ = heard.send(());
+    })
+    .expect("a watch is made");
+    notify::Watcher::watch(
+        &mut watching,
+        &tern.given.harness.asks,
+        notify::RecursiveMode::NonRecursive,
+    )
+    .expect("its asks are watched");
+    let written = async {
+        loop {
+            if let Ok(asked) = std::fs::read_to_string(&ask) {
+                return asked;
+            }
+            moved.recv().await;
+        }
+    };
+    tokio::select! {
+        ended = here(&tern.given, take) => {
+            panic!("it ended with no unit to read its ask: {ended:?}")
+        }
+        asked = written => asked,
+    }
+}
+
 /// What `future` has answered by now, polled once.
 fn futures_now<F: Future + Unpin>(future: &mut F) -> Option<F::Output> {
     use std::task::{Context, Poll, Waker};
@@ -241,38 +273,11 @@ async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
 #[tokio::test]
 async fn a_harness_is_asked_of_its_unit_by_its_path_and_the_hash_nix_gives_it() {
     let (tern, _, path) = with_a_harness();
-    let ask = tern.given.harness.asks.join(harness::NAME);
     let take = Take {
         kind: Kind::Harness,
         path: path.clone(),
     };
-    // No unit reads the ask here, so the take is left waiting on one,
-    // and the ask is waited on as it is moved into place.
-    let (heard, mut moved) = mpsc::unbounded_channel();
-    let mut watching = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
-        let _ = heard.send(());
-    })
-    .expect("a watch is made");
-    notify::Watcher::watch(
-        &mut watching,
-        &tern.given.harness.asks,
-        notify::RecursiveMode::NonRecursive,
-    )
-    .expect("its asks are watched");
-    let written = async {
-        loop {
-            if let Ok(asked) = std::fs::read_to_string(&ask) {
-                return asked;
-            }
-            moved.recv().await;
-        }
-    };
-    let asked = tokio::select! {
-        ended = here(&tern.given, &take) => {
-            panic!("it ended with no unit to read its ask: {ended:?}")
-        }
-        asked = written => asked,
-    };
+    let asked = asked_of_its_unit(&tern, &take).await;
     assert_eq!(
         asked,
         format!("{} sha256-AAAA\n", path.display()),
