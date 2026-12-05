@@ -906,6 +906,26 @@ ShellRoot {
                 '{"changed":[{"key":"row:a","n":3}]}').map(span => span.name))}`
         },
         {
+            // Joel's Super+N stalled 61, 80 and 161 ms "hearing a line from
+            // notices" (2026-12-05), which four connections were, and no
+            // part of what the line's reader did was named under it.
+            what: "a connection watching a place notes its lines by the place too, and what"
+                + " a reader says it did with one, only while the launcher listens",
+            holds: () => {
+                const unfelt = unlinked.noting();
+                unlinked.noted("keeping", unfelt);
+                unlinked.watching = { place: "notices-desktop" };
+                Hearing.listen(true);
+                unlinked.noted("keeping", unlinked.noting());
+                const spans = Hearing.listen(false);
+                unlinked.watching = ({});
+                return unfelt === -1 && Hearing.notedAs("b", {}) === "b"
+                    && spans.map(span => span.name).join(", ")
+                        === "keeping a line from noted-child for notices-desktop";
+            },
+            shows: () => `named ${Hearing.notedAs("b", { place: "p" })}`
+        },
+        {
             // A connection the shell let go itself, as OnSelection's does
             // once nothing needs it, was said as one gone wrong (#6287's
             // F31), so a journal read for a daemon's faults found ones

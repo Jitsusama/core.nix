@@ -140,6 +140,16 @@ function counted(by, length) {
     was.characters += length;
 }
 
+// The name a connection's lines are noted under while an opening is felt:
+// its daemon's (`by`), and the place it watches where `watching` names
+// one, since each place a daemon serves the launcher holds a connection
+// of its own, as four do to the notices daemon, and a stall named only
+// by the daemon couldn't say which spoke ("notices for notices-desktop").
+function notedAs(by, watching) {
+    const place = watching?.place;
+    return typeof place === "string" && place !== "" ? `${by} for ${place}` : by;
+}
+
 // The name a daemon's lines are heard and counted under, one for each
 // daemon: its socket's path below the runtime folder, or its last two
 // parts elsewhere, without the shared daemons/ folder, .sock, or a last

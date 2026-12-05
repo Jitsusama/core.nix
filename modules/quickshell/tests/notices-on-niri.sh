@@ -96,6 +96,13 @@ if [ "$held_apart" != true ]; then
   exit 1
 fi
 
+# Seen, as Super+N's step onto them asks, the open notices change only in the
+# history: no card reads whether one was seen, so neither those open nor those
+# resting are set again, which ran every reader of the cards under Joel's keys.
+seen=$(grep -c -F "report[notices set kept]" "$said" || true)
+qs -p "$shell" ipc call notices seen
+says_again "report[notices set kept]" "$seen"
+
 notify-send --urgency=critical Standup "in five minutes"
 says "report[shows card Standup]"
 # The cards went once already, when the first two rested, so only their going

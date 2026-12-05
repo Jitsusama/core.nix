@@ -68,6 +68,26 @@ QtObject {
             Expect.same("no notice says nothing and offers nothing", [LiveNotice.none.summary,
                 LiveNotice.none.actions.length, LiveNotice.none.urgency,
                 LiveNotice.none.from.name, LiveNotice.none.words.styled], ["", 0, 1, "", ""]);
+
+            // A notice seen is the same record but for a field no card
+            // reads, so the one open is kept, and one said anew is taken.
+            const again = LiveNotice.of(Object.assign({}, record, { missed: false }), ask,
+                given("tok"), card);
+            const reworded = LiveNotice.of(Object.assign({}, record, { summary: "Bo" }), ask,
+                given("tok"), card);
+            Expect.same("one saying the same is the one held, one saying more is the new",
+                [LiveNotice.kept(slack, again) === slack,
+                    LiveNotice.kept(slack, reworded) === reworded,
+                    LiveNotice.kept(undefined, again) === again], [true, true, true]);
+            Expect.same("sets and lists are the same only with the same under each place",
+                [LiveNotice.same({ 7: slack }, { 7: slack }),
+                    LiveNotice.same({ 7: slack }, { 7: again }),
+                    LiveNotice.same({ 7: slack }, { 7: slack, 8: plain }),
+                    LiveNotice.same({ 7: slack, 8: plain }, { 7: slack }),
+                    LiveNotice.same([slack, plain], [slack, plain]),
+                    LiveNotice.same([slack, plain], [plain, slack]),
+                    LiveNotice.same({}, {})],
+                [true, false, false, false, true, false, true]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

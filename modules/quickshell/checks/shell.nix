@@ -386,7 +386,8 @@
   # over one connection, records of two kinds from a daemon holding both, kinds
   # told as the mycelium node tells them, and a watch answered whole of only some
   # keys, as the passwords child answers its asks' rows (daemon-kinds.py); and a
-  # line's handlers read when it was heard (Hearing.js); and a client the shell
+  # line's handlers read when it was heard, its spans named by the place its
+  # connection watches (Hearing.js); and a client the shell
   # lets go with an ask in flight says, as information, that it let the
   # connection go, never that it went, read from the log under the name its own
   # link to the socket gives it.

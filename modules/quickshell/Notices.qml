@@ -199,8 +199,8 @@ Singleton {
             const now = madeOf(notice, card);
             made[id] = was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
             if (notice.live) {
-                nowLive[id] = LiveNotice.of(notice, said => daemon.ask(said),
-                    then => Quickshell.activationToken(then), card);
+                nowLive[id] = LiveNotice.kept(live[id], LiveNotice.of(notice,
+                    said => daemon.ask(said), then => Quickshell.activationToken(then), card));
                 if (!(id in heardOpen)) {
                     heardOpen[id] = true;
                     if (arriving) {
@@ -227,15 +227,38 @@ Singleton {
         // Open before it's in the history, so it never reads as missed and
         // gone from the screen for the moment between, which would flash
         // the margin.
-        live = nowLive;
-        resting = nowResting;
+        // Each is set only where the change moved it, as the history is
+        // below, and they're felt as the line's "showing" and the history
+        // as its "keeping" (Daemon's noted): a notice seen as Super+N opens
+        // on it changes neither, and one resting leaves the history be, and
+        // set all the same each ran every reader it has. Which were set is
+        // reported, for the case that holds a notice seen to its history.
+        const set = [];
+        const showing = daemon.noting();
+        if (!LiveNotice.same(live, nowLive)) {
+            live = nowLive;
+            set.push("open");
+        }
+        if (!LiveNotice.same(resting, nowResting)) {
+            resting = nowResting;
+            set.push("resting");
+        }
         // After them, so the one it names is open by the time the line looks.
         front = nowFront;
+        daemon.noted("showing", showing);
+        const keeping = daemon.noting();
         // One its sender marks transient asks not to be kept, as niri's
         // screenshot notice does, so it's on screen but never in the
         // history.
-        history = Object.values(made).filter(notice => !notice.transient)
+        const kept = Object.values(made).filter(notice => !notice.transient)
             .sort((a, b) => b.at - a.at || b.id - a.id);
+        if (!LiveNotice.same(history, kept)) {
+            history = kept;
+            set.push("kept");
+        }
+        daemon.noted("keeping", keeping);
+        if (set.length > 0)
+            Report.say(`notices set ${set.join(" ")}`);
         // Last, so the stack that brings it back reads its new words and how it stands now.
         // The daemon can send a notice's new words and its raise in one batch, and a raise
         // said before them read its old words.
