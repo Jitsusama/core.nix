@@ -16,15 +16,16 @@
 //! they come, while the link is still judging the hello, until an end
 //! turned away has its reading dropped.
 //!
-//! No line after the first has a most yet. Three frames an end sends
-//! as it should have no largest: a `Have`, which names every message
-//! in reach; a `Holds`, which a look cuts at 4 MiB of keys and states,
-//! but which is longer where one file's state is, where it answers
-//! with the deletions an end took, and where a worker's settled
-//! versions are joined into it; and a `Replies`, which carries all a
-//! talk grew by since the last look. A `File` sent whole, to an end
-//! built before pieces, carries no more than 32 MiB of the file, so
-//! its line is under 45 MiB but for the file's state, which is as
+//! No line after the first has a most yet. Two frames an end sends
+//! as it should have no largest: a `Have`, which names no more than
+//! 48 MiB of message ids, but every session living on its machine;
+//! and a `Holds`, which a look cuts at 4 MiB of keys and states, but
+//! which is longer where one file's state is, where it answers with
+//! the deletions an end took, and where a worker's settled versions
+//! are joined into it. A `Replies` says no more than 4 MiB of a talk
+//! at a look, the rest at the looks after. A `File` sent whole, to an
+//! end built before pieces, carries no more than 32 MiB of the file,
+//! so its line is under 45 MiB but for the file's state, which is as
 //! long as the machines its version names. A most over every line
 //! would end the links that carry those. So each is to be bounded
 //! where it is made, and only then is every line held to a most, an

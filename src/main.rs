@@ -30,7 +30,7 @@ use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
-use mycelium::link::membership::{Membership, Proven, Realm};
+use mycelium::link::membership::{HeldOff, Holding, Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
 use mycelium::placement::{Need, Work};
@@ -368,6 +368,34 @@ enum Action {
         #[command(flatten)]
         here: Here,
     },
+    /// Holds another machine's link off this one for a while.
+    ///
+    /// For up to 30 minutes this machine refuses the named machine's
+    /// hello, in words saying until when, and ends a link with it
+    /// that stands, whichever end dialled, within two seconds. The
+    /// hold ends by itself at its time,
+    /// through any restart. Said again, it says the time that stood
+    /// and sets the new one from now. With `--end` or `--minutes 0`
+    /// it is lifted. This machine's own sessions and its links with
+    /// every other machine are untouched. Only an account that may
+    /// write the node's own folder can say it.
+    #[command(
+        name = "hold-off",
+        after_help = "Example:\n  mycelium hold-off osprey --minutes 10"
+    )]
+    HoldOff {
+        #[command(flatten)]
+        here: Here,
+        /// The machine to hold off, as it names itself.
+        #[arg(value_name = "MACHINE")]
+        far: String,
+        /// For how many minutes from now, 30 at most; 0 lifts it.
+        #[arg(long, required_unless_present = "end", conflicts_with = "end")]
+        minutes: Option<u32>,
+        /// Holds it off no longer.
+        #[arg(long)]
+        end: bool,
+    },
     /// Prints how evenly the realm's machines carry its work.
     ///
     /// Says each machine's load, the largest of the memory it uses, the
@@ -504,6 +532,40 @@ enum Action {
         /// Where it keeps how each went, if not in mycelium's own folder.
         #[arg(long, value_name = "DIR")]
         kept: Option<PathBuf>,
+    },
+    /// Lays the records this machine follows, from a branch.
+    ///
+    /// Fetches the tip of the branch named from the remote into a
+    /// store of its own, and lays each record it holds, `mycelium.json`
+    /// and `harness.json`, whole in the folder named, which is the
+    /// folder `follow` reads. A record is laid only where `follow`
+    /// would read it and it differs from the one laid; with a line
+    /// named, one of mycelium only where the commit it names is on
+    /// that branch of the same remote as this run fetched it. What the
+    /// branch lacks, or holds as no record, leaves what is laid. It
+    /// prints what it did as a JSON line a kind, and ends badly where
+    /// the branch isn't fetched, holds what isn't a record to lay, or
+    /// this machine can't lay one. One run at a time: a second waits
+    /// two seconds, then ends saying so. A timer runs it, beside the
+    /// one that runs `follow`.
+    #[command(
+        override_usage = "mycelium records [OPTIONS] --from <REMOTE>\n       --branch <NAME> --into <DIR>",
+        after_help = "Example:\n  mycelium records --from https://example.org/mycelium.git --branch green-records --line main --into /run/takes"
+    )]
+    Records {
+        /// The remote the branch is fetched from, as git names one.
+        #[arg(long, value_name = "REMOTE")]
+        from: String,
+        /// The branch whose tip holds the records.
+        #[arg(long, value_name = "NAME")]
+        branch: String,
+        /// The branch the builds are made from: a record of mycelium
+        /// naming a commit not on it is refused.
+        #[arg(long, value_name = "NAME")]
+        line: Option<String>,
+        /// The folder the records are laid in.
+        #[arg(long, value_name = "DIR")]
+        into: PathBuf,
     },
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
@@ -990,6 +1052,22 @@ struct Node {
     /// without the node starting again.
     #[arg(long)]
     ssh_file: Option<PathBuf>,
+    /// This machine's own way, as a file of one line only root or the
+    /// node's account writes: `NAME ADDRESS KIND KEY KIND KEY`, its
+    /// name, the address it is dialled at in numbers, the key its
+    /// links are let in by and the key its host answers with, each as
+    /// SSH writes a key's kind and the key. Read again every 30
+    /// seconds. PROTOCOL.md says what a node does with it.
+    #[arg(long, value_name = "FILE")]
+    way: Option<PathBuf>,
+    /// Where the node writes every way it holds, this machine's own
+    /// and each it keeps of another, a line each under a line saying
+    /// which machine it heard it from and when: what keeps this
+    /// machine's links and its let-in keys reads it, and judges each
+    /// way itself. Written whole, and again only where the ways
+    /// changed.
+    #[arg(long, value_name = "FILE")]
+    ways: Option<PathBuf>,
     /// How many seconds a link whose way in turned this machine away
     /// waits before it is dialled once more, and again after each such
     /// try is refused. Unnamed, as on a person's machine, a refusal
@@ -1118,10 +1196,14 @@ struct Node {
     lent_health: Option<String>,
     /// The queue's record another account than the node's keeps, as a
     /// room's worker does, read for what this machine's queue would
-    /// start now, named whole from the root; without it the node reads
-    /// its own account's. A unit says it as `MYCELIUM_QUEUE_RECORD`
-    /// in the node's environment, which a build from before this flag
-    /// reads past.
+    /// start now, named whole from the root. A unit says it as
+    /// `MYCELIUM_QUEUE_RECORD` in the node's environment, which a build
+    /// from before this flag reads past. Told of none, the node looks
+    /// for `mycelium/queue.json` in its data home, the folder
+    /// `XDG_DATA_HOME` names or `.local/share` under its home, and
+    /// reads its own account's only where nothing of that name is
+    /// there; a data home not named whole from the root is looked in
+    /// for none, which the node says once as it starts.
     #[arg(
         long,
         value_name = "FILE",
@@ -1581,8 +1663,9 @@ struct Holds {
     /// names the program after `--` as its next start, and `end` ends it
     /// for good, on whichever machine holds it. `self end` ends the hold
     /// this command runs in, through the worker socket, as a fenced
-    /// session that isn't told its hold's id may, and `self again`
-    /// names that hold's next program the same way.
+    /// session that isn't told its hold's id may, `self again` names
+    /// that hold's next program the same way, and `self park` has its
+    /// node mark it parked just before its program quits to park.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `self again`: starts it at once when the program running
@@ -1617,6 +1700,9 @@ enum HoldAct {
     /// or, once the cell that started it has ended, that cell's
     /// orchestrator, saying how its tree stands with `--tree`.
     End,
+    /// Marks the hold this command runs in as parked, so its holder
+    /// keeps it however its program's run ends: `self park` alone.
+    Park,
 }
 
 /// How the tree a held session worked in stands, as its ender says.
@@ -1677,6 +1763,9 @@ enum Tree {
     /// through that worker socket, and whether it starts at once when
     /// the one running now next parks.
     AgainOwn { command: Vec<String>, at_once: bool },
+    /// The hold this command runs in, marked parked through that
+    /// worker socket by the node, which alone may write there.
+    ParkOwn,
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -1761,6 +1850,11 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
+        (Some(_), Some(HoldAct::Park)) if own => Ok(Tree::ParkOwn),
+        (Some(id), Some(HoldAct::Park)) => Err(format!(
+            "a hold is marked parked from within it, by holds self park: {id}'s program \
+             says it itself, in the file MYCELIUM_PARKED names"
+        )),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
     }
@@ -1806,6 +1900,15 @@ struct Sharing {
     /// at 120 or under it is given 30.
     #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
     within: u64,
+    /// Gives `--to`, a worker, a seat on the quest: what a session
+    /// there writes of its record comes home, as with `--write`, and
+    /// it is sent what a worker left the quest only to read is, so
+    /// nothing of its scratch unasked, its handover among it, and no
+    /// attachment over 256 KiB. A machine given the quest with
+    /// `--write` stays given it whole, which the share says; `--write`
+    /// gives a seat the rest, and `--read` takes its writing back.
+    #[arg(long, requires = "to", conflicts_with_all = ["write", "read", "attachments"])]
+    seat: bool,
     #[command(flatten)]
     given: Given,
 }
@@ -1858,8 +1961,11 @@ impl Given {
 enum Gift {
     /// As it stands: to read, or to write where it was given so before.
     Stands,
-    /// To write as well as read.
+    /// To write as well as read, whole.
     Write,
+    /// A seat: to write its record, sent what a reader is, where it
+    /// wasn't given it whole before.
+    Seat,
     /// Only to read, taking back the writing it was given, and the
     /// attachments it was given whole.
     Read,
@@ -1869,7 +1975,8 @@ enum Gift {
 
 /// A share's answer: what its wait found, and as `writing` what stands
 /// of the machine's writing as the share answers, where there is any to
-/// speak of ([`writing_left`]), and as `attachments`, `given` where its
+/// speak of ([`writing_left`]), `seat` of one given a seat and `given`
+/// of one given the quest whole, and as `attachments`, `given` where its
 /// mark says then that it is given the quest's attachments whole.
 #[derive(serde::Serialize)]
 struct Shared<'a> {
@@ -2160,6 +2267,38 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
     };
     let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
     followed(ran, print_line)
+}
+
+/// Lays in `into` the records the branch `branch` of `remote` holds,
+/// fetched into stores under mycelium's own folder, and prints what
+/// it did with each kind; it ends badly where the branch isn't
+/// fetched or holds what isn't a record to lay, and where this
+/// machine couldn't tell or lay one, which it says after the lines,
+/// whoever reads them.
+fn records(remote: &str, branch: &str, line: Option<&str>, into: PathBuf) -> io::Result<ExitCode> {
+    use mycelium::follow::laid;
+    let own = place::state().join("records");
+    let mut published =
+        laid::Branch::fetched(&own, remote, branch, line).map_err(io::Error::other)?;
+    let given = laid::Given {
+        into,
+        staged: own.join("staged"),
+    };
+    let did = laid::lay(&given, &mut published);
+    let lines = did.iter().filter_map(|did| did.as_ref().ok());
+    let failed = lines.clone().any(laid::Line::failed);
+    let printed = lines.cloned().try_for_each(|line| print_line(&line));
+    let faults = did.iter().filter_map(|did| did.as_ref().err());
+    let faults = faults.map(String::as_str).collect::<Vec<_>>();
+    if !faults.is_empty() {
+        return Err(io::Error::other(faults.join("; ")));
+    }
+    match printed {
+        // A run that failed ends badly though nobody reads its lines.
+        Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
+        _ if failed => Ok(ExitCode::FAILURE),
+        _ => Ok(ExitCode::SUCCESS),
+    }
 }
 
 /// Prints by `print` what a run did, a line a kind, and says how it
@@ -3400,6 +3539,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Unanswered(output) => unanswered(&socket, &output),
         Action::Said => print_records(&socket, mycelium::words::KIND),
         Action::Health { here } => health(&socket, here, realm),
+        Action::HoldOff {
+            here, far, minutes, ..
+        } => hold_off(here, &socket, &far, minutes.unwrap_or(0)),
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Placements(asked) => placements(asked),
         Action::Timings(asked) => timings(&asked),
@@ -3436,6 +3578,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &take)
         }
         Action::Follow { records, kept } => return follow(&socket, records, kept),
+        Action::Records {
+            from,
+            branch,
+            line,
+            into,
+        } => return records(&from, &branch, line.as_deref(), into),
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();
@@ -3630,6 +3778,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Attach(id) => attach(&held, &id, Joining::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
+        Tree::ParkOwn => park_own(),
         Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
@@ -3786,6 +3935,19 @@ fn realm_named(realm: String) -> io::Result<String> {
 /// The realms a flow names, each held to a realm's name.
 fn checked(realms: Vec<String>) -> io::Result<BTreeSet<String>> {
     realms.into_iter().map(realm_named).collect()
+}
+
+/// The flows a node keeps to the realms `to` names and from those
+/// `from` names, each a realm's name, its crossings logged under
+/// `state`.
+fn flows_given(to: Vec<String>, from: Vec<String>, state: &Path) -> io::Result<Flows> {
+    Ok(Flows {
+        to: checked(to)?,
+        from: checked(from)?,
+        sockets: place::runtime(),
+        before: place::former_runtime().map(|dir| dir.join("mycelium")),
+        log: state.join("crossings.jsonl"),
+    })
 }
 
 /// What the node reads of this machine's processes to tell who asks it:
@@ -3984,6 +4146,33 @@ struct Told {
     held: PathBuf,
 }
 
+/// What the node of `machine` is told of the ways it keeps under
+/// `state`, where it is told its own way in `own` or to write those it
+/// holds to `told`: told neither, it keeps none.
+fn ways_given(
+    own: Option<PathBuf>,
+    told: Option<PathBuf>,
+    state: &Path,
+    machine: &str,
+) -> Option<link::ways::Given> {
+    (own.is_some() || told.is_some()).then(|| link::ways::Given {
+        machine: machine.to_owned(),
+        own,
+        folder: state.join("ways"),
+        told,
+    })
+}
+
+/// Starts what a node keeps for as long as it runs: its probing of
+/// what the configuration at `declared` names, and the ways it holds
+/// where it is given any in `ways`.
+fn keeps(declared: PathBuf, ways: Option<link::ways::Given>) {
+    tokio::spawn(mycelium::reach::keep(declared, place::reached()));
+    if let Some(ways) = ways {
+        tokio::spawn(link::ways::keep(ways));
+    }
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -3992,6 +4181,13 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
     let (queue_record, builders) = (node.queue_record()?, node.builders());
+    if queue_record.is_none()
+        && let Some(why) = place::found_queue_unlooked()
+    {
+        tell!(
+            "mycelium: this node is told of no queue's record and looks for none in its data home: {why}"
+        );
+    }
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded as its realm is settled, below.
@@ -4004,13 +4200,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
-    let flows = Flows {
-        to: checked(node.flows_to)?,
-        from: checked(node.flows_from)?,
-        sockets: place::runtime(),
-        before: place::former_runtime().map(|dir| dir.join("mycelium")),
-        log: state.join("crossings.jsonl"),
-    };
+    let flows = flows_given(node.flows_to, node.flows_from, &state)?;
     // Its name before its realm: the realm is what lets a link in, so a
     // link that finds it finds the name its node goes by. Opening the
     // store settles the realm again, as every command's does, and finds
@@ -4085,9 +4275,10 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Only now, as the one node that serves here: one started beside
         // it ended above, and is no second start of a build on trial.
         on_trial_at_start(builds, &store, socket.clone())?;
-        // Probing ends with the process, when the node does.
-        tokio::spawn(mycelium::reach::keep(declared, place::reached()));
+        // Each ends with the process, when the node does.
+        keeps(declared, ways_given(node.way, node.ways, &state, &machine));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
+        let membership = Holding::new(membership, HeldOff(state.join(HELD_OFF)));
         node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,
@@ -4515,6 +4706,7 @@ fn run_link(
     // so only a link told a state folder of its own still waits here.
     let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);
     let (store, membership, own) = open_dialled(here, realm, left)?;
+    let holds = HeldOff(state.join(HELD_OFF));
     // A node that says no shares shares nothing, so its link doesn't.
     let shares = match said {
         None => Some(own),
@@ -4551,10 +4743,47 @@ fn run_link(
                 by: membership,
                 far,
             };
-            serve_link(store, &proven, shares, starting)
+            serve_link(store, &Holding::new(proven, holds), shares, starting)
         }
-        None => serve_link(store, &membership, shares, starting),
+        None => serve_link(store, &Holding::new(membership, holds), shares, starting),
     }
+}
+
+/// The folder of mycelium's own where the machines held off are kept
+/// ([`HeldOff`]).
+const HELD_OFF: &str = "held-off";
+
+/// Holds `machine`'s link off this machine for `minutes` from now, or
+/// no longer where they are none, saying what stood and what stands.
+/// The hold is kept where this machine's node at `socket` says it
+/// keeps its own folder, unless `here` names one, since only a node's
+/// links read it.
+fn hold_off(here: Here, socket: &Path, machine: &str, minutes: u32) -> io::Result<()> {
+    let kept =
+        kept_by_node(socket, (std::time::Duration::ZERO, HEALTH_WITHIN)).map_err(|error| {
+            let why = format!("nothing is held off, as this machine's node wasn't asked: {error}");
+            io::Error::new(error.kind(), why)
+        })?;
+    let state = here
+        .state
+        .or_else(|| kept.map(|keeps| keeps.state))
+        .unwrap_or_else(place::state);
+    let holds = HeldOff(state.join(HELD_OFF));
+    let now = jiff::Timestamp::now();
+    let said = if minutes == 0 {
+        match holds.end(machine, now)? {
+            Some(stood) => format!("{machine} is held off no longer; it was until {stood}"),
+            None => format!("{machine} wasn't held off"),
+        }
+    } else {
+        match holds.hold(machine, minutes, now)? {
+            (Some(stood), until) => {
+                format!("{machine} was held off until {stood} and is now until {until}")
+            }
+            (None, until) => format!("{machine} is held off until {until}"),
+        }
+    };
+    writeln!(io::stdout().lock(), "{said}")
 }
 
 /// Raises this process's limit on open files as far as it goes, saying
@@ -4587,7 +4816,8 @@ fn serve_link(
     starting: link::starts::Starting,
 ) -> io::Result<()> {
     let running = install::running();
-    runtime()?.block_on(async {
+    let runtime = runtime()?;
+    let ended = runtime.block_on(async {
         let connection = Connection {
             reading: Box::new(tokio::io::stdin()),
             writing: Box::new(tokio::io::stdout()),
@@ -4614,7 +4844,17 @@ fn serve_link(
                 Ok(())
             }
         }
-    })
+    });
+    // Its read of this process's input is one no drop ends, so an end
+    // that ended for a hold would stand on, its other end waiting on a
+    // link that carries nothing. It says no more instead, which the
+    // other end reads as the link's end and hangs up on; what this end
+    // was asked before then is finished as its runtime drops, as ever.
+    if membership.withdrawn().is_some() {
+        rustix::stdio::dup2_stdout(std::fs::File::open("/dev/null")?)?;
+    }
+    drop(runtime);
+    ended
 }
 
 /// Runs what `from`'s link key asked, as `SSH_ORIGINAL_COMMAND` says, or
@@ -5496,9 +5736,11 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         scratch,
         to,
         within,
+        seat,
         given,
         ..
     } = sharing;
+    let gift = if seat { Gift::Seat } else { given.gift() };
     let (_, membership, shares) = open(here, realm)?;
     let Some(to) = to else {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
@@ -5510,7 +5752,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         (Ok(Reached::refused(&quest, &to, why)), None)
     } else {
         let within = std::time::Duration::from_secs(within);
-        let what = (quest.clone(), scratch, given.gift());
+        let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), within, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
@@ -5528,11 +5770,39 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the machine `to` is marked as writing `quest`, read only where
-/// `to` is one folder's name, so no mark is read outside the gifts'.
+/// Whether the machine `to` is marked as writing `quest`, whole or as a
+/// seat, read only where `to` is one folder's name, so no mark is read
+/// outside the gifts'.
 fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
     let name = std::path::Component::Normal(to.as_ref());
-    Path::new(to).components().eq([name]) && shares.given_to_write(to, quest)
+    let marked = || shares.given_to_write(to, quest) || shares.given_a_seat(to, quest);
+    Path::new(to).components().eq([name]) && marked()
+}
+
+/// Says on stderr what a share that takes no writing back leaves of
+/// the writing it found the machine `to` given of `quest`: one that
+/// names none, that it stays, whole or a seat; and one that asked
+/// `--seat` of a machine given the quest whole, that it stays whole,
+/// a seat being less, with what narrows it. A seat asked of a seat
+/// is said nothing.
+fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
+    let seated = shares.given_a_seat(to, quest);
+    match (gift, seated) {
+        (Gift::Seat, true) => {}
+        (Gift::Seat, false) => tell!(
+            "mycelium: {quest} stays given to {to} to write whole, as it was: --seat \
+             narrows no writing. `mycelium share {quest} --to {to} --wait --read` takes \
+             it back, and --seat after that gives the seat alone"
+        ),
+        (_, true) => tell!(
+            "mycelium: {quest} stays given to {to} as a seat, as it was: a share takes \
+             its writing back only with --read"
+        ),
+        (_, false) => tell!(
+            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
+             the writing back only with --read"
+        ),
+    }
 }
 
 /// Shares `quest` with its `scratch` and gives it to the machine `to` as
@@ -5546,7 +5816,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// them yet, once the quest is shared. A machine given the quest to
 /// write while that sharing waited, as a carry of it does, is left
 /// writing it and given no attachments apart, a writer being sent
-/// them all: [`writing_left`] says so as the share answers.
+/// them all: [`writing_left`] says so as the share answers. `--seat`
+/// gives a seat once the quest is shared, to a machine not given it
+/// whole, and `--write` gives a seat the rest, which the mark's
+/// writer says.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5585,9 +5858,14 @@ fn given_as(
                  machine from now"
             );
         }
-        Gift::Stands if writes_it(shares, to, quest) => tell!(
-            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
-             the writing back only with --read"
+        Gift::Stands | Gift::Seat if writes_it(shares, to, quest) => {
+            writing_stays(shares, (to, quest), gift);
+        }
+        // The seat's mark is written over the attachments', a seat
+        // being sent what a plain reader is.
+        Gift::Seat if shares.given_attachments(to, quest) => tell!(
+            "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
+             given a seat: those over 256 KiB stay on this machine from now"
         ),
         _ => {}
     }
@@ -5620,10 +5898,11 @@ fn given_as(
         return Ok(());
     }
     shares.offer_to(to, quest, scratch)?;
-    if matches!(gift, Gift::Write) {
-        shares.give_to_write(to, quest)?;
+    match gift {
+        Gift::Write => shares.give_to_write(to, quest),
+        Gift::Seat => shares.give_a_seat(to, quest),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// Says on stderr, as a share that offered a quest still shared
@@ -5650,6 +5929,12 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         return;
     }
     let (to, quest) = (&reached.machine, &reached.quest);
+    let seated = writing == Some("seat");
+    let how = if seated {
+        format!("a seat on {quest}")
+    } else {
+        format!("{quest} only to read")
+    };
     let mut node = reached::Node::new(socket.to_owned());
     let linked = match reached.reason {
         Some(Reason::NoNode) => None,
@@ -5662,17 +5947,21 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         .map(|folder| format!("{folder:?}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let writes = "--write sends a worker the scratch, and takes home what it writes of the \
-                  quest's record";
+    let writes = if seated {
+        "--write sends a worker the scratch as well"
+    } else {
+        "--write sends a worker the scratch, and takes home what it writes of the \
+         quest's record"
+    };
     match worker {
         Some((true, _)) => tell!(
-            "mycelium: {to}, a worker, is given {quest} only to read, so it is sent \
+            "mycelium: {to}, a worker, is given {how}, so it is sent \
              nothing of its scratch unasked, and what the answer lists as shared stays \
              on this machine: {folders}. {writes}"
         ),
         Some((false, true)) => {}
         _ => tell!(
-            "mycelium: {to} is given {quest} only to read, and whether it is a worker \
+            "mycelium: {to} is given {how}, and whether it is a worker \
              isn't known here: a worker given a quest so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
@@ -5791,7 +6080,11 @@ fn writing_left(
              --read` takes it back"
         );
     }
-    Some("given")
+    Some(if marks.given_a_seat(to, quest) {
+        "seat"
+    } else {
+        "given"
+    })
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
@@ -6835,6 +7128,18 @@ fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
     asked_of_own(
         &ask,
         "no hold names its own next program; use holds ID again",
+    )
+}
+
+/// Has the node mark the hold this command runs in as parked, by
+/// asking the worker socket it named: a program writes that mark just
+/// before it quits to park, in a folder that on a room is the node's
+/// alone, so a session there can't.
+fn park_own() -> io::Result<()> {
+    let ask = serde_json::json!({"ParkOwn": {}});
+    asked_of_own(
+        &ask,
+        "no hold is marked parked; its program writes the file MYCELIUM_PARKED names",
     )
 }
 
@@ -8238,6 +8543,33 @@ mod tests {
             assert!(
                 refused.contains("whole from the root") && refused.contains(part),
                 "a file not named whole from the root is refused by name: {refused}"
+            );
+        }
+    }
+
+    // Council 000050 on #1094: the flag's help said a node told of none
+    // reads its own account's record, which it no longer does once one
+    // is found in its data home.
+    #[test]
+    fn a_node_s_help_says_where_it_looks_for_a_record_told_of_none() {
+        let node = Command::command();
+        let node = node.find_subcommand("node").expect("the node's command");
+        let flag = node
+            .get_arguments()
+            .find(|flag| flag.get_id() == "queue_record");
+        let help = flag.and_then(|flag| flag.get_long_help().or_else(|| flag.get_help()));
+        let help = help.map(ToString::to_string).unwrap_or_default();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for said in [
+            "mycelium/queue.json",
+            "XDG_DATA_HOME",
+            "only where nothing of that name is there",
+            "not named whole from the root is looked in for none",
+            "says once as it starts",
+        ] {
+            assert!(
+                help.contains(said),
+                "the flag's help says {said} of where a node told of none looks: {help:?}"
             );
         }
     }

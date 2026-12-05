@@ -38,7 +38,9 @@
 //! A sense grants no reading. Whether a cell may be told of a unit at
 //! all is its person's word, not its own: the table of what is open
 //! ([`Open`]), judged where senses are answered. What a receptor is
-//! asked to read for them all is their cover ([`cover`]).
+//! asked to read for them all is their cover ([`cover`]). That table
+//! also says each source beside the node's own `changes`, and what a
+//! reader may say of it ([`Sources`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -48,10 +50,12 @@ use serde_json::Value;
 pub mod changes;
 mod cover;
 mod open;
+pub mod sources;
 mod wanted;
 
 pub use cover::cover;
 pub use open::Open;
+pub use sources::Sources;
 pub use wanted::{WANTED, source, wanted, wanted_roomed};
 
 /// The kind of standing want a sense is, as a presence says it.

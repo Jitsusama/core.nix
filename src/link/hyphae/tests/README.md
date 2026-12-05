@@ -7,8 +7,9 @@ above, and each README that may be a worker's word leading nowhere.
 
 `unread.rs` holds what the log says of a quest this machine can't
 say an end reaches, since a ledger or a README of its own on the way
-couldn't be read: which of them and why, cut short, once a minute a
-mark whoever asks, and on a count apart from the refused asks'.
+couldn't be read, or a worker's mark of a quest it began couldn't be
+looked at: which of them and why, cut short, once a minute a mark
+whoever asks, and on a count apart from the refused asks'.
 
 `unsaid.rs` holds what the log says of one ask gone unsaid: that it
 is one, past a minute's most and as the link ends.

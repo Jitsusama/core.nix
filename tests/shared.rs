@@ -217,6 +217,96 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
     );
 }
 
+// On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
+// given it only to read, so nothing its seat wrote came home, and the
+// one word that gives the writing, `--write`, is the carry's, which
+// sends the room the handover whole. `--seat` gives the writing
+// without it: the answer names the gift as it stands, a share that
+// names no writing leaves it, `--write` alone widens it and says so,
+// a machine given the quest whole is never narrowed by it, and it is
+// asked beside none of the other three.
+#[test]
+fn a_share_seats_a_machine_and_says_the_gift_as_it_stands() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    scratch_with(home, &["notes"]);
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let ran = |more: &[&str]| {
+        let (ran, line) = share(home, &[&to_skiff[..], more].concat());
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        (line, String::from_utf8_lossy(&ran.stderr).into_owned())
+    };
+
+    let (line, said) = ran(&["--seat", "--scratch", "notes"]);
+    assert_eq!(mark(), b"seat\n", "given a seat");
+    assert_eq!(line["writing"], "seat", "and the answer says so: {line}");
+    let seated = format!("skiff is given a seat on {QUEST}, and whether it is a worker isn't");
+    assert!(
+        said.contains(&seated) && said.contains("would stay on this machine: \"notes\""),
+        "and stderr what a seat is left without: {said}"
+    );
+    let (line, said) = ran(&[]);
+    assert_eq!(mark(), b"seat\n", "a share that names no writing leaves it");
+    assert_eq!(line["writing"], "seat", "and says the seat stands: {line}");
+    assert!(
+        said.contains("stays given to skiff as a seat"),
+        "on stderr too: {said}"
+    );
+
+    let (line, said) = ran(&["--write"]);
+    assert_eq!(mark(), b"write\n", "--write gives a seat the quest whole");
+    assert_eq!(line["writing"], "given", "the answer says so: {line}");
+    assert!(
+        said.contains("is given to skiff whole from now"),
+        "and stderr that the seat was widened: {said}"
+    );
+    let (line, said) = ran(&["--seat"]);
+    assert_eq!(mark(), b"write\n", "--seat narrows no writing given whole");
+    assert_eq!(
+        line["writing"], "given",
+        "the answer says it stands: {line}"
+    );
+    assert!(
+        said.contains("stays given to skiff to write whole"),
+        "and stderr why, with what narrows it: {said}"
+    );
+
+    let (line, _) = ran(&["--read"]);
+    assert_eq!(line["writing"], "taken-back", "taken back by name: {line}");
+    ran(&["--read", "--attachments"]);
+    let (_, said) = ran(&["--seat"]);
+    assert_eq!(mark(), b"seat\n", "then --seat gives a seat");
+    assert!(
+        said.contains("attachments are given to skiff whole no longer"),
+        "saying the attachments it was given whole stay home again: {said}"
+    );
+    let (line, said) = ran(&["--read"]);
+    assert_eq!(mark(), b"", "and --read takes a seat's writing back");
+    assert_eq!(line["writing"], "taken-back", "the answer says so: {line}");
+    assert!(said.contains("only to read from now"), "and stderr: {said}");
+
+    for other in [&["--write"][..], &["--read"], &["--read", "--attachments"]] {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(["--realm", "work", "share", QUEST, "--machine", "kestrel"])
+            .args(to_skiff)
+            .arg("--seat")
+            .args(other)
+            .env("HOME", home)
+            .env("XDG_STATE_HOME", home.join("s"))
+            .stdin(Stdio::null())
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            ran.status.code() == Some(64) && said.contains("--seat") && ran.stdout.is_empty(),
+            "--seat beside {other:?} is refused as it is asked: {said}"
+        );
+        assert_eq!(mark(), b"", "and nothing is given by it");
+    }
+}
+
 // KP0L6A's reader rule left a worker that only reads a quest without
 // its attachments over 256 KiB, and no command gave them: the mark was
 // written by hand. `--read --attachments` gives them, a share that

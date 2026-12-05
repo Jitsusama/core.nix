@@ -41,6 +41,9 @@ Programs run beside the repository rather than built into the command:
   too, saying why, where it can't judge: a merge in the range, a commit
   that won't revert cleanly, a tree that won't compile, or a test the run
   never names. It reads only tests added whole, not tests changed.
+  Where `CARGO_TARGET_DIR` is set it builds into a folder under that
+  one of the tree's own, so a build folder trees share never holds
+  main's code as a tree's build.
 - `red-first-test.sh`: its cases, with a stand-in cargo, which
   `merge-gate-holds` runs
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for

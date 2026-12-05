@@ -39,7 +39,12 @@ reader.
   asking; and asking no node where no record names a build, while a
   record it can't read ends it badly; printing what a run did before
   its node went unanswered; and ending badly for a run that failed
-  though nobody reads its lines
+  though nobody reads its lines. And `mycelium records` against a
+  remote the test makes: laying a record its branch holds where
+  `follow` reads it, so the node is asked to take the path laid;
+  refusing a record of mycelium that names a commit off the builds'
+  line, ending badly with what is laid left; and ending badly with
+  nothing laid where its branch isn't fetched
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries
@@ -162,8 +167,10 @@ reader.
   no key starting all the same and taking no mycelium; one that stood
   linked proving itself only once a link stands again; and one whose
   unit's own build is newer than the build its link names letting the
-  link go and ending badly; and one told of no queue's record saying
-  the runs of the one found in its data home
+  link go and ending badly; one told of no queue's record saying the
+  runs of the one found in its data home; and one whose data home
+  isn't named whole from the root saying once, as it starts, that it
+  looks for no record there
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`

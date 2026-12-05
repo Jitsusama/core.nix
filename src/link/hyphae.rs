@@ -17,13 +17,13 @@
 //! itself given, since its record names them, and nothing is reached
 //! through it. Any quest of the realm is a wider reach still, a rule
 //! to loosen by its own ruling and not where this one ends. Where
-//! this machine can't read a quest's ledger, or a README on the way
-//! up, the quest is reached by nothing, the end is told what it is
-//! told of any quest it doesn't reach, and the log alone says which
-//! of the two and why ([`Unreached`]). A mark looked at only for
-//! whether it is there (a quest given, a ledger's file, a share
-//! stopped, a quest begun) says nothing of why it couldn't be looked
-//! at: it reads as the share reads it.
+//! this machine can't read a quest's ledger, a README on the way up,
+//! or whether a worker began a quest on it, the quest is reached by
+//! nothing, the end is told what it is told of any quest it doesn't
+//! reach, and the log alone says which of them and why
+//! ([`Unreached`]). A mark looked at only for whether it is there (a
+//! quest given, a ledger's file, a share stopped) says nothing of
+//! why it couldn't be looked at: it reads as the share reads it.
 //!
 //! A machine beside this one, neither its worker nor made by it, is
 //! given nothing by this machine, so no mark of this machine's own
@@ -351,7 +351,8 @@ enum Went {
     Unreached,
     /// This machine can't say whether the other end reaches the
     /// quest, and why, as the log says it: a ledger, a README or a
-    /// record of its own it couldn't read.
+    /// record of its own it couldn't read, or a worker's mark of a
+    /// quest it began that it couldn't look at.
     Unread(String),
     /// This machine's node answered it.
     Answered,
@@ -557,7 +558,8 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
 pub(super) enum Unreached {
     /// By this machine's marks, each read, it doesn't reach the quest.
     ByMarks,
-    /// A ledger or a README on the way couldn't be read, or, of a
+    /// A ledger or a README on the way couldn't be read, a worker's
+    /// mark of a quest it began couldn't be looked at, or, of a
     /// machine beside this one, the record of what it was given, so
     /// this machine can't say that it reaches the quest: which, and
     /// why.
@@ -593,15 +595,15 @@ pub(super) enum Unreached {
 ///   README that can't be read for the mark reads as a mark.
 ///
 /// A ledger that can't be read reaches nothing, and a README on the
-/// way up that can't be read ends the walk there; either is said as
-/// [`Unreached::Unread`], for the log. Why a README ended the walk is
-/// asked of it again once the walk has ended, read as the walk read
-/// it, since the walk keeps no word of why: a fault that came or went
-/// between the two reads is said as the second found it. The marks
-/// looked at only for whether they are there ([`Places::given`], a
-/// ledger's file, a share stopped, [`Places::begun`]) read as the
-/// share reads them where they can't be looked at, and nothing says
-/// so here.
+/// way up that can't be read ends the walk there, said by the walk
+/// with why ([`Places::above_read`]). A worker's mark of a quest it
+/// began that can't be looked at ([`Places::begun_read`]) reads as a
+/// mark, where the share reads it as none: read so, a quest a worker
+/// began would anchor what hangs under it. Each is said as
+/// [`Unreached::Unread`], for the log. The marks looked at only for
+/// whether they are there ([`Places::given`], a ledger's file, a
+/// share stopped) read as the share reads them where they can't be
+/// looked at, and nothing says so here.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
 /// and nothing here says for good whose word a README is. What a
@@ -636,8 +638,22 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
     let given = |id: &str| {
         places.given(other, id) && ledgers.shares(id) && stands(id, |ledger| !ledger.above)
     };
+    // A mark that can't be looked at is read as a mark: a quest a
+    // worker began anchors nothing, so reading it as none would
+    // answer what the mark is there to keep (KP0L6A fc9e046d). The
+    // why names what couldn't be looked at and never the quest asked
+    // of, which is the asker's word: a folder of marks unread is one
+    // mark to the log, whichever quests are asked for.
+    let begun = |id: &str| {
+        places.begun_read(id).unwrap_or_else(|error| {
+            unread.replace(Some(format!(
+                "a worker's mark of a quest it began can't be looked at: {error}"
+            )));
+            true
+        })
+    };
     let walked = |id: &str| {
-        !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
+        !places.given(other, id) && !begun(id) && stands(id, |ledger| !wrote_readme(ledger))
     };
     let reached = || {
         if given(quest) {
@@ -647,8 +663,9 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
             return false;
         }
         let mut under = vec![quest.to_owned()];
-        for above in places.above(quest) {
-            if given(&above) && !places.begun(&above) {
+        let (above, ended) = places.above_read(quest);
+        for above in above {
+            if given(&above) && !begun(&above) {
                 return !under.iter().any(|id| kept_home(&places.quests, id));
             }
             if !walked(&above) {
@@ -657,13 +674,10 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
             under.push(above);
         }
         // The walk ended at a quest whose README names none above
-        // it, or at one whose README couldn't be read for the name:
-        // read as the walk read it, to say which. One that isn't
-        // there is a quest this machine doesn't hold.
-        let top = under.last().map_or(quest, String::as_str);
-        if let Err(error) = std::fs::read_to_string(places.record(top).join("README.md"))
-            && error.kind() != std::io::ErrorKind::NotFound
-        {
+        // it, or at one whose README couldn't be read for the name,
+        // which the walk says with why. One that isn't there is a
+        // quest this machine doesn't hold.
+        if let Some((top, error)) = ended {
             unread.replace(Some(format!("{top}'s README can't be read: {error}")));
         }
         false

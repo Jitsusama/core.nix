@@ -34,6 +34,10 @@ area, each a module of `tests.rs` that shares its helpers:
   writes its holding as this machine's own, within bounds and a pace,
   and lets it go wherever it lets the session's presence go, while it
   stands as the node wrote it.
+- `left_out.rs`: a quest a look of its node's index left out for a
+  fault of the disk under it, read by a room's session. No machine is
+  asked for it until a look reads its folder again, and a document is
+  refused as its record is where the index can't say its quest.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend
@@ -48,6 +52,11 @@ area, each a module of `tests.rs` that shares its helpers:
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
   reader reads it.
+- `park.rs`: a hold marked parked by the session in it. The node
+  writes the mark a program would for the hold the kernel shows its
+  asker below, on a connection of its own or one that holds a
+  presence, and marks none for a process in no hold or one that took
+  the asker's number.
 - `reads.rs`: the realm a room's session reads. A hold the node started
   looser than strict reads every session and machine, where work would
   go and what a read of the cells lists, each as the node's own socket

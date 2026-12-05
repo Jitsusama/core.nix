@@ -18,20 +18,25 @@ use super::reads::{client_of, room};
 use crate::store::memory::Memory;
 
 /// A quest the room's own store holds.
-const SKIFF: &str = "QEST-20261124-SKIFF1";
+pub(super) const SKIFF: &str = "QEST-20261124-SKIFF1";
 
 /// A quest only the machine the room hangs from holds.
-const OSPREY: &str = "QEST-20261101-OSPREY";
+pub(super) const OSPREY: &str = "QEST-20261101-OSPREY";
 
 /// Another of them.
-const LATER: &str = "QEST-20261102-LATER1";
+pub(super) const LATER: &str = "QEST-20261102-LATER1";
 
 /// A plan of it.
-const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
+pub(super) const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
 
-/// How long a test's node has an ask past two wait for a turn, said
-/// again here since no test outside the index can name its word.
-const TURN_WAITED: Duration = Duration::from_secs(4);
+/// How long an ask past two waits for a turn on the node of a test
+/// that waits one out.
+const TURN_WAITED: Duration = Duration::from_secs(1);
+
+/// A wait for a turn that no patience of a test's reaches, for a
+/// node whose ask must be given one however slowly the machine runs:
+/// a turn that never came would end the reader's own wait first.
+const NEVER_LAPSES: Duration = Duration::from_secs(600);
 
 /// The README of the room's own quest.
 const README: &str = "---\nstatus: active\n---\n# Skiff Rows Out\n";
@@ -42,12 +47,23 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// Skiff as a room hanging from osprey, its node sharing a store that
 /// holds its own quest alone: the asking process in a hold its node
 /// started in the fence `said` names.
-fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
+pub(super) fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
+    hanging_to_wait(dir, said, None)
+}
+
+/// Skiff as [`hanging`] has it, an ask past the two its node asks
+/// at once waiting `wait` for a turn, or as long as any node has
+/// one wait where none is given.
+fn hanging_to_wait(dir: &Path, said: &str, wait: Option<Duration>) -> Shared<Memory> {
     let store = dir.join("quests");
     fs::create_dir_all(store.join(SKIFF)).expect("the quest's folder");
     fs::write(store.join(SKIFF).join("README.md"), README).expect("its README");
     let mut room = room(dir, Some(said));
-    let index = Arc::new(hyphae::Hyphae::at(Some(store.clone())));
+    let index = hyphae::Hyphae::at(Some(store.clone()));
+    let index = Arc::new(match wait {
+        Some(wait) => index.asking_within(wait),
+        None => index,
+    });
     room.documents = Arc::new(document::Documents::of(Some(store), Arc::clone(&index)));
     room.hyphae = index;
     room.lends_from = Some("osprey".into());
@@ -56,7 +72,7 @@ fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
 
 /// The link osprey dialled, as its end of a `Carry` connection to
 /// `room`'s node, opened saying `carry`, once the node carries.
-async fn dialled(
+pub(super) async fn dialled(
     room: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
@@ -91,7 +107,7 @@ async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
 
 /// What `room` answers `asked`, the first and only ask of a connection
 /// of its own, once it is asked for.
-fn asking(room: &Shared<Memory>, asked: Value) -> tokio::task::JoinHandle<Value> {
+pub(super) fn asking(room: &Shared<Memory>, asked: Value) -> tokio::task::JoinHandle<Value> {
     let mut client = client_of(room);
     tokio::task::spawn_blocking(move || client.ask(&asked))
 }
@@ -232,6 +248,18 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
     assert_eq!(read.await.expect("the reader's run"), answer);
 }
 
+/// Answers the ask `number` as osprey would, with `answer`, which is
+/// what `reader` is then answered.
+async fn answered(
+    writing: &mut OwnedWriteHalf,
+    number: u64,
+    reader: tokio::task::JoinHandle<Value>,
+    answer: &Value,
+) {
+    said(writing, &json!({"ask": number, "reply": answer})).await;
+    assert_eq!(&reader.await.expect("the reader's run"), answer, "answered");
+}
+
 // HBZALA 8d55ded4, KP0L6A 0a6d7d6f: what a room's sessions cost the
 // machine it hangs from is held to what that machine's link answers
 // at once. An ask past it waits its turn on the room's own node, in
@@ -240,20 +268,24 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
 // session reading three quests together.
 #[tokio::test]
 async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
+    let (short, long) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("another"),
+    );
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
-    let (mut lines, mut writing) = dialled(&room, &carry).await;
     let ask = json!({"Hyphae": {"quest": OSPREY}});
+    let answer = json!({"Ok": {"Hypha": {"record": record()}}});
 
+    // A node that gives a turn a short wait, both its turns out.
+    let room = hanging_to_wait(short.path(), "\"fence\"", Some(TURN_WAITED));
+    let (mut lines, mut writing) = dialled(&room, &carry).await;
     let mut first = asking(&room, ask.clone());
     let one = handed(&mut lines, &mut first).await;
     let mut second = asking(&room, ask.clone());
     let two = handed(&mut lines, &mut second).await;
     assert_eq!((&one["ask"], &two["ask"]), (&json!(0), &json!(1)), "two");
-    // A third waits for a turn, as long as a test's node gives one
-    // and no less, and is then told to ask again with osprey handed
-    // nothing of it.
+    // A third waits for a turn, as long as its node gives one and
+    // no less, and is then told to ask again.
     let began = Instant::now();
     let third = tokio::select! {
         biased;
@@ -271,40 +303,67 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
         "and only once it had waited its turn out: {:?}",
         began.elapsed()
     );
+    answered(&mut writing, 0, first, &answer).await;
+    answered(&mut writing, 1, second, &answer).await;
+    // Osprey was handed nothing of the third, and the wait that
+    // lapsed kept no turn: two more are asked at once, numbered next
+    // (our council 000041, F19).
+    let mut third = asking(&room, ask.clone());
+    let three = handed(&mut lines, &mut third).await;
+    let mut fourth = asking(&room, ask.clone());
+    let four = handed(&mut lines, &mut fourth).await;
+    assert_eq!((&three["ask"], &four["ask"]), (&json!(2), &json!(3)), "two");
+    answered(&mut writing, 2, third, &answer).await;
+    answered(&mut writing, 3, fourth, &answer).await;
 
-    // One that waits is refused nothing meanwhile, and one that came
-    // after it waits behind it. Our council's re-read (000035) found
-    // neither held: an ask refused at once read the same.
-    let mut next = asking(&room, ask);
-    let still = tokio::time::timeout(Duration::from_secs(1), &mut next).await;
-    assert!(still.is_err(), "an ask past two waits its turn: {still:?}");
-    let mut later = asking(&room, json!({"Hyphae": {"quest": LATER}}));
-    let still = tokio::time::timeout(Duration::from_millis(250), &mut later).await;
-    assert!(still.is_err(), "and so does the one after it: {still:?}");
-    // Each is asked as a turn comes back, in the order it came.
-    let answer = json!({"Ok": {"Hypha": {"record": record()}}});
-    said(&mut writing, &json!({"ask": 0, "reply": answer})).await;
-    assert_eq!(first.await.expect("the reader's run"), answer, "answered");
+    // A node whose wait for a turn can't lapse, both its turns out:
+    // KP0L6A c9d872af, an ask given its turn inside the one short
+    // wait read red on a machine that stalled.
+    let room = hanging_to_wait(long.path(), "\"fence\"", Some(NEVER_LAPSES));
+    let (mut lines, mut writing) = dialled(&room, &carry).await;
+    let mut first = asking(&room, ask.clone());
+    handed(&mut lines, &mut first).await;
+    let mut second = asking(&room, ask);
+    handed(&mut lines, &mut second).await;
+    // The test's own ask for a turn is in line: polled once, it
+    // waits there, and the turn that comes back is its own to hold.
+    // An ask through the socket can't be seen to reach the line, so
+    // the order of the line is proved off the socket, by the index's
+    // own tests (our councils 000041, F18, and 000045, F13).
+    let index = Arc::clone(&room.hyphae);
+    let mut mine = std::pin::pin!(index.asking());
+    tokio::select! {
+        biased;
+        turn = &mut mine => panic!("a turn past two: {turn:?}"),
+        () = std::future::ready(()) => {}
+    }
+    let mut next = asking(&room, json!({"Hyphae": {"quest": LATER}}));
+    answered(&mut writing, 0, first, &answer).await;
+    let turn = tokio::select! {
+        biased;
+        turn = &mut mine => turn.expect("the turn given back"),
+        handed = heard(&mut lines) => panic!("one that came later was asked first: {handed}"),
+    };
+    // Two turns are out again, so the ask through the socket waits,
+    // refused nothing and handed nothing meanwhile: our council's
+    // re-read (000035) found an ask refused at once read the same.
+    let still = tokio::time::timeout(Duration::from_millis(250), heard(&mut lines)).await;
+    assert!(
+        still.is_err() && !next.is_finished(),
+        "an ask past two waits its turn: {still:?}"
+    );
+    // And is asked once a turn is given back.
+    drop(turn);
     let three = handed(&mut lines, &mut next).await;
     assert_eq!(
         (&three["ask"], &three["asked"]["Hypha"]["quest"]),
-        (&json!(2), &json!(OSPREY)),
-        "the one that came first is asked first: {three}"
-    );
-    said(&mut writing, &json!({"ask": 1, "reply": answer})).await;
-    assert_eq!(second.await.expect("the reader's run"), answer, "answered");
-    let four = handed(&mut lines, &mut later).await;
-    assert_eq!(
-        (&four["ask"], &four["asked"]["Hypha"]["quest"]),
-        (&json!(3), &json!(LATER)),
-        "and then the one after it: {four}"
+        (&json!(2), &json!(LATER)),
+        "and is asked once a turn is given back: {three}"
     );
     // Each still waiting is answered, so no reader outlives the test.
-    said(&mut writing, &json!({"ask": 2, "reply": answer})).await;
-    assert_eq!(next.await.expect("the reader's run"), answer);
+    answered(&mut writing, 1, second, &answer).await;
     let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
-    said(&mut writing, &json!({"ask": 3, "reply": answer})).await;
-    assert_eq!(later.await.expect("the reader's run"), answer);
+    answered(&mut writing, 2, next, &answer).await;
 }
 
 // KP0L6A 3548e318, 0a6d7d6f: a link from before a quest's ask is
@@ -382,7 +441,10 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
 /// steer asked of osprey: nought where the link was handed nothing
 /// before it, since it counts each ask it is handed. It fails where
 /// the next line the link is handed is any ask but that steer.
-async fn first_handed(room: &Shared<Memory>, lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(super) async fn first_handed(
+    room: &Shared<Memory>,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+) -> Value {
     let steer = crate::steer::Steer {
         address: "20KSI7".to_owned(),
         body: serde_json::Map::new(),

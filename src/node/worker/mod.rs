@@ -88,6 +88,8 @@ enum Asked {
     /// What `AgainOwn` named for the asker's own hold, taken back
     /// ([`own::named`]), naming none, as `EndOwn` names none.
     UnnameOwn {},
+    /// The asker's own hold marked parked by the node ([`own::park`]).
+    ParkOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
@@ -171,6 +173,8 @@ enum Said {
     /// The hold it runs in, `held`, starts next as it would have had
     /// it named nothing.
     Unnamed { held: String },
+    /// The hold it runs in is marked parked, as its program would.
+    Parked,
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
     /// The builder it borrows is being lent, as the machine it borrows
@@ -438,7 +442,7 @@ pub(super) async fn serve<S: Store>(
                 own::end(&shared.held, held).await;
             }
         }
-        Ok(asked @ (Asked::AgainOwn(_) | Asked::UnnameOwn {})) => {
+        Ok(asked @ (Asked::AgainOwn(_) | Asked::UnnameOwn {} | Asked::ParkOwn {})) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
         Ok(Asked::Sprout(asked)) => {
@@ -522,12 +526,11 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::EndOwn {}) => {
                         let (client, shared) = ((self.pid, self.started), self.shared);
-                        let its = own::asker_hold(&shared.held, client, &shared.processes);
-                        its.map(|held| {
-                            ending = Some(held);
-                            Said::Ending
-                        })
+                        let (reply, its) = own::ending(&shared.held, client, &shared.processes);
+                        ending = its;
+                        reply
                     }
+                    Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
