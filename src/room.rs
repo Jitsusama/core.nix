@@ -860,6 +860,32 @@ mod tests {
             "a harness too old to count its runs says nothing of them, which is \
              not none, and its room is read as before"
         );
+        let wire = |room: serde_json::Value| {
+            let mut record = counting(KEPT_AT);
+            record["room"] = room;
+            let room = said(&record.to_string().into_bytes(), KEPT_AT).expect("a room");
+            serde_json::to_value(&room).expect("a room is json")
+        };
+        let old = wire(serde_json::json!({"vms": 1, "builds": 8}));
+        assert_eq!(
+            old.get("in_hand"),
+            None,
+            "so its room is said to another node by no more names than before"
+        );
+        let heard: Room = serde_json::from_value(old).expect("an older node's room reads");
+        assert_eq!(heard.in_hand, None, "and one said so is heard to say none");
+        let idle = wire(serde_json::json!({
+            "vms": 1, "builds": 8,
+            "running": {}, "waiting": 0,
+            "runningCores": {"said": 0, "unsaid": 0}
+        }));
+        assert_eq!(
+            idle["in_hand"],
+            serde_json::json!({
+                "running": 0, "waiting": 0, "cores": {"said": 0, "unsaid": 0}
+            }),
+            "and the parts a harness leaves out are named to no other node"
+        );
         assert_eq!(
             in_hand(serde_json::json!({
                 "vms": 1, "builds": 8,
@@ -872,42 +898,90 @@ mod tests {
 
     #[test]
     fn runs_in_hand_that_are_no_counts_are_left_out_and_the_room_still_read() {
-        let room_with = |part: &str, value: serde_json::Value| {
+        // `part` of the room swapped for `written`, as text: what a
+        // record may hold that no value built here can, as a part named
+        // twice or a number past any count.
+        let room_with = |part: &str, written: &str| {
             let mut record = counting(KEPT_AT);
-            record["room"][part] = value;
-            said(&record.to_string().into_bytes(), KEPT_AT)
+            record["room"][part] = serde_json::json!("swapped");
+            let record = record.to_string();
+            let swapped = record.replace(&format!(r#""{part}":"swapped""#), written);
+            assert_ne!(swapped, record, "the {part} is swapped");
+            said(&swapped.into_bytes(), KEPT_AT)
         };
-        for (part, value) in [
-            ("running", serde_json::json!({"build": -1})),
-            ("running", serde_json::json!("many")),
-            ("waiting", serde_json::json!(2.5)),
-            (
-                "runningCores",
-                serde_json::json!({"said": 1e99, "unsaid": 0}),
-            ),
+        for (part, written) in [
+            ("running", r#""running":{"build":-1}"#),
+            ("running", r#""running":"many""#),
+            ("running", r#""running":{"build":2},"running":{"build":2}"#),
+            ("waiting", r#""waiting":2.5"#),
+            ("waiting", r#""waiting":1e999"#),
+            ("waiting", r#""waiting":2,"waiting":2"#),
+            ("runningCores", r#""runningCores":{"said":1e99,"unsaid":0}"#),
+            ("runningCores", r#""runningCores":{"said":26}"#),
+            ("runningCores", r#""runningCores":[26,1]"#),
         ] {
-            let room = room_with(part, value.clone()).expect("a room still");
+            let room = room_with(part, written).expect("a room still");
             assert_eq!(
-                (room.takes.builds, room.in_hand),
-                (8, None),
-                "a {part} of {value} is no count, so no runs in hand are said"
+                (room.takes, room.in_hand),
+                (
+                    Takes {
+                        builds: 8,
+                        vm_tests: 1
+                    },
+                    None
+                ),
+                "{written} is no count, so no runs in hand are said, and the room is"
             );
         }
-        for (part, value) in [
-            ("waitingCores", serde_json::json!({"said": "8"})),
-            ("turnedAway", serde_json::json!([3, 72])),
+        let without_those_waiting = InHand {
+            waiting_cores: None,
+            ..COUNTED
+        };
+        let without_those_turned_away = InHand {
+            turned_away: None,
+            ..COUNTED
+        };
+        for (part, written, left) in [
+            (
+                "waitingCores",
+                r#""waitingCores":{"said":"8"}"#,
+                without_those_waiting,
+            ),
+            (
+                "waitingCores",
+                r#""waitingCores":{"said":8}"#,
+                without_those_waiting,
+            ),
+            (
+                "waitingCores",
+                r#""waitingCores":1e999"#,
+                without_those_waiting,
+            ),
+            (
+                "waitingCores",
+                r#""waitingCores":{"said":8,"unsaid":1},"waitingCores":{"said":8,"unsaid":1}"#,
+                without_those_waiting,
+            ),
+            (
+                "turnedAway",
+                r#""turnedAway":[3,72]"#,
+                without_those_turned_away,
+            ),
+            (
+                "turnedAway",
+                r#""turnedAway":{"runs":3}"#,
+                without_those_turned_away,
+            ),
+            (
+                "turnedAway",
+                r#""turnedAway":{"runs":3,"cores":-72}"#,
+                without_those_turned_away,
+            ),
         ] {
-            let in_hand = room_with(part, value.clone())
-                .and_then(|room| room.in_hand)
-                .expect("the runs in hand still");
             assert_eq!(
-                (in_hand.running, in_hand.cores.said),
-                (3, 26),
-                "a {part} of {value} is left out alone"
-            );
-            assert!(
-                in_hand.waiting_cores.is_none() || in_hand.turned_away.is_none(),
-                "and it is the part that is left out"
+                room_with(part, written).and_then(|room| room.in_hand),
+                Some(left),
+                "{written} is left out alone, and the rest said"
             );
         }
         let mut most = counting(KEPT_AT);
@@ -937,6 +1011,21 @@ mod tests {
             })),
             "what its queue would start now, and the runs it has in hand"
         );
+        let mut half = counting(KEPT_AT);
+        half["room"]["waiting"] = serde_json::json!("two");
+        fs::write(&file, half.to_string()).expect("kept");
+        assert_eq!(
+            told(&file, KEPT_AT + 30),
+            Ok(Some(Told {
+                takes: Takes {
+                    builds: 8,
+                    vm_tests: 1,
+                },
+                in_hand: None,
+            })),
+            "and one whose runs are no counts still says what it would start"
+        );
+        fs::write(&file, counting(KEPT_AT).to_string()).expect("kept");
         assert_eq!(
             told(&file, KEPT_AT + UNKEPT_SECONDS),
             Ok(None),

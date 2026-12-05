@@ -2848,6 +2848,54 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_within_another_says_none_of_its_host_s_runs_in_hand() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let hosts = Room {
+            in_hand: Some(room::InHand {
+                running: 2,
+                waiting: 1,
+                cores: room::Cores {
+                    said: 48,
+                    unsaid: 0,
+                },
+                waiting_cores: None,
+                turned_away: None,
+            }),
+            ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
+        };
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(hosts.clone()),
+        };
+        within::tell(&host_says, &said).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                in_hand: None,
+                ..hosts
+            }),
+            "its room is its host's, and the runs in hand stay the host's to say, \
+             whose queue has them: said by both, they would be counted twice"
+        );
+    }
+
+    #[test]
     fn a_machine_says_how_its_last_update_ended() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = Sources {
