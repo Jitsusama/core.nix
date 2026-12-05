@@ -33,6 +33,7 @@ use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
 
+mod paid;
 mod shown;
 
 pub use shown::said;
