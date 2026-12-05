@@ -30,6 +30,12 @@ pub struct Stretch {
     pub to: String,
     /// The mean of what each said.
     pub mean: Mean,
+    /// How many of them had a machine that took work and didn't say how
+    /// many sessions it held: with any, `mean.sessions` is a least. It is
+    /// counted, since over a long stretch one such reading moves a mean
+    /// by less than the hundredth it is said to.
+    #[serde(default)]
+    pub short: usize,
     /// The share of the cores that took work that was busy, over the
     /// whole stretch: every reading's busy cores over every reading's
     /// cores. None where no reading had cores to say.
@@ -74,20 +80,32 @@ pub struct Busiest {
     pub cores_busy: f64,
 }
 
-/// What the machines that cost money carried over the `hours` since
-/// `since`, by the `readings` kept from then on that say it, or nothing
-/// where none does.
+/// Which of `readings` were read in the `hours` from `since` on, under
+/// today's definitions. One stamped past their end is no part of them:
+/// counted, it would sit in every stretch asked until its time came.
 #[must_use]
-pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<Stretch> {
-    let said: Vec<(&Reading, &Paid)> = readings
+pub fn within(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Vec<&Reading> {
+    let until = since
+        .checked_add(jiff::SignedDuration::from_hours(i64::from(hours)))
+        .ok();
+    readings
         .iter()
         .filter(|reading| reading.measures == MEASURES)
         .filter(|reading| {
-            reading
-                .at
-                .parse()
-                .is_ok_and(|at: jiff::Timestamp| at >= since)
+            reading.at.parse().is_ok_and(|at: jiff::Timestamp| {
+                at >= since && until.is_none_or(|until| at <= until)
+            })
         })
+        .collect()
+}
+
+/// What the machines that cost money carried over the `hours` since
+/// `since`, by the `readings` kept in them that say it, or nothing where
+/// none does.
+#[must_use]
+pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<Stretch> {
+    let said: Vec<(&Reading, &Paid)> = within(readings, since, hours)
+        .into_iter()
         .filter_map(|reading| Some((reading, reading.paid.as_deref()?)))
         .collect();
     let (first, _) = said.first()?;
@@ -121,6 +139,10 @@ pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<
             holding: mean(&|paid| whole(paid.holding)),
             sessions: mean(&|paid| whole(paid.sessions)),
         },
+        short: said
+            .iter()
+            .filter(|(_, paid)| paid.holding < paid.ready)
+            .count(),
         used: (cores > 0.0).then(|| (busy / cores * 1000.0).round() / 1000.0),
         busiest: Busiest {
             at: busiest.at.clone(),
@@ -137,6 +159,7 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
         hours,
         readings,
         mean,
+        short,
         used,
         busiest,
         ..
@@ -161,13 +184,21 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
         "{realm} · {last}, {readings} {counted}: {machines} {cost} money, {} ready",
         tidy(mean.ready)
     );
-    if mean.stopped > 0.0 {
-        let _ = write!(said, ", {} stopped", tidy(mean.stopped));
+    // A mean under a twentieth of a machine reads as none.
+    let stopped = tidy(mean.stopped);
+    if stopped != "0" {
+        let _ = write!(said, ", {stopped} stopped");
     }
     if let Some(used) = used {
+        // Past a day a time alone names two readings, so its day is said.
+        let clock = if *hours > 24 {
+            "%-d %b %H:%MZ"
+        } else {
+            "%H:%MZ"
+        };
         let at = busiest.at.parse().map_or_else(
             |_| busiest.at.clone(),
-            |at: jiff::Timestamp| at.strftime("%H:%MZ").to_string(),
+            |at: jiff::Timestamp| at.strftime(clock).to_string(),
         );
         let _ = write!(
             said,
@@ -191,12 +222,14 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
     }
     // One that took work didn't say how many it held, so it added only
     // those the mesh knew: a least, said as one.
-    let floor = if mean.holding < mean.ready {
-        "at least "
+    let floor = if *short > 0 { "at least " } else { "" };
+    let sessions = tidy(mean.sessions);
+    let held = if sessions == "1" {
+        "session"
     } else {
-        ""
+        "sessions"
     };
-    let _ = write!(said, "; {floor}{} sessions", tidy(mean.sessions));
+    let _ = write!(said, "; {floor}{sessions} {held}");
     said
 }
 

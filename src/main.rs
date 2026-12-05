@@ -4216,7 +4216,11 @@ fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> 
         .timestamp()
         .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
         .map_err(io::Error::other)?;
+    // A follower names a day's file by its own calendar, which may be a
+    // day behind this asker's: the file of the day before is read too,
+    // and each line's own time says whether it is of the stretch.
     let since_day = since.to_zoned(now.time_zone().clone()).date();
+    let since_day = since_day.yesterday().unwrap_or(since_day);
     let kept = state.unwrap_or_else(place::state).join("balance");
     let readings: Vec<mycelium::balance::Reading> = kept_lines(&kept, since_day)?;
     let Some(stretch) = mycelium::balance::over(&readings, since, hours) else {
@@ -4225,12 +4229,27 @@ fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> 
         } else {
             format!("{hours} hours")
         };
-        return Err(io::Error::other(format!(
-            "no reading kept in the last {last} says what the machines that cost money carry; \
-             `mycelium balance --follow` keeps one each minute, in {}, \
-             on the machine that runs it, and no other keeps any",
-            kept.display()
-        )));
+        // A machine that keeps no line is sent to where one is kept; one
+        // that keeps them is told what they don't say, not to start what
+        // already runs.
+        let silent = mycelium::balance::within(&readings, since, hours).len();
+        let why = match silent {
+            0 => format!(
+                "no reading was kept in the last {last}; \
+                 `mycelium balance --follow` keeps one each minute, in {}, \
+                 on the machine that runs it, and no other keeps any",
+                kept.display()
+            ),
+            _ => format!(
+                "none of the {silent} {} kept in the last {last} says what the machines that \
+                 cost money carry: none cost money then, or an older \
+                 `mycelium balance --follow` kept {}, in {}",
+                if silent == 1 { "reading" } else { "readings" },
+                if silent == 1 { "it" } else { "them" },
+                kept.display()
+            ),
+        };
+        return Err(io::Error::other(why));
     };
     if json {
         return print_line(&stretch);
