@@ -114,10 +114,11 @@ impl Guard {
             taken,
             refused,
             revived,
+            given_up,
         } = collected;
         let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         self.refused.extend(refused);
-        self.held_alive(revived, ended);
+        self.held_alive(revived.into_iter().chain(given_up), ended);
         let answer = ends_waiting(end, why, deletes, &taken).then_some(End::Waiting);
         let pass = PassDeletes {
             store: self.store().map(|(_, store)| store),

@@ -2,7 +2,7 @@
 //! asked, the system compared, options refused, help, and keeping main.
 
 use std::fs;
-use std::process::Command;
+use std::process::{Command, Output};
 
 use super::{BASE, KEEPING, StandIn, WORKING, text};
 
@@ -231,10 +231,23 @@ fn keeping_main_ends_before_its_next_look_once_another_build_is_installed() {
     // On 14 November each of the 5 switches that restarted the keeper did
     // so mid-keep, and at 14:47 one threw away 9 minutes of a keep.
     let stand_in = StandIn::new("followed");
+    let ran = keeping_main_superseded(&stand_in, &["keep-main", "--follow"]);
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("another changed-checks is installed, so this one ends"),
+        "it didn't say why it ended: {}",
+        text(&ran.stderr)
+    );
+}
+
+/// What keep-main did, asked with `words` ending in `--follow`, when the
+/// installed program it follows is another build than itself, with no
+/// repository to fetch from and no builder to keep on.
+fn keeping_main_superseded(stand_in: &StandIn, words: &[&str]) -> Output {
     let installed = stand_in.path("installed");
     fs::write(&installed, "").expect("written");
-    let ran = Command::new(env!("CARGO_BIN_EXE_changed-checks"))
-        .args(["keep-main", "--follow"])
+    Command::new(env!("CARGO_BIN_EXE_changed-checks"))
+        .args(words)
         .arg(&installed)
         .env(
             "CHANGED_CHECKS_REPOSITORY",
@@ -243,13 +256,7 @@ fn keeping_main_ends_before_its_next_look_once_another_build_is_installed() {
         .env("XDG_STATE_HOME", stand_in.path("state"))
         .env("NIX_OFFLOAD_DIR", stand_in.path("offload"))
         .output()
-        .expect("changed-checks runs");
-    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
-    assert!(
-        text(&ran.stderr).contains("another changed-checks is installed, so this one ends"),
-        "it didn't say why it ended: {}",
-        text(&ran.stderr)
-    );
+        .expect("changed-checks runs")
 }
 
 #[test]
@@ -300,4 +307,56 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     assert_eq!(waits(), "\n", "a session's run asked to wait for its turn");
+}
+
+#[test]
+fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
+    // On 5 December a machine that builds for itself kept no head of main,
+    // since keep-main kept only where runs are sent and it lends no builder.
+    let stand_in = StandIn::new("followed-here");
+
+    let ran = stand_in.run(&["keep-main", "--help"]);
+
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stdout).contains("--here"),
+        "keep-main's help leaves out --here: {}",
+        text(&ran.stdout)
+    );
+
+    let ran = keeping_main_superseded(&stand_in, &["keep-main", "--here", "--follow"]);
+
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("main on this machine once it has stood")
+            && text(&ran.stderr).contains("another changed-checks is installed, so this one ends"),
+        "it didn't say where it keeps, or why it ended: {}",
+        text(&ran.stderr)
+    );
+
+    // #8185's second round, F28: a mistyped option is refused by the
+    // options every level lists, so only a word or another level's option
+    // reaches what keep-main takes; and F27, `--follow --here`.
+    for words in [
+        &["keep-main", "--build"][..],
+        &["keep-main", "--follow", "--here"],
+    ] {
+        let ran = stand_in.run(words);
+
+        assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
+        assert!(
+            text(&ran.stderr).contains("keep-main takes only --follow PATH and --here"),
+            "{words:?} isn't refused by what keep-main takes: {}",
+            text(&ran.stderr)
+        );
+    }
+
+    let ran = stand_in.run(&["keep-main", "--here", "--follow"]);
+
+    assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains("keep-main takes only --follow PATH and --here"),
+        "--follow naming no program isn't refused by what keep-main takes: {}",
+        text(&ran.stderr)
+    );
 }
