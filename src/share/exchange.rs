@@ -3818,6 +3818,25 @@ impl Exchange {
             } if self.worker && !self.worker_sends(&quest, &file, sent_len(body.as_deref())) => {
                 Ok(Vec::new())
             }
+            // A Shares may come ahead of another quest's shares said
+            // before it, as a carry sends it, so this Holds may be of a
+            // quest the other end has since stopped naming. It is heard
+            // as it would have been in its turn, and what it leaves kept
+            // or asked is let go as that Shares let go the rest: the other
+            // end answers no ask of a quest it doesn't share, so each
+            // would lapse and be waited on while the link stands. One it
+            // names only later says all it holds of the quest then.
+            Say::Holds { quest, files }
+                if self
+                    .theirs
+                    .as_ref()
+                    .is_some_and(|theirs| !theirs.written.contains(&quest)) =>
+            {
+                let mut says = self.hear_holds(quest, files);
+                self.drop_unnamed();
+                says.retain(|say| !matches!(say, Say::Want { .. }));
+                Ok(says)
+            }
             Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
             Say::Piece {
