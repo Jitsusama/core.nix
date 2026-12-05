@@ -237,7 +237,6 @@ impl Guard {
         let mut due = Vec::new();
         let mut forgot = false;
         let heard = self.system_heard;
-        let writers_held = self.writers_held;
         let spaced = self.surveys_spaced(tick.wall);
         let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
@@ -275,7 +274,7 @@ impl Guard {
             // turn; the system's own upkeep goes on.
             let driven =
                 matches!(decision, Decision::Reach(_)) && spoken_for(self.hearing.as_ref(), device);
-            let waits = held_off(writers_held, watched.band);
+            let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
                 due.push((device, decision, thresholds));
             }

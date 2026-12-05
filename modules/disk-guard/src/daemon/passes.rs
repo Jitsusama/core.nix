@@ -636,8 +636,9 @@ impl Guard {
             path,
             band: measured,
             spaced,
+            resting,
             little,
-        }) = self.deletes_on(device, band, why)
+        }) = self.deletes_on(tick, device, band, why)
         else {
             return End::Exhausted;
         };
@@ -653,12 +654,7 @@ impl Guard {
         let images = self.images(device, here);
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
-            .spacing_deletes(
-                spaced,
-                self.delete_rest
-                    .resting(tick.wall + since.elapsed().as_secs_f64()),
-                little,
-            )
+            .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
             .giving_way(self.elsewhere(device))
             .hearing(Arc::clone(&self.uses));
@@ -695,8 +691,7 @@ impl Guard {
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
         self.refused.extend(reclaim.inner.take_refused());
-        let deletes = reclaim.inner.deletes();
-        let taken = reclaim.inner.take_taken();
+        let (deletes, taken) = (reclaim.inner.deletes(), reclaim.inner.take_taken());
         self.rest_deletes(tick, (device, measured), deletes, &taken);
         if super::deletes::ends_waiting(&report.end, why, deletes, &taken) {
             report.end = End::Waiting;

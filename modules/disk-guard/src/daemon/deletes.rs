@@ -21,6 +21,9 @@ pub(super) struct Spacing {
     /// Whether its deletes are spaced: one a pass, none while they rest
     /// or another process writes Nix's database.
     pub spaced: bool,
+    /// Whether the guard's rest after the last delete still ran as the
+    /// pass began.
+    pub resting: bool,
     /// Whether they're spaced only as the deletes before took too little
     /// on a nearly full disk.
     pub little: bool,
@@ -40,9 +43,18 @@ pub(super) fn ends_waiting(end: &End, why: Why, deletes: Deletes, taken: &[Strin
 
 impl Guard {
     /// How a pass on the watched filesystem `device`, made `band` for
-    /// `why`, spaces its Nix deletes, or none for a filesystem not watched.
-    pub(super) fn deletes_on(&self, device: u64, band: Band, why: Why) -> Option<Spacing> {
+    /// `why` and starting at `tick`, spaces its Nix deletes, or none for a
+    /// filesystem not watched.
+    pub(super) fn deletes_on(
+        &self,
+        tick: &Tick,
+        device: u64,
+        band: Band,
+        why: Why,
+    ) -> Option<Spacing> {
         let unpaid = self.delete_rest.unpaid();
+        let now = tick.wall + self.stepped.elapsed().as_secs_f64();
+        let resting = self.delete_rest.resting(now);
         self.watched.get(&device).map(|watched| {
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
@@ -51,6 +63,7 @@ impl Guard {
                 path: watched.path.clone(),
                 band: watched.band,
                 spaced,
+                resting,
                 little: spaced && !spacing(false),
             }
         })
