@@ -10277,6 +10277,7 @@ mod tests {
     #[test]
     fn a_worker_given_a_quest_to_read_is_sent_no_handover_and_no_large_attachment() {
         const GALLERY: &str = "record/attachments/gallery.png";
+        const SCAN: &str = "record/attachments/scan.png";
         const BRIEF: &str = "record/attachments/brief.md";
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
@@ -10284,10 +10285,13 @@ mod tests {
         skiff.write("JOURNEY.md", "# Journey\n");
         skiff.write("attachments/brief.md", "A brief.\n");
         // Of a length with nothing written, a byte past the bound.
-        fs::File::create(skiff.places.record(QUEST).join("attachments/gallery.png"))
-            .expect("made")
-            .set_len(READER_LARGEST + 1)
-            .expect("sized");
+        let sized = |name: &str, length: u64| {
+            let at = skiff.places.record(QUEST).join("attachments").join(name);
+            let file = fs::File::create(at).expect("made");
+            file.set_len(length).expect("sized");
+        };
+        sized("gallery.png", READER_LARGEST + 1);
+        sized("scan.png", READER_LARGEST + 1);
         let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         fs::create_dir_all(handover.join("skiff")).expect("made");
         fs::write(handover.join("skiff/note.md"), "small\n").expect("written");
@@ -10305,7 +10309,7 @@ mod tests {
             "the README, the journey and a small attachment are said: {said:?}"
         );
         assert!(
-            !said.contains(GALLERY) && !said.contains(&note),
+            !said.contains(GALLERY) && !said.contains(SCAN) && !said.contains(&note),
             "but neither a large attachment nor the handover: {said:?}"
         );
         assert!(
@@ -10320,11 +10324,20 @@ mod tests {
             BTreeSet::from([BRIEF.to_owned()]),
             "nor is one said at a later look, as what changed is"
         );
+        sized("scan.png", READER_LARGEST);
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from([SCAN.to_owned()]),
+            "one that shrinks to the bound is said"
+        );
+        assert!(!sent(&mut near, SCAN).is_empty(), "and sent when asked");
         let told = stay_home_said(before);
         assert_eq!(told.len(), 1, "the log says once what stays home: {told:?}");
+        let bytes = 2 * (READER_LARGEST + 1) + 6;
         assert!(
-            told[0].contains(&format!("2 of the files of {QUEST}"))
-                && told[0].contains(&format!("{} bytes in all", READER_LARGEST + 1 + 6)),
+            told[0].contains(&format!("3 of the files of {QUEST}"))
+                && told[0].contains(&format!("{bytes} bytes in all")),
             "as the first look to leave one home found them: {told:?}"
         );
 
@@ -10341,6 +10354,8 @@ mod tests {
             !sent(&mut near, GALLERY).is_empty() && !sent(&mut near, &note).is_empty(),
             "and sent each when asked"
         );
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and said them at no look after: {said:?}");
     }
 
     /// Skiff, and its end of a link to tern, a worker given [`QUEST`]
@@ -10494,10 +10509,10 @@ mod tests {
     }
 
     // What stayed home was kept past a quest taken back from the worker,
-    // so one given it again was said nothing of what stays home (council
-    // 000079). A quest this link says no longer is forgotten.
+    // so the log said nothing of what stays home from one given it again
+    // (council 000079). A quest this link says no longer is forgotten.
     #[test]
-    fn a_reader_given_a_quest_again_is_said_again_what_stays_home() {
+    fn the_log_says_again_what_stays_home_from_a_reader_given_a_quest_again() {
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         let before = crate::lines::said().len();
         holds_said(&mut near);
@@ -10516,10 +10531,25 @@ mod tests {
     // What stayed home was let go as the Holds that names it was made,
     // so a look that failed on a later quest lost it, and the seat given
     // the quest to write was never said its handover (council 000079).
-    // It is let go once the look that says it stands.
+    // It is let go once the look that says it stands, and at no look
+    // after is it said again (council 000081).
     #[test]
     fn what_stayed_home_is_said_by_a_look_that_stands_once_given_to_write() {
-        use std::os::unix::fs::PermissionsExt;
+        let (_skiff, mut near) = failed_as_it_said_what_stayed_home();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&handed("note.md")),
+            "the next says what stayed home: {said:?}"
+        );
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and none after it does: {said:?}");
+    }
+
+    /// Skiff and its end of a link to tern, a worker given [`QUEST`] to
+    /// read with `note.md` left home, then to write, where the look
+    /// that would say the note failed past it: a later quest's ledger
+    /// held no ledger then, which fails a look for any account.
+    fn failed_as_it_said_what_stayed_home() -> (Machine, Exchange) {
         const LATER: &str = "QEST-20261013-ZZZZZZ";
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
         shared(&skiff, LATER, "# Later\n");
@@ -10529,24 +10559,74 @@ mod tests {
             .places
             .give_to_write("tern", QUEST)
             .expect("given to write");
-        // The look fails past the quest given to write, a later one's
-        // ledger unread.
         let ledger = skiff.places.state.join("shared");
         let ledger = ledger.join(format!("{LATER}.json"));
-        let mode = fs::metadata(&ledger).expect("kept").permissions();
-        fs::set_permissions(&ledger, fs::Permissions::from_mode(0o000)).expect("unread");
+        let kept = fs::read(&ledger).expect("kept");
+        fs::write(&ledger, "no ledger\n").expect("spoiled");
         near.watch.hear_anything();
         let failed = near.look();
-        fs::set_permissions(&ledger, mode).expect("read");
+        fs::write(&ledger, kept).expect("mended");
         assert!(
             failed.is_err(),
             "the look fails past the quest given to write"
         );
+        (skiff, near)
+    }
+
+    // Council 000081: nothing held what stayed home to stay so where
+    // the writing was taken back before a look stood. Let go at the
+    // reader's next look as if said, it was never said the seat given
+    // the quest to write again.
+    #[test]
+    fn what_stayed_home_stays_so_for_a_writing_taken_back_before_a_look_stood() {
+        let (skiff, mut near) = failed_as_it_said_what_stayed_home();
+        let note = handed("note.md");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&note), "read again, it stays home: {said:?}");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write again");
         let said = holds_said(&mut near);
         assert!(
-            said.contains(&handed("note.md")),
-            "the next says what stayed home: {said:?}"
+            said.contains(&note),
+            "and given to write again, it is said: {said:?}"
         );
+    }
+
+    // Council 000081: a file said a worker that wrote, and asked for
+    // once its writing was taken back, was answered nothing and kept
+    // nowhere, since no look had left it home. Given to write again the
+    // worker was never said it, and it asks for none it isn't said.
+    #[test]
+    fn a_file_asked_for_by_a_worker_that_reads_since_is_said_once_it_writes_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let note = handed("note.md");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(said.contains(&note), "a writer is said it: {said:?}");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        assert!(
+            sent(&mut near, &note).is_empty(),
+            "its ask, come once the worker only reads, is sent nothing"
+        );
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&note), "nor is it said a reader: {said:?}");
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write again");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&note),
+            "given to write again, it is said again: {said:?}"
+        );
+        assert!(!sent(&mut near, &note).is_empty(), "and sent when asked");
     }
 
     /// What a worker says to ask for file `key` of [`QUEST`] by name, as
@@ -14731,6 +14811,48 @@ mod tests {
             })
             .expect("heard");
         assert!(said.is_empty(), "even asked for by name: {said:?}");
+    }
+
+    // Council 000081: a reader was said every gate's request and bundle
+    // of the quest, whoever asked, though only a result is waited on,
+    // and nothing held a lend's result to reach one.
+    #[test]
+    fn a_reader_is_said_a_gates_and_a_lends_result_and_neither_request_nor_bundle() {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Given\n");
+        for name in ["request.json", "gate.bundle", "result.json"] {
+            gate_written(&skiff, QUEST, name, "{}\n");
+        }
+        for name in ["request.json", "result.json"] {
+            let path = lend_path(&skiff, QUEST, name);
+            fs::create_dir_all(path.parent().expect("a lend's folder")).expect("made");
+            fs::write(path, "{}\n").expect("written");
+        }
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&Machine::new("tern")).for_worker();
+        let gate = |name: &str| format!("scratch/{HANDOVER}/gates/{GATED}/{name}");
+        let lend = |name: &str| format!("scratch/{HANDOVER}/lends/{LENT}/{name}");
+
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&gate("result.json")) && said.contains(&lend("result.json")),
+            "each result is said a reader, whose ask waits on it: {said:?}"
+        );
+        assert!(
+            [
+                gate("request.json"),
+                gate("gate.bundle"),
+                lend("request.json")
+            ]
+            .iter()
+            .all(|key| !said.contains(key)),
+            "and no request or bundle, which the one that asked holds: {said:?}"
+        );
+        assert!(
+            !sent(&mut near, &lend("result.json")).is_empty()
+                && sent(&mut near, &gate("gate.bundle")).is_empty(),
+            "nor is one sent when asked"
+        );
     }
 
     /// Names, one a line, the workers skiff takes outbox files from.
