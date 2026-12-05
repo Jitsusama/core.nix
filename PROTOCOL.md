@@ -300,14 +300,15 @@ hello that is admitted and then send a line that never ends. Nor does
 the reading wait on admission: lines after the first are read as they
 come, until an end turned away has its reading dropped.
 
-No line after the first has a most length yet. Two frames an end
-sends as it should have no largest: a `Have`, which names no more
-than 48 MiB of message ids, but every session living on its machine;
-and a `Holds`, which a look cuts at 4 MiB of keys and states, but
-which is longer where one file's state is, where it answers with the
-deletions an end took, and where a worker's settled versions are
-joined into it. A `Replies` says no more than 4 MiB of a talk at a
-look, the rest at the looks after. A `File` sent whole, to an
+No line after the first has a most length yet. One frame an end
+sends as it should has no largest: a `Holds`, which a look cuts at
+4 MiB of keys and states, but which is longer where one file's state
+is, where it answers with the deletions an end took, and where a
+worker's settled versions are joined into it. A `Have` names no more
+than 48 MiB of message ids and 8 MiB of its machine's living
+sessions, so its line is under 57 MiB. A `Replies` says no more than
+4 MiB of a talk at a look, the rest at the looks after. A `File`
+sent whole, to an
 end built before files crossed in pieces, carries no more than 32 MiB
 of the file, so its line is under 45 MiB but for the file's state,
 which is as long as the machines its version names. A most over every
@@ -426,8 +427,16 @@ The lines are:
    270 KiB a second, so a slower link to a machine that holds as much
    doesn't open, as it didn't before there was a most.
 
-   The sessions a `Have` names as living have no most: they are as
-   many as the machine runs.
+   A `Have` names as living at most 8 MiB of its machine's sessions'
+   ids, counted as the messages' are: the first by their ids until
+   one doesn't fit, and the end's log says how many it left. That is
+   over 200,000 sessions as the mesh names them, so it is a ceiling
+   over the line that no machine is meant to reach. One left unnamed
+   is, to the other end, one that ended: what an earlier link kept of
+   it there is let go with its leases and kept among the gone, or
+   has its end held 20 seconds where that end is a worker's home
+   node. Its presence, which follows the `Have` as every living
+   session's does, has it kept anew.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
