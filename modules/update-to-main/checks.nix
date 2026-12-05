@@ -38,6 +38,12 @@ let
       { jitsusama.update-to-main.follower = "someone"; }
     ]).config;
   follows = followed.launchd.user.agents.update-to-main-follows.serviceConfig;
+  followsOnNixos =
+    (bareNixos [
+      self.nixosModules.update-to-main
+      settings
+      { jitsusama.update-to-main.follower = "someone"; }
+    ]).config.systemd.user.services.update-to-main-follows.serviceConfig;
   refusesOnAMac =
     why: lib.filter (refusal: refusal.why == why) followed.jitsusama.update-to-main.refuseWhile;
   # What a Mac's daemon reads of each, from the config it serves by.
@@ -150,6 +156,12 @@ in
         $BASH ${./roots-git-test.sh} ${./roots-git.sh}
         touch $out
       '';
+  # A NixOS follower runs in its person's background.slice, so its looks and
+  # a build elsewhere's copies yield to their programs in app.slice.
+  update-to-main-follows-in-the-background =
+    holds "update-to-main-follows-in-the-background"
+      "A NixOS follower would run outside background.slice, its looks and copies weighed with its person's programs."
+      ((followsOnNixos.Slice or null) == "background.slice");
   # A Mac's follower is its primary user's launchd agent, started again
   # whenever follow ends, as it does when it can't start a newer one, and
   # naming no store path, so a switch never reloads it under its own ask.
