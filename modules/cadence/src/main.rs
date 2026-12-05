@@ -241,7 +241,19 @@ fn units_now(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
 }
 
 /// Reads the day just ended and tells whom it was asked to.
-fn day(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
+fn day(args: impl Iterator<Item = String>) -> Result<(), Failure> {
+    let told = day_told(args).map_err(|why| wrongly("day", why))?;
+    folders()
+        .and_then(|(_, state_home, folder)| {
+            daily::run(&folder, &state_home, &told, now_ms() / 1000)
+        })
+        .map_err(failed)
+}
+
+/// What the day is told by its flags. A `--place` that names no place or
+/// covers nothing is said and passed over, so one bad place in Joel's
+/// order can't stop the day judging anything.
+fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, String> {
     let mut told = daily::Told::default();
     while let Some(flag) = args.next() {
         match (flag.as_str(), args.next()) {
@@ -251,19 +263,21 @@ fn day(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
                 let (prefix, address) = v.split_once('=').unwrap_or_default();
                 told.owners.insert(prefix.to_owned(), address.to_owned());
             }
-            _ => {
-                return Err(wrongly(
-                    "day",
-                    format!("{flag} isn't a flag it takes, or has no value"),
-                ));
+            // Each a place in Joel's order, highest first, as given.
+            ("--place", Some(v)) => {
+                if let Some(place) = findings::order::Place::parse(&v) {
+                    told.order.push(place);
+                } else {
+                    eprintln!(
+                        "cadence day: --place {v} names no place or covers nothing, so it \
+                         ranks nothing"
+                    );
+                }
             }
+            _ => return Err(format!("{flag} isn't a flag it takes, or has no value")),
         }
     }
-    folders()
-        .and_then(|(_, state_home, folder)| {
-            daily::run(&folder, &state_home, &told, now_ms() / 1000)
-        })
-        .map_err(failed)
+    Ok(told)
 }
 
 /// The account's home, its state folder, and cadence's own in it.
@@ -928,6 +942,35 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    /// Each good `--place` joins Joel's order in the order given, a bad one
+    /// is passed over without stopping the day, and a flag the day doesn't
+    /// take, or one with no value, still does.
+    #[test]
+    fn the_day_takes_each_place_in_order_and_passes_over_a_bad_one() {
+        let flags = |all: &[&str]| day_told(all.iter().copied().map(str::to_owned));
+        let told = flags(&[
+            "--place",
+            "keep typing=launcher.,J181AW",
+            "--place",
+            "nothing covered=",
+            "--owner",
+            "crashes=ABC123",
+            "--place",
+            "receptors=RECEPT",
+        ])
+        .expect("the day's flags are read");
+        let names: Vec<&str> = told.order.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            (names, told.owners.len()),
+            (vec!["keep typing", "receptors"], 1),
+            "a place was dropped, reordered or kept though it covers nothing"
+        );
+        assert!(
+            flags(&["--nope", "x"]).is_err() && flags(&["--place"]).is_err(),
+            "a flag the day doesn't take, or one with no value, was passed over"
+        );
+    }
 
     #[test]
     fn an_alarm_says_its_answer_goes_to_cadence_s_keeper() {

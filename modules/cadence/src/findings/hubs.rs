@@ -31,6 +31,16 @@ pub struct Put {
     pub fit: String,
 }
 
+/// A line for the orchestrator of findings no hub took: what it says,
+/// the keys it's of, and each owner they had, now or before a hub round
+/// moved them, so Joel's order can rank it by any of them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Late {
+    pub keys: Vec<String>,
+    pub owners: Vec<String>,
+    pub text: String,
+}
+
 /// The hub whose subject `entry` is of, standing while its cell does,
 /// and the holder it names that `takes` work and hasn't had it, nor
 /// holds it now, holding the fewest of `held`:
@@ -80,7 +90,7 @@ pub fn put_late(
     takes: impl Fn(&str) -> bool,
     answers: impl Fn(&str) -> bool,
     now: i64,
-) -> (Vec<Put>, Vec<String>) {
+) -> (Vec<Put>, Vec<Late>) {
     let mut held: BTreeMap<String, usize> = BTreeMap::new();
     for owner in ledger
         .iter()
@@ -99,6 +109,7 @@ pub fn put_late(
     let mut lines = Vec::new();
     let mut drags: BTreeSet<String> = BTreeSet::new();
     let mut dragged = 0;
+    let mut red = Late::default();
     for entry in ledger
         .iter_mut()
         .filter(|e| sayable(e, now) && answer_by(e) < now && unsaid(e, &answers, now))
@@ -141,18 +152,62 @@ pub fn put_late(
         if entry.red {
             dragged += 1;
             drags.insert(owner_said(entry.owner.as_deref()));
+            red.keys.push(entry.key.clone());
+            for owner in held_by(entry) {
+                add_once(&mut red.owners, &owner);
+            }
             continue;
         }
         lines.push(said_late(entry));
     }
     if dragged > 0 {
         let with: Vec<String> = drags.into_iter().collect();
-        lines.push(format!(
+        red.text = format!(
             "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
             with.join(", ")
-        ));
+        );
+        lines.push(red);
     }
     (put, lines)
+}
+
+/// The orchestrator's line for `entry`, gone late with no hub to take it:
+/// past its outside time, should it be, else not on it.
+fn said_late(entry: &Entry) -> Late {
+    let said = if entry.said_past.is_some() {
+        "Past its outside time"
+    } else {
+        "Not on it"
+    };
+    Late {
+        keys: vec![entry.key.clone()],
+        owners: held_by(entry),
+        text: format!(
+            "{said}: {}, open since {}, with {}",
+            entry.words,
+            entry.first,
+            owner_said(entry.owner.as_deref())
+        ),
+    }
+}
+
+/// Whose `entry` is, as Joel's order reads it: its owner now, and the
+/// first a hub round took it from, should one have moved it, each once.
+/// A holder a hub chose by load in between, who passed it on, isn't, as
+/// it was never of that holder's lane.
+fn held_by(entry: &Entry) -> Vec<String> {
+    let mut held = Vec::new();
+    for owner in entry.owner.iter().chain(entry.put_to.first()) {
+        add_once(&mut held, owner);
+    }
+    held
+}
+
+/// Adds `owner` to `held` unless it's there already.
+fn add_once(held: &mut Vec<String>, owner: &str) {
+    if !held.iter().any(|h| h == owner) {
+        held.push(owner.to_owned());
+    }
 }
 
 /// Whether `entry` may go on at `now`, to a hub or the orchestrator: it's
@@ -168,7 +223,7 @@ fn sayable(entry: &Entry, now: i64) -> bool {
 /// hasn't been said so, as [`put_late`] says it, judging no one's work:
 /// the one time the day reads by the clock, so it's said on a day nobody
 /// is at work too, and nothing else is.
-pub fn past_outside_alone(ledger: &mut [Entry], now: i64) -> Vec<String> {
+pub fn past_outside_alone(ledger: &mut [Entry], now: i64) -> Vec<Late> {
     let mut lines = Vec::new();
     for entry in ledger
         .iter_mut()
@@ -179,22 +234,6 @@ pub fn past_outside_alone(ledger: &mut [Entry], now: i64) -> Vec<String> {
         lines.push(said_late(entry));
     }
     lines
-}
-
-/// `entry`'s line for the orchestrator, said late: past its outside time,
-/// or its owner not on it.
-fn said_late(entry: &Entry) -> String {
-    let said = if entry.said_past.is_some() {
-        "Past its outside time"
-    } else {
-        "Not on it"
-    };
-    format!(
-        "{said}: {}, open since {}, with {}",
-        entry.words,
-        entry.first,
-        owner_said(entry.owner.as_deref())
-    )
 }
 
 /// When `entry`'s owner was to have answered by: its window, or for a
