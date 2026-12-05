@@ -334,7 +334,11 @@ function standing(now) {
 // its quest has something he can do now, since a session's presence
 // mirrors every item it keeps, ready or not. A question from a session
 // another orchestrates is put to its orchestrator, who brings Joel what's
-// his, so it isn't his to answer.
+// his, so it isn't his to answer. Nor is a secret a session asks for, as a
+// want: the ask itself is put to him where his yes releases it, here among
+// For You's things to do (modules/secret-asks' Asks.qml) or by the node at
+// home, so its want beside that would ask him twice (the agents daemon's
+// session.rs, its twin, says the rest).
 function asksJoel(presence, by) {
     const wants = presence?.wants;
     if (!wants) {
@@ -349,7 +353,7 @@ function asksJoel(presence, by) {
         return typeof orchestrator !== "string" || orchestrator === ""
             || (presence.addresses ?? []).includes(orchestrator);
     }
-    return true;
+    return wants.kind !== "secret-ask";
 }
 
 // Whether Joel can act on a session's want from here, as Sessions.qml's `running` and
