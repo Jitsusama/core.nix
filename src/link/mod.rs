@@ -14934,8 +14934,11 @@ mod tests {
     /// worker tern: a message from QUEST1 and one from LOOKED, neither
     /// a session of its, then the session `another` and a message of
     /// that one's, which skiff has kept, so the two before it wait and
-    /// no pass a frame brought is still judging them. With it, the
-    /// ids of the two that wait.
+    /// no pass a frame brought is still judging them. A look may be:
+    /// it reads presence on a thread apart, so a test that stands a
+    /// session untold and then moves the clock first has the link
+    /// keep one more frame, which it takes only between passes. With
+    /// it, the ids of the two that wait.
     async fn two_wait(skiff: &Memory) -> (WriteHalf<DuplexStream>, String, String) {
         let (skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
