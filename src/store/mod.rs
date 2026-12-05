@@ -91,6 +91,85 @@ pub struct Presence {
     pub unreachable_since: Option<i64>,
 }
 
+/// What becomes of the presence one machine says of a session where
+/// another machine's is held of it and one of the two is a stub
+/// ([`crate::link::stubs`]): a node's word of a session living through
+/// another of its links, naming that machine as `relayedFrom`. Two
+/// machines that link each other and one node each hear of the other's
+/// sessions twice, from the machine itself and from that node, and the
+/// machine's own word is the nearer, whichever came first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Stubbed {
+    /// It is kept in the held one's place: the own word of the machine
+    /// the held stub names.
+    Replaces,
+    /// It waits behind the held one, with nothing wrong: a stub of a
+    /// session the machine it names speaks for itself.
+    Waits,
+    /// Neither is a stub of the other machine's session, so the two are
+    /// judged as any two machines' words of one session are.
+    Apart,
+}
+
+impl Stubbed {
+    /// How `said`, what `machine` says of a session, stands against
+    /// `held`, the presence held of it under `whose`. One held under
+    /// `machine` itself, or under this machine, is no other machine's,
+    /// so the two are apart, as are two stubs.
+    pub(crate) fn of(whose: Option<&str>, held: &Value, machine: &str, said: &Value) -> Self {
+        let Some(whose) = whose.filter(|whose| *whose != machine) else {
+            return Self::Apart;
+        };
+        match (relayed_from(held), relayed_from(said)) {
+            (Some(names), None) if names == machine => Self::Replaces,
+            (None, Some(names)) if names == whose => Self::Waits,
+            _ => Self::Apart,
+        }
+    }
+}
+
+/// The machine `presence` names its session as living on, where it is a
+/// stub.
+fn relayed_from(presence: &Value) -> Option<&str> {
+    presence
+        .get(crate::link::stubs::RELAYED_FROM)
+        .and_then(Value::as_str)
+}
+
+/// Why a stub isn't kept while the machine it names speaks for its
+/// session itself ([`Stubbed::Waits`]).
+#[derive(Debug)]
+struct Behind(String);
+
+impl std::fmt::Display for Behind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Behind {}
+
+/// The refusal of the stub `machine` told of `session` that waits behind
+/// the word of `whose`, the machine it names. It is refused as any
+/// presence that isn't its teller's to say, so a link holds it to put
+/// again, and is told apart by [`waits_behind`].
+pub(crate) fn behind(session: &str, machine: &str, whose: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        Behind(format!(
+            "{session:?} is {whose}'s to speak for, so {machine}'s stub of it waits"
+        )),
+    )
+}
+
+/// Whether `refused`, a refusal of [`Store::put_presence`], is of a stub
+/// that waits behind its machine's own word: nothing is wrong, so
+/// nothing need be said of it.
+#[must_use]
+pub fn waits_behind(refused: &io::Error) -> bool {
+    matches!(refused.get_ref(), Some(inner) if inner.is::<Behind>())
+}
+
 /// Every presence a store held at one reading of it, shared by whoever
 /// reads the store until presence changes, so the links told of one change
 /// read it once between them ([`Store::reading`]).
@@ -374,7 +453,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Keeps the presence of a session that runs on `machine`, another
     /// machine, as that machine wrote it. Refused when the id names this
     /// machine's own session, unless that has ended here, as one carried
-    /// to `machine` has, or another machine's.
+    /// to `machine` has, or another machine's. A stub and the word of
+    /// the machine it names settle between them ([`Stubbed`]): that
+    /// machine's own word is kept in the stub's place, the leases held
+    /// with the stub let go, and a stub that word refuses is refused as
+    /// one that waits ([`waits_behind`]), the machine in reach or out
+    /// of it.
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()>;
 
     /// Says again that a session `machine` carries still stands, so a copy

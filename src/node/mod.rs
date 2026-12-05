@@ -6460,7 +6460,7 @@ impl<S: Store> Shared<S> {
                 let of = format!("the secret ask from {who}");
                 let answered = [" was answered", " can't be answered"];
                 let answered = answered.map(|answered| format!("{of}{answered}"));
-                shared.answer_ask(&ask, &line, answered).await;
+                shared.answer_kept(&asking, &ask, &line, answered).await;
             });
         }
     }
@@ -6494,6 +6494,97 @@ impl<S: Store> Shared<S> {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
+    }
+
+    /// Answers `ask` with `line` as [`Self::answer_ask`] does, but
+    /// keeps an answer its machine can't be given just then, out of
+    /// reach or its inbox refusing it ([`secret_asks::unwritten`]). It
+    /// is steered again at each word of the sessions `asking` judges,
+    /// for [`secret_asks::ANSWER_KEPT`] at most and while its session
+    /// still stands there to take it ([`secret_asks::awaited`]), which
+    /// is asked before each time it is steered again: the person
+    /// answered, and nothing asks them for that want again. The log
+    /// says once that it waits, and why one kept is let go. One that
+    /// may have been written is never steered twice, and no more are
+    /// kept for a machine at once than [`secret_asks::Asking::keeping`]
+    /// has places for.
+    async fn answer_kept(
+        &self,
+        asking: &secret_asks::Asking,
+        ask: &secret_asks::Ask,
+        line: &str,
+        said: [String; 2],
+    ) {
+        let [sent, unsent] = said;
+        let answer = secret_asks::answer(&ask.want, line);
+        let mut judged = asking.judged();
+        let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
+        tokio::pin!(kept);
+        // Its place among those kept for its machine, once it is kept.
+        let mut keeping = None;
+        loop {
+            let failed = keeping.is_some();
+            // The person was shown who asked, so the answer is for that
+            // session, not another come to go by its address.
+            let sessions = self.lock().state.sessions();
+            if secret_asks::anothers(&sessions, ask) {
+                let address = ask.address.escape_debug();
+                said!("{unsent}: another session goes by {address} there now");
+                return;
+            }
+            // One kept is steered again only for a session that still
+            // stands there to take it, and for no longer than it is kept.
+            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+                said!("{unsent}: {why}");
+                return;
+            }
+            // The person was shown the machine it asked from, so its
+            // answer is for the session there and no other.
+            let there = Some(&ask.machine[..]);
+            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+                said!("{sent}");
+                return;
+            };
+            // Only one known to have written nothing is kept, and its
+            // session may have said more while it was steered.
+            let over = self.kept_no_more(ask, kept.is_elapsed());
+            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+                said!("{unsent}: {error}");
+                return;
+            }
+            if let Some(why) = over {
+                said!("{unsent}: {why}");
+                return;
+            }
+            if !failed {
+                // No more are kept for a machine than it may have asks
+                // before the person, so a room can't pile them up.
+                match asking.keeping(&ask.machine) {
+                    Ok(place) => keeping = Some(place),
+                    Err(full) => {
+                        said!("{unsent}: {error}; {full}");
+                        return;
+                    }
+                }
+                said!("{unsent} yet: {error}");
+            }
+            // The watch is the asking's own, which outlives this.
+            tokio::select! {
+                _ = judged.changed() => {}
+                () = &mut kept => {}
+            }
+        }
+    }
+
+    /// Why an answer kept for `ask` is kept no longer, where it isn't,
+    /// `elapsed` saying whether its time is up. What it was kept for
+    /// may hold no more by then, so the log says this.
+    fn kept_no_more(&self, ask: &secret_asks::Ask, elapsed: bool) -> Option<&'static str> {
+        let sessions = self.lock().state.sessions();
+        if !secret_asks::awaited(&sessions, ask) {
+            return Some("its session no longer stands there to take it");
+        }
+        elapsed.then_some("it was kept an hour and its machine couldn't be given it")
     }
 
     /// Says that the secret ask from `who` was taken back, and why.
@@ -7257,6 +7348,11 @@ impl<S: Store> Shared<S> {
         here.health.clone_from(&self.health.borrow());
         here.kit = self.given_kit().and_then(start::Kit::said);
         here.fences_held = self.fences_held;
+        // Where a person works, their link's end relays an arrival as
+        // theirs, in the fence it declares; a room keeps a proven
+        // relay's where its agent fence opens nothing
+        // ([`Self::relayed_as_an_agents`]).
+        here.arrival_fence = self.keeps_an_arrivals_fence().into();
         here.holds = Some(hold::running(&self.held));
         here
     }
@@ -8097,6 +8193,7 @@ impl<S: Store> Shared<S> {
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
 
@@ -11546,6 +11643,42 @@ impl<S: Store> Shared<S> {
         asked
     }
 
+    /// `asked`, and whether it is a carried session's arrival from
+    /// `from`, the machine relaying it: word for word the start a carry
+    /// asks ([`Self::carried_back`]), and one that opens a session
+    /// ([`crate::carry::arrives`]), not the arrival of a quest's own
+    /// trees. The session it opens is told, and it ran on the machine
+    /// that sends it, whose node declared the fence it ran in there:
+    /// that node raises it only where the arrival names it exactly
+    /// ([`declaring_carried`]), so one naming `from` in other letters
+    /// isn't told, nor one whose session isn't an id's letters, as a
+    /// log's path, which pi takes for a session and no fence seen is
+    /// kept by. Here it declares at least the strictest fence it was seen
+    /// in, strict where that can't be read, and the one this node's book
+    /// says a start here ran it in, so one carried away from here and
+    /// back comes back no looser than it ran. One never seen here
+    /// declares as it was sent, unlike a reopening, which must have
+    /// ended here.
+    fn arrived_no_looser_than_it_ran(&self, from: &str, mut asked: Start) -> (Start, bool) {
+        use crate::declared::Kind;
+        let an_id = |session: &str| {
+            session
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        };
+        let names_it_exactly = crate::carry::arrives(&asked.command)
+            .is_some_and(|arrives| arrives.from == from && an_id(arrives.session));
+        let Some(session) = Self::carried_back(from, &asked).filter(|_| names_it_exactly) else {
+            return (asked, false);
+        };
+        let seen = self.fences.strictest(&session).unwrap_or(Kind::Strict);
+        asked.work.fence = declaring_at_least(asked.work.fence, Some(seen));
+        let sessions = self.lock().state.sessions();
+        let booked = self.starts.fence_of(&session, &self.machine, &sessions);
+        asked.work.fence = declaring_at_least(asked.work.fence, booked);
+        (asked, true)
+    }
+
     /// `asked` declaring at least the fence its session ran in here, where
     /// it brings one carried from here back ([`declaring_carried`]): the
     /// fence its carry was judged by, as the newest carry of it kept here
@@ -12100,6 +12233,7 @@ impl<S: Store> Shared<S> {
         // looser than it ran, as a start asked here does, so a room taking
         // a proven relay's declaration never lets it down to that.
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
+        let (asked, a_carrys_arrival) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
         let judged = judged_as(
             by,
@@ -12131,9 +12265,11 @@ impl<S: Store> Shared<S> {
         // opened any other way, or any program but pi, which may run pi
         // itself, can't be told, so its start keeps no looser fence than
         // strict. A new session of a bare pi, as a sprout or a harness's
-        // held spawn opens one, reopens nothing, so it is told too.
-        let told =
-            starts::tells_what_it_opens(&asked.command) || starts::opens_a_new_pi(&asked.command);
+        // held spawn opens one, reopens nothing, so it is told too, and
+        // so is the session a carry from the relaying machine brings.
+        let told = a_carrys_arrival
+            || starts::tells_what_it_opens(&asked.command)
+            || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
         let room = unattended && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {
@@ -12193,6 +12329,22 @@ impl<S: Store> Shared<S> {
                 relay_refused(&self.machine, unattended, &judged, &why)
             }
         })
+    }
+
+    /// Whether this node could start a carried session's arrival in the
+    /// fence it declares, as it says of itself
+    /// ([`facts::Machine::arrival_fence`]): where a person works, whose
+    /// link's end relays it as theirs, and on a room that could keep a
+    /// proven relay's ([`Self::relayed_as_an_agents`]), as far as can be
+    /// told ahead of one: its agent fence opens nothing, its kernel can
+    /// prove a link's end ([`link_end::speaks_for_a_link`]), as a Mac's
+    /// can't, and the fences its sessions were seen in can be told, since
+    /// it raises every arrival to strict where they can't.
+    fn keeps_an_arrivals_fence(&self) -> bool {
+        !self.processes.is_unattended()
+            || (self.opens_nothing()
+                && matches!(self.processes.kernel(), Processes::Folder(_))
+                && self.fences.strictest("").is_ok())
     }
 
     /// Whether a session in this machine's agent fence holds nothing of
@@ -14983,6 +15135,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, lines, writing).await;
             return;
         }
+        if let Ok(Request::SensedWithin {
+            cell,
+            after,
+            within,
+        }) = request
+        {
+            // A cell that waits says nothing more; anything it does
+            // send, or its hanging up, ends its wait.
+            tokio::select! {
+                sensed = shared.sensed_within(cell, after, within) => {
+                    let _ = write(&mut writing, &sensed).await;
+                }
+                _ = lines.next_line() => {}
+            }
+            return;
+        }
         if let Ok(Request::Carry { machine, reopens }) = request {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
@@ -16540,8 +16708,19 @@ mod tests {
             worker: None,
             gates: None,
             builds: builds_of(socket),
-            secret_asks: Vec::new(),
+            secret_asks: asks_secrets_with(socket),
         }
+    }
+
+    /// The command a node on `socket` runs for each secret ask: the
+    /// script a test of those leaves beside the socket before its node
+    /// starts, as `secret-asks`, and none where it left none.
+    fn asks_secrets_with(socket: &Path) -> Vec<String> {
+        let script = fs::read_to_string(socket.with_file_name("secret-asks"));
+        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+        script
+            .map(|script| run(script).to_vec())
+            .unwrap_or_default()
     }
 
     /// What a node on `socket` takes builds with, each place beside it: a
@@ -26605,6 +26784,114 @@ esac
                 "each machine's cell record says its starter, from its book: {cell}"
             );
         }
+    }
+
+    // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
+    // a secret ask's answer over a real link into its room's inbox, and
+    // an answer its room couldn't be given just then was dropped.
+    #[tokio::test]
+    async fn a_secret_asks_answer_lands_in_its_rooms_inbox_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let answers = r#"cat > /dev/null; echo '{"state":"ran"}'"#;
+        fs::write(near_socket.with_file_name("secret-asks"), answers).expect("a command");
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        // It wants two asks, one more than a session may have at once.
+        let wants = ["2026-10-29T06:00:00Z", "2026-10-29T06:01:00Z"].map(|since| {
+            let id = format!("secret-ask@{since}");
+            json!({"id": id, "kind": "secret-ask", "since": since, "asked": "{}"})
+        });
+        let wanting = |groups: &[&str]| {
+            json!({
+                "session": "0e50", "addresses": ["SAK9FZ"], "groups": groups,
+                "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242}, "wanting": wants,
+            })
+        };
+        far_store.start_here("0e50", wanting(&[]), true);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        // A file stands where kestrel's inbox for it would be made.
+        let inbox = inboxes(&far_socket).join("SAK9FZ");
+        fs::create_dir_all(inboxes(&far_socket)).expect("the inboxes are made");
+        fs::write(&inbox, "").expect("a file in its place");
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let near_store = Memory::default();
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        let who = "the secret ask from SAK9FZ on kestrel";
+        let unanswered = node_says("can't be answered yet").await;
+        assert!(
+            unanswered.starts_with(&format!("{who} can't be answered yet: ")),
+            "the answer is kept while its room can't take it: {unanswered}"
+        );
+        // What the want past its bound is told is said once and not
+        // kept: a room names its wants, and no word of the person's is
+        // lost with it.
+        let untold = node_says("06:01:00Z) can't be told it wasn't put: ").await;
+        assert!(
+            untold.contains(": its inbox refused it: "),
+            "what a refused want is told is not kept: {untold}"
+        );
+        // Its inbox can be made now, and its session says more: a group
+        // is a word a link sends at once, where a later time waits.
+        fs::remove_file(&inbox).expect("the file goes");
+        far_store.start_here("0e50", wanting(&["#asks"]), true);
+        node_says("the secret ask from SAK9FZ on kestrel was answered").await;
+        let mut sent: Vec<_> = fs::read_dir(&inbox)
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .map(|entry| {
+                let steer = fs::read_to_string(entry.path()).expect("the steer is read");
+                let steer: Value = serde_json::from_str(&steer).expect("a steer");
+                assert_eq!(steer["act"], "answer", "each is an answer: {steer}");
+                let said = |name: &str| steer[name].as_str().map(str::to_owned);
+                (said("want"), said("other"))
+            })
+            .collect();
+        sent.sort();
+        let said = |want: &str, other: &str| (Some(want.to_owned()), Some(other.to_owned()));
+        let kept = [said(
+            "secret-ask@2026-10-29T06:00:00Z",
+            r#"{"state":"ran"}"#,
+        )];
+        assert_eq!(
+            sent, kept,
+            "the answer is in its inbox there, once, and alone"
+        );
+    }
+
+    /// The first line the node says that holds `part`, once it has.
+    async fn node_says(part: &'static str) -> String {
+        // Nothing tells the test when the node says a line, so it looks
+        // again every few milliseconds until its log holds one.
+        let saying = async {
+            loop {
+                let said = crate::lines::said();
+                if let Some(line) = said.into_iter().find(|line| line.contains(part)) {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let line = tokio::time::timeout(PATIENCE, saying).await;
+        line.unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
     }
 
     #[tokio::test]
@@ -39398,6 +39685,171 @@ exec sleep 30 >/dev/null 2>&1
             fenced_as(&link, &given, true, agent).await,
             Some("FENCED=fence"),
             "and the agent is still held in a fence that declares no such thing"
+        );
+    }
+
+    // 4 December: a session carried to a room ended where it ran and
+    // started nowhere. A room starts strict every relay whose session it
+    // can't tell, a carry's arrival among them, and its strict fence
+    // holds no session of the agent's, so the arrival was refused once
+    // the session had ended. An arrival names its session and the
+    // machine it left, word for word as a carry asks it: relayed by that
+    // machine over a link its key proved, it keeps the agent fence it
+    // declares, as a new pi does, no looser than the session ran here.
+    #[tokio::test]
+    async fn a_room_keeps_the_fence_a_carried_sessions_arrival_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        declares_no_agent_held(&link.declared, "strict");
+        let arriving = |session: &str, from: &str, by: Option<&str>| {
+            let ordered = by.map(|by| crate::carry::Ordered {
+                by: by.to_owned(),
+                why: "to spread load".to_owned(),
+            });
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let quest = "QEST-20261107-HARBOR";
+            let asked = crate::carry::arriving(quest, from, "skiff", &one, ordered.as_ref());
+            Start {
+                command: asked.command,
+                ..fenced.clone()
+            }
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, arriving("s-harbour", "tern", None)).await,
+            Some("FENCED=fence"),
+            "a session's arrival from the machine it left, in the agent fence declared"
+        );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("s-heron", "tern", Some("WCJQSG"))
+            )
+            .await,
+            Some("FENCED=fence"),
+            "and one an orchestrator ordered"
+        );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("QEST-20261107-HARBOR", "tern", None)
+            )
+            .await,
+            Some("FENCED=strict"),
+            "the arrival of a quest's own trees, which opens no session, strict"
+        );
+        // Council 000038 (F10): a room's own session, saying its link
+        // was proved, speaks for no link.
+        let mut session = link.clone();
+        session.client = Some(50);
+        session.client_started = Some(500);
+        session
+            .relayed_over("tern", arriving("s-wren", "tern", None), true)
+            .await
+            .expect_err("asked by a room's own session, it starts strict");
+        let ran = ("s-crane".to_owned(), crate::declared::Kind::Strict);
+        link.fences.raise(&BTreeMap::from([ran]));
+        let mut shaped = arriving("s-wren", "tern", None);
+        shaped.command.push("one word more".to_owned());
+        for (asked, proven, what) in [
+            (arriving("s-wren", "tern", None), false, "no key proved"),
+            // Council 000038 (F1, F13): the machine it left raises its
+            // fence only where it is named exactly, so only that is told.
+            (
+                arriving("s-wren", "TERN", None),
+                true,
+                "naming the machine that relayed it in other letters",
+            ),
+            // (F14): pi takes a log's path for a session, which no fence
+            // seen is kept by.
+            (
+                arriving("logs/2026-12-04T00-00-00-000Z_s-crane.jsonl", "tern", None),
+                true,
+                "whose session is named by its log's path",
+            ),
+            (
+                arriving("s-wren", "kestrel", None),
+                true,
+                "naming another machine than relayed it",
+            ),
+            (
+                arriving("s-crane", "tern", None),
+                true,
+                "of a session seen strict here",
+            ),
+            (shaped, true, "only shaped as a carry's"),
+        ] {
+            let refused = link
+                .relayed_over("tern", asked, proven)
+                .await
+                .expect_err("it starts strict, where no agent is held");
+            assert!(
+                refused.contains("strictly fenced"),
+                "an arrival {what} is held strict: {refused}"
+            );
+        }
+    }
+
+    // A node carrying a session away can't see how the machine taking
+    // it would start its arrival, so each node says whether an arrival
+    // keeps the fence it declares there: a room that would raise it to
+    // strict, or a node from before the word, doesn't say so. Read as
+    // its realm hears it.
+    #[tokio::test]
+    async fn a_node_says_whether_a_carrys_arrival_keeps_its_fence_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let says = |link: &Shared<Memory>| {
+            let said = serde_json::to_value(link.measure()).expect("it is JSON");
+            said.get("arrives_as_declared").cloned()
+        };
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a room whose agent fence opens nothing keeps an arrival's fence"
+        );
+        // Council 000038 (F2, F18, F20): said only where the node could
+        // keep one, so a node carrying a session there isn't told a
+        // fence its arrival never gets.
+        let room = link.processes.clone();
+        link.processes = Arc::new(Processes::Listed.unattended());
+        assert_eq!(
+            says(&link),
+            None,
+            "a room whose kernel proves no link's end, as a Mac's, starts it strict"
+        );
+        link.processes = room;
+        let seen = link.fences.clone();
+        link.fences = Arc::new(fences::Seen::at(dir.path().to_owned()));
+        assert_eq!(
+            says(&link),
+            None,
+            "one that can't tell the fence a session was seen in starts it strict"
+        );
+        link.fences = seen;
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "and says so again once it can"
+        );
+        link.starts_apart = false;
+        assert_eq!(
+            says(&link),
+            None,
+            "one whose sessions run as its node's own account starts it strict"
+        );
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a machine a person works at starts it in the fence it declares"
         );
     }
 

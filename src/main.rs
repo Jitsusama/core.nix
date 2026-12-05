@@ -321,7 +321,9 @@ enum Action {
     /// said, whether it is taken, refused or ended, the count it last
     /// moved at as `seq`, and for each unit it was told of, what moved
     /// and what the unit holds now. `--after` leaves out those that
-    /// haven't moved since a count read before. Answered only to the
+    /// haven't moved since a count read before, and `--wait` waits for
+    /// one to move, so a cell that waits needn't ask again and again.
+    /// Answered only to the
     /// session that is that cell: any other asker ends 77, as one asking
     /// where no node answers, or a node too old to, ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
@@ -1827,6 +1829,10 @@ struct SensedAsked {
     /// Only what moved after this count, a `seq` read before.
     #[arg(long, default_value_t = 0)]
     after: u64,
+    /// Waits up to this many seconds, an hour at most, for one to move
+    /// after that count, and prints nothing where none did.
+    #[arg(long, value_name = "SECONDS")]
+    wait: Option<u32>,
 }
 
 /// Prints what the node at `socket` holds for the cell asked of, a
@@ -1843,9 +1849,17 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(client) => client,
         Err(error) => return ended(Exit::Unavailable, &error.to_string()),
     };
-    let request = Request::Sensed {
-        cell: asked.cell,
-        after: asked.after,
+    let (cell, after) = (asked.cell, asked.after);
+    // A wait is an ask of its own, so a node that can't wait refuses
+    // it: one that answered at once would read as nothing having
+    // moved, and a caller that waits again would ask on and on.
+    let request = match asked.wait {
+        Some(within) => Request::SensedWithin {
+            cell,
+            after,
+            within,
+        },
+        None => Request::Sensed { cell, after },
     };
     match client.ask(&request)? {
         Ok(Response::Sensed(records)) => {
@@ -1859,7 +1873,11 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
         Err(why) if why.starts_with("not a request") => ended(
             Exit::Unavailable,
-            "this machine's node is of a build that keeps nothing for a cell's senses",
+            if asked.wait.is_some() {
+                "this machine's node is of a build that can't wait on what a cell senses"
+            } else {
+                "this machine's node is of a build that keeps nothing for a cell's senses"
+            },
         ),
         Err(why) => Err(io::Error::other(why)),
         Ok(other) => Err(io::Error::other(format!(
