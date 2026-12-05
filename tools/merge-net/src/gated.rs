@@ -126,34 +126,53 @@ impl Asked {
     }
 }
 
+/// The VM tests a `needs` named to run before the merge, which `ready`
+/// holds a pass of each against (`ready/passes.rs`).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Named {
+    /// Those to run whole.
+    pub whole: Vec<String>,
+    /// Those owed by the subtests that reach what the change touched.
+    pub subtests: Vec<String>,
+}
+
+/// What a `needs` line says of the answer it keeps.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Said<'a> {
+    /// The list of areas it was answered from, by git's name for it.
+    pub list: Option<&'a str>,
+    /// The program that answered, by git's name for what it was built
+    /// from (`ready/built.rs`).
+    pub by: Option<&'a str>,
+    /// The tests it named, or nothing where it was asked of a tree with
+    /// edits or against another base than origin's main, whose answer
+    /// isn't the head's.
+    pub named: Option<&'a Named>,
+}
+
 /// The line kept for a `needs` on `head` at `at` that took `seconds`,
-/// answered from `list` with the VM `tests` it named to run before the
-/// merge, which `ready` holds a pass of each against (`ready/passes.rs`).
-pub fn line(
-    at: u64,
-    head: &str,
-    seconds: u64,
-    asked: Asked,
-    list: Option<&str>,
-    tests: &[String],
-) -> String {
+/// with what it `said`.
+pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, said: Said) -> String {
     let said = serde_json::json!({
         "at": at,
         "head": head,
         "seconds": seconds,
         "asked": asked.said(),
-        "list": list,
-        "tests": tests,
+        "list": said.list,
+        "by": said.by,
+        "tests": said.named.map(|named| &named.whole),
+        "subtests": said.named.map(|named| &named.subtests),
     });
     format!("{said}\n")
 }
 
-/// Keep a `needs` that began at `began`, saying so when it can't be, since
-/// its answer stands either way.
-pub fn keep(head: &str, began: u64, asked: Asked, tests: &[String]) {
+/// Keep a `needs` that began at `began` and `named` these tests, saying
+/// so when it can't be, since its answer stands either way.
+pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
     let list = crate::rules::heard::answered_from();
+    let by = crate::ready::built::program();
     if list.is_none() {
         eprintln!(
             "merge-net: git gave this build's list of areas no name, so this needs is kept \
@@ -165,8 +184,11 @@ pub fn keep(head: &str, began: u64, asked: Asked, tests: &[String]) {
         head,
         now.saturating_sub(began),
         asked,
-        list.as_deref(),
-        tests,
+        Said {
+            list: list.as_deref(),
+            by: by.as_deref(),
+            named,
+        },
     );
     if let Err(error) = keep_in(&root, &kept) {
         eprintln!(
@@ -182,8 +204,19 @@ pub struct Heard {
     /// The commit it was asked at.
     pub head: String,
     /// The VM tests it named to run before the merge, or nothing where
-    /// its line is from a merge-net that kept none.
-    pub tests: Option<Vec<String>>,
+    /// its line keeps none this program can hold: another merge-net
+    /// answered, or it was asked of a tree with edits or another base.
+    pub named: Option<Named>,
+}
+
+/// The names `list`, a line's array, holds.
+fn names(list: &serde_json::Value) -> Option<Vec<String>> {
+    list.as_array().map(|tests| {
+        tests
+            .iter()
+            .filter_map(|test| test.as_str().map(str::to_owned))
+            .collect()
+    })
 }
 
 /// The newest `needs` asked at any of `commits`, by the lines kept in
@@ -191,24 +224,31 @@ pub struct Heard {
 /// change, given the head it was asked at and the list its line names.
 /// On 15 November #4653 merged with its gate passed but `needs` never
 /// asked, though it moved the laptop's initrd, which needs would have
-/// answered with the boot and hibernation tests.
+/// answered with the boot and hibernation tests. Its names are read only
+/// from a line the program named `by` answered: round 1 of #8124 found
+/// that an older merge-net's answer still spoke once `ready` was asked
+/// with main's.
 pub fn heard_at(
     kept: &str,
     commits: &[&str],
+    by: Option<&str>,
     speaks: &dyn Fn(&str, Option<&str>) -> bool,
 ) -> Option<Heard> {
     kept.lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .filter_map(|line| {
             let head = line["head"].as_str()?;
+            let ours = by.is_some() && line["by"].as_str() == by;
             (commits.contains(&head) && speaks(head, line["list"].as_str())).then(|| Heard {
                 head: head.to_owned(),
-                tests: line["tests"].as_array().map(|tests| {
-                    tests
-                        .iter()
-                        .filter_map(|test| test.as_str().map(str::to_owned))
-                        .collect()
-                }),
+                named: ours
+                    .then(|| {
+                        Some(Named {
+                            whole: names(&line["tests"])?,
+                            subtests: names(&line["subtests"])?,
+                        })
+                    })
+                    .flatten(),
             })
         })
         .last()
@@ -221,6 +261,7 @@ pub fn heard(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> O
     heard_at(
         &fs::read_to_string(root.join("needs.jsonl")).unwrap_or_default(),
         commits,
+        crate::ready::built::program().as_deref(),
         speaks,
     )
 }
@@ -335,15 +376,15 @@ mod tests {
     #[test]
     fn only_a_needs_asked_at_one_of_the_commits_counts() {
         let kept = [
-            line(10, "h1", 3, Asked::Gate, None, &[]),
+            line(10, "h1", 3, Asked::Gate, Said::default()),
             "not a line\n".to_owned(),
-            line(20, "h2", 0, Asked::Nothing, Some("old"), &[]),
-            line(30, "h2", 0, Asked::Nothing, Some("new"), &[]),
+            line(20, "h2", 0, Asked::Nothing, from("old")),
+            line(30, "h2", 0, Asked::Nothing, from("new")),
         ]
         .concat();
         let asked_at =
             |kept: &str, commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool| {
-                heard_at(kept, commits, speaks).is_some()
+                heard_at(kept, commits, None, speaks).is_some()
             };
         let any = |_: &str, _: Option<&str>| true;
         assert!(
@@ -375,66 +416,122 @@ mod tests {
         );
     }
 
+    /// What a line answered from `list` says, by no program, of no test.
+    fn from(list: &str) -> Said<'_> {
+        Said {
+            list: Some(list),
+            ..Said::default()
+        }
+    }
+
     #[test]
     fn the_newest_needs_that_speaks_says_which_tests_it_named() {
         let tests = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        let named: Vec<String> = tests(&["vm-a", "vm-b"]);
+        let named = Named {
+            whole: tests(&["vm-a", "vm-b"]),
+            subtests: tests(&["vm-c"]),
+        };
+        let none = Named::default();
+        let by = |program: &'static str, named: &'static Named| Said {
+            list: Some("l"),
+            by: Some(program),
+            named: Some(named),
+        };
+        let named: &'static Named = Box::leak(Box::new(named));
+        let none: &'static Named = Box::leak(Box::new(none));
         let kept = [
             // From a merge-net that kept no names.
             "{\"asked\":\"gate\",\"at\":5,\"head\":\"h0\",\"list\":\"l\",\"seconds\":1}\n"
                 .to_owned(),
-            line(10, "h1", 3, Asked::Gate, Some("l"), &named),
-            line(20, "h1", 3, Asked::Gate, Some("l"), &[]),
-            line(30, "h2", 3, Asked::Gate, Some("other"), &named),
+            line(10, "h1", 3, Asked::Gate, by("us", named)),
+            line(20, "h1", 3, Asked::Gate, by("us", none)),
+            line(
+                30,
+                "h2",
+                3,
+                Asked::Gate,
+                Said {
+                    list: Some("other"),
+                    ..by("us", named)
+                },
+            ),
+            // Answered by another build, and asked of a tree with edits.
+            line(40, "h3", 3, Asked::Gate, by("them", none)),
+            line(
+                50,
+                "h4",
+                3,
+                Asked::Gate,
+                Said {
+                    named: None,
+                    ..by("us", none)
+                },
+            ),
         ]
         .concat();
         let speaks = |_: &str, list: Option<&str>| list == Some("l");
+        let heard = |kept: &str, commits: &[&str]| heard_at(kept, commits, Some("us"), &speaks);
         assert_eq!(
-            heard_at(&kept, &["h1", "h2"], &speaks),
+            heard(&kept, &["h1", "h2"]),
             Some(Heard {
                 head: "h1".to_owned(),
-                tests: Some(Vec::new()),
+                named: Some(Named::default()),
             }),
             "the newest needs that speaks wasn't the one heard"
         );
         assert_eq!(
-            heard_at(
+            heard(
                 &kept[..kept.find("{\"asked\":\"gate\",\"at\":20").unwrap_or(0)],
-                &["h1"],
-                &speaks
+                &["h1"]
             )
-            .and_then(|heard| heard.tests),
-            Some(named),
+            .and_then(|heard| heard.named),
+            Some(named.clone()),
             "the tests a needs named weren't read back from its line"
         );
+        for (head, why) in [
+            ("h0", "a line that kept no names"),
+            ("h3", "another build's answer"),
+            ("h4", "an answer of a tree with edits"),
+        ] {
+            assert_eq!(
+                heard(&kept, &[head]),
+                Some(Heard {
+                    head: head.to_owned(),
+                    named: None,
+                }),
+                "{why} was read as naming tests this program holds"
+            );
+        }
         assert_eq!(
-            heard_at(&kept, &["h0"], &speaks),
-            Some(Heard {
-                head: "h0".to_owned(),
-                tests: None,
-            }),
-            "a line that kept no names was read as naming none"
+            heard_at(&kept, &["h1"], None, &speaks).and_then(|heard| heard.named),
+            None,
+            "a program git gave no name read a line as its own"
         );
     }
 
     #[test]
     fn each_needs_is_kept_with_how_long_it_took() {
         let root = std::env::temp_dir().join(format!("merge-net-needs-{}", std::process::id()));
-        keep_in(
-            &root,
-            &line(10, "h1", 3, Asked::Gate, Some("abc"), &["vm-a".to_owned()]),
-        )
-        .expect("the first wasn't kept");
-        keep_in(&root, &line(20, "h2", 480, Asked::Changed, None, &[]))
+        let named = Named {
+            whole: vec!["vm-a".to_owned()],
+            subtests: vec!["vm-b".to_owned()],
+        };
+        let first = Said {
+            list: Some("abc"),
+            by: Some("def"),
+            named: Some(&named),
+        };
+        keep_in(&root, &line(10, "h1", 3, Asked::Gate, first)).expect("the first wasn't kept");
+        keep_in(&root, &line(20, "h2", 480, Asked::Changed, Said::default()))
             .expect("the second wasn't kept");
         let kept = fs::read_to_string(root.join("needs.jsonl")).expect("nothing was kept");
         fs::remove_dir_all(&root).expect("the folder wasn't cleared");
         assert_eq!(
             kept,
-            "{\"asked\":\"gate\",\"at\":10,\"head\":\"h1\",\"list\":\"abc\",\"seconds\":3,\
-             \"tests\":[\"vm-a\"]}\n\
-             {\"asked\":\"changed\",\"at\":20,\"head\":\"h2\",\"list\":null,\"seconds\":480,\
-             \"tests\":[]}\n",
+            "{\"asked\":\"gate\",\"at\":10,\"by\":\"def\",\"head\":\"h1\",\"list\":\"abc\",\
+             \"seconds\":3,\"subtests\":[\"vm-b\"],\"tests\":[\"vm-a\"]}\n\
+             {\"asked\":\"changed\",\"at\":20,\"by\":null,\"head\":\"h2\",\"list\":null,\
+             \"seconds\":480,\"subtests\":null,\"tests\":null}\n",
             "a needs wasn't kept a line after the last"
         );
     }

@@ -9,14 +9,20 @@
 //! and one main holds otherwise says which files and refuses.
 //!
 //! Only this crate's own files are held: the rules, the lists and what
-//! `ready` refuses live here. A crate it reads (the terminal kit, the
-//! quarantine list's reader) moving on main moves no rule, so it sends no
-//! lane to build again.
+//! `ready` refuses live here. The crates it reads (the terminal kit, the
+//! quarantine list's reader, which crates read which) aren't, so one of
+//! them moving on main sends no lane to build again, and what it changed
+//! of an answer isn't held either.
+//!
+//! git is asked with `--full-tree`: the first round over this found that
+//! `ls-tree` otherwise lists from the folder it is asked in, so `ready`
+//! asked from a subfolder read main as holding no merge-net and let any
+//! program speak.
 
 use std::collections::BTreeMap;
 
-use crate::git;
 use crate::state::short;
+use crate::{SYSTEM, git};
 
 /// What this program was built from, as `build.rs` wrote it: a line for
 /// each file, `NAME PATH`, or nothing where git couldn't name them.
@@ -41,10 +47,19 @@ fn counts(path: &str) -> bool {
     path.starts_with("src/") || BESIDE.contains(&path)
 }
 
+/// The name git gives what this program was built from, which each
+/// `needs` line keeps so `ready` hears only an answer this program gave,
+/// or nothing where the build or git names none.
+pub fn program() -> Option<String> {
+    (!BUILT_FROM.is_empty())
+        .then(|| crate::rules::heard::named_by_git(BUILT_FROM))
+        .flatten()
+}
+
 /// The files main holds otherwise than the program was `built` from, by
-/// `mains`, what `git ls-tree -r` says of the crate's folder on main:
-/// those whose contents differ, those main no longer holds and those it
-/// has gained, sorted.
+/// `mains`, what `git ls-tree -r -z --full-tree` says of the crate's
+/// folder on main: those whose contents differ, those main no longer
+/// holds and those it has gained, sorted.
 pub fn moved(built: &str, mains: &str) -> Vec<String> {
     let built: BTreeMap<&str, &str> = built
         .lines()
@@ -52,7 +67,7 @@ pub fn moved(built: &str, mains: &str) -> Vec<String> {
         .map(|(name, path)| (path, name))
         .collect();
     let mains: BTreeMap<&str, &str> = mains
-        .lines()
+        .split('\0')
         .filter_map(|line| {
             let (said, path) = line.split_once('\t')?;
             let path = path.strip_prefix(FOLDER)?;
@@ -75,18 +90,24 @@ pub fn moved(built: &str, mains: &str) -> Vec<String> {
     moved
 }
 
+/// How a lane gets the merge-net `main` builds without moving its tree,
+/// given the repository's `root`.
+fn step(root: &str, main: &str) -> String {
+    format!(
+        "build main's with nix build --impure --expr 'let f = builtins.getFlake \
+         \"git+file://{root}?rev={main}\"; in f.inputs.nixpkgs.legacyPackages.{SYSTEM}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}' and ask again with its \
+         result/bin/merge-net, asking merge-net needs with it first"
+    )
+}
+
 /// Why a program `built` from these files doesn't speak for the main
-/// `mains` lists, or nothing when it does. A main holding no merge-net
-/// is another repository's, which no program is older than.
-pub fn older(built: &str, mains: &str, main: &str) -> Option<String> {
-    if mains.is_empty() {
-        return None;
-    }
+/// `mains` lists, or nothing when it does, with the `step` that ends it.
+pub fn older(built: &str, mains: &str, main: &str, step: &str) -> Option<String> {
     if built.is_empty() {
         return Some(format!(
             "this merge-net was built where git couldn't name its source, so it can't say it \
-             is the one origin's main ({}) builds; build merge-net from main by its package \
-             and ask again with that one",
+             is the one origin's main ({}) builds; {step}",
             short(main)
         ));
     }
@@ -98,28 +119,55 @@ pub fn older(built: &str, mains: &str, main: &str) -> Option<String> {
     };
     Some(format!(
         "this merge-net isn't the one origin's main ({}) builds: main holds {FOLDER}{first}{others} \
-         otherwise, and an older merge-net answers by rules main has left; build merge-net \
-         from main and ask again with that one",
+         otherwise, and an older merge-net answers by rules main has left; {step}",
         short(main)
     ))
 }
 
-/// [`older`], of this program against the main at `main`, asking git.
-/// A main git can't list says nothing here: `ready` has just fetched it,
-/// and what else fails with it says so.
+/// [`older`], of a program `built` from these files against the main at
+/// `main`, asking `git` from whatever folder it runs in. A main holding
+/// no merge-net is another repository's, which no program is older
+/// than; one that holds it and lists nothing of it refuses, since only
+/// a listing gone wrong reads so.
+fn older_by(
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    built: &str,
+    main: &str,
+) -> Option<String> {
+    let folder = FOLDER.trim_end_matches('/');
+    if git(&["cat-file", "-e", &format!("{main}:{folder}")]).is_err() {
+        return None;
+    }
+    let root = git(&["rev-parse", "--show-toplevel"]).unwrap_or_else(|_| "REPOSITORY".to_owned());
+    let step = step(&root, main);
+    let listed = git(&["ls-tree", "-r", "-z", "--full-tree", main, "--", folder]);
+    match listed {
+        Ok(mains) if mains.split('\0').any(|line| line.contains('\t')) => {
+            older(built, &mains, main, &step)
+        }
+        Ok(_) | Err(_) => Some(format!(
+            "git listed nothing of the merge-net origin's main ({}) holds, so this one can't \
+             be held to it; ask again from the repository, or {step}",
+            short(main)
+        )),
+    }
+}
+
+/// [`older_by`], of this program, asking git where `ready` was asked.
 pub fn older_than(main: &str) -> Option<String> {
-    let mains = git(&["ls-tree", "-r", main, "--", FOLDER.trim_end_matches('/')]).ok()?;
-    older(BUILT_FROM, &mains, main)
+    older_by(&git, BUILT_FROM, main)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// What `git ls-tree -r` says of a file in the crate's folder.
+    /// What `git ls-tree -r -z` says of a file in the crate's folder.
     fn held(name: &str, path: &str) -> String {
-        format!("100644 blob {name}\t{FOLDER}{path}\n")
+        format!("100644 blob {name}\t{FOLDER}{path}\0")
     }
+
+    const STEP: &str = "build main's and ask again";
 
     #[test]
     fn a_program_built_from_mains_files_speaks() {
@@ -133,7 +181,7 @@ mod tests {
         ]
         .concat();
         assert_eq!(
-            older(built, &mains, "main"),
+            older(built, &mains, "main", STEP),
             None,
             "a program built from what main holds was refused"
         );
@@ -153,28 +201,114 @@ mod tests {
             ["must-run.txt", "src/gone.rs", "src/new.rs"],
             "a file main changed, dropped or gained wasn't named, or one it kept was"
         );
-        let said = older(built, &mains, "0123456789abcdef").expect("an older program spoke");
+        let said = older(built, &mains, "0123456789abcdef", STEP).expect("an older program spoke");
         assert!(
             said.contains("tools/merge-net/must-run.txt and 2 more")
                 && said.contains("0123456789ab")
-                && said.contains("build merge-net from main"),
+                && said.contains(STEP),
             "the refusal doesn't name the file, the count, main and the step: {said}"
         );
     }
 
     #[test]
-    fn a_program_that_names_no_source_is_refused_and_another_repository_isnt() {
+    fn a_program_that_names_no_source_is_refused() {
         let mains = held("aa", "src/main.rs");
-        let said = older("", &mains, "main").expect("a program naming no source spoke");
+        let said = older("", &mains, "main", STEP).expect("a program naming no source spoke");
         assert!(
-            said.contains("couldn't name its source"),
-            "the refusal doesn't say the build named nothing: {said}"
+            said.contains("couldn't name its source") && said.contains(STEP),
+            "the refusal doesn't say the build named nothing, or the step: {said}"
         );
+    }
+
+    #[test]
+    fn the_step_builds_mains_package_from_the_repository_as_it_is() {
+        let said = step("/repo", "0123456789abcdef");
+        for part in [
+            "git+file:///repo?rev=0123456789abcdef",
+            "/tools/merge-net/package.nix",
+            "result/bin/merge-net",
+            "merge-net needs",
+        ] {
+            assert!(said.contains(part), "the step lacks {part:?}: {said}");
+        }
+    }
+
+    /// A repository whose main holds a merge-net of one source file,
+    /// with the name git gives that file.
+    fn repository(name: &str) -> (std::path::PathBuf, String) {
+        let repo = std::env::temp_dir().join(format!("merge-net-{name}-{}", std::process::id()));
+        let source = repo.join(FOLDER).join("src");
+        std::fs::create_dir_all(&source).unwrap();
+        crate::tests::git_in(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(source.join("main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(repo.join("w"), "w\n").unwrap();
+        crate::tests::git_in(&repo, &["add", "."]);
+        crate::tests::git_in(&repo, &["commit", "-qm", "w"]);
+        let named = crate::tests::git_in(&repo, &["rev-parse", "main:tools/merge-net/src/main.rs"]);
+        (repo, named)
+    }
+
+    // Round 1 of #8124: asked from a subfolder, the listing came back
+    // empty and any program spoke.
+    #[test]
+    fn an_older_program_is_refused_from_any_folder_of_the_repository() {
+        let (repo, named) = repository("built-folders");
+        let current = format!("{named} src/main.rs\n");
+        // As git names the folder, which may be reached by a link.
+        let root = crate::tests::git_in(&repo, &["rev-parse", "--show-toplevel"]);
+        for folder in ["", "tools", "tools/merge-net/src"] {
+            let at = repo.join(folder);
+            let git = |arguments: &[&str]| crate::git_at(&at, arguments);
+            let said = older_by(&git, "00 src/main.rs\n", "main")
+                .unwrap_or_else(|| panic!("an older program spoke, asked from {folder:?}"));
+            assert!(
+                said.contains("tools/merge-net/src/main.rs")
+                    && said.contains(&format!("git+file://{root}?rev=main")),
+                "asked from {folder:?}, the refusal lacks the file or the step: {said}"
+            );
+            assert_eq!(
+                older_by(&git, &current, "main"),
+                None,
+                "asked from {folder:?}, the program main builds was refused"
+            );
+        }
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn another_repository_refuses_no_program_and_an_empty_listing_refuses_any() {
+        let (repo, _) = repository("built-other");
+        crate::tests::git_in(&repo, &["rm", "-rq", "tools"]);
+        crate::tests::git_in(&repo, &["commit", "-qm", "no merge-net"]);
+        let git = |arguments: &[&str]| crate::git_at(&repo, arguments);
         assert_eq!(
-            older("", "", "main"),
+            older_by(&git, "", "main"),
             None,
             "a repository holding no merge-net refused the one asked"
         );
+        // A git that finds the folder on main and then lists nothing.
+        let lists_nothing = |arguments: &[&str]| match arguments[0] {
+            "ls-tree" => Ok(String::new()),
+            _ => crate::git_at(&repo, &["rev-parse", "--show-toplevel"]),
+        };
+        let said = older_by(&lists_nothing, "aa src/main.rs\n", "main")
+            .expect("a main whose merge-net listed empty let a program speak");
+        assert!(
+            said.contains("listed nothing"),
+            "the refusal doesn't say the listing was empty: {said}"
+        );
+        // And one whose listing fails outright.
+        let fails = |arguments: &[&str]| match arguments[0] {
+            "ls-tree" => Err("git: not a tree".to_owned()),
+            _ => crate::git_at(&repo, &["rev-parse", "--show-toplevel"]),
+        };
+        let said = older_by(&fails, "aa src/main.rs\n", "main")
+            .expect("a main whose merge-net git couldn't list let a program speak");
+        assert!(
+            said.contains("listed nothing"),
+            "the refusal doesn't say the listing failed: {said}"
+        );
+        std::fs::remove_dir_all(&repo).unwrap();
     }
 
     /// The listing is what git says of the files this test is built
