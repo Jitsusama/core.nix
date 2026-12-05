@@ -1047,11 +1047,17 @@ share it there again, which the node's log says once a link, until
 `mycelium share` or a carry names it there, which lifts the mark, as
 `mycelium share` does even where the quest's record isn't on that
 machine and it shares nothing. What a link was hearing of the quest as
-the person stopped it isn't kept in its ledger after. What the other
-end said it holds of the quest meanwhile is kept by the link, up to
-10,000 files and while the other end names the quest, and heard at the
-first look after the mark is lifted, so what changed there comes
-without the link being made again. Two things don't lift the mark. A
+the person stopped it isn't kept in its ledger after, and a ledger
+the stop left behind that is no quest above's, as one cut short
+between its mark and the ledger's going leaves, is ended at a link's
+next look, which the log says, with nothing of the quest taken
+meanwhile. What the other end said it holds of the quest while the
+mark stands is kept by the link, whether the quest is untaken or
+shared as one above, up to 10,000 files and while the other end names
+the quest. It is heard at the first look after the mark is lifted,
+where the quest is taken up as that end shares it if it isn't shared
+here yet, so what that end holds comes without the link being made
+again or a file changing there. Two things don't lift the mark. A
 quest under it shared there shares its README alone, as any quest
 above one, and leaves it marked, and marked it carries its README
 alone even where the other end shares it by name; and a share one

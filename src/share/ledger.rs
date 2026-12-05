@@ -509,13 +509,32 @@ impl Held {
     /// is written only as a quest above another's, for its README: a link
     /// looks whether a quest is shared before it holds its ledger, so a
     /// stop made between the two would be undone by the keep after it,
-    /// and the mark never read again with a ledger there.
+    /// and the mark never read again with a ledger there. A look ends
+    /// one such a keep left behind ([`Ledgers::end_stopped`]).
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be written, or whether a person stopped
+    /// sharing its quest can't be read, so nothing is written on a guess.
     pub fn keep(&self) -> io::Result<()> {
+        if !self.ledger.above {
+            match self.path.with_extension("unshared").try_exists() {
+                Ok(false) => {}
+                Ok(true) => return Ok(()),
+                Err(error) => {
+                    return Err(io::Error::new(
+                        error.kind(),
+                        format!(
+                            "whether a person stopped sharing the quest of {} can't be \
+                             read, so it isn't kept: {error}",
+                            self.path.display()
+                        ),
+                    ));
+                }
+            }
+        }
         #[cfg(test)]
         KEPT.with(|kept| kept.set(kept.get() + 1));
-        if !self.ledger.above && marked(&self.path.with_extension("unshared")) {
-            return Ok(());
-        }
         let staged = self.path.with_extension("json.mycelium.tmp");
         let text = serde_json::to_vec_pretty(&self.ledger).map_err(io::Error::other)?;
         fs::write(&staged, text)?;
@@ -786,6 +805,28 @@ impl Ledgers {
                 ),
             )
         })
+    }
+
+    /// Ends the share of `quest` that a person's stop of it left a
+    /// ledger of, one that is no quest above's: as a stop cut short
+    /// between its mark and the ledger's going leaves, or a build before
+    /// the mark run over one. Judged holding the ledger, as a share by
+    /// name lifts the mark, so one shared again meanwhile is let be.
+    /// Says whether it ended one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::end`].
+    pub fn end_stopped(&self, quest: &str) -> io::Result<bool> {
+        if !self.unshared(quest) {
+            return Ok(false);
+        }
+        let held = self.hold(quest)?;
+        if held.ledger.above || !held.path.exists() || !self.unshared(quest) {
+            return Ok(false);
+        }
+        self.end_held(quest, &held)?;
+        Ok(true)
     }
 
     /// Whether a person stopped sharing `quest` here ([`Self::stop`])
