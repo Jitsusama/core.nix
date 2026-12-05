@@ -746,17 +746,18 @@ fn last_said(said: &str) -> String {
 fn ended_within(child: &mut Child, within: Duration) -> io::Result<Option<ExitStatus>> {
     let group = libc::pid_t::try_from(child.id()).unwrap_or(libc::pid_t::MAX);
     let until = Instant::now() + within;
+    // A wait that fails still ends the group, so nothing the command
+    // started outlives the error.
     let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break Some(status);
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(Some(status)),
+            Ok(None) if Instant::now() >= until => break Ok(None),
+            Ok(None) => thread::sleep(ENDED_EVERY),
+            Err(error) => break Err(error),
         }
-        if Instant::now() >= until {
-            break None;
-        }
-        thread::sleep(ENDED_EVERY);
     };
     ended(group, child);
-    Ok(status)
+    status
 }
 
 /// Ends what is left of `group`, the command's own (`process_group(0)`),
@@ -788,6 +789,21 @@ fn ended(group: libc::pid_t, child: &mut Child) {
     while matches!(child.try_wait(), Ok(None)) && Instant::now() < until {
         thread::sleep(ENDED_EVERY);
     }
+}
+
+/// The line the follower says as it asks, before its stamp: the heads,
+/// each `name@` and its first twelve, as cadence and to-do read the line
+/// by them (main's name is empty), and after them the system built
+/// elsewhere it asks for, if any.
+pub fn asking_at(heads: &Followed, system: Option<&str>) -> String {
+    let mut at: Vec<String> = heads
+        .iter()
+        .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
+        .collect();
+    if let Some(system) = system {
+        at.push(format!("{}@{system}", crate::update::SYSTEM));
+    }
+    format!("asking at {}", at.join(" "))
 }
 
 /// Each head as an ask names it: main as `self`, each followed input by
@@ -824,24 +840,49 @@ pub fn no_main() -> String {
     "main's head isn't known, and a system built elsewhere is asked for at it".to_owned()
 }
 
-/// How long a system built elsewhere that the daemon refused is held back
-/// at the heads it was refused at, with its command not run again
+/// How long a system built elsewhere that the daemon refused once is held
+/// back at the heads it was refused at, with its command not run again
 /// meanwhile: long enough that a refusal of the system itself (its key,
-/// its machine, its commits) isn't judged again at each look, and shorter
-/// than a busy check's stretch (`crate::busy::A_STRETCH_ENDS_AFTER`), so a
-/// check that may refuse only so long still lets the ask through at the
-/// stretch's end.
+/// its machine, its commits) isn't judged again at each look. Each refusal
+/// after at the same heads doubles the wait, up to `REFUSED_AT_MOST`.
 pub const REFUSED_AGAIN: Duration = Duration::from_mins(5);
+
+/// The longest a system refused again and again at the same heads is held
+/// back: shorter than a busy check's stretch
+/// (`crate::busy::A_STRETCH_ENDS_AFTER`), so a check that may refuse only
+/// so long still lets the ask through at the stretch's end, however often
+/// it refused before.
+pub const REFUSED_AT_MOST: Duration = Duration::from_mins(25);
 const _: () = assert!(
-    REFUSED_AGAIN.as_secs() < crate::busy::A_STRETCH_ENDS_AFTER,
+    REFUSED_AT_MOST.as_secs() < crate::busy::A_STRETCH_ENDS_AFTER,
     "a refused system held back past a busy check's stretch would start a new stretch each ask"
 );
 
 /// The system built elsewhere the daemon last refused, held back at the
-/// heads it was asked at until `REFUSED_AGAIN` has passed.
+/// heads it was asked at for longer each time it is refused there again,
+/// and how often it was, so a refusal that never lifts is said as one.
 #[derive(Debug, Default)]
 pub struct Refused {
-    held: Option<(Followed, String, String, Instant)>,
+    held: Option<Held>,
+}
+
+#[derive(Debug)]
+struct Held {
+    heads: Followed,
+    system: String,
+    why: String,
+    when: Instant,
+    times: u32,
+}
+
+impl Held {
+    /// How long this refusal holds: `REFUSED_AGAIN`, doubled for each
+    /// refusal before it at the same heads, up to `REFUSED_AT_MOST`.
+    fn wait(&self) -> Duration {
+        REFUSED_AGAIN
+            .saturating_mul(1_u32 << self.times.saturating_sub(1).min(8))
+            .min(REFUSED_AT_MOST)
+    }
 }
 
 impl Refused {
@@ -849,12 +890,19 @@ impl Refused {
     /// at them is held back; the same words for the whole wait, since the
     /// follower says why it asks nothing once until it changes.
     pub fn holding(&self, heads: &Followed, now: Instant) -> Option<String> {
-        let (at, system, why, when) = self.held.as_ref()?;
-        (at == heads && now.duration_since(*when) < REFUSED_AGAIN).then(|| {
+        let held = self.held.as_ref()?;
+        let wait = held.wait();
+        (held.heads == *heads && now.duration_since(held.when) < wait).then(|| {
+            let times = match held.times {
+                1 => String::new(),
+                times => format!(" {times} times running"),
+            };
             format!(
-                "{system} was refused at these heads, so it's asked for again {} minutes after: \
-                 {why}",
-                REFUSED_AGAIN.as_secs() / 60
+                "{} was refused{times} at these heads, so it's asked for again {} minutes \
+                 after: {}",
+                held.system,
+                wait.as_secs() / 60,
+                held.why
             )
         })
     }
@@ -873,7 +921,18 @@ impl Refused {
         match ending {
             None => {}
             Some(Line::Refused { why, .. }) if !why.starts_with(NEEDS_HOLD) => {
-                self.held = Some((heads.clone(), system.to_owned(), why.clone(), now));
+                let times = self
+                    .held
+                    .as_ref()
+                    .filter(|held| held.heads == *heads && held.system == system)
+                    .map_or(1, |held| held.times.saturating_add(1));
+                self.held = Some(Held {
+                    heads: heads.clone(),
+                    system: system.to_owned(),
+                    why: why.clone(),
+                    when: now,
+                    times,
+                });
             }
             Some(_) => self.held = None,
         }
@@ -1140,6 +1199,61 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_ask_says_its_heads_then_its_system() {
+        let heads = Followed::from([
+            (MAIN.to_owned(), "a".repeat(40)),
+            ("core".to_owned(), "c".repeat(40)),
+        ]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        assert_eq!(
+            (asking_at(&heads, None), asking_at(&heads, Some(&system))),
+            (
+                format!("asking at @{} core@{}", "a".repeat(12), "c".repeat(12)),
+                format!(
+                    "asking at @{} core@{} system@{system}",
+                    "a".repeat(12),
+                    "c".repeat(12)
+                )
+            ),
+            "an ask's line didn't name its heads first and its system after them"
+        );
+    }
+
+    #[test]
+    fn a_command_that_wont_end_by_its_term_is_killed() {
+        // A shell and what it started, both letting SIGTERM go by, as a
+        // copy stuck on a stalled disk may: only SIGKILL ends them, an
+        // END_GRACE after the SIGTERM.
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("still-ran");
+        let began = Instant::now();
+        let ended = built_elsewhere(
+            &built_by(&format!(
+                "trap '' TERM; (trap '' TERM; sleep 8; touch {}) & sleep 30",
+                marker.display()
+            )),
+            &heads,
+            Duration::from_millis(200),
+        );
+        let took = began.elapsed();
+        assert!(
+            ended.as_ref().is_err_and(|why| why.contains("still ran")),
+            "a command that let its SIGTERM go by wasn't ended: {ended:?}"
+        );
+        assert!(
+            took >= END_GRACE && took < 3 * END_GRACE + Duration::from_secs(5),
+            "a command that let its SIGTERM go by was ended {took:?} on, not by SIGKILL \
+             {END_GRACE:?} after it"
+        );
+        thread::sleep(Duration::from_secs(9).saturating_sub(began.elapsed()));
+        assert!(
+            !marker.exists(),
+            "what the command started outlived its SIGKILL"
+        );
+    }
+
+    #[test]
     fn a_command_for_a_system_built_elsewhere_is_not_waited_on_through_what_it_left() {
         let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
         let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
@@ -1235,6 +1349,46 @@ pub(crate) mod tests {
             never.holding(&heads, now),
             None,
             "a held change a person may grant held the system back"
+        );
+    }
+
+    #[test]
+    fn a_system_refused_again_and_again_is_asked_for_less_often_and_says_so() {
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
+        let other = Followed::from([(MAIN.to_owned(), "b".repeat(40))]);
+        let system = format!("/nix/store/{}-nixos-system-here", "n".repeat(32));
+        let refused = Line::Refused {
+            commit: None,
+            why: "not signed by a trusted key".to_owned(),
+        };
+        let now = Instant::now();
+        let mut held = Refused::default();
+        let mut waits = Vec::new();
+        for _ in 0..5 {
+            held.answered(&heads, &system, Some(&refused), now);
+            let wait = (1..=60)
+                .map(|minutes| Duration::from_mins(minutes))
+                .find(|after| held.holding(&heads, now + *after).is_none());
+            waits.push(wait);
+        }
+        assert_eq!(
+            waits,
+            [5, 10, 20, 25, 25].map(|minutes| Some(Duration::from_mins(minutes))),
+            "a system refused again at the same heads wasn't held back twice as long each \
+             time, up to {REFUSED_AT_MOST:?}"
+        );
+        assert!(
+            held.holding(&heads, now)
+                .is_some_and(|why| why.contains("refused 5 times running")),
+            "a refusal that never lifts didn't say how often it was refused: {held:?}"
+        );
+        held.answered(&other, &system, Some(&refused), now);
+        assert!(
+            held.holding(&other, now + REFUSED_AGAIN).is_none()
+                && held
+                    .holding(&other, now)
+                    .is_some_and(|why| !why.contains("times running")),
+            "a refusal at new heads kept the count of the old ones: {held:?}"
         );
     }
 

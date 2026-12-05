@@ -518,16 +518,9 @@ fn answered(config: &Config, follower: &mut Follower, heads: Followed, ending: &
 /// of its own: the heads, as cadence and to-do read the line by them, and
 /// after them the system built elsewhere it asks for, if any.
 fn say_asking(heads: &Followed, asking: &Asking) {
-    let mut at: Vec<String> = heads
-        .iter()
-        .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
-        .collect();
-    if let Some(system) = asking.system() {
-        at.push(format!("{}@{system}", update_to_main::update::SYSTEM));
-    }
     println!(
         "{}",
-        update_to_main::stamped(&format!("asking at {}", at.join(" ")))
+        update_to_main::stamped(&follow::asking_at(heads, asking.system()))
     );
 }
 
