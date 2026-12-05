@@ -1,0 +1,196 @@
+//! Proves what a link's log says of a quest this machine can't say an
+//! end reaches, since a ledger or a README of its own on the way
+//! couldn't be read: the end is refused as for any quest it doesn't
+//! reach, the node is asked nothing, and the log says which of them
+//! and why, cut short, once a minute a mark and on a count of its own.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+
+use super::*;
+
+/// The log's line for tern's ask for `quest`'s record, for `by`, as
+/// far as why this machine can't say tern reaches it.
+fn cant_say(quest: &str, by: &str) -> String {
+    format!(
+        "mycelium: tern asked skiff for {quest}'s record, for {by:?}, which it can't say it \
+         reaches ("
+    )
+}
+
+/// How such a line ends.
+const REFUSED: &str = "), and was refused";
+
+/// Writes `words` over the ledger of the quest `id`, as every writer
+/// of a ledger does: by rename, so the file is another one and no
+/// ledger kept as read before stands for it.
+fn spoil(places: &Places, id: &str, words: &str) {
+    let shared = places.state.join("shared");
+    let (new, ledger) = (shared.join("spoilt"), shared.join(format!("{id}.json")));
+    fs::write(&new, words).expect("what holds no ledger written");
+    fs::rename(&new, &ledger).expect("and put where the ledger was");
+}
+
+/// Asks, as tern does for `by`, for the record of `quest`, which is
+/// refused as any quest tern doesn't reach.
+async fn refused(asking: (&Answering, &Path, &Places), quest: &str, by: &str) {
+    let (answering, socket, places) = asking;
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    ask(answering, Ok((socket, places)), (quest, None, by), &replies);
+    assert_eq!(
+        next(&mut answers).await,
+        Err(UNREACHED.to_owned()),
+        "an end is told the same of {quest} whatever this machine couldn't read"
+    );
+}
+
+// KP0L6A 3671d782, on our council's round of 5 December 2026: a ledger
+// this machine couldn't read reached nothing, and a README it couldn't
+// read ended the walk up, and the log said of each only that the end
+// doesn't reach the quest. So a fault of this machine's own disk read,
+// to whoever keeps it, as a quest never given.
+#[tokio::test]
+async fn a_reach_this_machine_cant_read_is_refused_alike_and_the_log_says_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = answering_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let asking = (&answering, socket.as_path(), &places);
+    let by = "5e551011";
+
+    // A README on the way up that no account opens, root's neither:
+    // one that links to itself.
+    let readme = places.record(UNDER).join("README.md");
+    fs::remove_file(&readme).expect("its README taken away");
+    symlink("README.md", &readme).expect("and linked to itself");
+    refused(asking, DEEPER, by).await;
+    // One that opens and can't be read as the text a README is.
+    fs::remove_file(&readme).expect("the link taken away");
+    let mut bytes = format!("---\nparent: {GIVEN}\n---\n").into_bytes();
+    bytes.push(0xff);
+    fs::write(&readme, bytes).expect("a README that is no text");
+    refused(asking, DEEPER, by).await;
+    // One read whole that can't be read for its mark is a mark, as it
+    // was: every mark was read, so this is no fault to say.
+    fs::write(&readme, format!("---\nparent: {GIVEN}\n---\n# No\0text\n")).expect("written");
+    refused(asking, DEEPER, by).await;
+    quest(&places, UNDER, Some(GIVEN));
+
+    // The ledger of the quest tern was given holds no ledger, and
+    // says so in more of its own words than the log has room for. The
+    // quest under it stops at the same mark, said once.
+    spoil(
+        &places,
+        GIVEN,
+        &format!("{{\"files\": {:?}}}", "x".repeat(4096)),
+    );
+    refused(asking, GIVEN, by).await;
+    refused(asking, UNDER, by).await;
+    // A quest tern plainly doesn't reach is still said as that.
+    refused(asking, STRANGER, by).await;
+    assert!(
+        asks.try_recv().is_err(),
+        "the node is asked for none of them"
+    );
+
+    let lines = told();
+    let unreached = "which it doesn't reach, and was refused";
+    let stopped = format!("{}{UNDER}'s README can't be read: ", cant_say(DEEPER, by));
+    let unread = format!("{}{GIVEN}'s ledger can't be read: ", cant_say(GIVEN, by));
+    assert_eq!(lines.len(), 5, "a line a mark, and one an ask: {lines:?}");
+    assert!(
+        lines[..2]
+            .iter()
+            .all(|line| line.starts_with(&stopped) && line.ends_with(REFUSED))
+            && lines[0] != lines[1],
+        "the log says which README ended the walk and why, opened or not: {lines:?}"
+    );
+    assert!(
+        lines[2].ends_with(unreached) && lines[4].ends_with(unreached),
+        "a quest unreached by marks that were read is said as before: {lines:?}"
+    );
+    let most = cant_say(GIVEN, by).chars().count() + 200 + REFUSED.len();
+    assert!(
+        lines[3].starts_with(&unread) && lines[3].ends_with(REFUSED),
+        "the log says which ledger couldn't be read: {:?}",
+        lines[3]
+    );
+    assert_eq!(
+        lines[3].chars().count(),
+        most,
+        "and no more than 200 letters of why, whatever the ledger held"
+    );
+}
+
+// Our council's round on the line above (000036, 5 December 2026): it
+// was counted among the refusals an end sends for nothing, and said
+// once for each asker, so an end could keep a fault of this machine's
+// own out of the log, or have it said ten times over.
+#[tokio::test(start_paused = true)]
+async fn a_mark_unread_is_said_once_a_minute_whoever_asks_on_a_count_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let _asks = answering_node(&socket, "words");
+    let answering = Answering::new();
+    let asking = (&answering, socket.as_path(), &places);
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let no_link = "skiff answers no quest over this link";
+    spoil(&places, GIVEN, "no ledger\n");
+
+    // An end spends every line of its refused asks.
+    for lane in 0..12 {
+        let lane = format!("lane {lane}");
+        ask(
+            &answering,
+            Err(no_link),
+            (GIVEN, None, lane.as_str()),
+            &replies,
+        );
+        assert_eq!(next(&mut answers).await, Err(no_link.to_owned()));
+    }
+    assert_eq!(told().len(), 10, "ten lines a minute of asks refused");
+    // The mark this machine can't read is said all the same, and once
+    // for every asker and every quest that stops at it.
+    refused(asking, GIVEN, "lane 0").await;
+    refused(asking, GIVEN, "lane 1").await;
+    refused(asking, UNDER, "lane 2").await;
+    let said = told();
+    let opens = format!(
+        "{}{GIVEN}'s ledger can't be read: ",
+        cant_say(GIVEN, "lane 0")
+    );
+    assert!(
+        said.len() == 11 && said[10].starts_with(&opens) && said[10].ends_with(REFUSED),
+        "one line of the mark, past the refused asks' most: {said:?}"
+    );
+    // A minute on it is said again, with nothing of the refused asks'
+    // count.
+    tokio::time::advance(Duration::from_secs(61)).await;
+    refused(asking, UNDER, "lane 3").await;
+    let said = told();
+    assert!(
+        said.len() == 12 && said[11].ends_with(REFUSED),
+        "a mark still unread is said again a minute on: {said:?}"
+    );
+    // Eleven more marks unread: with the one just said, two past the
+    // ten a minute said of them.
+    for mark in 0..11 {
+        let id = format!("QEST-20261116-MARK{mark:02}");
+        quest(&places, &id, None);
+        shared(&places, &id);
+        places.give("tern", &id).expect("given to tern");
+        spoil(&places, &id, "no ledger\n");
+        refused(asking, &id, "lane 0").await;
+    }
+    assert_eq!(
+        told().len(),
+        12 + 9,
+        "no more than ten marks a minute are said"
+    );
+    drop(answering);
+    assert_eq!(
+        told().last().map(String::as_str),
+        Some("mycelium: 4 asks for quests over a link went unsaid as it ended"),
+        "and those unsaid are counted with the refused asks unsaid"
+    );
+}
