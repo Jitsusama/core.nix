@@ -3796,6 +3796,25 @@ struct ToldQueue {
     fault: Mutex<Option<String>>,
 }
 
+/// The queue's record a node told of none looks for in its data home,
+/// which another account than its own keeps there, and what the node
+/// last said of it.
+#[derive(Default)]
+struct FoundQueue {
+    /// Where it is looked for; nowhere on a node with no data home.
+    file: Option<PathBuf>,
+    /// What the node last said of it on its log.
+    said: Mutex<FoundSaid>,
+}
+
+/// What a node last said of the record found in its data home.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+enum FoundSaid {
+    /// Nothing, as while nothing of that name is there.
+    #[default]
+    Nothing,
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3925,6 +3944,9 @@ struct Shared<S> {
     /// The queue's record it was told of, which another account than
     /// its own keeps ([`Given::queue_record`]).
     queue_record: Option<Arc<ToldQueue>>,
+    /// The queue's record it looks for in its data home while it is
+    /// told of none.
+    found_queue: Arc<FoundQueue>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4197,6 +4219,7 @@ impl<S: Clone> Clone for Shared<S> {
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
             queue_record: self.queue_record.clone(),
+            found_queue: self.found_queue.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -6048,6 +6071,7 @@ impl<S: Store> Shared<S> {
                     fault: Mutex::default(),
                 })
             }),
+            found_queue: Arc::default(),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -38457,6 +38481,13 @@ exec sleep 30 >/dev/null 2>&1
     /// A node on a calm machine named tern, told of the queue's record
     /// `queue.json` in `home`, which nobody keeps yet, and that file.
     fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let told = home.join("queue.json");
+        (on_a_calm_machine(home, Some(told.clone())), told)
+    }
+
+    /// A node on a calm machine named tern whose kernel's words are kept
+    /// in `home`, told of the queue's record `told` or of none.
+    fn on_a_calm_machine(home: &Path, told: Option<PathBuf>) -> Shared<Memory> {
         let procs = home.join("proc");
         fs::create_dir_all(procs.join("pressure")).expect("its pressure");
         let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
@@ -38469,9 +38500,8 @@ exec sleep 30 >/dev/null 2>&1
             "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
         )
         .expect("its kernel says it");
-        let told = home.join("queue.json");
         let given = Given {
-            queue_record: Some(told.clone()),
+            queue_record: told,
             processes: Processes::Folder(procs),
             ..bare("/nowhere/steer".into(), None)
         };
@@ -38486,7 +38516,80 @@ exec sleep 30 >/dev/null 2>&1
             given,
             to_dial,
         );
-        (tern, told)
+        tern
+    }
+
+    // Council 000050 on #1094: a record found in the data home silences
+    // its login's for as long as it is left there, and the node's log
+    // said nothing of it, so a door that stopped, or a folder left at
+    // the name, showed only as a room that hasn't said.
+    #[tokio::test]
+    async fn a_node_says_when_a_record_found_speaks_lapses_fails_and_goes() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let found = home.path().join("found-queue.json");
+        let mut tern = on_a_calm_machine(home.path(), None);
+        tern.found_queue = Arc::new(FoundQueue {
+            file: Some(found.clone()),
+            said: Mutex::default(),
+        });
+        let said_of_it = || -> Vec<String> {
+            let named = |line: &String| line.contains("found-queue.json");
+            crate::lines::said().into_iter().filter(named).collect()
+        };
+        let asked = || {
+            let in_hand = tern.measure().room.and_then(|room| room.in_hand);
+            in_hand.map(|in_hand| in_hand.cores.said)
+        };
+        let record = |heartbeat: i64| {
+            let room = serde_json::json!({"vms": 0, "builds": 44, "running": {"run": 4},
+                "waiting": 0, "runningCores": {"said": 52, "unsaid": 0}});
+            serde_json::json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        tern.each_minute();
+        assert_eq!(said_of_it().len(), 0, "nothing is said while none is there");
+
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("found in its data home")),
+            "one found is said once when it starts to speak: {said:?}"
+        );
+        assert_eq!(
+            asked(),
+            Some(52),
+            "and its room says the runs it has in hand"
+        );
+
+        fs::write(&found, record(now - 3600)).expect("a record nobody keeps");
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, lapsed] if lapsed.contains("nobody keeps")),
+            "one nobody keeps any longer is said once, since it still speaks: {said:?}"
+        );
+        assert_eq!(asked(), None, "and its room says no runs in hand");
+
+        fs::remove_file(&found).expect("removed");
+        fs::create_dir(&found).expect("a folder at the name");
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, _, fault] if fault.contains("can't be read")),
+            "one that can't be read is said with why: {said:?}"
+        );
+
+        fs::remove_dir(&found).expect("removed");
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, _, _, gone] if gone.contains("is gone")),
+            "and once nothing is there the node says its own login's speaks again: {said:?}"
+        );
     }
 
     // On 5 December every room said it took no build while its queue
