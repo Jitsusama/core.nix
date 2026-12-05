@@ -2,6 +2,7 @@
 //! them: when a listing is due, when the garbage's own pass goes, and the
 //! store's floor.
 
+use super::deletes::revived_hold;
 use super::hearing::spoken_for;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
@@ -40,13 +41,6 @@ pub(super) fn min_free_again(failures: u32) -> f64 {
     let doublings = failures.saturating_sub(1).min(4);
     (MIN_FREE_AGAIN * f64::from(1_u32 << doublings)).min(MIN_FREE_EVERY)
 }
-
-/// How long a path Nix called alive is held out of every batch, with what
-/// it refers to, before it's offered again: each refusal costs a delete
-/// Nix's whole look for roots, minutes on a laptop, so offered every pass
-/// it spent that each time, while held until a listing a dead one waited
-/// on one an hour off, or failing.
-pub(super) const REVIVED_HOLD: f64 = 900.0;
 
 /// What linking the store's identical files is journaled and run as.
 pub(super) const DEDUPE: &str = "dedupe";
@@ -489,8 +483,8 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        let fresh = |at: &f64| now - at < REVIVED_HOLD;
-        let lately = self.revived.iter().filter(|(_, at)| fresh(at));
+        let holding = |&(at, again): &(f64, u32)| now - at < revived_hold(again);
+        let lately = self.revived.iter().filter(|(_, alive)| holding(alive));
         roots.extend(lately.map(|(path, _)| path.clone()));
         let held = listing.held_back(&roots);
         let mut batches = listing.batches(
@@ -530,7 +524,7 @@ impl Guard {
             paths: Vec::new(),
             size: 0,
             newest: f64::MIN,
-            kept: true,
+            kept: false,
         };
         for batch in &mut *batches {
             let paths = std::mem::take(&mut batch.paths).into_iter();
@@ -543,7 +537,9 @@ impl Guard {
             let unpaid: u64 = moved.iter().map(|path| sizes[path.as_str()]).sum();
             batch.size = batch.size.saturating_sub(unpaid);
             last.newest = last.newest.max(batch.newest);
-            last.kept &= batch.kept;
+            // Kept while any of it would be, as young garbage a healthy
+            // disk keeps isn't let go for older beside it.
+            last.kept |= batch.kept;
             last.paths.extend(moved);
         }
         batches.retain(|batch| !batch.paths.is_empty());

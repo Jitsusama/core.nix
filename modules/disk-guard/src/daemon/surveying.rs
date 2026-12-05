@@ -580,11 +580,18 @@ impl Guard {
                 }
                 // The listing's other batches would meet the same, so the
                 // store is listed again, a listing under way being new
-                // enough, and none of them is offered meanwhile.
-                Some(Action::Collect { .. }) if stale(outcome) => {
-                    self.stale_listing = true;
-                    if self.listing_out.is_none() {
-                        self.relist = true;
+                // enough, and none of them is offered meanwhile. The batch
+                // of what came alive before, after the others, meeting more
+                // of it says nothing of the listing: what it holds is held
+                // longer, and the others stay offered.
+                Some(Action::Collect { paths, .. }) if stale(outcome) => {
+                    let known = paths.iter().filter(|path| self.revived.contains_key(*path));
+                    let known: Vec<String> = known.cloned().collect();
+                    if known.is_empty() {
+                        self.stale_listing = true;
+                        self.relist |= self.listing_out.is_none();
+                    } else {
+                        self.held_alive(known, wall);
                     }
                 }
                 _ => {}
