@@ -50,6 +50,18 @@ QtObject {
             " (2 placing its ground, 18 showing its row, 30 following it, 10 in what reads the"
             + " selection; 0 rows built, 0 made)");
 
+        // And two deep: the innermost is taken off the one around it, and
+        // that one's own time and the innermost's off the outermost, each
+        // counted once.
+        const deep = Arrowed.begun(0, {}, 0);
+        Arrowed.spent(deep, "following", 20, 30);
+        Arrowed.spent(deep, "showing", 10, 40);
+        Arrowed.spent(deep, "placing", 0, 50);
+        Expect.same("a part two deep is counted once",
+            Arrowed.said(deep, 50, () => ({ made: {}, built: 0 })),
+            " (20 placing its ground, 20 showing its row, 10 following it, 0 in what reads the"
+            + " selection; 0 rows built, 0 made)");
+
         // A quick move says nothing, and asks nothing of the sources.
         const quick = Arrowed.begun(100, { on: 1 }, 0);
         Arrowed.spent(quick, "placing", 100, 101);
@@ -58,19 +70,81 @@ QtObject {
             asked += 1;
             return { made: { on: 1 }, built: 0 };
         };
-        Expect.same("a move under eight ms says nothing and reads no tally",
+        Expect.same("a move under eight ms says nothing and reads no second tally",
             [Arrowed.said(quick, 107.9, ending), asked], ["", 0]);
         Expect.same("one of eight says its parts",
             [Arrowed.said(quick, 108, ending).startsWith(" (1 placing its ground, "), asked],
             [true, 1]);
 
+        // A case that asks for every move has a quick one say its parts.
+        const each = Arrowed.begun(0, {}, 0);
+        Arrowed.spent(each, "placing", 0, 1);
+        Expect.same("a quick move says its parts where every move is asked for",
+            Arrowed.said(each, 2, () => ({ made: {}, built: 0 }), 0),
+            " (1 placing its ground, 0 showing its row, 0 following it, 1 in what reads the"
+            + " selection; 0 rows built, 0 made)");
+
         // No move under way, as when a search selects a row, a part is kept
         // nowhere and nothing throws.
         Arrowed.spent(null, "placing", 0, 5);
+
+        // A part's clock run past the move's end leaves no rest below
+        // nothing.
+        const over = Arrowed.begun(0, {}, 0);
+        Arrowed.spent(over, "showing", 0, 30);
         Expect.same("parts overrunning the move leave no rest below nothing",
-            Arrowed.said(Object.assign(Arrowed.begun(0, {}, 0), { parts: { showing: 30 } }), 20,
-                () => ({ made: {}, built: 0 })),
+            Arrowed.said(over, 20, () => ({ made: {}, built: 0 })),
             " (0 placing its ground, 30 showing its row, 0 following it, 0 in what reads the"
             + " selection; 0 rows built, 0 made)");
+
+        // A move ended, as its key carries it: its parts, how long it
+        // took and its words, none for a quick one.
+        const none = () => ({ made: {}, built: 0 });
+        const stalled = Arrowed.begun(0, {}, 0);
+        Arrowed.spent(stalled, "showing", 0, 150);
+        const stall = Arrowed.ended(stalled, 153, none);
+        const words = "0 placing its ground, 150 showing its row, 0 following it, 3 in what reads"
+            + " the selection; 0 rows built, 0 made";
+        Expect.same("a move ended carries its parts, how long it took and its words",
+            stall, { parts: "showing", took: 153, spoken: words });
+        const brief = Arrowed.ended(quick, 103, none);
+        Expect.same("a quick move ended carries no words", brief,
+            { parts: "placing", took: 3, spoken: "" });
+
+        // A frame's line says its newest key's move; a slow move of a key
+        // before it, as a held arrow's repeat drawn in the stalled move's
+        // frame leaves it, is said as that key's; a key that moved
+        // nothing, as a letter, carries none.
+        const before = `a key before it in its frame moved in 153 ms: ${words}`;
+        Expect.same("a frame of one key says its move plainly",
+            Arrowed.framed([stall]), { parts: "showing", said: ` (${words})` });
+        Expect.same("a frame's newest key says its own move, and how many keys it drew",
+            Arrowed.framed([brief, stall]),
+            { parts: "showing", said: ` (${words}; its frame drew 2 keys)` });
+        Expect.same("a slow move before the frame's newest key is said as an earlier key's",
+            Arrowed.framed([stall, brief]),
+            { parts: "placing", said: ` (${before}; its frame drew 2 keys)` });
+        Expect.same("and behind a letter too, which names no parts of its own",
+            Arrowed.framed([stall, null]),
+            { parts: "showing", said: ` (${before}; its frame drew 2 keys)` });
+
+        // Where two moves of a frame say something the slowest leads,
+        // whichever came last, and a third is left unsaid.
+        const slowish = Arrowed.begun(0, {}, 0);
+        Arrowed.spent(slowish, "following", 0, 9);
+        const lesser = Arrowed.ended(slowish, 9, none);
+        const less = "0 placing its ground, 0 showing its row, 9 following it, 0 in what reads the"
+            + " selection; 0 rows built, 0 made";
+        Expect.same("the slowest leads where it came first, the line's own after it",
+            Arrowed.framed([stall, lesser]), { parts: "following",
+                said: ` (${before}; and its own: ${less}; its frame drew 2 keys)` });
+        Expect.same("and where it came last, the earlier one after it, a third unsaid",
+            Arrowed.framed([Arrowed.ended(slowish, 8, none), lesser, stall]), { parts: "showing",
+                said: ` (${words}; and a key before it in its frame moved in 9 ms: ${less};`
+                    + " its frame drew 3 keys)" });
+        Expect.same("quick moves say nothing", Arrowed.framed([brief, brief]),
+            { parts: "placing", said: "" });
+        Expect.same("a frame of letters names no parts and says nothing",
+            Arrowed.framed([null, null]), { parts: null, said: "" });
     }
 }

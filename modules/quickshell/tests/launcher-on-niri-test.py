@@ -2155,14 +2155,24 @@ def test_an_arrow_lights_its_row_with_the_selection_in_its_first_frame(shell: Sh
     assert arrow["onRow"], f"the selection was off its lit row in the arrow's first frame: {arrow}"
 
 
+# What an arrow asked to say every move reports: the parts it timed, then its sentence.
+ARROW_SAID = re.compile(
+    r"placing showing following \(\d+ placing its ground, \d+ showing its row,"
+    r" \d+ following it, \d+ in what reads the selection; \d+ rows built, \d+ made( \(.+\))?\)"
+)
+
+
 def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:
     """An arrow's move times placing its ground, showing its row and what follows its selection.
 
     Joel's ↓ held at home took 110 to 153 ms in the one write that moves the selection,
     three openings in two days, and its line said nothing of where (2026-12-05). The launcher
     times the handlers that write wakes into the move under way and says which it timed, so
-    this holds that each ran inside the move; what each took is the journal's to say where a
-    move took long (launcher/Arrowed.js, which an-arrow-says-what-its-move-spent holds).
+    this holds that each ran inside the move, and that a quick move says nothing more; what
+    each took is the journal's to say where a move took long (launcher/Arrowed.js, which
+    an-arrow-says-what-its-move-spent holds). Asked to say every move, the launcher says
+    this one in its own words, each part, the rest and the rows built and made as numbers,
+    so the sentence a slow move writes is read here without a move made slow.
     """
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
@@ -2172,7 +2182,17 @@ def test_an_arrows_move_times_each_of_its_parts(shell: Shell) -> None:
     shell.send_key("down")
     try:
         shell.reported("arrow moved ", lambda said: said == "placing showing following", since)
+        shell.as_account(shell.ipc("arrowsSayEachMove", "true"))
+        since = shell.mark()
+        shell.send_key("up")
+        shell.reported("arrow moved ", ARROW_SAID.fullmatch, since)
+        # Asked no longer, a quick move says nothing more again.
+        shell.as_account(shell.ipc("arrowsSayEachMove", "false"))
+        since = shell.mark()
+        shell.send_key("down")
+        shell.reported("arrow moved ", lambda said: said == "placing showing following", since)
     finally:
+        shell.as_account(shell.ipc("arrowsSayEachMove", "false"))
         shell.close_launcher()
 
 

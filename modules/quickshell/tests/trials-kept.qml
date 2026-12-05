@@ -159,7 +159,8 @@ ShellRoot {
                 // What its move spent comes where a search's parts would
                 // (launcher/Arrowed.js).
                 root.made.timed(2, 45, null, "down", { heardLate: 37, pressed: 63,
-                    moved: " (1 placing its ground; 0 rows built, 0 made)" }, "", true);
+                    moved: " (1 placing its ground, 120 showing its row, 4 following it, 28 in"
+                        + " what reads the selection; 12 rows built, 0 made)" }, "", true);
                 root.made.timed(2, 900, null, "Harbour House", null, "");
                 root.made.timed(2, 900, null, "\u2192 Harbour House", null,
                     "\u2192 Harbour House");

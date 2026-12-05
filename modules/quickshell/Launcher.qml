@@ -8036,9 +8036,12 @@ Scope {
                     frame => surface.FramePresentation.timesOf(frame)), answersWaitedFor);
         Report.say(`key framed ${newest.text}`);
         // Which parts of its move an arrow timed, as its key carried them to
-        // its frame, for a case to hold the launcher to timing each.
-        if (newest.moved)
-            Report.say(`arrow moved ${newest.moved.parts}`);
+        // its frame, and what the frame's line says of its keys' moves, for
+        // a case to hold the launcher to timing each and to saying a slow
+        // one (Arrowed.framed).
+        const moved = Arrowed.framed(drawnKeys.map(key => key.moved));
+        if (moved.parts !== null)
+            Report.say(`arrow moved ${moved.parts}${moved.said}`);
         keyCollecting = Heap.collected() - newest.collected;
         // Pressed into an idle collection, a key may have waited for one of
         // its slices before it was heard, which its share above doesn't count.
@@ -8066,7 +8069,7 @@ Scope {
                 waiting: Math.round(newest.begun - newest.done),
                 drawing: Math.round(shown - newest.begun),
                 // What an arrow's move spent, where it took long (Arrowed.js).
-                moved: newest.moved?.said ?? "",
+                moved: moved.said,
                 collecting: Math.round(keyCollecting),
                 idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, newest.pressed)),
                 thread: newest.thread,
@@ -8226,13 +8229,21 @@ Scope {
         lettersResting.stop();
         // What the drawer it selects is timed from, as the key is.
         movingFrom = pressed > 0 ? pressed : heard;
-        const move = Arrowed.begun(KeyTimes.now(), tallies(), rowsBuilt);
+        // Tallied before the move's clock starts, so the instrument's own
+        // walk of the sources isn't said as the move's.
+        const made = tallies();
+        const move = Arrowed.begun(KeyTimes.now(), made, rowsBuilt);
         moving.move = move;
-        current = to;
-        moving.move = null;
+        // Ended however the write ends, so no later selection is timed
+        // into a move long over.
+        try {
+            current = to;
+        } finally {
+            moving.move = null;
+        }
         movingFrom = 0;
-        moving.said = { parts: Arrowed.reported(move), said: Arrowed.said(move, KeyTimes.now(),
-            () => ({ made: tallies(), built: rowsBuilt })) };
+        moving.said = Arrowed.ended(move, KeyTimes.now(),
+            () => ({ made: tallies(), built: rowsBuilt }), moving.from);
         keyTimed(arrow, began, heard, pressed, collected, "own", thread);
     }
     property real movingFrom: 0
@@ -8240,10 +8251,11 @@ Scope {
     // their parts into (onCurrentChanged, onSelectedChanged), and what the
     // last one spent, which its key carries to its frame: the parts it
     // timed and what its line says of them (Arrowed.js). The write was one
-    // number, and Joel's held \u2193 took 110 to 153 ms of it at home with
-    // nothing to say where (2026-12-05). Plain, so setting it wakes no
-    // binding.
-    readonly property var moving: ({ move: null, said: null })
+    // number, and Joel's held ↓ took 110 to 153 ms of it at home with
+    // nothing to say where (2026-12-05). `from` is how long a move takes
+    // before it's said, every move for a case that asks (arrowsSayEachMove).
+    // Plain, so setting it wakes no binding.
+    readonly property var moving: ({ move: null, said: null, from: Arrowed.SAID_FROM })
 
     // Vim's operators over the rows (QueryKeys.js reads them, Operators.js
     // says what each does to a row): d does each row's ending action, as
@@ -9700,6 +9712,17 @@ Scope {
         // input still begins.
         function holdIdle(held: bool): void {
             root.idleHeld = held;
+        }
+
+        // Have every arrow's move say what it spent, however quick, or
+        // only one that took long again (Arrowed.js's SAID_FROM), so a case
+        // reads the launcher's own sentence without making a move slow;
+        // only a shell that reports takes it, and another says it didn't.
+        function arrowsSayEachMove(each: bool): void {
+            if (Options.reports)
+                root.moving.from = each ? 0 : Arrowed.SAID_FROM;
+            else
+                console.info("launcher: arrowsSayEachMove refused, as this shell doesn't report");
         }
 
         // Have each source a kept opening wakes charge its slice the whole

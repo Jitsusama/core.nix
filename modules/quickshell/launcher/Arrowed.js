@@ -20,6 +20,9 @@ const SAID_FROM = 8;
 // How many sources a move names for the rows they made.
 const NAMED = 8;
 
+// How many of a frame's moves its line says: the slowest and one more.
+const FRAMED = 2;
+
 // The parts a move times, in the order they're said, each with its words.
 const PARTS = [
     ["placing", "placing its ground"],
@@ -64,21 +67,74 @@ function madeSince(before, now) {
     return made;
 }
 
-// A move's parts as its key's line says them after "searching", or
-// nothing for a move ended, `at`, before SAID_FROM. `ending` gives what
-// each source has made by now and how many rows the list has built, asked
-// only of a move that's said.
-function said(move, at, ending) {
+// What a move spent, in words, or nothing for a move ended, `at`, before
+// `from` ms, SAID_FROM unless a case asks for every move. `ending` gives
+// what each source has made by now and how many rows the list has built,
+// asked only of a move that's said.
+function spoken(move, at, ending, from = SAID_FROM) {
     const took = at - move.at;
-    if (took < SAID_FROM) {
+    if (took < from) {
         return "";
     }
     const timed = PARTS.map(([part, words]) => [Math.round(move.parts[part] ?? 0), words]);
     const rest = Math.max(0, Math.round(took) - timed.reduce((sum, [ms]) => sum + ms, 0));
-    const ended = ending();
-    const made = madeSince(move.made, ended.made);
+    const now = ending();
+    const made = madeSince(move.made, now.made);
     const rows = Object.values(made).reduce((sum, each) => sum + Math.max(each, 0), 0);
     const which = rows > 0 ? ` (${Most.said(made, NAMED)})` : "";
-    return ` (${timed.map(([ms, words]) => `${ms} ${words}`).join(", ")}, ${rest} in what`
-        + ` reads the selection; ${ended.built - move.built} rows built, ${rows} made${which})`;
+    return `${timed.map(([ms, words]) => `${ms} ${words}`).join(", ")}, ${rest} in what`
+        + ` reads the selection; ${now.built - move.built} rows built, ${rows} made${which}`;
+}
+
+// A move's parts as its key's line says them after "searching", or
+// nothing for a move that says none.
+function said(move, at, ending, from = SAID_FROM) {
+    const words = spoken(move, at, ending, from);
+    return words === "" ? "" : ` (${words})`;
+}
+
+// A move ended, as its key carries it to its frame: the parts it timed,
+// how long it took and what it says of them.
+function ended(move, at, ending, from = SAID_FROM) {
+    return {
+        parts: reported(move),
+        took: Math.round(at - move.at),
+        spoken: spoken(move, at, ending, from)
+    };
+}
+
+// A move as its frame's line words it: plainly where it's the line's own
+// key's and leads, as its own where another leads, and else as an earlier
+// key's, with how long it took, since the line's "searching" isn't its.
+function worded(move, own, leads) {
+    if (!own) {
+        return `a key before it in its frame moved in ${move.took} ms: ${move.spoken}`;
+    }
+    return leads ? move.spoken : `its own: ${move.spoken}`;
+}
+
+// What a frame's line says of its keys' moves, each what `ended` gave,
+// oldest first, or null for a key that moved nothing: the parts the newest
+// move timed, for a case, and the moves that say anything, the slowest
+// first, since the stall is what the line is for, and at most FRAMED. The
+// line is its frame's newest key's, and a held arrow's next repeat can be
+// drawn in the frame of the move that stalled, so a move of an earlier key
+// is said as that key's rather than dropped, and a frame that drew more
+// than one key says how many, so a stall several repeats share reads as
+// one frame's and not one slow key's.
+function framed(moves) {
+    const last = moves[moves.length - 1];
+    const moved = moves.filter(move => move);
+    const saying = moved
+        .filter(move => move.spoken !== "")
+        .sort((one, other) => other.took - one.took)
+        .slice(0, FRAMED);
+    let line = saying.map((move, nth) => worded(move, move === last, nth === 0)).join("; and ");
+    if (line !== "" && moves.length > 1) {
+        line += `; its frame drew ${moves.length} keys`;
+    }
+    return {
+        parts: moved[moved.length - 1]?.parts ?? null,
+        said: line === "" ? "" : ` (${line})`
+    };
 }
