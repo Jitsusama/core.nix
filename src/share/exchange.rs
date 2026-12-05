@@ -285,7 +285,7 @@ impl Places {
             // share last stopped at: shared since as a quest above, its
             // README moved on past what the mark holds.
             let kept = ledgers.share_anew(quest)?;
-            ledgers.start_from_stopped(quest, &mut held.ledger);
+            ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
                 let here = |key: &str| {
@@ -310,7 +310,7 @@ impl Places {
             let mut held = ledgers.hold(parent)?;
             held.ledger.above |= new;
             if new {
-                ledgers.start_from_stopped(parent, &mut held.ledger);
+                ledgers.start_from_stopped(parent, &mut held.ledger, self.has_readme(parent));
             }
             held.keep()?;
         }
@@ -365,6 +365,13 @@ impl Places {
             )
         })?;
         Ok(said)
+    }
+
+    /// Whether quest `id`'s README is on this machine, as far as can be
+    /// told: only one known to be gone is no README.
+    fn has_readme(&self, id: &str) -> bool {
+        let readme = self.record(id).join("README.md");
+        !matches!(fs::symlink_metadata(readme), Err(error) if error.kind() == io::ErrorKind::NotFound)
     }
 
     /// The quests above `id` whose records are on this machine, nearest

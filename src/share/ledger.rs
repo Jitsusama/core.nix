@@ -902,11 +902,13 @@ impl Ledgers {
 
     /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
     /// as it is shared here by name again, answering the ledger the mark
-    /// held, if it held one that can be read.
+    /// held, if it held one a ledger can be read from.
     ///
     /// # Errors
     ///
-    /// When the mark is there and can't be taken away.
+    /// When the mark is there and can't be read for now, as a fault of
+    /// the disk leaves it, or can't be taken away: it stays, so the
+    /// ledger it holds isn't lost to a fault that passes.
     pub fn share_anew(&self, quest: &str) -> io::Result<Option<Ledger>> {
         if !is_quest(quest) {
             return Ok(None);
@@ -928,10 +930,7 @@ impl Ledgers {
                 .map_err(|error| unread(&error))
                 .ok(),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(error) => {
-                unread(&error);
-                None
-            }
+            Err(error) => return Err(error),
         };
         match fs::remove_file(mark) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -1050,13 +1049,19 @@ impl Ledgers {
     /// as this machine last stopped sharing it ([`Self::stopped_at`]),
     /// where the ledger names none yet: a quest shared again, on its own
     /// or for one under it, whose README begun at nothing would stand
-    /// older than its end at every machine that kept it.
-    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger) {
+    /// older than its end at every machine that kept it. One that was
+    /// there as the share stopped and is `here` no longer was taken
+    /// away while the quest wasn't shared, and is left out: entered, the
+    /// next look would say it deleted to every machine sharing the quest.
+    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger, here: bool) {
         if ledger.files.contains_key(README) {
             return;
         }
         if let Some(stopped) = self.stopped_at(quest) {
             let State { hash, version } = stopped.readme;
+            if hash.is_some() && !here {
+                return;
+            }
             let readme = Entry {
                 hash,
                 version,

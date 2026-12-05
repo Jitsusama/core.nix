@@ -1044,22 +1044,28 @@ sharing it again starts it again. A quest a person unshares stays
 unshared on that machine, which keeps a mark of it,
 `shared/<QUEST>.unshared`: a machine still sharing the quest doesn't
 share it there again, which the node's log says once a link, until
-`mycelium share` or a carry names it there, which lifts the mark, as
-`mycelium share` does even where the quest's record isn't on that
-machine and it shares nothing. The mark holds the quest's ledger as
+`mycelium share` names it there or a carry from that machine shares
+it, which lifts the mark, as `mycelium share` does even where the
+quest's record isn't on that machine and it shares nothing. A carry
+to that machine lifts no mark: what it hands over of the quest waits
+at the machine it left until the quest is shared there by name. The
+mark holds the quest's ledger as
 it stood, and a share by name starts from it again: each file there
 at the hash and version it had, so one changed there while the quest
 was unshared is newer than what any machine holds of it and crosses,
 and the scratch folders and clones it shared, so none is moved aside
 as new. Its README starts from what its share last stopped at,
 which is newer than the mark's where the quest was shared since as
-one above. A file taken away there meanwhile is left out, so it is no
-deletion to the machines sharing the quest and comes back from one
-that holds it, and one written at its path after starts at nothing,
-so a machine's older copy stands over it; what the other machines
-held is said by each again. A mark that holds something no ledger
-can be read from is said by the command that shares the quest, not
-in the node's log, and the share starts every file at nothing.
+one above. A file taken away there meanwhile, its README too, is left
+out, so it is no deletion to the machines sharing the quest and comes
+back from one that holds it, and one written at its path after starts
+at nothing, so a machine's older copy stands over it; what the other
+machines held is said by each again. A mark that holds something no
+ledger can be read from is said by whatever shares the quest, the
+command to the person or the node in its log for a carry it runs, and
+the share starts every file at nothing. A mark that can't be read for
+now, as a fault of the disk leaves it, stays: the share is refused,
+saying why, and starts from the mark once it can be read.
 
 A ledger the stop left behind that is no quest above's, as one cut
 short between its mark and the ledger's going leaves, is ended at a
