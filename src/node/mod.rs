@@ -5206,7 +5206,9 @@ fn says_who(answered: Reply, within: Option<Result<(), String>>) -> Reply {
 /// they say what the harness has it work on, and an agent moves them
 /// only through the harness, as by loading another quest. Otherwise,
 /// says who may reopen it, its quest escaped as its id is, since another
-/// machine's presence says it.
+/// machine's presence says it. One going by its id alone, as a link
+/// keeps a session without each name another session holds, is reopened
+/// only by the person, as it was while it read as no session.
 fn reopens_within(
     asker: Result<&Session, &str>,
     reopened: Option<&Session>,
@@ -5231,6 +5233,13 @@ fn reopens_within(
         );
     };
     let shown = reopened.id.escape_debug().to_string();
+    // Its quest is its own word, and a link judged its names another's.
+    if reopened.address == reopened.id {
+        return Err(format!(
+            "{shown} goes by no name of its own here, so it is reopened from fenced ground \
+             only by the person"
+        ));
+    }
     let asker = asker.map_err(|why| {
         format!(
             "{}, and this asks as no session proved alone: {why}",

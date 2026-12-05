@@ -366,6 +366,13 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// One parked reads as ended, its process gone, wherever it is parked:
 /// another machine's link keeps it standing for its address, and a
 /// parked one here lives no more.
+/// Another machine's that lists no address goes by its id: a home node
+/// keeps a worker's session without each name another session holds,
+/// and one left with none is still a session there, to be seen. An id
+/// is no address a steer takes, so nothing is asked for such a session
+/// and no agent reopens it. One of this machine's own that lists none
+/// is still none: its harness gives each an address, and a carry of
+/// its quest would stop at one it can't steer.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
     let state = match (presence.lives, said.busy, said.state.as_deref()) {
@@ -374,9 +381,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
         (true, _, _) => State::Idle,
     };
+    let by_id = presence.elsewhere.as_ref().map(|_| said.session.clone());
+    let address = said.addresses.into_iter().next().or(by_id)?;
     Some(Session {
         id: said.session,
-        address: said.addresses.into_iter().next()?,
+        address,
         machine: presence
             .elsewhere
             .clone()
@@ -556,6 +565,7 @@ where
 #[serde(rename_all = "camelCase")]
 struct Said {
     session: String,
+    #[serde(default)]
     addresses: Vec<String>,
     #[serde(default)]
     groups: Vec<String>,

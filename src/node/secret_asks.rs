@@ -383,6 +383,9 @@ pub(super) fn unwritten(error: &str) -> bool {
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
+/// So is one from a session going by its id alone, as a link keeps one
+/// without each name another session holds: no steer takes an id, so
+/// its answer would reach nobody.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked {
         here: here.to_owned(),
@@ -401,6 +404,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
             said.heard.insert(place(session));
         }
         if !running
+            || session.address == session.id
             || [&session.address, &session.machine]
                 .iter()
                 .any(|word| flag(word))
