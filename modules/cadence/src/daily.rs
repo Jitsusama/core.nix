@@ -95,7 +95,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
             Path::new(&format!("/proc/{pid}")).exists()
         })
     };
-    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, now);
+    // Judged at the time the presences are read, after the day's slow
+    // reads, so one a session rewrote meanwhile isn't read as ahead of
+    // the clock and its owner gone.
+    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, afresh());
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     // A typed run tells nobody, so it marks nobody told or late.
@@ -178,6 +181,11 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
     ))
 }
 
+/// The time now, read afresh rather than when the day began.
+fn afresh() -> i64 {
+    Timestamp::now().as_second()
+}
+
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
 /// orchestrator of those no hub took, and those put; an owner with no
@@ -207,7 +215,7 @@ fn put_late(
     // read, a turn reads by its presence alone, so the journal says so.
     // The time is read afresh, as the presences and logs are read only
     // after the day's slow reads.
-    let read = Timestamp::now().as_second();
+    let read = afresh();
     let here = terminal_kit::environment::machine();
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
