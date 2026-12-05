@@ -10915,6 +10915,26 @@ mod tests {
         skiff
             .mark_linked("kestrel", now() - 60 * 60_000)
             .expect("a memory store marks");
+        let (messages, _, said) = opens_with(skiff).await;
+        (messages, said)
+    }
+
+    /// What skiff, with a session of each of `ids` living on it, names
+    /// as living in the `Have` it opens a link to kestrel with, and
+    /// what its log says of those it left unnamed.
+    async fn living_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let skiff = Memory::default();
+        for id in ids {
+            skiff.start_here(id, json!({"session": id}), true);
+        }
+        let (_, living, said) = opens_with(skiff).await;
+        (living, said)
+    }
+
+    /// The messages and the living sessions that skiff, on `skiff`,
+    /// names in the `Have` it opens a link to kestrel with, and what
+    /// its log says of any it left unnamed.
+    async fn opens_with(skiff: Memory) -> (Vec<String>, Vec<String>, Vec<String>) {
         let before = crate::lines::said().len();
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
@@ -10925,15 +10945,17 @@ mod tests {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
                 let line = line.expect("skiff says its Have");
-                if let Ok(Frame::Have { messages, .. }) = serde_json::from_str(&line) {
-                    return messages;
+                if let Ok(Frame::Have { messages, living }) = serde_json::from_str(&line) {
+                    return (messages, living.unwrap_or_default());
                 }
             }
         })
         .await;
+        let (messages, living) = have.expect("skiff says its Have in time");
         let said = crate::lines::said().into_iter().skip(before);
         (
-            have.expect("skiff says its Have in time"),
+            messages,
+            living,
             said.filter(|line| line.contains("left unnamed")).collect(),
         )
     }
@@ -11115,6 +11137,45 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
             "which the log says: {said:?}"
+        );
+    }
+
+    // The same ruling, for the rest of a Have: the sessions it names
+    // as living had no most, so its line grew with all its machine
+    // ran. The most is 8 MiB of their ids, counted as a message's
+    // are and held here to the byte: eight ids counted a MiB each are
+    // all named, and one more is one too many.
+    #[tokio::test]
+    async fn a_have_names_the_living_that_fit_its_most_and_past_it_leaves_the_last() {
+        let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
+        assert_eq!(
+            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
+            8 * MIB
+        );
+        let (named, said) = living_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "sessions that fit the most are all named: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+
+        // Two more, a few bytes long: one whose id sorts first, which
+        // takes the place of the last, and one whose id sorts last.
+        ids.insert(0, "0-s".to_owned());
+        ids.push("9-s".to_owned());
+        let (named, said) = living_in_a_have(&ids).await;
+        assert!(
+            named == ids[..8],
+            "past the most the first by their ids are named, until one doesn't fit: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+        assert!(
+            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 2,"),
+            "with how many it named and how many it left, the short last one too: {said:?}"
         );
     }
 
