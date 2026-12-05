@@ -443,11 +443,12 @@ pub fn brought_back(
 /// a fenced session until it is updated, and one too old to say a
 /// person works there an unfenced one. Each errs to a session that
 /// stays where it runs. Where the node says none does, a carry a node
-/// makes of an unfenced session has its arrival declare the agent
-/// fence ([`arrives_declaring`]) and asks here as of a fenced one;
-/// asked of an unfenced one, as easing asks, it is refused. A strict
-/// session is [`brought_back`]'s to judge, since it starts strict
-/// either way.
+/// is asked to make of an unfenced session has its arrival declare the
+/// agent fence ([`arrives_declaring`]) and asks here as of a fenced
+/// one; asked of an unfenced one, as easing asks for its look, and for
+/// its own carry but where a room's floor raised it, it is refused. A
+/// strict session is [`brought_back`]'s to judge, since it starts
+/// strict either way.
 #[must_use]
 pub fn turns_strict(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> Option<String> {
     let there = there?;
@@ -526,9 +527,9 @@ pub fn refused_there(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> O
 /// since each system's strict fence reads and writes its own way, a Mac's
 /// more of the home folder than Linux's, so one carried across would land
 /// looser though both say strict. Where either system can't be told, it is
-/// taken as another. A node makes every carry an agent asks for, easing's,
-/// an orchestrator's and a session's of itself, so only the person, whose
-/// carry no node makes, takes a strict session across.
+/// taken as another. Every carry a node makes is an agent's, an
+/// orchestrator's or a session's of itself, or its own to ease, so only
+/// the person, whose carry no node makes, takes a strict session across.
 #[must_use]
 pub fn alike(
     kind: Option<Kind>,
