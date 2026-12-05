@@ -37309,6 +37309,38 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // A run was weighed as a start is, so a burst of them, which no
+    // start kept counts, all filled the tightest room.
+    #[tokio::test]
+    async fn a_run_is_weighed_to_fill_no_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let keeps = |counts: Counts| {
+            let (decision, _) = shared.decided(
+                &work(vec![Need::Machine("wren".to_owned())]),
+                counts,
+                None,
+                Screen::Ground,
+                &person,
+            );
+            decision.weights.keeps
+        };
+        assert_eq!(
+            (keeps(Counts::Never), keeps(Counts::Always)),
+            (
+                placement::Weights::STARTING.keeps,
+                placement::Weights::STARTING.keeps
+            ),
+            "a start, and an ask of where one would go, fill the tightest room"
+        );
+        assert_eq!(
+            keeps(Counts::Run),
+            None,
+            "a run keeps to nothing, so it goes where the most room is"
+        );
+    }
+
     // A machine holding all the sessions it says it holds still runs what
     // is asked of it, as a run through the node finds, so a filled room
     // still builds and tests. Followup 555: where work would go is asked
