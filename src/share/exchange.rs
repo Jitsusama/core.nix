@@ -318,6 +318,40 @@ impl Places {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
     }
 
+    /// Gives quest `id` to worker `worker` to read, as [`Self::give`]
+    /// does, and its attachments whole with it: those past
+    /// [`READER_LARGEST`], which a worker given a quest only to read
+    /// is otherwise not sent ([`home_from_a_reader`]). The quest's
+    /// scratch stays home from it all the same, and writing it was
+    /// given is taken back, as [`Self::give`] takes it. Giving it
+    /// again with [`Self::give`] takes the attachments back, which no
+    /// command does yet of one given no writing; sharing it again
+    /// with [`Self::offer_to`] doesn't.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::give`], or when the mark can't be written.
+    pub fn give_attachments(&self, worker: &str, id: &str) -> io::Result<()> {
+        // Given so already, its mark is left as it stands: written again
+        // it would read for a moment as given none of them, and a link
+        // looking then would leave home what it is owed.
+        if self.given_attachments(worker, id) {
+            return Ok(());
+        }
+        self.give(worker, id)?;
+        fs::write(self.given_to(worker).join(id), ATTACHED)
+    }
+
+    /// Whether quest `id` was given to worker `worker` to read with its
+    /// attachments whole ([`Self::give_attachments`]): never where
+    /// `worker` can't be a machine's name, so no mark is read outside
+    /// the gifts' folder.
+    #[must_use]
+    pub fn given_attachments(&self, worker: &str, id: &str) -> bool {
+        let mark = || fs::read(self.given_to(worker).join(id));
+        may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ATTACHED)
+    }
+
     /// Takes up quest `id`, which worker `worker` began and this machine
     /// has no record and no ledger of, as a quest given to that worker to
     /// write ([`Self::give_to_write`]) and shared from here, so what the
@@ -543,14 +577,18 @@ impl Places {
     /// given it to write already ([`Self::give_to_write`]) stays given
     /// so: a share that says nothing of writing takes none back, as a
     /// room's start shares the quests above its lanes' with no word of
-    /// it, to a room where a seat may write one.
+    /// it, to a room where a seat may write one. So does one given its
+    /// attachments whole ([`Self::give_attachments`]), which a share
+    /// that says nothing of them takes back no more than it does
+    /// writing.
     ///
     /// # Errors
     ///
     /// As [`Self::offer`], or when the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
-        if may_be_machine(to) && self.given_to_write(to, quest) {
+        let stands = |to: &str| self.given_to_write(to, quest) || self.given_attachments(to, quest);
+        if may_be_machine(to) && stands(to) {
             return Ok(said);
         }
         self.give(to, quest).map_err(|error| {
@@ -670,6 +708,11 @@ const MOST_NESTED: usize = 16;
 /// What a quest's mark under `given` holds when it was given to its
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
+
+/// What a quest's mark under `given` holds when it was given to its
+/// worker to read with its attachments whole
+/// ([`Places::give_attachments`]).
+const ATTACHED: &[u8] = b"attachments\n";
 
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
@@ -3465,9 +3508,14 @@ impl Exchange {
         says.extend(holds);
         says.append(&mut self.owed);
         // What stayed home is forgotten with a quest said no longer, and
-        // once this look said it to a worker given the quest to write.
-        self.home
-            .retain(|id, home| !home.said && shares.contains_key(id));
+        // once this look said it to a worker given the quest to write,
+        // or given its attachments, which are all of it that stayed.
+        self.home.retain(|id, home| {
+            let freed = std::mem::take(&mut home.freed);
+            home.keys.retain(|key| !freed.contains(key));
+            let left = freed.is_empty() || !home.keys.is_empty();
+            !home.said && left && shares.contains_key(id)
+        });
         self.told = shares;
         self.whole = whole;
         self.passed_over = passed_over;
@@ -3540,13 +3588,21 @@ impl Exchange {
                 .is_some_and(|entry| entry.hash.is_some())
         });
         // What stayed home from a worker given the quest only to read
-        // is said once it is given the quest to write.
+        // is said once it is given the quest to write, and its
+        // attachments once it is given those whole.
         // They are let go only once the look that says them stands
         // ([`Self::look_quests`]), so a look that fails says them again.
         let reads = self.worker && !self.writes(id);
-        let given = self.home.get_mut(id).filter(|_| !reads).map(|home| {
-            home.said = true;
-            home.keys.clone()
+        let attached = reads && self.places.given_attachments(&self.other, id);
+        let given = self.home.get_mut(id).map(|home| {
+            if reads {
+                let owed = |key: &&String| attached && is_attachment(key);
+                home.freed = home.keys.iter().filter(owed).cloned().collect();
+                home.freed.clone()
+            } else {
+                home.said = true;
+                home.keys.clone()
+            }
         });
         let given = given.unwrap_or_default();
         let states: BTreeMap<String, State> = match changed {
@@ -3587,8 +3643,11 @@ impl Exchange {
         // What stays home from a reader is judged first, so the log
         // says of none of it that it is withheld for its size, or no
         // longer withheld, while it stays home all the same.
+        // The mark is read once a look, above, so what the look lets
+        // go is what it says: one written as the look runs is the next
+        // look's.
         let said = if reads {
-            self.leaves_home(id, carried, ledger, said)
+            self.leaves_home(id, carried, ledger, said, attached)
         } else {
             said
         };
@@ -3600,13 +3659,34 @@ impl Exchange {
     /// Whether file `key` of quest `id` stays home from the other end, a
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
-    /// scratch, and an attachment past [`READER_LARGEST`]. Three are
+    /// scratch, and an attachment past [`READER_LARGEST`] unless it
+    /// was given the quest's attachments whole
+    /// ([`Places::give_attachments`]). Three are
     /// sent it all the same: a gate's or a lend's result, since its ask
     /// waits on it; one it asked for by name ([`Self::hear_name`]); and
     /// one it said it holds as this end does, as it does the request
     /// and the bundle of a gate it asked, which it is told is held here
     /// as any other.
     fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        let attached = is_attachment(key) && self.places.given_attachments(&self.other, id);
+        self.stays_home_from(id, quest, ledger, key, attached)
+    }
+
+    /// Whether file `key` of quest `id` stays home as
+    /// [`Self::stays_home`] says, the worker being given the quest's
+    /// attachments whole or not as `attached` says, for a look, which
+    /// reads that mark once for all it says.
+    fn stays_home_from(
+        &self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        attached: bool,
+    ) -> bool {
+        if attached && is_attachment(key) {
+            return false;
+        }
         home_from_a_reader(quest, ledger, key)
             && !gate::is_result(key)
             && !self
@@ -3666,17 +3746,21 @@ impl Exchange {
     /// same, as a deletion sends nothing. The log says how many stay
     /// and their bytes at the first look that leaves one home, and of
     /// those that join them nothing, for as long as this link says the
-    /// quest so, so a seat that lacks one can see why.
+    /// quest so, so a seat that lacks one can see why. It says so
+    /// again at the first look that leaves one home once the quest's
+    /// attachments are given the worker whole, as `attached` says, or
+    /// taken back, since the line names which kinds stay.
     fn leaves_home(
         &mut self,
         id: &str,
         quest: &Quest,
         ledger: &Ledger,
         said: BTreeMap<String, State>,
+        attached: bool,
     ) -> BTreeMap<String, State> {
         let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
             said.into_iter().partition(|(key, state)| {
-                state.hash.is_some() && self.stays_home(id, quest, ledger, key)
+                state.hash.is_some() && self.stays_home_from(id, quest, ledger, key, attached)
             });
         // Given to write and taken back before a look stood, they stay
         // home again.
@@ -3688,17 +3772,23 @@ impl Exchange {
         }
         let kept = self.home.entry(id.to_owned()).or_default();
         kept.keys.extend(home.keys().cloned());
-        if !std::mem::replace(&mut kept.logged, true) {
+        if kept.logged.replace(attached) != Some(attached) {
             let length = |key: &String| {
                 let seen = ledger.files.get(key).and_then(|entry| entry.seen);
                 let seen = seen.or_else(|| quest.seen_of(&shared_of(key)?).ok().flatten());
                 seen.map(|seen| seen.len)
             };
+            // One given the quest's attachments whole is left none of
+            // them, so the line names its scratch alone.
+            let kinds = if attached {
+                "its scratch, its attachments being given it whole".to_owned()
+            } else {
+                format!("its scratch, and each attachment of over {READER_LARGEST} bytes")
+            };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read, as does each that joins them, unsaid: its scratch, and \
-                 each attachment of over {READER_LARGEST} bytes; given it to write, it is \
-                 said them as any worker is",
+                 it only to read, as does each that joins them, unsaid: {kinds}; given it \
+                 to write, it is said them as any worker is",
                 home.len(),
                 crate::declared::controls_escaped(id),
                 home.keys().filter_map(length).sum::<u64>(),
@@ -6320,6 +6410,13 @@ pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> b
         && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 
+/// Whether file `key` of a quest is one of its record's attachments,
+/// which a worker given them whole is sent whatever their size
+/// ([`Places::give_attachments`]).
+pub(super) fn is_attachment(key: &str) -> bool {
+    key.starts_with("record/attachments/")
+}
+
 /// Whether `machine` said it holds file `key` as `ledger` holds it, by
 /// its content's hash.
 pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
@@ -6470,8 +6567,14 @@ struct Home {
     /// Whether a look said them, the quest given to write since: they
     /// are let go once that look stands.
     said: bool,
-    /// Whether the log said that some stay home, which it says once.
-    logged: bool,
+    /// Those of them a look said, the quest's attachments given whole
+    /// since: they are let go once that look stands.
+    freed: BTreeSet<String>,
+    /// Whether the quest's attachments were given the worker whole as
+    /// the log last said that some stay home, or `None` where it
+    /// hasn't: it says so once, and again when that changes, as the
+    /// line names which kinds stay.
+    logged: Option<bool>,
     /// Whether the log said that the worker asked for one, which it
     /// says once.
     asked: bool,
