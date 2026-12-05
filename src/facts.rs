@@ -87,6 +87,52 @@ impl From<Heard> for bool {
     }
 }
 
+/// The fence a machine's node starts a carried session's arrival in,
+/// where a link its key proved relays it, as that node alone says it.
+/// It crosses as `true` or `false`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Arrives {
+    /// Strict, whatever the arrival declares, as a room whose agent
+    /// fence opens something of the person's starts it, or a node too
+    /// old to say.
+    #[default]
+    Strict,
+    /// The fence the arrival declares: a machine a person works at, or a
+    /// room whose agent fence opens nothing of the person's.
+    AsDeclared,
+}
+
+impl Arrives {
+    /// Whether an arrival keeps the fence it declares there.
+    #[must_use]
+    pub fn is_as_declared(&self) -> bool {
+        *self == Self::AsDeclared
+    }
+
+    /// Whether an arrival starts strict there, as one measured does.
+    #[must_use]
+    pub fn is_strict(&self) -> bool {
+        *self == Self::Strict
+    }
+}
+
+impl From<bool> for Arrives {
+    fn from(as_declared: bool) -> Self {
+        if as_declared {
+            Self::AsDeclared
+        } else {
+            Self::Strict
+        }
+    }
+}
+
+impl From<Arrives> for bool {
+    fn from(arrives: Arrives) -> Self {
+        arrives.is_as_declared()
+    }
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -229,6 +275,19 @@ pub struct Machine {
     /// outside any fence, so its Mac is refused every agent's held start.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fences_held: bool,
+    /// The fence its node starts a carried session's arrival in, relayed
+    /// over a link its key proved: the one the arrival declares on a
+    /// machine a person works at, and on a room whose agent fence opens
+    /// nothing of the person's. A room that would raise it to strict
+    /// doesn't say so, nor does a node too old to say, so a node
+    /// carrying a session there judges its strict fence too. Measuring
+    /// leaves it strict; the node says how it would start one.
+    #[serde(
+        default,
+        rename = "arrives_as_declared",
+        skip_serializing_if = "Arrives::is_strict"
+    )]
+    pub arrives: Arrives,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -678,6 +737,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         heard: Heard::Unheard,
         held_for: HeldFor::AsBooked,
         fences_held: FENCES_HELD,
+        // Only a node says it, of how it would start one.
+        arrives: Arrives::Strict,
         holds: None,
     }
 }

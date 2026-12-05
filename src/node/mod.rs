@@ -7200,6 +7200,11 @@ impl<S: Store> Shared<S> {
         here.health.clone_from(&self.health.borrow());
         here.kit = self.given_kit().and_then(start::Kit::said);
         here.fences_held = self.fences_held;
+        // Where a person works, their link's end relays an arrival as
+        // theirs, in the fence it declares; a room keeps a proven
+        // relay's where its agent fence opens nothing
+        // ([`Self::relayed_as_an_agents`]).
+        here.arrives = (!self.processes.is_unattended() || self.opens_nothing()).into();
         here.holds = Some(hold::running(&self.held));
         here
     }
@@ -11487,6 +11492,31 @@ impl<S: Store> Shared<S> {
         asked
     }
 
+    /// `asked`, and whether it is a carried session's arrival from
+    /// `from`, the machine relaying it: word for word the start a carry
+    /// asks ([`Self::carried_back`]), and one that opens a session
+    /// ([`crate::carry::arrives`]), not the arrival of a quest's own
+    /// trees. The session it opens is told, and it ran on the machine
+    /// that sends it, whose node declared the fence it ran in there. Here
+    /// it declares at least the strictest fence it was seen in, strict
+    /// where that can't be read, and the one this node's book says a
+    /// start here ran it in, so one carried away from here and back
+    /// comes back no looser than it ran. One never seen here declares as
+    /// it was sent, unlike a reopening, which must have ended here.
+    fn arrived_no_looser_than_it_ran(&self, from: &str, mut asked: Start) -> (Start, bool) {
+        use crate::declared::Kind;
+        let opens_a_session = crate::carry::arrives(&asked.command).is_some();
+        let Some(session) = Self::carried_back(from, &asked).filter(|_| opens_a_session) else {
+            return (asked, false);
+        };
+        let seen = self.fences.strictest(&session).unwrap_or(Kind::Strict);
+        asked.work.fence = declaring_at_least(asked.work.fence, Some(seen));
+        let sessions = self.lock().state.sessions();
+        let booked = self.starts.fence_of(&session, &self.machine, &sessions);
+        asked.work.fence = declaring_at_least(asked.work.fence, booked);
+        (asked, true)
+    }
+
     /// `asked` declaring at least the fence its session ran in here, where
     /// it brings one carried from here back ([`declaring_carried`]): the
     /// fence its carry was judged by, as the newest carry of it kept here
@@ -12041,6 +12071,7 @@ impl<S: Store> Shared<S> {
         // looser than it ran, as a start asked here does, so a room taking
         // a proven relay's declaration never lets it down to that.
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
+        let (asked, arrives) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
         let judged = judged_as(
             by,
@@ -12072,9 +12103,11 @@ impl<S: Store> Shared<S> {
         // opened any other way, or any program but pi, which may run pi
         // itself, can't be told, so its start keeps no looser fence than
         // strict. A new session of a bare pi, as a sprout or a harness's
-        // held spawn opens one, reopens nothing, so it is told too.
-        let told =
-            starts::tells_what_it_opens(&asked.command) || starts::opens_a_new_pi(&asked.command);
+        // held spawn opens one, reopens nothing, so it is told too, and
+        // so is the session a carry from the relaying machine brings.
+        let told = arrives
+            || starts::tells_what_it_opens(&asked.command)
+            || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
         let room = unattended && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {

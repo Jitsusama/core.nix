@@ -499,7 +499,15 @@ same code, each line a JSON value:
    `QUEST_WORKFLOW_AUTOLOAD_ID` and `QUEST_WORKFLOW_FIRST_WORDS` set to
    a plain word. It reopens nothing, so no strict run of a session can
    come back looser through it; any other bare `pi` starts strict,
-   since the login finds it on a path a session there may write. First
+   since the login finds it on a path a session there may write. A
+   carried session's arrival is told too, where it is word for word
+   the start a carry asks and names the machine relaying it as the
+   one it left: that machine's node declared the fence the session
+   ran in there, and the arrival keeps it, no looser than the
+   strictest fence the session was seen to run in here or the node's
+   book says a start here ran it in. One only shaped as an arrival,
+   one naming another machine, and the arrival of a quest's own
+   trees, which opens no session, start strict. First
    words beginning `@`, `/` or `!`, past any space, or only spaces,
    which pi may read as a file, a command or a shell line, any other
    flag, such as `-e`, `--session=`, `-c` or `--continue`, a pi by any
@@ -2958,6 +2966,13 @@ the machine or its record says sets it. The marks it is read from lie
 in the node's state folder, where a session on the node's own machine
 could write one, so it keeps out a stale record, not a session set on
 faking a link.
+
+Its `arrives_as_declared` is `true` where its node starts a carried
+session's arrival, relayed over a link its key proved, in the fence
+the arrival declares: a machine a person works at, whose link's end
+relays it as the person's, and one where no person works that keeps a
+proven relay's fence (see The Socket). It is absent where the node
+would start it strict, and from a node too old to say.
 
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
