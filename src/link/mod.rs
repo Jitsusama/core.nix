@@ -6950,10 +6950,23 @@ impl<S: Store> End<S> {
                 Passing::NoneOn => {
                     // Never this end's to send, so it is held back no
                     // more and judged no more. It is the far end's by
-                    // another way, its home's link or its maker's, so
-                    // it is noted as one held there: the node, which
-                    // can't see that link, tells its sender nothing.
-                    self.store.note_far_has(&self.other, &id, false);
+                    // another way, its home's link, its maker's or
+                    // the sibling's that said it, so it is noted as
+                    // one held there: the node, which can't see that
+                    // link, tells its sender nothing. Not so one kept
+                    // as the word of a machine this node reached as a
+                    // worker, and heard from no other: it is taken to
+                    // stop here, so it is noted at none and its sender
+                    // is told. That the far end has no other way to
+                    // it isn't seen: a machine reached as a worker
+                    // that links the far end itself sends it there,
+                    // and its sender is told all the same.
+                    let said_on = body.get("worker").and_then(Value::as_str);
+                    let stops = body.get(HEARD_FROM).is_none()
+                        && said_on.is_some_and(|machine| self.store.is_worker(machine));
+                    if !stops {
+                        self.store.note_far_has(&self.other, &id, false);
+                    }
                     self.held_back.let_go(&id);
                     self.has.insert(id);
                     continue;
@@ -26633,10 +26646,11 @@ mod tests {
                 "what it heard from its home is kept so, whatever its home said: {kept}"
             );
         }
-        // Each is its sibling's by another way, which this machine's
-        // node can't see, so none is noted as kept from it: a node
-        // tells a sender whose line no link of its own sent on (#946).
-        for heard in held.overheard() {
+        // Each it heard from its home is its sibling's by another way,
+        // which this machine's node can't see, so none is noted as kept
+        // from it: a node tells a sender whose line no link of its own
+        // sent on (#946).
+        for heard in [&held.shared, &held.homes] {
             let far = skiff.far_has(heard).unwrap_or_default();
             assert!(
                 far.contains(&("wren".to_owned(), false)),
@@ -26765,6 +26779,73 @@ mod tests {
             went(&heard, &[&old]),
             "one set aside past its hour never went once both had said: {heard:?}"
         );
+    }
+
+    // Our round on row 23's rebuilt head (-000055 F1, F4, F7, F10): a
+    // word withheld was noted as held at the far end whoever said it,
+    // and a node tells no sender of a line a far end holds (#946). A
+    // word of a machine this one reached as a worker stops here, so
+    // that note kept back the one telling that would be true.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_a_worker_labelled_is_noted_at_no_end_it_is_withheld_from() {
+        // Proves a word this machine keeps as the word of a machine it
+        // reached as a worker isn't noted as held at a sibling it is
+        // withheld from, which has no other way to it, so the node
+        // tells its sender it reached nobody. A sibling's own word,
+        // kept as a worker's too, is noted there still, since that
+        // sibling sends it where it leads; so is one heard from the
+        // home, whoever it was said on, since the home sends it. And a
+        // word that waits on what an end declares is noted at none, so
+        // its sender is told of it while it waits.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let noted = |store: &Memory, id: &String, machine: &str| {
+            let far = store.far_has(id).unwrap_or_default();
+            far.iter().any(|(has, _)| has == machine)
+        };
+        let silent = Far {
+            machine: "osprey",
+            costs: None,
+            ..SIBLING
+        };
+
+        // Osprey is one skiff reached as a worker; gull is a sibling,
+        // let in as a peer is, whose word skiff's link kept as a
+        // worker's all the same.
+        let room = dir.path().join("room");
+        let skiff = skiff_among_rooms();
+        skiff.mark_worker("osprey", true);
+        let held = SkiffsLines::held((&skiff, &room.join("home"), true)).await;
+        let (siblings, said) = SkiffsLines::line(5, "GU11ED");
+        skiff.send_here(&siblings, said_on_worker(said, "gull"));
+        let (relayed, said) = SkiffsLines::line(6, "0SPREY");
+        let mut said = said_on_worker(said, "osprey");
+        said["heardFrom"] = json!("tern");
+        skiff.send_here(&relayed, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), SIBLING).await;
+        through_keeps(&mut lines, 2).await;
+        let waiting = (&*dir.path().join("waiting"), true);
+        let (waits, waited, _) = passed_on(waiting, silent).await;
+
+        assert!(
+            !noted(&skiff, &held.labelled, "wren"),
+            "a word that stops here is noted as its sibling's another way"
+        );
+        assert!(
+            noted(&skiff, &siblings, "wren"),
+            "a sibling's own word, which it sends itself, isn't noted as held there"
+        );
+        for heard in [&held.shared, &held.homes, &relayed] {
+            assert!(
+                noted(&skiff, heard, "wren"),
+                "a word its home sends its sibling isn't noted as held there"
+            );
+        }
+        for heard in waited.overheard() {
+            assert!(
+                !noted(&waits, heard, "osprey"),
+                "a word that waits is noted at an end yet to say what it declares"
+            );
+        }
     }
 
     /// The sessions `store` keeps through tern, in order.

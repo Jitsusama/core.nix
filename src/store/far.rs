@@ -42,7 +42,8 @@ const MOST: usize = 16_384;
 /// The far ends that have a message: each machine a link of this
 /// node's reaches, and whether that link sent it there, rather than
 /// its being held there already, or its being that machine's by a
-/// way this node can't see, as a word a worker's link withholds is.
+/// way this node can't see, as a word a worker's link withholds is,
+/// bar one said on a machine its node reached as a worker.
 pub type FarEnds = Vec<(String, bool)>;
 
 /// What the links noted, shared by every copy of its store.
