@@ -561,9 +561,11 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
         assert!(
             answer["Ok"]["Unheld"]
                 .as_str()
-                .is_some_and(|why| why.contains("took its number")),
+                .is_some_and(|why| why.starts_with("the process that asked can't be told")),
             "one whose start moved was answered {answer}"
         );
+        // One whose start can't be read is told so, not that its
+        // number was taken, which nothing here saw.
         std::fs::remove_file(&stat).expect("its start is unsaid");
         for asked in [
             json!({"Sensed": {"cell": "7WRKR1"}}),
@@ -573,7 +575,7 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
             assert!(
                 answer["Ok"]["Unheld"]
                     .as_str()
-                    .is_some_and(|why| why.contains("took its number")),
+                    .is_some_and(|why| why.starts_with("when the process that asked started can't")),
                 "{asked} was answered {answer}"
             );
         }
