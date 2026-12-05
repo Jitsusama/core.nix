@@ -409,6 +409,15 @@ same code, each line a JSON value:
    machine tells nothing of a line bound past its own store, each
    room among them; the node that dialled it, whose end of the link
    is its own, tells of one that ends there.
+
+   A link that drops leaves its far machine's sessions reading out
+   of reach, so the presences alone don't say a link apart from the
+   node ever stood. Such a link writes the time to `.apart`, beside
+   the claims, as it begins, each minute and as it leaves, and a
+   node tells nobody of a line bound past its store that was sent
+   since two minutes before that mark. Nor does it tell of a line
+   that is due while the presences read short, or of one the far end
+   of a link to its session's machine holds, in reach or not.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
