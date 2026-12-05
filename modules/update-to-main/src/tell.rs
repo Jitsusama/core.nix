@@ -474,14 +474,7 @@ mod tests {
     fn an_update_a_person_asked_for_starts_the_hour_again() {
         let start = 1_000;
         let at_hour = start + NOT_TAKEN_TOLD_AFTER;
-        let mut f = Follower::default();
-        let ended = |line: &Line| format!("{}\n", line.json());
-        let before = Line::Unchanged {
-            commit: "a".to_owned(),
-            followed: Followed::new(),
-            boots: None,
-        };
-        f.saw_ended(&at("a"), &ended(&before));
+        let mut f = seen_running();
         answered_at(&mut f, "a", &not_taken("a"), start);
         assert!(
             answered_at(&mut f, "a", &not_taken("a"), at_hour).is_some(),
@@ -489,15 +482,7 @@ mod tests {
         );
         f.told();
         // The person builds main here, as the notice says.
-        let theirs = Line::Done {
-            commit: "b".to_owned(),
-            applied: crate::line::Applied::Now,
-            restart: None,
-            restarted: Vec::new(),
-            boots: None,
-            followed: Followed::new(),
-        };
-        f.saw_ended(&at("b"), &ended(&theirs));
+        a_persons_update(&mut f);
         let after = at_hour + 60;
         assert_eq!(
             answered_at(&mut f, "c", &not_taken("c"), after),
@@ -508,6 +493,32 @@ mod tests {
             answered_at(&mut f, "c", &not_taken("c"), after + NOT_TAKEN_TOLD_AFTER).is_some(),
             "a person's update that went through left the run told, so it was never told again"
         );
+    }
+
+    /// A follower that has read the machine's last ending, unchanged at
+    /// `a`, so the next one it reads is someone else's.
+    fn seen_running() -> Follower {
+        let mut f = Follower::default();
+        let before = Line::Unchanged {
+            commit: "a".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        f.saw_ended(&at("a"), &format!("{}\n", before.json()));
+        f
+    }
+
+    /// Shows `f` an update a person asked for that ended done at `b`.
+    fn a_persons_update(f: &mut Follower) {
+        let theirs = Line::Done {
+            commit: "b".to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        };
+        f.saw_ended(&at("b"), &format!("{}\n", theirs.json()));
     }
 
     /// A refusal of a pause asked by uid 1000 at `at`, in the daemon's own
@@ -575,28 +586,13 @@ mod tests {
 
     #[test]
     fn a_pause_told_stays_told_across_a_persons_update() {
-        let mut f = Follower::default();
-        let ended = |line: &Line| format!("{}\n", line.json());
-        let before = Line::Unchanged {
-            commit: "a".to_owned(),
-            followed: Followed::new(),
-            boots: None,
-        };
-        f.saw_ended(&at("a"), &ended(&before));
+        let mut f = seen_running();
         let paused = paused_at(1_000);
         let first = 1_000 + PAUSE_TOLD_AFTER * 2;
         answered(&mut f, &paused, first).expect("a pause two days old went untold");
         f.told();
         // A person's ask runs through the pause, which stands after it.
-        let theirs = Line::Done {
-            commit: "b".to_owned(),
-            applied: crate::line::Applied::Now,
-            restart: None,
-            restarted: Vec::new(),
-            boots: None,
-            followed: Followed::new(),
-        };
-        f.saw_ended(&at("b"), &ended(&theirs));
+        a_persons_update(&mut f);
         assert_eq!(
             answered(&mut f, &paused, first + 20 * 60),
             None,

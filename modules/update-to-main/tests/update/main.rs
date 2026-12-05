@@ -4530,6 +4530,21 @@ fn built_elsewhere(world: &World, commit: &str) -> PathBuf {
     system
 }
 
+/// A world trusting the builder's key, switched to main's first commit
+/// built here: the world, that commit and the system it runs.
+fn switched_trusting_a_builder() -> (World, String, PathBuf) {
+    let mut world = World::new();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let first = world.signed("first");
+    let ran = world.system(&first);
+    assert_eq!(
+        world.update().1,
+        done(&first),
+        "main's first commit didn't switch"
+    );
+    (world, first, ran)
+}
+
 /// An ask naming a system a trusted key signed, built from a commit of
 /// main past the one the machine last switched to, switches to it,
 /// fetching no input and building nothing, rooted as a build is; that
@@ -4537,15 +4552,7 @@ fn built_elsewhere(world: &World, commit: &str) -> PathBuf {
 /// finds the system running and switches nothing.
 #[test]
 fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, _, _) = switched_trusting_a_builder();
     let (builds, fetched) = (world.builds(), world.read("fetched"));
     let claimed = world.signed("claimed");
     let system = built_elsewhere(&world, &claimed);
@@ -4596,15 +4603,7 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
 /// signed every older one, and every machine's.
 #[test]
 fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_newer() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    let ran = world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, first, ran) = switched_trusting_a_builder();
     let second = world.signed("second");
     let system = world.system("elsewhere");
     let path = system.display().to_string();
@@ -4709,15 +4708,7 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
 /// running.
 #[test]
 fn a_built_systems_switch_cut_off_and_asked_again_moves_the_floor() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    let ran = world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, _, ran) = switched_trusting_a_builder();
     let second = world.signed("second");
     let system = built_elsewhere(&world, &second);
     let path = system.display().to_string();
@@ -4794,16 +4785,7 @@ fn a_built_system_says_its_followed_inputs_and_is_held_to_them() {
 /// place, so it's what the follower tells after an hour.
 #[test]
 fn a_built_system_that_changes_what_boots_is_refused_as_one_of_the_system() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
-    let ran = world.running();
+    let (mut world, _, ran) = switched_trusting_a_builder();
     let second = world.signed("second");
     a_new_initrd(&mut world, &second, "exit 0");
     let system = built_elsewhere(&world, &second);
@@ -4816,16 +4798,7 @@ fn a_built_system_that_changes_what_boots_is_refused_as_one_of_the_system() {
 /// switch, as one asked before the ask does: the wait can last an hour.
 #[test]
 fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
-    let ran = world.running();
+    let (mut world, _, ran) = switched_trusting_a_builder();
     held::ask(
         &world.config,
         &format!("hold {}", "0".repeat(40)),
