@@ -92,34 +92,73 @@ impl Freeze for Freezer {
     }
 }
 
-/// The account's own service manager, on its session bus, connected when
-/// first needed and again after a failed call, since the bus can go and
-/// come back while the guard runs; and whether its last call failed by
-/// the manager's own reply.
-#[derive(Default)]
+/// The account's own service manager, connected by `dial` when first
+/// needed and again after a call failed short of a reply, as the bus can
+/// go and come back while the guard runs; and whether its last call
+/// failed by a reply on the bus.
 pub struct Session {
     freezer: Option<Freezer>,
+    dial: Dial,
     replied: bool,
 }
 
+/// How a session connects to its manager.
+pub type Dial = fn() -> zbus::Result<Connection>;
+
+/// The session bus, as patient as every connection the guard makes.
+fn session_bus() -> zbus::Result<Connection> {
+    crate::desktop::patient(zbus::blocking::connection::Builder::session()?)
+}
+
+impl Default for Session {
+    /// A session on the account's own session bus.
+    fn default() -> Session {
+        Session {
+            freezer: None,
+            dial: session_bus,
+            replied: false,
+        }
+    }
+}
+
 impl Session {
+    /// A session over `freezer`, connected already, as to a test's own
+    /// manager, which once a call fails short of a reply connects again
+    /// by `dial`, so a test's session never reaches the real bus.
+    #[must_use]
+    pub fn over(freezer: Freezer, dial: Dial) -> Session {
+        Session {
+            freezer: Some(freezer),
+            dial,
+            replied: false,
+        }
+    }
+
     fn with<T>(&mut self, call: impl Fn(&Freezer) -> zbus::Result<T>) -> Result<T, String> {
         self.replied = false;
         if self.freezer.is_none() {
-            let builder = zbus::blocking::connection::Builder::session()
-                .map_err(|error| error.to_string())?;
-            let connection = crate::desktop::patient(builder).map_err(|error| error.to_string())?;
+            let connection = (self.dial)().map_err(|error| error.to_string())?;
             self.freezer = Some(Freezer::new(connection));
         }
         let result = call(self.freezer.as_ref().expect("connected just now"));
-        if result.is_err() {
+        self.replied = by_reply(&result);
+        // A reply says the connection still carries answers, so it's kept;
+        // any other failure may be a connection gone stale, which the next
+        // call makes afresh.
+        if result.is_err() && !self.replied {
             self.freezer = None;
         }
-        // A call that runs out its patience fails as an I/O error that
-        // timed out, never as a method error, which only a reply brings.
-        self.replied = matches!(result, Err(zbus::Error::MethodError(..)));
         result.map_err(|error| error.to_string())
     }
+}
+
+/// Whether `result` failed by a reply on the bus, the manager's refusal
+/// or the bus's own word for a manager gone, which comes within the
+/// call's patience though not always at once. A call that runs out its
+/// patience fails as an I/O error that timed out, never as a method
+/// error, which only a reply brings.
+fn by_reply<T>(result: &zbus::Result<T>) -> bool {
+    matches!(result, Err(zbus::Error::MethodError(..)))
 }
 
 impl Freeze for Session {

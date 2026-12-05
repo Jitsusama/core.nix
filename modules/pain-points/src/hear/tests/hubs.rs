@@ -26,10 +26,8 @@ fn ears_with(place: &Place, hubs: Vec<Hub>) -> Ears {
 /// Each question a run asked, by whom it went to and what it said.
 fn asked_in(ears: &Ears, cells: &str, answer: impl Fn(&str) -> Sent) -> Vec<(String, String)> {
     let mut asked = Vec::new();
-    hear_putting(ears, cells, &mut |to, text, put| {
-        if put == Put::Asked {
-            asked.push((to.to_owned(), text.to_owned()));
-        }
+    hear_putting(ears, cells, &mut |to, text| {
+        asked.push((to.to_owned(), text.to_owned()));
         answer(to)
     })
     .expect("a run");
@@ -39,8 +37,7 @@ fn asked_in(ears: &Ears, cells: &str, answer: impl Fn(&str) -> Sent) -> Vec<(Str
 const VOIDS: &str = "why is the launcher so slow";
 
 /// Whom the pains saying `words` were put to as their owner's, in `asked`:
-/// not the keeper's note of what was heard, which goes to the ledger
-/// whoever owns each.
+/// not the keeper's note of those no owner has.
 fn owners_of<'a>(asked: &'a [(String, String)], words: &str) -> Vec<&'a str> {
     asked
         .iter()
@@ -69,10 +66,8 @@ fn a_void_pain_goes_to_a_holder_of_its_words_subject_and_is_kept_as_a_need() {
         "not the refused NEVER1, not the void's own VOID01, nor the fallback: {asked:?}"
     );
     assert!(
-        asked
-            .iter()
-            .any(|(to, text)| to == "ORCH01" && text.contains("sent to FIT002")),
-        "the ledger wasn't told the void's pain went to its holder: {asked:?}"
+        !asked.iter().any(|(to, _)| to == "ORCH01"),
+        "the keeper heard of a pain its holder was sent: {asked:?}"
     );
     let why = "put to you as a holder of the subject \"launcher\"";
     assert!(
@@ -435,7 +430,7 @@ fn a_need_that_couldnt_be_kept_is_a_trouble_and_the_pain_still_sent() {
     // A file where the mesh's folder goes, so no needs folder can be made.
     fs::write(place.root.join("mesh"), "").expect("a file in the folder's place");
     let ears = ears_with(&place, vec![Hub::new("launcher", "HUB001", &["FIT002"])]);
-    let hour = hear_putting(&ears, HELD, &mut |_, _, _| Sent::Went).expect("a run");
+    let hour = hear_putting(&ears, HELD, &mut |_, _| Sent::Went).expect("a run");
     assert!(
         hour.troubles
             .iter()
@@ -469,7 +464,7 @@ fn a_need_is_kept_before_the_next_owners_send() {
         {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
     let ears = ears_with(&place, vec![Hub::new("launcher", "HUB001", &["A0FIT2"])]);
     let mut kept_by_then = None;
-    hear_putting(&ears, cells, &mut |to, text, _| {
+    hear_putting(&ears, cells, &mut |to, text| {
         if to == "ABC123" && text.contains("broken again") {
             kept_by_then.get_or_insert_with(|| place.needs().len());
         }
@@ -492,7 +487,7 @@ fn a_need_that_couldnt_be_kept_stays_a_trouble_for_the_hour() {
     fs::write(place.root.join("mesh"), "").expect("a file in the folder's place");
     let hubs = || vec![Hub::new("launcher", "HUB001", &["FIT002"])];
     let ears = ears_with(&place, hubs());
-    hear_putting(&ears, HELD, &mut |_, _, _| Sent::Went).expect("the run that lost it");
+    hear_putting(&ears, HELD, &mut |_, _| Sent::Went).expect("the run that lost it");
     // The folder can be made now, and nothing new is put to a hub.
     fs::remove_file(place.root.join("mesh")).expect("the file gone");
     let said_at = |at: i64| {
@@ -500,7 +495,7 @@ fn a_need_that_couldnt_be_kept_stays_a_trouble_for_the_hour() {
             at,
             ..ears_with(&place, hubs())
         };
-        hear_putting(&ears, HELD, &mut |_, _, _| Sent::Went)
+        hear_putting(&ears, HELD, &mut |_, _| Sent::Went)
             .expect("a later run")
             .troubles
             .iter()

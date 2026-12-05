@@ -89,8 +89,8 @@ pub fn renamed(
 }
 
 /// What the routes file, beside the listener's state, says: who findings
-/// are from, where those no live cell takes go, and who keeps the asks
-/// and misses ledgers.
+/// are from, where those no live cell takes go, and who keeps the misses
+/// ledger.
 ///
 /// A key it doesn't know is refused rather than skipped, so "nevr" can't
 /// leave the void unguarded.
@@ -107,16 +107,18 @@ pub struct Routes {
     /// begun somewhere its folder doesn't say is still never written to.
     #[serde(default)]
     pub never: Vec<String>,
-    /// Cells whose work the ledgers' keeper leaves to them: of a pain sent
-    /// to one, the keeper is told with its next turn, wanting no answer,
-    /// rather than asked, since its owner answers it.
-    #[serde(default)]
-    pub told: Vec<String>,
+    /// Read for nothing now. It named the cells the keeper was only told
+    /// of a pain sent to; the keeper hears of no pain an owner was sent,
+    /// so every cell is as one named here was. The key is still taken, as
+    /// a routes.json naming it would else be refused whole and send
+    /// nothing.
+    #[serde(default, rename = "told")]
+    pub(super) _told: Vec<String>,
     /// Cells whose work lies outside the ledgers, as his own errands do:
     /// a pain said in one goes to that cell alone, never the fallback
     /// nor the keeper, and isn't written into the misses ledger, since
-    /// its owner carries it and the asks and misses ledgers don't hold
-    /// that work. A build from before this key refuses the file whole,
+    /// its owner carries it and the misses ledger doesn't hold that
+    /// work. A build from before this key refuses the file whole,
     /// so take `apart` out of routes.json before rolling back past it.
     #[serde(default)]
     pub apart: Vec<String>,
@@ -126,17 +128,6 @@ impl Routes {
     /// Whether `address` is one nothing is ever sent to, in any case.
     pub fn refuses(&self, address: &str) -> bool {
         self.never.iter().any(|n| n.eq_ignore_ascii_case(address))
-    }
-
-    /// Whether the keeper is only told of a pain sent to `address`, in
-    /// any case: never the fallback's, as a pain sent there went to no
-    /// owner of its own.
-    pub fn only_tells(&self, address: &str) -> bool {
-        let fallback = self
-            .fallback
-            .as_deref()
-            .is_some_and(|f| f.eq_ignore_ascii_case(address));
-        !fallback && self.told.iter().any(|n| n.eq_ignore_ascii_case(address))
     }
 
     /// Whether the keeper hears nothing of a pain sent to `address`, in
@@ -479,9 +470,25 @@ fn quoted(words: &str) -> String {
     format!("\"{cut}...\"")
 }
 
-/// What the keeper's note of new pains asks of it, so its thread is told
-/// from a cell's: it asks nothing of an owner.
-pub const FOR_THE_KEEPER: &str = "for you to carry into asks or misses";
+/// What the keeper's note says of the pains it holds, none of which an
+/// owner has, so the keeper's answer to it takes each up as an owner's
+/// answer to a finding does.
+pub const FOR_THE_KEEPER: &str = "that no owner has; yours to steer";
+
+/// What the keeper's note said while it named every new pain, those sent
+/// to owners too.
+const FOR_THE_KEEPER_ONCE: &str = "for you to carry into asks or misses";
+
+/// Whether `text` is the keeper's note as it was once worded, kept in the
+/// mesh from then: it named pains their owners were sent too, so it joins
+/// no pain's thread. Told by its first line alone, which the listener
+/// wrote; the lines after quote his words and a window's title, which may
+/// say anything, those words too.
+pub fn noted_once(text: &str) -> bool {
+    text.lines()
+        .next()
+        .is_some_and(|first| first.contains(FOR_THE_KEEPER_ONCE))
+}
 
 /// The finding a cell is sent for its pains, worst first, each with the
 /// link to where it was heard. Only tests ask for it with no pain put
@@ -611,39 +618,24 @@ fn line(n: usize, pain: &Heard, to: &str, cells: &BTreeMap<String, Cell>, offset
     )
 }
 
-/// The note the ledgers' keeper is sent of new pains, so it can carry them
-/// into asks or misses: the worst first, at most `NOTED_AT_MOST` of them.
-/// One sent to its owner says so; one heard hours after he said it went to
-/// no one else, since its owner has long moved on. One `asked` wants the
-/// keeper's answer; one told of pains its list leaves to their owners
-/// says there's nothing to answer.
-pub fn ledger_note(
-    pains: &[&Heard],
-    cells: &BTreeMap<String, Cell>,
-    offset_s: i64,
-    asked: bool,
-) -> String {
+/// The note the ledgers' keeper is asked of pains no owner has, each
+/// heard hours after he said it, so it went to no one else, its owner
+/// long moved on: the worst first, at most `NOTED_AT_MOST` of them. It
+/// holds none an owner was sent, which that owner answers.
+pub fn ledger_note(pains: &[&Heard], cells: &BTreeMap<String, Cell>, offset_s: i64) -> String {
     let count = pains.len();
     let mut ranked = pains.to_vec();
     ranked.sort_by_key(|pain| (std::cmp::Reverse(pain.hits), pain.at));
-    let noun = if count == 1 { "pain" } else { "pains" };
-    let mut said = if asked {
-        format!(
-            "{count} new {noun} heard from Joel, {FOR_THE_KEEPER} where they belong; each sent \
-             to its owner says so:"
-        )
+    let (noun, each) = if count == 1 {
+        ("pain", "it")
     } else {
-        format!(
-            "{count} new {noun} heard from Joel, each sent to an owner whose work your list \
-             leaves to it, so nothing to answer; {FOR_THE_KEEPER} only if one is his ask:"
-        )
+        ("pains", "each")
     };
+    let mut said = format!(
+        "{count} {noun} heard from Joel {FOR_THE_KEEPER}: name an owner for {each} or take it:"
+    );
     for (n, pain) in ranked.iter().take(NOTED_AT_MOST).enumerate() {
-        let to = pain
-            .to
-            .as_deref()
-            .map_or(String::new(), |to| format!(", sent to {to}"));
-        said += &line(n, pain, &to, cells, offset_s);
+        said += &line(n, pain, "", cells, offset_s);
     }
     if count > NOTED_AT_MOST {
         let more = count - NOTED_AT_MOST;

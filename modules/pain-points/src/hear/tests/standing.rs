@@ -50,6 +50,72 @@ fn the_hour_leaves_out_of_open_what_was_said_to_the_void_taken_up_or_closed() {
     );
 }
 
+/// The keeper is sent no note of a pain an owner was sent, so the card
+/// is where an owner gone quiet is seen.
+#[test]
+fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_past_an_hour() {
+    let minute = 60_000;
+    // Each said a quarter hour before it was sent but `late`, said three
+    // hours ago, so no count can read when he said one for when it went.
+    let sent = |entry: &str, to: &str, ago: i64| {
+        let mut heard = pain(entry, "nobody answered this", 1);
+        heard.at = AT - ago - 15 * minute;
+        heard.to = Some(to.into());
+        heard.routed_at = Some(AT - ago);
+        heard
+    };
+    let mut taken = sent("c", "GHI789", 90 * minute);
+    taken.taken_by = Some("GHI789".into());
+    let mut closed = sent("d", "GHI789", 90 * minute);
+    closed.none = Some("he was describing".into());
+    let mut late = sent("g", "ORCH01", 10 * minute);
+    late.at = AT - 180 * minute;
+    // The void's pain, put to a hub's holder two days ago, has no misses
+    // line and no other count, and the routes file spells its cell small.
+    let mut void = sent("h", "fit002", 2 * 24 * 60 * minute);
+    void.void = true;
+    let mut void_now = sent("i", "FIT002", 50 * minute);
+    void_now.void = true;
+    let lost = sent("j", "ABC123", 2 * 24 * 60 * minute);
+    let kept = [
+        sent("a", "ABC123", 10 * minute),
+        sent("b", "abc123", 90 * minute),
+        taken,
+        closed,
+        sent("e", "GHI789", 50 * minute),
+        pain("f", "sent to no one yet", 1),
+        late,
+        void,
+        void_now,
+        lost,
+    ];
+    let hour = hour_of(&kept, AT);
+    let counted = |cells: &[(&str, usize)]| -> BTreeMap<String, usize> {
+        cells
+            .iter()
+            .map(|&(cell, n)| (cell.to_owned(), n))
+            .collect()
+    };
+    assert_eq!(
+        hour.sent_to,
+        counted(&[("ABC123", 1), ("FIT002", 1), ("GHI789", 1), ("ORCH01", 1)]),
+        "the pains sent in the hour weren't counted by the cell each went to, whenever he \
+         said them and the void's among them: {hour:?}"
+    );
+    assert_eq!(
+        hour.unanswered,
+        counted(&[("ABC123", 1), ("FIT002", 1)]),
+        "a cell sent a pain over an hour ago that nobody took up or closed wasn't the one \
+         counted, once however its address is spelled, the void's however old and a lost \
+         one left to the lost: {hour:?}"
+    );
+    assert_eq!(
+        (hour.lost, hour.open),
+        (1, 5),
+        "the void's pains moved the card's own counts: {hour:?}"
+    );
+}
+
 /// A machine switched to core cafe0123, and a git that says only commit
 /// 255494bb414c is in it, noting in the file it gives back each commit
 /// it's asked of. Asked of its core in any other way, or with the user's
