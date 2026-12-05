@@ -4871,6 +4871,23 @@ fn keep_forages(
     to_read
 }
 
+/// Why nothing is carried to `to`, a machine a provider's link lent, a
+/// room included. A session carried to one ended where it ran and
+/// started nowhere (4 December): its start there ended at once, and
+/// what it would write of its quest isn't taken, since a carry gives a
+/// worker's link the quest to read. So it is refused before any session
+/// is told to carry, by the ask a carry makes of its starts
+/// ([`Shared::would_take`]) and by the node's own carries
+/// ([`Shared::carry_from_here`]), until a carried session is shown to
+/// start there.
+fn carried_starts_nowhere(to: &str) -> String {
+    format!(
+        "{to} is a room or a worker, where a carried session doesn't start yet, so nothing \
+         is carried there and each session stays where it runs; start a new session there \
+         instead"
+    )
+}
+
 /// The carried session `command` starts, in words for the log: its
 /// session, its quest and the machine it left; or none, where it starts
 /// no carried session.
@@ -10223,6 +10240,9 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
+        if there.as_ref().is_some_and(ground::kept_as_lent) {
+            return Err(carried_starts_nowhere(to));
+        }
         ground::firm(
             kind,
             crate::declared::read(&self.declared).as_ref(),
@@ -12352,6 +12372,9 @@ impl<S: Store> Shared<S> {
         if asked.starts.iter().any(|one| one.command.is_empty()) {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = self.arrives_where_lent(&asked.starts) {
+            return Err(why);
+        }
         // Each start's fence and line in the book first, up to the first
         // either refuses, then the book weighed once over all of them, so
         // an ask costs one pass however many it holds; then each placed
@@ -12400,6 +12423,31 @@ impl<S: Store> Shared<S> {
             (Some((_, why)), _) | (None, Some(why)) => Err(why),
             (None, None) => answer,
         }
+    }
+
+    /// Why none of `starts` is taken, where one of them is a carry's
+    /// arrival, a session's or its quest's own trees', on a machine a
+    /// provider's link lent ([`carried_starts_nowhere`]); none where each
+    /// goes to a machine of the person's own, or is no carry's.
+    fn arrives_where_lent(&self, starts: &[Start]) -> Option<String> {
+        let arriving: Vec<&str> = starts
+            .iter()
+            .filter(|one| {
+                crate::carry::arrives(&one.command).is_some()
+                    || crate::carry::unordered_arrival(&one.command).is_some()
+            })
+            .filter_map(|one| match one.work.needs.as_slice() {
+                [Need::Machine(to)] => Some(to.as_str()),
+                _ => None,
+            })
+            .collect();
+        if arriving.is_empty() {
+            return None;
+        }
+        self.as_carried(self.others())
+            .iter()
+            .find(|one| arriving.contains(&one.name.as_str()) && ground::kept_as_lent(one))
+            .map(|one| carried_starts_nowhere(&one.name))
     }
 
     /// `asked`, as [`Self::would_take`] weighs one of its starts, from
@@ -20974,6 +21022,32 @@ esac
                 .await
                 .is_err_and(|why| why.ends_with("so it isn't carried again within the day")),
             "and, kept, its session stays put within the day"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_node_carries_no_session_to_a_machine_a_link_lent() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        shared.store.mark_worker("tern", true);
+        let refused = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("where a carried session doesn't start yet")),
+            "refused for what tern is, a machine a link lent: {refused:?}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing, so it stays as it was"
         );
     }
 
@@ -39982,6 +40056,53 @@ esac
             panic!("the zoned start is taken: {taken:?}");
         };
         assert_eq!(machine, "wren", "where its tree is cut");
+    }
+
+    #[tokio::test]
+    async fn a_carrys_arrival_on_a_machine_a_link_lent_is_taken_nowhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        // Tern takes carries by its own word and wren is the person's own;
+        // only tern's link is a worker's.
+        let mut tern = reaching_basin("tern", false, true);
+        tern.declared.get_or_insert_default().takes_carries = true;
+        for machine in [tern, reaching_basin("wren", false, true)] {
+            store.put_machine(&machine).expect("what it said is kept");
+        }
+        store.mark_worker("tern", true);
+        asks_as_person(&socket);
+        let takes = |to: &str, session: &str| {
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let arrival = crate::carry::arriving("QEST-20261107-HARBOR", "skiff", to, &one, None);
+            ask(
+                socket.clone(),
+                Request::Takes(Taking {
+                    starts: vec![arrival],
+                    ordered: false,
+                }),
+            )
+        };
+        let not_yet = "where a carried session doesn't start yet";
+        // A session's arrival, and the quest's own trees', whose session
+        // is the quest.
+        for session in ["s-a", "QEST-20261107-HARBOR"] {
+            let lent = takes("tern", session).await;
+            assert!(
+                matches!(&lent, Err(why) if why.contains(not_yet) && why.contains("tern")),
+                "{session} is carried to no machine a link lent: {lent:?}"
+            );
+            let own = takes("wren", session).await;
+            assert!(
+                !matches!(&own, Err(why) if why.contains(not_yet)),
+                "{session} to one of the person's own is judged as it was: {own:?}"
+            );
+        }
     }
 
     /// Where `start` is placed over [`tern_and_wren`], given `cuts` and

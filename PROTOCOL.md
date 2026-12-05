@@ -1352,6 +1352,15 @@ in order and says each step:
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches aquifer, or leaves
    within 30 days)`.
+   For now, so is every carry to a machine a provider's link lent, a
+   room for agents and a worker that takes carries included, since a
+   session carried to one ended where it ran and started nowhere: the
+   node answers `"Takes"` for any arrival there, and refuses a carry
+   of its own, with `tern is a room or a worker, where a carried
+   session doesn't start yet, so nothing is carried there and each
+   session stays where it runs; start a new session there instead`.
+   What is said below of a carry to a room or a worker holds again
+   once one is shown to start there.
    So is a carry whose sessions' starts the
    machine wouldn't take: the node is asked `"Takes"` once, with each
    session's arrival and the quest's own, and its refusal is said, as
