@@ -263,17 +263,65 @@ const AGENTS_UNITS: [&str; 4] = [
     "offload.slice/",
 ];
 
-/// Whether skiff's node takes this test's asks for an agent's. On a Mac
-/// it takes every asker so. On Linux it takes one so whose control group
-/// is a unit the machine runs its agents in, or that has pi or a pi host
-/// among its forebears, as the tests have wherever an agent runs them,
-/// the nodes here and their askers being that agent's own processes.
+/// Whether skiff's node takes this test's asks for an agent's. It takes
+/// one so that has pi or a pi host among its forebears, as the tests
+/// have wherever an agent runs them, the nodes here and their askers
+/// being that agent's own processes; on Linux also one whose control
+/// group is a unit the machine runs its agents in. A Mac has no control
+/// groups, and its node reads the forebears from `ps`: run there by
+/// hand, below no pi, these tests ask as the person, though they took
+/// every asker on a Mac for an agent's and so failed there (16V6F4,
+/// 5 December 2026).
 fn asks_as_an_agent() -> bool {
     if cfg!(target_os = "macos") {
-        return true;
+        return runs_below_pi(&listed_by_ps());
     }
     let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    in_an_agents_unit(&cgroup) || runs_below_pi()
+    in_an_agents_unit(&cgroup) || runs_below_pi(&told_by_proc)
+}
+
+/// The name and parent of process `pid`, as Linux's `/proc` tells them.
+fn told_by_proc(pid: u32) -> Option<(String, u32)> {
+    let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let said = |field: &str| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix(field))
+            .map(str::trim)
+    };
+    Some((said("Name:")?.to_owned(), said("PPid:")?.parse().ok()?))
+}
+
+/// What tells the name and parent of a process as a Mac's node reads
+/// them, from `ps -axo pid=,ppid=,comm=`: a Mac's `comm` is the
+/// program's whole path, so its name is what follows the last slash,
+/// and a `node` in a folder named `pi-host` is the pi host's own. Where
+/// `ps` can't be run it tells of none, as the node is told of none.
+fn listed_by_ps() -> impl Fn(u32) -> Option<(String, u32)> {
+    let listed = Command::new("/bin/ps")
+        .args(["-axo", "pid=,ppid=,comm="])
+        .output()
+        .ok()
+        .filter(|ran| ran.status.success())
+        .map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned())
+        .unwrap_or_default();
+    let listed: std::collections::HashMap<u32, (String, u32)> = listed
+        .lines()
+        .filter_map(|line| {
+            let (pid, rest) = line.trim_start().split_once(char::is_whitespace)?;
+            let (parent, command) = rest.trim_start().split_once(char::is_whitespace)?;
+            let command = command.trim();
+            let mut path = command.rsplit('/');
+            let name = path.next().unwrap_or(command);
+            let name = if name == "node" && path.next() == Some("pi-host") {
+                "pi-host"
+            } else {
+                name
+            };
+            Some((pid.parse().ok()?, (name.to_owned(), parent.parse().ok()?)))
+        })
+        .collect();
+    move |pid| listed.get(&pid).cloned()
 }
 
 /// Whether `cgroup`, a process's own file, names a unit the machine runs
@@ -294,32 +342,25 @@ fn in_an_agents_unit(cgroup: &str) -> bool {
 }
 
 /// Whether a process named as pi or a pi host is among this test's
-/// forebears, as each one's `status` tells its name and its parent, or
-/// the node couldn't tell: one whose forebears it can't read to their
-/// end, or has more of than it looks through, it takes for an agent's
-/// too. What else the node judges an asker by, the privileges it may
-/// gain and the mounts it sees, isn't judged here.
-fn runs_below_pi() -> bool {
+/// forebears, as `told` tells each one's name and its parent, or the
+/// node couldn't tell: one whose forebears it can't read to their end,
+/// or has more of than it looks through, it takes for an agent's too.
+/// What else the node judges an asker by on Linux, the privileges it
+/// may gain and the mounts it sees, isn't judged here.
+fn runs_below_pi(told: &dyn Fn(u32) -> Option<(String, u32)>) -> bool {
     let mut at = std::process::id();
     // As many forebears as the node looks through.
     for _ in 0..64 {
-        let Ok(status) = fs::read_to_string(format!("/proc/{at}/status")) else {
+        let Some((name, parent)) = told(at) else {
             return true;
         };
-        let said = |field: &str| {
-            status
-                .lines()
-                .find_map(|line| line.strip_prefix(field))
-                .map(str::trim)
-        };
-        if matches!(said("Name:"), Some("pi" | "pi-host")) {
+        if matches!(name.as_str(), "pi" | "pi-host") {
             return true;
         }
-        match said("PPid:").and_then(|parent| parent.parse().ok()) {
-            Some(parent) if parent > 1 => at = parent,
-            Some(_) => return false,
-            None => return true,
+        if parent <= 1 {
+            return false;
         }
+        at = parent;
     }
     true
 }
