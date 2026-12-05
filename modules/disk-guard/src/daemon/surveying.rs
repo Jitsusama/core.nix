@@ -586,7 +586,10 @@ impl Guard {
                 // are held longer by the deletes' own outcome, and the rest,
                 // never tried, is offered again without them a first hold on.
                 Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
-                    self.alive_gave_up = stale(outcome).then_some(wall);
+                    if stale(outcome) {
+                        let ended = wall + self.stepped.elapsed().as_secs_f64();
+                        self.alive_gave_up = Some((wall, ended));
+                    }
                 }
                 Some(Action::Collect { .. }) if stale(outcome) => {
                     self.stale_listing = true;
