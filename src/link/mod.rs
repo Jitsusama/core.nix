@@ -5371,8 +5371,11 @@ impl<S: Store> End<S> {
     /// as ever, by the same settled reading, so a name still taken stays
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
-    /// change in presence, and a lane's own keeping without a name is
-    /// one.
+    /// change the store tells as one in presence, and a lane's own
+    /// keeping without a name is told so. A change told only as a
+    /// rescan, as the folders' store tells what its watch lost, runs
+    /// none of this, so that time is then read at the next change in
+    /// presence told.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
