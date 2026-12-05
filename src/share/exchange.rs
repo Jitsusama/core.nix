@@ -851,8 +851,10 @@ pub(super) const WORKER_LARGEST: u64 = 16 << 20;
 /// line on the link, read, hashed and encoded before it goes, so a
 /// file of [`LARGEST_FILE`] would be a line of some 683 MiB. Only an
 /// end older than pieces asks for one whole, and it is sent none
-/// larger. As a line this is under 45 MiB, which the most a link's line
-/// may be is to be held over (a lend's largest body is 32 MiB too).
+/// larger. As a line this is under 45 MiB but for the file's state,
+/// which is as long as the machines its version names, and the most a
+/// link's line may be is to be held over that (a lend's largest body
+/// is 32 MiB too).
 pub(crate) const WHOLE_LARGEST: u64 = 32 << 20;
 
 /// How many files refused whole a link's log is told of at most

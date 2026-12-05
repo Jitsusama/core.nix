@@ -61,14 +61,14 @@
 //! A file crosses a piece to a frame because the other end asks for it
 //! by place. Which way is the asker's choice: an end that asks for a
 //! file with no place, as one from before pieces does, is sent it whole
-//! in one frame where it crosses as no more than 32 MiB, and not at
-//! all where it crosses as more; a worker asking so for one over
-//! 16 MiB on disk is sent it in pieces all the same. The frame is
-//! counted, so what follows waits out its bytes, but it isn't split,
-//! so it goes as fast as the link takes it. So the pace holds against
-//! an end that asks as every end since pieces does, and the ends a
-//! node links are trusted to: they are the person's own machines,
-//! which could as well ask for every file at once.
+//! in one frame where it holds no more than 32 MiB on disk and
+//! crosses as no more, and not at all otherwise; a worker asking so
+//! for one over 16 MiB on disk is sent it in pieces all the same. The
+//! frame is counted, so what follows waits out its bytes, but it
+//! isn't split, so it goes as fast as the link takes it. So the pace
+//! holds against an end that asks as every end since pieces does, and
+//! the ends a node links are trusted to: they are the person's own
+//! machines, which could as well ask for every file at once.
 //!
 //! The allowance is the node process's, since its links are tasks of
 //! that one process and the line is one line. A link another machine
