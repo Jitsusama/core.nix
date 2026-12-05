@@ -17,9 +17,11 @@ use super::{
     read_readme, stamp_in,
 };
 
-const KESTRL: &str = "QEST-20261116-KESTRL";
+mod quiet;
 
-const README: &str = "---\nid: QEST-20261116-KESTRL\nkind: subquest\nparent: QEST-20261101-OSPREY\nstatus: active\npriority: driving\nsessions:\n  - id: rower\n    status: ended\n---\n# Teach Kestrel to Hover\n\n## Summary\n\nKestrel learns to hover over one field.\n";
+pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
+
+pub(super) const README: &str = "---\nid: QEST-20261116-KESTRL\nkind: subquest\nparent: QEST-20261101-OSPREY\nstatus: active\npriority: driving\nsessions:\n  - id: rower\n    status: ended\n---\n# Teach Kestrel to Hover\n\n## Summary\n\nKestrel learns to hover over one field.\n";
 
 const PLAN: &str = "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---\n# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
 
@@ -27,7 +29,7 @@ const PLAN: &str = "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Writes `text` at `relative` in `store`, making its folders.
-fn write(store: &Path, relative: &str, text: &str) {
+pub(super) fn write(store: &Path, relative: &str, text: &str) {
     let path = store.join(relative);
     fs::create_dir_all(path.parent().expect("a folder")).expect("its folder");
     fs::write(path, text).expect("written");
@@ -50,7 +52,7 @@ fn looked(store: &Path, read: &mut Read) -> Indexed {
 }
 
 /// The index of `store`, each record parsed, by its key.
-fn indexed(store: &Path) -> BTreeMap<String, Value> {
+pub(super) fn indexed(store: &Path) -> BTreeMap<String, Value> {
     parsed(looked(store, &mut Read::new()))
 }
 

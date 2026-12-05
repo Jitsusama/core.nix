@@ -340,9 +340,16 @@ same code, each line a JSON value:
    presence or a message spells it: each `.` read as a `/`, then in
    lower case as Unicode lower-cases it, which is not case folding.
    That is one rule for every word a presence lists as a group or a
-   message is sent to as one, a group to the mesh or not, so a
-   peer's own group spelled as a group is matched as any group is,
-   never by the address it names. The rest are
+   message is sent to as one, a group to the mesh or not. A peer's
+   own group spelled as a group (`#peer/` and its address), or one
+   under it, is the one exception: a worker's session may list
+   none, so none is ever named there, and a message for one is
+   judged over a worker's link as one for that peer's address is.
+   It goes where a session of the worker's is that peer, or says it
+   is reached by that address while no presence names it, and until
+   this rule it went to every worker at once, known nowhere as a
+   group. `#peer` alone, every peer's, is judged as any group. The
+   rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
@@ -946,7 +953,10 @@ Three seams shape a link:
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names
   still goes over every link, a worker's too, so the cut closes no
-  more than that. A presence is cut as it is said from then on: a record an
+  more than that. A peer's own group is no such group: with none
+  kept listing it, a message for one goes to a worker only as one
+  for that peer's address would, as the link's messages say above.
+  A presence is cut as it is said from then on: a record an
   earlier build kept stands as it was until its session is said
   again, as each is when a link begins, and one never said again
   stays out of reach and counts nowhere ten minutes on. The log
@@ -1520,8 +1530,12 @@ of this machine's the worker last held, changed here since, is no
 file of the worker's, and is said newer as any is. The log names the
 first of a quest on a link, and
 the quest's sessions are told once a link, without its name. Neither
-is waited on once the writing is taken back from the worker. A file is
-judged by the
+is waited on once the writing is taken back from the worker, nor once
+the quest is shared here no longer, whatever stopped it, another
+link's look or a person's unshare among them; a ledger that can't
+be told to be there or not is waited on as one there. This link
+keeps what it refused, so a quest shared here again while the
+link lives is waited on for it again. A file is judged by the
 bytes that crossed and counted by what is written, so the count may
 pass the bound by one file. The count goes with the ledger as the
 share stops, and a gate's, a lend's and an outbox's files aren't
@@ -2256,12 +2270,26 @@ in order and says each step:
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
    as read, since the session arriving there writes the quest it came
-   with: its journal, what it attaches. The rule is that it stays
-   given so until a person takes it back (`mycelium unshare QEST-...
-   --from MACHINE`, which the carry names as it gives): a lane on a
-   room writes its own quest's record. The quest's end stops its
-   sharing and leaves the mark, so one shared again after it ended
-   is that worker's to write again. The session's leaving the
+   with: its journal, what it attaches. It stays given so until a
+   person takes it back (`mycelium unshare QEST-... --from MACHINE`,
+   which the carry names as it gives) or the quest ends: a lane on a
+   room writes its own quest's record. Where a link's look stops
+   the sharing of a quest that ended, by a person's end or by what
+   a worker wrote, the quest is then taken back from every worker
+   it was given to, to read or to write, the one that ended it and
+   any other, and the node's log names each: so one opened and
+   shared again after that is no worker's until it is given again.
+   A mark that can't be taken away stands, and the log says whose
+   and why: so does one in a worker's folder that is a link, which
+   serving the worker follows and taking a gift away doesn't. It is
+   tried once, as the sharing stops, and never again, so the same
+   unshare, naming the worker, takes it once that is mended. An end
+   no link's look has yet stopped takes nothing back, nor does one
+   of a quest a person had unshared before it ended, nor one of a
+   quest shared only for those under it where it stops for having
+   none left there, nor did an end an older mycelium stopped. The
+   session's
+   leaving the
    worker takes nothing back, since its end can't be told from a
    link that dropped, nor does a carry that
    fails at a later step, and a carry made again leaves it given to
@@ -2320,11 +2348,18 @@ in order and says each step:
    name is empty, or holds a control character or whitespace at either
    end, or the carry read no done file of the session, the mark holds
    the session's id alone and says nothing of where; a mark an older
-   mycelium made is that one line too. A session whose id holds a
-   control character is given no mark though it started, so the step
-   fails naming it, and a later carry takes its done file up again
-   until it is moved out of the handover. A start that fails doesn't
-   stop the others,
+   mycelium made is that one line too. A done file is named for the
+   session it says, and its mark is looked for at that name. One
+   filed under another name than the session it says, or whose name
+   holds a control character or is no one file's name, could be
+   given no mark that stands for it, so it is passed over as the
+   carry reads its handover and nothing of it starts: the carry says
+   so once, naming it, escaped, and why, for as many as 16 of them,
+   and what is beside it is carried as it would be. A session told
+   whose own done file is one is waited on as one that never wrote
+   its done file. A done file that isn't JSON, or can't be read,
+   still fails `push`, after its sessions were told. A start that
+   fails doesn't stop the others,
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
    handover.
@@ -6442,7 +6477,10 @@ the hold's session runs in. With
 too, so its program's next exit as parked starts it again at once;
 that wake stands until then, whatever is named after. It is a
 connection's first and only ask, refused after a presence, its
-naming said on the node's log.
+naming said on the node's log. `mycelium holds self again --
+<program> <argument>...` asks it of the worker socket its shell was
+told, with `--at-once` for `at_once`, and prints the answer; told no
+worker socket it names nothing and says to use `holds <id> again`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
@@ -6455,6 +6493,56 @@ says which hold read them, never what they held. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
 isn't the one it asked of, and, where it reads no more than these, says
 a machine named there as its cell, since no socket answers more.
+
+`{"Hyphae": {}}`, a connection's first and only ask, reads the quests
+this node's store holds ([Hyphae](#hyphae)) for a session that has no
+node socket to ask them of. It is answered
+`{"Ok": {"Hyphae": {"records", "more"}}}`, a page of the index: each
+record as the daemon interface lists it, the first by id, and how
+many more follow them. A page holds at most 1,024 records and 1 MiB
+of them, whole records only, and the next is asked for from after the
+last id it held, `{"Hyphae": {"after": "QEST-20261116-KESTRL"}}`.
+`{"Hyphae": {"quest": id}}` is answered `{"Ok": {"Hypha": {"record"}}}`,
+that quest's record alone, and
+`{"Hyphae": {"quest": id, "document": name}}` with the document beside
+it, `{"Ok": {"Hypha": {"record", "document"}}}`, on every term the node
+sends one on ([One Document of a Quest](#one-document-of-a-quest)),
+its log naming the asker as the worker's session in its hold. An ask
+naming anything else, a document with no quest, or a quest beside
+`after` is refused, as is one asked after a presence. Nothing asked
+so starts, ends or steers anything.
+
+Who asks is no word of the ask's. It is the process the kernel names
+at the connection's other end, held to the hold this node started it
+in and to the fence this node said it started that hold in, judged as
+a read of the realm is, below, before the node looks at its store or
+reads what was asked. That is all a room's session is proved to be,
+and on it a session in a fenced hold reads every quest its node's
+store holds, the one it works on or not, a document of each on the
+terms above. A strict hold, which reads strangers' text, reads no
+quest: what it reads a stranger may be told. A hold is judged as its
+ask is taken and not again before the answer, since what it is
+answered then it could have asked a moment sooner.
+
+A record the index doesn't hold is refused as
+`this node's index holds no such quest`, the index's word and not the
+store's, which may hold one made since the last look or one the index
+never holds; the ask for a document of it says which. While no look
+at the store has ended, the index and a record are refused as
+`this node hasn't read its quest store yet; ask again`, and where the
+last look couldn't read it, as
+`this node can't read its quest store now; ask again`, whatever an
+earlier look found: never answered as a store that holds none, nor
+with what it held before. Why it can't goes to the node's log alone.
+
+What an asker costs the node is bounded as its answer is. The store
+is looked at off the node's thread, by two looks at once for these
+asks; one that finds both under way is answered with what the look
+before found. The node's log says which hold read the index, or
+which quest's record, never what either held: a line once a minute,
+and of one hold at most sixty-four lines a minute, the next saying
+only that it read more, since whoever asks picks the quest a line
+names.
 
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a room's reader asks it
@@ -8437,11 +8525,21 @@ document is measured and never opened.
 Every word a record says is the README's own writing, so each is
 bounded. A `status`, a `priority` or a `parent` that isn't one plain
 word, as a quest's id is, says nothing, as does one left as YAML's
-null. The front matter and the heading are looked for in the README's
-first 1 MiB; a README is read again only once its length or time
-changes. A heading is a line opening with `#` and a space, after at
-most three spaces, so a comment in a fenced block, which is the
-README's body, is none.
+null. Nor does a title or any of those three that is shaped like a
+token ([One Document of a Quest](#one-document-of-a-quest)): a README
+holding one is kept when it is asked for, and its record goes to
+every reader of the index and with every answer, a kept one's too, so
+the record says no more of it than the document would. A heading is
+judged whole, before it is cut. The shapes are a document's, so a
+plain title that reads as one is left unsaid too, as `Basic` before a
+word of twenty letters is; the node's log names the quest, the word
+and the shape when it reads such a README, since a record with no
+title reads as a README with no heading. A folder or a file named as
+a token is no quest and no document. The front
+matter and the heading are looked for in the README's first 1 MiB; a
+README is read again only once its length or time changes. A heading
+is a line opening with `#` and a space, after at most three spaces,
+so a comment in a fenced block, which is the README's body, is none.
 A record is heard when the newest of its documents last changed, and
 never later than now.
 
@@ -8479,7 +8577,9 @@ the log once while it stays so: only a store that isn't there holds
 no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
-nobody, and no link carries it: each node indexes its own store.
+nobody as a kind, and answers a session that reads the realm by an
+ask of its own, `Hyphae` ([The Worker Socket](#the-worker-socket)).
+No link carries it: each node indexes its own store.
 
 #### One Document of a Quest
 
@@ -8489,7 +8589,9 @@ an ask, and never sent unasked. On the node's own socket
 "plans/PLAN-20261116-HOVERS.md"}}` asks for one by its quest's id and
 the `name` the quest's hypha lists it under, and is answered
 `{"Ok": {"Hypha": {"record", "document"}}}`: the quest's hypha as
-the kind holds it, and the document, one of
+the kind holds it, and the document, one of those below. A room's
+session asks the same of the worker socket, as `Hyphae` with a quest
+and a document, and is answered the same.
 
 | `document` | What it says |
 | --- | --- |
