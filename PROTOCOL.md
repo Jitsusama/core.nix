@@ -385,7 +385,8 @@ same code, each line a JSON value:
    or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
    sender is no node and the line was stamped within five minutes.
    Where no link of this node sent it on, no far end is known to
-   hold it, and no session living here answers to an address it
+   hold it, and no session standing here, living or parked,
+   answers to an address it
    names, the node says a `finding` from `mycelium@<machine>` to the
    sender alone, its `re` the line's id, naming each address and
    which it is: no presence anywhere in the realm names it; the
@@ -398,6 +399,16 @@ same code, each line a JSON value:
    the far ends had, having noted more than it keeps, tells nobody
    for fifteen minutes. A line that stays on its machine is never
    told of, nor one a node says itself.
+
+   A node judges only by the links it runs itself. On a machine
+   another dialled, its end of that link runs apart from its node,
+   which can't read what the link sent. So a node tells nobody of a
+   line for a session on a machine in reach by a link it doesn't run,
+   nor, where such a machine is in reach, of a line for an address no
+   session here ever went by, which a link sends on. Every dialled
+   machine tells nothing of a line bound past its own store, each
+   room among them; the node that dialled it, whose end of the link
+   is its own, tells of one that ends there.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
