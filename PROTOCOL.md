@@ -982,9 +982,16 @@ this end held it. A done file over 1 MiB, or one that isn't JSON, names
 nothing. One withheld so is said once in the node's log for as long as
 it is, with each done file beside it that names nothing and why, and
 once more when it is withheld no longer; it is never said to the
-worker nor sent it if asked, and is said to it once a carry names it,
-which is judged as a done file beside it changes or the link starts
-again. Sharing a quest
+worker nor sent it for a `Want`, and is said to it once a carry names
+it, which is judged as a done file beside it changes or the link
+starts again, or once the worker asks for it by name. A worker's
+`Name` of a path in the scratch that the link carries, a file there
+or not, has that file said to it and sent whatever its size while the
+link stands, which the node's log says with the worker and the file.
+At most 16 paths a link are named so. One the link doesn't carry, one
+of a gate's that no worker is sent, and one past the 16 are refused
+in the log, 16 lines a link at most, and nothing is said back to the
+worker. No build sends a `Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1190,6 +1197,12 @@ hearing the other end is said at the next look:
   answers slowly keeps its turns and one that says nothing back holds
   none. One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
+- `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
+  scratch file withheld from it for its size. The end serving the
+  worker says the file to it at its next look and sends it for a
+  `Want` from then, while the link stands. From an end that is no
+  worker, or of a quest not shared with the end, it is let go unsaid,
+  and an end on a build before it lets the frame go unread.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

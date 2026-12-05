@@ -459,6 +459,12 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// keeps here by sending files a look can't find.
 const SENT_KEPT: usize = 64;
 
+/// The most scratch files a worker asks for by name on one link
+/// ([`Say::Name`]) that are kept, each sent it whatever its size: a
+/// session there names the few it needs, and one past them is refused
+/// until the link is made again.
+const NAMED_KEPT: usize = 16;
+
 /// The longest either copy of a README may be, in bytes, for a worker's
 /// to be merged with this machine's: each session and tree of one copy
 /// is looked for among the other's, so a README of many thousands would
@@ -520,6 +526,17 @@ pub enum Say {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },
+    /// Asks by name for a file of a quest's scratch withheld for its
+    /// size, as a worker is sent none past [`WORKER_LARGEST`] that no
+    /// carry names: the end hearing it says the file at its next look
+    /// and sends it when asked, for as long as the link stands. An end
+    /// older than this reads none, and withholds the file as before.
+    Name {
+        /// The quest's id.
+        quest: String,
+        /// The file's key.
+        file: String,
+    },
     /// A piece of a file larger than one, as it crosses ([`pieces`]).
     Piece {
         /// The quest's id.
@@ -563,6 +580,7 @@ impl Say {
             Self::Shares { .. } => None,
             Self::Holds { quest, .. }
             | Self::Want { quest, .. }
+            | Self::Name { quest, .. }
             | Self::Piece { quest, .. }
             | Self::File { quest, .. } => Some(quest),
         }
@@ -627,6 +645,13 @@ pub struct Exchange {
     /// [`SENT_KEPT`], one past them judged at the next link, when the
     /// worker says what it holds again.
     sent_here: BTreeMap<String, BTreeMap<String, String>>,
+    /// The scratch files of each quest the other end, a worker, asked
+    /// for by name on this link ([`Self::hear_name`]), which it is sent
+    /// whatever their size: at most [`NAMED_KEPT`] in all.
+    named: BTreeMap<String, BTreeSet<String>>,
+    /// How many asks by name this link refused and said so, so a worker
+    /// naming without end fills no log: no more than [`NAMED_KEPT`].
+    named_refused: usize,
     /// Each shared quest's ledger as this link's last look found it, so the
     /// next says what another link, a take or a share moved since
     /// ([`Self::moved_since_looked`]).
@@ -949,6 +974,8 @@ impl Exchange {
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             sent_here: BTreeMap::new(),
+            named: BTreeMap::new(),
+            named_refused: 0,
             looked_at: BTreeMap::new(),
             cloning: Cloning::default(),
             theirs: None,
@@ -2564,10 +2591,64 @@ impl Exchange {
     /// its size: a worker is sent none [`too_large_for_worker`] but one
     /// it said it holds as this end does, as a gate's bundle it sent here
     /// is, which it is told is held here as any other.
-    fn withheld_for_size(&self, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    fn withheld_for_size(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         self.worker
+            && !self.named.get(id).is_some_and(|named| named.contains(key))
             && too_large_for_worker(quest, ledger, key)
             && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Takes the other end's ask by name for file `key` of quest `id`
+    /// ([`Say::Name`]): a worker is sent a scratch file this link
+    /// carries whatever its size from then on, said at the next look.
+    /// It was given the quest, so the file is its to read; what kept it
+    /// back was the uplink a stray would take, and a session that names
+    /// a file needs it. One that is no scratch file this link carries,
+    /// or past [`NAMED_KEPT`] on this link, is refused, said in the log
+    /// that many times a link at most. An end that is no worker is
+    /// withheld nothing for its size, so its ask changes nothing.
+    fn hear_name(&mut self, id: &str, key: &str) -> io::Result<()> {
+        if !self.worker || self.named.get(id).is_some_and(|named| named.contains(key)) {
+            return Ok(());
+        }
+        let ledger = self.places.ledgers().look(id)?;
+        let carried = shared_of(key)
+            .filter(|shared| shared.place == Place::Scratch && !gate::withheld(key))
+            .is_some_and(|shared| self.quest(id, &ledger).carries(&shared));
+        let refused = if !carried {
+            Some("it is no file of its scratch this link carries".to_owned())
+        } else if self.named.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
+            Some(format!("it asked for {NAMED_KEPT} on this link already"))
+        } else {
+            None
+        };
+        let file = crate::declared::controls_escaped(key);
+        let of = crate::declared::controls_escaped(id);
+        if let Some(why) = refused {
+            if self.named_refused < NAMED_KEPT {
+                self.named_refused += 1;
+                said!(
+                    "{}, a worker, asked by name for {file} of {of}, which isn't sent it \
+                     for the asking: {why}",
+                    self.other
+                );
+            }
+            return Ok(());
+        }
+        said!(
+            "{}, a worker, asked by name for {file} of {of}, so it is sent it whatever \
+             its size while this link stands",
+            self.other
+        );
+        let named = |named: &mut BTreeMap<String, BTreeSet<String>>| {
+            named
+                .entry(id.to_owned())
+                .or_default()
+                .insert(key.to_owned())
+        };
+        named(&mut self.named);
+        named(&mut self.unsaid);
+        Ok(())
     }
 
     /// Whether file `key` of quest `id` is withheld from the other end
@@ -2578,7 +2659,7 @@ impl Exchange {
         if !self.worker {
             return false;
         }
-        let withheld = self.withheld_for_size(quest, ledger, key);
+        let withheld = self.withheld_for_size(id, quest, ledger, key);
         let large = self.too_large.entry(id.to_owned()).or_default();
         let file = crate::declared::controls_escaped(key);
         let of = crate::declared::controls_escaped(id);
@@ -2612,6 +2693,7 @@ impl Exchange {
         self.unsaid.remove(id);
         self.too_large.remove(id);
         self.sent_here.remove(id);
+        self.named.remove(id);
         self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);
@@ -2734,7 +2816,7 @@ impl Exchange {
             {
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } if !self.serves(&quest) => {
+            Say::Want { quest, .. } | Say::Name { quest, .. } if !self.serves(&quest) => {
                 said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
@@ -2762,7 +2844,12 @@ impl Exchange {
                 said!("{}", withheld_want(&self.other, &file, &quest));
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
+            Say::Want { quest, .. } | Say::Name { quest, .. }
+                if self.withholds_quest(&quest)? =>
+            {
+                Ok(Vec::new())
+            }
+            Say::Name { quest, file } => self.hear_name(&quest, &file).map(|()| Vec::new()),
             Say::Piece {
                 quest, file, len, ..
             } if self.worker && !self.worker_sends(&quest, &file, len) => Ok(Vec::new()),
@@ -3590,7 +3677,7 @@ impl Exchange {
         }
         // A worker is sent no large scratch file no carry names, asked
         // for or not, so one that grew since it was said stops crossing.
-        if self.withheld_for_size(&quest, &held.ledger, key) {
+        if self.withheld_for_size(id, &quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
