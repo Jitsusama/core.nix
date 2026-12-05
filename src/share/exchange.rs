@@ -18456,7 +18456,7 @@ mod tests {
             let found = far.findings();
             assert_eq!(found.len(), told, "told of once, by the second: {found:?}");
         }
-        let twice = |far: &Exchange| {
+        let twice = |far: &mut Exchange| {
             far.waiting_on()
                 .1
                 .iter()
@@ -20610,6 +20610,245 @@ mod tests {
             unsure, waited,
             "a ledger that can't be told is not read as a quest shared no longer"
         );
+    }
+
+    /// The lines said since `before` of [`QUEST`]'s worker waited on no
+    /// longer.
+    fn let_go(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let let_go = said[before..]
+            .iter()
+            .filter(|line| line.contains(QUEST) && line.contains("waited on no longer"));
+        let_go.cloned().collect()
+    }
+
+    /// Has tern fill [`QUEST`] with all a worker may write and send one
+    /// file past that, which `near` refuses and waits on.
+    fn tern_fills(skiff: &Machine, near: &mut Exchange) {
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(skiff, most, &wrote);
+        tern_sends(near, "past.txt", "p");
+    }
+
+    /// Has tern say `count` files of [`QUEST`] at paths longer than a
+    /// worker may write, which `near` refuses and waits on.
+    fn tern_names_long(near: &mut Exchange, count: usize) {
+        let long = |at: usize| format!("record/attachments/{}{at}.txt", "x".repeat(250));
+        let named: BTreeMap<String, State> =
+            (0..count).map(|at| (long(at), terns("x", 1))).collect();
+        near.written_by_worker(QUEST, &named);
+    }
+
+    // Stated as that change's limit, and the one its reader asked for
+    // first: a worker let go of a full quest because it is shared here
+    // no longer left with what was refused of it and no line in the
+    // log, so nothing said those files stayed on it alone. Council
+    // 000116: the count is this link's own, so two long names hold it
+    // to each; and writing given again to a quest shared no longer
+    // lets nothing go.
+    #[test]
+    fn a_worker_let_go_of_a_full_quest_shared_no_longer_is_said_once() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        tern_fills(&skiff, &mut near);
+        tern_names_long(&mut near, 2);
+        assert_eq!(near.waiting_on().0, 3, "waited on for what was refused");
+
+        let before = crate::lines::said().len();
+        near.look().expect("skiff looks");
+        assert_eq!(let_go(before), [""; 0], "shared still, nothing is said");
+
+        // As another link's look stops it.
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(QUEST).expect("stopped by another link");
+        for _ in 0..2 {
+            near.look().expect("skiff looks");
+        }
+
+        let said = let_go(before);
+        assert_eq!(said.len(), 1, "said once, however many looks: {said:?}");
+        let whose = said[0].contains("tern") && said[0].contains("3 as this link counts them");
+        assert!(
+            whose,
+            "with the worker and how many it was held for: {said:?}"
+        );
+
+        // Shared here again, the worker is waited on again, so its
+        // being let go a second time is said a second time.
+        share(&skiff, QUEST);
+        near.look().expect("skiff looks");
+        assert_eq!(near.waiting_on().0, 3, "waited on again");
+        assert_eq!(let_go(before).len(), 1, "with nothing more said");
+        ledgers.end(QUEST).expect("stopped again");
+        near.look().expect("skiff looks");
+        assert_eq!(let_go(before).len(), 2, "let go again, said again");
+
+        // A worker whose writing was taken back while the quest was
+        // shared was let go then, so the quest's stop lets nothing go.
+        share(&skiff, QUEST);
+        near.look().expect("skiff looks");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        near.look().expect("skiff looks");
+        assert_eq!(near.waiting_on().0, 0, "waited on no longer");
+        ledgers.end(QUEST).expect("stopped a third time");
+        near.look().expect("skiff looks");
+        assert_eq!(let_go(before).len(), 2, "with nothing said of it");
+
+        // Nor does its writing given again while it is shared no longer.
+        let given = skiff.places.give_to_write("tern", QUEST);
+        given.expect("given again");
+        near.look().expect("skiff looks");
+        assert_eq!(let_go(before).len(), 2, "nothing was let go");
+    }
+
+    // The same of a quest this link's own look stops, which forgets
+    // what it refused of it: its line said the quest shared no longer
+    // and nothing of the files its worker was left holding. Council
+    // 000116: the line came before the stop's own; and nothing held
+    // that a ledger which can't be told to be there or not lets
+    // nothing go, as the wait holds it as there.
+    #[test]
+    fn a_worker_let_go_of_a_quest_this_link_stops_is_said_as_it_stops() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        tern_names_long(&mut near, 1);
+        assert_eq!(near.waiting_on().0, 1, "waited on for what was refused");
+        let before = crate::lines::said().len();
+
+        let ledgers = skiff.places.ledgers();
+        let stopped = near.stop(&ledgers, QUEST, "its share stops");
+        stopped.expect("stopped");
+        near.look().expect("skiff looks");
+
+        let said = let_go(before);
+        assert_eq!(said.len(), 1, "said once, as it stops: {said:?}");
+        let whose = said[0].contains("tern") && said[0].contains("1 as this link counts them");
+        assert!(
+            whose,
+            "with the worker and how many it was held for: {said:?}"
+        );
+        let lines = crate::lines::said();
+        let at = |text: &str| lines.iter().rposition(|line| line.contains(text));
+        let (stop, told) = (at("its share stops"), at("waited on no longer"));
+        assert!(stop.is_some() && stop < told, "after the stop's own line");
+
+        // Shared and refused again, its ledger then in a folder locked
+        // so that nothing in it can be told to be there or not.
+        share(&skiff, QUEST);
+        tern_names_long(&mut near, 1);
+        assert_eq!(near.waiting_on().0, 1, "waited on again");
+        let shared = skiff.places.state.join("shared");
+        let lock = |mode: u32| {
+            fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o000);
+        if fs::read_dir(&shared).is_ok() {
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o000 is read here, as it is by root");
+            return;
+        }
+        drop(near.look());
+        lock(0o755);
+        assert_eq!(
+            let_go(before).len(),
+            1,
+            "one that can't be told lets nothing go"
+        );
+        ledgers.end(QUEST).expect("stopped by another link");
+        near.look().expect("skiff looks");
+        assert_eq!(let_go(before).len(), 2, "and one gone for sure does");
+    }
+
+    // Council 000116: a look that stops an ended quest takes it back
+    // from every worker in the same act, so where another link's look
+    // stopped it this link found its worker writing it no longer and
+    // said nothing: the commonest stop, said or not by which link
+    // looked first.
+    #[test]
+    fn a_worker_let_go_as_an_ended_quest_is_taken_back_from_it_is_said() {
+        let readme = shared_readme("active");
+        let (skiff, _tern, mut near, _far) = lent("tern", &readme, &journey_of(&[]));
+        tern_fills(&skiff, &mut near);
+        // A second file past a full quest is counted with the first.
+        // The wait isn't read before the stop, so what is said of it
+        // is by what was found as the files were refused.
+        tern_sends(&mut near, "more.txt", "m");
+        let before = crate::lines::said().len();
+
+        // It ends here, and another machine's link stops it as its look
+        // does one ended at both ends, taking it back from tern.
+        skiff.write("README.md", &shared_readme("concluded"));
+        let kestrel = Machine::new("kestrel");
+        let mut peer = skiff.exchange(&kestrel);
+        let done = peer.stops_ended(&skiff.places.ledgers(), QUEST);
+        assert!(done.expect("stopped"), "the other link is done with it");
+        let places = &skiff.places;
+        let stopped = !places.ledgers().shares(QUEST) && !places.given_to_write("tern", QUEST);
+        assert!(
+            stopped,
+            "stopped by the other link, and taken back from tern"
+        );
+
+        for _ in 0..2 {
+            near.look().expect("skiff looks");
+        }
+        let said = let_go(before);
+        assert_eq!(said.len(), 1, "said once, at this link's look: {said:?}");
+        let whose = said[0].contains("tern") && said[0].contains("1 as this link counts them");
+        assert!(
+            whose,
+            "with the worker and how many it was held for: {said:?}"
+        );
+    }
+
+    // Council 000118: a worker's hand-over is judged by the wait with
+    // no look before it, and ends the link, so a quest another link
+    // stopped since this link's last look let its worker leave with
+    // nothing said. And two the line was said of falsely: a worker
+    // that had removed every file refused of the quest, told that 0
+    // stay on it; and one whose writing was taken back since the last
+    // look, let go then, told as the quest stopped.
+    #[test]
+    fn a_worker_let_go_is_said_as_its_hand_over_is_judged() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        tern_names_long(&mut near, 1);
+        let before = crate::lines::said().len();
+
+        // As another link's look stops it, with no look of this link's
+        // before the wait is read.
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(QUEST).expect("stopped by another link");
+        let waits = near.waiting_on().0;
+
+        let said = let_go(before);
+        assert_eq!(said.len(), 1, "said as the wait is read: {said:?}");
+        let one = said[0].contains("1 as this link counts them");
+        assert!(one && waits == 0, "of the one, held no longer: {said:?}");
+
+        // Shared again, the worker says it holds that file no longer,
+        // so this link's stop lets it go holding nothing refused.
+        share(&skiff, QUEST);
+        assert_eq!(near.waiting_on().0, 1, "waited on again");
+        let long = format!("record/attachments/{}0.txt", "x".repeat(250));
+        let gone = State {
+            hash: None,
+            ..terns("x", 2)
+        };
+        near.written_by_worker(QUEST, &BTreeMap::from([(long, gone)]));
+        let stopped = near.stop(&ledgers, QUEST, "its share stops");
+        stopped.expect("stopped");
+        assert_eq!(let_go(before).len(), 1, "nothing is said of no file");
+
+        // Shared and refused again, its writing is taken back with no
+        // look since: the worker was let go then, not by the stop.
+        share(&skiff, QUEST);
+        tern_names_long(&mut near, 1);
+        assert_eq!(near.waiting_on().0, 1, "waited on again");
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let stopped = near.stop(&ledgers, QUEST, "its share stops");
+        stopped.expect("stopped");
+        assert_eq!(let_go(before).len(), 1, "the stop lets nothing go");
     }
 
     // The same council: a Mac takes 1,024 bytes of a whole path, the
