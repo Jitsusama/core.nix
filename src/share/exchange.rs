@@ -8932,6 +8932,160 @@ mod tests {
         );
     }
 
+    /// skiff sharing the quest, live, with notes in its scratch, and
+    /// tern, a worker given it to write, holding it as skiff does: the
+    /// two and where the notes are.
+    fn written_by_tern() -> (Machine, Machine, PathBuf) {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        let given = skiff.places.give_to_write("tern", QUEST);
+        given.expect("the quest given to write");
+        let notes = skiff.places.scratch.join(QUEST).join("notes/plan.md");
+        fs::create_dir_all(notes.parent().expect("a file has a folder")).expect("made");
+        fs::write(&notes, "notes\n").expect("written");
+        talk(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        assert_eq!(tern.read("README.md"), Some(shared_readme("active")));
+        (skiff, tern, notes)
+    }
+
+    /// Has `near` take what `far`, a worker, found changed, with no look
+    /// of `near`'s own after it.
+    fn taken_unlooked(near: &mut Exchange, far: &mut Exchange) {
+        far.watch.hear_anything();
+        let mut to_near = far.look().expect("the worker looks");
+        for _ in 0..8 {
+            let mut to_far = Vec::new();
+            for say in to_near.drain(..) {
+                to_far.extend(near.hear(say).expect("this end hears"));
+            }
+            for say in to_far {
+                to_near.extend(far.hear(say).expect("the worker hears"));
+            }
+            if to_near.is_empty() {
+                return;
+            }
+        }
+        panic!("the two ends never stopped talking");
+    }
+
+    /// Whether the log, from line `before` on, says a worker's writing
+    /// ended a quest.
+    fn said_ended_by_a_worker(before: usize) -> bool {
+        crate::lines::said()[before..]
+            .iter()
+            .any(|line| line.contains("a worker, wrote"))
+    }
+
+    /// A node started again between taking a worker's end and its next
+    /// look knows whose writing ended the quest from what it kept.
+    fn a_workers_end_holds_past_a_restart() {
+        let (skiff, tern, notes) = written_by_tern();
+        tern.write("README.md", &shared_readme("concluded"));
+        taken_unlooked(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        assert_eq!(skiff.read("README.md"), Some(shared_readme("concluded")));
+        assert!(skiff.places.ledgers().shares(QUEST), "with no look yet");
+
+        // Its first look comes before the worker says what it shares.
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest is shared no longer"
+        );
+        assert!(notes.exists(), "and its scratch here is kept");
+    }
+
+    /// A quest the person set live again after a worker ended it, and
+    /// then ended themselves, is the person's to end: its scratch goes.
+    fn a_persons_end_after_a_workers_takes_the_scratch_away() {
+        let (skiff, tern, notes) = written_by_tern();
+        tern.write("README.md", &shared_readme("concluded"));
+        taken_unlooked(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        skiff.write("README.md", &shared_readme("active"));
+        talk(&mut near, &mut far);
+        assert!(
+            skiff.places.ledgers().shares(QUEST),
+            "live again, it is shared"
+        );
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("retired"));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !notes.exists(),
+            "the person's own end takes the scratch away"
+        );
+        assert!(
+            !said_ended_by_a_worker(before),
+            "and the log lays it on no worker"
+        );
+    }
+
+    /// A quest the person ended, its scratch in use so the share went
+    /// on, isn't the worker's end for the worker writing its README
+    /// again: a room dropping its session from it does.
+    fn a_persons_end_a_worker_wrote_over_takes_the_scratch_away() {
+        let (skiff, tern, notes) = written_by_tern();
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        let working = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        near.users = Box::new(Working(working.clone()));
+        // In use on the worker too, so it goes on sharing what it writes.
+        far.users = Box::new(Working(working.clone()));
+        let lane = tern.places.scratch.join(QUEST).join("lane");
+        fs::create_dir_all(lane).expect("the worker's scratch made");
+        let before = crate::lines::said().len();
+        skiff.write("README.md", &shared_readme("concluded"));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(notes.exists(), "a scratch something works in is let be");
+        assert_eq!(tern.read("README.md"), Some(shared_readme("concluded")));
+        let again = format!("{}one session fewer\n", shared_readme("concluded"));
+        tern.write("README.md", &again);
+        talk(&mut near, &mut far);
+        assert_eq!(skiff.read("README.md"), Some(again), "its writing is taken");
+
+        working.store(false, std::sync::atomic::Ordering::SeqCst);
+        near.sweep_again.clear();
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !notes.exists(),
+            "the person's end takes the scratch away once nothing works there"
+        );
+        assert!(
+            !said_ended_by_a_worker(before),
+            "and the log lays it on no worker"
+        );
+    }
+
+    // The council on the first cut (5 December): whose writing ended a
+    // quest was kept only after the README landed and was never let go,
+    // so a node started again between the two swept the scratch, a
+    // person's own later end kept it, and a worker writing again a README
+    // the person had ended made the person's end its own.
+    #[test]
+    fn a_workers_end_of_a_quest_is_one_its_own_writing_made_and_no_other() {
+        a_workers_end_holds_past_a_restart();
+        a_persons_end_after_a_workers_takes_the_scratch_away();
+        a_persons_end_a_worker_wrote_over_takes_the_scratch_away();
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
