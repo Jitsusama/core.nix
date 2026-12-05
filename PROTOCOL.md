@@ -914,9 +914,18 @@ The lines are:
     another that does, which would drop them, and the names of a
     room's talks are no sibling's to hear. Where either has yet to
     say what it is the telling waits for that word, and is made at
-    the next look once the other end says it is no worker. An end
+    the next look once the other end says it is no worker. A
+    machine's own end with a node behind it, linked with an end
+    that didn't make it, opens waiting on its node, so where that
+    machine is no worker its telling too comes at the first look
+    after its node answers, not as the link opens. An end
     whose hello takes no facts never says what it is, so it is
-    told only by a machine that is no worker or one it made.
+    told only by a machine that is no worker or one it made. Two
+    limits stand. An end whose node answers that it declares
+    nothing is taken as no worker, so a sibling room whose
+    declaration reads as nothing as the link opens is told once,
+    before it says it is a worker. And each of these words is the
+    other end's own of what it is, which nothing here proves.
 12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
     byte `from` on to the end of a whole line, looked for each second:
@@ -931,9 +940,11 @@ The lines are:
     past such a stage crosses only while the link that carried the
     stage stands: the other end asks for no more of a talk whose copy
     holds one as a link opens. One it asks for again within the
-    link, for a reply that left its copy short, is followed anew,
-    until a stage past where it asked from ends it or a day passes
-    with nothing written.
+    link, for a reply that left its copy short, is carried on with
+    from where it asked; where the file holds such a stage before
+    there, only until a look finds all the file holds carried. The
+    file is read up to there for the stage by the first look whose
+    reads of it work.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1110,7 +1121,10 @@ The lines are:
     of a quest any worker began, and none its quest's ledger says a
     worker wrote, so a quest under this end's that another worker
     writes is answered until that worker writes its README, and not
-    after. Nothing above a quest is answered yet: a parent is a
+    after. A mark of a quest a worker began that the answering
+    machine can't look at is read as a mark, so nothing is answered
+    through a quest it can't say no worker began, and its log says
+    which and why. Nothing above a quest is answered yet: a parent is a
     README's word, the store keeps no lasting record of whose word a
     README is, and a worker that once wrote one could name any quest
     above it. What a ledger says a worker wrote ends with the ledger,
@@ -1419,9 +1433,14 @@ Three seams shape a link:
   couldn't write, has its talk asked for again the same way,
   whatever the other end is, so the talk doesn't go silent while
   the link stands; while the writing in a talk fails the next ask
-  for that talk waits a look, then two, doubling to eight. It is
-  asked for so though the copy holds a `replied` or `failed` stage,
-  and the other end then holds no stage against it. A link
+  for that talk waits a look, then two, doubling to eight, counted
+  for 64 talks a link: one more takes the place of the one whose
+  wait is up soonest, which is asked for at the next look, so
+  while the writing fails in more than 64 talks a look still asks
+  for one or two. It is asked for so though the copy holds a
+  `replied` or `failed` stage, and the other end, whose file holds
+  that stage, then carries what the copy lacks and follows the talk
+  no further. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names
@@ -2123,7 +2142,29 @@ shares the quest, so one refused or held up after has taken it back
 all the same, and what the worker wrote that this machine hadn't
 taken by then comes no longer. The share's answer says which stands,
 as `writing`, and a share with neither flag that finds a machine
-writing says on stderr that it leaves it so. A
+writing says on stderr that it leaves it so. A worker given a quest
+to write so is given it whole, its scratch and each attachment with
+its record, as a carried session starts from its handover. `--seat`
+in `--write`'s place gives it a seat: its mark in `given` holds the
+one line `seat`, ended as a line is, what it writes of the quest's
+record is taken as a writer's is, and it is sent what a worker left
+to read is, as the rest of this paragraph says of one, so a session
+seated there to work the quest writes its record home and is sent
+no handover. `--seat` is taken with none of `--write`, `--read` and
+`--attachments`, and its mark is written over one that gave the
+machine the attachments whole, which stderr says. A share that says
+nothing of writing leaves a seat
+as it leaves a writer, saying so on stderr, and `--read` takes its
+writing back the same way. A machine given the quest whole stays
+given so by a `--seat`, which never narrows a writing: stderr says
+that it stands and that `--read` takes it back. `--write`, and a
+carry of the quest to that machine, give a seat the rest: the mark
+is written over where it stands, never empty between, a line on
+stderr says the quest is given whole from then, and the worker is
+said what stayed home at the next look that stands. A build from
+before the seat's mark reads it as a reader's, takes nothing that
+worker writes, and writes it empty at its next share to that
+machine. A
 worker given a quest, but not to write, reads it, and is sent
 nothing of the quest's scratch, its handover or a folder named,
 which holds the carries of the seats that write it and what they
@@ -2147,6 +2188,8 @@ that is no worker, nothing, since it is sent the scratch whatever
 its mark; and where the node says neither or doesn't answer, what
 a worker would be left without. It says too that `--write` sends
 a worker the scratch and takes home what it writes of the record.
+Of a machine given a seat it says the same, as a seat, and that
+`--write` sends the scratch as well.
 A share refused, or of a quest stopped or ended, says none of it.
 A file of over 16 MiB
 that stays home so is judged by this rule alone, and the log says
@@ -2155,7 +2198,8 @@ stay home and their bytes in all at the first look that leaves one
 home, and nothing of those that join them later, until the link
 ends, says the quest to that worker no longer, or has said them to
 it, given the quest to write, or given its attachments where those
-were all that stayed. Given the quest to write, as a carry
+were all that stayed. Of a worker given a seat the line says so,
+in place of that it only reads. Given the quest to write, as a carry
 and a lane's start give a seat its own quest, the worker is said
 each of them at the next look that stands, as any worker given it
 to write is, so one of over 16 MiB that no carry names is withheld
@@ -3106,9 +3150,11 @@ the quest was offered:
 
 Either line says too what stands of the machine's writing as the
 share answers, as `writing`, where there is any to speak of: `given`
-where the machine's mark says then that it writes the quest, whether
-this share gave it so, one before it did, a carry did, or another
-gave it again while this one waited; and `taken-back` where this
+where the machine's mark says then that it writes the quest whole,
+whether this share gave it so, one before it did, a carry did, or
+another gave it again while this one waited; `seat` where the mark
+says then that it is given a seat, by this share's `--seat` or one
+before it; and `taken-back` where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.
 One held up that asked `--write` or `--attachments` ends as it
@@ -4933,7 +4979,9 @@ A node told of none looks for one at a fixed name, `queue.json` in the
 or `.local/share` under its home where that is unset or says nothing.
 It looks nowhere where it has neither or the folder isn't named whole
 from the root, and never in a temporary folder, which any account may
-write. So a room has three records and one speaks at a time: the one
+write. Looking nowhere, it says so once in its log as it starts,
+naming the folder, or that it has none, and how one is named.
+So a room has three records and one speaks at a time: the one
 its node is told of, there or not; told of none, the one found once
 anything of that name is there; and only where nothing is, its own
 login's. One found is read by every rule of a told one below. One
@@ -8199,6 +8247,24 @@ the node's sessions run as its own account. It is a connection's
 first and only ask, refused after a presence, and the node's log
 says which of the two went. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+`{"ParkOwn": {}}` marks the hold its asker runs in as parked, found
+as `EndOwn` finds it and naming none: the node writes `<id>.parked`
+(see A Held Session), empty, as a program writes it just before it
+quits to park, so the holder keeps that run parked however it ends.
+A room's session asks it because it can't write the file: the folder
+of holds is its node's alone, and one a session's account could
+write would let any session of that account mark any hold. It is
+answered `{"Ok": "Parked"}`, also where the mark stands already, or
+`{"Err": "why"}` where the process runs in no hold here or in more
+than one, can't be told from one that took its number, or the mark
+can't be written: a link in its place isn't followed. It may open a
+connection, which it then ends, or be asked on the one that holds a
+presence, which goes on after, and the node's log says which hold
+was marked. Nothing takes the mark back but the holder, once that
+run has ended: a seat whose quit then fails stays marked until its
+program next ends. `MYCELIUM_PARKED` is told as before, for a
+program that may write there. A node from before this answers it
+`{"Err": "not an ask of the worker socket: ..."}`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
@@ -8246,12 +8312,17 @@ A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
 store's, which may hold one made since the last look or one the index
 never holds; the ask for a document of it says which. While no look
-at the store has ended, the index and a record are refused as
+at the store has ended, the index, a record and a document are
+refused as
 `this node hasn't read its quest store yet; ask again`, and where the
 last look couldn't read it, as
 `this node can't read its quest store now; ask again`, whatever an
 earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
+A quest whose folder the last look left out for a fault of the disk
+under it ([Hyphae](#hyphae)) is refused in those last words too, its
+record and a document of it alike, since nothing then says whether
+the store holds it.
 
 A node that hangs from a machine (`--lends-from`), as a room's does,
 holds the quests its room was given and no others. A quest its index
@@ -8262,8 +8333,9 @@ which quests it answers this room for is that machine's to say, by its
 own record of what it gave the room, and no word of the room's. Only a
 record under the quest's own key is taken. A hold is judged first, as
 above, so a strict hold asks no machine anything, and a node that can't
-read its own store asks none either. Only what that machine could answer
-is asked for: a quest by an id shaped as one (`QEST-`, a date and six
+read its own store asks none either, nor does one for a quest whose
+folder its last look left out. Only what that machine could answer is
+asked for: a quest by an id shaped as one (`QEST-`, a date and six
 letters or digits), and a document as `README.md`, `JOURNEY.md` or a
 plainly named `.md` file in a folder of documents; any other name is
 refused here. It is the index that is looked in, so a quest the store
@@ -10558,7 +10630,7 @@ a fence closes only on a line of its own letter, at least as long,
 with nothing after it. A mark of byte order opening the file is none
 of its words. A line that is no text ends what is read of a README,
 as its end does; a read that fails part way says nothing of it, and
-stops the look as a store that can't be read does. A record is heard
+is a fault met at its quest, sorted as any is below. A record is heard
 when the newest of the documents it names last changed. One dated
 ahead of the node's clock, read once the quest's documents were
 measured, isn't counted until the clock reaches it, so a record
@@ -10587,15 +10659,47 @@ that says what was last read of it, and one never read is in no
 list, until a later look. The node's log
 says, once while it stays so, whether a store holds more entries
 than were walked, how many quests it holds past those held, how many
-a look left unread, and how many it left unwalked.
+a look left unread, how many it left unwalked, and which folders it
+left out for a fault of the disk under each, with the fault.
 
 A documents' folder that opens and can't be listed is passed over as
 one that isn't there, so one quest's folder stops no look at the
-rest. Anything else that fails on one quest says nothing of what the
-store holds and stops the look, the log naming the quest. The
-store's own path is the node's to say and is followed as any path
-the node is given, and a file with two names is the file itself:
-whoever can make a link to one in the store can read what it names.
+rest. Anything else that fails as one quest is read, at its folder,
+its README or its documents, is a fault, in one of two lists, so the
+next fault met is put in one on purpose. A fault of the disk under
+the quest leaves its folder out of the look, and the look goes on:
+`EIO`, what it holds can't be read, and `ESTALE`, it is no longer
+what the file system that served it holds. The quest is then in no
+list, and watchers are told it went where it was in one before,
+until a look reads its folder again, which lists it by what was last
+read of its README. A fault of the node's own says the node can't
+read now and nothing of that quest, so it stops the look, the log
+naming the quest, and the index stands as it was: `EMFILE`, `ENFILE`
+and `ENOMEM`, and any fault not yet named in either list, as
+`EUCLEAN` and `EBADMSG` are not. A read of a README that fails and
+names no fault of the system's is taken as `EIO`.
+
+One look leaves out 8 folders. A ninth such fault is the store's own
+and stops the look, the log naming the eight before it: a disk that
+fails under every quest, while the store's own folder still lists,
+says nothing of which quests there are, and each fault may be one
+the disk was slow to say, so a look waits on nine at most. A look
+that left a folder out and read no quest is the store's own fault
+too, however few folders the store holds, and stops, the log naming
+each folder with its fault: where nothing reads, nothing tells one
+bad folder from a bad disk, so a store of one quest whose folder
+faults is refused whole. A look that left no folder out is read as
+it stands, whatever it found. A README read whole is charged to the
+64 MiB above though its quest is then left out for a fault at its
+documents. What is charged to no most is a README whose read failed
+part way and the entries walked before a fault, of the folders left
+out and of the one more that stops a look: 9 MiB of READMEs and
+36,864 entries at most.
+
+The store's own path is the node's to say and is followed as any
+path the node is given, and a file with two names is the file
+itself: whoever can make a link to one in the store can read what it
+names.
 
 The store is looked at only as it is asked for: before a get or a
 list of the kind takes its turn, where it wasn't looked at within the
@@ -10620,9 +10724,11 @@ are, with what the look before it found, which is nothing where
 there was none. A look under way a minute is a store that stopped
 answering: until it ends, what is held reads as a store that can't
 be read. A look that stops short is one too, and the next is made.
-A store that is there and can't be read, as one whose disk
-fails, leaves the index as it stood and is said in the log once
-while it stays so: only a store that isn't there holds no quest.
+A store that is there and can't be read, as one whose own folder
+can't be listed, or whose disk fails under more folders than a look
+leaves out or under every quest a look reached, leaves the index as
+it stood and is said in the log once while it stays so: only a store
+that isn't there holds no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
 nobody as a kind, and answers a session that reads the realm by an
@@ -10886,13 +10992,26 @@ the node last judged them before the read, the later of a judgement
 begun once the jobs were read. A session in the hold that came
 between the two, or whose state, since when it stands so, or last
 turn's end changed between them, bars the end, since the jobs' read
-may have missed what it took up meanwhile; one whose presence says
-neither of the last two as a time bars it where that presence was
-written again. A change the store's watch hasn't told it of by the
-later look may still be missed. Where the sessions aren't judged again
-within ten seconds of the jobs' read the end is refused too, sooner
-than a node relaying the end stops waiting for its answer where the
-jobs' read itself was short. Either is to be asked again.
+may have missed what it took up meanwhile. A presence may say
+`changed`: an ISO time, a string written as `at` is, which a harness
+that says it writes as it first writes the presence and again each
+time its session goes from idle to a run or from a run to idle, and at
+no beat. The node reads it where it reads as a time no later than the
+node's own clock as the later look is made, and a change in it then
+bars the end too. A `changed` that is absent, no such string, or ahead
+of that clock says nothing, and its presence is read as if it said
+none. A session whose presence says none of the three as a time, read
+so, bars the end where that presence was written again, so a beat of
+it between the looks does: a harness may say since when only while a
+run is under way and a turn's end only once a model call has ended, as
+pi's does by its owner's reading, so a lane idle since it started may
+say neither, and is told by `changed` once its harness writes it. Each
+mark is compared as it is written. A change the store's watch hasn't
+told it of by the later look may still be missed. Where the sessions
+aren't judged again within ten seconds of the jobs' read the end is
+refused too, sooner than a node relaying the end stops waiting for its
+answer where the jobs' read itself was short. Either is to be asked
+again.
 Each refusal opens with its word, as a link's answer is
 plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 (for one at work or waiting on its job, or one that came or changed
@@ -10913,7 +11032,16 @@ and what that machine answers may be that it holds the id no longer.
 A machine sent an end is waited on for the hold's ten seconds and
 the thirty a steer is answered in; one silent past that may still
 end it. A holder that no longer answers on its socket has
-its stale record taken away, and nothing it names is signalled. The
+its stale record taken away, and nothing it names is signalled. One
+whose record is longer than is read (below), so that what it names
+can't be told, stands in no list. An end asked of its own machine's
+node is answered as one of an id held nowhere, since that node
+looks in the list first. An end that reaches the hold without the
+list, a person's over a link, a starter's of a start it relayed or
+that of a sprout never present, is refused while anything answers
+at its socket, nothing signalled and nothing of it taken away;
+once nothing answers, such an end takes what it left as a stale
+record goes. The
 program's process group is told to end (`TERM`) and has ten seconds,
 then its holder is told; what still runs is killed, and the answer's
 `ending` says which, `gently` or `killed`. Its record and socket go,
@@ -10931,7 +11059,11 @@ holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,
-wherever what is held is listed. Each start of
+wherever what is held is listed. A record passed over for its
+length is named in the log of whatever read it, once for each
+record's path while that process runs, and not again where it
+comes back within the bound and passes it once more, since its
+holder may well run and stands in no list meanwhile. Each start of
 the program, the first and every one after a park, has the person's
 environment as their service manager has it then (systemd's user
 manager's `Environment`, read with `busctl`), over the one its holder
@@ -11114,7 +11246,12 @@ whose quit hangs, as one on a Mac did on a name lookup, is ended by a
 signal, which says no code, and its holder would otherwise end its
 window. The file is taken away after each run, so a later run's end is
 judged on its own word. A run ended by a signal with no such file
-written ends its holder, as before 21 November 2026.
+written ends its holder, as before 21 November 2026. A room's session
+may not write in the folder of holds, so it runs
+`mycelium holds self park`, which asks its node to write the file,
+`{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
+its answer and fails where it is refused or answered neither; told
+no worker socket it marks nothing and says so.
 
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,

@@ -75,6 +75,35 @@ fn what_is_held_is_read_while_a_pipe_stands_among_its_records() {
     );
 }
 
+// Round council-20261205T185859974-000004 (F10) on #1098, and KP0L6A
+// d004fbc7: a running hold whose record went past the bound left
+// every list in silence.
+#[test]
+fn a_record_passed_over_for_its_length_is_said_once() {
+    // The most bytes of a record that are read.
+    const MOST: usize = 8 << 20;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    holds(dir.path(), "cd34", MOST);
+    holds(dir.path(), "ef56", MOST + 1);
+    assert_eq!(ids_held(dir.path()), ["cd34"], "the one within the bound");
+    assert_eq!(ids_held(dir.path()), ["cd34"], "and so again");
+    let folder = dir.path().display().to_string();
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains(&folder))
+        .collect();
+    assert_eq!(
+        said.len(),
+        1,
+        "one line however often it is read, and none of the record as long as the \
+         bound: {said:?}"
+    );
+    assert!(
+        said[0].contains("ef56.json") && said[0].contains("longer than"),
+        "it names the record and says why: {said:?}"
+    );
+}
+
 // Round 000093: what a held program leaves among the records is read
 // only so far and through no link, and a record as long as the bound
 // is a record still. This holds what is listed, not that the length

@@ -505,6 +505,79 @@ fn a_node_told_of_no_record_says_the_runs_of_the_one_in_its_data_home() {
     );
 }
 
+/// What a node started in a home of its own, as `start` changes the
+/// start, said on its log by the time it served and was stopped.
+fn said_by_a_node(start: impl FnOnce(&mut std::process::Command, &Path)) -> String {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let said = home.join("said");
+    let mut node = mycelium(home, &["node"]);
+    node.current_dir(home)
+        .stderr(fs::File::create(&said).expect("somewhere to say"));
+    start(&mut node, home);
+    let node = node.spawn().expect("the node starts");
+    drop(serving_at(home));
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+    said
+}
+
+// Council 000052: nothing started a node whose data home isn't named
+// whole from the root, so the lines that have it say it looks for no
+// record there could go, or say it twice, and every test still pass.
+#[test]
+fn a_node_whose_data_home_isn_t_whole_from_the_root_says_it_looks_for_no_record() {
+    let unlooked = |said: &str| {
+        let of_it = |line: &&str| line.contains("looks for none in its data home");
+        said.lines()
+            .filter(of_it)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    // Its unit names no record, so it starts itself again, and the
+    // start that serves is the one that says it.
+    let said = said_by_a_node(|node, _| {
+        node.env("XDG_DATA_HOME", "share")
+            .env("MYCELIUM_QUEUE_RECORD", "");
+    });
+    let lines = unlooked(&said);
+    assert!(
+        matches!(lines.as_slice(), [one] if one.contains("\"share\"")),
+        "it says once, by name, the data home it looks for no record in: {said}"
+    );
+    let said = said_by_a_node(|node, home| {
+        node.env("XDG_DATA_HOME", "share")
+            .arg("--queue-record")
+            .arg(home.join("queue.json"));
+    });
+    assert!(
+        unlooked(&said).is_empty(),
+        "told of a record, it looks for none anyway and says nothing: {said}"
+    );
+    let said = said_by_a_node(|_, _| {});
+    assert!(
+        unlooked(&said).is_empty(),
+        "and one whose data home is whole from the root says nothing: {said}"
+    );
+    // As a unit that names no data home starts one: it is the folder
+    // under its home, which the line reads as where it looks does.
+    let said = said_by_a_node(|node, _| {
+        node.env_remove("XDG_DATA_HOME");
+    });
+    assert!(
+        unlooked(&said).is_empty(),
+        "nor does one whose data home is the one under its home: {said}"
+    );
+}
+
 // A unit that counted the node's start says so, and the node then
 // counts none: a start already counted beside its link is no second.
 #[test]
