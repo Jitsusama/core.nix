@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mycelium::share::ledger::Ledgers;
 use serde_json::Value;
@@ -39,6 +39,15 @@ fn on_kestrel(home: &Path, command: &str, args: &[&str]) -> (Output, Value) {
         )
     });
     (ran, line)
+}
+
+/// The quest's record under `home`, for a share there to find.
+fn recorded(home: &Path) {
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
 }
 
 #[test]
@@ -137,6 +146,401 @@ fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
     assert!(record.join("README.md").exists(), "and its record stays");
 }
 
+// KP0L6A fa0993b6, 5 December: a share that says nothing of writing
+// leaves a quest given to write as it stands, so taking the writing back
+// is asked by name, and said in the answer and on stderr when it took
+// any. Council 000078 on that change: the answer said nothing of a
+// machine left writing, so it says that too.
+#[test]
+fn a_share_takes_the_writing_back_only_when_asked_by_name() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = |more: &[&str]| {
+        let (ran, line) = share(
+            home,
+            &[&["--to", "skiff", "--wait", "--within", "1"], more].concat(),
+        );
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert_eq!(
+            said.contains("stays given to skiff to write"),
+            more.is_empty() && line["writing"] == "given",
+            "a share that names no writing says where it leaves a machine writing: {said}"
+        );
+        (line, said.contains("only to read from now"))
+    };
+
+    let (line, said) = to_skiff(&[]);
+    assert_eq!(
+        (line.get("writing"), said),
+        (None, false),
+        "a machine that only reads is said nothing of writing: {line}"
+    );
+    let (line, _) = to_skiff(&["--write"]);
+    assert_eq!(mark(), b"write\n", "given to write");
+    assert_eq!(line["writing"], "given", "and the answer says so: {line}");
+    let (line, said) = to_skiff(&[]);
+    assert_eq!(
+        mark(),
+        b"write\n",
+        "a share that names no writing leaves it"
+    );
+    assert_eq!(
+        (&line["writing"], said),
+        (&Value::from("given"), false),
+        "and says it writes still: {line}"
+    );
+
+    let (line, said) = to_skiff(&["--read"]);
+    assert_eq!(mark(), b"", "asked by name, the writing is taken back");
+    assert_eq!(line["writing"], "taken-back", "the answer says so: {line}");
+    assert!(said, "and so does stderr");
+
+    let (line, said) = to_skiff(&["--read"]);
+    assert_eq!(mark(), b"", "asked again, it stays given to read");
+    assert_eq!(
+        (line.get("writing"), said),
+        (None, false),
+        "and nothing is said taken back that wasn't: {line}"
+    );
+}
+
+// Council 000080: `--read` took the writing back only once the quest was
+// shared, so one refused for a reason that is none of the writing's left
+// the machine writing, and the answer of a share refused said nothing of
+// writing, as it does of a machine that only reads. The writing is taken
+// back first, and every answer says what stands of it.
+#[test]
+fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    // A folder of its scratch that can't be shared refuses the share.
+    let refused = |more: &[&str]| {
+        let (ran, line) = share(
+            home,
+            &[&to_skiff[..], &["--scratch", "../out"], more].concat(),
+        );
+        assert!(!ran.status.success(), "a share refused fails");
+        assert_eq!(line["reason"], "refused", "{line}");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        let said = (
+            said.contains("stays given to skiff to write"),
+            said.contains("only to read from now"),
+        );
+        (line, said)
+    };
+
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let (line, said) = refused(&[]);
+    assert_eq!(mark(), b"write\n", "a share refused leaves the writing");
+    assert_eq!(line["writing"], "given", "and says it stands: {line}");
+    assert_eq!(said, (true, false), "on stderr too");
+
+    let (line, said) = refused(&["--read"]);
+    assert_eq!(mark(), b"", "refused, it took the writing back as asked");
+    assert_eq!(line["writing"], "taken-back", "and says so: {line}");
+    assert_eq!(said, (false, true), "on stderr too");
+    let (line, said) = refused(&[]);
+    assert!(
+        line.get("writing").is_none(),
+        "and nothing of it after: {line}"
+    );
+    assert_eq!(said, (false, false), "nor on stderr");
+}
+
+// Council 000082: nothing held the mark's reading to the gifts' folder,
+// so a name that is no folder's would be answered by a file beside it.
+#[test]
+fn a_share_to_no_folders_name_reads_no_mark_and_says_nothing_of_writing() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let within = ["--wait", "--within", "1"];
+    let (_, line) = share(home, &[&["--to", "skiff", "--write"], &within[..]].concat());
+    assert_eq!(line["writing"], "given", "the gifts' folder stands: {line}");
+    // A mark's words beside the gifts' folder, where `../tern` leads.
+    let beside = home.join("s/mycelium/tern");
+    fs::create_dir_all(&beside).expect("a folder beside");
+    fs::write(beside.join(QUEST), "write\n").expect("a file there");
+
+    for more in [&[][..], &["--read"], &["--write"]] {
+        let (ran, line) = share(home, &[&["--to", "../tern"], &within[..], more].concat());
+        assert_eq!(line["reason"], "refused", "with {more:?}: {line}");
+        assert!(
+            line.get("writing").is_none(),
+            "no mark is read for it with {more:?}: {line}"
+        );
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !said.contains("stays given") && !said.contains("only to read"),
+            "and nothing is said of its writing with {more:?}: {said}"
+        );
+        assert_eq!(
+            fs::read(beside.join(QUEST)).expect("the file beside"),
+            b"write\n",
+            "nor is the file written with {more:?}"
+        );
+    }
+}
+
+// Council 000082: a writing that couldn't be taken back was refused in
+// the system's bare words, which said neither what failed nor what stood.
+#[test]
+fn a_writing_that_cant_be_taken_back_is_said_to_stand() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    fs::set_permissions(&mark, fs::Permissions::from_mode(0o444)).expect("its mark kept");
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    if fs::read(&mark).expect("its mark").is_empty() {
+        // Root writes past a mode, so only another account is kept out.
+        assert_eq!(line["writing"], "taken-back", "{line}");
+        return;
+    }
+
+    assert!(!ran.status.success(), "a share that couldn't fails");
+    assert_eq!(line["reason"], "refused", "{line}");
+    assert_eq!(line["writing"], "given", "it writes still: {line}");
+    let why = line["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("stays given to skiff to write") && why.contains("couldn't be taken back"),
+        "and why says what failed and what stands: {line}"
+    );
+}
+
+// Council 000082: the answer of a share held up is made apart from any
+// other, and nothing held it to say the writing, nor held `taken-back`
+// to the mark as the share answers: writing given again while the share
+// waited was said taken back.
+#[test]
+fn a_share_held_up_says_the_writing_by_the_mark_as_it_answers() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let machines = ["skiff", "tern"];
+    let mark = |machine: &str| home.join("s/mycelium/given").join(machine).join(QUEST);
+    for machine in machines {
+        let (_, line) = share(
+            home,
+            &["--to", machine, "--wait", "--within", "1", "--write"],
+        );
+        assert_eq!(line["writing"], "given", "{machine} writes: {line}");
+    }
+    let held = Ledgers::in_state(&home.join("s/mycelium"))
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let asked = machines.map(|machine| {
+        let (at, tell) = (home.to_owned(), tell.clone());
+        thread::spawn(move || {
+            let read = ["--to", machine, "--wait", "--within", "1", "--read"];
+            let _ = tell.send((machine, share(&at, &read)));
+        })
+    });
+
+    // Each takes the writing back while the ledger is held, and tern is
+    // given it again before either answers, ten seconds past its one.
+    let ends = Instant::now() + Duration::from_secs(8);
+    while machines
+        .iter()
+        .any(|machine| fs::read(mark(machine)).is_ok_and(|mark| !mark.is_empty()))
+    {
+        assert!(
+            Instant::now() < ends,
+            "--read takes the writing back while the quest's ledger is held"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write(mark("tern"), "write\n").expect("given to write again");
+    let said: Vec<_> = machines
+        .iter()
+        .filter_map(|_| told.recv_timeout(Duration::from_secs(30)).ok())
+        .collect();
+    drop(held);
+    for ran in asked {
+        ran.join().expect("the share ended");
+    }
+    let of = |machine: &str| {
+        let (_, (ran, line)) = said
+            .iter()
+            .find(|(named, _)| *named == machine)
+            .expect("it says what it found while its ledger is held");
+        assert_eq!(line["reason"], "refused", "held up: {line}");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        (line["writing"].clone(), said)
+    };
+
+    let (writing, stderr) = of("skiff");
+    assert_eq!(writing, "taken-back", "held up, it says what it took");
+    assert!(stderr.contains("only to read from now"), "{stderr}");
+    assert_eq!(fs::read(mark("skiff")).expect("its mark"), b"");
+    let (writing, _) = of("tern");
+    assert_eq!(writing, "given", "given again since, tern is said to write");
+}
+
+// Council 000084: a --read says as it takes the writing back that the
+// machine only reads from now, and said no more when another gave the
+// writing again before it answered, as a carry waiting on the same
+// ledger does: its stderr promised what its answer's `writing` denied.
+#[test]
+fn a_read_whose_writing_is_given_again_says_so_as_it_answers() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    let held = Ledgers::in_state(&home.join("s/mycelium"))
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let _ = tell.send(share(&at, &[&to_skiff[..], &["--read"]].concat()));
+    });
+
+    // Its writing is taken back while the ledger is held, and given
+    // again before the share answers, ten seconds past its one.
+    let ends = Instant::now() + Duration::from_secs(8);
+    while fs::read(&mark).is_ok_and(|mark| !mark.is_empty()) {
+        assert!(
+            Instant::now() < ends,
+            "no writing was taken back within eight seconds of the share's start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write(&mark, "write\n").expect("given to write again");
+    let said = told.recv_timeout(Duration::from_secs(30));
+    drop(held);
+    asked.join().expect("the share ended");
+    let (ran, line) = said.expect("it says what it found while its ledger is held");
+    assert_eq!(line["writing"], "given", "given again since: {line}");
+    assert!(
+        !ran.status.success() && line["reason"] == "refused",
+        "it ends by what its wait found, held up: {line}"
+    );
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    let took = stderr.find("only to read from now");
+    let again = stderr.find("is given to skiff to write again");
+    assert!(
+        took.is_some() && took < again,
+        "what it said as it took the writing back is mended as it answers: {stderr}"
+    );
+    let takes = format!("`mycelium share {QUEST} --to skiff --wait --read` takes it back");
+    assert!(
+        stderr[again.unwrap_or_default()..].contains(&takes),
+        "with the command that takes it back: {stderr}"
+    );
+
+    // Asked again, it takes back what was given since, and none gives it.
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    assert_eq!(line["writing"], "taken-back", "{line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        stderr.contains("only to read from now") && !stderr.contains("to write again"),
+        "and a writing that stays taken back is said no more of: {stderr}"
+    );
+}
+
+// Council 000088: a --read that found no writing to take back, the
+// machine given it since by another, as a carry of the quest waiting
+// on its ledger gives it, answered `given` with not a word on stderr,
+// though the person asked by name that the machine only read. A pipe
+// at the mark holds the share at its first look, so the writing is
+// given after that look and before any other.
+#[test]
+fn a_read_that_took_nothing_says_a_writing_given_as_it_waited() {
+    use rustix::fs::{Mode, OFlags};
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    fs::create_dir_all(mark.parent().expect("its folder")).expect("the gifts' folder");
+    let piped = Command::new("mkfifo")
+        .arg(&mark)
+        .status()
+        .expect("mkfifo runs");
+    assert!(piped.success(), "a pipe");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let _ = tell.send(share(&at, &[&to_skiff[..], &["--read"]].concat()));
+    });
+    // A pipe nothing reads can't be opened to write without waiting.
+    let ends = Instant::now() + Duration::from_secs(8);
+    let looking = loop {
+        let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        if let Ok(opened) = rustix::fs::open(&mark, flags, Mode::empty()) {
+            break opened;
+        }
+        assert!(
+            Instant::now() < ends,
+            "the share looked at no mark within eight seconds of its start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    };
+    // Given under its look, which then reads nothing to take back.
+    let given = home.join("given-since");
+    fs::write(&given, "write\n").expect("a mark");
+    fs::rename(&given, &mark).expect("given to write since");
+    drop(looking);
+    let (ran, line) = told
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the share answers");
+    asked.join().expect("the share ended");
+    assert_eq!(line["writing"], "given", "given since: {line}");
+    assert!(
+        !ran.status.success() && line["reason"] == "no-node",
+        "it ends by what its wait found, no node there: {line}"
+    );
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !stderr.contains("only to read from now"),
+        "it took no writing back: {stderr}"
+    );
+    assert!(
+        stderr.contains("is given to skiff to write as this share answers, though --read"),
+        "and says the machine writes all the same: {stderr}"
+    );
+    let takes = format!("`mycelium share {QUEST} --to skiff --wait --read` takes it back");
+    assert!(
+        stderr.contains(&takes),
+        "with the command that takes it back: {stderr}"
+    );
+
+    // A share that asks no --read is said nothing of taking it back.
+    for gift in [&[][..], &["--write"][..]] {
+        let (ran, line) = share(home, &[&to_skiff[..], gift].concat());
+        assert_eq!(line["writing"], "given", "the writing stands: {line}");
+        let stderr = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !stderr.contains("takes it back"),
+            "and nothing says what takes it back: {stderr}"
+        );
+    }
+}
+
 // 5HJZ8Z 6ae39bcb: a share waits for whoever on its machine holds the
 // quest's ledger, as the node's link does while it reads a handover's
 // bundles, and did so before its clock began, so `--within` bound nothing
@@ -180,4 +584,37 @@ fn a_share_held_up_before_its_wait_says_so_by_its_bound() {
     let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
     assert_eq!(line["reason"], "no-node", "let go, it is shared: {line}");
     assert_eq!(line["files"], 1, "{line}");
+}
+
+// Council 000090: a --read that found a writing and couldn't take it
+// back answered that it stands and why, and was then told on stderr
+// that another gave the writing since and that the command it had just
+// run takes it back: no other gave it, and that command had just failed.
+#[test]
+fn a_read_that_couldnt_take_the_writing_back_is_told_of_no_other_giving_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    fs::set_permissions(&mark, fs::Permissions::from_mode(0o444)).expect("its mark kept");
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    if fs::read(&mark).expect("its mark").is_empty() {
+        // Root writes past a mode, so only another account is kept out.
+        return;
+    }
+
+    assert_eq!(line["writing"], "given", "it writes still: {line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        stderr.contains("couldn't be taken back"),
+        "stderr says why it stands: {stderr}"
+    );
+    assert!(
+        !stderr.contains("gave it since") && !stderr.contains("takes it back"),
+        "and nothing of another giving it, nor of a command that takes it back: {stderr}"
+    );
 }

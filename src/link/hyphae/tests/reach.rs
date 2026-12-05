@@ -1,0 +1,238 @@
+//! Proves which quests an end reaches by this machine's own marks: one
+//! it was given that is shared still in its own right, and one under
+//! such a quest, the walk up reading no README this machine knows may
+//! be a worker's word; nothing above a quest.
+
+use super::*;
+use crate::share::exchange::Begun;
+
+// KP0L6A's rulings of 5 December 2026 (07601f76, b40fb479), on HBZALA's
+// word that lanes on a room run unfenced: an end reads what it was
+// given and what hangs under it, by this machine's own record, never
+// by an id it supplies alone; nothing above, until the store keeps a
+// record of whose word a README is; and nothing of a quest a person
+// stopped sharing, whatever mark stands.
+#[test]
+fn an_end_reaches_a_quest_it_was_given_and_those_under_it_and_none_above() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    for (id, how) in [
+        (GIVEN, "the quest it was given"),
+        (UNDER, "one under it, which skiff shares with nobody"),
+        (DEEPER, "one under that"),
+    ] {
+        assert!(reaches(&places, "tern", id), "tern reaches {how}");
+    }
+    // Folders that are no quest's, each naming the given quest above it.
+    for stray in ["notes", "QEST-20261116-under2"] {
+        quest(&places, stray, Some(GIVEN));
+    }
+    for (id, how) in [
+        (ABOVE, "the quest above the one it was given"),
+        (TOP, "the one above that"),
+        (SIBLING, "a sibling of the quest it was given"),
+        (STRANGER, "a quest apart from its own"),
+        (OSPREYS, "a quest given to another end"),
+        (ABSENT, "a quest this machine doesn't hold"),
+        ("", "no id"),
+        (
+            "../QEST-20261116-KESTRL",
+            "a path to the quest it was given",
+        ),
+        ("notes", "a folder that is no quest's, whatever it names"),
+        ("QEST-20261116-under2", "an id shaped as no quest's is"),
+    ] {
+        assert!(!reaches(&places, "tern", id), "tern doesn't reach {how}");
+    }
+    assert!(
+        reaches(&places, "osprey", OSPREYS) && !reaches(&places, "osprey", GIVEN),
+        "each end reaches by its own marks"
+    );
+    assert!(
+        !reaches(&places, "kestrel", GIVEN),
+        "an end given nothing reaches nothing"
+    );
+    // A quest under the given one that a person stopped sharing is
+    // answered nothing, and nor is what hangs under it.
+    shared(&places, UNDER);
+    (places.ledgers().stop(UNDER)).expect("stopped by a person");
+    assert!(
+        reaches(&places, "tern", GIVEN)
+            && !reaches(&places, "tern", UNDER)
+            && !reaches(&places, "tern", DEEPER),
+        "a quest a person stopped sharing is answered to nobody, with what is under it"
+    );
+    // And the given quest itself, whatever mark stands.
+    (places.ledgers().stop(GIVEN)).expect("stopped by a person");
+    assert!(places.given("tern", GIVEN), "its mark stands");
+    assert!(
+        !reaches(&places, "tern", GIVEN),
+        "a quest given and shared no longer is answered nothing"
+    );
+}
+
+// Our council's round of 5 December 2026 broke the first rule three
+// ways, each through a README a worker may have written: a quest's
+// parent is its README's word. So nothing above a quest is reached,
+// and the walk up from one reads no README of a quest the asking end
+// was given or any worker began.
+#[test]
+fn a_readme_a_worker_may_have_written_leads_to_no_quest() {
+    const FORGED: &str = "QEST-20261116-FORGED";
+    const CHILD: &str = "QEST-20261116-CHILD1";
+    const BEGUN: &str = "QEST-20261116-BEGUN1";
+    const NAMES: &str = "QEST-20261116-NAMES1";
+    const OSPREY_BEGAN: &str = "QEST-20261116-OBEGUN";
+    const NAMES_OSPREYS: &str = "QEST-20261116-ONAMES";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let reached = |id: &str| reaches(&places, "tern", id);
+
+    // A quest tern writes names any quest above it.
+    quest(&places, VICTIM, Some(STRANGER));
+    quest(&places, WRITTEN, Some(VICTIM));
+    shared(&places, WRITTEN);
+    (places.give_to_write("tern", WRITTEN)).expect("given to tern to write");
+    assert!(reached(WRITTEN), "tern reaches the quest it writes");
+    for id in [VICTIM, STRANGER] {
+        assert!(
+            !reached(id),
+            "the parent a quest tern writes names is tern's own word, so {id} isn't reached"
+        );
+    }
+
+    // A quest tern wrote names the quest tern was given above it, and a
+    // person then stops sharing it: its README is tern's word still.
+    quest(&places, FORGED, Some(GIVEN));
+    quest(&places, CHILD, Some(FORGED));
+    shared(&places, FORGED);
+    (places.give_to_write("tern", FORGED)).expect("given to tern to write");
+    assert!(
+        reached(FORGED) && reached(CHILD),
+        "while it is shared, it and what is under it are reached"
+    );
+    (places.ledgers().stop(FORGED)).expect("stopped by a person");
+    assert!(
+        !reached(FORGED) && !reached(CHILD),
+        "once a person stopped sharing it, what its README names above it leads nowhere"
+    );
+
+    // A quest tern began is here by tern's word alone, at an id tern
+    // chose: it is tern's to read, and anchors nothing that names it.
+    assert!(matches!(places.begin_for("tern", BEGUN), Ok(Begun::Taken)));
+    quest(&places, BEGUN, Some(GIVEN));
+    quest(&places, NAMES, Some(BEGUN));
+    assert!(reached(BEGUN), "the quest it began is its own");
+    assert!(
+        !reached(NAMES),
+        "a quest naming one tern began above it is under no quest skiff gave tern"
+    );
+    // Nor does one another worker began lead to the quest tern was given.
+    assert!(matches!(
+        places.begin_for("osprey", OSPREY_BEGAN),
+        Ok(Begun::Taken)
+    ));
+    quest(&places, OSPREY_BEGAN, Some(GIVEN));
+    quest(&places, NAMES_OSPREYS, Some(OSPREY_BEGAN));
+    assert!(
+        !reached(OSPREY_BEGAN) && !reached(NAMES_OSPREYS),
+        "the README of a quest any worker began is never walked"
+    );
+}
+
+// Our council's re-read of 5 December 2026 found two more ways in. A
+// quest a person stopped sharing has a ledger again, its stop standing,
+// once a quest under it is shared: one kept for its README alone, as
+// the quest above another. And a quest another worker was given to
+// write is none the asking end was given, so its README, that worker's
+// word, was walked. A quest's ledger says what a worker wrote of it.
+#[test]
+fn a_ledger_kept_for_a_readme_alone_anchors_nothing_and_a_readme_a_worker_wrote_is_not_walked() {
+    const THEIRS: &str = "QEST-20261116-THEIRS";
+    const BELOW: &str = "QEST-20261116-BELOW1";
+    const ONCE: &str = "QEST-20261116-ONCE01";
+    const AFTER: &str = "QEST-20261116-AFTER1";
+    const ENDED: &str = "QEST-20261116-ENDED1";
+    const KID: &str = "QEST-20261116-KID001";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let reached = |id: &str| reaches(&places, "tern", id);
+    // What the share keeps once it takes a README `worker` wrote of `id`.
+    let wrote = |worker: &str, id: &str| {
+        let mut held = places.ledgers().hold(id).expect("its ledger held");
+        let written = held.ledger.written.entry(worker.to_owned()).or_default();
+        written.insert("README.md".to_owned(), 1);
+        held.keep().expect("its ledger kept");
+    };
+
+    // A quest under tern's that osprey was given to write.
+    quest(&places, THEIRS, Some(GIVEN));
+    quest(&places, BELOW, Some(THEIRS));
+    shared(&places, THEIRS);
+    (places.give_to_write("osprey", THEIRS)).expect("given to osprey to write");
+    assert!(
+        reached(THEIRS) && reached(BELOW),
+        "a quest under tern's is reached while its README is skiff's own word"
+    );
+    wrote("osprey", THEIRS);
+    assert!(
+        !reached(THEIRS) && !reached(BELOW),
+        "a README the ledger says a worker wrote is that worker's word, and leads nowhere"
+    );
+    assert!(
+        reaches(&places, "osprey", THEIRS),
+        "osprey reaches it still, as the quest it was given"
+    );
+
+    // A quest tern wrote, naming tern's quest above it, then taken back
+    // from tern alone: its README is tern's word still.
+    quest(&places, ONCE, Some(GIVEN));
+    quest(&places, AFTER, Some(ONCE));
+    shared(&places, ONCE);
+    (places.give_to_write("tern", ONCE)).expect("given to tern to write");
+    wrote("tern", ONCE);
+    assert!(reached(ONCE) && reached(AFTER), "while it is given to tern");
+    places
+        .take_back("tern", ONCE)
+        .expect("taken back from tern");
+    assert!(
+        !reached(ONCE) && !reached(AFTER),
+        "a quest taken back from the end that wrote its README is reached no longer, nor \
+         is what hangs under it"
+    );
+
+    // A quest skiff stopped sharing of its own accord, the mark of its
+    // gift standing, has a ledger again for its README alone once a
+    // quest under it is shared by name.
+    quest(&places, ENDED, None);
+    quest(&places, KID, Some(ENDED));
+    shared(&places, ENDED);
+    places.give("tern", ENDED).expect("given to tern");
+    assert!(reached(ENDED) && reached(KID), "while it is shared");
+    places.ledgers().end(ENDED).expect("shared no longer");
+    places.offer(KID, &[]).expect("the quest under it shared");
+    let ledgers = places.ledgers();
+    assert!(
+        ledgers.shares(ENDED) && !ledgers.unshared(ENDED) && places.given("tern", ENDED),
+        "a ledger is kept for the quest above, with no stop of a person's"
+    );
+    assert!(
+        !reached(ENDED) && !reached(KID),
+        "a quest shared for its README alone is none shared still, so it anchors nothing"
+    );
+
+    // And so has one a person stopped sharing, the stop standing.
+    ledgers.stop(GIVEN).expect("stopped by a person");
+    places.offer(UNDER, &[]).expect("the quest under it shared");
+    assert!(
+        ledgers.shares(GIVEN) && ledgers.unshared(GIVEN),
+        "the stopped quest has a ledger again, and its stop stands"
+    );
+    for id in [GIVEN, UNDER, DEEPER] {
+        assert!(
+            !reached(id),
+            "a quest a person stopped sharing is answered nothing, nor is {id} under it, \
+             whatever is shared below"
+        );
+    }
+}

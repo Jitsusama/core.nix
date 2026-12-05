@@ -47,6 +47,9 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // be read from the node the tests run under, and a machine too
         // where that session's realm is the one asked.
         .env_remove("MYCELIUM_WORKER_SOCKET")
+        // Nor the queue's record a room's node is told of, which a node
+        // started here would say in its log it can't read.
+        .env_remove("MYCELIUM_QUEUE_RECORD")
         .stdin(Stdio::null());
     command
 }

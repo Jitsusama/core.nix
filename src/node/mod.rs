@@ -1768,6 +1768,11 @@ pub struct Given {
     /// whatever else runs there, so a node standing in for another
     /// machine, as a test's does on its builder, leaves it unsaid.
     pub counts_busy: bool,
+    /// The queue's record another account than its own keeps, as a
+    /// room's worker does, read for what its machine's queue would start
+    /// now ([`facts::Sources::told_queue`]); none where its own account
+    /// keeps the queue.
+    pub queue_record: Option<PathBuf>,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -3107,7 +3112,24 @@ fn unreached_as(state: Readiness) -> bool {
 /// to book, so it only leaves this realm's machines, once, and only
 /// within [`UNNAMED_LOOKED_FOR`] of its time. Answers the makes booked as
 /// let go.
-fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Made> {
+///
+/// A make booked as let go has its machine said left by this node
+/// ([`store::left`]), once, where the realm lists it, whatever the
+/// machine said of its own leaving: one that said it leaves at its time
+/// or declared nothing has no other word of this node's that it went,
+/// and a secret ask from such a room, which waits on that word
+/// ([`Shared::rooms_let_go`]), would wait out its hour. One listed no
+/// more is only booked, since a record that can't be read for a minute
+/// reads the same. None is said of a name `newer` says the node books
+/// at another place than the make's: a later make's, whose line the
+/// book may never have kept, and told from the ended one by its place
+/// alone.
+fn let_go_ended(
+    book: &Book,
+    store: &impl Store,
+    now: jiff::Timestamp,
+    newer: impl Fn(&Made) -> bool,
+) -> Vec<Made> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
@@ -3132,7 +3154,8 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     let unreached = |name: &str| listed(name).is_none_or(|one| unreached_as(one.state));
     // One that declared nothing has no time to leave by, as
     // [`store::left`] says, and one already left needn't be again, so
-    // neither is tried each minute.
+    // a make naming no realm, which nothing books, tries neither each
+    // minute.
     let leaves = |name: &str| {
         !living.contains(name)
             && listed(name).is_some_and(|one| {
@@ -3142,6 +3165,14 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
                         .as_ref()
                         .is_some_and(|said| !said.has_left(now))
             })
+    };
+    // One this node already said left isn't said so again, as where
+    // the book couldn't be written the minute before, or a name was
+    // made twice.
+    let unsaid = |made: &Made| {
+        let name = &made.machine[..];
+        let held = living.contains(name) || newer(made);
+        !held && listed(name).is_some() && store.left_at(name).is_none()
     };
     let why = "its time was up and no link reached it";
     let mut gone = Vec::new();
@@ -3153,7 +3184,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
         if !unreached(&made.machine) {
             continue;
         }
-        if leaves(&made.machine) {
+        if unsaid(made) {
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
@@ -3753,6 +3784,15 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
     }
 }
 
+/// The queue's record a node is told of, which another account than its
+/// own keeps, and the fault with it the node last said.
+struct ToldQueue {
+    file: PathBuf,
+    /// Why it couldn't be read when the node last looked, as said on
+    /// its log; none while it reads or nobody keeps it.
+    fault: Mutex<Option<String>>,
+}
+
 /// What the node's loop and every client share.
 struct Shared<S> {
     store: S,
@@ -3874,6 +3914,9 @@ struct Shared<S> {
     fences_held: bool,
     /// Whether it counts how busy its machine's processors are.
     counts_busy: bool,
+    /// The queue's record it was told of, which another account than
+    /// its own keeps ([`Given::queue_record`]).
+    queue_record: Option<Arc<ToldQueue>>,
     /// Whether the sessions it starts run as an account of their own,
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
@@ -4141,6 +4184,7 @@ impl<S: Clone> Clone for Shared<S> {
             starter: self.starter.clone(),
             fences_held: self.fences_held,
             counts_busy: self.counts_busy,
+            queue_record: self.queue_record.clone(),
             starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
@@ -5206,7 +5250,9 @@ fn says_who(answered: Reply, within: Option<Result<(), String>>) -> Reply {
 /// they say what the harness has it work on, and an agent moves them
 /// only through the harness, as by loading another quest. Otherwise,
 /// says who may reopen it, its quest escaped as its id is, since another
-/// machine's presence says it.
+/// machine's presence says it. One going by its id alone, as a link
+/// keeps a session without each name another session holds, is reopened
+/// only by the person, as it was while it read as no session.
 fn reopens_within(
     asker: Result<&Session, &str>,
     reopened: Option<&Session>,
@@ -5231,6 +5277,13 @@ fn reopens_within(
         );
     };
     let shown = reopened.id.escape_debug().to_string();
+    // Its quest is its own word, and a link judged its names another's.
+    if reopened.address == reopened.id {
+        return Err(format!(
+            "{shown} goes by no name of its own here, so it is reopened from fenced ground \
+             only by the person"
+        ));
+    }
     let asker = asker.map_err(|why| {
         format!(
             "{}, and this asks as no session proved alone: {why}",
@@ -5846,6 +5899,7 @@ impl<S: Store> Shared<S> {
             starter,
             fences_held,
             counts_busy,
+            queue_record,
             refusals,
             steers,
             waiting,
@@ -5974,6 +6028,12 @@ impl<S: Store> Shared<S> {
             starter: starter.map(Arc::new),
             fences_held,
             counts_busy,
+            queue_record: queue_record.map(|file| {
+                Arc::new(ToldQueue {
+                    file,
+                    fault: Mutex::default(),
+                })
+            }),
             starts_apart,
             asks: Asks::default(),
             said,
@@ -6694,13 +6754,15 @@ impl<S: Store> Shared<S> {
     /// Whether the session of `ask` left its machine on a carry and
     /// runs nowhere since ([`secret_asks::gone_on_a_carry`]), as this
     /// node's told carries and that machine's say. They are files, so
-    /// they are read apart from the node's one thread, and only where
-    /// its session isn't said running. Unread is not none told: the
+    /// they are read apart from the node's one thread, and only for an
+    /// ask that names its session, the carries told being matched by
+    /// that id, where it isn't said running. Unread is not none told: the
     /// log says once which can't be read, and an answer `held` stays
     /// so while its session runs nowhere, but none is newly held
     /// unless what the other told, read, says its session left.
     async fn gone_on_a_carry(&self, ask: &secret_asks::Ask, held: bool) -> bool {
-        if secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
+        let named = !ask.session.is_empty();
+        if !named || secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
             return false;
         }
         let (shared, there) = (self.clone(), ask.machine.clone());
@@ -7523,12 +7585,52 @@ impl<S: Store> Shared<S> {
         Some(there(&session.machine, &words))
     }
 
+    /// Says why the queue's record this node is told of can't be read
+    /// ([`facts::Sources::told_fault`]) where that has changed since it
+    /// last said, but for its numbers, which the record's writer picks,
+    /// and that it reads again once it does. Its room takes
+    /// none through any fault, as it does where nobody keeps the queue,
+    /// so the node's log is the one place a file told wrong shows.
+    fn say_told_fault(&self) {
+        let Some(told) = &self.queue_record else {
+            return;
+        };
+        let fault = self.sources().told_fault(jiff::Timestamp::now());
+        // The fault as it is held against the last: with no digit, so
+        // one whose numbers the record decides, as where it stops
+        // reading or the shape it claims, is the same fault while only
+        // they move.
+        let kind = fault.as_deref().map(|why| {
+            let lettered = why.chars().filter(|letter| !letter.is_ascii_digit());
+            lettered.collect::<String>()
+        });
+        let mut said = told
+            .fault
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *said == kind {
+            return;
+        }
+        match &fault {
+            Some(why) => said!(
+                "the queue's record this node is told of can't be read, so its room takes \
+                 none: {why}"
+            ),
+            None => said!(
+                "the queue's record this node is told of reads again: {}",
+                told.file.display()
+            ),
+        }
+        *said = kind;
+    }
+
     /// Where this machine's facts are measured from.
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
             taken: self.builds.kept.clone(),
             busy: self.counts_busy,
+            told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -7637,13 +7739,15 @@ impl<S: Store> Shared<S> {
     /// What the node does each minute: it measures this machine, hands its
     /// sessions over once it leaves soon, judges its sessions apart, so
     /// what is held is looked at and the machine kept awake while work
-    /// wants it, tells its links of its carries, judges which tree and
+    /// wants it, says where the queue's record it is told of stops or
+    /// starts reading, tells its links of its carries, judges which tree and
     /// files networks stand, lets go of machines made whose time is up
     /// and that no link reaches, and takes away the tokens it was fed that
     /// ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
+        self.say_told_fault();
         tell_hosted(&here);
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
@@ -7658,7 +7762,24 @@ impl<S: Store> Shared<S> {
         self.made_records(network::records, &[]);
         self.said.minute_passed();
         self.settle_carries();
-        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now()) {
+        // A name the node books at another place is a later make's,
+        // though the book never kept its line. The bookings are copied
+        // and judged with their lock let go, which holds only while
+        // makes are booked on this loop alone: run apart, a make booked
+        // between the two would be said left, so the lock would have to
+        // be held across, as [`Self::leaves`] holds it.
+        let booked: HashMap<String, String> = {
+            let inner = self.lock();
+            let booked = inner.booked.iter();
+            booked
+                .map(|(name, (place, _))| (name.clone(), place.clone()))
+                .collect()
+        };
+        let newer = |made: &Made| {
+            let place = booked.get(&made.machine);
+            place.is_some_and(|place| *place != made.place)
+        };
+        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now(), newer) {
             self.unbook(&made);
         }
         self.forget_let_go_apart();
@@ -8414,7 +8535,9 @@ impl<S: Store> Shared<S> {
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
+            Request::Turn { .. } | Request::TurnTold { .. } => {
+                Err("a turn is answered by `take_turn`".to_owned())
+            }
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
@@ -15523,7 +15646,11 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Turn { session }) = request {
-            take_turn(&shared, &session, lines, writing).await;
+            take_turn(&shared, &session, false, lines, writing).await;
+            return;
+        }
+        if let Ok(Request::TurnTold { session }) = request {
+            take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
         if let Ok(Request::SensedWithin {
@@ -16266,10 +16393,14 @@ async fn keep_watching<S: Store>(
 
 /// Answers a holder's ask for a turn once it may resume `session`,
 /// looking at the turns each [`turns::LOOKS_EVERY`] while it waits. A holder that
-/// hangs up first leaves the queue.
+/// hangs up first leaves the queue. One that asked to be `told` hears
+/// at each look that its turn waits, the first as its wait begins, so
+/// its node's silence is never its queue; one that can't be told has
+/// gone, and leaves the queue too.
 async fn take_turn<S: Store>(
     shared: &Shared<S>,
     session: &str,
+    told: bool,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
@@ -16278,7 +16409,14 @@ async fn take_turn<S: Store>(
         loop {
             tokio::select! {
                 _ = &mut go => break,
-                _ = look.tick() => shared.pass_turns(),
+                _ = look.tick() => {
+                    shared.pass_turns();
+                    let waits = Reply::Ok(Response::Waits);
+                    if told && write(&mut writing, &waits).await.is_err() {
+                        shared.lock().turns.leave(ticket);
+                        return;
+                    }
+                }
                 // A waiting holder says nothing; anything it does send,
                 // or its hanging up, ends its wait.
                 _ = lines.next_line() => {
@@ -16634,6 +16772,7 @@ mod tests {
             fences_held: false,
             // So is how busy its processors are.
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -17064,6 +17203,7 @@ mod tests {
             starter,
             fences_held: false,
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -33012,6 +33152,70 @@ esac
         drop(holders);
     }
 
+    // Council 000037: a waiting holder heard nothing, so it couldn't tell
+    // its place in a queue from a node that took its ask and would never
+    // answer, and a program woken under such a node waited until a key.
+    #[tokio::test]
+    async fn a_holder_that_asks_is_told_its_turn_waits_until_it_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let at = jiff::Timestamp::now().to_string();
+        let heard = |session: &str, one: usize, at: &str| {
+            json!({"session": session, "addresses": [format!("TURN0{one}")],
+                   "groups": [], "busy": false, "state": "listening", "at": at})
+        };
+        let sessions = [
+            "s-turn-0", "s-turn-1", "s-turn-2", "s-turn-3", "s-told", "s-quiet",
+        ];
+        for (one, session) in sessions.iter().enumerate() {
+            store.start_here(session, heard(session, one, &at), false);
+        }
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        // As many as go at once take every place.
+        let mut holders = Vec::new();
+        for session in &sessions[..4] {
+            let mut holder = Speaking::to(&socket).await;
+            holder.ask(json!({"Turn": {"session": session}})).await;
+            let answered = holder.next().await;
+            assert_eq!(answered, json!({"Ok": "Turn"}), "it goes at once");
+            holders.push(holder);
+        }
+        // The next, asking to be told, hears that it waits, and again.
+        let mut told = Speaking::to(&socket).await;
+        told.ask(json!({"TurnTold": {"session": "s-told"}})).await;
+        for said in ["at once", "again"] {
+            let waits = told.next().await;
+            assert_eq!(waits, json!({"Ok": "Waits"}), "it is told it waits, {said}");
+        }
+        // One that doesn't ask hears nothing until its turn, as before.
+        let mut quiet = Speaking::to(&socket).await;
+        quiet.ask(json!({"Turn": {"session": "s-quiet"}})).await;
+        let silent = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(silent.is_err(), "it hears nothing as it waits: {silent:?}");
+        // A turn its session is done with lets the one told through.
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("soon")
+            .to_string();
+        store.start_here("s-turn-0", heard("s-turn-0", 0, &later), false);
+        let turned = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let said = told.next().await;
+                if said != json!({"Ok": "Waits"}) {
+                    break said;
+                }
+            }
+        })
+        .await
+        .expect("its turn comes");
+        assert_eq!(turned, json!({"Ok": "Turn"}), "then it is given its turn");
+        let still = tokio::time::timeout(turns::LOOKS_EVERY * 3, quiet.lines.next_line()).await;
+        assert!(still.is_err(), "the one behind it waits on: {still:?}");
+        drop(holders);
+    }
+
     // WCJQSG (2026-11-18): a refused start must never wait on the person,
     // so one with room again within a minute waits and goes through.
     #[tokio::test]
@@ -37612,6 +37816,129 @@ exec sleep 30 >/dev/null 2>&1
         assert!(tern.sources().busy, "the running node counts its load");
     }
 
+    /// A node on a calm machine named tern, told of the queue's record
+    /// `queue.json` in `home`, which nobody keeps yet, and that file.
+    fn told_of_a_record(home: &Path) -> (Shared<Memory>, PathBuf) {
+        let procs = home.join("proc");
+        fs::create_dir_all(procs.join("pressure")).expect("its pressure");
+        let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
+                    full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n";
+        for felt in ["cpu", "memory", "io"] {
+            fs::write(procs.join("pressure").join(felt), calm).expect("its kernel says it");
+        }
+        fs::write(
+            procs.join("meminfo"),
+            "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
+        )
+        .expect("its kernel says it");
+        let told = home.join("queue.json");
+        let given = Given {
+            queue_record: Some(told.clone()),
+            processes: Processes::Folder(procs),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "tern".to_owned(),
+        };
+        let (tern, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        (tern, told)
+    }
+
+    // On 5 December every room said it took no build while its queue
+    // would start 84: its worker keeps the queue where its node can't
+    // read, and nothing told the node where else to look. A file told
+    // wrong read the same, so the node says once why it can't read it.
+    #[tokio::test]
+    async fn a_node_told_of_a_queue_s_record_measures_by_it_and_says_why_it_can_t() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let takes = || {
+            tern.measure()
+                .room
+                .map(|room| (room.takes.builds, room.takes.vm_tests))
+        };
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("isn't there")),
+            "a record that isn't there is said once, however many minutes pass: {said:?}"
+        );
+        assert_eq!(takes(), Some((0, 0)), "and its room takes none meanwhile");
+        let kept = serde_json::json!({
+            "v": 1,
+            "at": "2026-11-26T07:30:00.000Z",
+            "heartbeat": jiff::Timestamp::now().as_second(),
+            "machine": {"cores": 16, "availableGib": 4096.0,
+                "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0}, "vms": 0,
+                "over": []},
+            "room": {"vms": 6, "builds": 84}
+        });
+        fs::write(&told, kept.to_string()).expect("its worker keeps the record");
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, again] if again.contains("reads again")),
+            "once it reads the node says so: {said:?}"
+        );
+        assert_eq!(
+            takes(),
+            Some((84, 6)),
+            "and its room takes what the queue would start"
+        );
+    }
+
+    // A fault said with a number the record decides, as where it stops
+    // reading or the shape it claims, is one fault while only the number
+    // moves: a record gaining a digit ahead of what can't be read would
+    // otherwise be said every minute, and its writer is a session.
+    #[tokio::test]
+    async fn a_fault_whose_numbers_move_is_said_once() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (tern, told) = told_of_a_record(home.path());
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let heartbeat = jiff::Timestamp::now().as_second();
+        for free in ["4.0", "40.0", "400.0"] {
+            let unread = format!(
+                r#"{{"v":1,"machine":{{"availableGib":{free}}},"heartbeat":{heartbeat},"room":{{"vms":"six","builds":84}}}}"#
+            );
+            fs::write(&told, unread).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("stops reading")),
+            "a record unread at a place that moves is said once: {said:?}"
+        );
+        for shape in [2, 3, 40] {
+            fs::write(&told, format!(r#"{{"v":{shape}}}"#)).expect("its worker keeps a record");
+            tern.each_minute();
+        }
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, newer] if newer.contains("is of shape 2")),
+            "and one of another shape once, whatever shape it says next: {said:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_word_moving_is_kept_in_the_last_measure_at_once() {
         let (to_dial, _) = mpsc::unbounded_channel();
@@ -40886,7 +41213,7 @@ exec sleep 30 >/dev/null 2>&1
             })
             .expect("what it said is kept");
 
-        let_go_ended(&book, &store, now);
+        let_go_ended(&book, &store, now, |_| false);
 
         let said = crate::lines::said();
         assert!(
@@ -40950,6 +41277,197 @@ exec sleep 30 >/dev/null 2>&1
             said.iter().any(|line| line.starts_with(escaped)),
             "its place is said escaped, on the one line: {said:?}"
         );
+    }
+
+    /// Books in `book` and lists in `store` the machines a make's end
+    /// is judged over, each ended an hour before `now` and carrying one
+    /// session here: kestrel said it leaves at its time, osprey
+    /// declared nothing, wren is listed no more, tern is linked, a make
+    /// not yet ended holds cloud's name, harbour was made twice, and
+    /// lent is as any made machine out of reach.
+    fn ended_rooms(book: &Book, store: &Memory, now: jiff::Timestamp) {
+        let ago = |mins: i64| now - jiff::SignedDuration::from_mins(mins);
+        for (machine, place, mins) in [
+            ("kestrel", "kestrel-1", 60),
+            ("osprey", "osprey-1", 60),
+            ("wren", "wren-1", 60),
+            ("tern", "tern-1", 60),
+            ("cloud", "cloud-1", 60),
+            ("cloud", "cloud-2", -60),
+            ("harbour", "harbour-1", 60),
+            ("harbour", "harbour-2", 60),
+            ("lent", "lent-1", 60),
+        ] {
+            let mut made = made_by("/usr/bin/lend", machine, ago(mins));
+            place.clone_into(&mut made.place);
+            book.made(&made).expect("the make is kept");
+        }
+        let declared = |leaves_at| crate::declared::Declared {
+            costs_money: true,
+            leaves_at,
+            ..crate::declared::Declared::default()
+        };
+        for (name, state, declared) in [
+            (
+                "kestrel",
+                Readiness::Unreachable,
+                Some(declared(Some(ago(60)))),
+            ),
+            ("osprey", Readiness::Unreachable, None),
+            ("tern", Readiness::Ready, Some(declared(None))),
+            ("cloud", Readiness::Unreachable, Some(declared(None))),
+            ("harbour", Readiness::Unreachable, None),
+            ("lent", Readiness::Unreachable, Some(declared(None))),
+        ] {
+            let machine = facts::Machine {
+                state,
+                declared,
+                ..facts::measure(name, &facts::Sources::nowhere())
+            };
+            store.put_machine(&machine).expect("what it said is kept");
+        }
+        for name in [
+            "kestrel", "osprey", "wren", "tern", "cloud", "harbour", "lent",
+        ] {
+            let session = format!("r-{name}");
+            let carried = store.put_presence(&session, name, &json!({ "session": session }));
+            carried.expect("its session is carried here");
+        }
+    }
+
+    // The council on #847: a make's end booked its machine let go
+    // without this node saying it left, where the machine had said so
+    // of itself or declared nothing, and a secret ask from such a room
+    // ran its hour.
+    #[test]
+    fn a_make_ended_is_said_left_whatever_its_machine_said_of_itself() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let (store, now) = (Memory::default(), jiff::Timestamp::now());
+        ended_rooms(&book, &store, now);
+        let said_left = || {
+            let names = [
+                "kestrel", "osprey", "wren", "tern", "cloud", "harbour", "lent",
+            ];
+            let left = names
+                .into_iter()
+                .filter(|name| store.left_at(name).is_some());
+            let ended = " was let go: its time was up and no link reached it";
+            let said = crate::lines::said().into_iter();
+            let said = said.filter(|line| line.ends_with(ended)).count();
+            (left.collect::<Vec<&str>>(), said)
+        };
+        // The node books lent at another place than the book holds, as
+        // one made again whose line the book couldn't be written.
+        let newer = |made: &Made| made.machine == "lent";
+
+        let let_go = let_go_ended(&book, &store, now, newer);
+
+        let booked: Vec<&str> = let_go.iter().map(|made| &made.place[..]).collect();
+        let ended = [
+            "kestrel-1",
+            "osprey-1",
+            "wren-1",
+            "cloud-1",
+            "harbour-1",
+            "harbour-2",
+            "lent-1",
+        ];
+        assert_eq!(booked, ended, "each ended that no link reaches is booked");
+        assert_eq!(
+            said_left(),
+            (vec!["kestrel", "osprey", "harbour"], 3),
+            "and this node says each left, once though made twice, but one listed \
+             no more or whose name a later make holds, in the book or out of it"
+        );
+        let mut carried: Vec<String> = store
+            .presences()
+            .into_iter()
+            .filter_map(|one| one.elsewhere)
+            .collect();
+        carried.sort();
+        assert_eq!(
+            carried,
+            ["cloud", "lent", "tern", "wren"],
+            "the sessions of each said left are let go, and no others"
+        );
+        // The next minute, a make that still stands, as one whose
+        // release the book couldn't be written, is booked and not said
+        // again.
+        book.made(&let_go[0]).expect("the make stands again");
+        let again = let_go_ended(&book, &store, now, newer);
+        assert_eq!(again, vec![let_go[0].clone()], "booked again");
+        assert_eq!(said_left().1, 3, "said once");
+    }
+
+    // The council on this change (-000060): the node books a machine
+    // made again under a name though its line couldn't be written to
+    // the book, so only its bookings say the name is held.
+    #[tokio::test]
+    async fn each_minute_says_no_leaving_of_a_name_the_node_books_elsewhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let long_ago = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        let ended = made_by("/usr/bin/lend", "kestrel", long_ago);
+        book.made(&ended).expect("the make is kept");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            book: book.clone(),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let node = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), node, given, to_dial);
+        // Osprey's ended make is still booked, as where the node slept
+        // through its end, and wren's is booked no more.
+        let others = ["osprey", "wren"].map(|name| made_by("/usr/bin/lend", name, long_ago));
+        for made in &others {
+            book.made(made).expect("the make is kept");
+        }
+        shared.book_for(&others[0]);
+        // Kestrel is made again at another place, its line unwritten,
+        // and is not yet linked: its name still reads out of reach.
+        for name in ["kestrel", "osprey", "wren"] {
+            let machine = facts::Machine {
+                state: Readiness::Unreachable,
+                declared: Some(crate::declared::Declared::default()),
+                ..facts::measure(name, &facts::Sources::nowhere())
+            };
+            shared.store.put_machine(&machine).expect("it is listed");
+        }
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let mut again = made_by("/usr/bin/lend", "kestrel", later);
+        "kestrel-2".clone_into(&mut again.place);
+        shared.book_for(&again);
+
+        shared.each_minute();
+
+        let standing = book.standing().expect("the book reads");
+        assert_eq!(
+            standing.made,
+            Vec::new(),
+            "each ended make is booked let go"
+        );
+        let left = ["kestrel", "osprey", "wren"].map(|name| shared.store.left_at(name).is_some());
+        assert_eq!(
+            left,
+            [false, true, true],
+            "one booked at its own place or booked no more is said left, but \
+             the machine made since isn't said left with the old make"
+        );
+        let booked = |name: &str| {
+            let booked = shared.lock().booked.get(name).cloned();
+            booked.map(|(place, _)| place)
+        };
+        assert_eq!(
+            booked("kestrel").as_deref(),
+            Some("kestrel-2"),
+            "and stays booked"
+        );
+        assert_eq!(booked("osprey"), None, "as the ended one doesn't");
     }
 
     #[test]
@@ -41018,7 +41536,7 @@ exec sleep 30 >/dev/null 2>&1
                 .expect("what it said is kept");
         }
 
-        let let_go = let_go_ended(&book, &store, now);
+        let let_go = let_go_ended(&book, &store, now, |_| false);
 
         assert_eq!(
             let_go,
@@ -43939,6 +44457,33 @@ exec sleep 30 >/dev/null 2>&1
             Ok(())
         );
         assert!(reopens_within(Ok(&other), Some(&source), &all, &starts).is_err());
+    }
+
+    // A session a link kept without each name another session holds
+    // goes by its id alone, and says its quest in its own words.
+    #[test]
+    fn a_session_going_by_its_id_alone_is_reopened_only_by_the_person() {
+        // Proves an agent of the quest such a session says isn't let
+        // reopen it with its fence left behind: before it was listed
+        // it read as no session, and only the person reopened it. One
+        // going by a name is still reopened by an agent of its quest.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named = on_quest("s-there", "THERE1", "kestrel", "idle", "QEST-1");
+        let mut unnamed = named.clone();
+        unnamed.address.clone_from(&unnamed.id);
+        let asker = on_quest("s-asks", "ASKS01", "skiff", "busy", "QEST-1");
+        let starts = starts::Starts::at(dir.path().join("starts.jsonl"));
+        let reopens = |reopened: &Session| {
+            let all = [reopened.clone(), asker.clone()];
+            reopens_within(Ok(&asker), Some(reopened), &all, &starts)
+        };
+
+        let of_named = reopens(&named);
+        let of_unnamed = reopens(&unnamed);
+
+        assert_eq!(of_named, Ok(()), "an agent of its quest reopens one");
+        let refused = of_unnamed.expect_err("its own word of a quest let an agent reopen it");
+        assert!(refused.ends_with("only by the person"), "{refused}");
     }
 
     /// Every timings record kept in `dir`.

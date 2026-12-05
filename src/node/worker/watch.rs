@@ -4,6 +4,8 @@
 //! the message comes.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tokio::io::BufReader;
@@ -16,6 +18,35 @@ use crate::mesh;
 use crate::record::Message;
 use crate::store::Store;
 use crate::wire::Event;
+
+/// How often the node's log says a watch left as its first state was
+/// read. A worker opens as many watches as it likes, so what it can
+/// have written there is bounded by time, not by how many it leaves.
+const LEFT_SAID_EVERY: Duration = Duration::from_secs(60);
+
+/// When a node's log last said a watch left as its first state was
+/// read, and how many have left so since, unsaid.
+#[derive(Debug, Default)]
+pub(super) struct Left {
+    said: Option<Instant>,
+    unsaid: u64,
+}
+
+impl Left {
+    /// Whether one that left at `now` is said: none was within
+    /// [`LEFT_SAID_EVERY`]. It then counts as said, and the answer is
+    /// how many went unsaid since the last one said; one that isn't
+    /// said is counted for the next.
+    pub(super) fn says(&mut self, now: Instant) -> Option<u64> {
+        let lately = |said: Instant| now.saturating_duration_since(said) < LEFT_SAID_EVERY;
+        if self.said.is_some_and(lately) {
+            self.unsaid += 1;
+            return None;
+        }
+        self.said = Some(now);
+        Some(std::mem::take(&mut self.unsaid))
+    }
+}
 
 /// A watch of the messages within a worker's session's reach.
 #[derive(Clone)]
@@ -53,7 +84,11 @@ impl Watch {
         // file for each message it sends, a thousand for a watch
         // opened again from a marker, so it is run off the node's one
         // thread, which answers everyone else meanwhile: what the
-        // node says of new messages waits in the watch's backlog.
+        // node says of new messages waits in the watch's backlog. A
+        // client that says anything more or hangs up meanwhile ends
+        // the watch as it does later, and the walk it left reads no
+        // file after the one it is in. The log says so once a minute,
+        // however many leave ([`Left`]).
         let mut held = Vec::new();
         let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
             if recent > 0 {
@@ -65,8 +100,37 @@ impl Watch {
             Vec::new()
         } else {
             let (watch, store) = (self.clone(), shared.store.clone());
-            let walk = move || watch.first(&held, recent, |id| store.message(id));
-            let Ok(first) = tokio::task::spawn_blocking(walk).await else {
+            let left = Arc::new(AtomicBool::new(false));
+            let leaving = Arc::clone(&left);
+            let read = move |id: &str| {
+                let stays = !leaving.load(Ordering::Relaxed);
+                stays.then(|| store.message(id)).flatten()
+            };
+            let began = Instant::now();
+            let walked = tokio::select! {
+                walked = tokio::task::spawn_blocking(move || watch.first(&held, recent, read)) => {
+                    walked.ok()
+                }
+                _ = lines.next_line() => {
+                    left.store(true, Ordering::Relaxed);
+                    // Once a minute a node, with how many more left so
+                    // since the last was said.
+                    if let Some(unsaid) = holdings.watch_left() {
+                        let more = match unsaid {
+                            0 => String::new(),
+                            unsaid => format!("; {unsaid} more left so since that was last said"),
+                        };
+                        said!(
+                            "a worker's watch for {} left as its first state was read, {} \
+                             seconds in{more}",
+                            self.holding.session,
+                            began.elapsed().as_secs()
+                        );
+                    }
+                    None
+                }
+            };
+            let Some(first) = walked else {
                 shared.unwatch(id);
                 return;
             };

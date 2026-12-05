@@ -383,6 +383,9 @@ pub(super) fn unwritten(error: &str) -> bool {
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
+/// So is one from a session going by its id alone, as a link keeps one
+/// without each name another session holds: no steer takes an id, so
+/// its answer would reach nobody.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked {
         here: here.to_owned(),
@@ -401,6 +404,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
             said.heard.insert(place(session));
         }
         if !running
+            || session.address == session.id
             || [&session.address, &session.machine]
                 .iter()
                 .any(|word| flag(word))
@@ -1023,6 +1027,12 @@ mod tests {
     /// for each secret ask a command that reads the ask, waits for a line
     /// on the pipe `dir` holds as `gate`, then prints `answer`.
     fn asking_node(dir: &Path, answer: &str) -> Shared<Memory> {
+        let book = crate::made::Book::at(dir.join("made.jsonl"));
+        asking_node_booking(dir, answer, book)
+    }
+
+    /// A node as [`asking_node`] makes, keeping its makes in `book`.
+    fn asking_node_booking(dir: &Path, answer: &str, book: crate::made::Book) -> Shared<Memory> {
         let gate = dir.join("gate");
         let made = std::process::Command::new("mkfifo")
             .arg(&gate)
@@ -1030,7 +1040,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
-        given.book = crate::made::Book::at(dir.join("made.jsonl"));
+        given.book = book;
         // The command reads the pipe until it is given a line. A read
         // ends with none where a writer held as the command opened the
         // pipe lets go having written nothing, as a process this one
@@ -1292,6 +1302,32 @@ mod tests {
         named.quest = Some("--quest-title".to_owned());
         let ask = asks(&[named]).pop().expect("the ask, without its quest");
         assert_eq!(ask.quest, None, "a quest so named isn't said");
+    }
+
+    #[test]
+    fn nothing_is_asked_for_a_session_that_goes_by_its_id_alone() {
+        // Proves a session going by its id alone, as one a link kept
+        // without each name another session holds, has no ask run for
+        // it: no steer takes an id, so the person would be asked for
+        // a secret whose answer reaches nobody. It is still heard as
+        // standing there, and one going by a name is asked for.
+        let named = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let mut unnamed = named.clone();
+        unnamed.id = "019a1d04-d581-7000-8000-0000000001a1".to_owned();
+        unnamed.address.clone_from(&unnamed.id);
+
+        let of_named = asked(&[named], "skiff");
+        let of_unnamed = asked(&[unnamed.clone()], "skiff");
+
+        assert_eq!(of_named.asks.len(), 1, "a named session's ask stands");
+        assert!(
+            of_unnamed.asks.is_empty(),
+            "an ask no answer can reach is put to the person"
+        );
+        assert!(
+            of_unnamed.heard.contains(&place(&unnamed)),
+            "it is still heard as running there"
+        );
     }
 
     #[test]
@@ -2184,20 +2220,25 @@ mod tests {
 
     // The council on the rebuild: only this node and the machine an ask
     // came from are believed of a carry, and the other tests here tell
-    // one as this node's own.
+    // one as this node's own. The cases of one of the two unread beside
+    // the other read (-000051) are steps here, not tests of their own:
+    // they held before they were pinned.
     #[tokio::test]
     async fn an_answer_is_held_by_what_its_machines_node_told_and_no_bystanders() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
-        let [told, bystood, unread] =
-            ["AAAAAA", "BBBBBB", "DDDDDD"].map(|name| wanting(name, "tern", KIND, Some("{}")));
+        let [told, bystood, unread, late, ours] =
+            ["AAAAAA", "BBBBBB", "DDDDDD", "EEEEEE", "FFFFFF"]
+                .map(|name| wanting(name, "tern", KIND, Some("{}")));
         let left = |one: &Session| carry(&one.id, "tern", "wren");
-        // Tern's own node tells that two of them left it, and osprey,
-        // a bystander, says so of the third.
-        let terns = shared
-            .store
-            .put_told_carries("tern", &[left(&told), left(&unread)]);
+        // Tern's own node tells that three of them left it, this node
+        // that one more did, and osprey, a bystander, says so of the
+        // last.
+        let terns = [left(&told), left(&unread), left(&late)];
+        let terns = shared.store.put_told_carries("tern", &terns);
         terns.expect("tern's carries are told");
+        let own = shared.store.put_told_carries("skiff", &[left(&ours)]);
+        own.expect("this node's carries are told");
         let ospreys = shared.store.put_told_carries("osprey", &[left(&bystood)]);
         ospreys.expect("osprey's carries are told");
         let held = answering(&shared, ask_of(&told), "AAAAAA");
@@ -2208,17 +2249,152 @@ mod tests {
         );
         let said = answered_unheld(&shared, &bystood).await;
         assert!(!said.contains(" yet: "), "a bystander's holds none: {said}");
-        // Unread, no other is held, though tern told that it left.
-        shared.store.fail_told_reads(true);
+        // Tern's unread, no other is held, though tern told that it
+        // left: this node's own, read, says nothing of it.
+        shared.store.fail_told_reads_of("tern", true);
         let said = answered_unheld(&shared, &unread).await;
         assert!(!said.contains(" yet: "), "unread, no other is held: {said}");
         line_saying("what tern told of its carries can't be read, so ").await;
-        // Read again, the one held goes as its session lands elsewhere.
-        shared.store.fail_told_reads(false);
-        let landed = wanting("AAAAAA", "tern", "question", None);
-        word(&shared, vec![carried(&landed, "AAAAAA", "wren")]);
-        let ended = tokio::time::timeout(PATIENCE, held).await;
-        ended.expect("it is let go").expect("its task ends whole");
+        one_held_through_a_teller_unread(&shared, &held).await;
+        // Tern's unread again, one is held by what this node's own,
+        // read, told.
+        shared.store.fail_told_reads_of("tern", true);
+        let failed = shared.store.told_reads_failed();
+        let own = answering(&shared, ask_of(&ours), "FFFFFF");
+        assert_eq!(
+            line_saying("FFFFFF wasn't given").await,
+            "FFFFFF wasn't given yet: its session left tern on a carry \
+             and is said to run nowhere since"
+        );
+        let failed = shared.store.told_reads_failed() - failed;
+        assert_eq!(failed, 1, "tern's was unread as it was judged");
+        shared.store.fail_told_reads_of("tern", false);
+        // This node's own unread, one more is held by what tern, read,
+        // told.
+        shared.store.fail_told_reads_of("skiff", true);
+        let more = answering(&shared, ask_of(&late), "EEEEEE");
+        assert_eq!(
+            line_saying("EEEEEE wasn't given").await,
+            "EEEEEE wasn't given yet: its session left tern on a carry \
+             and is said to run nowhere since"
+        );
+        assert_eq!(unread_said("skiff"), 1, "said of the one unread");
+        // And those held stay held through it, at two words more.
+        let all = [&held, &own, &more];
+        let made = shared.store.told_reads_made();
+        word(&shared, Vec::new());
+        read_with_held(&shared, made + 6, &all).await;
+        word(&shared, Vec::new());
+        read_with_held(&shared, made + 12, &all).await;
+        assert_eq!(unread_said("skiff"), 1, "said once through its outage");
+        // Read again, those held go as their sessions land elsewhere.
+        shared.store.fail_told_reads_of("skiff", false);
+        let landed = ["AAAAAA", "EEEEEE", "FFFFFF"].map(|name| {
+            let landed = wanting(name, "tern", "question", None);
+            carried(&landed, name, "wren")
+        });
+        word(&shared, landed.to_vec());
+        for held in [held, more, own] {
+            let ended = tokio::time::timeout(PATIENCE, held).await;
+            ended.expect("it is let go").expect("its task ends whole");
+        }
+    }
+
+    // The same council (-000051): an ask naming no session can't be
+    // held for a carry, so nothing told is read for it.
+    #[tokio::test]
+    async fn an_answer_for_an_ask_naming_no_session_reads_no_carries_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let mut nameless = ask_of(&wanting("GGGGGG", "tern", KIND, Some("{}")));
+        nameless.session = String::new();
+        shared.store.fail_told_reads(true);
+        let answering = answering(&shared, nameless, "GGGGGG");
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it isn't held").expect("its task ends whole");
+        let said = line_saying("GGGGGG wasn't given").await;
+        assert!(!said.contains(" yet: "), "it is steered at once: {said}");
+        assert_eq!(
+            shared.store.told_reads_made(),
+            0,
+            "and no carries told are read for it"
+        );
+        assert_eq!(
+            unread_said("skiff") + unread_said("tern"),
+            0,
+            "so neither is said unread for it"
+        );
+    }
+
+    /// How many times the log said what `teller` told of its carries
+    /// can't be read.
+    fn unread_said(teller: &str) -> usize {
+        let line = format!("what {teller} told of its carries can't be read, so ");
+        let said = crate::lines::said().into_iter();
+        said.filter(|said| said.starts_with(&line)).count()
+    }
+
+    /// Waits until `shared`'s store has made `made` reads of one
+    /// machine's told carries, each answer of `held` held meanwhile.
+    async fn read_with_held(
+        shared: &Shared<Memory>,
+        made: usize,
+        held: &[&tokio::task::JoinHandle<()>],
+    ) {
+        let read = tokio::time::timeout(PATIENCE, async {
+            while shared.store.told_reads_made() < made {
+                let all = held.iter().all(|one| !one.is_finished());
+                assert!(all, "one held stays held, a teller unread");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        read.await.expect("the carries told are read at that word");
+    }
+
+    /// With tern's told carries unread and this node's own saying
+    /// nothing of it, has `shared` judge three times more, tern's read
+    /// at the second: `held`, held by what tern told, stays so, and
+    /// the log says tern's can't be read once for the first outage and
+    /// again for the next. It leaves them reading.
+    async fn one_held_through_a_teller_unread(
+        shared: &Shared<Memory>,
+        held: &tokio::task::JoinHandle<()>,
+    ) {
+        let whole: Vec<String> = shared.store.told_carries().into_keys().collect();
+        assert_eq!(
+            whole,
+            ["osprey", "skiff"],
+            "read whole, only tern's is left out"
+        );
+        let (made, failed) = (
+            shared.store.told_reads_made(),
+            shared.store.told_reads_failed(),
+        );
+        word(shared, Vec::new());
+        read_with_held(shared, made + 2, &[held]).await;
+        let failed = shared.store.told_reads_failed() - failed;
+        assert_eq!(failed, 1, "tern's was unread at that word");
+        // They read at the next word, by when the first's are read.
+        shared.store.fail_told_reads_of("tern", false);
+        word(shared, Vec::new());
+        read_with_held(shared, made + 4, &[held]).await;
+        assert!(!held.is_finished(), "one held stays held, a teller unread");
+        assert_eq!(
+            (unread_said("tern"), unread_said("skiff")),
+            (1, 0),
+            "said once through one outage, and of the one unread"
+        );
+        // And fail again at the word after.
+        shared.store.fail_told_reads_of("tern", true);
+        word(shared, Vec::new());
+        let again = tokio::time::timeout(PATIENCE, async {
+            while unread_said("tern") < 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        again.await.expect("the next outage is said again");
+        shared.store.fail_told_reads_of("tern", false);
+        assert!(!held.is_finished(), "and it is held through that too");
     }
 
     // The same council: one held was let go only as its session landed
@@ -2887,6 +3063,46 @@ mod tests {
         );
         drop(held);
         line_saying("from BBBBBB on tern was lowered").await;
+    }
+
+    // The council on #847: a make's end said no leaving of a room that
+    // had said its own, so the book alone showed it let go and its
+    // ask stayed before the person an hour.
+    #[tokio::test]
+    async fn an_ask_from_a_room_whose_make_ended_is_taken_back_though_it_said_its_leaving() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = crate::made::Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let shared = asking_node_booking(dir.path(), r#"{"state":"ran"}"#, book);
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        // Wren, made to end an hour ago, said it leaves then, and no
+        // link reaches it.
+        let ended = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        let wren = crate::node::tests::made_by("/usr/bin/lend", "wren", ended);
+        shared.book.made(&wren).expect("its make is booked");
+        look(vec![wanting("BBBBBB", "wren", KIND, Some("{}"))]);
+        line_saying("from BBBBBB on wren (").await;
+        let declared = crate::declared::Declared {
+            leaves_at: Some(ended),
+            ..crate::declared::Declared::default()
+        };
+        let machine = crate::facts::Machine {
+            state: crate::facts::Readiness::Unreachable,
+            declared: Some(declared),
+            ..crate::facts::measure("wren", &crate::facts::Sources::nowhere())
+        };
+        shared.store.put_machine(&machine).expect("it is listed");
+        // Its make's end, as each minute brings it.
+        let now = jiff::Timestamp::now();
+        let let_go = crate::node::let_go_ended(&shared.book, &shared.store, now, |_| false);
+        assert_eq!(let_go, vec![wren], "its make is booked let go");
+        look(Vec::new());
+        assert_eq!(
+            line_saying("BBBBBB on wren was taken back").await,
+            "the secret ask from BBBBBB on wren was taken back, its room let go",
+        );
     }
 
     // The council on #720 (round -000017 B, -000098 F4 and F10): a
