@@ -61,7 +61,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let mut judged = judge::judge(&today, &before);
     let host = terminal_kit::environment::machine();
     on_machine(&mut judged.worse, &host, today.to);
-    let kept_at = folder.join("findings.jsonl");
+    let kept_at = folder.join(findings::KEPT);
     // The hours since each last read are read before the ledger is held,
     // so a slow journal holds back only the day, never the hour or an
     // owner's `cadence owe` (#6959's round, F178). A last read the ledger

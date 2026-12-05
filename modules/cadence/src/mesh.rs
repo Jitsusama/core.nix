@@ -573,13 +573,28 @@ pub struct Held {
 /// what it holds does, read from its end back.
 #[must_use]
 pub fn logs_held(logs: &Path, since: i64) -> Held {
+    held_where(logs, since, |_| true)
+}
+
+/// What the logs of `sessions` alone hold, as [`logs_held`] reads every
+/// session's, for a reader asked each minute while he looks: a log's end
+/// is up to a megabyte, and he asks of a few seats, not of every session
+/// that wrote in half a day.
+#[must_use]
+pub fn logs_held_of(logs: &Path, since: i64, sessions: &BTreeSet<&str>) -> Held {
+    held_where(logs, since, |session| sessions.contains(session))
+}
+
+/// What each session's log under `logs` holds, of those `wanted` that
+/// were written at `since` or later.
+fn held_where(logs: &Path, since: i64, wanted: impl Fn(&str) -> bool) -> Held {
     let mut held = Held::default();
     let newest = |of: &mut BTreeMap<String, i64>, session: &str, at: i64| {
         let kept = of.entry(session.to_owned()).or_insert(at);
         *kept = (*kept).max(at);
     };
     for (session, log, written) in session_logs(logs) {
-        if written < since {
+        if written < since || !wanted(&session) {
             continue;
         }
         let Some((said, worked)) = last_said(&log) else {
@@ -891,6 +906,35 @@ mod tests {
             },
             "work past a long entry or a long run was missed, a cut reply read as \
              work or not as said, or a link by a log's name was read"
+        );
+    }
+
+    /// Asked of some sessions' logs alone, no other session's is read.
+    #[test]
+    fn asked_of_some_sessions_only_their_logs_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("--home-joel-src--");
+        fs::create_dir_all(&folder).unwrap();
+        let at = "2026-11-18T07:00:00Z";
+        let line = serde_json::json!({
+            "type": "message",
+            "timestamp": at,
+            "message": {"role": "assistant", "stopReason": "stop", "content": ""},
+        })
+        .to_string();
+        for session in ["s-asked", "s-other"] {
+            let path = folder.join(format!("2026-11-09T03-32-08-305Z_{session}.jsonl"));
+            fs::write(path, &line).unwrap();
+        }
+        let at = at.parse::<jiff::Timestamp>().unwrap().as_second();
+        let one = BTreeMap::from([("s-asked".to_owned(), at)]);
+        assert_eq!(
+            logs_held_of(dir.path(), 0, &BTreeSet::from(["s-asked", "s-none"])),
+            Held {
+                worked: one.clone(),
+                said: one,
+            },
+            "asked of one session's log, another's was read or its own wasn't"
         );
     }
 

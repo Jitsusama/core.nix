@@ -13,7 +13,6 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use super::falling::Hour;
-use super::ledger::Seen;
 use super::lines::{figure, shown_lines};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
@@ -67,10 +66,6 @@ pub struct Kept {
     /// week long only once a week of them is kept.
     #[serde(default)]
     pub out_from: Option<i64>,
-    /// What the hour has seen of the asks list, so one written over is
-    /// read as unread rather than as none of his asks.
-    #[serde(default)]
-    pub asks: Seen,
     /// How many measures were past their targets, and how many unjudged,
     /// each hour of the last week, so the loop is judged by them falling.
     #[serde(default)]
@@ -89,9 +84,9 @@ pub struct Kept {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
     /// Why what the last hour kept couldn't be read, so this hour says
-    /// its hold unread, and Asked For the asks list unread rather than
-    /// read against nothing seen of it. Never kept: the hour after reads
-    /// what this one saw.
+    /// its hold unread, and Asked For keeps each pain with a fix named
+    /// rather than drop it on open misses nobody kept. Never kept: the
+    /// hour after reads what this one saw.
     #[serde(skip)]
     pub unread: Option<String>,
     /// Whether what the last hour kept is left as it stands: the disk
@@ -104,8 +99,8 @@ pub struct Kept {
 impl Kept {
     /// What the last hour kept at `path`, or nothing kept when it isn't
     /// there. One there that won't read is said, as starting from nothing
-    /// kept forgets what the hour saw of the asks list, so Asked For would
-    /// read one written over as whole; one the disk wouldn't give is
+    /// kept forgets the misses open last hour, so Asked For would drop
+    /// each pain with a fix named as fixed; one the disk wouldn't give is
     /// [`left`](Self::left) as it stands. One that isn't text won't
     /// parse, so this hour writes over it and it mends (#7554's second
     /// round, F42).
@@ -319,7 +314,6 @@ pub fn compose(
         out: kept.out.clone(),
         out_told: kept.out_told.clone(),
         out_from: kept.out_from,
-        asks: kept.asks,
         red: kept.red.clone(),
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
@@ -739,14 +733,15 @@ mod tests {
         );
     }
 
-    /// The hour forgets a miss carried into the asks before the card tells
-    /// what closed, so the card says nothing of it, as on 24 November at
-    /// 21:10 it told Joel his footer's stuck process path was fixed.
+    /// The hour forgets a miss its owner said was none before the card
+    /// tells what closed, so the card says nothing of it, as on 24 November
+    /// at 21:10 it told Joel his footer's stuck process path was fixed
+    /// when the line had only left the open misses.
     #[test]
-    fn a_miss_carried_into_the_asks_is_not_told_fixed_on_the_card() {
+    fn a_miss_that_left_unfixed_is_not_told_fixed_on_the_card() {
         let open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let ledger = concat!(
-            r#"{"words":"process path stuck","owner":"WCJQSG","carried":true}"#,
+            r#"{"words":"process path stuck","owner":"WCJQSG","none":"x","none_at_ms":1}"#,
             "\n",
             r#"{"words":"the map had no network","owner":"KNURBN","check":"core #1"}"#,
         );
@@ -761,7 +756,7 @@ mod tests {
         let (card, _) = compose("21:10", &[open], &kept, &none());
         assert!(
             !card.contains("process path stuck, is fixed"),
-            "a miss carried into the asks was told fixed: {card}"
+            "a miss that left the open misses unfixed was told fixed: {card}"
         );
         assert!(
             card.contains("the map had no network, is fixed"),
@@ -954,15 +949,11 @@ mod tests {
         );
     }
 
-    /// What the hour saw of the asks list goes on to the next through
-    /// `hour.json`, so a list written over is read as unread, not as none.
+    /// What the hour saw of a hold on core's switches, and of the quests
+    /// no cell ran, goes on to the next through `hour.json`.
     #[test]
-    fn what_the_hour_saw_of_the_asks_is_kept_for_the_next() {
+    fn what_the_hour_saw_of_a_hold_and_of_cell_less_quests_is_kept_for_the_next() {
         let kept = Kept {
-            asks: Seen {
-                most: 853,
-                short_since: Some(1_794_700_000),
-            },
             core_held: Some(super::super::measures::Hold::standing(
                 super::super::measures::CoreHold {
                     rev: "48cbfcc2".to_owned(),
@@ -977,25 +968,26 @@ mod tests {
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.asks, &next.core_held, &next.cell_less),
-            (&kept.asks, &kept.core_held, &kept.cell_less),
-            "the hour forgot what it saw of the asks, of a hold on core's switches, or \
-             of the quests no cell ran"
+            (&next.core_held, &next.cell_less),
+            (&kept.core_held, &kept.cell_less),
+            "the hour forgot what it saw of a hold on core's switches, or of the quests \
+             no cell ran"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            (&read.asks, &read.cell_less),
-            (&kept.asks, &kept.cell_less),
-            "hour.json lost what the hour saw of the asks, or of the quests no cell ran"
+            (&read.core_held, &read.cell_less),
+            (&kept.core_held, &kept.cell_less),
+            "hour.json lost what the hour saw of a hold, or of the quests no cell ran"
         );
-        // As an hour.json already on the machine says it, so a renamed key
-        // isn't read as nothing seen by the first hour after a switch.
-        let on_disk = r#"{"asks":{"most":853,"short_since":1794700000}}"#;
+        // An hour.json already on the machine still names what the hour
+        // once saw of the asks list, which is read past, not refused.
+        let on_disk = r#"{"asks":{"most":853,"short_since":1794700000},"cell_less":["Q"]}"#;
         let read: Kept = serde_json::from_str(on_disk).expect("an hour.json as kept");
         assert_eq!(
-            read.asks, kept.asks,
-            "an hour.json as kept no longer reads what the hour saw of the asks"
+            read.cell_less,
+            ["Q"],
+            "an hour.json kept before the asks list left wasn't read"
         );
     }
 

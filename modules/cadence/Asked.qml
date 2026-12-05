@@ -1,17 +1,21 @@
-// Asked For in the launcher: what Joel asked the agents for in his own
-// words that hasn't landed, one view of them all (WCJQSG, 2026-11-26,
-// d903dead, loop 6). Typing "asked" or "promised" answers with its
-// headline, "2 late of 9", and a row for each, late ones first; each
-// says when it's due and how its probe stands, its note the quest that
-// answers for it, and its drawer when it was asked, how often its date
-// moved and the change it rides on. Return copies that change, or else
-// his words, to say to its owner.
+// Asked For in the launcher: what Joel asked the agents for that is
+// still open, one view of it all (WCJQSG, 2026-11-26, d903dead, loop 6).
+// Typing "asked" or "asked for" answers with its headline, "4 of 30
+// with no one on it", and a row a seat: its quest, how many it has open
+// and, only where true, that it isn't on them. A seat steps into what it
+// has open, each in his own words. Return on one talks to its seat, and
+// the act after copies his words. No row says a date to meet: he works
+// by order of importance, which the seats come in.
 //
 // The rows and the headline are cadence-spec's (./spec), served ready
 // over its socket beside Spec's (ReadyRows.qml), so nothing is read,
 // worded or ordered here (Joel, 2026-11-10: "the daemons need to be the
-// data layer"). The daemon reads the asks only while Asked For can be
-// seen (Seen.js), and at most once a minute.
+// data layer"). The daemon reads them only while Asked For can be seen
+// (Seen.js), and at most once a minute. Only Talk is the shell's: the
+// daemon names the seat to talk to, and Agents, which holds the sessions
+// and every talk, does it. A seat with no session Agents holds can't be
+// talked to, so its row says so once and Return on what it has open
+// copies his words instead.
 import qs
 import Quickshell
 import QtQuick
@@ -25,7 +29,7 @@ Provider {
     questions: Words.answers("agents:asked-for")
 
     // Whether its rows can be seen: its answer, or words typed that ask
-    // it, or a row of it, so the daemon reads the asks only then.
+    // it, or a row of it, so the daemon reads them only then.
     readonly property bool seen: Seen.seen(launcher, provider, [],
         typed => Seen.asks(questions, plainly(typed)))
 
@@ -39,13 +43,73 @@ Provider {
         paced: provider.launcher
         maker: provider
         drawn: provider.launcher?.open ?? false
-        make: (row, key) => ready.thing(row, key, { hue: row.hue || "agent" })
+        make: (row, key) => ready.thing(provider.reaching(row), key,
+            { hue: row.hue || "agent" })
+        actMade: (key, one, row) => provider.talkTo(one)
     }
     // What the daemon serves, for a reader told of each change it hears.
     readonly property alias served: ready
 
+    // The act the daemon serves to talk to a seat, by its key, as Agents
+    // names its own.
+    readonly property string talk: "verb:agent:talk"
+
+    // Agents, which Talk goes through; none on a machine without it.
+    property var agents: source("agents")
+
+    function source(name) {
+        return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
+    }
+
+    // The session Agents holds for the seat going by `address`, running
+    // or parked, or null.
+    function sessionOf(address) {
+        return address && agents ? agents.sessionAt(address) ?? null : null;
+    }
+
+    // Talk to a seat, as Agents makes it for the session it holds, so the
+    // words go, are kept and are answered as any talk is; null for any
+    // other act, and for a seat with no session.
+    function talkTo(one) {
+        const session = one?.key === talk ? sessionOf(one.ask?.address) : null;
+        return session ? agents.sessionAct(session, "talk") : null;
+    }
+
+    // A row as it's made where its seat has no session to talk to: a
+    // seat's row says so in its note, once for all it has open, and a row
+    // inside it loses its Talk, which would reach nobody, so Return copies
+    // his words. Any other row is made as served.
+    function reaching(row) {
+        if (!row.owner || sessionOf(row.owner) !== null)
+            return row;
+        if (row.kind === "seat")
+            return Object.assign({}, row,
+                { note: Words.of("asked:seat").said?.unreached ?? "" });
+        return Object.assign({}, row,
+            { acts: (row.acts ?? []).filter(one => one.key !== talk) });
+    }
+
+    // The seats served that have a session to talk to, by address, so the
+    // rows are made again only as a seat's session comes or goes: a row
+    // is kept as made until its record changes, which a session starting
+    // doesn't do.
+    readonly property string reached: {
+        const seats = [];
+        for (const key of ready.keys) {
+            const row = ready.held[key]?.row;
+            if (row?.kind === "seat" && sessionOf(row.owner) !== null)
+                seats.push(row.owner);
+        }
+        return seats.join(" ");
+    }
+    onReachedChanged: {
+        ready.remade();
+        if (seen)
+            answered();
+    }
+
     // Whether the daemon has served its headline, saying nothing where
-    // no ask is open.
+    // nothing he asked for is open.
     readonly property bool headed: ready.placings >= 0 && !!ready.held["head:asked"]
 
     // Whether the daemon hasn't yet answered this watch whole, so a

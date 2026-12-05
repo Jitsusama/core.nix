@@ -2592,8 +2592,9 @@ Provider {
     // it, its row Desktop's, so it stands under that session (What Needs
     // Me, 42P0R4, 2026-11-19), weighed by how long it's waited
     // (cellNotices). A session's row is Agents',
-    // so without Agents there is none, and none is counted. Each `cell()`
-    // finds the session behind it, or null, read only as its rows are made
+    // so without Agents there is none, and none is counted. Each `cell`
+    // finds the session behind it, or null, a notice's by what it's handed
+    // (behind), read only as its rows are made
     // (cellRows) and its headings heard (cellsTold), since the sessions
     // move far oftener than the items and the bands are kept while the
     // items are the same.
@@ -2649,8 +2650,7 @@ Provider {
         })), cellNotices.map(notice => ({
             kind: "notice",
             thing: Cells.noticeThing(notice),
-            cell: () => Cells.noticeCell(notice,
-                [].concat(Sessions.running ?? [], Sessions.parked ?? [])),
+            cell: raised => raised(notice),
             make: () => noticeRow(notice)
         }))))
     // A session's own notice's row, Desktop's own (PastNotices.qml), saying
@@ -2776,7 +2776,24 @@ Provider {
 
     function cellsOf(band) {
         const asks = one => one.kind === "agent" || one.kind === "do" && one.thing.blocks > 0;
-        return Cells.byCell(band, one => one.cell(), asks);
+        return Cells.byCell(band, behind(), asks);
+    }
+
+    // What reads the session behind an item for byCell, a notice's found
+    // among the sessions running and parked by what its `cell` is handed:
+    // those are read once for the list, as its first notice asks, where
+    // each notice searched them all again (ForYouCells.js's raisedBy), and
+    // not at all for a list with no notice, which hears nothing of them.
+    // Made for each list and never kept, so no session come since is missed.
+    function behind() {
+        let found = null;
+        const raised = notice => {
+            if (found === null) {
+                found = Cells.raisedBy([].concat(Sessions.running ?? [], Sessions.parked ?? []));
+            }
+            return found(notice);
+        };
+        return one => one.cell(raised);
     }
 
     // A cell's heading, its name and how it stands as the agents daemon
@@ -2805,7 +2822,7 @@ Provider {
     // otherwise. It moves as a session turns, working to listening and
     // back, which remakes For You while it's held, as a heading must to say
     // it true; shut, it's only these words made again.
-    readonly property string cellsTold: Cells.byCell(forYouBands.all, one => one.cell())
+    readonly property string cellsTold: Cells.byCell(forYouBands.all, behind())
         .map(group => cellSaid(group.cell)).join("\n")
 
     // A kind's own row, To Look At, To Try or To Read, holding what of that kind

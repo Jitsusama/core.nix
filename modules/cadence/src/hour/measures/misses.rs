@@ -17,6 +17,7 @@ use super::{Class, DAY, Measure, count, first_owner, lines, seconds};
 use crate::findings::shown::Live;
 use crate::{axes, command, write_whole};
 
+pub mod asked;
 mod held;
 mod running;
 pub mod spared;
@@ -582,26 +583,25 @@ fn closed(miss: &Value) -> bool {
 }
 
 /// Whether `miss` leaves the open misses without being told fixed by a
-/// check: one its owner said was none, which wasn't, one said fixed with
-/// no check, whose how the card shows a day instead, and one the keeper
-/// carried into the asks, which tracks its fix from then, unless
-/// pain-points closed it on its fix too. The open misses and the misses
-/// forgotten untold both read it, so a miss never leaves the one without
-/// the other.
+/// check: one its owner said was none, which wasn't, and one said fixed
+/// with no check, whose how the card shows a day instead. The open misses
+/// and the misses forgotten untold both read it, so a miss never leaves
+/// the one without the other. One the keeper once carried into the asks
+/// list stays: that list tracked its fix until it stopped being written
+/// on 29 November, and 23 of his pains carried there were left open in
+/// no place at all, so a line's `carried` says nothing now.
 fn left_unfixed(miss: &Value) -> bool {
-    no_miss(miss)
-        || fixed_unchecked(miss)
-        || (miss["carried"].as_bool() == Some(true) && !closed(miss))
+    no_miss(miss) || fixed_unchecked(miss)
 }
 
 /// Takes from `open`, last hour's open misses as the card listed them,
 /// each miss that left them unfixed by `text`, so the hour closes it
 /// without telling Joel it's fixed. At 21:10 on 24 November the card told
-/// him his process path stuck in the footer was fixed as it was carried,
-/// with its fix days off. The card tells a miss fixed by its words alone,
-/// so a line goes when some miss in its words left unfixed and the ledger
-/// holds none in its words and owner still to close, as one carried to a
-/// new owner since; another owner's miss in the same words stays.
+/// him his process path stuck in the footer was fixed as it left the open
+/// misses, with its fix days off. The card tells a miss fixed by its words
+/// alone, so a line goes when some miss in its words left unfixed and the
+/// ledger holds none in its words and owner still to close, as one moved
+/// to a new owner since; another owner's miss in the same words stays.
 pub fn forget_unfixed(text: &str, open: &mut Vec<String>) {
     let (unfixed, to_close): (Vec<Value>, Vec<Value>) = lines(text).partition(left_unfixed);
     let words: Vec<&str> = unfixed.iter().map(named_as).collect();
@@ -683,6 +683,10 @@ fn said_in_day(text: &str, now: i64, said: Said, key: &str, says: &str) -> Optio
         behind: lines.into_iter().map(|(line, _)| line).collect(),
     })
 }
+
+/// The misses ledger under the state folder, as the orchestrator keeps
+/// it. Named here alone, so each reader takes its name from this module.
+pub const MISSES: &str = "mission/misses.jsonl";
 
 /// Reads the misses ledger at `path`, with which of the misses open last
 /// hour, `was_open` as the card listed them, it no longer holds: a miss
@@ -788,10 +792,9 @@ fn open_misses(text: &str, repos: &Checkouts, judged: &Judged<'_>) -> Measure {
             .map(|check| named(check, repos))
             .unwrap_or_default()
     };
-    // A pain the hearer wrote that the keeper carried into the asks since
-    // is tracked there from then, not twice; one it closed was closed by a
-    // commit it found in the core this machine switched to, so its fix
-    // runs here, whatever change its check names.
+    // A pain the hearer closed was closed by a commit it found in the core
+    // this machine switched to, so its fix runs here, whatever change its
+    // check names.
     let open: Vec<(String, String, String)> = lines(text)
         .filter(|miss| !left_unfixed(miss) && !closed(miss))
         .filter_map(|miss| {
@@ -974,7 +977,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pain_the_keeper_carried_or_the_listener_closed_is_no_open_miss() {
+    fn a_pain_the_listener_closed_or_its_owner_said_none_is_no_open_miss() {
         let text = [
             serde_json::json!({"at": AT, "words": "still open", "owner": "ABC123",
                 "pain": "s/e1", "heard_by": "pain-points"}),
@@ -1004,10 +1007,16 @@ mod tests {
             .collect();
         assert_eq!(
             named,
-            ["still open", "said closed", "said none, no time"],
-            "a carried pain counted twice, or one closed by a commit running here stayed, \
-             or another writer's closed_by closed a miss, or one its owner said was none \
-             stayed, or one said none with no time it was said closed"
+            [
+                "still open",
+                "carried on",
+                "said closed",
+                "said none, no time"
+            ],
+            "a pain once carried into the asks list, which nothing reads now, left the \
+             open misses, or one closed by a commit running here stayed, or another \
+             writer's closed_by closed a miss, or one its owner said was none stayed, or \
+             one said none with no time it was said closed"
         );
     }
 
@@ -1134,28 +1143,30 @@ mod tests {
     }
 
     #[test]
-    fn a_miss_carried_into_the_asks_is_never_told_fixed() {
+    fn a_miss_that_left_unfixed_is_forgotten_by_its_words_and_owner_alone() {
+        let none = |words: &str, owner: &str| {
+            serde_json::json!({"at": AT, "words": words, "owner": owner, "none": "x",
+                "none_at_ms": 1})
+        };
         let text = [
-            // Carried to a new owner since the card listed it under WCJQSG.
-            serde_json::json!({"at": AT, "words": "process path stuck", "owner": "FCKPWX",
-                "carried": true}),
+            // Said none by a new owner since the card listed it under WCJQSG.
+            none("process path stuck", "FCKPWX"),
             serde_json::json!({"at": AT, "words": "process path stuck", "owner": "ABC123"}),
-            // Carried with no owner, or by an owner whose name begins another's.
-            serde_json::json!({"at": AT, "words": "no owner", "owner": "", "carried": true}),
+            // Said none with no owner, or by an owner whose name begins
+            // another's.
+            none("no owner", ""),
             serde_json::json!({"at": AT, "words": "no owner", "owner": "ABC123",
                 "check": "core #1"}),
-            serde_json::json!({"at": AT, "words": "fixed", "owner": "ABC", "carried": true}),
+            none("fixed", "ABC"),
             serde_json::json!({"at": AT, "words": "fixed", "owner": "ABC123",
                 "check": "core #1"}),
-            serde_json::json!({"at": AT, "words": "held", "owner": "XYZ", "carried": true}),
+            none("held", "XYZ"),
             serde_json::json!({"at": AT, "words": "held", "owner": "ABC123"}),
-            // Not carried, or carried and closed on its fix as well.
+            // Once carried into the asks list, or said none with no time.
             serde_json::json!({"at": AT, "words": "kept", "owner": "ABC123",
-                "carried": false}),
+                "carried": true}),
             serde_json::json!({"at": AT, "words": "said", "owner": "ABC123",
-                "carried": "yes"}),
-            serde_json::json!({"at": AT, "words": "closed", "owner": "ABC123",
-                "carried": true, "heard_by": PAIN_POINTS, "closed_by": "abc"}),
+                "none": "x"}),
         ]
         .iter()
         .map(ToString::to_string)
@@ -1168,16 +1179,15 @@ mod tests {
             "held · ABC123, though its check core #1 merged, but",
             "kept · ABC123",
             "said · ABC123",
-            "closed · ABC123",
         ];
         let mut open = vec!["process path stuck · WCJQSG".to_owned()];
         open.extend(stays.map(str::to_owned));
         forget_unfixed(&text, &mut open);
         assert_eq!(
             open, stays,
-            "a miss carried into the asks was kept open, so it would be told fixed, or \
-             another owner's in the same words was forgotten, or one not carried, or \
-             closed on its fix, was"
+            "a miss that left unfixed was kept open, so it would be told fixed, or another \
+             owner's in the same words was forgotten, or one once carried into the asks \
+             list, or said none with no time, was"
         );
     }
 
