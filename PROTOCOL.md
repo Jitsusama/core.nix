@@ -1368,7 +1368,20 @@ Three seams shape a link:
   refused and the session told at its own address, as one kept
   without it is. A worker's session that comes back is judged as
   any worker's is, so a name another worker's session was kept with
-  meanwhile stays that one's. It is kept listing only
+  meanwhile stays that one's. A session kept without a name is
+  judged again as presence here changes, by a reading nothing
+  moved presence through, so no session parking as it is read
+  loses its name. Where presence moves through each of three
+  readings, or a reading fails or comes up short of a file it
+  couldn't read, no name is given back and it is judged again at
+  a look: after two, then four, then each eight, until a whole
+  reading is made, since what moved presence need tell this node
+  nothing more; the log says so as that begins, and again about
+  hourly while it lasts. A holder out of reach whose ten minutes
+  end meanwhile is judged at the same looks, no sooner. A reading
+  is whole again once the store gives a file up, as it does one
+  unread alone for half a minute, and that file's session then
+  reads as none. It is kept listing only
   the groups a worker's
   session may
   list, too, as the worker's own node counts them of what its
