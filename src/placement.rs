@@ -520,6 +520,13 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
+/// How much headroom a machine that costs money still has when it is the
+/// tightest one taken: 1.0 of the 2.5 a whole room weighs, by judgement
+/// until kept placements say better. The share of placements that land
+/// past room is what moves it: up where the tightest machines fill past
+/// their room, down where machines stand mostly empty.
+pub const KEEPS_WEIGHT: f64 = 1.0;
+
 /// What each part of a machine's room is worth to placing, and how near
 /// the best a machine may be and still be drawn: the one set of knobs a
 /// replay of kept placements varies to tune placing. A set read with
@@ -550,6 +557,11 @@ pub struct Weights {
     pub filling: f64,
     /// How far below the best headroom a machine may be and still be drawn.
     pub near_best: f64,
+    /// The headroom a machine that costs money keeps to be the tightest
+    /// taken; none in weights kept before it was said, which took the
+    /// one with the most.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeps: Option<f64>,
 }
 
 impl Weights {
@@ -564,6 +576,7 @@ impl Weights {
         rather_not: RATHER_NOT_WEIGHT,
         filling: FILLING_WEIGHT,
         near_best: NEAR_BEST,
+        keeps: None,
     };
 
     /// Reads weights `said` as a JSON object, each left out taking its
@@ -3796,6 +3809,170 @@ pub(crate) mod tests {
             landed,
             BTreeMap::from([("kestrel".to_owned(), 5), ("skiff".to_owned(), 5)]),
             "each start counts against its machine, and none goes to one over"
+        );
+    }
+
+    /// A room made for agents that costs money, as [`machine`] says one,
+    /// with `free` GiB of its 64: 1.25 of headroom and a 64th more for
+    /// each GiB free.
+    fn rented(name: &str, free: u64) -> Machine {
+        let mut one = machine(name, "linux", free, &[]);
+        one.declared.as_mut().expect("declared").costs_money = true;
+        one.held_for = HeldFor::Agents;
+        one
+    }
+
+    /// Which of `machines` takes work that needs nothing where the draw
+    /// names the one `chosen` among those it may fall on, tightest or best
+    /// first, and how many those are.
+    fn taken(machines: &[Machine], chosen: usize) -> (String, usize) {
+        let mut near = 0;
+        let placement = place_at(
+            &needing(Vec::new()),
+            machines,
+            &Loads::new(),
+            now(),
+            &mut |many| {
+                near = many;
+                chosen
+            },
+        );
+        (placed(&placement).expect("placed").to_owned(), near)
+    }
+
+    #[test]
+    fn work_goes_to_the_tightest_paid_machine_that_keeps_its_room() {
+        let wren = rented("wren", 48);
+        let tern = rented("tern", 16);
+        let skiff = pressed(rented("skiff", 8), 50.0);
+        let realm = [wren.clone(), tern.clone(), skiff.clone()];
+        assert_eq!(
+            taken(&realm, 0),
+            ("tern".to_owned(), 1),
+            "tern alone: wren has more room than it need keep, and skiff keeps too little"
+        );
+        let realm = [
+            wren.clone(),
+            rented("kestrel", 18),
+            tern.clone(),
+            skiff.clone(),
+        ];
+        assert_eq!(
+            (taken(&realm, 0), taken(&realm, 1)),
+            (("tern".to_owned(), 2), ("kestrel".to_owned(), 2)),
+            "the tightest first, sharing the draw with one within the band above it"
+        );
+        let osprey = pressed(rented("osprey", 2), 50.0);
+        assert_eq!(
+            taken(&[osprey, skiff], 0),
+            ("skiff".to_owned(), 1),
+            "where none keeps its room, the one with the most takes it, as before"
+        );
+        let past = over(tern.clone(), &[Limit::Cpu]);
+        assert_eq!(
+            taken(&[wren.clone(), past.clone()], 0),
+            ("wren".to_owned(), 1),
+            "a machine over a limit is never the tightest taken"
+        );
+        let waiting = pressed(rented("kestrel", 60), 85.0);
+        assert_eq!(
+            taken(&[wren.clone(), waiting], 0),
+            ("wren".to_owned(), 1),
+            "nor one saturated, whatever its headroom reads"
+        );
+        assert_eq!(
+            taken(&[over(wren.clone(), &[Limit::Cpu]), past], 0),
+            ("wren".to_owned(), 1),
+            "and where every one is over, the one with the most takes it, as before"
+        );
+        let own = machine("kestrel", "linux", 60, &[]);
+        assert_eq!(
+            taken(&[own, wren, tern], 0),
+            ("kestrel".to_owned(), 1),
+            "where one of the person's own has the most room, it takes it, as before"
+        );
+    }
+
+    #[test]
+    fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
+        // Three starts of a 16th each bring tern from 1.125 to under the
+        // 1.0 it keeps; wren, at 2.0, keeps its room through the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 24), 50.0)];
+        let mut starts = Starts::default();
+        let mut landed = Vec::new();
+        let mut at = now();
+        for _ in 0..10 {
+            let loads = starts.loads(&realm, std::iter::empty(), at);
+            let chosen = placed(&place_at(
+                &needing(Vec::new()),
+                &realm,
+                &loads,
+                at,
+                &mut first,
+            ))
+            .expect("placed")
+            .to_owned();
+            starts.placed(&chosen, at);
+            landed.push(chosen);
+            at += jiff::SignedDuration::from_secs(1);
+        }
+        assert_eq!(
+            landed.concat(),
+            "tern".repeat(3) + &"wren".repeat(7),
+            "each start counts before the next is placed, so the tightest fills only to \
+             what it keeps and the rest go where room is still kept"
+        );
+    }
+
+    #[test]
+    fn weights_kept_before_keeps_was_said_take_the_machine_with_the_most_room() {
+        let kept: Weights = serde_json::from_str(r#"{"session": 0.5}"#).expect("weights");
+        assert_eq!(kept.keeps, None, "a record's weights without it say none");
+        let realm = [rented("wren", 48), rented("tern", 16)];
+        let chosen = |weights: &Weights| {
+            let work = needing(Vec::new());
+            let decision = decide_as(&work, &realm, &Loads::new(), &[], now(), weights);
+            placed(&decision.placement).map(str::to_owned)
+        };
+        assert_eq!(
+            chosen(&kept).as_deref(),
+            Some("wren"),
+            "and take the machine with the most room, as placing did then"
+        );
+        assert_eq!(
+            chosen(&Weights::STARTING).as_deref(),
+            Some("tern"),
+            "where the starting weights take the tightest that keeps its room"
+        );
+        let asking = Weights {
+            keeps: Some(1.6),
+            ..Weights::STARTING
+        };
+        assert_eq!(
+            chosen(&asking).as_deref(),
+            Some("wren"),
+            "and weights that ask more kept pass over a machine keeping less"
+        );
+        let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
+        let decision: Decision = serde_json::from_value(unsaid).expect("a decision");
+        assert_eq!(
+            decision.weights.keeps, None,
+            "as does a decision kept before any weights were said"
+        );
+        assert_eq!(
+            Weights::read(r#"{"session": 1.0}"#).map(|read| read.keeps),
+            Ok(Some(KEEPS_WEIGHT)),
+            "weights a replay reads take the starting one for it where left out"
+        );
+        assert_eq!(
+            Weights::read(r#"{"keeps": 0.5}"#).map(|read| read.keeps),
+            Ok(Some(0.5)),
+            "and keep the one they name"
+        );
+        assert_eq!(
+            Weights::read(r#"{"keeps": null}"#),
+            Err("keeps is null, not a number".to_owned()),
+            "a replay can't ask for the placing of before by saying none"
         );
     }
 
