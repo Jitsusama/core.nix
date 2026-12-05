@@ -1991,7 +1991,10 @@ mod tests {
     // over and over does. Round judge-20261205T055912355-000057 (F1,
     // F5): it then came down after twice the wait, which a file
     // written every dozen reads met each time, and no test read one
-    // read short of where it comes down.
+    // read short of where it comes down. Round
+    // judge-20261205T063636939-000062 (F2): it then came down an hour's
+    // reads after the one said, which a refusal said a read or two
+    // late met, so it now comes down the wait and an hour after.
     #[test]
     fn a_refused_pace_file_waits_as_at_first_only_once_over_an_hour_has_gone_unsaid() {
         let written_until_seven_and_at = |twice: [u32; 2], reads: u32| {
@@ -2003,14 +2006,125 @@ mod tests {
             })
         };
         assert_eq!(
-            written_until_seven_and_at([1808, 1809], 1815),
-            [2, 7, 1808, 1813],
-            "1801 reads after the one said, the wait is five reads again"
+            written_until_seven_and_at([1818, 1819], 1825),
+            [2, 7, 1818, 1823],
+            "1811 reads after the one said, its ten and an hour's and one, the wait is five again"
         );
         assert_eq!(
-            written_until_seven_and_at([1807, 1808], 1830),
-            [2, 7, 1807, 1827],
-            "1800 reads after it, an hour and no more, the wait doubles as ever"
+            written_until_seven_and_at([1817, 1818], 1840),
+            [2, 7, 1817, 1837],
+            "1810 reads after it, its wait and an hour and no more, the wait doubles as ever"
+        );
+    }
+
+    // Round judge-20261205T063636939-000062 (F4): no test held a file
+    // written in two spells an hour apart, the most a refusal can be
+    // said, nor one whose wait had grown before it was left alone.
+    #[test]
+    fn a_refused_pace_file_left_alone_its_wait_and_an_hour_is_said_as_at_first() {
+        let written_until_157_and_from = |from: u32, reads: u32| {
+            let (_dir, file, mut followed) = others_may_write();
+            refused_at(&mut followed, reads, |read| {
+                if read <= 157 || read >= from {
+                    written_at(&file, u64::from(read));
+                }
+            })
+        };
+        assert_eq!(
+            written_until_157_and_from(2118, 2280),
+            [2, 7, 17, 37, 77, 157, 2118, 2123, 2133, 2153, 2193, 2273],
+            "1961 reads after the one said, its 160 and an hour's and one, it is said as at first"
+        );
+        assert_eq!(
+            written_until_157_and_from(2117, 2440),
+            [2, 7, 17, 37, 77, 157, 2117, 2437],
+            "1960 reads after it, the wait doubles as ever"
+        );
+    }
+
+    // The same round (F2): a file refused and taken by turns is said a
+    // read or two after its wait ends, a take or the first refusal
+    // running saying nothing, which at an hour's wait read as an
+    // hour left alone and put the wait back to five reads.
+    #[test]
+    fn a_pace_file_refused_and_taken_by_turns_keeps_an_hours_wait_once_it_has_one() {
+        let (_dir, file, mut followed) = others_may_write();
+        let said = refused_at(&mut followed, 8100, |read| {
+            let mode = if read % 7 == 0 { 0o644 } else { 0o666 };
+            pace_file(&file, r#"{"bytesPerMinute": 6000}"#, mode);
+        });
+        assert_eq!(
+            said.get(9..),
+            Some(&[2559, 4359, 6159, 7961][..]),
+            "the one said two reads past an hour's wait leaves it an hour: {said:?}"
+        );
+    }
+
+    // The same round (F1): a file that ended a refusal said and
+    // changed the settings too said what they changed to and nothing
+    // of the wait left, which stood all the same. And (F3) the one
+    // wait a test named was taken a read after the refusal said, where
+    // what is left is the wait less one whatever is taken off it.
+    #[test]
+    fn a_pace_file_taken_with_other_settings_says_what_wait_is_left_as_well() {
+        let taken_at_the_48th = |text: &str| {
+            let (_dir, file, mut followed) = others_may_write();
+            refused_at(&mut followed, 48, |read| match read {
+                ..=37 => written_at(&file, u64::from(read)),
+                48 => pace_file(&file, text, 0o644),
+                _ => {}
+            });
+            crate::lines::said().pop().expect("a line said")
+        };
+        // Forty reads were to follow the refusal said at the 37th, and
+        // the take was the eleventh: 29 are left, two seconds each.
+        let left = "in the next 58 seconds is said only once they have passed";
+        let same = taken_at_the_48th(r#"{"bytesPerMinute": 6000}"#);
+        assert!(
+            same.ends_with(&format!("pace again; a refusal of it {left}")),
+            "{same}"
+        );
+        let rate = taken_at_the_48th(r#"{"bytesPerMinute": 12000}"#);
+        assert!(
+            rate.contains("now go at most 12000 bytes")
+                && rate.ends_with(&format!("; a refusal of the file {left}")),
+            "{rate}"
+        );
+        let asked = taken_at_the_48th(r#"{"bytesPerMinute": 6000, "afterSeconds": 30}"#);
+        assert!(
+            asked.contains("still go at most 6000 bytes")
+                && asked.ends_with(&format!("; a refusal of the file {left}")),
+            "{asked}"
+        );
+    }
+
+    // The same round (F3): where the line saying a file is taken again
+    // starts naming a wait was pinned by no test.
+    #[test]
+    fn a_pace_file_taken_again_names_the_wait_left_only_past_ten_seconds_of_it() {
+        let taken_at = |take: u32| {
+            let (_dir, file, mut followed) = others_may_write();
+            refused_at(&mut followed, take, |read| {
+                if read <= 7 {
+                    written_at(&file, u64::from(read));
+                } else if read == take {
+                    pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o644);
+                }
+            });
+            crate::lines::said().pop().expect("a line said")
+        };
+        // Ten reads were to follow the refusal said at the seventh.
+        let (six_left, five_left) = (taken_at(11), taken_at(12));
+        assert!(
+            six_left.ends_with(
+                "pace again; a refusal of it in the next 12 seconds is said only once they \
+                 have passed"
+            ),
+            "{six_left}"
+        );
+        assert!(
+            five_left.ends_with("is taken as this node's pace again"),
+            "{five_left}"
         );
     }
 
@@ -2109,9 +2223,11 @@ mod tests {
             2,
             "a refusal, and that the file is taken again, each once: {said:?}"
         );
+        // Four of the five reads to follow the refusal were left: too
+        // few to name.
         assert!(
             said[0].contains("can't be taken as this node's pace")
-                && said[1].contains("is taken as this node's pace again"),
+                && said[1].ends_with("is taken as this node's pace again"),
             "{said:?}"
         );
     }
@@ -2128,6 +2244,25 @@ mod tests {
             said,
             [2, 7, 17, 37],
             "at the second read, five reads on, and each time after twice as many: {:?}",
+            refusals()
+        );
+        // Round judge-20261205T063636939-000062 (F6): a refusal said
+        // nothing of how long the next would go unsaid, so whoever wrote
+        // a file refused again was met with a silence nothing foretold.
+        let waits: Vec<Option<String>> = refusals()
+            .iter()
+            .map(|line| {
+                let (_, after) = line.split_once("; another refusal of it in the next ")?;
+                let (seconds, rest) = after.split_once(' ')?;
+                rest.starts_with("seconds is said only once they have passed: ")
+                    .then(|| seconds.to_owned())
+            })
+            .collect();
+        let named = |seconds: &str| Some(seconds.to_owned());
+        assert_eq!(
+            waits,
+            [None, named("20"), named("40"), named("80")],
+            "each names the wait it begins where that is past ten seconds: {:?}",
             refusals()
         );
     }
