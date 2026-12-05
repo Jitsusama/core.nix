@@ -997,6 +997,9 @@ fn gather(
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
     all.push(measures::pains(pains.as_deref(), read_at, owner));
     let outcomes = Outcomes::read(state_home);
+    // The moment before the read, as the outcomes' is: every send the
+    // text holds ended by then, though the hour began minutes ago.
+    let sends_at = now_ms() / 1000;
     let sends = tail(&state_home.join("nix-offload/there.jsonl"), RECORD_READ);
     let train = state_home.join("net/train");
     let landed = tail(&train.join("landed.jsonl"), RECORD_READ);
@@ -1004,7 +1007,7 @@ fn gather(
     all.extend(measures::queues::queues(
         &measures::queues::Records {
             outcomes: outcomes.text.as_deref(),
-            sends: sends.as_deref(),
+            sends: sends.as_deref().map(|text| (text, sends_at)),
             landed: landed.as_deref(),
             aboard: aboard.as_deref(),
         },
