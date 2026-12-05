@@ -217,14 +217,50 @@ pub(super) fn gh(arguments: &[&str]) -> Result<String, String> {
         .arg("gh")
         .args(arguments)
         .output()
-        .map_err(|error| format!("running gh: {error}"))?;
+        .map_err(|error| {
+            format!("running timeout, which gives gh its time limit, on this PATH: {error}")
+        })?;
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else {
-        Err(format!(
-            "gh {}: {}",
+        Err(failed(
             arguments.first().copied().unwrap_or_default(),
-            String::from_utf8_lossy(&ran.stderr).trim()
+            ran.status.code(),
+            &String::from_utf8_lossy(&ran.stderr),
         ))
+    }
+}
+
+/// What a `gh` call that failed is said as: which `call`, and why. One
+/// `timeout` ended says so, since it leaves no word of its own; a
+/// refusal that held a head on "(gh pr: )" told its lane nothing.
+fn failed(call: &str, code: Option<i32>, stderr: &str) -> String {
+    let why = stderr.trim();
+    match (code, why.is_empty()) {
+        (Some(124), _) => format!("gh {call}: no answer within 120 seconds"),
+        (_, false) => format!("gh {call}: {why}"),
+        (Some(code), true) => format!("gh {call}: it ended {code} and said nothing"),
+        (None, true) => format!("gh {call}: a signal ended it and it said nothing"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::failed;
+
+    #[test]
+    fn a_gh_call_that_failed_says_why_even_when_gh_said_nothing() {
+        for (code, stderr, said) in [
+            (Some(124), "", "gh pr: no answer within 120 seconds"),
+            (Some(1), " HTTP 502\n", "gh pr: HTTP 502"),
+            (Some(4), "", "gh pr: it ended 4 and said nothing"),
+            (None, "", "gh pr: a signal ended it and it said nothing"),
+        ] {
+            assert_eq!(
+                failed("pr", code, stderr),
+                said,
+                "a gh call ending {code:?} with {stderr:?} on stderr was said another way"
+            );
+        }
     }
 }
