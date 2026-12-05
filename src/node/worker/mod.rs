@@ -101,12 +101,13 @@ enum Said {
     /// Its presence is held.
     Present,
     /// Its presence is held, and lists groups that don't count: the
-    /// first [`holding::MOST_TOLD`] of them, each with why, and how many `more`
-    /// there are. One that lists none such is answered as before, so
-    /// a client that reads `Present` alone reads what it did.
+    /// first [`holding::MOST_TOLD`] of them, each with where it was
+    /// listed and why, and how many `more` there are. One that lists
+    /// none such is answered as before, so a client that reads
+    /// `Present` alone reads what it did.
     #[serde(rename = "Present")]
     PresentBut {
-        uncounted: Vec<Uncounted>,
+        uncounted: Vec<Told>,
         #[serde(skip_serializing_if = "Option::is_none")]
         more: Option<usize>,
     },
@@ -461,7 +462,7 @@ impl<S: Store> Present<'_, S> {
     fn be(&self, presence: Value) -> Reply {
         // Before anything refuses it: what it says of its fence holds.
         reads::latch(self.shared, (self.pid, self.started), &presence);
-        let mut holding = holding_of(&presence)?;
+        let (holding, uncounted) = holding::judged(&presence)?;
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
         let taken = self
@@ -525,8 +526,6 @@ impl<S: Store> Present<'_, S> {
             body["groups"] = serde_json::json!(holding.groups);
         }
         let session = holding.session.clone();
-        let (uncounted, dropped) = (holding.uncounted, holding.dropped.join(", "));
-        let told = std::mem::take(&mut holding.told);
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
             let anothers = crate::store::anothers(&error);
@@ -556,21 +555,22 @@ impl<S: Store> Present<'_, S> {
                 was.session
             );
         }
-        if self.holdings.uncounted_rose(&session, uncounted) {
+        if self.holdings.uncounted_rose(&session, uncounted.count) {
             said!(
-                "a worker's presence of {session} lists {uncounted} groups that don't count, \
-                 {dropped} first: past the first {MOST_GROUPS}, longer than {LONGEST_GROUP} \
-                 bytes, a peer's own, or of no shape the mesh reads; the presence kept \
-                 lists none of them, so what is said to one isn't carried to it or heard \
-                 through its watch"
+                "a worker's presence of {session} lists {} groups that don't count, the \
+                 first of them {}; the presence kept lists none of them, so a link \
+                 carries the session nothing by them, and it hears what is said to one \
+                 only where it hears it by another",
+                uncounted.count,
+                uncounted.shown.join(", ")
             );
         }
-        if told.is_empty() {
+        if uncounted.told.is_empty() {
             return Ok(Said::Present);
         }
         Ok(Said::PresentBut {
-            more: Some(uncounted - told.len()).filter(|more| *more > 0),
-            uncounted: told,
+            more: Some(uncounted.count - uncounted.told.len()).filter(|more| *more > 0),
+            uncounted: uncounted.told,
         })
     }
 
@@ -648,7 +648,9 @@ fn parked(body: &Value) -> bool {
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod holding;
-use holding::{Holding, LONGEST_GROUP, MOST_GROUPS, Uncounted, holding_of};
+#[cfg(test)]
+use holding::holding_of;
+use holding::{Holding, Told};
 
 mod message;
 #[cfg(test)]

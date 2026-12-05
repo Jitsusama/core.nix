@@ -5319,19 +5319,29 @@ lists those, each as the mesh writes it, and no others, so a link
 carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
 machine's own names apart, with the first three, each cut to 40
-characters, when that is more than it last said of the session and
-it said nothing of it in the last minute. The session is told at
-each presence that lists any: its answer is then `{"Ok":
-{"Present": {"uncounted": [{"group", "why"}], "more"?}}}`, the
-first 64 that don't count, in the order listed, and how many
-`more` there are where there are more. `group` is the word as it
-was listed, so a client finds it in its own list; one longer than
-128 bytes is cut to its first 40 characters, and one that is no
-word is given as JSON writes it, cut likewise. `why` is one of
-`past the first 64`, `longer than 128 bytes`, `a peer's own, which
-only its address reaches`, `of no shape the mesh reads` and `not a
-word`, for a person to read; a client shows it and matches none of
-it. A
+characters and with why, when that is more than it last said of the
+session and it said nothing of it in the last minute. The session
+is told at each presence that lists any: its answer is then `{"Ok":
+{"Present": {"uncounted": [{"at"?, "group", "why"}], "more"?}}}`,
+the first 64 that don't count, in the order listed, and how many
+`more` there are where there are more. `at` is where the group
+stands in `groups` as the presence said it, counted from nought,
+and is what a client finds it by, since two it listed can be told
+in the same letters. `group` is the session's own word, for a
+person to read: its first 40 characters, or what was listed as
+JSON writes it, cut likewise, where that was no word. Nothing has
+judged it, so a client shows it quoted, as it would any word of
+the session's. `why` is one of `past the first 64`, `longer than
+128 bytes`, `a peer's own, which only its address reaches`, `of no
+shape the mesh reads` and `not a word`, for a person to read too;
+a client matches none of it. `groups` that are neither a list nor
+nothing are read as none listed and told as one entry with no
+`at`, its `why` `not a list`. A group told so isn't in the list
+the session hears by; what is said to it is still heard where the
+session hears it another way, as its own quest or a group above
+one that counts. The answer says the whole of it at every
+presence, whatever was answered before, so a client tells its
+session when what it is told differs from what it last told. A
 presence whose groups all count is answered `"Present"` alone, as
 it always was, so a client reads `uncounted` as none where the
 answer holds none. Each message is judged
