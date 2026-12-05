@@ -467,7 +467,7 @@ fn the_keeper_hears_nothing_of_a_pain_its_owner_was_sent_whatever_the_routes_say
         assert!(
             to_keeper.len() == 1
                 && to_keeper[0].contains("launcher so slow")
-                && !route::keepers_note(to_keeper[0]),
+                && !to_keeper[0].contains(route::FOR_THE_KEEPER),
             "under {more}, the keeper was sent more than the void's pain, which is its own \
              as the fallback: {to_keeper:?}"
         );

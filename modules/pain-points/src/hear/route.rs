@@ -470,19 +470,24 @@ fn quoted(words: &str) -> String {
     format!("\"{cut}...\"")
 }
 
-/// What the keeper's note of pains no owner has says of them, so its
-/// thread is told from a cell's: it asks nothing of an owner.
+/// What the keeper's note says of the pains it holds, none of which an
+/// owner has, so the keeper's answer to it takes each up as an owner's
+/// answer to a finding does.
 pub const FOR_THE_KEEPER: &str = "that no owner has; yours to steer";
 
 /// What the keeper's note said while it named every new pain, those sent
-/// to owners too: a note kept in the mesh from then is still the
-/// keeper's.
+/// to owners too.
 const FOR_THE_KEEPER_ONCE: &str = "for you to carry into asks or misses";
 
-/// Whether `text` is a note to the keeper, in its words now or as it was
-/// once worded, rather than a finding put to a pain's owner.
-pub fn keepers_note(text: &str) -> bool {
-    text.contains(FOR_THE_KEEPER) || text.contains(FOR_THE_KEEPER_ONCE)
+/// Whether `text` is the keeper's note as it was once worded, kept in the
+/// mesh from then: it named pains their owners were sent too, so it joins
+/// no pain's thread. Told by its first line alone, which the listener
+/// wrote; the lines after quote his words and a window's title, which may
+/// say anything, those words too.
+pub fn noted_once(text: &str) -> bool {
+    text.lines()
+        .next()
+        .is_some_and(|first| first.contains(FOR_THE_KEEPER_ONCE))
 }
 
 /// The finding a cell is sent for its pains, worst first, each with the

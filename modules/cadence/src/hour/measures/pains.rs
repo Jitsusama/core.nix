@@ -123,9 +123,11 @@ fn unread(read: &Value, now: i64) -> Option<String> {
 /// the hearer routes each pain to its owner itself, and a drag every
 /// hour would keep broken checks and slow merges from theirs. The hearer
 /// sends its keeper no note of a pain an owner was sent, so the row says
-/// which cells the hour's went to, and the first thing behind it names
-/// each cell sent one over an hour ago that hasn't taken it up, which is
-/// how an owner gone quiet reaches whoever steers the row.
+/// which cells were sent one in the hour, and the first thing behind it
+/// names each cell sent one over an hour ago that hasn't taken it up,
+/// which is how an owner gone quiet reaches whoever steers the row. Both
+/// are said only of a summary fresh enough to judge, since a cell may
+/// have answered since an older one was written.
 #[must_use]
 pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     let mut measure = Measure {
@@ -148,11 +150,19 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     let open = read.get("open").and_then(Value::as_u64).unwrap_or_default();
     let lost = read.get("lost").and_then(Value::as_u64).unwrap_or_default();
     measure.now = count(usize::try_from(open.saturating_add(lost)).unwrap_or(usize::MAX));
-    let unanswered = by_cell(&read, "unanswered");
-    if !unanswered.is_empty() {
-        measure.behind.push(format!(
-            "unanswered past an hour, by who was sent it: {unanswered}"
-        ));
+    let (sent, unanswered) = (by_cell(&read, "sent_to"), by_cell(&read, "unanswered"));
+    if let Some(why) = unread(&read, now) {
+        measure.target = None;
+        measure.says = format!("{} (unjudged: {why})", measure.says);
+    } else {
+        if !sent.is_empty() {
+            measure.says = format!("{} (sent this hour: {sent})", measure.says);
+        }
+        if !unanswered.is_empty() {
+            measure.behind.push(format!(
+                "unanswered past an hour, by who was sent it: {unanswered}"
+            ));
+        }
     }
     if lost > 0 {
         measure.behind.push(format!(
@@ -160,13 +170,6 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
              entry closes one, its owner's test --none on its misses line, or pain-points \
              aside for one sent before that ledger began"
         ));
-    }
-    let sent = by_cell(&read, "sent_to");
-    if let Some(why) = unread(&read, now) {
-        measure.target = None;
-        measure.says = format!("{} (unjudged: {why})", measure.says);
-    } else if !sent.is_empty() {
-        measure.says = format!("{} (sent this hour: {sent})", measure.says);
     }
     let troubles: Vec<&str> = read
         .get("troubles")
@@ -305,8 +308,9 @@ mod tests {
         );
         let stale = pains(Some(&summed(NOW - STALE_AFTER - 1)), NOW, "WCJQSG");
         assert!(
-            !stale.says.contains("sent this hour"),
-            "a stale summary's sends were said as this hour's: {stale:?}"
+            !stale.says.contains("sent this hour") && stale.behind.is_empty(),
+            "a stale summary's sends were said as this hour's, or a cell that may have \
+             answered since was named as unanswered: {stale:?}"
         );
     }
 

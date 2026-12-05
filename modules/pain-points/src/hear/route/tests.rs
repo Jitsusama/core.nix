@@ -662,19 +662,21 @@ fn the_ledgers_keeper_is_asked_to_steer_each_pain_no_owner_has_in_a_line() {
 }
 
 #[test]
-fn a_keepers_note_is_known_by_its_words_now_and_as_it_was_once_worded() {
+fn a_keepers_note_as_it_was_once_worded_is_known_by_its_first_line_alone() {
     let cells = cells(SESSIONS);
-    let a = pain("s-live", "e1", "the bar is tight", 1);
+    let once = "for you to carry into asks or misses";
     assert!(
-        keepers_note(&ledger_note(&[&a], &cells, 0)),
-        "the keeper's note wasn't known as one"
-    );
-    assert!(
-        keepers_note("1 new pain heard from Joel, for you to carry into asks or misses: e1"),
+        noted_once(&format!("1 new pain heard from Joel, {once}: e1")),
         "a note kept from before its words changed wasn't known as the keeper's"
     );
-    assert!(
-        !keepers_note(&finding(&[&a], &cells, 0)),
-        "a finding put to a pain's owner was read as the keeper's note"
-    );
+    // He quotes the old note, as he did to have it stopped: his words sit
+    // on a line after the listener's own, in a finding and in the note.
+    let quoting = format!("stop sending me 1 new pain heard from Joel, {once}");
+    let a = pain("s-live", "e1", &quoting, 1);
+    for text in [finding(&[&a], &cells, 0), ledger_note(&[&a], &cells, 0)] {
+        assert!(
+            text.contains(once) && !noted_once(&text),
+            "his words quoting the old note made a message read as one: {text}"
+        );
+    }
 }

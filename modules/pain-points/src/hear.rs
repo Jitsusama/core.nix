@@ -26,8 +26,8 @@
 //!
 //! It writes hour.json each run, for cadence's hourly card: the pains
 //! heard and routed in the last hour, those still open however old, the
-//! one he hit most, the turns that stalled him, how many of the hour's
-//! went to each cell, and how many each has left unanswered past an hour.
+//! one he hit most, the turns that stalled him, how many each cell was
+//! sent in the hour, and how many each has left unanswered past an hour.
 //!
 //! Long because a run's sends, to owners and to the ledgers' keeper,
 //! each keep the heard state before the next, and they share it here.
@@ -191,13 +191,13 @@ pub struct Hour {
     /// Needs put to hubs that a run within the hour couldn't keep.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unkept: Option<Unkept>,
-    /// How many of the pains heard in the hour went to each cell, by its
-    /// address.
+    /// How many pains each cell was sent in the hour, by its address in
+    /// capitals, whenever he said them, the void's among them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sent_to: BTreeMap<String, usize>,
     /// How many pains each cell was sent over an hour ago and hasn't
-    /// taken up, by its address: open ones alone, none of them closed,
-    /// taken or lost.
+    /// taken up, by its address in capitals: none of them closed, taken
+    /// or lost, and the void's among them, which are never lost.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub unanswered: BTreeMap<String, usize>,
 }

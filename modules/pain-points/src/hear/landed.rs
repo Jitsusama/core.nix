@@ -12,8 +12,10 @@
 //! a pain only when the one message it names is in its thread, as a
 //! landing note names the pivot it answers. A question that held several pains
 //! is taken up by an answer but closed by no landing, since one rarely
-//! fixes them all; and the keeper's note of new pains asks nothing of
-//! anyone, so says nothing of any.
+//! fixes them all. The keeper's note holds only pains no owner has and
+//! asks the keeper to steer each, so it joins their threads and the
+//! keeper's answer takes them up; a note kept from when it named every
+//! new pain, those their owners were sent too, joins none.
 //!
 //! A landing that names the pain's own entry, `#entry`, closes it whatever
 //! its thread, as its owner says outright what it fixed: the one way to
@@ -27,7 +29,7 @@
 //! again every five minutes.
 
 use super::heard::{Heard, Landing};
-use super::route::keepers_note;
+use super::route::noted_once;
 use super::{ASK_AT_MOST, DAY_MS, Ears, stalled};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -367,7 +369,7 @@ fn follow(
     if m.from.eq_ignore_ascii_case(asker) {
         if let Some(id) = short(&m.id)
             && names(&m.text, &pain.entry)
-            && !keepers_note(&m.text)
+            && !noted_once(&m.text)
         {
             add(&mut pain.thread, id);
             pain.shared |= held.iter().filter(|e| names(&m.text, e)).count() != 1;
