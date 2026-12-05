@@ -1097,6 +1097,14 @@ impl Homed {
             )
     }
 
+    /// Whether the two ends are sibling rooms, as far as each has said:
+    /// this machine declares itself a worker, the other end said its
+    /// machine declares itself one too, and it didn't make this one.
+    /// An end yet to say either is none yet.
+    const fn siblings(&self) -> bool {
+        !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
+    }
+
     /// Whether what the other end asks is refused while its words are
     /// taken as a peer's: this machine declares itself a worker, and
     /// the other end, which didn't make it, said its machine and has
@@ -3737,8 +3745,23 @@ impl<S: Store> End<S> {
     /// Keeps the carries the other end's machine's node ordered, which
     /// only that end tells of: refused where the two ends never agreed to
     /// tell them, or where they are more than a machine may tell at once.
+    /// One told with the mark this machine keeps on what the end that
+    /// made it told ([`crate::carry::MAKERS`]), whatever it is set to,
+    /// is refused with all told beside it, and what that end told
+    /// before is let go, so no end's word reads as that maker's.
     fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
+        let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
+        if carries.iter().any(marked) {
+            let why = format!(
+                "{} told of a carry as one the end that made this machine told, a mark only \
+                 this machine's own end writes",
+                self.other
+            );
+            self.kept(&record, Err(refusal(why)));
+            self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+            return;
+        }
         if !self.shows {
             self.kept(
                 &record,
@@ -3957,6 +3980,9 @@ impl<S: Store> End<S> {
             }
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
+            Frame::Start { ask, start } if self.asks_an_arrival(&start) => {
+                self.answer_arrival(ask, start);
+            }
             Frame::Start { ask, start } if self.hears_a_worker() => {
                 self.answer_gate(ask, &start);
             }
@@ -4067,6 +4093,10 @@ impl<S: Store> End<S> {
         // Its own, as a reading is awaited below with this end lent out.
         let other = &self.other.clone();
         match frame {
+            // A sibling room's start of a carried session's arrival is
+            // judged as it's answered ([`Self::answer_arrival`]), by
+            // the word of the end that made this machine.
+            Frame::Start { start, .. } if self.asks_an_arrival(start) => None,
             // The one start a worker may ask, a gate, is judged as it's
             // answered ([`Self::answer_gate`]). Only a worker's goes to
             // the gate: one from an end yet to say what it declares
@@ -6634,6 +6664,77 @@ impl<S: Store> End<S> {
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
+    }
+
+    /// Whether `start` is one a sibling room asks that opens as a
+    /// carried session's arrival does: the other end is no worker of
+    /// this machine's by its way in, and both machines have said they
+    /// declare themselves workers ([`Homed::siblings`]). Such a start
+    /// is weighed as an arrival and let or refused as one
+    /// ([`Self::answer_arrival`]); every other start of such an end,
+    /// and each of an end yet to say what it is, is refused as before.
+    fn asks_an_arrival(&self, start: &Start) -> bool {
+        !self.worker && self.homed.siblings() && crate::carry::opens_as_an_arrival(&start.command)
+    }
+
+    /// Answers the arrival of a carried session a sibling room asks
+    /// ([`Self::asks_an_arrival`]): handed to this machine's node as
+    /// any start the other end asks is ([`Self::answer`]), where the
+    /// link's key proved that room, the start is a carry's arrival
+    /// from it and nothing more ([`crate::carry::sibling_arrival`]),
+    /// and the end that made this machine told of that carry within
+    /// the hour ([`crate::carry::told_by_its_maker`]). On that word
+    /// this end first marks the quest's handover as taken from that
+    /// room for a carry, where this link shares
+    /// ([`Places::take_for_a_carry`]), so that room's files of it
+    /// cross this link; the mark is this end's to make and never the
+    /// asking room's. One that misses
+    /// any of these, or whose mark can't be made, is refused saying
+    /// which, never started narrower,
+    /// and the log says either way, naming the room that asked and,
+    /// where it is let, the end whose word let it. The log's words are
+    /// this end's own but for a quest and a session, each held to an
+    /// id's letters; what this machine's node then answers of one let
+    /// goes to the room that asked.
+    fn answer_arrival(&self, ask: u64, start: Start) {
+        let (room, here) = (&self.other, &self.here);
+        let let_by = if self.proven {
+            crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
+                // Read only for a proven room's whole arrival, so one
+                // refused sooner costs no read of what was told.
+                let told = self.store.told_carries();
+                let now = jiff::Timestamp::now();
+                let maker = crate::carry::told_by_its_maker(&told, &asked, here, now)?;
+                let (quest, session) = (asked.arrives.quest, asked.arrives.session);
+                if let Some(exchange) = &self.exchange {
+                    let marked = exchange.places().take_for_a_carry(room, quest);
+                    marked.map_err(|error| {
+                        format!(
+                            "its quest's handover can't be marked here as taken from {room} \
+                             for a carry: {error}"
+                        )
+                    })?;
+                }
+                Ok(format!(
+                    "the arrival of {session} in {quest}, on the word of {maker}, which told \
+                     of its carry as the end that made this machine"
+                ))
+            })
+        } else {
+            Err(format!("this link's key didn't prove it is {room}"))
+        };
+        match let_by {
+            Ok(arrival) => {
+                said!("carry: let {room}, a sibling room, ask {arrival}");
+                self.answer(ask, start);
+            }
+            Err(why) => {
+                said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+                let refused = Err(format!("{here} starts no arrival for {room}: {why}"));
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.answering.send((ask, refused));
+            }
+        }
     }
 
     /// Answers the one start a worker may ask, a gate or a lend this

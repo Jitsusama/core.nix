@@ -1679,8 +1679,20 @@ pub(crate) fn unordered_arrival(command: &[String]) -> Option<Arrives<'_>> {
 }
 
 /// The mark on a carry a machine keeps as told by the end that made
-/// it.
+/// it. Only that machine's own end of that link writes it, and a
+/// carry any end tells with it is refused, so no other end's word
+/// reads as its maker's.
 pub(crate) const MAKERS: &str = "maker";
+
+/// Whether `command` opens as a carried session's arrival does, so a
+/// start a sibling room asks is weighed as one ([`sibling_arrival`])
+/// and refused by what it lacks, rather than as any other start.
+pub(crate) fn opens_as_an_arrival(command: &[String]) -> bool {
+    let [sh, c, script, name, ..] = command else {
+        return false;
+    };
+    sh == "sh" && c == "-c" && name == PI_CARRY && script.starts_with("pi-carry arrive ")
+}
 
 /// A carried session's arrival that a sibling room asks.
 #[derive(Debug, PartialEq, Eq)]
@@ -1692,23 +1704,148 @@ pub(crate) struct SiblingArrival<'a> {
     pub(crate) ordered: Option<(&'a str, &'a str)>,
 }
 
-/// No room starts a sibling room's arrival.
+/// The arrival `start` asks for, where the room `from` may ask it of
+/// its sibling `here`, or what it lacks: its command word for word
+/// what [`arriving`] gives, ordered or not, so no other work hides
+/// behind it; its quest and its session each an id's letters, 64
+/// at most, so
+/// neither is a path or an option to what runs; `from` named as the
+/// machine it left; `here` needed by name and nothing else; no more
+/// said of its start than a carry says, but the fence it declares,
+/// whether it starts strict and its mark as the person's carry, which
+/// go on as they were said for this machine's node to judge, and
+/// whether it may cost, which the person's carry says as it names a
+/// machine and this machine's end takes back from each start it hands
+/// on; and a name it is asked under, by which one asked again joins
+/// its start.
+/// The name is the leaving room's node's to choose and proves
+/// nothing, so how many start is that node's and this one's to bound.
+/// Who it says ordered it is held to what was told
+/// ([`told_by_its_maker`]).
 pub(crate) fn sibling_arrival<'a>(
-    _start: &'a Start,
-    _from: &str,
+    start: &'a Start,
+    from: &str,
     here: &str,
 ) -> Result<SiblingArrival<'a>, String> {
-    Err(format!("{here} starts nothing for a worker"))
+    let command = &start.command;
+    let asked = if let Some(ordered) = ordered_arrival(command) {
+        SiblingArrival {
+            arrives: ordered.arrives,
+            ordered: Some((ordered.by, ordered.why)),
+        }
+    } else {
+        SiblingArrival {
+            arrives: unordered_arrival(command)
+                .ok_or("its command isn't word for word a carried session's arrival")?,
+            ordered: None,
+        }
+    };
+    let arrives = &asked.arrives;
+    let an_id = |word: &str| {
+        let lettered = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_');
+        let sized = !word.is_empty() && word.len() <= 64;
+        sized && !word.starts_with('-') && word.chars().all(lettered)
+    };
+    if !an_id(arrives.quest) || !an_id(arrives.session) {
+        return Err("its quest or its session isn't an id's letters, 64 at most".to_owned());
+    }
+    if arrives.from != from {
+        return Err(format!(
+            "it names another machine than {from} as the one its session left"
+        ));
+    }
+    let work = &start.work;
+    let this = Need::Machine(here.to_owned());
+    if work.needs.is_empty() || work.needs.iter().any(|need| *need != this) {
+        return Err(format!("it doesn't need {here} by name and nothing more"));
+    }
+    let plain = work.prefers.is_empty()
+        && work.tolerates.is_empty()
+        && !work.may_wait
+        && work.lasts.is_none()
+        && start.title.is_none()
+        && start.owner.is_none()
+        && start.folder.is_none()
+        && start.zone.is_none();
+    if !plain {
+        return Err("it says more of its start than a carry's arrival does".to_owned());
+    }
+    if start.once.as_deref().is_none_or(str::is_empty) {
+        return Err(
+            "it isn't asked under a name, by which one asked again joins its start".to_owned(),
+        );
+    }
+    Ok(asked)
 }
 
-/// No end that made a machine tells it of a carry.
+/// The machine whose word lets `asked` start on `here`: one among
+/// `told`, the carries each machine told this one, that this machine's
+/// end kept as its maker's ([`MAKERS`]) and that told of a carry of
+/// that quest from the machine it left to `here`, ordered as the
+/// arrival says, by the person where it names nobody and else by the
+/// cell it names for the reason it gives, no more than
+/// [`ORDERED_ARRIVES_WITHIN`] before `now` and no further ahead of it
+/// than two clocks may stand apart ([`kept::BEGUN_AHEAD`]); or why
+/// none does, as the newest such carry told misses. One of no time
+/// is no word, this machine's own telling is none, and the room that
+/// asks is
+/// never that machine. A told carry is matched by its quest and
+/// machines and not by its session: the machine that ordered it can't
+/// know, before the room answers, which sessions go, and which arrive
+/// is the leaving room's word, as their files are.
 pub(crate) fn told_by_its_maker<'a>(
-    _told: &'a std::collections::BTreeMap<String, Vec<Value>>,
-    _asked: &SiblingArrival<'_>,
+    told: &'a std::collections::BTreeMap<String, Vec<Value>>,
+    asked: &SiblingArrival<'_>,
     here: &str,
-    _now: jiff::Timestamp,
+    now: jiff::Timestamp,
 ) -> Result<&'a str, String> {
-    Err(format!("{here} starts nothing for a worker"))
+    let arrives = &asked.arrives;
+    let said = |line: &'a Value, name: &str| line.get(name).and_then(Value::as_str);
+    let of_it = |line: &&'a Value| {
+        line.get(MAKERS) == Some(&Value::Bool(true))
+            && said(line, "quest") == Some(arrives.quest)
+            && said(line, "from") == Some(arrives.from)
+            && said(line, "to") == Some(here)
+    };
+    let as_ordered = |line: &'a Value| match asked.ordered {
+        Some((by, why)) => {
+            said(line, "by").is_some_and(|cell| cell.eq_ignore_ascii_case(by))
+                && said(line, "why") == Some(why)
+        }
+        None => said(line, "by") == Some("person"),
+    };
+    let mut missed: Option<(jiff::Timestamp, &str, &str)> = None;
+    let another = |teller: &str| teller != arrives.from && teller != here;
+    for (teller, lines) in told.iter().filter(|(teller, _)| another(teller)) {
+        for line in lines.iter().filter(of_it) {
+            let Some(at) = said(line, "at").and_then(|at| at.parse::<jiff::Timestamp>().ok())
+            else {
+                continue;
+            };
+            let how = if !as_ordered(line) {
+                "wasn't ordered as this arrival says it was, by whom or why"
+            } else if now.duration_since(at) > ORDERED_ARRIVES_WITHIN {
+                "was ordered more than an hour before now"
+            } else if at.duration_since(now) > kept::BEGUN_AHEAD {
+                "is dated more than five minutes ahead of this machine's clock"
+            } else {
+                return Ok(teller);
+            };
+            if missed.is_none_or(|(newest, ..)| at > newest) {
+                missed = Some((at, teller, how));
+            }
+        }
+    }
+    let (quest, from) = (arrives.quest, arrives.from);
+    Err(match missed {
+        Some((_, teller, how)) => {
+            format!("the carry of {quest} from {from} that {teller} told of {how}")
+        }
+        None => format!(
+            "nothing read here says the end that made {here} told of a carry of {quest} from \
+             {from} to it"
+        ),
+    })
 }
 
 /// Whether a session's process runs.

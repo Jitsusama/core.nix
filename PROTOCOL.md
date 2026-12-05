@@ -1028,7 +1028,12 @@ The lines are:
     and a worker's carry none either way, and a frame sent otherwise is
     refused. Each end
     sends only its own node's: one it was told it never passes on, and
-    none is taken as an order.
+    none is taken as an order. A carry told with a `maker` field,
+    whatever it is set to, is refused with all told beside it, and
+    what that end told before is let go: that mark is the receiving
+    machine's own, for what the end that made it told, by which alone
+    a sibling room's arrival starts there (see what a worker is
+    asked, below).
 18. `{"End": {"ask", "held", "by"}}`: end the session held on the
     other end's machine as `held` for good, answered by `Started` with
     `Ended`. `by` is who this end's node judged asks: `"Person"` for the
@@ -1723,10 +1728,52 @@ Three seams shape a link:
   a worker by its way in alone. So no room starts, steers, updates,
   runs or ends anything on another room, follows its talks, holds
   its sessions, or speaks as a session it holds no presence for
-  there. Nor does one room carry a
-  session to another by asking it: a carry between two rooms direct
-  stays open, as one named ask that home's word proves, and is no
-  part of this rule. What such an end tells the other still goes by
+  there. One start is taken of such a room all the same, once each
+  machine has said it declares itself a worker: the arrival of a
+  session carried from it, or of that quest's own trees, where all
+  of this holds. Its command is word for word what a carry gives
+  an arrival's start (see Carrying a Quest) in this machine's own
+  build, so two rooms whose builds word it otherwise start none,
+  its quest and its session each an id's letters, 64 at most. It
+  names the room that asks as the
+  machine left, and the link's key proved that room. It needs this
+  machine by name and nothing else, and says no more of its start
+  than a carry does but the fence it declares, whether it starts
+  strict and its mark as the person's carry, which go on as they
+  were said for this machine's node to judge as it does any start
+  relayed to it. Whether it may cost isn't held either: the
+  person's carry says so as it names a machine, and this end takes
+  that back from each start it hands on. It is asked under a name,
+  so one asked again under it joins its start. And the end that
+  made this machine told of a carry of that quest from that room
+  to this machine, ordered no more than an hour before and no more
+  than five minutes ahead of this machine's clock, and ordered as
+  the arrival says: by the person where it names nobody, else by
+  the cell it names for the reason it gives. That is read from the
+  carries kept here with the mark `maker` (see `Carries` above),
+  records in this machine's state, so whatever can write there as
+  its node's account can write such a line. A told carry is
+  matched by its quest and machines, not by its session: which
+  sessions arrive is the leaving room's word, as their files are,
+  so how many start on one told carry is the two nodes' to bound,
+  not this rule's. Such a start is handed to this machine's node
+  as one relayed from that room, and the log names the room that
+  asked and the end whose word let it. Before it is, this end
+  marks that quest as taken from that room for a carry (see A
+  Shared Quest), so that room's handover of it crosses their own
+  link; the mark stands though the start then fails. One that
+  misses any of these, or whose mark can't be made, is refused
+  saying which, and none is started narrower. No
+  end writes the mark `maker` yet, so until one does every such start is
+  refused, but where an older build kept a line so marked: that
+  stands until its teller tells again or a day passes with no link
+  to it, and may be dated ahead. A carry is told only by
+  a node that runs, so with
+  the machine that made two rooms asleep no new carry between them
+  starts, while one told before it slept still arrives within its
+  hour. Every other start of a room, and each steer, update, run
+  and end, is refused as before. What such an end tells the other
+  still goes by
   the way in. All of it goes by what each end says of itself, so it
   holds between two machines that keep to it and binds none that
   says otherwise, as a way in does. An end that says its machine
