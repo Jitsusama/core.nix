@@ -93,13 +93,46 @@
   # key or touch from then on, so until the next one heard a key Joel read
   # as away at the machine, and for good where none started. So once it
   # has ended the mark is put up unless it ended cleanly, as a switch's
-  # restart ends it, or the session went with it (watcher-ended-test.sh).
+  # restart ends it (watcher-ended-test.sh), and another is started
+  # however many have died: after systemd's five starts in ten seconds the
+  # unit would stay failed, the mark up and the screen never locking.
   a-watcher-that-died-leaves-someone-marked =
-    pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { }
-      ''
-        ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
-        touch $out
-      '';
+    let
+      unit = (account graphical).systemd.user.services.swayidle-away;
+    in
+    assert lib.assertMsg (
+      unit.Service.Restart == "always"
+      && (unit.Unit.StartLimitIntervalSec or null) == 0
+      && unit.Service ? RestartSec
+    ) "swayidle-away gives up once a few of its watchers have died.";
+    pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { } ''
+      ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
+      touch $out
+    '';
+
+  # A session ended has nobody, so the mark goes with it. swayidle-away
+  # can't take it down as it ends, since a session being stopped still
+  # reads as running while its units stop, and a watcher that died as the
+  # compositor went would put the mark up for a session that is over. So a
+  # unit of the session's own takes the mark down as the session stops,
+  # once swayidle-away has, and a switch leaves that unit be: stopping it
+  # would take the mark from under Joel's hands. The desktop's VM test
+  # stops it; only a session ending proves the order, which this holds.
+  the-mark-goes-with-its-session =
+    let
+      unit = (account graphical).systemd.user.services.mark-goes-with-the-session;
+    in
+    holds "the-mark-goes-with-its-session"
+      "the mark that someone is at the machine outlives its session, or a switch takes it down."
+      (
+        lib.elem "graphical-session.target" unit.Unit.PartOf
+        && lib.elem "graphical-session.target" unit.Install.WantedBy
+        && lib.elem "swayidle-away.service" unit.Unit.Before
+        && unit.Unit.X-SwitchMethod == "keep-old"
+        && unit.Service.Type == "oneshot"
+        && unit.Service.RemainAfterExit
+        && lib.hasSuffix "/bin/rm -f %t/someone-at-the-machine" (toString unit.Service.ExecStop)
+      );
 
   # What happens as Joel steps away asks logind nothing, so no hold of
   # logind's lock against going idle stops the lock: the swayidle that hears

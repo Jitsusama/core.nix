@@ -220,6 +220,37 @@ def test_a_restart_of_swayidle_away_marks_nobody_at_the_machine(desktop: Desktop
         desktop.as_account(f"rm -f {HERE}")
 
 
+def test_a_swayidle_away_that_died_leaves_someone_marked_until_the_session_ends(
+    desktop: Desktop,
+) -> None:
+    """Killing swayidle-away marks someone at the machine, and the session's unit takes the mark.
+
+    A watcher that died with the mark down saw no key or touch from then on, so Joel read as
+    away at the machine until the next one heard a key. Typing by wtype counts as none here, so
+    only the watcher's end can have put the mark up. The mark goes with the session through a
+    unit of its own, stopped by itself here, since ending the session would end the test's.
+    """
+    machine = desktop.machine
+    desktop.as_account(f"rm -f {HERE}")
+    try:
+        desktop.as_account("systemctl --user start mark-goes-with-the-session swayidle-away")
+        desktop.as_account("systemctl --user kill --signal=KILL swayidle-away")
+        machine.wait_until_succeeds(
+            desktop.in_session(f"test -e {HERE}"), timeout=timedelta(seconds=30)
+        )
+        desktop.as_account("journalctl --user -u swayidle-away | grep -q 'ended as signal'")
+        machine.wait_until_succeeds(
+            desktop.in_session("systemctl --user is-active swayidle-away"),
+            timeout=timedelta(seconds=30),
+        )
+        desktop.as_account("systemctl --user stop mark-goes-with-the-session")
+        desktop.as_account(f"test ! -e {HERE}")
+    finally:
+        desktop.as_account("systemctl --user stop swayidle-away || true")
+        desktop.as_account("systemctl --user start mark-goes-with-the-session || true")
+        desktop.as_account(f"rm -f {HERE}")
+
+
 def test_keep_awake_keeps_the_screen_unlocked_as_joel_steps_away(desktop: Desktop) -> None:
     """Keep Awake keeps the screen on and unlocked as Joel steps away, as a call's hold does."""
     machine = desktop.machine
