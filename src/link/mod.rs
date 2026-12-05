@@ -8858,8 +8858,15 @@ mod tests {
     // something of this end in their turn: only a steer, which is
     // what the person types, passes a run.
     #[test]
-    fn an_ask_that_is_no_steer_follows_a_run_said_before_it() {
+    fn only_a_steer_of_what_is_asked_passes_a_run_said_before_it() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
+        let mut queued: VecDeque<io::Result<Frame>> =
+            [share.clone(), run_for(5, None), steer_to(6)]
+                .into_iter()
+                .map(Ok)
+                .collect();
+        let next = next_waiting(&mut queued).expect("a frame").expect("read");
+        assert_eq!(next, steer_to(6), "a steer goes ahead of the run before it");
         for ask in reading_no_share() {
             if matches!(ask, Frame::Steer { .. }) {
                 continue;
@@ -8879,8 +8886,24 @@ mod tests {
     // lets the machine go; and what passes a run still follows what was
     // said before it that doesn't.
     #[test]
-    fn a_steer_passes_nothing_kept_but_a_run_and_nothing_said_before_it_that_follows_one() {
+    fn a_steer_passes_each_run_kept_but_nothing_else_nor_what_follows_one() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
+        let mut queued: VecDeque<io::Result<Frame>> = [
+            share.clone(),
+            run_for(4, None),
+            share.clone(),
+            run_for(5, Some("QEST-20261126-SKIFF1")),
+            steer_to(3),
+        ]
+        .into_iter()
+        .map(Ok)
+        .collect();
+        let next = next_waiting(&mut queued).expect("a frame").expect("read");
+        assert_eq!(
+            next,
+            steer_to(3),
+            "a steer goes ahead of each run before it"
+        );
         let carry = Frame::Carry {
             ask: 2,
             quest: "QEST-20261126-SKIFF1".to_owned(),
@@ -22772,8 +22795,8 @@ mod tests {
         says(&mut far_writing, &[want_readme(CHILD)]).await;
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
 
-        // A steer keeps its place behind the share said before it, so its
-        // answer says skiff heard the second ask first.
+        // A steer may be heard ahead of the share said before it. That
+        // share is read by then, and is the next thing skiff takes.
         let steer = Frame::Steer {
             ask: 7,
             address: "16V6F4".to_owned(),
