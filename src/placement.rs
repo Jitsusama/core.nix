@@ -4473,7 +4473,7 @@ pub(crate) mod tests {
         let mut starts = Starts::default();
         starts.placed("kestrel", at);
         let sessions = ["kestrel", "kestrel", "skiff"];
-        let later = at + jiff::SignedDuration::from_secs(10);
+        let later = at + jiff::SignedDuration::from_secs(40);
         assert_eq!(
             starts.loads(std::slice::from_ref(&kestrel), sessions, later)["kestrel"],
             Load {
