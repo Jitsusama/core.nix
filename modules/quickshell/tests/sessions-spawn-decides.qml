@@ -188,11 +188,19 @@ ShellRoot {
             JSON.stringify({ cwd: root.folder }));
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "s-twice", cwd: root.folder }, () => {});
-        // One the restore list names for what every object has is marked
-        // as any other, so its second Reopen is left alone too; and its
-        // model, a shell's words, is never said.
-        Sessions.reopen({ id: "__proto__", cwd: root.folder, model: "m; touch x" }, () => {});
+        // One whose id holds a shell's words, as a Recent row's may, its
+        // presence having written it, opens nothing and its row says so;
+        // nor does one named for what every object has. A model is said
+        // as a name, and never one that's a flag or a shell's words.
+        Sessions.reopen({ id: "s;row", cwd: root.folder }, () => {});
         Sessions.reopen({ id: "__proto__", cwd: root.folder }, () => {});
+        // Nor is one worded where its words are made, whoever asks.
+        Sessions.resumed({ id: "s;found", folder: root.folder },
+            JSON.stringify({ cwd: root.folder }));
+        Sessions.reopen({ id: "s-named", cwd: root.folder, model: "anthropic/m-1:high" },
+            () => {});
+        Sessions.reopen({ id: "s-flagged", cwd: root.folder, model: "-e" }, () => {});
+        Sessions.reopen({ id: "s-shelled", cwd: root.folder, model: "m; touch x" }, () => {});
         Sessions.reopen({ id: "s-after", cwd: root.folder }, () => {});
         Expect.expect("begun moments ago, a row's Reopen and a resume are said left alone",
             JSON.stringify(root.leftBegun.slice(2))
@@ -212,10 +220,18 @@ ShellRoot {
             spawned("s-twice").length === 1, Niri.spawns.join("\n"));
         Expect.expect("and the second is left alone once the first has begun it",
             root.leftBegun[4] === "s-twice reopened", JSON.stringify(root.leftBegun));
-        Expect.expect("and so is one named for what every object has, begun once",
-            spawned("__proto__").length === 1 && root.leftBegun[5] === "__proto__ reopened"
+        Expect.expect("one whose id is no plain word opens nothing, and its row says so",
+            !Niri.spawns.some(command => command.includes("s;row") || command.includes("s;found"))
+                && spawned("__proto__").length === 0 && root.unhosted["s;row"] === "unnamed",
+            `${JSON.stringify(root.unhosted)}\n${Niri.spawns.join("\n")}`);
+        Expect.expect("a model that's a name is said to pi as it was written",
+            spawned("s-named").length === 1 && spawned("s-named")[0].includes(
+                " pi --session s-named --model anthropic/m-1:high"), Niri.spawns.join("\n"));
+        Expect.expect("and one that's a flag or a shell's words is never said",
+            ["s-flagged", "s-shelled"].every(id => spawned(id).length === 1
+                && !spawned(id)[0].includes("--model"))
                 && !Niri.spawns.some(command => command.includes("touch")),
-            `${JSON.stringify(root.leftBegun)}\n${Niri.spawns.join("\n")}`);
+            Niri.spawns.join("\n"));
         Expect.expect("the one handed back is begun once, by the walk",
             spawned("s-stayed").length === 1, Niri.spawns.join("\n"));
         Expect.expect("and its give-back is spent as the walk takes it up",

@@ -196,8 +196,8 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
-// Whether `id` may name a session a way in words for a shell itself (a
-// hand-over, a wake, a resume): a plain word led by a letter or a digit,
+// Whether `id` may name a session said in a shell's words, as each way
+// in asks (Sessions.wordable): a plain word led by a letter or a digit,
 // as a dash would pass for a flag and a dot or line for no id pi mints,
 // and, to be sure, no name every object has. The marks take any name;
 // maps beside them, on plain objects, keep `__proto__` in none.

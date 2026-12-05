@@ -945,8 +945,11 @@ ShellRoot {
         // Disarmed again, since no window here is Slack's to put back, so
         // no later case inherits it.
         Sessions.puttingBack = null;
-        Sessions.reopenAll([{ id: "s-patient", cwd: "/tmp" }], told("s-patient"), id => null,
-            undefined, root.tally);
+        // One the list names by a flag's words goes ahead of it, which is
+        // left out of the walk and its count, since the walk would say it
+        // in a shell's words.
+        Sessions.reopenAll([{ id: "-dashed", cwd: "/tmp" }, { id: "s-patient", cwd: "/tmp" }],
+            told("s-patient"), id => null, undefined, root.tally);
         patience.start();
     }
     // Saying what the walk still waits on, since s-unkept opened in a
@@ -1098,6 +1101,8 @@ ShellRoot {
         expect("one whose id is no plain word started afresh on its quest, its file unread",
             opened([`${kitty} /tmp env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-WORDED zsh -lic `, " pi"])
             && !kitties.some(one => one.includes("s;worded")), kitties.join("\n"));
+        expect("one a list named by no plain word was left out of the walk",
+            !Niri.spawns.some(one => one.includes("-dashed")), Niri.spawns.join("\n"));
         expect("ten opened, none in the home folder nor a gone one", kitties.length === 10
             && !kitties.some(one => one.includes(`--directory ${Quickshell.env("HOME")} `)
                 || one.includes("given-back") || one.includes("QEST-NONE")),

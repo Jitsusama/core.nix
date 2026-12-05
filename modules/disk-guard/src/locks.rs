@@ -29,6 +29,22 @@ pub struct Held {
     files: Vec<OwnedFd>,
 }
 
+impl Drop for Held {
+    /// Lets each lock go before its file closes. A lock belongs to its open
+    /// file description, which a child any thread of the guard forks shares
+    /// until it execs, so closing alone can keep a producer out a moment
+    /// longer; an unlock lets go whatever copies stand.
+    fn drop(&mut self) {
+        for file in &self.files {
+            // Letting go of a lock not held is no fault, so each file lets
+            // go of both kinds, and a failed unlock leaves only what closing
+            // does, as before.
+            let _ = rustix::fs::flock(file, FlockOperation::Unlock);
+            let _ = set_whole(file, libc::F_UNLCK);
+        }
+    }
+}
+
 impl Held {
     pub fn count(&self) -> usize {
         self.files.len()
@@ -128,18 +144,31 @@ where
 /// An exclusive open-file-description lock on the whole file, without
 /// waiting: true if taken.
 fn lock_whole(file: &OwnedFd) -> io::Result<bool> {
+    match set_whole(file, libc::F_WRLCK) {
+        Ok(()) => Ok(true),
+        Err(error) if matches!(error.raw_os_error(), Some(libc::EAGAIN | libc::EACCES)) => {
+            Ok(false)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// Sets an open-file-description lock of `kind` over the whole file,
+/// without waiting.
+fn set_whole<T>(file: &OwnedFd, kind: T) -> io::Result<()>
+where
+    T: TryInto<libc::c_short>,
+    T::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
     // SAFETY: flock is plain data, for which zero is a valid value.
     let mut lock: libc::flock = unsafe { std::mem::zeroed() };
-    lock.l_type = short(libc::F_WRLCK)?;
+    lock.l_type = short(kind)?;
     lock.l_whence = short(libc::SEEK_SET)?;
     // SAFETY: the descriptor is open for the call, and lock outlives it.
     if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &lock) } == 0 {
-        return Ok(true);
-    }
-    let error = io::Error::last_os_error();
-    match error.raw_os_error() {
-        Some(libc::EAGAIN | libc::EACCES) => Ok(false),
-        _ => Err(error),
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 

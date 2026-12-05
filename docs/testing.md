@@ -278,7 +278,13 @@ gate all the same, the round running beside it. A finding marked
 critical holds the head all the same: each critical finding the machine
 that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until
-`review_draft decide` settles it there, mended or answered. That is
+`review_draft decide` settles it there, mended or answered. The pull
+request is the one the head heads, before the one the tree's branch is.
+The head is held too while which pull request it is can't be learnt, or
+while the findings of a change that counts for it, or what was decided of
+them, can't be read, since each may hide one nobody decided, and the
+refusal names the file to mend; a rounds file that can't be read tells of
+no change, so `ready` says so and it holds nothing. That is
 asked when `ready` is, so a finding filed after a head boarded the train
 doesn't take it off.
 For the round's reading of the head, it looks in the rounds

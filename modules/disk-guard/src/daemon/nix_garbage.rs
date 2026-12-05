@@ -16,7 +16,7 @@ use crate::plan::{Candidate, Class};
 use crate::pool::pool;
 use crate::survey::{Action, Offer, named};
 use crate::{dedupe, garbage, generations, state};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
@@ -40,6 +40,13 @@ pub(super) fn min_free_again(failures: u32) -> f64 {
     let doublings = failures.saturating_sub(1).min(4);
     (MIN_FREE_AGAIN * f64::from(1_u32 << doublings)).min(MIN_FREE_EVERY)
 }
+
+/// How long a path Nix called alive is held out of every batch, with what
+/// it refers to, before it's offered again: each refusal costs a delete
+/// Nix's whole look for roots, minutes on a laptop, so offered every pass
+/// it spent that each time, while held until a listing a dead one waited
+/// on one an hour off, or failing.
+pub(super) const REVIVED_HOLD: f64 = 900.0;
 
 /// What linking the store's identical files is journaled and run as.
 pub(super) const DEDUPE: &str = "dedupe";
@@ -482,11 +489,11 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        // What came alive holds back what it refers to as a root does, as
-        // Nix would refuse that too.
-        roots.extend(self.revived.iter().cloned());
+        let fresh = |at: &f64| now - at < REVIVED_HOLD;
+        let lately = self.revived.iter().filter(|(_, at)| fresh(at));
+        roots.extend(lately.map(|(path, _)| path.clone()));
         let held = listing.held_back(&roots);
-        let batches = listing.batches(
+        let mut batches = listing.batches(
             |dead| {
                 !held.contains(dead.path.as_str())
                     && !self.refused.contains(&dead.path)
@@ -499,7 +506,50 @@ impl Guard {
             garbage.budget.of(space.total),
             MOST_PER_BATCH,
         );
+        self.alive_goes_last(listing, &mut batches);
         (batches, running.links)
+    }
+
+    /// Moves what Nix called alive, past its hold, and the dead paths that
+    /// refers to, which Nix refuses while it lives, into one batch after
+    /// all others that pays nothing for them: a GiB come alive let small
+    /// garbage through a rest beside it, and a delete meeting a fourth gives
+    /// its batch up as stale. Each still goes once it dies, rather than
+    /// waiting on a listing that may be an hour off or failing.
+    fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) {
+        if self.revived.is_empty() {
+            return;
+        }
+        let revived: HashSet<String> = self.revived.keys().cloned().collect();
+        let alive = listing.held_back(&revived);
+        let sizes: HashMap<&str, u64> = (listing.dead.iter())
+            .filter(|dead| alive.contains(dead.path.as_str()))
+            .map(|dead| (dead.path.as_str(), dead.size))
+            .collect();
+        let mut last = Batch {
+            paths: Vec::new(),
+            size: 0,
+            newest: f64::MIN,
+            kept: true,
+        };
+        for batch in &mut *batches {
+            let paths = std::mem::take(&mut batch.paths).into_iter();
+            let in_last = |path: &String| sizes.contains_key(path.as_str());
+            let (moved, stay): (Vec<_>, _) = paths.partition(in_last);
+            batch.paths = stay;
+            if moved.is_empty() {
+                continue;
+            }
+            let unpaid: u64 = moved.iter().map(|path| sizes[path.as_str()]).sum();
+            batch.size = batch.size.saturating_sub(unpaid);
+            last.newest = last.newest.max(batch.newest);
+            last.kept &= batch.kept;
+            last.paths.extend(moved);
+        }
+        batches.retain(|batch| !batch.paths.is_empty());
+        if !last.paths.is_empty() {
+            batches.push(last);
+        }
     }
 
     /// What Nix's garbage offers: the listing's batches in the policy's
