@@ -1117,10 +1117,10 @@ mod tests {
             "{\"session\": \"s\\u001bodd\", \"trees\": []}",
         )
         .expect("a done file");
-        let refused = unstarted(handover).expect_err("none is carried beside it");
-        assert!(
-            refused.contains("s\\u{1b}odd.done.json") && !refused.contains('\u{1b}'),
-            "it is named, escaped, to be moved away: {refused}"
+        assert_eq!(
+            sessions(handover),
+            ["s-first"],
+            "it is passed over, and what is beside it is carried"
         );
     }
 
@@ -1131,15 +1131,82 @@ mod tests {
     fn a_done_file_filed_under_another_sessions_name_starts_nothing() {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path();
+        write_done(handover, "s-first");
         fs::write(
             handover.join("s-filed.done.json"),
             "{\"session\": \"s-said\", \"trees\": []}",
         )
         .expect("a done file");
-        let refused = unstarted(handover).expect_err("it is not carried");
+        assert_eq!(
+            sessions(handover),
+            ["s-first"],
+            "it is passed over, and what is beside it is carried"
+        );
+    }
+
+    // Council 000069: refused as the handover was read, such a file
+    // failed the carry's push after its sessions were told, so they
+    // ended here and none started there. It is passed over instead,
+    // and said once a carry, which looks at its handover every while.
+    #[test]
+    fn a_done_file_no_mark_fits_is_said_once_a_carry_and_holds_no_other() {
+        use super::{Hands, Places, Through};
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261205-STRAYS";
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let at = handover(&places.scratch, quest, &host);
+        fs::create_dir_all(&at).expect("a handover");
+        write_done(&at, "s-first");
+        fs::write(
+            at.join("s-strayed.done.json"),
+            "{\"session\": \"s-said\", \"trees\": []}",
+        )
+        .expect("a done file");
+        fs::write(at.join("s\u{1b}stray.done.json"), "no done file at all").expect("a file");
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places,
+            quest,
+            Duration::from_secs(1),
+        );
+        let before = crate::lines::said().len();
+        for look in ["first", "second"] {
+            let done = hands.done().expect("the handover is read");
+            let carried: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+            assert_eq!(carried, ["s-first"], "at the {look} look");
+        }
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(quest))
+            .cloned()
+            .collect();
+        let of = |name: &str| said.iter().filter(|line| line.contains(name)).count();
+        assert_eq!(
+            of("s-strayed.done.json"),
+            1,
+            "the one misfiled is said once: {said:?}"
+        );
         assert!(
-            refused.contains("s-filed.done.json") && refused.contains("s-said"),
-            "it is named, with the session it says: {refused}"
+            said.iter().any(|line| line.contains("s-said")),
+            "with the session it says: {said:?}"
+        );
+        assert_eq!(
+            of("s\\u{1b}stray.done.json"),
+            1,
+            "the one misnamed is said once, escaped: {said:?}"
+        );
+        assert!(
+            said.iter().all(|line| !line.contains('\u{1b}')),
+            "and never as it is: {said:?}"
         );
     }
 
