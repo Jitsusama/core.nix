@@ -196,6 +196,16 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
+// Whether `id` may name a session handed over or brought back: a plain
+// word, since it's said in a shell's words, and no name every object has,
+// since ids key the marks of those begun. One named `__proto__` could
+// never be marked, as an object takes that name for what it's made from,
+// so each hand-over would begin a second pi on its log (#8055's round).
+const PLAIN = /^[A-Za-z0-9._-]+$/u;
+function plainId(id) {
+    return typeof id === "string" && PLAIN.test(id) && !(id in {});
+}
+
 // What an ask to begin `id` meets at `now`, as Sessions.qml holds what's
 // begun and being begun in `held`: `begun`, ids to when each was begun;
 // `beginning`, ids a hand-over, a row's Reopen or a resume is looking for

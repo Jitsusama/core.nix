@@ -1176,6 +1176,36 @@ QtObject {
         expect("a hosted closing leaves the mark of one given back to the walk",
             Reopening.seenEnded(begunOnes, closedHosted(1200), givenOnes.handedBack) === begunOnes,
             true);
+        // A give-back under a mark a begin has since replaced is none: it
+        // joins no walk and keeps no mark, as being listed alone would.
+        const staleOnes = { begun: begunOnes, handedBack: { "s-a": 900 } };
+        expect("a give-back under an older mark joins no walk that began it",
+            Reopening.queuedOnce([], [asked("s-a"), asked("s-b")], ["s-a", "s-b"], staleOnes)
+                .map(entry => entry.one.id), []);
+        expect("and a hosted closing ends the mark it no longer names",
+            Reopening.seenEnded(begunOnes, closedHosted(1200), staleOnes.handedBack),
+            { "s-b": 2000 });
+        // What's handed back has no default, so a caller leaving it out is
+        // told, not passed as holding none, wherever one begun is judged.
+        const throws = judged => {
+            try {
+                judged();
+            } catch (error) {
+                return true;
+            }
+            return false;
+        };
+        expect("an ending or a hand-over judged with no give-backs named throws",
+            [throws(() => Reopening.seenEnded(begunOnes, closedHosted(1200))),
+                throws(() => Reopening.queuedOnce([], [asked("s-a")], ["s-a"]))],
+            [true, true]);
+        // An id names a session only as a plain word that is no name every
+        // object has, as marks are kept by id.
+        expect("a plain word names a session; a shell's word or an object's own doesn't",
+            ["s-a", "019f.a_B-7", "", "s a", "s;a", "__proto__", "constructor", "toString"]
+                .map(id => Reopening.plainId(id)),
+            [true, true, false, false, false, false, false, false]);
+        expect("and one that is no text names none", Reopening.plainId(7), false);
         // The decider hands back only the mark its ask set: still standing,
         // that one; gone as its host's pi closed, a fresh one, so a second
         // hand-over is still left alone; replaced by a begin since, none.

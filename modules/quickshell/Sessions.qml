@@ -491,10 +491,11 @@ Singleton {
         root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
     }
     // Each fresh one its spawn decider gave back to open in a window, by
-    // id, to the mark the ask set, which lets the walk past that mark
-    // (Reopening.givenBack), and that alone, until the walk takes it off
-    // its queue, begun or not, and it goes. Told as decidedWindow too,
-    // which the cases hear.
+    // id, to the mark it was handed back under: the one its ask set, or a
+    // fresh one where that had gone (Reopening.handingBack). It lets the
+    // walk past that mark (Reopening.givenBack), and that alone, until the
+    // walk takes it off its queue, begun or not, and it goes. Told as
+    // decidedWindow too, which the cases hear.
     property var handedBack: ({})
     signal decidedWindow(string id)
     // Each one left alone as begun moments ago, its pi not yet saying it
@@ -1837,7 +1838,7 @@ Singleton {
         if (listed === null)
             return "refused: not a list of sessions";
         const given = listed.filter(one => one !== null && typeof one === "object"
-            && /^[A-Za-z0-9._-]+$/.test(String(one.id ?? ""))
+            && Reopening.plainId(String(one.id ?? ""))
             && typeof one.cwd === "string" && one.cwd.startsWith("/"))
             .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
                 quest: typeof one.quest === "string" ? one.quest : "",
@@ -4647,7 +4648,7 @@ Singleton {
         // it's said in a shell's words.
         const fence = session.presence?.fence;
         const fenced = fence === "fence" || fence === "strict";
-        if (!/^[A-Za-z0-9._-]+$/.test(id) || session.here === false || !why.endsWith(unheld))
+        if (!Reopening.plainId(id) || session.here === false || !why.endsWith(unheld))
             return false;
         const upper = String(session.address).toUpperCase();
         if (running.some(one => one.here && one.presence?.session === id)) {

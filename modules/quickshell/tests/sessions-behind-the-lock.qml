@@ -116,6 +116,12 @@ ShellRoot {
         expect("of a kitty's two windows, neither named, the sender's isn't known",
             listed.window === null, JSON.stringify(listed.window));
         Sessions.behindTheLock = true;
+        // One named for what every object has is no session's: marks are
+        // kept by id, and that one could never be marked begun.
+        const unnamed = Sessions.handedOver(JSON.stringify({ sessions: [
+            { id: "__proto__", cwd: "/tmp" }] }));
+        expect("one named __proto__ is refused",
+            unnamed === "refused: no session with an id and a folder", unnamed);
         // Handed over fenced, as the harness hands over what a session was
         // started with (its #1345).
         const handed = { sessions: [{ id: "s-handed", cwd: "/tmp", from: "s-sender",
