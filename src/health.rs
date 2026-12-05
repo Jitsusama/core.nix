@@ -694,6 +694,8 @@ mod tests {
             machine("skiff", Readiness::Ready),
             machine("kestrel", Readiness::Ready),
             machine("wren", Readiness::Ready),
+            machine("osprey", Readiness::Ready),
+            machine("tern", Readiness::Ready),
         ];
         let read = Read {
             realm: "work",
@@ -703,24 +705,33 @@ mod tests {
             sessions: &[],
             slowest: Duration::ZERO,
         };
+        // Kestrel, wren and osprey are workers, and osprey was sent
+        // nothing another worker wrote; tern is a peer, or a link whose
+        // tally an earlier build kept, which says nothing of workers.
         let kept = |machine: &str| -> Tally {
-            let between = if machine == "kestrel" {
-                json!({
-                    "Presence": {"frames": 2, "bytes": 600},
-                    "Share": {"frames": 1, "bytes": 4_000},
-                })
-            } else {
-                json!({"Presence": {"frames": 1, "bytes": 300}})
-            };
-            serde_json::from_value(json!({
+            let mut tally = json!({
                 "since": 5,
                 "kinds": {
                     "Presence": {"frames": 3, "bytes": 900},
                     "Share": {"frames": 2, "bytes": 8_000},
                 },
-                "between": between,
-            }))
-            .expect("a tally")
+            });
+            match machine {
+                "kestrel" => {
+                    tally["between"] = json!({
+                        "Presence": {"frames": 2, "bytes": 600},
+                        "Share": {"frames": 1, "bytes": 4_000},
+                    });
+                }
+                "wren" => {
+                    tally["between"] = json!({"Presence": {"frames": 1, "bytes": 300}});
+                }
+                _ => {}
+            }
+            if machine != "tern" {
+                tally["worker"] = json!(true);
+            }
+            serde_json::from_value(tally).expect("a tally")
         };
         let line = line(
             &read,
@@ -741,6 +752,17 @@ mod tests {
                 },
             }),
             "kestrel's link says what it sent on from another worker, by kind: {line}"
+        );
+        assert_eq!(
+            line["links"][1]["sent"]["betweenWorkers"],
+            json!({"frames": 0, "bytes": 0, "kinds": {}}),
+            "a worker's link that sent nothing of another worker's says none went: {line}"
+        );
+        assert_eq!(
+            line["links"][2]["sent"].get("betweenWorkers"),
+            None,
+            "and a link that never counted it, a peer's or an earlier build's, leaves \
+             it out: {line}"
         );
         assert_eq!(
             line["sent"]["betweenWorkers"],
