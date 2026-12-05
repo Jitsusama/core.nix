@@ -748,6 +748,15 @@ impl Folders {
         self.dir.join("leases")
     }
 
+    /// Lets go of the leases held for `session` as `machine`'s, where
+    /// any are: another's are left as they stand.
+    fn forget_leases(&self, session: &str, machine: &str) -> io::Result<()> {
+        match self.put_leases(session, machine, &[]) {
+            Err(error) if error.kind() != io::ErrorKind::PermissionDenied => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     /// The presence folder and the name of the presence of `session` in
     /// it, if `machine` carries it here.
     fn carried(&self, session: &str, machine: &str) -> io::Result<Option<(Folder, String)>> {
@@ -999,6 +1008,7 @@ impl Store for Folders {
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
+        let said = body;
         let mut body = body.clone();
         let Some(fields) = body.as_object_mut() else {
             return Err(io::Error::new(
@@ -1025,8 +1035,25 @@ impl Store for Folders {
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        let whose = match (read_facts(&presence, &file), mine) {
+        let held = read_facts(&presence, &file);
+        // A stub and the word of the machine it names settle between
+        // them, where the node holds no session of its own by the id.
+        let stubbed = match (&held, &mine) {
+            (Some((held, was)), None) => {
+                super::Stubbed::of(held.machine.as_deref(), was, machine, said)
+            }
+            _ => super::Stubbed::Apart,
+        };
+        let whose = match (held, mine) {
             (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, _)), _) if stubbed == super::Stubbed::Replaces => {
+                // What the stub's teller held with it goes with it,
+                // first, so the leases its machine says next are kept.
+                if let Some(teller) = held.machine.as_deref() {
+                    self.forget_leases(session, teller)?;
+                }
+                None
+            }
             (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
@@ -1035,6 +1062,9 @@ impl Store for Folders {
         };
         if let Some(whose) = whose {
             let whose = whose.unwrap_or_else(|| "this machine".to_owned());
+            if stubbed == super::Stubbed::Waits {
+                return Err(super::behind(session, machine, &whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),

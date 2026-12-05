@@ -731,10 +731,28 @@ impl Store for Memory {
                 "the presence names another session",
             ));
         }
-        if held.presences.contains_key(session)
+        // As the folders settle a stub and its machine's own word.
+        let (stubbed, whose) =
+            held.presences
+                .get(session)
+                .map_or((super::Stubbed::Apart, None), |presence| {
+                    let whose = presence.elsewhere.clone();
+                    let stubbed =
+                        super::Stubbed::of(whose.as_deref(), &presence.body, machine, body);
+                    (stubbed, whose)
+                });
+        if stubbed == super::Stubbed::Replaces {
+            // What the stub's teller held with it goes with it.
+            if whose.is_some_and(|teller| held.holds_for(session, &teller)) {
+                held.holdings.remove(session);
+            }
+        } else if held.presences.contains_key(session)
             && !held.carries(session, machine)
             && (!held.ended_here(session) || held.parked_here(session) || held.woken_here(session))
         {
+            if let (super::Stubbed::Waits, Some(whose)) = (stubbed, &whose) {
+                return Err(super::behind(session, machine, whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "not that machine's session",

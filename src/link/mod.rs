@@ -64,7 +64,7 @@ pub mod share_pace;
 mod started;
 pub mod starts;
 pub mod steers;
-mod stubs;
+pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
 mod usable;
@@ -2380,16 +2380,23 @@ impl HeldBack {
 /// to say, and that the log was told of. The other end says a presence
 /// again at each change of its session, so a refusal that stands would
 /// otherwise be said at every change; each is said once, until its
-/// presence is kept or the other end says it ended.
+/// presence is kept or the other end says it ended. A stub that waits
+/// behind the word of the machine it names ([`store::waits_behind`]) is
+/// never said: a node tells a machine of each session living through
+/// its other links, whether or not that session's machine links this
+/// one itself, so nothing is wrong. One that waited and is then refused
+/// outright, its session come to be held under a third machine, is said
+/// as any other is.
 #[derive(Default)]
 struct Refusals(HashSet<String>);
 
 impl Refusals {
     /// Whether `put`, of `session`'s presence, is one to tell the log of:
-    /// any refusal but one as not the other end's to say, which is told
-    /// only the first time.
+    /// any refusal but a stub's that waits, which never is, and one as
+    /// not the other end's to say, which is told only the first time.
     fn first(&mut self, session: &str, put: &io::Result<()>) -> bool {
         match put {
+            Err(error) if store::waits_behind(error) => false,
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
                 self.0.insert(session.to_owned())
             }
@@ -3191,7 +3198,11 @@ impl<S: Store> End<S> {
     /// Whether a session the worker holds a presence for now answers to
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
-    /// its id.
+    /// its id. A stub another node told of a session as living on the
+    /// worker's machine is neither ([`stub_naming`]): a worker's words
+    /// come ahead of its presences as a link opens, so one signed with
+    /// that session's name waits for the worker's own word of it, which
+    /// takes the stub's place.
     fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
         let (mut its_own, mut taken) = (false, false);
         for presence in presences {
@@ -3200,7 +3211,7 @@ impl<S: Store> End<S> {
             }
             if presence.elsewhere.as_deref() == Some(self.other.as_str()) {
                 its_own = true;
-            } else if stands(presence) {
+            } else if stands(presence) && !stub_naming(presence, &self.other) {
                 taken = true;
             }
         }
@@ -3395,12 +3406,13 @@ impl<S: Store> End<S> {
     /// The names one that waits is judged by, by `presences`
     /// ([`Named`]). Gathered once a reading, so judging what waits
     /// costs a lookup or two each rather than every presence's names
-    /// each.
+    /// each. A stub of a session on the worker's machine gives none
+    /// ([`stub_naming`]), as in [`Self::speaks_as`].
     fn named(&self, presences: &[store::Presence]) -> Named {
         let mut named = Named::default();
         for presence in presences {
             let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
-            if !its && !stands(presence) {
+            if !its && (!stands(presence) || stub_naming(presence, &self.other)) {
                 continue;
             }
             let answers = (names(&presence.session, &presence.body).into_iter())
@@ -3435,6 +3447,11 @@ impl<S: Store> End<S> {
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
+    /// A stub another node told of that very session as living on the
+    /// worker's machine ([`stub_naming`]) is that node's word of it, no
+    /// other session, so it takes no name either: the store keeps the
+    /// worker's own word in the stub's place
+    /// ([`store::Store::put_presence`]).
     /// It is judged by `standing`, the presences the store holds, and
     /// `carried`, whether this node carried a session to it, and can't
     /// be where `carried` can't say.
@@ -3455,6 +3472,9 @@ impl<S: Store> End<S> {
                 && presence.elsewhere.is_none()
                 && carried(session)?
             {
+                continue;
+            }
+            if presence.session == session && stub_naming(presence, &self.other) {
                 continue;
             }
             for name in names(&presence.session, &presence.body) {
@@ -4467,7 +4487,8 @@ impl<S: Store> End<S> {
     /// refuses it for a session another record stands for: this
     /// machine's own, carried there while it still lives here, or a third
     /// machine's, carried from there before that machine's word of its
-    /// end came. Either goes once its record does, and the other end
+    /// end came, or said by that machine itself where the other end's is
+    /// a stub of it. Each goes once its record does, and the other end
     /// won't say it again unless it changes, so dropping it would leave
     /// the session unseen here.
     fn keep_presence(
@@ -4517,6 +4538,7 @@ impl<S: Store> End<S> {
         leases: Option<Vec<Value>>,
         named: Option<(String, Value, Vec<String>)>,
     ) {
+        let stub = kept.get(stubs::RELAYED_FROM).is_some();
         match self.keep_presence(&session, kept, leases.clone()) {
             Ok(()) => {
                 if let Some((why, whole, taken)) = named {
@@ -4525,6 +4547,12 @@ impl<S: Store> End<S> {
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                // A stub that waited was never said, so one refused
+                // outright since is, once, as it would have been.
+                let put = Err(error);
+                if stub && self.refusals.first(&session, &put) {
+                    self.kept(&session, put);
+                }
                 if let Some((_, whole, _)) = named {
                     self.unkept.insert(session, (whole, leases));
                 }
@@ -6214,6 +6242,20 @@ fn woken_here(presence: &store::Presence) -> bool {
             store::folders::boot_id().as_deref(),
             store::folders::boot_began(),
         )
+}
+
+/// Whether `presence` is a stub another node told of a session as
+/// living on `machine`: held under that node, as the store reads a stub
+/// a machine's own word may take the place of
+/// ([`store::Store::put_presence`]), and naming `machine`. A session
+/// of this machine's own that says the field is no stub.
+fn stub_naming(presence: &store::Presence, machine: &str) -> bool {
+    presence.elsewhere.is_some()
+        && presence
+            .body
+            .get(stubs::RELAYED_FROM)
+            .and_then(Value::as_str)
+            == Some(machine)
 }
 
 /// A session's presence `body` as it goes over a link: what it says of
