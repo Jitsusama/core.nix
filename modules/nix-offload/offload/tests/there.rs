@@ -8001,17 +8001,17 @@ impl TwoVm {
         self.start_with(tests, &[])
     }
 
-    /// That run, with `envs` set besides.
+    /// That run, with `envs` set besides, or in place of the lanes' own.
     fn start_with(&self, tests: usize, envs: &[(&str, &Path)]) -> std::process::Child {
         let _ = fs::remove_file(self.bin.join("ssh-sent"));
         let said = self.folder.path().join("said");
         there_command(&self.bin, &self.offload, self.folder.path())
-            .envs(envs.iter().copied())
             .args(["-L", "github:o/r/abc", "checks.x.a"])
             .args((0..tests).map(|test| format!("checks.x.vm-{test}")))
             .env("NIX_OFFLOAD_VM_DIR", &self.vm)
             .env("NIX_OFFLOAD_VM_MORE_DIR", &self.more)
             .env("NIX_OFFLOAD_VM_EXTRA_DIRS", &self.third)
+            .envs(envs.iter().copied())
             .stdout(std::process::Stdio::null())
             .stderr(fs::File::create(&said).unwrap())
             .spawn()
@@ -8176,6 +8176,26 @@ fn a_lane_kept_for_runs_naming_it_takes_none_of_the_spill() {
         2,
         "an ordinary lane takes the spill: {built:?} {said}"
     );
+}
+
+// A run naming a kept lane as its first sends it every VM test, though a
+// warm lane has room: on 28 November a run naming the bare metal lane
+// went to a warm nested one, and each boot it timed was void.
+#[test]
+fn a_run_naming_a_kept_lane_sends_it_all_its_vm_tests() {
+    let rig = TwoVm::new();
+    rig.lend_third();
+    fs::write(rig.third.join("named-only"), "").unwrap();
+    let named = rig.start_with(
+        8,
+        &[
+            ("NIX_OFFLOAD_VM_DIR", &rig.third),
+            ("NIX_OFFLOAD_VM_EXTRA_DIRS", &rig.vm),
+        ],
+    );
+    let (built, said) = rig.finish(named);
+    assert_eq!(tests_on(&built, "nix-offload-vm-3"), 8, "{built:?} {said}");
+    assert_eq!(tests_on(&built, "nix-offload-vm"), 0, "{built:?} {said}");
 }
 
 // On 6 November each fresh VM builder's first tests took 65 to 80 minutes
