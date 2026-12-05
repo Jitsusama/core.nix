@@ -633,7 +633,7 @@ fn names_take(said: &[u8]) -> bool {
 /// Fetches `path` from the cache nix substitutes from, held against
 /// nix's collection as `root` where one is given, then has nix check it
 /// and all it needs beyond the running system are signed by a key nix
-/// trusts ([`needed::signed`]), and that it is no
+/// trusts ([`needed::found_signed`]), and that it is no
 /// content-addressed path itself, of which nix asks none. Where it must
 /// be signed by the one `key`, nix is first asked of the path alone
 /// with that key alone trusted. Answers what nix described it as.
@@ -659,7 +659,7 @@ async fn fetched(
         let could = format!("find a signature of {name} on");
         said(&given.verify, &by_key, path, &could).await?;
     }
-    needed::signed(given, path).await?;
+    needed::found_signed(given, path).await?;
     let describe = ["path-info", "--json"].map(OsStr::new);
     let described = said(&given.verify, &describe, path, "describe").await?;
     signed(path, &described)?;
