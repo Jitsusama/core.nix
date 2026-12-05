@@ -90,6 +90,9 @@ mod tests {
         let waited = |came: Instant, id: &str| (came, id.to_owned(), json!({"id": id}));
         kept.keep("tern", vec![waited(later, "b")]);
         kept.keep("tern", vec![waited(first, "a"), waited(next, "b")]);
+        // Our round on the fold (F36): kept again by a later time, it
+        // keeps the earlier.
+        kept.keep("tern", vec![waited(later, "a")]);
         kept.keep("tern", vec![waited(later, "c")]);
         kept.keep("tern", Vec::new());
         kept.keep("osprey", vec![waited(first, "d")]);

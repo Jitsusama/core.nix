@@ -36,6 +36,9 @@ struct Held {
     claimed: BTreeSet<String>,
     /// How many times a machine's claim has been asked for.
     claims_tried: usize,
+    /// How asking for a machine's claim fails, while it does, as a
+    /// folder of claims the account can't read does.
+    claims_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
@@ -327,6 +330,12 @@ impl Memory {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
+    /// Has every ask for a machine's claim fail, or work again, as
+    /// `failing` says.
+    pub fn fail_claims(&self, failing: bool) {
+        self.held().claims_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
     /// How many times a machine's claim has been asked for, given or
     /// not: what reads the store while a link stands asks for it at
     /// each look.
@@ -575,6 +584,9 @@ impl Store for Memory {
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
         let mut held = self.held();
         held.claims_tried += 1;
+        if let Some(kind) = held.claims_fail {
+            return Err(io::Error::new(kind, "the claim can't be asked for"));
+        }
         if !held.claimed.insert(machine.to_owned()) {
             return Ok(None);
         }
