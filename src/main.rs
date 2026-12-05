@@ -2055,7 +2055,11 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
         own: started_from.or_else(program),
         now: jiff::Timestamp::now(),
     };
-    let lines = mycelium::follow::follow(&given, &mut OwnNode(socket))?;
+    let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
+    if let Some(stopped) = ran.stopped {
+        return Err(stopped);
+    }
+    let lines = ran.lines;
     for line in &lines {
         print_line(line)?;
     }

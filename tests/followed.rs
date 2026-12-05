@@ -243,6 +243,33 @@ fn what_a_run_did_before_its_node_went_unanswered_is_still_printed() {
         !ran.stderr.is_empty(),
         "and why it stopped is said after, as it was"
     );
+
+    // Why it stopped ends the run badly by itself, where nothing
+    // before it failed.
+    std::fs::remove_file(home.join("records/mycelium.json")).expect("the half record goes");
+    let ran = follows(home);
+    assert_eq!(ran.status.code(), Some(1), "a stop alone ends it badly");
+    let said = lines(&ran);
+    assert_eq!(said.len(), 1, "the line of the kind before: {said:?}");
+    assert_eq!(said[0]["did"], "nothing", "{said:?}");
+    assert!(!ran.stderr.is_empty(), "and why it stopped is said");
+
+    // And where nobody reads what it prints any more: a reader that
+    // left has read all it wanted of the lines, not of why it stopped.
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let unread = follow(home)
+        .stdout(writer)
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(
+        unread.status.code(),
+        Some(1),
+        "a stop ends it badly with its lines unread: {}",
+        String::from_utf8_lossy(&unread.stderr)
+    );
+    assert!(!unread.stderr.is_empty(), "and why it stopped is said");
 }
 
 // The follower asked which build its own program is. A timer started

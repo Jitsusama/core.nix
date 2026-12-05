@@ -292,6 +292,30 @@ pub fn build(program: &Path) -> Option<PathBuf> {
     Some(store.join(name))
 }
 
+/// What a run did, and why it stopped before the rest, where it did.
+#[derive(Debug)]
+pub struct Ran {
+    /// What it did with each kind.
+    pub lines: Vec<Line>,
+    /// Why it stopped.
+    pub stopped: Option<io::Error>,
+}
+
+/// Follows as [`whole`] does: the shape the cases of a stopped run are
+/// written against, which as yet says nothing a stopped run did.
+pub fn follow(given: &Given, node: &mut dyn Node) -> Ran {
+    match whole(given, node) {
+        Ok(lines) => Ran {
+            lines,
+            stopped: None,
+        },
+        Err(stopped) => Ran {
+            lines: Vec::new(),
+            stopped: Some(stopped),
+        },
+    }
+}
+
 /// Follows each kind's record, mycelium first, asking `node` to take
 /// what one names and this machine lacks, and says what it did with
 /// each, in that order. A node that restarts on a build, or one that
@@ -301,7 +325,7 @@ pub fn build(program: &Path) -> Option<PathBuf> {
 ///
 /// Where the node doesn't say which machine this is and nothing kept
 /// says it restarts, or what the run does can't be kept.
-pub fn follow(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
+fn whole(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
     let mut lines = Vec::new();
     let mut here = None;
     for kind in [Kind::Mycelium, Kind::Harness] {
