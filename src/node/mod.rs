@@ -40372,6 +40372,57 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // KP0L6A c793b113: cores are a run's need alone, so an ask of where
+    // naming them asks where a run would go. It was weighed as a start
+    // is: refused a full machine the run reaches, and sent to fill the
+    // tightest room where the run goes to the one with the most.
+    #[tokio::test]
+    async fn an_ask_of_where_naming_cores_is_weighed_as_the_run_it_is() {
+        use placement::Because;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let wren = || vec![Need::Machine("wren".to_owned())];
+        let needed = work([wren(), vec![four.clone()]].concat());
+        let preferred = Work {
+            prefers: vec![four],
+            ..work(wren())
+        };
+        shared.lock().promised.insert("wren".to_owned(), 0);
+        // Whether it keeps to a room being filled, and whether wren is
+        // passed for holding all the sessions it holds.
+        let asked = |work: &Work, counts: Counts| {
+            let (decision, _) = shared.decided(work, counts, None, Screen::Ground, &person);
+            let misses = match decision.placement {
+                Placement::Placed { passed, .. } => passed,
+                Placement::Pending { misses } | Placement::Refused { misses } => misses,
+            };
+            let full = |miss: &Miss| {
+                let full = |because: &Because| matches!(because, Because::Full(_));
+                miss.machine == "wren" && miss.because.iter().any(full)
+            };
+            (decision.weights.keeps.is_some(), misses.iter().any(full))
+        };
+        assert_eq!(
+            asked(&work(wren()), Counts::Never),
+            (true, true),
+            "an ask of where a start would go fills the tightest room, and is refused a full one"
+        );
+        for (what, work) in [("needed", &needed), ("preferred", &preferred)] {
+            assert_eq!(
+                asked(work, Counts::Never),
+                (false, false),
+                "cores {what}: weighed to fill no room, and refused no machine for its sessions"
+            );
+            assert_eq!(
+                asked(work, Counts::Never),
+                asked(work, Counts::Run),
+                "cores {what}: as the run of that work is"
+            );
+        }
+    }
+
     // A machine holding all the sessions it says it holds still runs what
     // is asked of it, as a run through the node finds, so a filled room
     // still builds and tests. Followup 555: where work would go is asked
