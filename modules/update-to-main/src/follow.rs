@@ -237,6 +237,14 @@ pub struct Follower {
     /// The heads whose system built elsewhere was last had ahead, while a
     /// switch spaced the next ask, so it's had once and not at each look.
     built_ahead: Option<Followed>,
+    /// The heads behind the look's a system built elsewhere was last had
+    /// ahead at, so it's said once while the one at the look's is waited
+    /// for.
+    had_behind: Option<Followed>,
+    /// Whether the last ask went through for a system built behind the
+    /// heads it looked at, so those heads are still asked at once the
+    /// spacing after a switch ends, though they're the last looked at.
+    took_behind: bool,
 }
 
 impl Follower {
@@ -298,6 +306,18 @@ impl Follower {
     /// next one.
     pub fn runs(&self) -> Option<&Runs> {
         self.current.as_ref()
+    }
+
+    /// The heads the machine runs, as the follower knows them from an
+    /// ending that went through, while the system it runs is still the one
+    /// that ending left; none otherwise. Not the profile's word alone,
+    /// which a switch cut off midway has moved already, so a system whose
+    /// switch never ended is asked for again and the daemon makes it.
+    pub fn runs_heads(&self) -> Option<&Followed> {
+        self.current
+            .as_ref()
+            .filter(|runs| self.system.as_ref() == Some(&runs.system))
+            .map(|runs| &runs.heads)
     }
 
     /// What the machine runs after an ask at `heads` ended naming `commit`
@@ -404,10 +424,22 @@ impl Follower {
             && self.built_ahead.as_ref() != Some(heads)
     }
 
-    /// Counts the system built elsewhere at `heads` as had ahead, so it
-    /// isn't had again until the heads move.
-    pub fn built_ahead(&mut self, heads: &Followed) {
-        self.built_ahead = Some(heads.clone());
+    /// Counts a system built elsewhere at `at` as had ahead at a look at
+    /// `heads`, and says whether to say so. One at the heads isn't had
+    /// again until they move. One behind them is had again at each look,
+    /// since the command is run again for the system at the heads, so
+    /// it's said once at each `at` and the one at the heads is still had
+    /// when it comes.
+    pub fn had_ahead(&mut self, heads: &Followed, at: &Followed) -> bool {
+        if at == heads {
+            self.built_ahead = Some(heads.clone());
+            return true;
+        }
+        if self.had_behind.as_ref() == Some(at) {
+            return false;
+        }
+        self.had_behind = Some(at.clone());
+        true
     }
 
     /// Whether the machine runs other heads, or another system, than
@@ -445,6 +477,7 @@ impl Follower {
         let behind = self.behind(heads);
         self.last.as_ref() != Some(heads)
             || since >= every
+            || (self.took_behind && behind)
             || (self.busy && (behind || since >= BUSY_AT_MOST) && since >= BUSY_AGAIN)
     }
 
@@ -492,7 +525,30 @@ impl Follower {
         now: Instant,
         wall: u64,
     ) -> Option<String> {
-        let waits = self.asked(heads, ending, ended, system, now);
+        self.answered_at(heads.clone(), &heads, ending, ended, system, now, wall)
+    }
+
+    /// Keeps how an ask made at a look at `heads` ended, as `answered`
+    /// does, where the system asked for was built at `at`, which may be
+    /// behind them (`built_at`). Its waits are kept at `heads`, where the
+    /// next look asks, so a failure waits there as one at the heads does;
+    /// what the machine runs is kept at `at`, so the system at `heads` is
+    /// still asked for once it's built.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "answered's own, with the heads asked at beside the look's"
+    )]
+    pub fn answered_at(
+        &mut self,
+        heads: Followed,
+        at: &Followed,
+        ending: &Line,
+        ended: &str,
+        system: Option<PathBuf>,
+        now: Instant,
+        wall: u64,
+    ) -> Option<String> {
+        let waits = self.asked_at(heads, at, ending, ended, system, now);
         if let Line::Refused { why, .. } = ending {
             self.telling.refused(why, wall);
         }
@@ -512,6 +568,21 @@ impl Follower {
         system: Option<PathBuf>,
         now: Instant,
     ) -> Option<String> {
+        self.asked_at(heads.clone(), &heads, ending, ended, system, now)
+    }
+
+    /// Keeps how an ask at a look at `heads`, for a system built at `at`,
+    /// ended, as `answered_at` says.
+    fn asked_at(
+        &mut self,
+        heads: Followed,
+        at: &Followed,
+        ending: &Line,
+        ended: &str,
+        system: Option<PathBuf>,
+        now: Instant,
+    ) -> Option<String> {
+        self.took_behind = false;
         self.system = system;
         self.ended = Some(ended.to_owned());
         self.asked = Some(now);
@@ -530,7 +601,8 @@ impl Follower {
             | Line::Unchanged {
                 commit, followed, ..
             } => {
-                self.current = self.ran(&heads, commit, followed);
+                self.current = self.ran(at, commit, followed);
+                self.took_behind = *at != heads;
                 self.failed = None;
                 self.dropped = 0;
                 self.telling.went_through();
@@ -899,17 +971,25 @@ pub fn with_system(heads: &Followed, system: &str) -> Option<Vec<(String, String
 /// December two systems were signed and overtaken by main before either
 /// was asked for, so the machine stayed on one generation for an hour
 /// while each landing waited on the next. Asked for at its own heads, the
-/// ask names the commit the system says, and the follower counts the
-/// ending at those heads, so its next look asks at main's again. `heads`
-/// itself where the system's files name no other heads, or can't be read
-/// whole, since the daemon judges and refuses those as before. An error
-/// where it names others and is `runs`, the system the machine runs, so
-/// what it already took isn't asked for again while the newer builds.
-pub fn built_at(heads: &Followed, system: &Path, runs: Option<&Path>) -> Result<Followed, String> {
+/// ask names the commit the system says, and the follower counts what the
+/// machine runs at those heads (`Follower::answered_at`), so its next look
+/// asks at main's again. The daemon judges such a system as any other:
+/// signed, this machine's, on main's line and newer than what runs, so an
+/// older one is refused, never taken. `heads` itself where the system's
+/// files name no other heads, can't be read whole, or name something that
+/// isn't a whole commit, since the daemon judges and refuses those as
+/// before. An error where it names others and they're `runs`, the heads
+/// the follower knows the machine runs (`Follower::runs_heads`), so what
+/// it already took isn't asked for again while the newer builds.
+pub fn built_at(
+    heads: &Followed,
+    system: &Path,
+    runs: Option<&Followed>,
+) -> Result<Followed, String> {
     let Some(said) = said_heads(heads, system) else {
         return Ok(heads.clone());
     };
-    if said != *heads && runs == Some(system) {
+    if said != *heads && runs == Some(&said) {
         return Err(format!(
             "the newest system built elsewhere, {}, is the one that runs, and none is built \
              at these heads yet",
@@ -921,7 +1001,10 @@ pub fn built_at(heads: &Followed, system: &Path, runs: Option<&Path>) -> Result<
 
 /// The commit `system` says it was built at for each of `heads`' names:
 /// main's from its `built-from`, each input's from its `built-with`. None
-/// where a file can't be read or names none for one of them.
+/// where a file can't be read, or names none for one of them, or names
+/// one that isn't a whole commit in lowercase: the system's word, which
+/// nothing has checked the signature of yet, so nothing else of it
+/// reaches an ask or a line the follower says.
 fn said_heads(heads: &Followed, system: &Path) -> Option<Followed> {
     let from = fs::read_to_string(system.join(crate::elsewhere::BUILT_FROM)).ok()?;
     let with = match fs::read_to_string(system.join(crate::elsewhere::BUILT_WITH)) {
@@ -933,7 +1016,7 @@ fn said_heads(heads: &Followed, system: &Path) -> Option<Followed> {
         .keys()
         .map(|name| {
             let commit = if name == MAIN { &from } else { with.get(name)? };
-            Some((name.clone(), commit.clone()))
+            crate::elsewhere::is_lowercase_commit(commit).then(|| (name.clone(), commit.clone()))
         })
         .collect()
 }
@@ -976,6 +1059,22 @@ const _: () = assert!(
 #[derive(Debug, Default)]
 pub struct Refused {
     held: Option<Held>,
+    /// The system built behind the heads whose ask last failed or was
+    /// refused, held back by its path whatever heads are looked at, since
+    /// the command names it again at each landing on main until a newer
+    /// one is signed.
+    behind: Option<HeldBehind>,
+}
+
+#[derive(Debug)]
+struct HeldBehind {
+    system: String,
+    /// How its ask ended, as the follower says it: "failed" or "was
+    /// refused".
+    ended: &'static str,
+    why: String,
+    when: Instant,
+    wait: Duration,
 }
 
 #[derive(Debug)]
@@ -1039,6 +1138,46 @@ impl Refused {
             }
             Some(_) => self.held = None,
         }
+    }
+
+    /// Why `system`, built behind the heads, isn't asked for at `now`,
+    /// while its last ask's failure or refusal holds it back: a refusal
+    /// for `REFUSED_AGAIN`, a failure for `FAILED_AGAIN`, as one at the
+    /// heads waits at them.
+    pub fn holding_behind(&self, system: &str, now: Instant) -> Option<String> {
+        let held = self.behind.as_ref()?;
+        (held.system == system && now.duration_since(held.when) < held.wait).then(|| {
+            format!(
+                "{} was asked for behind these heads and {}, so it's asked for again {} \
+                 minutes after: {}",
+                held.system,
+                held.ended,
+                held.wait.as_secs() / 60,
+                held.why
+            )
+        })
+    }
+
+    /// Keeps how an ask for `system`, built behind the heads, ended at
+    /// `now`: a failure or a refusal, other than for a held change a
+    /// person may grant, holds it back by its path; an ask that never
+    /// reached the daemon changes nothing; any other ending lets it go.
+    pub fn answered_behind(&mut self, system: &str, ending: Option<&Line>, now: Instant) {
+        let wait = match ending {
+            None => return,
+            Some(Line::Refused { why, .. }) if !why.starts_with(NEEDS_HOLD) => {
+                Some(("was refused", why, REFUSED_AGAIN))
+            }
+            Some(Line::Failed { why, .. }) => Some(("failed", why, FAILED_AGAIN)),
+            Some(_) => None,
+        };
+        self.behind = wait.map(|(ended, why, wait)| HeldBehind {
+            system: system.to_owned(),
+            ended,
+            why: why.clone(),
+            when: now,
+            wait,
+        });
     }
 }
 
@@ -1290,12 +1429,24 @@ pub(crate) mod tests {
         ])
     }
 
+    /// The heads a system said at `main` and `core` was built at.
+    fn own(main: &str, core: &str) -> Followed {
+        Followed::from([
+            (MAIN.to_owned(), main.to_owned()),
+            ("core".to_owned(), core.to_owned()),
+        ])
+    }
+
     #[test]
     fn a_system_built_at_the_heads_is_asked_for_at_them() {
         let dir = tempfile::tempdir().unwrap();
         let with = format!("{{\"core\":\"{COMMIT}\"}}");
         let system = built_system(dir.path(), COMMIT, Some(&with));
-        assert_eq!(built_at(&looked(), &system, Some(&system)), Ok(looked()));
+        assert_eq!(
+            built_at(&looked(), &system, Some(&looked())),
+            Ok(looked()),
+            "a system at the heads the machine runs wasn't asked for at them"
+        );
     }
 
     #[test]
@@ -1303,14 +1454,26 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let with = format!("{{\"core\":\"{BEHIND}\",\"mint\":\"{COMMIT}\"}}");
         let system = built_system(dir.path(), BEHIND, Some(&with));
-        let own = Followed::from([
-            (MAIN.to_owned(), BEHIND.to_owned()),
-            ("core".to_owned(), BEHIND.to_owned()),
-        ]);
+        let ran = own(COMMIT, BEHIND);
+        for runs in [None, Some(&ran)] {
+            assert_eq!(
+                built_at(&looked(), &system, runs),
+                Ok(own(BEHIND, BEHIND)),
+                "a system behind the heads wasn't asked for at the heads it was built at, \
+                 with the machine running {runs:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_system_behind_heads_of_main_alone_is_asked_for_at_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let system = built_system(dir.path(), BEHIND, None);
+        let heads = Followed::from([(MAIN.to_owned(), COMMIT.to_owned())]);
         assert_eq!(
-            built_at(&looked(), &system, Some(Path::new("/another"))),
-            Ok(own),
-            "a system behind the heads wasn't asked for at the heads it was built at"
+            built_at(&heads, &system, None),
+            Ok(Followed::from([(MAIN.to_owned(), BEHIND.to_owned())])),
+            "a system saying only its built-from wasn't asked for at it, following nothing"
         );
     }
 
@@ -1319,7 +1482,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let with = format!("{{\"core\":\"{COMMIT}\"}}");
         let system = built_system(dir.path(), BEHIND, Some(&with));
-        let said = built_at(&looked(), &system, Some(&system));
+        let said = built_at(&looked(), &system, Some(&own(BEHIND, COMMIT)));
         assert!(
             said.as_ref()
                 .is_err_and(|why| why.contains("is the one that runs")),
@@ -1328,13 +1491,44 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_system_that_says_its_heads_only_in_part_is_asked_for_at_the_looks() {
+    fn a_system_that_doesnt_say_its_heads_whole_is_asked_for_at_the_looks() {
         let dir = tempfile::tempdir().unwrap();
         let unsaid = built_system(&dir.path().join("unsaid"), BEHIND, None);
         let unread = built_system(&dir.path().join("unread"), BEHIND, Some("not json"));
-        for system in [unsaid, unread, dir.path().join("none")] {
+        let with = format!("{{\"core\":\"{BEHIND}\"}}");
+        let unfrom = built_system(&dir.path().join("unfrom"), BEHIND, Some(&with));
+        fs::remove_file(unfrom.join(crate::elsewhere::BUILT_FROM)).unwrap();
+        let undir = built_system(&dir.path().join("undir"), BEHIND, None);
+        fs::create_dir(undir.join(crate::elsewhere::BUILT_WITH)).unwrap();
+        // Words that read but aren't whole commits: a newline as echo
+        // leaves it, capitals, too short, and twelve bytes that end inside
+        // a character, which git::short would cut through.
+        let newline = format!("{BEHIND}\n");
+        let capitals = BEHIND.to_uppercase();
+        let unwhole = [
+            newline.as_str(),
+            capitals.as_str(),
+            "fedcba98",
+            "fedcba98765\u{e9}",
+            "",
+        ];
+        let mut systems = vec![unsaid, unread, unfrom, undir, dir.path().join("none")];
+        for (n, from) in unwhole.iter().enumerate() {
+            systems.push(built_system(
+                &dir.path().join(format!("from-{n}")),
+                from,
+                Some(&with),
+            ));
+            let with = format!("{{\"core\":{}}}", serde_json::json!(from));
+            systems.push(built_system(
+                &dir.path().join(format!("with-{n}")),
+                BEHIND,
+                Some(&with),
+            ));
+        }
+        for system in systems {
             assert_eq!(
-                built_at(&looked(), &system, Some(&system)),
+                built_at(&looked(), &system, Some(&own(BEHIND, BEHIND))),
                 Ok(looked()),
                 "{} wasn't left for the daemon to judge at the look's heads",
                 system.display()
@@ -1696,7 +1890,10 @@ pub(crate) mod tests {
             f.should_build_ahead(&at("a"), "", soon, EVERY),
             "the spacing after a switch held its build elsewhere too"
         );
-        f.built_ahead(&at("a"));
+        assert!(
+            f.had_ahead(&at("a"), &at("a")),
+            "a system had ahead at the heads wasn't said"
+        );
         assert!(
             !f.should_build_ahead(&at("a"), "", soon + LOOK_EVERY, EVERY),
             "heads already had ahead were had again at the next look"
@@ -1751,6 +1948,197 @@ pub(crate) mod tests {
         assert!(
             f.should_build_ahead(&main_at("d"), "", soon, EVERY),
             "a follower started after a switch built nothing ahead at new heads"
+        );
+    }
+
+    /// A switch to the system built at `commit`, main's.
+    fn switched_to(commit: &str) -> Line {
+        Line::Done {
+            commit: commit.to_owned(),
+            applied: crate::line::Applied::Now,
+            restart: None,
+            restarted: Vec::new(),
+            boots: None,
+            followed: Followed::new(),
+        }
+    }
+
+    #[test]
+    fn a_system_taken_behind_the_heads_leaves_them_asked_at_once_the_spacing_ends() {
+        // Asked rarely otherwise, so only having taken a system behind
+        // them makes the follower ask at the look's heads again.
+        let hour = Duration::from_secs(3600);
+        let t = Instant::now();
+        let soon = t + LOOK_EVERY;
+        let mut f = Follower::default();
+        f.answered_at(
+            main_at("d"),
+            &main_at("c"),
+            &switched_to("c"),
+            "",
+            Some(system_n(1)),
+            t,
+            0,
+        );
+        assert_eq!(
+            f.runs_heads(),
+            Some(&main_at("c")),
+            "a system taken behind the heads wasn't counted as running at its own"
+        );
+        assert!(
+            !f.should_ask(&main_at("d"), "", soon, hour),
+            "it asked again inside the spacing after a switch"
+        );
+        assert!(
+            f.should_build_ahead(&main_at("d"), "", soon, hour),
+            "the system at the look's heads wasn't had ahead after one behind them was taken"
+        );
+        assert!(
+            f.should_ask(&main_at("d"), "", t + SWITCH_EVERY, hour),
+            "the look's heads weren't asked at once the spacing ended"
+        );
+        // One taken at the heads leaves nothing more to ask at them.
+        let mut f = Follower::default();
+        f.answered_at(
+            main_at("d"),
+            &main_at("d"),
+            &switched_to("d"),
+            "",
+            Some(system_n(1)),
+            t,
+            0,
+        );
+        assert!(
+            !f.should_ask(&main_at("d"), "", t + SWITCH_EVERY, hour),
+            "the heads the machine was switched to were asked at again"
+        );
+    }
+
+    #[test]
+    fn a_failed_ask_behind_the_heads_waits_at_them() {
+        let t = Instant::now();
+        let failed = Line::Failed {
+            commit: None,
+            why: "main couldn't be fetched".to_owned(),
+            lines: Vec::new(),
+        };
+        let mut f = Follower::default();
+        f.answered_at(main_at("d"), &main_at("c"), &failed, "", None, t, 0);
+        assert!(
+            !f.should_ask(&main_at("d"), "", t + LOOK_EVERY, EVERY),
+            "a failed ask behind the heads was made again at the next look"
+        );
+        assert!(
+            f.should_ask(&main_at("d"), "", t + FAILED_AGAIN, EVERY),
+            "a failed ask behind the heads wasn't made again after its wait"
+        );
+        assert_eq!(f.runs_heads(), None, "a failed ask was counted as running");
+    }
+
+    #[test]
+    fn a_system_had_behind_the_heads_is_said_once_and_the_one_at_them_still_had() {
+        let t = Instant::now();
+        let mut f = Follower::default();
+        f.saw_switch(t);
+        let soon = t + LOOK_EVERY;
+        assert!(
+            f.had_ahead(&main_at("d"), &main_at("c")),
+            "a system had behind the heads wasn't said"
+        );
+        assert!(
+            !f.had_ahead(&main_at("d"), &main_at("c")),
+            "a system had behind the heads was said again"
+        );
+        assert!(
+            f.should_build_ahead(&main_at("d"), "", soon, EVERY),
+            "a system had behind the heads stopped the one at them being had"
+        );
+        assert!(
+            f.had_ahead(&main_at("d"), &main_at("d")),
+            "the system at the heads wasn't said once had"
+        );
+        assert!(
+            !f.should_build_ahead(&main_at("d"), "", soon, EVERY),
+            "the system at the heads was had again after it was had"
+        );
+    }
+
+    #[test]
+    fn what_the_machine_runs_is_known_only_while_its_system_is_the_ending_s() {
+        let t = Instant::now();
+        let mut f = Follower::default();
+        f.asked(main_at("c"), &unchanged("c"), "", Some(system_n(1)), t);
+        assert_eq!(
+            f.runs_heads(),
+            Some(&main_at("c")),
+            "an ending that went through wasn't counted as what runs"
+        );
+        f.saw_system(Some(system_n(2)));
+        assert_eq!(
+            f.runs_heads(),
+            None,
+            "heads were said to run after the system changed under the follower"
+        );
+    }
+
+    #[test]
+    fn a_system_behind_the_heads_is_held_back_by_its_path_after_a_failure_or_refusal() {
+        let t = Instant::now();
+        let (one, other) = ("/nix/store/system-1", "/nix/store/system-2");
+        let mut r = Refused::default();
+        r.answered_behind(one, Some(&refused("its key isn't trusted")), t);
+        let held = r.holding_behind(one, t + LOOK_EVERY);
+        assert!(
+            held.as_ref().is_some_and(
+                |why| why.contains("was refused") && why.ends_with("its key isn't trusted")
+            ),
+            "a refused system behind the heads wasn't held back by its path: {held:?}"
+        );
+        assert_eq!(
+            r.holding_behind(other, t + LOOK_EVERY),
+            None,
+            "another system was held back by one's refusal"
+        );
+        assert_eq!(
+            r.holding_behind(one, t + REFUSED_AGAIN),
+            None,
+            "a refused system behind the heads was held back past its wait"
+        );
+        let failed = Line::Failed {
+            commit: None,
+            why: "main couldn't be fetched".to_owned(),
+            lines: Vec::new(),
+        };
+        r.answered_behind(one, Some(&failed), t);
+        assert!(
+            r.holding_behind(one, t + REFUSED_AGAIN)
+                .is_some_and(|why| why.contains("failed")),
+            "a failed system behind the heads wasn't held back as long as a failure waits"
+        );
+        assert_eq!(
+            r.holding_behind(one, t + FAILED_AGAIN),
+            None,
+            "a failed system behind the heads was held back past its wait"
+        );
+        // An ask the daemon never heard judged nothing; one that went
+        // through, or waits on a person, lets it go.
+        r.answered_behind(one, None, t);
+        assert!(
+            r.holding_behind(one, t + LOOK_EVERY).is_some(),
+            "an ask the daemon never heard let a held system go"
+        );
+        r.answered_behind(one, Some(&unchanged("c")), t);
+        assert_eq!(
+            r.holding_behind(one, t + LOOK_EVERY),
+            None,
+            "an ask that went through left its system held back"
+        );
+        let why = format!("{NEEDS_HOLD} nix-daemon.service, which waits for a hold");
+        r.answered_behind(one, Some(&refused(&why)), t);
+        assert_eq!(
+            r.holding_behind(one, t + LOOK_EVERY),
+            None,
+            "a refusal waiting on a person held a system back by its path"
         );
     }
 
