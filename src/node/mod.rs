@@ -2284,6 +2284,49 @@ async fn keep_linked(
     }
 }
 
+/// The hold of the way `dial` on the machine it reaches among this
+/// node's ways in, once it knows which that is: none before a link over
+/// it has said, nor for a way that never keeps its machine's name, as
+/// the node's own `--ssh`. Where another way carries that machine,
+/// this one gives way until that one lets it go, saying so as it
+/// starts to and as it is dialled again: dialled meanwhile, its link
+/// would take the other's over as a newer link from the machine, and
+/// the other's, dialled again, would take it back, for as long as both
+/// were named. A hold it has already, `held`, is kept as it is.
+async fn carrying_alone(
+    dial: &impl Dial,
+    carried: &refused::Carried,
+    held: Option<refused::Carrying>,
+) -> Option<refused::Carrying> {
+    if held.is_some() {
+        return held;
+    }
+    let machine = dial.machine()?;
+    let mut gave_way = false;
+    loop {
+        let other = match carried.take(&machine, &dial.describe()) {
+            Ok(carrying) => {
+                if gave_way {
+                    said!(
+                        "{} is dialled again, as no other way carries {machine} now",
+                        dial.describe()
+                    );
+                }
+                return Some(carrying);
+            }
+            Err(other) => other,
+        };
+        if !std::mem::replace(&mut gave_way, true) {
+            said!(
+                "{} reaches {machine}, which {other} carries, so it isn't dialled until \
+                 that way lets it go",
+                dial.describe()
+            );
+        }
+        carried.let_go(&machine).await;
+    }
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2310,13 +2353,20 @@ async fn linking(
         );
         tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
     }
-    let (mut wait, mut ever_up) = (REDIAL_FIRST, false);
+    let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     loop {
+        // Held from before the dial, so no other way of this node's to
+        // the same machine is dialled meanwhile, and through the next
+        // dial by a way whose link came up, so the way that carries a
+        // machine goes on carrying it across a drop.
+        carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
         // while its way in was saying it is stopped is dialled again.
         let write = whose.write();
-        let (ended, said) = match dial.dial(&membership.hello().realm).await {
+        let dialling = dial.dial(&membership.hello().realm).await;
+        let dialled = dialling.is_ok();
+        let (ended, said) = match dialling {
             Ok(mut connection) => {
                 let said = connection.said.take();
                 let starting = Some(starting.clone());
@@ -2332,6 +2382,13 @@ async fn linking(
             }
             Err(error) => (Err(error), None),
         };
+        // A dial that can't even start fails at once, here, so it keeps
+        // to a minute's waits rather than being taken as never up.
+        let up = !matches!(&ended, Err(error) if link::never_up(error));
+        // A way whose dial failed, or whose link never stood, lets its
+        // machine go to any other: one turned away as it began, its
+        // hello refused, carries nothing however often it is answered.
+        carrying = carrying.filter(|_| dialled && !ended.as_ref().is_err_and(link::never_stood));
         // A way in turns this machine away before any link comes up, so
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
@@ -2348,6 +2405,7 @@ async fn linking(
             // A machine that turns this one away answered, so it isn't
             // stopped, and its refusal is said as any other's is.
             said_otherwise(&*dial, &store);
+            carrying = None;
             tried_again(&*dial, &refusals, refusals.withdrawn(&words).await);
             wait = REDIAL_FIRST;
             continue;
@@ -2358,6 +2416,7 @@ async fn linking(
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
             Heeded::Afresh(said) => {
+                carrying = None;
                 stood_aside(&*dial, &store, whose, write, &said).await;
                 wait = REDIAL_FIRST;
                 continue;
@@ -2366,9 +2425,6 @@ async fn linking(
             // nothing says it is stopped now.
             Heeded::Redials => said_otherwise(dial.as_ref(), &store),
         }
-        // A dial that can't even start fails at once, here, so it keeps
-        // to a minute's waits rather than being taken as never up.
-        let up = !matches!(&ended, Err(error) if link::never_up(error));
         ever_up |= up;
         match ended {
             Ok(link::Ending::HandedOver) if kept() => said!(
@@ -16479,6 +16535,325 @@ mod tests {
         );
     }
 
+    /// One of several ways in to wren, each a pipe to wren's own end of
+    /// the link on one store, telling `dialled` which way was dialled
+    /// each time one is. Its machine is known before any link where
+    /// `known`, as a made machine's is or one this node linked before,
+    /// and otherwise once it has been dialled, as its hello says it.
+    struct WayToWren {
+        way: &'static str,
+        pipe: Piped,
+        known: bool,
+        linked: Arc<std::sync::atomic::AtomicBool>,
+        dialled: mpsc::UnboundedSender<&'static str>,
+        /// Ends the link standing over it, as its far end going does,
+        /// each time it is told.
+        cut: watch::Sender<u32>,
+        /// Whether it can't be dialled now, as a way in whose program is
+        /// gone can't.
+        broken: std::sync::atomic::AtomicBool,
+        /// Whether what it reaches now answers as skiff itself, as a
+        /// place made again under another name would as another: a hello
+        /// skiff turns away each time.
+        astray: std::sync::atomic::AtomicBool,
+        /// Whether what it reaches now closes before it says hello, as a
+        /// way in to a machine it can't reach does.
+        mute: std::sync::atomic::AtomicBool,
+        /// The pipe it then dials.
+        elsewhere: Piped,
+    }
+
+    impl WayToWren {
+        fn over(
+            dir: &Path,
+            far: &Memory,
+            (way, known): (&'static str, bool),
+            dialled: &mpsc::UnboundedSender<&'static str>,
+        ) -> Self {
+            Self {
+                way,
+                pipe: Piped {
+                    machine: "wren",
+                    store: far.clone(),
+                    socket: dir.join("wren").join("work.sock"),
+                    held: dir.join("held"),
+                    proven: false,
+                    asks_back: false,
+                    shares: None,
+                },
+                known,
+                linked: Arc::default(),
+                dialled: dialled.clone(),
+                cut: watch::Sender::new(0),
+                broken: false.into(),
+                astray: false.into(),
+                mute: false.into(),
+                elsewhere: Piped {
+                    machine: "skiff",
+                    store: far.clone(),
+                    socket: dir.join("wren").join("work.sock"),
+                    held: dir.join("held"),
+                    proven: false,
+                    asks_back: false,
+                    shares: None,
+                },
+            }
+        }
+
+        /// Ends the link standing over it.
+        fn drops(&self) {
+            self.cut.send_modify(|cuts| *cuts += 1);
+        }
+    }
+
+    impl Dial for WayToWren {
+        fn describe(&self) -> String {
+            self.way.to_owned()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let _ = self.dialled.send(self.way);
+            let broken = self.broken.load(std::sync::atomic::Ordering::SeqCst);
+            let mute = self.mute.load(std::sync::atomic::Ordering::SeqCst);
+            self.linked.store(true, std::sync::atomic::Ordering::SeqCst);
+            let pipe = if self.astray.load(std::sync::atomic::Ordering::SeqCst) {
+                &self.elsewhere
+            } else {
+                &self.pipe
+            };
+            let (dialling, mut cut) = (pipe.dial(realm), self.cut.subscribe());
+            async move {
+                if broken {
+                    return Err(io::Error::other("its program is gone"));
+                }
+                let mut connection = dialling.await?;
+                if mute {
+                    connection.reading = Box::new(tokio::io::empty());
+                    return Ok(connection);
+                }
+                // What wren says is passed on until the link is cut,
+                // which this end then reads as wren's end gone.
+                let (mut passed, read) = tokio::io::duplex(1 << 16);
+                let mut said = std::mem::replace(&mut connection.reading, Box::new(read));
+                tokio::spawn(async move {
+                    tokio::select! {
+                        _ = tokio::io::copy(&mut said, &mut passed) => {}
+                        _ = cut.changed() => {}
+                    }
+                });
+                Ok(connection)
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.pipe.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            let linked = self.linked.load(std::sync::atomic::Ordering::SeqCst);
+            (self.known || linked).then(|| "wren".to_owned())
+        }
+    }
+
+    /// Skiff's node keeping wren linked over two ways in.
+    struct TwoWays {
+        keeping: Vec<tokio::task::JoinHandle<Linked>>,
+        /// Which way was dialled, each time one is.
+        dials: mpsc::UnboundedReceiver<&'static str>,
+        ways: Vec<Arc<WayToWren>>,
+        /// Skiff's store.
+        near: Memory,
+    }
+
+    impl TwoWays {
+        /// The ways dialled in the next `within`, in order.
+        async fn dialled_within(&mut self, within: Duration) -> Vec<&'static str> {
+            dialled_within(&mut self.dials, within).await
+        }
+
+        /// Which of the two ways `way` is.
+        fn way(&self, way: &str) -> usize {
+            usize::from(self.ways[1].way == way)
+        }
+
+        /// How skiff reads wren now.
+        fn wren(&self) -> Option<Readiness> {
+            let machines = self.near.machines();
+            let wren = machines.iter().find(|one| one.name == "wren")?;
+            Some(wren.state)
+        }
+    }
+
+    impl Drop for TwoWays {
+        fn drop(&mut self) {
+            for kept in &self.keeping {
+                kept.abort();
+            }
+        }
+    }
+
+    /// Keeps skiff linked over each of `ways` to wren, all of one node:
+    /// one store and one keeping of refusals.
+    fn kept_over(dir: &Path, ways: [(&'static str, bool); 2]) -> TwoWays {
+        let (dialled, dials) = mpsc::unbounded_channel();
+        let (near, far, refusals) = (Memory::default(), Memory::default(), Refusals::default());
+        let ways: Vec<_> = ways
+            .into_iter()
+            .map(|way| Arc::new(WayToWren::over(dir, &far, way, &dialled)))
+            .collect();
+        let keeping = ways
+            .iter()
+            .map(|way| {
+                let membership = Realm {
+                    name: "work".to_owned(),
+                    machine: "skiff".to_owned(),
+                };
+                tokio::spawn(keep_linked(
+                    Arc::clone(way),
+                    near.clone(),
+                    membership,
+                    (None, starting_in(dir), refusals.clone()),
+                    Whose::Given(Named::for_good()),
+                    || false,
+                ))
+            })
+            .collect();
+        TwoWays {
+            keeping,
+            dials,
+            ways,
+            near,
+        }
+    }
+
+    /// The ways dialled in the next `within`, in order.
+    async fn dialled_within(
+        dials: &mut mpsc::UnboundedReceiver<&'static str>,
+        within: Duration,
+    ) -> Vec<&'static str> {
+        let mut dialled = Vec::new();
+        let until = tokio::time::Instant::now() + within;
+        while let Ok(Some(way)) = tokio::time::timeout_at(until, dials.recv()).await {
+            dialled.push(way);
+        }
+        dialled
+    }
+
+    // On 4 December a room was named by the node's own provider and by a
+    // line of its links file, under two paths to one program. Each link
+    // took the other's over as a newer link from its machine, 41 to 57
+    // times a minute over 32 rooms for 22 minutes, and each redial made
+    // the room list its quests again.
+    #[tokio::test(start_paused = true)]
+    async fn two_ways_to_one_machine_are_one_link_and_the_second_isnt_dialled() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut two = kept_over(dir.path(), [("the first", true), ("another", true)]);
+
+        let first = two.dialled_within(Duration::from_secs(60)).await;
+        assert_eq!(
+            first.len(),
+            1,
+            "one way is dialled and the other gives way, its machine known"
+        );
+        let after = two.dialled_within(Duration::from_secs(600)).await;
+        assert_eq!(
+            after,
+            Vec::<&str>::new(),
+            "neither is dialled again while the one link stands"
+        );
+        assert_eq!(two.wren(), Some(Readiness::Ready), "and it does stand");
+        // The way that gave way is the machine's way in once the one
+        // that carried it is named no more.
+        let carrying = two.way(first[0]);
+        two.keeping[carrying].abort();
+        let next = two.dialled_within(Duration::from_secs(60)).await;
+        assert_eq!(
+            next,
+            [two.ways[1 - carrying].way],
+            "the other way is dialled as the first's link goes"
+        );
+    }
+
+    // The council on this change (F4, F17): the two ways link a machine
+    // on their own terms, so which one carries it mustn't change each
+    // time its link drops.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_whose_link_drops_goes_on_carrying_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut two = kept_over(dir.path(), [("the first", true), ("another", true)]);
+        let first = two.dialled_within(Duration::from_secs(60)).await;
+        let carrying = two.way(first[0]);
+
+        two.ways[carrying].drops();
+        let next = two.dialled_within(Duration::from_secs(600)).await;
+        assert_eq!(
+            next,
+            [two.ways[carrying].way],
+            "the way that carried it dials again, and the other still gives way"
+        );
+        assert_eq!(two.wren(), Some(Readiness::Ready), "linked again");
+    }
+
+    // The council on this change (F3, F7, F18): nothing but a task's end
+    // showed a way letting its machine go, and a way that can no longer
+    // be dialled must never keep its machine from one that can.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_that_cant_be_dialled_again_gives_its_machine_to_the_other() {
+        // Nor one whose dial is answered and brings no link to stand:
+        // its far end closing before it says hello, as a way in to a
+        // machine it can't reach does, or saying a hello this node turns
+        // away, however often it is dialled.
+        for fails in ["can't be dialled", "is closed unheard", "is turned away"] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let mut two = kept_over(dir.path(), [("the first", true), ("another", true)]);
+            let first = two.dialled_within(Duration::from_secs(60)).await;
+            let carrying = two.way(first[0]);
+            let (failing, other) = (Arc::clone(&two.ways[carrying]), two.ways[1 - carrying].way);
+
+            let failed = match fails {
+                "can't be dialled" => &failing.broken,
+                "is closed unheard" => &failing.mute,
+                _ => &failing.astray,
+            };
+            failed.store(true, std::sync::atomic::Ordering::SeqCst);
+            failing.drops();
+            let next = two.dialled_within(Duration::from_secs(60)).await;
+            assert_eq!(
+                next,
+                [failing.way, other],
+                "one dial that {fails} lets the machine go, and the other way is dialled"
+            );
+            assert_eq!(two.wren(), Some(Readiness::Ready), "which links it");
+            let after = two.dialled_within(Duration::from_secs(600)).await;
+            assert_eq!(
+                after,
+                Vec::<&str>::new(),
+                "and the way that {fails} gives way while that link stands"
+            );
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn two_ways_that_learn_they_reach_one_machine_settle_on_one_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut two = kept_over(dir.path(), [("the first", false), ("another", false)]);
+
+        // Neither knows its machine until its hello, so each is dialled
+        // and one may take the other's link over before they settle.
+        let first = two.dialled_within(Duration::from_secs(60)).await;
+        assert!(
+            (2..=4).contains(&first.len()),
+            "each is dialled to learn its machine, and no more than settles it: {first:?}"
+        );
+        let after = two.dialled_within(Duration::from_secs(600)).await;
+        assert_eq!(
+            after,
+            Vec::<&str>::new(),
+            "neither is dialled again once one link stands"
+        );
+        assert_eq!(two.wren(), Some(Readiness::Ready), "and it does stand");
+    }
+
     // A link ended as its line goes is dropped mid-run, before it marks
     // itself left, which kept its machine ready with nothing carrying it;
     // and read only as out of reach, the day's read said it unreachable.
@@ -16582,7 +16957,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
-            again_after: None,
+            ..Refusals::default()
         };
         let membership = Realm {
             name: "work".to_owned(),
@@ -16624,7 +16999,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(50),
-            again_after: None,
+            ..Refusals::default()
         };
         let starting = Starting {
             node: dir.path().join("work.sock"),
@@ -16689,6 +17064,7 @@ mod tests {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(20),
             again_after: Some(Duration::from_millis(100)),
+            ..Refusals::default()
         };
         let membership = Realm {
             name: "work".to_owned(),
