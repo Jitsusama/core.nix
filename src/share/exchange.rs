@@ -267,6 +267,10 @@ impl Places {
             // share heard from another machine meanwhile can't slip between.
             let mut held = ledgers.hold(quest)?;
             waits(quest, &held.ledger)?;
+            // Shared by name, a person's stop of it is lifted, under the
+            // hold a share heard from another machine judges it under;
+            // never one above it, shared below for its README alone.
+            ledgers.share_anew(quest)?;
             held.ledger.above = false;
             // One shared again after it stopped here starts its README
             // from what it stood at then, so a change made since is newer
@@ -689,6 +693,13 @@ pub struct Exchange {
     /// or clones', was refused here, tried again when [`Self::take_up_again`]
     /// comes.
     refused: BTreeSet<String>,
+    /// What the other end said it holds of each quest of its left
+    /// untaken here as one a person stopped sharing here, said once a
+    /// link, and heard once the quest is shared here again
+    /// ([`Self::hear_stopped_holds`]), since that Holds isn't said again
+    /// until it changes. Only a quest marked here is kept, of at most
+    /// [`MOST_FILES`] files.
+    stopped_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// What the other end said it holds of each refused quest, heard again
     /// once it is taken up ([`Self::hear_refused_holds`]): a Holds heard
     /// while it was refused passed over what wasn't taken up, and isn't
@@ -948,6 +959,7 @@ impl Exchange {
             take_up_wait: TAKE_UP_AGAIN,
             owed: Vec::new(),
             refused: BTreeSet::new(),
+            stopped_holds: BTreeMap::new(),
             refused_holds: BTreeMap::new(),
             above_again: true,
             worker: false,
@@ -2035,6 +2047,7 @@ impl Exchange {
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
+        turns.extend(self.hear_stopped_holds());
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -2252,6 +2265,55 @@ impl Exchange {
         wants
     }
 
+    /// Hears what the other end said it holds of each quest a person had
+    /// stopped sharing here that is shared here again
+    /// ([`Exchange::stopped_holds`]), as a live Holds is, with the scratch
+    /// and clones its last Shares named, answering what this end asks for
+    /// of them. One that fails is refused and tried again as any is.
+    fn hear_stopped_holds(&mut self) -> Vec<Say> {
+        let ledgers = self.places.ledgers();
+        let again: Vec<String> = self
+            .stopped_holds
+            .keys()
+            .filter(|id| ledgers.shares(id))
+            .cloned()
+            .collect();
+        let mut wants = Vec::new();
+        for quest in again {
+            if let Err(error) = self.take_up_scratch(&quest) {
+                self.refuse_holding(&quest, &error, BTreeMap::new());
+            }
+            // What was kept joins it as it is heard ([`Self::over_stopped`]).
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: BTreeMap::new(),
+            };
+            match self.hear(holds) {
+                Ok(said) => wants.extend(said),
+                Err(error) => said!("hearing what {} holds of {quest}: {error}", self.other),
+            }
+        }
+        wants
+    }
+
+    /// A Holds of a quest shared here again, over what the other end said
+    /// of it while a person's stop left it untaken
+    /// ([`Exchange::stopped_holds`]), so a file it said since outranks
+    /// what it said of that file before.
+    fn over_stopped(&mut self, say: Say) -> Say {
+        match say {
+            Say::Holds { quest, files }
+                if self.stopped_holds.contains_key(&quest)
+                    && self.places.ledgers().shares(&quest) =>
+            {
+                let mut kept = self.stopped_holds.remove(&quest).unwrap_or_default();
+                kept.extend(files);
+                Say::Holds { quest, files: kept }
+            }
+            other => other,
+        }
+    }
+
     /// Takes up again, once a look, the quests refused here whose wait is
     /// over ([`Self::take_up_refused_when_due`]), or, where the hold on the
     /// quests above has lifted, all the other end shares, the refused with
@@ -2446,12 +2508,13 @@ impl Exchange {
     /// heard of it; a quest above it may be spent now, so the next look
     /// decides again.
     fn stop(&mut self, ledgers: &Ledgers, id: &str, why: &str) -> io::Result<()> {
-        ledgers.stop(id)?;
+        ledgers.end(id)?;
         self.unsaid.remove(id);
         self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);
         self.refused_holds.remove(id);
+        self.stopped_holds.remove(id);
         self.ungiven_holds.remove(id);
         self.owed.retain(|say| say.quest() != Some(id));
         self.to_want.remove(id);
@@ -2540,6 +2603,7 @@ impl Exchange {
     /// Takes what the other end said, returning what this end says back.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
         let say = self.over_ungiven(say);
+        let say = self.over_stopped(say);
         self.above_again |= match &say {
             Say::Shares { .. } => true,
             Say::Piece { file, .. } | Say::File { file, .. } => file == README,
@@ -2693,6 +2757,7 @@ impl Exchange {
         // README is read under it.
         let brought = is_quest(id) && self.places.ended(id) && !self.places.ledgers().shares(id);
         if !self.take_up(id, files)? {
+            self.keep_stopped(id, files);
             return Ok(None);
         }
         // A failure here costs only the scratch, never the record the
@@ -2727,8 +2792,12 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says.
-    fn take_up(&self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
+    /// here is taken up only as [`Self::brings_back`] says, and one a
+    /// person stopped sharing here ([`Ledgers::unshared`]) only as a
+    /// quest above others, for its README, until it is shared here by
+    /// name: judged before its ledger is held and again under the hold,
+    /// where the stop is marked, so one made meanwhile is seen.
+    fn take_up(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
         let ledgers = self.places.ledgers();
         if !is_quest(id) || ledgers.shares(id) {
             return Ok(true);
@@ -2752,12 +2821,52 @@ impl Exchange {
         if self.spent_above(id, above)? || (above && self.above_withheld()) {
             return Ok(false);
         }
+        if !above && ledgers.unshared(id) {
+            self.say_stopped(id);
+            return Ok(false);
+        }
         let mut held = ledgers.hold(id)?;
+        if !above && ledgers.unshared(id) {
+            drop(held);
+            self.say_stopped(id);
+            return Ok(false);
+        }
         held.ledger.above = above;
         held.ledger.aside = self.places.record(id).exists();
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
+    }
+
+    /// Says, once a link, that quest `id` of the other end's isn't taken
+    /// up, a person having stopped sharing it here, and has what the
+    /// other end says it holds of it kept from here on
+    /// ([`Self::keep_stopped`]).
+    fn say_stopped(&mut self, id: &str) {
+        if !self.stopped_holds.contains_key(id) {
+            said!(
+                "{} shares {id}, which a person stopped sharing here, so it isn't shared \
+                 here again: `mycelium share {id}` on this machine shares it anew",
+                self.other
+            );
+            self.stopped_holds.insert(id.to_owned(), BTreeMap::new());
+        }
+    }
+
+    /// Keeps `files`, what the other end says it holds of quest `id`,
+    /// where a person's stop left the quest untaken
+    /// ([`Exchange::stopped_holds`]), up to [`MOST_FILES`] files.
+    fn keep_stopped(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        let Some(kept) = self.stopped_holds.get_mut(id) else {
+            return;
+        };
+        for (file, state) in files {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if full && !kept.contains_key(file) {
+                continue;
+            }
+            kept.insert(file.clone(), state.clone());
+        }
     }
 
     /// Moves this end's own record of `id` aside, if it still waits for

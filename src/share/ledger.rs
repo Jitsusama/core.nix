@@ -752,15 +752,77 @@ impl Ledgers {
         self.folder.join(format!("{quest}.json")).exists()
     }
 
-    /// Stops sharing `quest`, leaving its files as they are, and keeps
-    /// what its README stood at ([`Self::stopped_at`]) beside where its
-    /// ledger was, a line a quest once shared. What can't be kept is
+    /// Stops sharing `quest` as a person asks, as [`Self::end`] stops
+    /// it, and marks it stopped so ([`Self::unshared`]), so another
+    /// machine still sharing it doesn't share it here again until it is
+    /// shared here by name ([`Self::share_anew`]). The mark is written
+    /// under the ledger's hold and before the ledger goes, so whoever
+    /// holds the ledger next finds it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::end`], or when the mark can't be written: the quest is
+    /// shared no longer all the same, and the error says it may be
+    /// shared here again by another machine.
+    pub fn stop(&self, quest: &str) -> io::Result<()> {
+        let held = self.hold(quest)?;
+        let marked = fs::write(self.unshared_mark(quest), "");
+        self.end_held(quest, &held)?;
+        marked.map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "{quest} is shared from here no longer, but that a person stopped it \
+                     couldn't be marked, so a machine still sharing it may share it here \
+                     again: {error}"
+                ),
+            )
+        })
+    }
+
+    /// Whether a person stopped sharing `quest` here ([`Self::stop`])
+    /// and it hasn't been shared here by name since.
+    #[must_use]
+    pub fn unshared(&self, quest: &str) -> bool {
+        is_quest(quest) && self.unshared_mark(quest).exists()
+    }
+
+    /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
+    /// as it is shared here by name again.
+    ///
+    /// # Errors
+    ///
+    /// When the mark is there and can't be taken away.
+    pub fn share_anew(&self, quest: &str) -> io::Result<()> {
+        match fs::remove_file(self.unshared_mark(quest)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    /// The file marking `quest` as one a person stopped sharing here,
+    /// beside where its ledger was.
+    fn unshared_mark(&self, quest: &str) -> PathBuf {
+        self.folder.join(format!("{quest}.unshared"))
+    }
+
+    /// Stops sharing `quest` as this machine decides to, ended or spent,
+    /// leaving its files as they are and no mark of a person's stop, so
+    /// it is shared here again where another machine shares it anew. It
+    /// keeps what its README stood at ([`Self::stopped_at`]) beside where
+    /// its ledger was, a line a quest once shared. What can't be kept is
     /// said, and the quest stops being shared all the same, with nothing
     /// kept of an earlier stop either, which would read as this one's.
     /// One shared no longer, as a quest two links each stop is, keeps
     /// what it kept.
-    pub fn stop(&self, quest: &str) -> io::Result<()> {
+    pub fn end(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
+        self.end_held(quest, &held)
+    }
+
+    /// Stops sharing `quest`, whose ledger is `held`, as [`Self::end`]
+    /// says.
+    fn end_held(&self, quest: &str, held: &Held) -> io::Result<()> {
         if held.path.exists()
             && let Err(error) = self.keep_stopped(quest, &held.ledger)
         {

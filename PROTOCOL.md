@@ -1040,7 +1040,19 @@ it takes the ledger away, and each file a machine asks is judged as it
 asks, so nothing more of the quest is sent and a crossing begun stops at
 its next piece. With `--from MACHINE`, only that worker is given it no
 more, as its mark in `given` goes. Nothing is deleted at either end, and
-sharing it again starts it again.
+sharing it again starts it again. A quest a person unshares stays
+unshared on that machine, which keeps a mark of it,
+`shared/<QUEST>.unshared`: a machine still sharing the quest doesn't
+share it there again, which the node's log says once a link, until
+`mycelium share` or a carry names it there, which lifts the mark. What
+the other end said it holds of the quest meanwhile is kept by the link,
+up to 10,000 files, and heard at the first look after, so what changed
+there comes without the link being made again. Two things don't lift
+the mark. A quest under it shared there shares its README
+alone, as any quest above one, and leaves it marked; and a share one
+machine stops by itself, as of a quest ended or one above with none
+under it left, leaves no mark, so that one is shared there again as
+another machine shares it anew. `unshare --from` leaves no mark either.
 
 The quest's record crosses: its README, journey, log, documents and
 attachments, never a lock, a staging file or a copy kept beside. Of its
