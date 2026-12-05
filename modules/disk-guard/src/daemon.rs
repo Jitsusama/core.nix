@@ -265,12 +265,13 @@ pub struct Guard {
     /// under App Management in 33 passes of 87 and freed nothing beside it.
     /// Kept until the guard restarts, as a switch restarts it.
     refused: BTreeSet<String>,
-    /// The store's dead paths Nix called alive since the listing, which a
-    /// batch holding them pays nothing for while they live: a revived path
-    /// of a GiB let small garbage through a rest beside it each time it was
-    /// offered. Kept until the next listing, which says whether they died;
-    /// they're offered meanwhile all the same, so a dead one still goes.
-    revived: BTreeSet<String>,
+    /// The store's dead paths Nix called alive since the listing, by the
+    /// wall clock when it last did, which a batch holding them pays nothing
+    /// for while they live: a revived path of a GiB let small garbage
+    /// through a rest beside it each time it was offered. Each is held out
+    /// a while after it's refused, and then offered again, so a dead one
+    /// still goes; kept until the next listing, which says whether it died.
+    revived: BTreeMap<String, f64>,
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,

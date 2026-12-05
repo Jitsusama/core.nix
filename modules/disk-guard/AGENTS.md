@@ -548,8 +548,10 @@ or launchd, and [`home.nix`][2] the account's.
   ends it, between passes too. A path Nix calls alive, and what it refers
   to, pays nothing in its batch's size until the next listing, as Nix
   refuses it while it lives, and a GiB of it would otherwise carry small
-  garbage through the rest each time; it's offered all the same, so it
-  goes once it dies. The rest follows the last delete that took
+  garbage through the rest each time. It's held out of every batch, with
+  what it refers to, for 15 minutes after each refusal, since each costs
+  Nix its look for roots, and then offered again, so it goes once it
+  dies. The rest follows the last delete that took
   something, not a refusal after it, and a pass where Nix ran no delete
   judges nothing. A
   batch sized at a GiB or more goes whatever the rest, in any pass and

@@ -90,8 +90,9 @@ impl Guard {
 
     /// Keeps what a pass for `why` on the disk `device`, measured in `band`
     /// as it began, had its Nix deletes come to: the paths the system
-    /// refused, and those come alive, which pay nothing in a batch until a
-    /// listing. Answers what an ask is told in place of the pass's `end`
+    /// refused, and those come alive, which are held out a while from the
+    /// pass's end and pay nothing in a batch until a listing. Answers what
+    /// an ask is told in place of the pass's `end`
     /// when the asker would misread it, as [`ends_waiting`] has it, leaving
     /// the end itself for the journal and the status: a failure's reason is
     /// said nowhere else. Then rests the deletes as [`crate::band::DeleteRest::after`]
@@ -114,10 +115,11 @@ impl Guard {
             refused,
             revived,
         } = collected;
+        let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         self.refused.extend(refused);
+        let revived = revived.into_iter().map(|path| (path, ended));
         self.revived.extend(revived);
         let answer = ends_waiting(end, why, deletes, &taken).then_some(End::Waiting);
-        let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         let pass = PassDeletes {
             store: self.store().map(|(_, store)| store),
             device,

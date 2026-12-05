@@ -41,6 +41,13 @@ pub(super) fn min_free_again(failures: u32) -> f64 {
     (MIN_FREE_AGAIN * f64::from(1_u32 << doublings)).min(MIN_FREE_EVERY)
 }
 
+/// How long a path Nix called alive is held out of every batch, with what
+/// it refers to, before it's offered again: each refusal costs a delete
+/// Nix's whole look for roots, minutes on a laptop, so offered every pass
+/// it spent that each time, while held until a listing a dead one waited
+/// on one an hour off, or failing.
+pub(super) const REVIVED_HOLD: f64 = 900.0;
+
 /// What linking the store's identical files is journaled and run as.
 pub(super) const DEDUPE: &str = "dedupe";
 
@@ -482,6 +489,9 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
+        let fresh = |at: &f64| now - at < REVIVED_HOLD;
+        let lately = self.revived.iter().filter(|(_, at)| fresh(at));
+        roots.extend(lately.map(|(path, _)| path.clone()));
         let held = listing.held_back(&roots);
         let mut batches = listing.batches(
             |dead| {
@@ -503,14 +513,14 @@ impl Guard {
     /// Sizes each batch without what Nix called alive since the listing,
     /// and the dead paths that refers to, which it refuses while that
     /// lives: a path of a GiB come alive let small garbage through a rest
-    /// for little beside it each time it was offered. They stay in their
-    /// batches, so each goes as soon as it dies, rather than waiting on a
-    /// listing that may be an hour off or failing.
+    /// for little beside it each time it was offered. Past their hold they
+    /// are offered in their batches, so each goes once it dies, rather than
+    /// waiting on a listing that may be an hour off or failing.
     fn alive_pays_nothing(&self, listing: &Listing, batches: &mut [Batch]) {
         if self.revived.is_empty() {
             return;
         }
-        let revived: HashSet<String> = self.revived.iter().cloned().collect();
+        let revived: HashSet<String> = self.revived.keys().cloned().collect();
         let alive = listing.held_back(&revived);
         let sizes: HashMap<&str, u64> = (listing.dead.iter())
             .filter(|dead| alive.contains(dead.path.as_str()))

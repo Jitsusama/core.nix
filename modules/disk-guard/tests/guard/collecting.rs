@@ -193,7 +193,8 @@ impl Store {
                      done\n\
                    fi\n\
                    echo \"delete $*\" >> {log}\n\
-                   for p in \"$@\"; do [ -e \"$p/alive\" ] || [ -e \"$p/held\" ] || continue\n\
+                   for p in \"$@\"; do\n\
+                     [ -e \"$p/alive\" ] || [ -e \"$p.alive\" ] || [ -e \"$p/held\" ] || continue\n\
                      echo \"error: Cannot delete path '$p' since it is still alive.\" >&2; exit 1\n\
                    done\n\
                    for p in \"$@\"; do\n\
@@ -2155,7 +2156,7 @@ fn nearly_full_a_path_come_alive_pays_nothing_beside_small_garbage() {
     assert!(alive.exists(), "Nix deleted a live path");
     let before = deletes(&store);
     // The delete took 4 KiB by the listing, not the GiB that came alive,
-    // so the next rests; and the live path's batch, offered again, would
+    // so the next rests; and the live path's batch, sized by it, would
     // take the small garbage with it whatever the rest.
     fs::remove_file(&root).unwrap();
     step_in_rest(&store, &mut guard);
@@ -2170,24 +2171,29 @@ fn nearly_full_a_path_come_alive_pays_nothing_beside_small_garbage() {
 #[test]
 fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
     // Held out of every batch until a listing, it and all it refers to
-    // waited on one an hour off, or failing, on a disk that needed them.
+    // waited on one an hour off, or failing, on a disk that needed them;
+    // offered every pass, each refusal cost Nix its look for roots. It's
+    // marked alive beside it, since a store path that dies isn't written.
     let store = Store::new();
     let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
-    fs::write(alive.join("alive"), "").unwrap();
-    fs::write(store.root.join("listing-stale"), "").unwrap();
+    let mark = alive.with_extension("alive");
+    fs::write(&mark, "").unwrap();
     let free = store.dead("bbb-free", 10.0 * DAY, 4096);
     fs::write(store.root.join("delete-slow"), "").unwrap();
     let mut guard = store.guard(store.config("100%", "100%"));
     store.step_until(&mut guard, |_| !free.exists());
     assert!(alive.exists(), "Nix deleted a live path");
-    fs::remove_file(alive.join("alive")).unwrap();
-    // An account's ask offers the store's garbage at once, as any pass does.
-    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    let refused = deletes(&store);
+    fs::remove_file(store.root.join("delete-slow")).unwrap();
+    // An account's ask offers the store's garbage at once, as any pass
+    // does: past the rest after the last delete, but within the hold.
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    let asked = store.root.join("store");
-    let ask = (asked, Band::NearlyFull, Responder::new(theirs));
-    asking.send(ask).unwrap();
-    step_past_rest(&store, &mut guard);
+    ask_after(&store, &mut guard, (theirs, 120.0), || false);
+    assert_eq!(deletes(&store), refused, "offered again: {:?}", store.log());
+    fs::remove_file(&mark).unwrap();
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    let past = disk_guard::band::UNPAID_LONGEST_REST;
+    ask_after(&store, &mut guard, (theirs, past), || !alive.exists());
     assert!(
         !alive.exists(),
         "a path come alive and dead again stayed: {:?}",
@@ -2196,14 +2202,28 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
 }
 
-/// Steps `guard` past the longest rest for little after the last pass.
-fn step_past_rest(store: &Store, guard: &mut Guard) {
+/// Asks `guard` for the store's garbage nearly full, answering `theirs`,
+/// and steps it `after` seconds past the last pass's end until `done`, or
+/// for three seconds, long enough for any pass it starts to end.
+fn ask_after(
+    store: &Store,
+    guard: &mut Guard,
+    (theirs, after): (UnixStream, f64),
+    done: impl Fn() -> bool,
+) {
+    let asking = store.spoken_for(guard, Duration::ZERO);
+    let responder = Responder::new(theirs);
+    let ask = (store.root.join("store"), Band::NearlyFull, responder);
+    asking.send(ask).unwrap();
     let at = Tick {
-        wall: in_rest(store).wall + disk_guard::band::UNPAID_LONGEST_REST,
+        wall: in_rest(store).wall + after,
         ..tick()
     };
-    for _ in 0..10 {
+    for _ in 0..100 {
         guard.step(&at, &CALM).unwrap();
+        if done() {
+            return;
+        }
         std::thread::sleep(Duration::from_millis(30));
     }
 }
