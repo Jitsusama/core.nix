@@ -2822,6 +2822,18 @@ mod tests {
             (8, None, harness),
             "where none is found, its own login's record is read as before"
         );
+        let below_a_file = Sources {
+            found_queue: Some(own.join("mycelium").join("queue.json")),
+            ..sources.clone()
+        };
+        assert_eq!(
+            (
+                started_asked_and_felt(&below_a_file),
+                below_a_file.told_fault(now)
+            ),
+            ((8, None, harness), None),
+            "as where the name is below a plain file, which holds nothing of that name"
+        );
         std::fs::write(&found, door_record(now.as_second(), 44)).expect("kept");
         assert_eq!(
             started_asked_and_felt(&sources),
