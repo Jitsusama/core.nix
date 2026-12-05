@@ -13,98 +13,28 @@
 //! it shared by the quest each line names, with what of each quest's
 //! was passed on.
 //!
-//! A file's version can't say alone whose its bytes are: a machine puts
-//! a change of its own in the version of every file it takes from a
-//! worker, so that file reads as changed here though no byte of it was.
-//! So the node also remembers which files its links heard, and counts
-//! one of those as passed on whatever its version says.
+//! A file taken from a worker counts as this machine's own. A machine
+//! puts a change of its own in the version of every file it takes from
+//! a worker, so no other machine takes a worker's word for what it
+//! changed, and that file's version reads as changed here though no
+//! byte of it was. Nothing a link sends says otherwise, and a worker
+//! sends home only files of a quest's record, none over 16 MB, so what
+//! this leaves out of what was passed on is no more than those.
+//!
+//! Long because its tests, over half of it, each say a link's frames
+//! and read the tally they leave.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use super::{Frame, stubs};
 use crate::share::exchange::Say;
-use crate::share::settle::State;
 
 /// How many quests a tally keeps by name. A link shares hundreds, and
 /// its tally is written each minute, so only those most was shared of
 /// are named.
 const QUESTS_NAMED: usize = 64;
-
-/// How many files heard over links the node remembers, the oldest
-/// forgotten first. A file is passed on soon after it is heard, and
-/// each is remembered as eight bytes, twice.
-const HEARD_KEPT: usize = 65_536;
-
-/// The files this node's links heard since it started, each as a mark
-/// of its quest, its name and its bytes' hash. Every link of the node
-/// reads it, since what one link hears another sends on. It is kept in
-/// memory alone, so a file heard before the node last started is told
-/// by its version only.
-static HEARD: LazyLock<Mutex<Heard>> = LazyLock::new(Mutex::default);
-
-/// The marks of the files heard, and the order they were heard in.
-#[derive(Default)]
-struct Heard {
-    /// Each file's mark.
-    marks: HashSet<u64>,
-    /// The marks, the oldest first.
-    order: VecDeque<u64>,
-}
-
-/// The files heard, whatever a holder that panicked left: a mark is in
-/// both or neither but for one line, and one out of step is only
-/// forgotten early or late.
-fn heard_before() -> std::sync::MutexGuard<'static, Heard> {
-    HEARD.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// The mark of `file` of `quest`'s holding the bytes `hash` names.
-fn mark(quest: &str, file: &str, hash: &str) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    (quest, file, hash).hash(&mut hasher);
-    hasher.finish()
-}
-
-/// The file whose bytes `say` carries, whole or as a piece: its quest,
-/// its name and its state. Nothing for a share that carries no bytes.
-const fn carried(say: &Say) -> Option<(&String, &String, &State)> {
-    match say {
-        Say::Piece {
-            quest, file, state, ..
-        }
-        | Say::File {
-            quest, file, state, ..
-        } => Some((quest, file, state)),
-        _ => None,
-    }
-}
-
-/// Remembers that a link heard the file `say` carries, so a link that
-/// sends the same bytes of it on counts them as passed on. A share
-/// that carries no bytes, or names no hash, is not remembered.
-pub fn heard(say: &Say) {
-    let Some((quest, file, state)) = carried(say) else {
-        return;
-    };
-    let Some(hash) = &state.hash else {
-        return;
-    };
-    let mark = mark(quest, file, hash);
-    let mut heard = heard_before();
-    if !heard.marks.insert(mark) {
-        return;
-    }
-    heard.order.push_back(mark);
-    if heard.order.len() > HEARD_KEPT
-        && let Some(oldest) = heard.order.pop_front()
-    {
-        heard.marks.remove(&oldest);
-    }
-}
 
 /// How many frames of one kind went, and the bytes their lines took,
 /// each line's newline counted.
@@ -233,8 +163,10 @@ impl Tally {
     }
 
     /// Adds what `other` counted to this, as health sums a realm's
-    /// links: every quest keeps its name, since a sum is read once and
-    /// never kept.
+    /// links: every quest either names keeps its name, since a sum is
+    /// read once and never kept. A quest one of them counts among its
+    /// `others` stays there, so a sum's figure for a quest is short by
+    /// what the links that don't name it shared of it.
     pub fn add(&mut self, other: &Self) {
         for (kind, count) in &other.kinds {
             add(&mut self.kinds, kind, *count);
@@ -347,14 +279,11 @@ impl<W> Counted<W> {
     /// and what the link said before it:
     ///
     /// - a file's bytes, whole or a piece, whose version holds a change
-    ///   and none of this machine's, or that a link of this node heard
-    ///   since it started, whatever their version says. A version this
-    ///   machine changed is otherwise counted as its own, though others
-    ///   changed it too, so what is passed on is never said as more
-    ///   than it was: a file heard before the node last started, or
-    ///   longer ago than [`HEARD_KEPT`] files, is this machine's own
-    ///   unless its version says otherwise, and so is one this machine
-    ///   merged from two others';
+    ///   and none of this machine's. One this machine changed at all is
+    ///   counted as its own, though others changed it too, so what is
+    ///   passed on is never said as more than the versions say it was.
+    ///   That takes in every file taken from a worker, whose version
+    ///   this machine puts a change of its own in as it takes it;
     /// - a worker's session, which a link says as a stub, and what
     ///   moves of it and its ending, by the id the stub went under,
     ///   until the link says that id as a session of this machine's;
@@ -375,16 +304,11 @@ impl<W> Counted<W> {
                 self.here = Some(hello.machine.clone());
                 false
             }
-            Frame::Share(say) => carried(say).is_some_and(|(quest, file, state)| {
-                let elsewhere = self.here.as_deref().is_some_and(|here| {
+            Frame::Share(Say::Piece { state, .. } | Say::File { state, .. }) => {
+                self.here.as_deref().is_some_and(|here| {
                     !state.version.is_unchanged() && state.version.of(here).is_unchanged()
-                });
-                elsewhere
-                    || state
-                        .hash
-                        .as_deref()
-                        .is_some_and(|hash| heard_before().marks.contains(&mark(quest, file, hash)))
-            }),
+                })
+            }
             Frame::Presence { session, body, .. } => {
                 let relayed = body.get(stubs::RELAYED_FROM).is_some();
                 if relayed {

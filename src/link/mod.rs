@@ -2115,7 +2115,6 @@ impl<S: Store> End<S> {
                 self.outbox.ask(outbox::Wanted { quest, file, at });
             }
             Frame::Share(say) => {
-                tally::heard(&say);
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
             }
@@ -6169,61 +6168,6 @@ mod tests {
                 "a {kind} was sent and counted: {tally:?}"
             );
         }
-    }
-
-    #[tokio::test]
-    async fn a_file_heard_over_a_link_is_passed_on_whatever_its_version_says() {
-        // Proves a file a worker wrote counts as passed on. This
-        // machine puts a change of its own in the version of every file
-        // it takes from a worker, so the version can't tell whose the
-        // bytes are, and the node remembers what its links heard
-        // instead: skiff hears a file from kestrel, and the same bytes
-        // sent on are passed on, where other bytes of that file, with
-        // the same version, are skiff's own.
-        let file = |hash: &str| {
-            Frame::Share(Say::File {
-                quest: "QEST-20261119-7WLK3D".to_owned(),
-                file: "notes.md".to_owned(),
-                state: crate::share::settle::State {
-                    hash: Some(hash.repeat(64)),
-                    version: crate::share::version::Version::default()
-                        .changed_on("kestrel")
-                        .changed_on("skiff"),
-                },
-                body: Some("aGVyb24=".to_owned()),
-                mode: None,
-            })
-        };
-        let (skiff_end, _far_reading, mut far_writing) = skiff_over(Memory::default(), |c| c, None);
-        says(
-            &mut far_writing,
-            &[
-                Frame::Hello(realm("kestrel").hello()),
-                Frame::Have {
-                    messages: Vec::new(),
-                    living: Some(Vec::new()),
-                },
-                file("a"),
-            ],
-        )
-        .await;
-        far_writing.shutdown().await.expect("shut");
-        drop(far_writing);
-        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
-            .await
-            .expect("skiff's end ends");
-
-        let mut writing = Counted::new(tokio::io::sink(), 0);
-        for frame in [Frame::Hello(realm("skiff").hello()), file("a"), file("b")] {
-            send(&mut writing, &frame).await.expect("a frame goes");
-        }
-        let heard = serde_json::to_vec(&file("a")).expect("a frame writes");
-        let tally = serde_json::to_value(&writing.tally).expect("a tally writes");
-        assert_eq!(
-            tally["passed"],
-            json!({"Share": {"frames": 1, "bytes": heard.len() + 1}}),
-            "only the bytes heard over a link are passed on: {tally}"
-        );
     }
 
     #[tokio::test]
