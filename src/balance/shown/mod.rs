@@ -1,10 +1,11 @@
 //! A reading of the realm's balance as a person reads it: a line saying
-//! the realm, a row for each machine, and a sentence for each thing wrong
-//! saying what it means and what follows.
+//! the realm and what its machines that cost money carry, a row for each
+//! machine, and a sentence for each thing wrong saying what it means and
+//! what follows.
 
 use std::fmt::Write as _;
 
-use super::{Flag, IMBALANCE, Load, Reading};
+use super::{Flag, IMBALANCE, Load, Paid, Reading};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -54,6 +55,9 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
             let _ = write!(head, " · loads spread {spread:.2}");
         }
         None => {}
+    }
+    if let Some(paid) = &reading.paid {
+        let _ = write!(head, " · {}", carried(paid));
     }
     // The head keeps to the width as the table under it does, its later
     // lines hung under the first.
@@ -126,6 +130,32 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         out.push_str(&wrapped(&paint(BOLD, word), word, &rest, width));
     }
     out
+}
+
+/// What the machines that cost money carry, as the head says it: how
+/// many there are, take work and are stopped, and, where any that takes
+/// work says its cores, how many of those are busy and the sessions
+/// held there.
+fn carried(paid: &Paid) -> String {
+    let cost = if paid.machines == 1 { "costs" } else { "cost" };
+    let mut said = format!("{} {cost} money, {} ready", paid.machines, paid.ready);
+    if paid.stopped > 0 {
+        let _ = write!(said, ", {} stopped", paid.stopped);
+    }
+    if paid.cores > 0 {
+        let share = paid.cores_busy / f64::from(paid.cores) * 100.0;
+        let sessions = if paid.sessions == 1 {
+            "session"
+        } else {
+            "sessions"
+        };
+        let _ = write!(
+            said,
+            ": {:.0} of {} cores busy ({share:.0}%), {} {sessions}",
+            paid.cores_busy, paid.cores, paid.sessions
+        );
+    }
+    said
 }
 
 /// The sentences under the table, each as its word and the rest: what

@@ -3,6 +3,88 @@
 //! the cores those have and how many of them are busy, and the sessions
 //! they hold. One reading says whether what is paid for is used; the
 //! lines kept each minute say it over an hour or a day.
+//!
+//! A machine counts where its node declares that it costs money. Only
+//! one that takes work adds its cores and its sessions: one out of reach
+//! says nothing of what it carries now, and one stopped rents no cores.
+//! One that takes work but doesn't say how busy its cores are, as a node
+//! too old to, adds none of its cores, so busy cores are never set
+//! against cores whose use is unknown.
+//!
+//! It counts the machines the node knows: a machine rented that never
+//! linked is not among them, and only its provider can say it.
+
+use serde::{Deserialize, Serialize};
+
+use crate::facts::{Machine, Readiness};
+use crate::record::{Session, State};
+
+/// What the machines that cost money carry between them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Paid {
+    /// How many machines cost money.
+    pub machines: usize,
+    /// How many of them take work.
+    pub ready: usize,
+    /// How many of them are stopped, which rent no cores.
+    pub stopped: usize,
+    /// The cores of those that take work and say how busy theirs are.
+    pub cores: u32,
+    /// How many of those cores are busy, to a hundredth of a core.
+    pub cores_busy: f64,
+    /// The sessions held on those that take work: as each one's node
+    /// counts them, or, from a node too old to, those the mesh knows
+    /// running there.
+    pub sessions: usize,
+}
+
+/// What `machines` that cost money carry, with `sessions` for those
+/// whose node doesn't count its own, or nothing where none costs money.
+pub(super) fn read(machines: &[Machine], sessions: &[Session]) -> Option<Paid> {
+    let paid: Vec<&Machine> = machines
+        .iter()
+        .filter(|machine| {
+            machine
+                .declared
+                .as_ref()
+                .is_some_and(|declared| declared.costs_money)
+        })
+        .collect();
+    if paid.is_empty() {
+        return None;
+    }
+    let standing = |state: Readiness| paid.iter().filter(|one| one.state == state).count();
+    let mut carried = Paid {
+        machines: paid.len(),
+        ready: standing(Readiness::Ready),
+        stopped: standing(Readiness::Stopped),
+        cores: 0,
+        cores_busy: 0.0,
+        sessions: 0,
+    };
+    for machine in paid.iter().filter(|one| one.state == Readiness::Ready) {
+        if let (Some(cores), Some(busy)) = (machine.cpu.cores, machine.cpu.busy) {
+            carried.cores += cores;
+            // A share that isn't a number says nothing, so it adds its
+            // cores and none busy rather than making the sum no number.
+            if !busy.is_nan() {
+                carried.cores_busy += f64::from(cores) * busy.clamp(0.0, 1.0);
+            }
+        }
+        carried.sessions += machine.holds.map_or_else(
+            || {
+                sessions
+                    .iter()
+                    .filter(|one| one.machine == machine.name)
+                    .filter(|one| matches!(one.state, State::Busy | State::Idle))
+                    .count()
+            },
+            |holds| usize::try_from(holds).unwrap_or(usize::MAX),
+        );
+    }
+    carried.cores_busy = (carried.cores_busy * 100.0).round() / 100.0;
+    Some(carried)
+}
 
 #[cfg(test)]
 mod tests {
