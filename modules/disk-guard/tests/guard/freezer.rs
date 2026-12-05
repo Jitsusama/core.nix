@@ -252,8 +252,8 @@ fn a_freeze_given_up_on_is_thawed_and_then_frozen_in_place() {
     let thaw = format!("thaw {UNIT}");
     assert_eq!(calls.last(), Some(&thaw), "not thawed once given up on");
     let asked = |call: &&String| call.starts_with("freeze");
-    let freezes = calls.iter().filter(asked).count();
-    assert!(freezes > 1, "a cancel wasn't asked again: {calls:?}");
+    let tries = calls.iter().filter(asked).count();
+    assert!(tries > 1, "a cancel wasn't asked again: {calls:?}");
     assert!(!freezer.frozen(UNIT).unwrap(), "given up on, it's frozen");
     *told.cancels.lock().unwrap() = 0;
     freezer.freeze_in_place(UNIT).unwrap();
