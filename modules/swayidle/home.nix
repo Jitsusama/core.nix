@@ -141,8 +141,11 @@ in
   # of it into the record it learns his nights from, night-shift holds a
   # night's job to its daytime bars, and session-backup and mycelium's
   # shares keep to the pace for someone there. One death while he is
-  # away costs them some two minutes, which rhythm mostly takes for a
-  # stray. A watcher that can never start costs them the night.
+  # away costs them two minutes and the pause before the next watcher,
+  # ten seconds at most (below). rhythm looks each minute and takes a
+  # mark seen twice for a stray, so it takes such a death for one five
+  # times in six, and for Joel awake where a third look finds the mark.
+  # A watcher that can never start costs them the night.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
@@ -182,17 +185,22 @@ in
       # Far enough apart that a display gone for a second costs a start
       # and its few lines in the journal two seconds later and no more.
       # One gone for longer costs fewer as it stays gone: each start after
-      # a watcher died waits longer than the last, from two seconds to
-      # half a minute by the sixth, where every two seconds was some forty
-      # thousand starts a day, each putting the mark up and saying so.
+      # a watcher died waits longer than the last, from two seconds to ten
+      # by the fourth, where every two seconds was some forty thousand
+      # starts a day, each putting the mark up and saying so.
+      #
       # systemd counts those starts until the unit is next started by
-      # hand or by a switch, not until a watcher has run well, so a sixth
-      # death in one long session leaves the screen without its lock for
-      # half a minute where the first left it two seconds, the mark up
-      # the while.
+      # hand or by a switch, not until a watcher has run well. So one
+      # display gone a dozen seconds spends every step, and from then
+      # until Joel signs out each watcher that ends, cleanly or not,
+      # leaves the screen without its lock for ten seconds where the
+      # first left it two, a death leaving the mark up as much longer.
+      # `systemctl --user restart swayidle-away` starts the count anew.
+      # Ten is the most for that reason: at half a minute a death at
+      # night read to rhythm as Joel awake every other time (above).
       RestartSec = 2;
-      RestartSteps = 5;
-      RestartMaxDelaySec = 30;
+      RestartSteps = 3;
+      RestartMaxDelaySec = 10;
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
