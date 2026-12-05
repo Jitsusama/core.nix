@@ -38593,14 +38593,23 @@ exec sleep 30 >/dev/null 2>&1
     async fn a_node_says_when_a_record_found_speaks_lapses_fails_and_goes() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let found = home.path().join("found-queue.json");
-        let mut tern = on_a_calm_machine(home.path(), None);
-        tern.found_queue = Arc::new(FoundQueue {
-            file: Some(found.clone()),
-            said: Mutex::default(),
-        });
+        facts::find_at(found.clone());
+        let tern = on_a_calm_machine(home.path(), None);
         let said_of_it = || -> Vec<String> {
             let named = |line: &String| line.contains("found-queue.json");
             crate::lines::said().into_iter().filter(named).collect()
+        };
+        // Two minutes on, `node` has said `count` lines of it in all,
+        // the last one holding `word`.
+        let says = |node: &Shared<Memory>, count: usize, word: &str| {
+            node.each_minute();
+            node.each_minute();
+            let said = said_of_it();
+            let last = said.last().map_or("", String::as_str);
+            assert!(
+                said.len() == count && last.contains(word),
+                "two minutes on, line {count} of it says \"{word}\", once: {said:?}"
+            );
         };
         let asked = || {
             let in_hand = tern.measure().room.and_then(|room| room.in_hand);
@@ -38612,17 +38621,10 @@ exec sleep 30 >/dev/null 2>&1
             serde_json::json!({"v": 1, "heartbeat": heartbeat, "room": room}).to_string()
         };
         let now = jiff::Timestamp::now().as_second();
-        tern.each_minute();
-        assert_eq!(said_of_it().len(), 0, "nothing is said while none is there");
+        says(&tern, 0, "");
 
         fs::write(&found, record(now)).expect("its door keeps the record");
-        tern.each_minute();
-        tern.each_minute();
-        let said = said_of_it();
-        assert!(
-            matches!(said.as_slice(), [one] if one.contains("found in its data home")),
-            "one found is said once when it starts to speak: {said:?}"
-        );
+        says(&tern, 1, "found in its data home");
         assert_eq!(
             asked(),
             Some(52),
@@ -38630,32 +38632,27 @@ exec sleep 30 >/dev/null 2>&1
         );
 
         fs::write(&found, record(now - 3600)).expect("a record nobody keeps");
-        tern.each_minute();
-        tern.each_minute();
-        let said = said_of_it();
-        assert!(
-            matches!(said.as_slice(), [_, lapsed] if lapsed.contains("nobody keeps")),
-            "one nobody keeps any longer is said once, since it still speaks: {said:?}"
-        );
+        says(&tern, 2, "nobody keeps");
         assert_eq!(asked(), None, "and its room says no runs in hand");
 
+        // Where a record stops reading is its writer's to pick, so a
+        // fault that differs from the last only in its numbers is one.
+        fs::write(&found, "{").expect("no record");
+        tern.each_minute();
+        fs::write(&found, "{   ").expect("no record, stopping further on");
+        says(&tern, 3, "can't be read");
         fs::remove_file(&found).expect("removed");
         fs::create_dir(&found).expect("a folder at the name");
-        tern.each_minute();
-        let said = said_of_it();
-        assert!(
-            matches!(said.as_slice(), [_, _, fault] if fault.contains("can't be read")),
-            "one that can't be read is said with why: {said:?}"
-        );
+        says(&tern, 4, "no plain file");
 
         fs::remove_dir(&found).expect("removed");
-        tern.each_minute();
-        tern.each_minute();
-        let said = said_of_it();
-        assert!(
-            matches!(said.as_slice(), [_, _, _, gone] if gone.contains("is gone")),
-            "and once nothing is there the node says its own login's speaks again: {said:?}"
-        );
+        says(&tern, 5, "is gone");
+
+        // A node told of a record reads that one, there or not, so of
+        // one found beside it, which it never reads, it says nothing.
+        fs::write(&found, record(now)).expect("its door keeps the record");
+        let (told, _) = told_of_a_record(home.path());
+        says(&told, 5, "is gone");
     }
 
     // On 5 December every room said it took no build while its queue

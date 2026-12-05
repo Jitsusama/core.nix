@@ -26549,10 +26549,13 @@ mod tests {
     // says the room by the one found in its own data home. Nothing
     // showed that it looks there, and a room said by its own login's
     // for that minute would read as idle with a door's runs in hand.
+    // Only a kernel that says its pressure feels a room for the runs to
+    // be said beside, so this is no test elsewhere, and asks nothing on
+    // a Linux that says none, as within some builders.
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn an_end_whose_node_doesn_t_answer_says_its_room_by_the_record_found() {
         if !std::path::Path::new("/proc/pressure/cpu").exists() {
-            // A machine whose kernel says no pressure says no room.
             return;
         }
         let dir = tempfile::tempdir().expect("a temporary folder");
