@@ -59,8 +59,9 @@ pub struct Paid {
     pub cores: u32,
     /// How many of those cores are busy, to a hundredth of a core.
     pub cores_busy: f64,
-    /// How many of those that take work say how many sessions they
-    /// hold: with fewer than `ready`, `sessions` is a least.
+    /// How many of those that take work say now how many sessions they
+    /// hold: with fewer than `ready`, `sessions` is a least. One whose
+    /// facts are too old to place by says what it held then, not now.
     pub holding: usize,
     /// The sessions held on those that take work: for each, the more of
     /// what its node counts and what the mesh knows running there, as
@@ -102,9 +103,11 @@ pub(super) fn read(
             .measured_at
             .parse::<jiff::Timestamp>()
             .is_ok_and(|measured| now.duration_since(measured).as_secs() > STALE_SECONDS);
-        // A share that is no number says nothing of its cores either.
+        // A share that is no number says nothing of its cores either,
+        // and a share of no cores adds none.
         let busy = machine.cpu.busy.filter(|busy| busy.is_finite() && !stale);
-        if let (Some(cores), Some(busy)) = (machine.cpu.cores, busy) {
+        let cores = machine.cpu.cores.filter(|&cores| cores > 0);
+        if let (Some(cores), Some(busy)) = (cores, busy) {
             carried.measured += 1;
             carried.cores = carried.cores.saturating_add(cores);
             carried.cores_busy += f64::from(cores) * busy.clamp(0.0, 1.0);
@@ -114,7 +117,9 @@ pub(super) fn read(
             .filter(|one| one.machine == machine.name)
             .filter(|one| matches!(one.state, State::Busy | State::Idle))
             .count();
-        carried.holding += usize::from(machine.holds.is_some());
+        // What it held is as old as how busy it was: it still counts,
+        // as the least known, but not as said now.
+        carried.holding += usize::from(machine.holds.is_some() && !stale);
         let held = machine
             .holds
             .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
