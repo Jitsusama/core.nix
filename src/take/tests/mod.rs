@@ -120,7 +120,9 @@ impl Stood {
 /// `nix` finds a path naming `stranger` signed by a key it trusts, and
 /// not by the one key it is asked of alone, the node's own. It
 /// describes a path naming `added` as content-addressed, as an older
-/// nix writes it, and any other as signed, as a newer one does.
+/// nix writes it, and any other as signed, as a newer one does, its
+/// hash `sha256-AAAA`; but the hash of a path naming `unhashed` it
+/// spells as an older nix does, and one naming `unspelled` as no word.
 fn stood() -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let at = |name: &str| dir.path().join(name);
@@ -149,6 +151,10 @@ fn stood() -> Stood {
              *trusted-public-keys*) ;; \
              *unsigned*) \
              echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
+             path-info*unhashed*) printf '{{\"%s\":{{\"narHash\":\"sha256:1bbb\",\
+             \"ca\":null}}}}\\n' \"$3\";; \
+             path-info*unspelled*) printf '{{\"%s\":{{\"narHash\":{{\"algorithm\":\
+             \"sha256\"}},\"ca\":null}}}}\\n' \"$3\";; \
              path-info*added*) printf '[{{\"path\":\"%s\",\"narHash\":\"sha256-AAAA\",\
              \"ca\":\"fixed:r:sha256:1b\"}}]\\n' \"$3\";; \
              path-info*) printf '{{\"%s\":{{\"narHash\":\"sha256-AAAA\",\"ca\":null,\

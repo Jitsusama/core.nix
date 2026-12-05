@@ -5,7 +5,11 @@
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
+use mycelium::share::ledger::Ledgers;
 use serde_json::Value;
 
 const QUEST: &str = "QEST-20261115-5XF89V";
@@ -131,4 +135,49 @@ fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
     assert_eq!(line["from"], Value::Null, "{line}");
     assert!(!ledger.exists(), "it is shared no more");
     assert!(record.join("README.md").exists(), "and its record stays");
+}
+
+// 5HJZ8Z 6ae39bcb: a share waits for whoever on its machine holds the
+// quest's ledger, as the node's link does while it reads a handover's
+// bundles, and did so before its clock began, so `--within` bound nothing
+// and one run under a time of its own was ended having said nothing.
+#[test]
+fn a_share_held_up_before_its_wait_says_so_by_its_bound() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let held = Ledgers::in_state(&home.join("s/mycelium"))
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let ran = thread::spawn(move || {
+        let _ = tell.send(share(&at, &["--to", "skiff", "--wait", "--within", "1"]));
+    });
+
+    // Far past its one second and the ten more it may take to say so.
+    let said = told.recv_timeout(Duration::from_secs(30));
+    drop(held);
+    ran.join().expect("the share ended");
+    let (ran, line) = said.expect("it says what it found while its ledger is held");
+    assert!(!ran.status.success(), "and so not held");
+    assert_eq!(line["held"], false, "{line}");
+    assert_eq!(line["reason"], "refused", "{line}");
+    assert!(
+        line["waited"].as_f64().is_some_and(|waited| waited >= 11.0),
+        "its second and the ten it may take past it, as waited: {line}"
+    );
+    let why = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        why.contains("wasn't yet shared") && why.contains("ledger"),
+        "why is said on stderr too, as a quest not yet shared: {why}"
+    );
+
+    let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+    assert_eq!(line["reason"], "no-node", "let go, it is shared: {line}");
+    assert_eq!(line["files"], 1, "{line}");
 }

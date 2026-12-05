@@ -91,6 +91,85 @@ pub struct Presence {
     pub unreachable_since: Option<i64>,
 }
 
+/// What becomes of the presence one machine says of a session where
+/// another machine's is held of it and one of the two is a stub
+/// ([`crate::link::stubs`]): a node's word of a session living through
+/// another of its links, naming that machine as `relayedFrom`. Two
+/// machines that link each other and one node each hear of the other's
+/// sessions twice, from the machine itself and from that node, and the
+/// machine's own word is the nearer, whichever came first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Stubbed {
+    /// It is kept in the held one's place: the own word of the machine
+    /// the held stub names.
+    Replaces,
+    /// It waits behind the held one, with nothing wrong: a stub of a
+    /// session the machine it names speaks for itself.
+    Waits,
+    /// Neither is a stub of the other machine's session, so the two are
+    /// judged as any two machines' words of one session are.
+    Apart,
+}
+
+impl Stubbed {
+    /// How `said`, what `machine` says of a session, stands against
+    /// `held`, the presence held of it under `whose`. One held under
+    /// `machine` itself, or under this machine, is no other machine's,
+    /// so the two are apart, as are two stubs.
+    pub(crate) fn of(whose: Option<&str>, held: &Value, machine: &str, said: &Value) -> Self {
+        let Some(whose) = whose.filter(|whose| *whose != machine) else {
+            return Self::Apart;
+        };
+        match (relayed_from(held), relayed_from(said)) {
+            (Some(names), None) if names == machine => Self::Replaces,
+            (None, Some(names)) if names == whose => Self::Waits,
+            _ => Self::Apart,
+        }
+    }
+}
+
+/// The machine `presence` names its session as living on, where it is a
+/// stub.
+fn relayed_from(presence: &Value) -> Option<&str> {
+    presence
+        .get(crate::link::stubs::RELAYED_FROM)
+        .and_then(Value::as_str)
+}
+
+/// Why a stub isn't kept while the machine it names speaks for its
+/// session itself ([`Stubbed::Waits`]).
+#[derive(Debug)]
+struct Behind(String);
+
+impl std::fmt::Display for Behind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Behind {}
+
+/// The refusal of the stub `machine` told of `session` that waits behind
+/// the word of `whose`, the machine it names. It is refused as any
+/// presence that isn't its teller's to say, so a link holds it to put
+/// again, and is told apart by [`waits_behind`].
+pub(crate) fn behind(session: &str, machine: &str, whose: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        Behind(format!(
+            "{session:?} is {whose}'s to speak for, so {machine}'s stub of it waits"
+        )),
+    )
+}
+
+/// Whether `refused`, a refusal of [`Store::put_presence`], is of a stub
+/// that waits behind its machine's own word: nothing is wrong, so
+/// nothing need be said of it.
+#[must_use]
+pub fn waits_behind(refused: &io::Error) -> bool {
+    matches!(refused.get_ref(), Some(inner) if inner.is::<Behind>())
+}
+
 /// Every presence a store held at one reading of it, shared by whoever
 /// reads the store until presence changes, so the links told of one change
 /// read it once between them ([`Store::reading`]).
@@ -101,16 +180,42 @@ pub struct Reading {
     pub id: u64,
     /// Every presence held, this machine's and others'.
     pub presences: Vec<Presence>,
+    /// Whether it holds every presence there was to read. One that
+    /// came up short says nothing of the sessions it leaves out: each
+    /// may stand as it did. A reading is short where the folder, its
+    /// listing or the look at a file failed, or where a file still
+    /// there wasn't read for a cause that may pass with nothing about
+    /// it changed, such as a want of descriptors. A file gone and one
+    /// refused for what it is leave it whole, each read as no presence,
+    /// the second until its file changes. So does a file this account
+    /// may not open, and one that alone has gone unread for half a
+    /// minute: either is read as no presence, and tried again as its
+    /// file changes or at the first reading made half a minute on.
+    /// Files unread together, and one that can't be looked at, keep
+    /// readings short for as long as they stay so.
+    pub whole: bool,
 }
 
 impl Reading {
-    /// A reading of `presences`, numbered apart from every other.
+    /// A reading of `presences`, all there were to read, numbered apart
+    /// from every other.
     #[must_use]
     pub fn new(presences: Vec<Presence>) -> Self {
         static READ: AtomicU64 = AtomicU64::new(0);
         Self {
             id: READ.fetch_add(1, Ordering::Relaxed),
             presences,
+            whole: true,
+        }
+    }
+
+    /// A reading of `presences` that came up short of what there was to
+    /// read, numbered as [`Self::new`] numbers one.
+    #[must_use]
+    pub fn short(presences: Vec<Presence>) -> Self {
+        Self {
+            whole: false,
+            ..Self::new(presences)
         }
     }
 }
@@ -157,6 +262,45 @@ pub fn carried_in(holdings: &[Value]) -> Carried {
         }
     }
     carried
+}
+
+/// Whether `holding` reads as `session`'s own on this machine: it
+/// names the session, no machine it was carried from and no session
+/// it is a hand of.
+#[must_use]
+pub(crate) fn own_holding(session: &str, holding: &Value) -> bool {
+    holding.get("session").and_then(Value::as_str) == Some(session)
+        && holding.get("machine").is_none()
+        && holding.get("handOf").is_none()
+}
+
+/// Why the node writes no holding of `session`'s own over `standing`,
+/// if it doesn't: a hand's holding is its hand's to write, counted
+/// among its session's, and one naming another session is none of
+/// this one's. One carried from another machine gives way.
+#[must_use]
+pub(crate) fn anothers_holding(session: &str, standing: &Value) -> Option<io::Error> {
+    let why = if standing.get("handOf").is_some() {
+        "is a hand's"
+    } else if standing.get("session").and_then(Value::as_str) != Some(session) {
+        "names another session"
+    } else {
+        return None;
+    };
+    Some(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!("the holding that stands for {session} {why}"),
+    ))
+}
+
+/// The refusal of leases for `session`, whose presence here isn't the
+/// node's own.
+#[must_use]
+pub(crate) fn not_the_nodes(session: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        format!("the presence of {session} here isn't this node's own"),
+    )
 }
 
 /// A store's changes as they happen, until this is dropped.
@@ -352,7 +496,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Keeps the presence of a session that runs on `machine`, another
     /// machine, as that machine wrote it. Refused when the id names this
     /// machine's own session, unless that has ended here, as one carried
-    /// to `machine` has, or another machine's.
+    /// to `machine` has, or another machine's. A stub and the word of
+    /// the machine it names settle between them ([`Stubbed`]): that
+    /// machine's own word is kept in the stub's place, the leases held
+    /// with the stub let go, and a stub that word refuses is refused as
+    /// one that waits ([`waits_behind`]), the machine in reach or out
+    /// of it.
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()>;
 
     /// Says again that a session `machine` carries still stands, so a copy
@@ -432,6 +581,39 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// of this machine's while its session is not one `machine` carries
     /// here.
     fn put_leases(&self, session: &str, machine: &str, leases: &[Value]) -> io::Result<()>;
+
+    /// Keeps `leases` as the whole of what `session` holds, a session of
+    /// this machine's that the node itself speaks for, as it does for
+    /// one present through its worker socket, or lets its holding go
+    /// when there are none. It is kept as a session here writes its
+    /// own, naming no machine, since a holding that names one is read as
+    /// carried from it and goes no further. One carried from another
+    /// machine under the session's id gives way to what the session
+    /// holds here, as that machine's presence of it did, and is never
+    /// let go for an empty list, which says only that the session
+    /// holds nothing here: an empty list takes away only a holding
+    /// that reads as the session's own ([`own_holding`]).
+    ///
+    /// # Errors
+    ///
+    /// Where the session's presence here isn't the node's own, since
+    /// it speaks for no session another process or machine holds, or
+    /// the holding that stands is a hand's or names another session
+    /// ([`anothers_holding`]), or it can't be written.
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
+
+    /// Lets go the holding of `session` where it still reads as its
+    /// own with `wrote` for its leases, what the node last kept for
+    /// it: the node lets go what it wrote as it lets the session's
+    /// presence go, and one written since by another process, or by
+    /// a harness that writes its own, is not the node's to take away.
+    /// Nothing asks whose the presence is by then, since it is let
+    /// go where the session has passed to another too.
+    ///
+    /// # Errors
+    ///
+    /// Where the holding can't be read or taken away.
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()>;
 
     /// Says this machine's process `pid` has ended, since the connection
     /// it held to say it was present closed. A session it owns is judged

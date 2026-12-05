@@ -321,7 +321,9 @@ enum Action {
     /// said, whether it is taken, refused or ended, the count it last
     /// moved at as `seq`, and for each unit it was told of, what moved
     /// and what the unit holds now. `--after` leaves out those that
-    /// haven't moved since a count read before. Answered only to the
+    /// haven't moved since a count read before, and `--wait` waits for
+    /// one to move, so a cell that waits needn't ask again and again.
+    /// Answered only to the
     /// session that is that cell: any other asker ends 77, as one asking
     /// where no node answers, or a node too old to, ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
@@ -1127,6 +1129,15 @@ struct Node {
     /// of any other is refused.
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
+    /// Lets `--worker-socket` say what this machine's cells want of
+    /// outside sources: the units, and nothing of which cell wants
+    /// one, to any process of the worker's account, as a room's
+    /// reader asks them with `receptors wants`. Given only where
+    /// every session of that account may know them, as on a room;
+    /// without it the worker socket refuses the ask, whatever is said
+    /// to it.
+    #[arg(long, requires = "worker_socket")]
+    worker_says_wanted: bool,
     /// The program, by its absolute path, that answers the gates the
     /// workers `--answers-for` names ask of this machine, and the lends
     /// those `--lends-for` names ask: the one start a worker may ask, run
@@ -1827,6 +1838,10 @@ struct SensedAsked {
     /// Only what moved after this count, a `seq` read before.
     #[arg(long, default_value_t = 0)]
     after: u64,
+    /// Waits up to this many seconds, an hour at most, for one to move
+    /// after that count, and prints nothing where none did.
+    #[arg(long, value_name = "SECONDS")]
+    wait: Option<u32>,
 }
 
 /// Prints what the node at `socket` holds for the cell asked of, a
@@ -1843,9 +1858,17 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(client) => client,
         Err(error) => return ended(Exit::Unavailable, &error.to_string()),
     };
-    let request = Request::Sensed {
-        cell: asked.cell,
-        after: asked.after,
+    let (cell, after) = (asked.cell, asked.after);
+    // A wait is an ask of its own, so a node that can't wait refuses
+    // it: one that answered at once would read as nothing having
+    // moved, and a caller that waits again would ask on and on.
+    let request = match asked.wait {
+        Some(within) => Request::SensedWithin {
+            cell,
+            after,
+            within,
+        },
+        None => Request::Sensed { cell, after },
     };
     match client.ask(&request)? {
         Ok(Response::Sensed(records)) => {
@@ -1859,7 +1882,11 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
         Err(why) if why.starts_with("not a request") => ended(
             Exit::Unavailable,
-            "this machine's node is of a build that keeps nothing for a cell's senses",
+            if asked.wait.is_some() {
+                "this machine's node is of a build that can't wait on what a cell senses"
+            } else {
+                "this machine's node is of a build that keeps nothing for a cell's senses"
+            },
         ),
         Err(why) => Err(io::Error::other(why)),
         Ok(other) => Err(io::Error::other(format!(
@@ -3126,11 +3153,18 @@ fn settles_kept(state: &Path, realm: &str) -> Settles {
 }
 
 /// The worker socket the node serves on, answering only `uid`, where it
-/// was given both; clap asks for each with the other.
-fn worker_given(socket: Option<PathBuf>, uid: Option<u32>) -> Option<node::Worker> {
-    socket
-        .zip(uid)
-        .map(|(socket, uid)| node::Worker { socket, uid })
+/// was given both; clap asks for each with the other. It says the
+/// cover only where the node's start line `says_wanted`.
+fn worker_given(
+    socket: Option<PathBuf>,
+    uid: Option<u32>,
+    says_wanted: bool,
+) -> Option<node::Worker> {
+    socket.zip(uid).map(|(socket, uid)| node::Worker {
+        socket,
+        uid,
+        says_wanted,
+    })
 }
 
 /// What the node is given of its makes' demand: each `--via-marks`, by
@@ -3381,7 +3415,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
-        worker: worker_given(node.worker_socket, node.worker_uid),
+        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_says_wanted),
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
@@ -4641,9 +4675,19 @@ fn steer_swarm(
     writeln!(io::stdout().lock(), "{said}")
 }
 
+/// How long past its bound a share told to wait may take to say what it
+/// found: whoever runs it under a time of their own, as the harness's
+/// spawn does, is answered before that time ends it having said nothing.
+/// Longer than the wait's own last looks take where this machine's node
+/// answers none of them, two asks of two seconds a look, so what those
+/// find is still what is said.
+const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Shares `quest`, and if told `to`, waits as long as `within` seconds for
 /// that machine to hold it, printing what it found as a JSON line whatever
-/// it was, and failing with why unless held.
+/// it was, and failing with why unless held. The seconds count from
+/// before the quest is offered, and one still held up
+/// [`SHARE_SAYS_PAST`] them is said refused ([`shared_within`]).
 fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let Sharing {
         here,
@@ -4654,42 +4698,101 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         write,
         ..
     } = sharing;
-    let (quest, scratch) = (quest.as_str(), scratch.as_slice());
     let (_, membership, shares) = open(here, realm)?;
-    let Some(to) = to.as_deref() else {
-        return writeln!(io::stdout().lock(), "{}", shares.offer(quest, scratch)?);
+    let Some(to) = to else {
+        return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
     };
     let machine = membership.machine;
     let reached = if to == machine {
         Ok(Reached::refused(
-            quest,
-            to,
+            &quest,
+            &to,
             format!("{to} is this machine, so {quest} is there already"),
         ))
     } else {
-        let given = shares.offer_to(to, quest, scratch).and_then(|_| {
-            if write {
-                shares.give_to_write(to, quest)
-            } else {
-                Ok(())
-            }
-        });
-        given.and_then(|()| {
-            reached::reach(
-                &shares,
-                quest,
-                (&machine, to),
-                std::time::Duration::from_secs(within),
-                &mut reached::Node::new(socket.to_owned()),
-            )
-        })
+        let within = std::time::Duration::from_secs(within);
+        let what = (quest.clone(), scratch, write);
+        shared_within(shares, what, (machine, to.clone()), within, socket)
     };
-    let reached = reached.unwrap_or_else(|error| Reached::refused(quest, to, error.to_string()));
+    let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     print_line(&reached)?;
     match reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why)),
         _ => Ok(()),
     }
+}
+
+/// Offers `quest` and its `scratch` to the machine `to`, to write as well
+/// where `write`, and waits for it to hold them, all `within` its bound,
+/// answering what [`reached::reach`] found. Each waits for whoever on
+/// this machine holds the quest's ledger, as the node's link does while
+/// it reads a handover's bundles, so they run apart from the wait for
+/// them, which ends [`SHARE_SAYS_PAST`] the bound saying which of them
+/// it still waited on. The bound counts from before the offer, so the
+/// wait is given what the offer left of it, its own clock and bounds
+/// counting from where it began, and its usual bounds judged by what
+/// was left; an offer that left none is given one look, which says
+/// what stands then. The run left behind ends
+/// with the process, as it would had its caller ended it, and what it
+/// did of the sharing by then stands.
+fn shared_within(
+    shares: Places,
+    (quest, scratch, write): (String, Vec<String>, bool),
+    (machine, to): (String, String),
+    within: std::time::Duration,
+    socket: &Path,
+) -> io::Result<Reached> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::RecvTimeoutError;
+    let began = std::time::Instant::now();
+    let offered = Arc::new(AtomicBool::new(false));
+    let (tell, told) = std::sync::mpsc::channel();
+    let run = (quest.clone(), to.clone(), Arc::clone(&offered));
+    let socket = socket.to_owned();
+    std::thread::spawn(move || {
+        let (quest, to, offered) = run;
+        let given = shares.offer_to(&to, &quest, &scratch).and_then(|_| {
+            if write {
+                shares.give_to_write(&to, &quest)
+            } else {
+                Ok(())
+            }
+        });
+        offered.store(given.is_ok(), Ordering::Relaxed);
+        let left = within.saturating_sub(began.elapsed());
+        let reached = given.and_then(|()| {
+            let mut node = reached::Node::new(socket);
+            reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
+        });
+        // Nobody hears it once the wait for it ended.
+        let _ = tell.send(reached);
+    });
+    told.recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+        .unwrap_or_else(|ended| {
+            let secs = within.as_secs();
+            let why = if ended == RecvTimeoutError::Disconnected {
+                format!("the sharing of {quest} with {to} ended without saying what it found")
+            } else if offered.load(Ordering::Relaxed) {
+                format!(
+                    "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
+                 ended {} seconds past the {secs} it was given: it still waited on this \
+                 machine's node to answer a look, or on the quest's ledger",
+                    SHARE_SAYS_PAST.as_secs()
+                )
+            } else {
+                format!(
+                    "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
+                 it was given: it still waited on this machine, as it does while \
+                 another here holds its ledger, which the node's link does while it \
+                 reads the quest's files. What was done of it stands",
+                    SHARE_SAYS_PAST.as_secs()
+                )
+            };
+            Ok(Reached {
+                waited: (began.elapsed().as_secs_f64() * 10.0).round() / 10.0,
+                ..Reached::refused(&quest, &to, why)
+            })
+        })
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
@@ -6474,6 +6577,39 @@ mod tests {
             holder("/nix/store/kit").is_ok(),
             "the holder takes a whole path"
         );
+    }
+
+    // HBZALA's ruling (ccb5e827): a worker socket says what its
+    // machine's cells want only where the node's own start line says
+    // so, which is where a room's image writes it and no lane can.
+    #[test]
+    fn a_node_says_the_cover_to_workers_only_where_its_start_line_says_so() {
+        let node = |words: &[&str]| {
+            Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
+        };
+        assert_eq!(
+            node(&["--worker-says-wanted"])
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::MissingRequiredArgument),
+            "a node with no worker socket has none to say it on"
+        );
+        let served = [
+            "--worker-socket",
+            "/run/work/socket",
+            "--worker-uid",
+            "1001",
+        ];
+        assert!(
+            node(&[served.as_slice(), &["--worker-says-wanted"]].concat()).is_ok(),
+            "one that serves workers may be started to"
+        );
+        let says = |started_to| {
+            super::worker_given(Some("/run/work/socket".into()), Some(1001), started_to)
+                .map(|worker| worker.says_wanted)
+        };
+        assert_eq!(says(false), Some(false), "a start line without says none");
+        assert_eq!(says(true), Some(true), "and one with does");
     }
 
     #[test]

@@ -348,6 +348,36 @@ impl Ledger {
         })
     }
 
+    /// Takes up what `kept`, this quest's ledger as a person's stop of
+    /// it left it ([`Ledgers::stop`]), held of this machine's own files,
+    /// where this ledger names none: each file's hash and version, so one
+    /// changed here while the quest was unshared is newer than what any
+    /// machine holds of it, where begun at nothing it would stand no
+    /// newer and be written over; each deletion; the journey merges are
+    /// taken against; and the scratch folders and clones shared, so none
+    /// is taken up as new and moved aside. A file `here` says is gone is
+    /// left out, so one taken away while the quest was unshared is no
+    /// deletion said to the machines sharing it, and comes back from one
+    /// that holds it. What the other machines held isn't taken up: each
+    /// says it again.
+    pub fn resume(&mut self, kept: Self, here: impl Fn(&str) -> bool) {
+        for (key, entry) in kept.files {
+            if entry.hash.is_none() || here(&key) {
+                self.files.entry(key).or_insert(entry);
+            }
+        }
+        for (key, version) in kept.forgotten {
+            self.forgotten.entry(key).or_insert(version);
+        }
+        for (path, clone) in kept.clones {
+            self.clones.entry(path).or_insert(clone);
+        }
+        self.scratch.extend(kept.scratch);
+        if self.journey.is_none() {
+            self.journey = kept.journey;
+        }
+    }
+
     /// Enters what `machine` said it holds of `files`, answering whether
     /// that changed what the ledger holds of it. A file it holds deleted,
     /// as this machine and every other sharing the quest do, is forgotten
@@ -512,7 +542,34 @@ pub struct Held {
 impl Held {
     /// Writes the ledger back, by rename so no reader sees half of it, and
     /// keeps it as read, so the next hold need not parse what it wrote.
+    /// One of a quest a person stopped sharing here ([`Ledgers::stop`])
+    /// is written only as a quest above another's, for its README: a link
+    /// looks whether a quest is shared before it holds its ledger, so a
+    /// stop made between the two would be undone by the keep after it,
+    /// and the mark never read again with a ledger there. A look ends
+    /// one such a keep left behind ([`Ledgers::end_stopped`]).
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be written, or whether a person stopped
+    /// sharing its quest can't be read, so nothing is written on a guess.
     pub fn keep(&self) -> io::Result<()> {
+        if !self.ledger.above {
+            match self.path.with_extension("unshared").try_exists() {
+                Ok(false) => {}
+                Ok(true) => return Ok(()),
+                Err(error) => {
+                    return Err(io::Error::new(
+                        error.kind(),
+                        format!(
+                            "whether a person stopped sharing the quest of {} can't be \
+                             read, so it isn't kept: {error}",
+                            self.path.display()
+                        ),
+                    ));
+                }
+            }
+        }
         #[cfg(test)]
         KEPT.with(|kept| kept.set(kept.get() + 1));
         let staged = self.path.with_extension("json.mycelium.tmp");
@@ -759,15 +816,158 @@ impl Ledgers {
         self.folder.join(format!("{quest}.json")).exists()
     }
 
-    /// Stops sharing `quest`, leaving its files as they are, and keeps
-    /// what its README stood at ([`Self::stopped_at`]) beside where its
-    /// ledger was, a line a quest once shared. What can't be kept is
+    /// Stops sharing `quest` as a person asks, as [`Self::end`] stops
+    /// it, and marks it stopped so ([`Self::unshared`]), so another
+    /// machine still sharing it doesn't share it here again until it is
+    /// shared here by name ([`Self::share_anew`]). The mark is written
+    /// under the ledger's hold and before the ledger goes, so whoever
+    /// holds the ledger next finds it, and it holds the ledger as it
+    /// stood, which a share by name starts from again
+    /// ([`Ledger::resume`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::end`], or when the mark can't be written: the quest is
+    /// shared no longer all the same, and the error says it may be
+    /// shared here again by another machine.
+    pub fn stop(&self, quest: &str) -> io::Result<()> {
+        let held = self.hold(quest)?;
+        let marked = self.mark_stopped(quest, &held);
+        self.end_held(quest, &held)?;
+        marked.map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "{quest} is shared from here no longer, but that a person stopped it \
+                     couldn't be marked, so a machine still sharing it may share it here \
+                     again: {error}"
+                ),
+            )
+        })
+    }
+
+    /// Ends the share of `quest` that a person's stop of it left a
+    /// ledger of, one that is no quest above's: as a stop cut short
+    /// between its mark and the ledger's going leaves, or a build before
+    /// the mark run over one. Judged holding the ledger, as a share by
+    /// name lifts the mark, so one shared again meanwhile is let be.
+    /// Says whether it ended one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::end`].
+    pub fn end_stopped(&self, quest: &str) -> io::Result<bool> {
+        // Only a mark that is there for sure ends a share: one that
+        // can't be told keeps a quest from being taken up, never has a
+        // ledger taken away on a guess.
+        let marked = || matches!(self.unshared_mark(quest).try_exists(), Ok(true));
+        if !is_quest(quest) || !marked() {
+            return Ok(false);
+        }
+        let held = self.hold(quest)?;
+        if held.ledger.above || !held.path.exists() || !marked() {
+            return Ok(false);
+        }
+        // The ledger left is the newest there is of the quest, so the
+        // mark holds it from here; one that can't be written leaves the
+        // mark as it was, the quest stopped all the same.
+        if let Err(error) = self.mark_stopped(quest, &held) {
+            said!("what {quest}'s ledger held as its share ended isn't kept: {error}");
+        }
+        self.end_held(quest, &held)?;
+        Ok(true)
+    }
+
+    /// Writes the mark of a person's stop of `quest`, holding its
+    /// ledger, `held`, as it stands, written aside and renamed so none
+    /// reads half of it: an empty one where the quest has no ledger. One
+    /// marked already and shared no longer, or only as a quest above
+    /// another's, keeps the mark it has, which holds what its files
+    /// stood at as the person stopped it.
+    fn mark_stopped(&self, quest: &str, held: &Held) -> io::Result<()> {
+        let mark = self.unshared_mark(quest);
+        let shared = held.path.exists();
+        if marked(&mark) && (held.ledger.above || !shared) {
+            return Ok(());
+        }
+        let kept = if shared {
+            serde_json::to_vec(&held.ledger).map_err(io::Error::other)?
+        } else {
+            Vec::new()
+        };
+        let staged = mark.with_extension("unshared.mycelium.tmp");
+        fs::write(&staged, kept)?;
+        fs::rename(staged, mark)
+    }
+
+    /// Whether a person stopped sharing `quest` here ([`Self::stop`])
+    /// and it hasn't been shared here by name since.
+    #[must_use]
+    pub fn unshared(&self, quest: &str) -> bool {
+        is_quest(quest) && marked(&self.unshared_mark(quest))
+    }
+
+    /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
+    /// as it is shared here by name again, answering the ledger the mark
+    /// held, if it held one a ledger can be read from.
+    ///
+    /// # Errors
+    ///
+    /// When the mark is there and can't be read for now, as a fault of
+    /// the disk leaves it, or can't be taken away: it stays, so the
+    /// ledger it holds isn't lost to a fault that passes.
+    pub fn share_anew(&self, quest: &str) -> io::Result<Option<Ledger>> {
+        if !is_quest(quest) {
+            return Ok(None);
+        }
+        let mark = self.unshared_mark(quest);
+        // An empty mark held no ledger. One that holds something no
+        // ledger can be read from is said, since the share then starts
+        // every file at nothing.
+        let unread = |why: &dyn std::fmt::Display| {
+            said!(
+                "what {quest}'s ledger held as a person stopped sharing it can't be read \
+                 ({why}), so its share starts again from nothing: a file changed here \
+                 since may be written over by another machine's copy of what it was"
+            );
+        };
+        let kept = match fs::read(&mark) {
+            Ok(text) if text.is_empty() => None,
+            Ok(text) => serde_json::from_slice(&text)
+                .map_err(|error| unread(&error))
+                .ok(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error),
+        };
+        match fs::remove_file(mark) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(kept),
+        }
+    }
+
+    /// The file marking `quest` as one a person stopped sharing here,
+    /// beside where its ledger was.
+    fn unshared_mark(&self, quest: &str) -> PathBuf {
+        self.folder.join(format!("{quest}.unshared"))
+    }
+
+    /// Stops sharing `quest` as this machine decides to, ended or spent,
+    /// leaving its files as they are and no mark of a person's stop, so
+    /// it is shared here again where another machine shares it anew. It
+    /// keeps what its README stood at ([`Self::stopped_at`]) beside where
+    /// its ledger was, a line a quest once shared. What can't be kept is
     /// said, and the quest stops being shared all the same, with nothing
     /// kept of an earlier stop either, which would read as this one's.
     /// One shared no longer, as a quest two links each stop is, keeps
     /// what it kept.
-    pub fn stop(&self, quest: &str) -> io::Result<()> {
+    pub fn end(&self, quest: &str) -> io::Result<()> {
         let held = self.hold(quest)?;
+        self.end_held(quest, &held)
+    }
+
+    /// Stops sharing `quest`, whose ledger is `held`, as [`Self::end`]
+    /// says.
+    fn end_held(&self, quest: &str, held: &Held) -> io::Result<()> {
         if held.path.exists()
             && let Err(error) = self.keep_stopped(quest, &held.ledger)
         {
@@ -856,13 +1056,19 @@ impl Ledgers {
     /// as this machine last stopped sharing it ([`Self::stopped_at`]),
     /// where the ledger names none yet: a quest shared again, on its own
     /// or for one under it, whose README begun at nothing would stand
-    /// older than its end at every machine that kept it.
-    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger) {
+    /// older than its end at every machine that kept it. One that was
+    /// there as the share stopped and is `here` no longer was taken
+    /// away while the quest wasn't shared, and is left out: entered, the
+    /// next look would say it deleted to every machine sharing the quest.
+    pub fn start_from_stopped(&self, quest: &str, ledger: &mut Ledger, here: bool) {
         if ledger.files.contains_key(README) {
             return;
         }
         if let Some(stopped) = self.stopped_at(quest) {
             let State { hash, version } = stopped.readme;
+            if hash.is_some() && !here {
+                return;
+            }
             let readme = Entry {
                 hash,
                 version,
@@ -900,6 +1106,30 @@ impl Ledgers {
             _lock: lock,
         })
     }
+
+    /// Holds `quest`'s ledger as [`Self::hold`] does where this machine
+    /// shares it, and nothing where it doesn't. Whatever a holder keeps
+    /// is a quest shared, so one that only goes on with a share, as the
+    /// taking of a file does, holds it so: a quest another link stopped
+    /// the moment before is then let be, where a ledger held anew and
+    /// kept would share it again with nothing of what the stop took.
+    /// Asked with the ledger held, so no stop comes between.
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be held, or whether it is there can't be
+    /// told, which is never read as a quest shared no longer.
+    pub fn hold_shared(&self, quest: &str) -> io::Result<Option<Held>> {
+        let held = self.hold(quest)?;
+        Ok(held.path.try_exists()?.then_some(held))
+    }
+}
+
+/// Whether the mark of a person's stop at `mark` is there. One that
+/// can't be told counts as there, so a quest a person stopped is never
+/// shared again for a fault in reading its mark.
+fn marked(mark: &Path) -> bool {
+    !matches!(mark.try_exists(), Ok(false))
 }
 
 /// Whether `id` is a quest's: `QEST-`, a date and six letters or digits.
@@ -1159,6 +1389,42 @@ mod tests {
             ledgers.hold(quest_id).expect("held").ledger,
             Ledger::default(),
             "and shared again as new"
+        );
+    }
+
+    /// Council 000032: a link hearing a quest looks whether it is shared
+    /// before it holds the ledger, so a person's stop made between the
+    /// two was undone by the keep that followed, the ledger written anew.
+    #[test]
+    fn a_ledger_kept_after_a_persons_stop_is_not_shared_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        ledgers
+            .hold(quest_id)
+            .and_then(|held| held.keep())
+            .expect("shared");
+        assert!(ledgers.shares(quest_id), "shared at first");
+
+        ledgers.stop(quest_id).expect("a person stops it");
+        let mut later = ledgers
+            .hold(quest_id)
+            .expect("held by one that looked before");
+        later.ledger.journey = Some("heard meanwhile".to_owned());
+        later.keep().expect("kept, as it thinks");
+        drop(later);
+        assert!(
+            !ledgers.shares(quest_id),
+            "a keep after a person's stop shares the quest no more"
+        );
+
+        let mut above = ledgers.hold(quest_id).expect("held");
+        above.ledger.above = true;
+        above.keep().expect("kept");
+        drop(above);
+        assert!(
+            ledgers.shares(quest_id),
+            "but for one shared as the quest above another, for its README"
         );
     }
 

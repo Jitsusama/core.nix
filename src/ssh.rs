@@ -296,7 +296,7 @@ mod tests {
             "HandedOver",
             "Carries",
         ];
-        let says = ["Shares", "Holds", "Want", "Piece", "File"];
+        let says = ["Shares", "Holds", "Want", "Name", "Piece", "File"];
         let named: Vec<String> = ASKS
             .iter()
             .map(|name| format!("ask {name}"))

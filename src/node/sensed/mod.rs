@@ -41,6 +41,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::{Value, json};
+use tokio::sync::watch;
 
 use super::asker::{self, Proof};
 use super::sensing::{Cell, standing_here};
@@ -314,6 +315,10 @@ pub(super) struct Tray {
     /// Held while it is put to rest, so two rests never cross and the
     /// one written last is the newer.
     resting: Mutex<()>,
+    /// Told as any record moves.
+    told: watch::Sender<u64>,
+    /// How many asks of each session wait for a record to move.
+    waiting: Mutex<BTreeMap<String, usize>>,
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
 }
@@ -334,6 +339,8 @@ impl Tray {
             held: Mutex::new(held),
             open: OnceLock::new(),
             resting: Mutex::default(),
+            told: watch::Sender::new(0),
+            waiting: Mutex::default(),
             failing: AtomicBool::new(false),
         };
         (tray, why)
@@ -402,7 +409,12 @@ impl Tray {
         }
         records.retain(|key, _| standing.contains(key));
         // The count rests too, so a node that starts again counts on.
-        *unrested |= before.0 != *seq;
+        let moved = before.0 != *seq;
+        *unrested |= moved;
+        drop(held);
+        if moved {
+            self.told.send_modify(|told| *told += 1);
+        }
     }
 
     /// Takes `lines`, what a receptor of `source` said its changes hold
@@ -438,6 +450,7 @@ impl Tray {
             unrested,
         } = &mut *held;
         let mut full = false;
+        let before = *seq;
         for line in lines {
             let said = match changes::said(line) {
                 Ok(said) => said,
@@ -498,6 +511,11 @@ impl Tray {
         let known = units.len();
         units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
         *unrested |= units.len() != known;
+        let moved = *seq != before;
+        drop(held);
+        if moved {
+            self.told.send_modify(|told| *told += 1);
+        }
         Ok(found)
     }
 
@@ -514,13 +532,15 @@ impl Tray {
             (Stands::Taken(_), None) => false,
             (Stands::Refused(_), _) => true,
         };
+        // Its session's own records sit together, so a read costs what
+        // one cell holds and nothing of how many cells there are.
+        let first = (session.to_owned(), String::new());
         let held = self.lock();
         let after = if after > held.seq { 0 } else { after };
         held.records
-            .iter()
-            .filter(|((kept_by, _), record)| {
-                kept_by == session && record.cell == cell && record.seq > after
-            })
+            .range(first..)
+            .take_while(|((kept_by, _), _)| kept_by == session)
+            .filter(|(_, record)| record.cell == cell && record.seq > after)
             .filter(|(_, record)| proof == Proof::Alone || any_may(record))
             .map(|((_, want), record)| record.shown(want))
             .collect()
@@ -646,13 +666,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         })
     }
 
-    /// What the cell at `cell` reads of its senses, the records that
-    /// moved after the count `after`, where the session proved to ask
-    /// ([`asker::session_reading`]) is the one whose presence here goes
-    /// by that address. Any other asker is told why it holds none, and
-    /// nothing of the cell: an address is no secret, so naming one
-    /// proves nothing. Who asks is proved on a thread of its own.
-    pub(super) async fn sensed(&self, cell: String, after: u64) -> Reply {
+    /// The session proved to ask ([`asker::session_reading`]), and how
+    /// far, where it is the one whose presence here goes by the address
+    /// `cell`; and otherwise why the asker holds no such cell, which
+    /// says nothing of the cell: an address is no secret, so naming
+    /// one proves nothing. Who asks is proved on a thread of its own.
+    async fn reader(&self, cell: &str) -> Result<Result<(String, Proof), String>, String> {
         let standing = self.standing();
         let claims: Vec<asker::Claim> = standing
             .iter()
@@ -671,16 +690,26 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))?;
-        let (session, proof) = match proved {
-            Ok(proved) => proved,
-            Err(why) => return Ok(Response::Unheld(why)),
-        };
-        if !holds(&standing, &self.machine, &session, &cell) {
-            let why = "the session that asks isn't the cell it names";
-            return Ok(Response::Unheld(why.to_owned()));
-        }
-        let records = self.sensing.tray.of(&session, &cell, after, proof);
-        Ok(Response::Sensed(records))
+        Ok(proved.and_then(|(session, proof)| {
+            if holds(&standing, &self.machine, &session, cell) {
+                Ok((session, proof))
+            } else {
+                Err("the session that asks isn't the cell it names".to_owned())
+            }
+        }))
+    }
+
+    /// What the cell at `cell` reads of its senses, the records that
+    /// moved after the count `after`, where the session proved to ask
+    /// is that cell ([`Self::reader`]). Any other asker is told why it
+    /// holds none.
+    pub(super) async fn sensed(&self, cell: String, after: u64) -> Reply {
+        Ok(match self.reader(&cell).await? {
+            Ok((session, proof)) => {
+                Response::Sensed(self.sensing.tray.of(&session, &cell, after, proof))
+            }
+            Err(why) => Response::Unheld(why),
+        })
     }
 }
 
@@ -696,3 +725,4 @@ fn holds(standing: &[store::Presence], machine: &str, session: &str, cell: &str)
 mod rest;
 #[cfg(test)]
 mod tests;
+mod wait;

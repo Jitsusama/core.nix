@@ -90,7 +90,10 @@ pub(super) fn client_of(room: &Shared<Memory>) -> Client {
     tokio::spawn(super::super::serve(
         theirs,
         room.clone(),
-        own_uid(),
+        super::super::socket::Answers {
+            uid: own_uid(),
+            wanted: false,
+        },
         super::super::Holdings::default(),
     ));
     let ours = ours.into_std().expect("a plain socket");

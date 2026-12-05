@@ -2,13 +2,15 @@
 //! build.
 //!
 //! The profile is root's, so the node moves nothing itself. It writes
-//! the build's store path, one line, as the file `node-harness` in the
-//! folder of asks, which is the node's account's alone: beside it under
+//! the build's store path, a space and the hash nix's record of the
+//! path holds ([`hash_said`]), one line, as the file `node-harness` in the folder of
+//! asks, which is the node's account's alone: beside it under
 //! a name starting with a dot, then moved into its place, since the unit
 //! reads no name starting with a dot and so never a file half written.
 //! The system's path unit there takes the ask away as it reads it,
-//! checks the path again, as root, and moves the profile `node-harness`
-//! to it or refuses. Either way it says so, one line, as the file
+//! checks the path again, as root, taking it only where its own hash of
+//! it is the one named, and moves the profile `node-harness` to it or
+//! refuses. Either way it says so, one line, as the file
 //! `node-harness` in the folder of what it said, written beside it and
 //! moved into place: `took PATH`, or `refused PATH: REASON`.
 //!
@@ -31,6 +33,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serde_json::Value;
 use tokio::sync::mpsc;
 
 /// The profile's name among the profiles, the ask's among the asks, and
@@ -82,21 +85,21 @@ pub fn said_before(places: &Places) -> Option<Written> {
     Some((said.ino(), said.mtime(), said.mtime_nsec()))
 }
 
-/// Asks the harness's unit to move the profile to `path`, and waits
-/// until it says it has.
+/// Asks the harness's unit to move the profile to `path`, whose hash
+/// nix says is `hash`, and waits until it says it has.
 ///
 /// # Errors
 ///
 /// When the ask can't be written, nothing reads it within
 /// [`READ_WITHIN`], or the unit refuses it, in the unit's words.
-pub async fn ask(places: &Places, path: &Path) -> Result<(), String> {
+pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), String> {
     // Watched before the ask is written, so what follows at once is heard.
     let (heard, mut moved) = mpsc::unbounded_channel();
     let _watching =
         [&places.asks, &places.said, &places.profiles].map(|folder| watch(folder, heard.clone()));
     drop(heard);
     let before = said_before(places);
-    write(places, path)?;
+    write(places, path, hash)?;
     taken(
         places,
         (path, before),
@@ -123,18 +126,61 @@ fn watch(folder: &Path, heard: mpsc::UnboundedSender<()>) -> Option<notify::Reco
     Some(watcher)
 }
 
-/// Writes the ask for `path` into the folder of asks: beside its name
-/// under one the unit doesn't read, then moved into its place.
+/// The hash of the build at `path` as nix `described` it (`nix path-info
+/// --json`), its `narHash`: the hash of its contents that nix's record
+/// holds and the signature nix checked is over, so a unit that takes
+/// the path only where its own hash of what is there is this one (`nix
+/// hash path --sri`) takes what was signed. It is spelled as the unit
+/// spells its own: one word, `sha256-` and then letters of base 64.
+///
+/// # Errors
+///
+/// When nix described its hash any other way, as an older one writes
+/// `sha256:` and letters of another base, so the unit is asked nothing.
+pub fn hash_said(path: &Path, described: &[u8]) -> Result<String, String> {
+    let described = serde_json::from_slice::<Value>(described).unwrap_or(Value::Null);
+    let mut parts = Vec::new();
+    super::described_parts(&described, &mut parts);
+    let said = match parts.as_slice() {
+        [part] => part.get("narHash"),
+        _ => None,
+    };
+    let spelled = |hash: &str| {
+        hash.strip_prefix("sha256-").is_some_and(|hash| {
+            !hash.is_empty()
+                && hash
+                    .bytes()
+                    .all(|letter| letter.is_ascii_alphanumeric() || b"+/=".contains(&letter))
+        })
+    };
+    match said.and_then(Value::as_str) {
+        Some(hash) if spelled(hash) => Ok(hash.to_owned()),
+        _ => {
+            let found = said.map_or_else(|| "nothing".to_owned(), Value::to_string);
+            let found: String = found.chars().take(80).collect();
+            Err(format!(
+                "nix describes the hash of {} as {found}, not as one word opening sha256-, \
+                 so the harness's unit, which takes a build by that hash, isn't asked",
+                path.display()
+            ))
+        }
+    }
+}
+
+/// Writes the ask for `path`, whose hash is `hash`, into the folder of
+/// asks, the two a space apart on one line, which the unit reads as
+/// two words: beside its name under one the unit doesn't read, then
+/// moved into its place.
 ///
 /// # Errors
 ///
 /// When it can't be written there.
-pub fn write(places: &Places, path: &Path) -> Result<(), String> {
+pub fn write(places: &Places, path: &Path, hash: &str) -> Result<(), String> {
     let (beside, ask) = (
         places.asks.join(format!(".{NAME}.new")),
         places.asks.join(NAME),
     );
-    std::fs::write(&beside, format!("{}\n", path.display()))
+    std::fs::write(&beside, format!("{} {hash}\n", path.display()))
         .and_then(|()| std::fs::rename(&beside, &ask))
         .map_err(|error| {
             format!(
