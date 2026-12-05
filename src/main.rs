@@ -2505,7 +2505,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a room has no node socket, so what it reads of the
-    // realm is asked of the worker socket its node named to it.
+    // realm is asked of the worker socket its node named to it, where
+    // that is its realm's; a sprout below its own hold goes there too,
+    // whatever realm it names, as it always did.
     let worker = worker_socket_for_reads(
         named.is_some(),
         &socket,
@@ -2606,7 +2608,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &Request::Rooms { act, machine })
         }
         Action::Start(asked) => start(&socket, asked),
-        Action::Sprout(asked) => sprout(&socket, asked),
+        Action::Sprout(asked) => sprout(&socket, worker.as_deref(), asked),
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, asked),
@@ -4609,16 +4611,15 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
 /// Starts pi on `asked`'s work in its repository, told to make it a quest
 /// of its own, in no window, saying where it runs and how to join it;
 /// with `--join`, at a terminal, it becomes that session's window.
-fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
+fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<()> {
     use mycelium::sprout;
     use std::io::IsTerminal as _;
     // A worker's session can't open the node's own socket, so it asks the
-    // worker socket its node told it, where one is told and the node's
-    // own isn't there.
-    if !socket.exists()
-        && let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID)
-    {
-        return sprout_below(Path::new(&worker), asked);
+    // worker socket its node told it, `below`: where one is told, no
+    // socket is named and the node's own isn't there
+    // ([`worker_socket_for_reads`]). A socket named is the one asked.
+    if let Some(worker) = below {
+        return sprout_below(worker, asked);
     }
     let cwd = std::env::current_dir()?;
     // A place's name goes to the node as said, since made whole it would

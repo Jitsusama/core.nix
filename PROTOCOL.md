@@ -5816,8 +5816,10 @@ says anything more.
 
 A connection may open with `{"Sprout": {"words", "folder"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
-process below here, as `mycelium sprout` asks where the node's own
-socket isn't there and `MYCELIUM_WORKER_SOCKET` is told. It carries
+process below here, as `mycelium sprout` asks where no socket is
+named with `--socket`, the node's own isn't there and
+`MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
+that one alone. It carries
 the words, joined by spaces and at most 8 KiB, and at most a folder;
 any other field refuses it, so it names no machine, fence, model,
 variable or setting. It is refused where the process runs in no
