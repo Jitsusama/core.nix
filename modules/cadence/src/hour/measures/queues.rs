@@ -528,6 +528,10 @@ pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
         .landed
         .zip(read.aboard)
         .map(|(landed, aboard)| trains(landed, aboard, now));
+    // REDMUT
+    if read.sends.is_none() {
+        kept.since = kept.since.or(Some(now));
+    }
     vec![
         measure(&WALKS, read.outcomes.map(|o| turns(o, "world-walk", now))),
         measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
