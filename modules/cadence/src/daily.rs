@@ -202,20 +202,29 @@ fn put_late(
         }),
         None => Vec::new(),
     };
-    // Each address the hubs name, read once, as live or not.
+    // An owner is on what it holds while its session takes turns, as gone
+    // reads it, a must's quest as much as a finding's owner. With no log
+    // read, a session in a turn reads as idle, so the journal says so.
+    let presences = mesh.all();
+    let logs = agent_folder().map(|agent| agent.join("sessions"));
+    let logged = logs.as_deref().map(mesh::logs_written).unwrap_or_default();
+    if logged.is_empty() {
+        eprintln!(
+            "cadence day: no session's log was read under {}, so a session in a turn reads \
+             as off its work",
+            logs.as_deref()
+                .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
+        );
+    }
+    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &running, now);
+    // Each address the hubs name, read once, as taking work or not: a hub
+    // holder takes a finding only while at work, as its owner keeps one.
     let live: std::collections::BTreeSet<&str> = hubs
         .iter()
         .flat_map(|h| std::iter::once(&h.cell).chain(&h.fits))
         .map(String::as_str)
-        .filter(|a| mesh.presence(a).is_some_and(|p| running(&p)))
+        .filter(|&a| at_work(a))
         .collect();
-    // An owner is on what it holds while its session takes turns, as gone
-    // reads it, a must's quest as much as a finding's owner.
-    let presences = mesh.all();
-    let logged = agent_folder()
-        .map(|agent| mesh::logs_written(&agent.join("sessions")))
-        .unwrap_or_default();
-    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &running, now);
     let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), at_work, now);
     (late, put)
 }

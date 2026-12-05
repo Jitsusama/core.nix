@@ -132,6 +132,12 @@ mod tests {
             "units rose · no owner yet · found 2026-11-12 · its owner not on it",
             "a finding the day found its owner not on wasn't said so"
         );
+        entry.said_past = Some(entry.due - 1);
+        assert_eq!(
+            said(&entry, " · "),
+            "units rose · no owner yet · found 2026-11-12 · its owner not on it",
+            "a must filed again with a new outside time read as past it from its old one"
+        );
         entry.said_past = Some(entry.due);
         assert_eq!(
             said(&entry, " · "),

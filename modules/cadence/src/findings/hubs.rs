@@ -86,7 +86,7 @@ pub fn put_late(
     }
     for entry in ledger
         .iter_mut()
-        .filter(|e| e.open && e.late && !past_outside(e, now) && on_it(e, &answers))
+        .filter(|e| e.open && e.late && on_it(e, &answers))
     {
         entry.late = false;
     }

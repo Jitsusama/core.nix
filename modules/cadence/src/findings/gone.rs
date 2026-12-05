@@ -285,7 +285,8 @@ mod tests {
         let now = 10 * DAY;
         let quiet = now - QUIET_AT_MOST - 1;
         let hour = now - 3600;
-        // A session written at `now`, its pid, and its last turn's end.
+        // A session written at `now`, its pid, and its last turn's end; its
+        // log goes by its session, never by its address.
         let seat = |address: &str, state: &str, pid: u32, turn: Option<i64>| -> Presence {
             let stamp = |at: i64| jiff::Timestamp::from_second(at).expect("a time in range");
             let usage = turn.map_or(serde_json::Value::Null, |turn| {
@@ -293,7 +294,7 @@ mod tests {
                     "at": stamp(turn).to_string(), "duration_ms": 0}}})
             });
             serde_json::from_value(serde_json::json!({
-                "session": address,
+                "session": format!("s-{address}"),
                 "addresses": [address],
                 "state": state,
                 "at": stamp(now).to_string(),
@@ -305,6 +306,7 @@ mod tests {
         let presences = [
             seat("INTURN", "busy", 1, Some(quiet)),
             seat("WEDGED", "busy", 1, None),
+            seat("BUSYTN", "busy", 1, Some(hour)),
             seat("PARKED", "parked", 2, Some(hour)),
             seat("STALEP", "parked", 2, Some(quiet)),
             seat("IDLE01", "listening", 1, Some(quiet)),
@@ -323,19 +325,19 @@ mod tests {
             ("CRASHD", now - 60),
         ]
         .into_iter()
-        .map(|(session, at)| (session.to_owned(), at))
+        .map(|(address, at)| (format!("s-{address}"), at))
         .collect();
         let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let working: Vec<&str> = [
-            "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY", "PARKED", "RESUMD",
-            "STALEP", "TURNED", "WEDGED",
+            "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY", "PARKED",
+            "RESUMD", "STALEP", "TURNED", "WEDGED",
         ]
         .into_iter()
         .filter(|a| at_work(a, &presences, &logged, &running, now))
         .collect();
         assert_eq!(
             working,
-            ["INTURN", "LOGGED", "PARKED", "TURNED"],
+            ["BUSYTN", "INTURN", "LOGGED", "PARKED", "TURNED"],
             "a session not taking turns was read as on its findings, or one that is wasn't"
         );
     }
