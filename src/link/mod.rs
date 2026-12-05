@@ -26565,7 +26565,7 @@ mod tests {
         let heartbeat = jiff::Timestamp::now().as_second();
         let kept = json!({"v": 1, "heartbeat": heartbeat, "room": room});
         std::fs::write(&found, kept.to_string()).expect("its door keeps the record");
-        facts::find_at(found);
+        let _looking = facts::find_at(found);
         let unanswered = Starting {
             sources: None,
             ..starting_in(dir.path())

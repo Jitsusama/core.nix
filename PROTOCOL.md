@@ -4667,10 +4667,12 @@ why in its log, once
 when that begins or changes and once when the record reads again; a
 fault that differs from the last only in its numbers, as where the
 record stops reading, is the same fault. Of one found its log says
-what it does, once each time that changes: that it speaks for the
+what it does, once each time that changes: that it is read for the
 room, that nobody keeps it, why it can't be read, by the same rule of
-a fault's numbers, and that it is gone and its own login's speaks
-again; it says nothing while none was ever there. A
+a fault's numbers, and that it is gone and its own login's is read
+again. What it last said isn't kept past the node: one started with
+none there says nothing until one is, and one started with one there
+says what that does. A
 node told of such a record or finding one no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.

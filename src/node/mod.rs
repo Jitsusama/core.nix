@@ -3813,7 +3813,7 @@ enum FoundSaid {
     /// Nothing, as while nothing of that name is there.
     #[default]
     Nothing,
-    /// That it speaks for this node's room.
+    /// That it is read for this node's room.
     Speaks,
     /// That nobody keeps it.
     Unkept,
@@ -7698,14 +7698,20 @@ impl<S: Store> Shared<S> {
     /// silences the room's own login's for as long as anything of its
     /// name is there, so a door that stopped, or a folder left at the
     /// name, would show only as a room that says no runs in hand. A
-    /// node told of a record says nothing here, and nothing while none
-    /// was ever found.
+    /// node told of a record says nothing here. What was last said
+    /// isn't kept past the node, so one started with none there says
+    /// nothing until one is, though one was there before it started,
+    /// and one started with one there says what that does.
     fn say_found(&self) {
         let Some(looked) = &self.found_queue.file else {
             return;
         };
         let now = jiff::Timestamp::now().as_second();
-        let read = self.sources().found().map(|found| room::told(found, now));
+        let sources = self.sources();
+        let read = sources.found().map(|found| room::told(found, now));
+        // One that went between the look and the read is gone: this
+        // node was told of no file, so none was told wrong.
+        let read = read.filter(|read| read.is_ok() || sources.found().is_some());
         let does = match &read {
             None => FoundSaid::Nothing,
             Some(Ok(Some(_))) => FoundSaid::Speaks,
@@ -7727,19 +7733,22 @@ impl<S: Store> Shared<S> {
         match &read {
             None => said!(
                 "the queue's record found in this node's data home is gone, so its own \
-                 login's speaks for its room again: {at}"
+                 login's is read for its room again: {at}"
             ),
             Some(Ok(Some(_))) => said!(
-                "a queue's record found in its data home speaks for this node's room, and \
-                 its own login's is left unread while anything of that name is there: {at}"
+                "a queue's record found in its data home is read for this node's room, \
+                 and its own login's is left unread while anything of that name is \
+                 there: {at}"
             ),
             Some(Ok(None)) => said!(
                 "the queue's record found in this node's data home is one nobody keeps, so \
-                 its room takes none and says no runs in hand: {at}"
+                 its room takes none and says no runs in hand, and its own login's stays \
+                 unread until nothing of that name is there: {at}"
             ),
             Some(Err(why)) => said!(
                 "the queue's record found in this node's data home can't be read, so its \
-                 room takes none: {why}"
+                 room takes none, and its own login's stays unread until nothing of that \
+                 name is there: {why}"
             ),
         }
         *said = does;
@@ -38593,7 +38602,7 @@ exec sleep 30 >/dev/null 2>&1
     async fn a_node_says_when_a_record_found_speaks_lapses_fails_and_goes() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let found = home.path().join("found-queue.json");
-        facts::find_at(found.clone());
+        let _looking = facts::find_at(found.clone());
         let tern = on_a_calm_machine(home.path(), None);
         let said_of_it = || -> Vec<String> {
             let named = |line: &String| line.contains("found-queue.json");

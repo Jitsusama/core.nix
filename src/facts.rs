@@ -1564,13 +1564,29 @@ mod macos {
     }
 }
 
-/// Has every [`Sources::here`] made on this thread from now look for
-/// the queue's record another account keeps at `found`, as a node's
-/// data home would hold it. The crate's own tests otherwise look for
-/// none, since the data home they run in is whoever builds them's.
+/// Has every [`Sources::here`] made on this thread look for the
+/// queue's record another account keeps at `found`, as a node's data
+/// home would hold it, for as long as what it answers is kept. The
+/// crate's own tests otherwise look for none, since the data home they
+/// run in is whoever builds them's.
 #[cfg(test)]
-pub(crate) fn find_at(found: PathBuf) {
+#[must_use = "the thread looks there only while this is kept"]
+pub(crate) fn find_at(found: PathBuf) -> Looking {
     FOUND_AT.set(Some(found));
+    Looking
+}
+
+/// A test's thread looking for a record found where the test said
+/// ([`find_at`]), until this is dropped: a thread that runs a test
+/// after it looks for none again.
+#[cfg(test)]
+pub(crate) struct Looking;
+
+#[cfg(test)]
+impl Drop for Looking {
+    fn drop(&mut self) {
+        FOUND_AT.set(None);
+    }
 }
 
 #[cfg(test)]
