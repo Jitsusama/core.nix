@@ -242,6 +242,26 @@ mod tests {
     }
 
     #[test]
+    fn a_worker_is_sent_no_message_for_a_peer_no_presence_names() {
+        // Proves a message for a peer no presence names is held back from
+        // a worker, which passes no message on, and still goes to a far
+        // end that may. Sent to workers too, each peer that ended, or
+        // whose presence was gone for a moment, had its last hour of
+        // messages sent over every room's link: 146 to each room for one
+        // peer in one minute on 5 December.
+        let unknown = |_: &str| None;
+        let node = lives_as(false);
+        let worker = lives_as(true);
+
+        assert!(node.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+        assert!(!worker.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+        assert!(!worker.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@20KSI7", "@CIJMZQ"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "@20KSI7"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "#nobody"]}), unknown));
+    }
+
+    #[test]
     fn a_message_whose_addressing_cant_be_judged_goes() {
         // Proves a message with no targets, or one that isn't an address
         // or a group, is taken as usable anywhere.
