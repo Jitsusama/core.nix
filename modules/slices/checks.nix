@@ -93,31 +93,75 @@
   # app.slice and agents.slice swap out stays compressed in memory, never
   # on the disk, so what Joel comes back to faults back without waiting
   # on it, and the sessions don't fill the disk's queue with their swap.
-  # agents.slice's share of that pool keeps no ceiling, of its own or from
-  # a slice above it, since the kernel checks every ceiling from a slice
-  # up to the root and one finite anywhere costs a statistics flush on
-  # every folio it stores (nixos.nix). Only a ceiling of infinity is the
-  # same as none: one of 0 flushes nothing but turns every page away,
-  # which with writeback off leaves the sessions nothing to swap to. The
-  # message names each clause that failed, since one line covers nine.
+  # agents.slice's share of that pool keeps no ceiling, of its own, from a
+  # unit above it or on one below it, since the kernel checks every ceiling
+  # from a folio's cgroup up to the root and one short of infinity costs a
+  # statistics flush on every folio it stores (nixos.nix). Only a ceiling
+  # of infinity is the same as none: one of 0 flushes nothing but turns
+  # every page away, which with writeback off leaves the sessions nothing
+  # to swap to. A ceiling is looked for in every shape a machine or the
+  # account can declare one in, per uid as well as for all; the scopes a
+  # session runs in are made as it starts, so no evaluation can read them.
+  # The message names each clause that failed, and each ceiling with its
+  # value, since one line covers nine.
   session-memory-is-protected =
     let
-      ceilingSaid = "agents.slice, or a slice above it, holds the compressed pool to a ceiling";
-      # What fails in a machine's systemd settings, each clause said.
-      failing =
-        systemd:
+      # Each compressed pool ceiling a machine declares on agents.slice, a
+      # unit above it or one in it, said as the unit and its value.
+      ceilingsOf =
+        machine:
         let
+          inherit (machine) systemd;
+          # A slice and those systemd's naming puts in it, like user-1000.
+          under = base: lib.filterAttrs (name: _: name == base || lib.hasPrefix "${base}-" name);
+          inAgents = settings: (settings.Slice or null) == "agents.slice";
+          said =
+            unit: settings:
+            let
+              ceiling = settings.MemoryZSwapMax or null;
+            in
+            lib.optional (ceiling != null && ceiling != "infinity") "${unit} at ${toString ceiling}";
+          each =
+            suffix: settingsOf: units:
+            lib.concatLists (lib.mapAttrsToList (name: unit: said "${name}${suffix}" (settingsOf unit)) units);
+          account =
+            home:
+            let
+              inherit (home.systemd.user) slices services;
+            in
+            each ".slice" (slice: slice.Slice or { }) (under "agents" slices)
+            ++ each ".service" (service: service.Service or { }) (
+              lib.filterAttrs (_: service: inAgents (service.Service or { })) services
+            );
+        in
+        each ".slice" (slice: slice.sliceConfig or { }) (under "agents" systemd.user.slices)
+        ++ each ".service" (service: service.serviceConfig or { }) (
+          lib.filterAttrs (_: service: inAgents (service.serviceConfig or { })) systemd.user.services
+        )
+        ++ each ".slice" (slice: slice.sliceConfig or { }) (under "user" systemd.slices)
+        ++ each ".service" (service: service.serviceConfig or { }) (
+          lib.filterAttrs (name: _: lib.hasPrefix "user@" name) systemd.services
+        )
+        ++ lib.concatLists (
+          lib.mapAttrsToList (user: home: map (one: "${user}'s ${one}") (account home)) (
+            machine.home-manager.users or { }
+          )
+        );
+      # What fails in a machine's settings, each clause said.
+      failing =
+        machine:
+        let
+          inherit (machine) systemd;
           above = kind: [
             systemd.slices.user.sliceConfig.${kind} or null
             systemd.slices."user-".sliceConfig.${kind} or null
             systemd.services."user@".serviceConfig.${kind} or null
           ];
           same = floors: lib.all (floor: floor != null && floor == lib.head floors) floors;
-          unbounded = ceiling: ceiling == null || ceiling == "infinity";
           inherit (systemd.user.slices) session app;
           agents = systemd.user.slices.agents.sliceConfig;
           keeps = slice: (slice.MemoryZSwapWriteback or true) == false;
-          ceilings = [ (agents.MemoryZSwapMax or null) ] ++ above "MemoryZSwapMax";
+          ceilings = ceilingsOf machine;
           clauses = [
             {
               held = same (above "MemoryMin");
@@ -152,23 +196,86 @@
               said = "agents.slice writes its swap to the disk";
             }
             {
-              held = lib.all unbounded ceilings;
-              said = ceilingSaid;
+              held = ceilings == [ ];
+              said =
+                "the compressed pool has a ceiling on agents.slice, above or in it: "
+                + lib.concatStringsSep ", " ceilings;
             }
           ];
         in
         map (clause: clause.said) (lib.filter (clause: !clause.held) clauses);
-      inherit (graphical.config) systemd;
-      # The machine's own settings with one ceiling put in, so the clause
-      # is seen refusing a ceiling above agents.slice and taking infinity.
-      given = path: value: failing (lib.recursiveUpdate systemd (lib.setAttrByPath path value));
-      refused =
-        given [ "slices" "user" "sliceConfig" "MemoryZSwapMax" ] "1G" == [ ceilingSaid ]
-        && given [ "services" "user@" "serviceConfig" "MemoryZSwapMax" ] 0 == [ ceilingSaid ]
-        && given [ "user" "slices" "agents" "sliceConfig" "MemoryZSwapMax" ] "infinity" == [ ];
+      machine = {
+        inherit (graphical.config) systemd home-manager;
+      };
+      # The machine's own settings with one ceiling put in at a time, in
+      # each shape it can take, so the ceilings read are seen finding
+      # each, and infinity on agents.slice seen taken as none. Only the
+      # ceilings are judged, so a real failure elsewhere is said as itself.
+      given =
+        at: value:
+        ceilingsOf (lib.recursiveUpdate machine (lib.setAttrByPath (lib.splitString "." at) value));
+      # Each case is where a ceiling goes, its value, and how it's said.
+      seen =
+        at: value: said:
+        lib.elem said (given at value);
+      service = ceiling: {
+        Slice = "agents.slice";
+        MemoryZSwapMax = ceiling;
+      };
+      account = "home-manager.users.someone.systemd.user";
+      unseen = lib.filter (case: !(seen case.at case.value case.said)) [
+        {
+          at = "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax";
+          value = "1G";
+          said = "agents.slice at 1G";
+        }
+        {
+          at = "systemd.slices.user.sliceConfig.MemoryZSwapMax";
+          value = "2G";
+          said = "user.slice at 2G";
+        }
+        {
+          at = "systemd.slices.user-.sliceConfig.MemoryZSwapMax";
+          value = "3G";
+          said = "user-.slice at 3G";
+        }
+        {
+          at = "systemd.slices.user-1000.sliceConfig.MemoryZSwapMax";
+          value = "4G";
+          said = "user-1000.slice at 4G";
+        }
+        {
+          at = "systemd.services.user@.serviceConfig.MemoryZSwapMax";
+          value = 0;
+          said = "user@.service at 0";
+        }
+        {
+          at = "systemd.services.user@1000.serviceConfig.MemoryZSwapMax";
+          value = "5G";
+          said = "user@1000.service at 5G";
+        }
+        {
+          at = "systemd.user.services.probe.serviceConfig";
+          value = service "6G";
+          said = "probe.service at 6G";
+        }
+        {
+          at = "${account}.slices.agents.Slice.MemoryZSwapMax";
+          value = "7G";
+          said = "someone's agents.slice at 7G";
+        }
+        {
+          at = "${account}.services.probe.Service";
+          value = service "8G";
+          said = "someone's probe.service at 8G";
+        }
+      ];
+      infinite = given "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax" "infinity";
+      infinityTaken = "a ceiling of infinity on agents.slice was taken as a ceiling";
       failed =
-        failing systemd
-        ++ lib.optional (!refused) "the ceiling clause misjudges a ceiling put in to test it";
+        failing machine
+        ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
+        ++ lib.optional (lib.any (lib.hasPrefix "agents.slice at") infinite) infinityTaken;
     in
     holds "session-memory-is-protected"
       "Session, app and agents memory isn't protected as declared: ${lib.concatStringsSep "; " failed}."
