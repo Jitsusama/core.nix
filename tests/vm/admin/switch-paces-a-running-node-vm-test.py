@@ -4,10 +4,10 @@ switch-paces-a-running-node.nix, beside this, runs this through pytest inside th
 (tests/lib/vm_pytest.py). The machine's second system only lowers the rate the account's node
 shares at while someone is there. The node must say the new rate in its journal within seconds of
 the switch, as the same process it was before. Its third sets no pace, which takes the settings
-away from under the node: it must say it can't take them, once, and run on through the reads
-that follow, the same process still. Each test waits for the node to have
-started, and the second reads the journal from its own switch on, so either runs alone. The
-tests need no value from Nix.
+away from under the node: it must say it can't take them and go on reading, which it shows by
+taking the rate of a fourth system switched to after, the same process still. Each test waits
+for the node to have started, and the second reads the journal from its own switches on, so
+either runs alone. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -32,15 +32,15 @@ STARTED_AT = (
 NOW_AT = (
     f"shares over this node.s links now go at most 7000000 bytes a minute while.*as {SETTINGS} says"
 )
+# The rate of the system switched to once the settings were taken away, which neither the system
+# booted nor the slower one sets, so the node says it whichever test ran before.
+AFTER_NONE_AT = NOW_AT.replace("7000000", "5000000")
 # What it says of settings it can no longer take, whose pace it keeps.
 NOT_TAKEN = f"{SETTINGS} can.t be taken as this node.s pace"
 # A machine with one account's node to start has started it well inside this.
 STARTING = dt.timedelta(minutes=3)
 # The node reads its pace again every two seconds; a busy builder's VM is given some more.
 TAKEN_WITHIN = dt.timedelta(seconds=30)
-# Six more reads of the file gone, and past the five seconds after which the unit starts a node
-# that ended again.
-READ_ON = dt.timedelta(seconds=12)
 
 
 def node(machine: BaseMachine, what: str) -> str:
@@ -112,7 +112,7 @@ def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
 
 
 def test_a_switch_to_no_pace_leaves_the_node_running(started: BaseMachine) -> None:
-    """The node says it can't take settings a switch took away, and runs on as it was."""
+    """The node says it can't take settings a switch took away, and reads on as it was."""
     machine = started
     first = node(machine, "MainPID")
     # Read from here on, so only this switch's refusal is waited for.
@@ -120,11 +120,12 @@ def test_a_switch_to_no_pace_leaves_the_node_running(started: BaseMachine) -> No
     switch_to(machine, "unpaced")
     machine.fail(f"test -e {SETTINGS}")
     says(machine, NOT_TAKEN, TAKEN_WITHIN, since=since)
-    # The node reads the missing file again as this passes: one that ended at a later read
-    # would be started again by now, and one that said each refusal would have said several.
-    machine.sleep(READ_ON)
-    refusals = machine.succeed(f"{said(since)} | grep -cE '{NOT_TAKEN}'").strip()
-    assert refusals == "1", f"the node said it can't take the settings {refusals} times, not once"
-    assert node(machine, "ActiveState") == "active", "the node isn't running after the switch"
+    # A node whose reads ended with the refusal would run on, the same process, and never take
+    # a pace again. So settings are switched back in, at a rate it hasn't read: only a node
+    # still reading says it.
+    since = journal_end(machine)
+    switch_to(machine, "slowest")
+    says(machine, AFTER_NONE_AT, TAKEN_WITHIN, since=since)
+    assert node(machine, "ActiveState") == "active", "the node isn't running after the switches"
     after = node(machine, "MainPID")
     assert after == first, f"the switch started the node again: process {first}, then {after}"

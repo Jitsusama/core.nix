@@ -30,9 +30,8 @@
 # together, then by 26 for that test saying what failed and switching once
 # more to no pace, which takes the file from under the node, then by 29
 # for each of its tests waiting for the node itself, so either runs
-# alone, and for the refusal read from its own switch on and counted once
-# the node has read the missing file six times more, which shows it ran
-# on and said it once, and
+# alone, and for the refusal read from its own switch on and a fourth
+# system's rate said after it, which shows the node read on, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
