@@ -2407,6 +2407,25 @@ takes no facts, is shared with as any machine of the person's is. A
 machine on a build older than this rule serves a room that dials it as
 it serves those; a room's links go only to rooms today.
 
+The end that made a worker, the one whose hello says its way in
+`releases` it while the other's says no such thing, names with each
+`Shares` the other machines it gave each of those quests, in `given`,
+by the quest's id: at most 32 a quest, the first by name, since a
+quest's lanes sit on a few rooms and each name is a folder the hearer
+keeps. A machine it made for the person is served every quest and is
+named none. It looks at who was given what as the link opens and every
+tenth look after, so a set that changed is said again, whole, within
+ten seconds. The machine made keeps them under its shares' state, an
+empty file `siblings/<machine>/<quest>/given` a pair, so the record
+stands while its maker can't be reached: whole as last said, a name
+left out taken out, and none left by a `Shares` that names none, as an
+end older than this says. Only a name that is a machine's and a mesh
+name both is kept, never the hearer's own, of a quest that `Shares`
+names, 32 a quest; what isn't is logged once a link. Said by any other
+end, `given` is no record, a sibling's own word of itself least of
+all: nothing is kept or taken out, and the log says so once a link. No
+ask is answered by it yet.
+
 Nothing is kept of what the other end says of a quest while none is
 shared with it. A link ends, and is dialled again, where its ends
 would come to share quests after something said was let go, or would
@@ -2473,8 +2492,10 @@ newly named, or when it can't be watched; a watch that fails or
 overflows has every record and folder walked. A change found while
 hearing the other end is said at the next look:
 
-- `{"Shares": {"quests", "scratch", "clones", "ended", "above"}}`: every
-  quest it shares, the scratch folders named of each, by quest, the
+- `{"Shares": {"quests", "scratch", "clones", "ended", "above",
+  "given"}}`: every quest it shares, the other machines given each
+  where the end made the other's machine (`given`, above), the scratch
+  folders named of each, by quest, the
   clones in them, each `{"remote", "branch"}` by its path and none
   to a worker given the quest only to read, the quests
   whose README says `concluded` or `retired`, and those it shares only

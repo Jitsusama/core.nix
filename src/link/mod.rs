@@ -108,7 +108,7 @@ use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
-use crate::share::exchange::{Exchange, Places, Say};
+use crate::share::exchange::{Exchange, Made, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Ran, Reply, Response, Run, Start, Started};
@@ -527,8 +527,20 @@ pub enum Ending {
 /// declare nothing, so it is never sent a quest above, and this node logs
 /// so unless the link is a worker's, which is never sent one whatever its
 /// node.
+///
+/// The end whose hello says its way in releases the other's machine,
+/// while the other's says no such thing, is taken for the one that made
+/// it, as [`Homed`] takes it: that end names with what it shares the
+/// other machines it gave each quest, and the machine made keeps them
+/// ([`Exchange::made`]). Where neither says so, or both do, neither
+/// made the other, and that word is said by neither and kept by none.
 fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
+    let exchange = exchange.made(match (here.releases, there.releases) {
+        (true, false) => Made::ByThisEnd,
+        (false, true) => Made::ByTheOther,
+        _ => Made::Neither,
+    });
     let mut exchange = if worker {
         exchange.for_worker()
     } else {
@@ -1359,7 +1371,11 @@ async fn run_paced(
         runs,
         next_ask: 0,
         exchange: shares.map(|places| {
-            let exchange = exchange_with(places, &membership.hello(), &other, worker);
+            let here = Hello {
+                releases,
+                ..membership.hello()
+            };
+            let exchange = exchange_with(places, &here, &other, worker);
             if worker {
                 exchange.gating(gates.clone())
             } else {

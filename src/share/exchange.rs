@@ -452,6 +452,87 @@ impl Places {
         self.state.join("given").join(worker)
     }
 
+    /// The other machines given each of `quests`, `worker` aside, by
+    /// the quest's id: every name with marks under `given` that a
+    /// room would keep ([`sibling_name`]). A mark that can't be
+    /// looked at names none, as the share reads it.
+    fn given_beside(
+        &self,
+        worker: &str,
+        quests: &BTreeSet<String>,
+    ) -> BTreeMap<String, BTreeSet<String>> {
+        let mut given = BTreeMap::new();
+        let workers = fs::read_dir(self.state.join("given")).into_iter().flatten();
+        let workers = workers
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name != worker && sibling_name(name));
+        for name in workers {
+            for quest in quests.iter().filter(|quest| self.given(&name, quest)) {
+                let beside: &mut BTreeSet<String> = given.entry(quest.clone()).or_default();
+                beside.insert(name.clone());
+            }
+        }
+        given
+    }
+
+    /// Keeps `kept`, each a machine and a quest, as all that the end
+    /// that made this machine says of which other machines it gave
+    /// which quests: an empty file `given` for each under
+    /// `siblings/<machine>/<quest>/`, so the record stands while that
+    /// end can't be reached, and the same file taken away for every
+    /// pair not among them, before any is written. Another word kept
+    /// in a pair's folder is let be, and the folder goes only once it
+    /// holds none. Each name must be one folder's, as
+    /// [`Exchange::keep_given`] holds them to.
+    ///
+    /// # Errors
+    ///
+    /// When what is kept can't be listed, or a mark can't be taken
+    /// away or written: what stands then may name a pair no longer
+    /// said, which the log says.
+    fn keep_siblings_given(&self, kept: &BTreeSet<(String, String)>) -> io::Result<()> {
+        let siblings = self.state.join("siblings");
+        let gone = |error: &io::Error| {
+            let kind = error.kind();
+            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
+        };
+        let listed = |folder: &Path| match fs::read_dir(folder) {
+            Ok(entries) => entries.collect::<io::Result<Vec<_>>>(),
+            Err(error) if gone(&error) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
+        for machine in listed(&siblings)? {
+            for quest in listed(&machine.path())? {
+                let pair = (
+                    machine.file_name().into_string(),
+                    quest.file_name().into_string(),
+                );
+                if let (Ok(machine), Ok(quest)) = pair
+                    && kept.contains(&(machine, quest))
+                {
+                    continue;
+                }
+                match fs::remove_file(quest.path().join(SIBLING_GIVEN)) {
+                    Err(error) if !gone(&error) => return Err(error),
+                    _ => {}
+                }
+                // Refused while another word is kept there, and let be.
+                let _ = fs::remove_dir(quest.path());
+            }
+            let _ = fs::remove_dir(machine.path());
+        }
+        for (machine, quest) in kept {
+            let pair = siblings.join(machine).join(quest);
+            let mark = pair.join(SIBLING_GIVEN);
+            if !mark.exists() {
+                fs::create_dir_all(&pair)?;
+                fs::write(mark, "")?;
+            }
+        }
+        Ok(())
+    }
+
     /// This machine's ledgers.
     #[must_use]
     pub fn ledgers(&self) -> Ledgers {
@@ -1448,6 +1529,15 @@ pub struct Exchange {
     /// quest, where the node's list didn't name it, so each look asks
     /// for them again once the list does.
     outbox_passed: BTreeMap<String, BTreeMap<String, State>>,
+    /// Which end made the other's machine ([`Self::made`]).
+    made: Made,
+    /// How many looks this end took, so who was given what is looked
+    /// at every [`GIVEN_LOOKED_EVERY`] of them.
+    looks: u32,
+    /// Whether the log was told that the other end's word of who was
+    /// given what is no record, and that some of it wasn't said or
+    /// kept, each once a link.
+    given_said: (bool, bool),
 }
 
 /// A gate's or outbox's file asked of a worker.
@@ -1469,6 +1559,46 @@ const README: &str = "record/README.md";
 
 /// The key a quest's journey crosses under.
 const JOURNEY: &str = "record/JOURNEY.md";
+
+/// How many machines an end names as given one quest, and how many a
+/// machine keeps of one: the first by name. A quest's lanes sit on a
+/// few rooms, so a set past this is no orchestration's, and each name
+/// kept is a folder on the hearer's disk and a machine it may come to
+/// answer.
+const MOST_SIBLINGS: usize = 32;
+
+/// How many looks pass between two at which machines were given each
+/// quest an end shares to a machine it made: every folder of marks
+/// under `given` is looked into for each, where a look is every
+/// second, so a set that changed is said within these.
+const GIVEN_LOOKED_EVERY: u32 = 10;
+
+/// The file that says, under `siblings/<machine>/<quest>/`, that the
+/// end that made this machine gave that machine that quest.
+const SIBLING_GIVEN: &str = "given";
+
+/// Whether `name` is one a machine is told and keeps as another
+/// given a quest: a machine's ([`may_be_machine`]) that is a mesh
+/// name too, as the hello of a link to it will say it, so no dot and
+/// nothing a path is made of.
+fn sibling_name(name: &str) -> bool {
+    may_be_machine(name) && crate::store::folders::safe(name).is_ok()
+}
+
+/// Which end of a link made the other's machine, as their hellos say:
+/// the end whose way in releases the machine it reaches is taken for
+/// the one that made it, as a link takes it ([`Exchange::made`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Made {
+    /// Neither says it made the other, or both do.
+    #[default]
+    Neither,
+    /// This end made the other's machine, so it names with what it
+    /// shares the other machines it gave each quest.
+    ByThisEnd,
+    /// The other end made this machine, so what it names so is kept.
+    ByTheOther,
+}
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
 /// dots and dashes, starting with neither, so it is one folder's name.
@@ -1591,6 +1721,8 @@ struct Told {
     ended: bool,
     /// Whether it is shared only as a quest above others.
     above: bool,
+    /// The other machines given it, where this end made the other's.
+    given: BTreeSet<String>,
 }
 
 /// What a look tells of a shared quest whose ledger is `ledger` and
@@ -1616,6 +1748,7 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
         clones,
         ended,
         above: ledger.above,
+        given: BTreeSet::new(),
     }
 }
 
@@ -1643,7 +1776,11 @@ fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
             .filter(|(_, told)| told.above)
             .map(|(id, _)| id.clone())
             .collect(),
-        given: BTreeMap::new(),
+        given: shares
+            .iter()
+            .filter(|(_, told)| !told.given.is_empty())
+            .map(|(id, told)| (id.clone(), told.given.clone()))
+            .collect(),
     }
 }
 
@@ -1721,6 +1858,9 @@ impl Exchange {
             outbox_hashes: BTreeMap::new(),
             outbox_failed: BTreeMap::new(),
             outbox_passed: BTreeMap::new(),
+            made: Made::Neither,
+            looks: 0,
+            given_said: (false, false),
         }
     }
 
@@ -1808,6 +1948,118 @@ impl Exchange {
     #[must_use]
     pub fn places(&self) -> &Places {
         &self.places
+    }
+
+    /// This end's talk where the two hellos say which end `made` the
+    /// other's machine. The end that made a machine knows which other
+    /// machines it gave each quest, and names them with what it
+    /// shares ([`Self::name_given`]); the machine made keeps them
+    /// ([`Self::keep_given`]), so it can tell, while that end can't
+    /// be reached, which of its siblings holds a quest it holds, by
+    /// no sibling's own word.
+    #[must_use]
+    pub fn made(self, made: Made) -> Self {
+        Self { made, ..self }
+    }
+
+    /// Names in `shares`, what this look tells, the other machines
+    /// given each quest, where this end made the other's machine and
+    /// serves it as a worker, which is given its quests one by one:
+    /// no more than [`MOST_SIBLINGS`] a quest, the first by name, a
+    /// cut logged once a link. A machine made for the person is
+    /// served every quest and named none. Who was given what is
+    /// looked at on the first look and every [`GIVEN_LOOKED_EVERY`]
+    /// after, and between them told as it last was.
+    fn name_given(&mut self, shares: &mut BTreeMap<String, Told>) {
+        if self.made != Made::ByThisEnd || !self.worker {
+            return;
+        }
+        let look = self.looks;
+        self.looks = (look + 1) % GIVEN_LOOKED_EVERY;
+        if look != 0 {
+            for (id, told) in shares.iter_mut() {
+                told.given = self
+                    .told
+                    .get(id)
+                    .map(|told| told.given.clone())
+                    .unwrap_or_default();
+            }
+            return;
+        }
+        let quests = shares.keys().cloned().collect();
+        for (id, mut names) in self.places.given_beside(&self.other, &quests) {
+            if names.len() > MOST_SIBLINGS {
+                if !std::mem::replace(&mut self.given_said.1, true) {
+                    said!(
+                        "{id} is given to {} machines beside {}, which is told the first \
+                         {MOST_SIBLINGS} by name",
+                        names.len(),
+                        self.other
+                    );
+                }
+                names = names.into_iter().take(MOST_SIBLINGS).collect();
+            }
+            if let Some(told) = shares.get_mut(&id) {
+                told.given = names;
+            }
+        }
+    }
+
+    /// Keeps which other machines the other end says in `given` were
+    /// given each of `quests`, the quests it says it shares, where it
+    /// made this machine: whole as said, so a name it leaves out is
+    /// taken out, and none is kept where it names none, as an end
+    /// older than this does. Only a machine's mesh name is kept
+    /// ([`sibling_name`]), never this machine's own, of a quest that
+    /// end shares, [`MOST_SIBLINGS`] a quest; what isn't is logged
+    /// once a link. From any other end it is no record, a sibling's
+    /// own word least of all (HBZALA 8d55ded4): nothing is kept or
+    /// taken out, and the log says so once a link.
+    fn keep_given(&mut self, quests: &[String], given: BTreeMap<String, BTreeSet<String>>) {
+        if self.made != Made::ByTheOther {
+            if !given.is_empty() && !std::mem::replace(&mut self.given_said.0, true) {
+                said!(
+                    "{} said which machines were given {} of its quests, and didn't make \
+                     this machine, so that word is no record here",
+                    self.other,
+                    given.len()
+                );
+            }
+            return;
+        }
+        let mut kept = BTreeSet::new();
+        let mut left = None;
+        for (quest, names) in given {
+            if !is_quest(&quest) || !quests.contains(&quest) {
+                continue;
+            }
+            let said = names.len();
+            let fit = |name: &String| *name != self.machine && sibling_name(name);
+            let fit: Vec<String> = names.into_iter().filter(fit).collect();
+            let (unfit, past) = (said - fit.len(), fit.len().saturating_sub(MOST_SIBLINGS));
+            if unfit + past > 0 && left.is_none() {
+                left = Some((quest.clone(), unfit, past));
+            }
+            let fit = fit.into_iter().take(MOST_SIBLINGS);
+            kept.extend(fit.map(|name| (name, quest.clone())));
+        }
+        if let Some((quest, unfit, past)) = left
+            && !std::mem::replace(&mut self.given_said.1, true)
+        {
+            said!(
+                "what {} said of the machines given {quest} isn't kept whole: {unfit} are no \
+                 machine's mesh name, or are this machine, and {past} are past the \
+                 {MOST_SIBLINGS} a quest",
+                self.other
+            );
+        }
+        if let Err(error) = self.places.keep_siblings_given(&kept) {
+            said!(
+                "which machines {} said were given its quests couldn't be kept as said, \
+                 so what is kept may name one it no longer names: {error}",
+                self.other
+            );
+        }
     }
 
     /// This end's talk with a worker: it serves the worker only the quests
@@ -3674,6 +3926,7 @@ impl Exchange {
             let reads = self.worker && !self.writes(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
         }
+        self.name_given(&mut shares);
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
         let mut says = Vec::new();
@@ -4336,8 +4589,9 @@ impl Exchange {
                 clones,
                 ended,
                 above,
-                given: _,
+                given,
             } => {
+                self.keep_given(&quests, given);
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
                 self.unname(&theirs);
                 self.theirs = Some(theirs);
