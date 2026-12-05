@@ -568,7 +568,8 @@ pub fn heavy(
     behind.extend(excused(&away, &realms));
     Counted {
         measure: measure(&notes, this.len(), judged, behind),
-        through: if judged { window.stops() } else { from },
+        // REDMUT
+        through: if judged { window.stops() } else { from - 1 },
     }
 }
 
