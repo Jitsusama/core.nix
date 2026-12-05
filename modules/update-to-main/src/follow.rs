@@ -525,7 +525,8 @@ impl Follower {
         now: Instant,
         wall: u64,
     ) -> Option<String> {
-        self.answered_at(heads.clone(), &heads, ending, ended, system, now, wall)
+        let at = heads.clone();
+        self.answered_at(heads, &at, ending, ended, system, now, wall)
     }
 
     /// Keeps how an ask made at a look at `heads` ended, as `answered`
@@ -558,8 +559,10 @@ impl Follower {
     /// Keeps how an ask made at `heads` ended, with the machine's last
     /// ending as its file holds it afterwards and the `system` it runs
     /// then, which a switch the ask made has changed. Says why it now
-    /// waits for a person, when it does. Only `answered` and the tests
-    /// call it, so nothing outside can keep an ending without its age.
+    /// waits for a person, when it does. Only the tests call it, so
+    /// nothing outside can keep an ending without its age; the loop goes
+    /// through `answered`.
+    #[cfg(test)]
     pub(crate) fn asked(
         &mut self,
         heads: Followed,
@@ -568,7 +571,8 @@ impl Follower {
         system: Option<PathBuf>,
         now: Instant,
     ) -> Option<String> {
-        self.asked_at(heads.clone(), &heads, ending, ended, system, now)
+        let at = heads.clone();
+        self.asked_at(heads, &at, ending, ended, system, now)
     }
 
     /// Keeps how an ask at a look at `heads`, for a system built at `at`,
@@ -1949,18 +1953,6 @@ pub(crate) mod tests {
             f.should_build_ahead(&main_at("d"), "", soon, EVERY),
             "a follower started after a switch built nothing ahead at new heads"
         );
-    }
-
-    /// A switch to the system built at `commit`, main's.
-    fn switched_to(commit: &str) -> Line {
-        Line::Done {
-            commit: commit.to_owned(),
-            applied: crate::line::Applied::Now,
-            restart: None,
-            restarted: Vec::new(),
-            boots: None,
-            followed: Followed::new(),
-        }
     }
 
     #[test]
