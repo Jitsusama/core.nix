@@ -1,0 +1,135 @@
+//! The tray on a room, where no login of the person's stands: a
+//! reader that runs as the lanes' account says what it found through
+//! the worker socket, and a lane reads what its own cell was told
+//! there, since neither opens the node's own socket.
+//!
+//! Every lane of a room runs as that one account, so what is said
+//! this way is any lane's word and never the source's own. It is
+//! taken only by a node whose start line opens it
+//! ([`Worker::senses`](crate::node::Worker)), which no home node's
+//! does; only of the one source and the units the cover holds, as any
+//! saying is ([`Tray::found`]); and the tray is marked as one lanes
+//! say into, so every record read from then on, and every unit it
+//! tells, carries `"by": "worker"`, to every reader: how a record
+//! stands, ended or not, is their word as much as what a unit holds.
+//! The mark never clears: it rests with what changes hold, and
+//! nothing but putting that file away takes it off. A cell so told
+//! takes it as a pointer to read the source by its own reach, never
+//! as proof of what the source holds.
+//!
+//! A lane reads as the session of the hold its process runs in: the
+//! worker socket finds that hold by the kernel's word, and here the
+//! presence the node itself stamped with that hold's wake is the
+//! session. Which session a hold runs is the hold's own word, as a
+//! host's child's is, so it reads what any session of its machine
+//! might: the records of units open to every cell ([`Proof::Named`]).
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+
+use super::{Reader, Tray};
+use crate::node::Shared;
+use crate::node::asker::Proof;
+use crate::node::sensing::standing_here;
+use crate::store::Store;
+use crate::wire::{Reply, Response};
+
+/// Whose word a unit told is, once lanes say into the tray.
+const BY: &str = "worker";
+
+/// `records` as a cell reads them, each and each unit it tells marked
+/// as the lanes' account's word where `lanes` say into the tray.
+pub(super) fn marked(mut records: Vec<Value>, lanes: bool) -> Vec<Value> {
+    let mark = |said: &mut Value| {
+        if let Some(said) = said.as_object_mut() {
+            said.insert("by".to_owned(), json!(BY));
+        }
+    };
+    for record in records.iter_mut().filter(|_| lanes) {
+        let told = record.get_mut("told").and_then(Value::as_array_mut);
+        told.into_iter().flatten().for_each(mark);
+        mark(record);
+    }
+    records
+}
+
+impl Tray {
+    /// Marks the tray as one lanes say into, which nothing here ever
+    /// takes back: it rests with what changes hold, so a node that
+    /// starts again still says whose word they are.
+    fn said_by_lanes(&self) {
+        let mut held = self.lock();
+        if !held.lanes {
+            held.lanes = true;
+            held.unrested = true;
+        }
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// Takes the `lines` a room's reader found of `source`, as
+    /// [`Tray::found`] does, said through the worker socket by the
+    /// lanes' account. The tray is marked as the lanes' before a line
+    /// is read, so nothing so said is ever told unmarked. The lines
+    /// are read, cut and put to rest on a thread of their own.
+    pub(in crate::node) async fn lanes_found(&self, source: String, lines: Vec<Value>) -> Reply {
+        let sensing = Arc::clone(&self.sensing);
+        let now = jiff::Timestamp::now().as_millisecond();
+        let taken = tokio::task::spawn_blocking(move || {
+            sensing.tray.said_by_lanes();
+            let found = sensing.tray.found(&source, &lines, now)?;
+            Ok::<_, String>((found, sensing.tray.rested()))
+        });
+        let (found, unrested) = taken
+            .await
+            .map_err(|error| format!("what was found couldn't be taken: {error}"))??;
+        if let Some(line) = unrested {
+            said!("{line}");
+        }
+        Ok(Response::Found {
+            moved: found.moved,
+            same: found.same,
+            unwanted: found.unwanted,
+            refused: found.refused,
+            why: found.why,
+        })
+    }
+
+    /// Who reads the tray of the cell at `cell` from the hold woken by
+    /// `wake`: the session standing here whose presence the node
+    /// stamped with that wake and that goes by that address, told only
+    /// as its hold names it; or why that hold holds no such cell,
+    /// which says nothing of the cell.
+    fn lane(&self, wake: &str, cell: &str) -> Result<Reader, String> {
+        let stamped = |presence: &Value| presence.get("wake").and_then(Value::as_str) == Some(wake);
+        standing_here(&self.standing(), &self.machine)
+            .into_iter()
+            .find(|here| here.address == cell && stamped(&here.presence))
+            .map(|here| Reader::Session(here.id, Proof::Named))
+            .ok_or_else(|| "the hold that asks runs no cell that senses by that address".to_owned())
+    }
+
+    /// What the cell at `cell` reads of its senses after the count
+    /// `after`, asked through the worker socket from the hold woken by
+    /// `wake` ([`Self::lane`]); waiting, where `within` says how many
+    /// seconds, as a wait on the node's own socket does.
+    pub(in crate::node) async fn lane_sensed(
+        &self,
+        wake: &str,
+        cell: &str,
+        after: u64,
+        within: Option<u32>,
+    ) -> Reply {
+        let reader = match self.lane(wake, cell) {
+            Ok(reader) => reader,
+            Err(why) => return Ok(Response::Unheld(why)),
+        };
+        match within {
+            Some(within) => self.waited(&reader, cell, after, within).await,
+            None => Ok(Response::Sensed(
+                self.sensing.tray.read(&reader, cell, after),
+            )),
+        }
+    }
+}

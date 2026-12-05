@@ -98,16 +98,18 @@ pub enum Request {
     /// to read and write where its node does whatever its own login's
     /// environment says: answered with [`Response::Keeps`].
     Keeps {},
-    /// One document of one quest this node's store holds, by the name
-    /// the quest's hypha lists it under: answered with
-    /// [`Response::Hypha`], the document whole or kept and why, and
-    /// refused for a quest this node doesn't hold or a document its
-    /// hypha doesn't name.
+    /// One quest this node's store holds, and one document of it by the
+    /// name the quest's hypha lists it under, if one is named: answered
+    /// with [`Response::Hypha`], the quest's record and the document
+    /// whole or kept and why, and refused for a quest this node doesn't
+    /// hold or a document its hypha doesn't name.
     Hypha {
         /// The quest's id.
         quest: String,
-        /// The document's name, as the hypha's `documents` name it.
-        document: String,
+        /// The document's name, as the hypha's `documents` name it;
+        /// none asks for the quest's record alone.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
     },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
@@ -684,14 +686,16 @@ pub struct Started {
     pub attach: Vec<String>,
 }
 
-/// One document of one quest, as the node whose store holds it answers
-/// an ask for it.
+/// One quest, and one document of it where one was asked for, as the
+/// node whose store holds it answers an ask for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hypha {
     /// The quest's record, as the node's index holds it: its hypha.
     pub record: serde_json::Value,
-    /// The document, or why it stays where it is.
-    pub document: Document,
+    /// The document asked for, or why it stays where it is; none where
+    /// the record alone was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<Document>,
 }
 
 /// A document asked of the node that holds it.
@@ -784,6 +788,12 @@ pub struct Draft {
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
+/// What a worker socket's refusal opens with where its node doesn't
+/// take the ask: one it can't read as any it knows, as a node started
+/// before an ask was added reads it. What the node made of the line
+/// follows, after `: `.
+pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
+
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
 /// apart.
@@ -833,8 +843,9 @@ pub enum Response {
     /// The folders the node was started with, boxed since they are larger
     /// than any answer but a machine.
     Keeps(Box<Keeps>),
-    /// The document asked for with its quest's record, boxed since a
-    /// document is larger than any other answer.
+    /// The quest's record asked for, with the document asked for of it
+    /// if one was, boxed since a document is larger than any other
+    /// answer.
     Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),

@@ -394,13 +394,59 @@ impl Filing {
 }
 
 /// Why [`read`] refuses what isn't a plain file.
-pub(crate) const NOT_PLAIN: &str = "it isn't a plain file";
+const NOT_PLAIN: &str = "it isn't a plain file";
 
 /// Why [`read`] refuses a file a user other than this one or root owns.
-pub(crate) const OTHERS_OWN: &str = "another user owns it";
+const OTHERS_OWN: &str = "another user owns it";
 
 /// Why [`read`] refuses a file its group or anyone may write.
-pub(crate) const OTHERS_MAY_WRITE: &str = "its group or anyone may write it";
+const OTHERS_MAY_WRITE: &str = "its group or anyone may write it";
+
+/// Why a file isn't taken as this user's own to read ([`read_within`]).
+#[derive(Debug)]
+pub(crate) enum Untaken {
+    /// It isn't a plain file: a pipe, a folder or a device.
+    NotPlain,
+    /// A user other than this one or root owns it.
+    OthersOwn,
+    /// Its group or anyone may write it.
+    OthersMayWrite,
+    /// It holds more than this many bytes.
+    TooLong(u64),
+    /// It couldn't be opened, asked about or read, which may be this
+    /// process's own fault and none of the file's.
+    Unread(std::io::Error),
+}
+
+impl std::fmt::Display for Untaken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotPlain => f.write_str(NOT_PLAIN),
+            Self::OthersOwn => f.write_str(OTHERS_OWN),
+            Self::OthersMayWrite => f.write_str(OTHERS_MAY_WRITE),
+            Self::TooLong(most) => write!(f, "it holds more than {most} bytes"),
+            Self::Unread(error) => error.fmt(f),
+        }
+    }
+}
+
+/// Whether the user `me` takes a file as its own to read: one that is
+/// `plain` or not, that the user `owner` owns, and of the mode `mode`.
+/// What it is comes first, since a pipe or a device would hold a read
+/// up until something wrote; then whose it is, root's passing as the
+/// user's own does; then who may write it.
+pub(crate) fn judged(plain: bool, owner: u32, mode: u32, me: u32) -> Result<(), Untaken> {
+    if !plain {
+        return Err(Untaken::NotPlain);
+    }
+    if ![0, me].contains(&owner) {
+        return Err(Untaken::OthersOwn);
+    }
+    if mode & 0o022 != 0 {
+        return Err(Untaken::OthersMayWrite);
+    }
+    Ok(())
+}
 
 /// What the links file at `file` says, refused where a user other than
 /// this one or root owns it, or its group or anyone may write it. The
@@ -408,6 +454,23 @@ pub(crate) const OTHERS_MAY_WRITE: &str = "its group or anyone may write it";
 /// What is judged is what was opened, so a file put in its place between
 /// the two is never read.
 pub(crate) fn read(file: &Path) -> Result<String, String> {
+    read_within(file, u64::MAX).map_err(|why| why.to_string())
+}
+
+/// What the file at `file` says, as [`read`] reads a links file, where
+/// it holds no more than `most` bytes: one longer is refused unread,
+/// so a path that came to name a large file costs no more than asking
+/// after it. Why it isn't taken is told apart, since a file refused
+/// and one this process couldn't read mean different things to whoever
+/// wrote it.
+pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
+    read_as(file, most, rustix::process::getuid().as_raw())
+}
+
+/// What the file at `file` says to the user `me`, as [`read_within`]
+/// reads it for this one: whose the file is is asked of the file
+/// opened, and judged against `me`.
+pub(crate) fn read_as(file: &Path, most: u64, me: u32) -> Result<String, Untaken> {
     use rustix::fs::{Mode, OFlags};
     use std::io::Read as _;
     // Opened without waiting, as a pipe opened to read waits for a writer,
@@ -417,24 +480,29 @@ pub(crate) fn read(file: &Path) -> Result<String, String> {
         OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
         Mode::empty(),
     )
-    .map_err(|error| std::io::Error::from(error).to_string())?;
-    let mut opened = std::fs::File::from(opened);
-    let about = opened.metadata().map_err(|error| error.to_string())?;
-    // A pipe or a device would hold the read up until something wrote.
-    if !about.is_file() {
-        return Err(NOT_PLAIN.to_owned());
+    .map_err(|error| Untaken::Unread(error.into()))?;
+    let opened = std::fs::File::from(opened);
+    let about = opened.metadata().map_err(Untaken::Unread)?;
+    judged(about.is_file(), about.uid(), about.mode(), me)?;
+    if about.len() > most {
+        return Err(Untaken::TooLong(most));
     }
-    if ![0, rustix::process::getuid().as_raw()].contains(&about.uid()) {
-        return Err(OTHERS_OWN.to_owned());
-    }
-    if about.mode() & 0o022 != 0 {
-        return Err(OTHERS_MAY_WRITE.to_owned());
-    }
-    let mut said = String::new();
+    // One byte past the most, so a file that grew since it was asked
+    // after is still told from one that fits.
+    let mut said = Vec::new();
     opened
-        .read_to_string(&mut said)
-        .map_err(|error| error.to_string())?;
-    Ok(said)
+        .take(most.saturating_add(1))
+        .read_to_end(&mut said)
+        .map_err(Untaken::Unread)?;
+    if u64::try_from(said.len()).is_ok_and(|held| held > most) {
+        return Err(Untaken::TooLong(most));
+    }
+    String::from_utf8(said).map_err(|_| {
+        Untaken::Unread(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "stream did not contain valid UTF-8",
+        ))
+    })
 }
 
 /// The lines a links file says, read after read: each whole line, and a
@@ -605,6 +673,69 @@ mod tests {
         assert_eq!(first, ["aquifer-link:tern"]);
         assert_eq!(grown, ["aquifer-link:tern"], "a line still growing waits");
         assert_eq!(settled, ["aquifer-link:tern", "aquifer-link:skiff"]);
+    }
+
+    // Our council on #973 (F30): the rule was tested as it is given a
+    // file's owner and this user, and nothing held that a read gives it
+    // them the right way round, or gives it the file's owner at all.
+    #[test]
+    fn a_read_judges_the_owner_of_the_file_it_opened_against_the_user_it_reads_for() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("links");
+        std::fs::write(&file, "tern\n").expect("written");
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+        std::fs::set_permissions(&file, mode).expect("its mode set");
+        let me = rustix::process::getuid().as_raw();
+        assert_eq!(
+            read_as(&file, u64::MAX, me).map_err(|why| why.to_string()),
+            Ok("tern\n".to_owned())
+        );
+        // Root owns no file a test wrote, so another user is neither
+        // its owner nor root.
+        let another = me.max(1) + 1;
+        assert_eq!(
+            read_as(&file, u64::MAX, another).map_err(|why| why.to_string()),
+            Err(OTHERS_OWN.to_owned())
+        );
+    }
+
+    // Round judge-20261205T085658155-000002 (F55) on #954: who may
+    // own a file had no test, since none can give a file away without
+    // being root; the rule could go, or turn about, and nothing failed.
+    #[test]
+    fn a_file_is_taken_only_as_a_plain_one_this_user_or_root_owns_and_none_other_may_write() {
+        const ME: u32 = 1000;
+        let plain = 0o100_000;
+        for (is_plain, owner, mode, why) in [
+            (true, ME, plain | 0o644, None),
+            (true, ME, plain | 0o600, None),
+            (true, 0, plain | 0o444, None),
+            (true, 1001, plain | 0o644, Some(OTHERS_OWN)),
+            (true, 1001, plain | 0o600, Some(OTHERS_OWN)),
+            (true, ME, plain | 0o664, Some(OTHERS_MAY_WRITE)),
+            (true, ME, plain | 0o646, Some(OTHERS_MAY_WRITE)),
+            (true, 0, plain | 0o664, Some(OTHERS_MAY_WRITE)),
+            // What it is comes before whose it is, and that before
+            // who may write it.
+            (false, ME, 0o644, Some(NOT_PLAIN)),
+            (false, 1001, 0o666, Some(NOT_PLAIN)),
+            (true, 1001, plain | 0o666, Some(OTHERS_OWN)),
+        ] {
+            assert_eq!(
+                judged(is_plain, owner, mode, ME)
+                    .err()
+                    .map(|why| why.to_string()),
+                why.map(str::to_owned),
+                "a file {owner} owns, of mode {mode:o}, plain or not ({is_plain}), read by {ME}"
+            );
+        }
+        assert_eq!(
+            judged(true, ME, plain | 0o644, 0)
+                .err()
+                .map(|why| why.to_string()),
+            Some(OTHERS_OWN.to_owned()),
+            "root takes its own alone"
+        );
     }
 
     #[test]

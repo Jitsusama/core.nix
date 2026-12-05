@@ -18,10 +18,14 @@
 //!
 //! Only a session on another machine is asked for, since a session here
 //! asks the person itself, and only one whose machine is in reach, since
-//! its answer couldn't be carried to it otherwise. Nor is one this node
-//! holds only as a stub another node relayed: a stub says nothing of
-//! what its session wants, so the node whose link carries the session's
-//! own presence is the one to ask. A run goes on while its session is
+//! its answer couldn't be carried to it otherwise. A stub another node
+//! relayed is no session to an ask: it says no time, and a presence
+//! saying none is listed among no machine's sessions
+//! ([`crate::mesh::session`]), so nothing is asked for one, it lowers
+//! nothing and it says nothing of where its session is. The node whose
+//! link carries the session's own presence is the one to ask. A session
+//! of this machine's own is here, whatever its presence says relayed
+//! it. A run goes on while its session is
 //! out of reach or parked where it asked from, since its want is lowered
 //! only by the session's own word: a presence saying it no longer
 //! stands, or the session's end. Each want is run once for the node's
@@ -87,11 +91,6 @@ use crate::record::{Session, State};
 
 /// The kind of want a secret ask is, as the harness says it.
 pub(super) const KIND: &str = "secret-ask";
-
-/// The field of a presence naming the machine its session lives on,
-/// which only a stub a home node relayed holds (PROTOCOL.md's stubs,
-/// `link::stubs`, which keeps its own copy of the name).
-const RELAYED_FROM: &str = "relayedFrom";
 
 /// The most an ask, or the line answering it, may hold: the command
 /// refuses a longer ask, and its answer carries its output cut to less.
@@ -163,10 +162,10 @@ pub(super) struct Asked {
     /// Every session said at all by its own machine, each by its
     /// address, in capitals, and that machine.
     pub present: HashSet<(String, String)>,
-    /// Where the one presence held of each session is, by its id where
-    /// it says one, whatever it says of its state: this machine among
-    /// them.
-    pub on: HashMap<String, Seen>,
+    /// The machine the one presence held of each session is on, by its
+    /// id where it says one, whatever it says of its state: this
+    /// machine among them.
+    pub on: HashMap<String, String>,
     /// The machines a link reaches now: none in what [`asked`] says,
     /// until they are read for it ([`Asking::reached`]). A link carries
     /// no session of another machine once it has ended, so one of these
@@ -238,7 +237,7 @@ impl Asked {
         if let Some(now) = self.left_for(&ran.session, &ran.machine) {
             let took = |teller: &String| {
                 let told = carried.get(teller).and_then(|told| told.get(&ran.session));
-                told.is_some_and(|carry| carry.took(ran, &now.machine))
+                told.is_some_and(|carry| carry.took(ran, now))
             };
             if took(&self.here) || took(&ran.machine) {
                 return Some(Stopped::Moved(now.clone()));
@@ -259,8 +258,8 @@ impl Asked {
 
     /// Where the session `session` is said to be now, if not on
     /// `machine`, as one carried from there is.
-    fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
-        self.on.get(session).filter(|on| on.machine != machine)
+    fn left_for(&self, session: &str, machine: &str) -> Option<&String> {
+        self.on.get(session).filter(|on| *on != machine)
     }
 }
 
@@ -269,28 +268,10 @@ impl Asked {
 pub(super) enum Stopped {
     /// Its session lowered its want, or ended.
     Lowered,
-    /// Its session's presence is on another machine.
-    Moved(Seen),
+    /// Its session's presence is on another machine, the one named.
+    Moved(String),
     /// The machine it asked from was let go since it began.
     LetGo,
-}
-
-/// Where a session's presence is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Seen {
-    /// The machine it lives on: for a stub, the one its `relayedFrom`
-    /// names, never the node that relayed it.
-    pub machine: String,
-    /// Whether it is known here only by a stub another node relayed, so
-    /// this node asks for nothing it wants.
-    pub relayed: bool,
-}
-
-/// The machine a stub another node relayed says its session lives on,
-/// read as a link reads one, by the field; none for a presence that is
-/// its machine's own.
-fn relayed_from(session: &Session) -> Option<&Value> {
-    session.presence.get(RELAYED_FROM)
 }
 
 /// What a session is heard and said by: its address, in capitals, and
@@ -325,7 +306,6 @@ pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
     let asker = |session: &&Session| {
         let known = !session.id.is_empty() && !ask.session.is_empty();
         session.machine == ask.machine
-            && relayed_from(session).is_none()
             && session.address.eq_ignore_ascii_case(&ask.address)
             && (!known || session.id == ask.session)
     };
@@ -340,6 +320,46 @@ pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
             State::Unreachable => true,
         }
     })
+}
+
+/// Whether the session that raised `ask` runs now, on any machine, as
+/// `sessions` say.
+pub(super) fn runs_somewhere(sessions: &[Session], ask: &Ask) -> bool {
+    let running = |session: &&Session| matches!(session.state, State::Busy | State::Idle);
+    let mut running = sessions.iter().filter(running);
+    !ask.session.is_empty() && running.any(|session| session.id == ask.session)
+}
+
+/// Whether the session that raised `ask` left the machine it asked
+/// from on a carry and runs nowhere since, so an answer steered there
+/// now would wait in an inbox its session never reads, or find none:
+/// a carry takes no inbox along. `told` is the carries this node told
+/// of and those the node of that machine did, each the newest first:
+/// the two believed of where a session has moved ([`Asked::stops`]).
+/// The newest of that session either tells of says so, each by
+/// itself, where its session left on it from that machine, refusing
+/// nothing, and it was ordered no earlier than the want was raised.
+/// The want is timed by its machine's clock and so is a carry that
+/// machine's node tells of, but one this node asked for is timed by
+/// this node's as its answer came, so a machine whose clock runs
+/// ahead of this node's by more than that took is held nothing for.
+/// One only ordered says nothing, since its session runs there still
+/// and waits on its answer; nor does any once `sessions` say the
+/// session runs, there again or where it landed.
+pub(super) fn gone_on_a_carry(told: [&[Value]; 2], sessions: &[Session], ask: &Ask) -> bool {
+    let since = ask.want.rsplit_once('@');
+    let since = since.and_then(|(_, at)| at.parse::<jiff::Timestamp>().ok());
+    let left = |told: &[Value]| {
+        let carries = told.iter().filter_map(Took::of);
+        let mut its = carries.filter(|(session, _)| *session == ask.session);
+        its.next().is_some_and(|(_, carry)| {
+            let since = since.zip(carry.at);
+            carry.left
+                && carry.between.0 == ask.machine
+                && since.is_some_and(|(since, at)| since <= at)
+        })
+    };
+    !ask.session.is_empty() && !runs_somewhere(sessions, ask) && told.into_iter().any(left)
 }
 
 /// Whether a steer that failed saying `error` wrote nothing and may yet
@@ -358,8 +378,8 @@ pub(super) fn unwritten(error: &str) -> bool {
 
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
-/// reach whose presence is its machine's own, not a stub another node
-/// relayed, which says nothing of what its session wants. A word that
+/// reach. Each is a session by its machine's own presence: a stub
+/// another node relayed is read as none, so none comes here. A word that
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
@@ -369,31 +389,12 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
         ..Asked::default()
     };
     for session in sessions {
-        // A stub tells only where its session runs, and one naming no
-        // machine not even that.
-        let relayed = relayed_from(session);
-        let lives_on = match relayed {
-            None => {
-                said.present.insert(place(session));
-                Some(&session.machine[..])
-            }
-            // A session living here, or on the node that relays it, is
-            // no stub, so such a name places it no more than none does.
-            Some(machine) => {
-                let named = machine.as_str().filter(|named| !named.is_empty());
-                named.filter(|named| *named != session.machine && *named != here)
-            }
-        };
-        if let Some(machine) = lives_on.filter(|_| !session.id.is_empty()) {
-            let on = Seen {
-                machine: machine.to_owned(),
-                relayed: relayed.is_some(),
-            };
-            said.on.insert(session.id.clone(), on);
+        said.present.insert(place(session));
+        if !session.id.is_empty() {
+            said.on.insert(session.id.clone(), session.machine.clone());
         }
     }
-    let own = |session: &&Session| session.machine != here && relayed_from(session).is_none();
-    for session in sessions.iter().filter(own) {
+    for session in sessions.iter().filter(|session| session.machine != here) {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
         if running || (session.state == State::Ended && !parked) {
@@ -1150,16 +1151,6 @@ mod tests {
         .unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
     }
 
-    /// `session` as the stub the home node kestrel relays of it, where
-    /// it lives on `machine`: kept under kestrel's name, `relayedFrom`
-    /// naming where it lives, and nothing of what it wants.
-    fn stub_of(session: &Session, machine: &str) -> Session {
-        let mut stub = session.clone();
-        stub.machine = "kestrel".to_owned();
-        stub.presence = json!({"relayedFrom": machine, "state": "idle"}).into();
-        stub
-    }
-
     /// A carry of `session` from `from` to `to`, ordered after the want
     /// [`wanting`] gives it was raised, as a node tells of one that left
     /// ([`crate::carry::kept::told`]).
@@ -1406,7 +1397,6 @@ mod tests {
         // Tern's node told of each carry made below, but for the last.
         let to_wren = [
             ("tern", carry("aaaaaa", "tern", "wren")),
-            ("tern", carry("bbbbbb", "tern", "wren")),
             ("tern", carry("eeeeee", "tern", "wren")),
         ];
         asking.told(&carries(&to_wren));
@@ -1425,13 +1415,6 @@ mod tests {
         asking.told(&carries(&told));
         let home = carried(&landed, "HOME22", "skiff");
         assert!(run(&home).is_empty(), "none is run for it");
-        assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
-
-        // Carried behind another node, it is known only by a stub.
-        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
-        let (_, mut stopped) = run(&on_tern).pop().expect("one");
-        let relayed = stub_of(&on_tern, "wren");
-        assert!(run(&relayed).is_empty(), "a stub asks for nothing");
         assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
 
         // Parked where it landed, it has left where it asked from too.
@@ -1493,10 +1476,7 @@ mod tests {
         asking.told(&carries(&[("tern", taken())]));
         assert!(look(claims).is_empty(), "nothing more is asked for");
         assert_eq!(stopped.try_recv(), Ok(()), "carried, the ask it left goes");
-        let on_wren = Seen {
-            machine: "wren".to_owned(),
-            relayed: false,
-        };
+        let on_wren = "wren".to_owned();
         assert_eq!(asking.taken_back(&ask), Stopped::Moved(on_wren));
     }
 
@@ -1523,47 +1503,92 @@ mod tests {
         assert!(asking.unsettled(), "only tern says whether it ended");
     }
 
-    // 259FDF08 (38ccd3bc): a home node tells its other links of a
-    // worker's sessions as stubs, so a second node given the command
-    // would ask the person again for a session its own link never
-    // carried, should a stub come to say what its session wants.
-    #[test]
-    fn a_stub_another_node_relayed_neither_asks_nor_lowers() {
-        let on_wren = wanting("AAAAAA", "wren", KIND, Some("{}"));
-        let mut wants = stub_of(&on_wren, "wren");
-        let mut presence = (*wants.presence).clone();
-        presence["wanting"] = on_wren.presence["wanting"].clone();
-        wants.presence = presence.into();
-        assert!(asks(&[wants]).is_empty(), "a stub's want isn't asked for");
-        // As a home node relays one today, it says nothing of what is
-        // wanted, so one of the machine an ask came from lowers nothing.
+    // The council on this change (round -000051 F2, F8, F9, F13): a
+    // session of this machine's own that says `relayedFrom` is no stub,
+    // yet an ask read it as living where the field named, so whatever
+    // wrote its presence here chose where the session was read to be.
+    // And nothing drove a stub, as a link keeps one, from the store to
+    // the asks.
+    #[tokio::test]
+    async fn a_session_here_is_here_whatever_it_says_relayed_it() {
         let asking = Asking::new(shell("true")).expect("a command");
-        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
-        let (_, mut stopped) = asking
-            .moved(&asked(std::slice::from_ref(&on_tern), "skiff"))
-            .pop()
-            .expect("one");
-        let relayed = asked(&[stub_of(&on_tern, "tern")], "skiff");
-        assert!(asking.moved(&relayed).is_empty(), "a stub asks for nothing");
-        assert!(
-            stopped.try_recv().is_err(),
-            "held only as a stub where it asked from, its ask goes on"
-        );
-        // Nor does one naming no machine, the node that relayed it or
-        // this one say where its session is.
-        for unnamed in [json!(true), json!(""), json!("kestrel"), json!("skiff")] {
-            let mut nowhere = stub_of(&on_tern, "tern");
-            nowhere.presence = json!({"relayedFrom": unnamed, "state": "idle"}).into();
-            let unplaced = asked(&[nowhere], "skiff");
-            assert!(asking.moved(&unplaced).is_empty(), "it asks for nothing");
-            assert!(stopped.try_recv().is_err(), "and the ask goes on");
+        let look = |session: &Session| {
+            let sessions = std::slice::from_ref(session);
+            asking.moved(&asked(sessions, "skiff"))
+        };
+        // Tern's node told of a carry of each here.
+        asking.told(&carries(&[
+            ("tern", carry("aaaaaa", "tern", "skiff")),
+            ("tern", carry("bbbbbb", "tern", "skiff")),
+            ("tern", carry("cccccc", "tern", "skiff")),
+            ("tern", carry("dddddd", "tern", "skiff")),
+        ]));
+        let here = |asker: &Session, names: &Value| {
+            let mut landed = carried(asker, "HOME22", "skiff");
+            let mut presence = (*landed.presence).clone();
+            presence["relayedFrom"] = names.clone();
+            landed.presence = presence.into();
+            landed
+        };
+        let named = [json!("wren"), json!("skiff"), json!(""), json!(true)];
+        for (address, names) in ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD"].iter().zip(&named) {
+            let asker = wanting(address, "tern", KIND, Some("{}"));
+            let (_, mut stopped) = look(&asker).pop().expect("one");
+            let landed = here(&asker, names);
+            assert!(look(&landed).is_empty(), "here, it asks the person itself");
+            assert_eq!(
+                stopped.try_recv(),
+                Ok(()),
+                "carried here, the ask it left goes, whatever it names: {names}"
+            );
         }
-        // Gone from a machine a link reaches, a session has ended,
-        // whatever stub of it another node still relays.
-        let mut gone = asked(&[stub_of(&on_tern, "tern")], "skiff");
-        gone.linked.insert("tern".to_owned());
-        assert!(asking.moved(&gone).is_empty(), "nothing is asked for");
-        assert_eq!(stopped.try_recv(), Ok(()), "and its ask is taken back");
+        // Nor has it gone where the field names, though a carry of it
+        // there was told of: a machine has only so many asks at once,
+        // so this one is of a look of its own.
+        let asking = Asking::new(shell("true")).expect("a command");
+        asking.told(&carries(&[("tern", carry("eeeeee", "tern", "wren"))]));
+        let look = |session: &Session| {
+            let sessions = std::slice::from_ref(session);
+            asking.moved(&asked(sessions, "skiff"))
+        };
+        let asker = wanting("EEEEEE", "tern", KIND, Some("{}"));
+        let (_, mut stopped) = look(&asker).pop().expect("one");
+        assert!(
+            look(&here(&asker, &json!("wren"))).is_empty(),
+            "none is run"
+        );
+        assert!(stopped.try_recv().is_err(), "said here, its ask stands");
+
+        // A stub as a link keeps one says no time, so the node reads
+        // it as no session, whatever it says its session wants.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let wants = wanting("FFFFFF", "wren", KIND, Some("{}"));
+        let mut stub = json!({
+            "session": "ffffff",
+            "addresses": ["FFFFFF"],
+            "groups": [],
+            "relayedFrom": "wren",
+            "state": "idle",
+            "wanting": wants.presence["wanting"],
+        });
+        let read = |stub: &Value| {
+            shared
+                .store
+                .start_elsewhere("ffffff", "kestrel", stub.clone());
+            shared.read_sessions();
+            asked(&shared.lock().state.sessions(), "skiff")
+        };
+        let said = read(&stub);
+        assert!(said.asks.is_empty(), "a stub's want isn't asked for");
+        assert!(said.present.is_empty(), "it is no session of kestrel's");
+        assert!(said.on.is_empty(), "and places its session nowhere");
+        // Only the time it lacks keeps it from being one.
+        stub["at"] = json!("2026-12-02T19:00:00Z");
+        let [ask] = &read(&stub).asks[..] else {
+            panic!("kept with a time, it would be asked for as kestrel's");
+        };
+        assert_eq!((&ask.address[..], &ask.machine[..]), ("FFFFFF", "kestrel"));
     }
 
     // The council on this change: nothing drove a node's own asks
@@ -1614,19 +1639,19 @@ mod tests {
             .filter(|line| line.contains(" is put to the person"));
         assert_eq!(put.count(), 2, "each was put once: {said:?}");
 
-        // Carried behind another node, nothing here asks for it.
+        // Carried where only this node told of its carry, the ask it
+        // left is taken back too, and parked there it asks nothing.
         let asker = wanting("BBBBBB", "tern", KIND, Some("{}"));
         shared.lock().state.set_sessions(vec![asker.clone()]);
         shared.ask_secrets();
         line_saying("from BBBBBB on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
-        let relayed = stub_of(&asker, "wren");
-        shared.lock().state.set_sessions(vec![relayed]);
+        let resting = parked(&carried(&asker, "RESTED", "wren"));
+        shared.lock().state.set_sessions(vec![resting]);
         shared.ask_secrets();
         assert_eq!(
-            line_saying("behind another node").await,
+            line_saying("from BBBBBB on tern was taken back").await,
             "the secret ask from BBBBBB on tern was taken back, \
-             its session said to be on wren now, behind another node, \
-             so it isn't asked for from here"
+             its session said to be on wren now"
         );
 
         // Said on wren by no carry but the one wren's own node tells
@@ -2031,6 +2056,540 @@ mod tests {
         ended.expect("it is let go").expect("its task ends whole");
     }
 
+    /// The ask `asker` raised, wherever it runs.
+    fn ask_of(asker: &Session) -> Ask {
+        Ask {
+            session: asker.id.clone(),
+            address: asker.address.clone(),
+            machine: asker.machine.clone(),
+            want: format!("{KIND}@2026-12-02T18:59:00Z"),
+            asked: "{}".to_owned(),
+            quest: None,
+        }
+    }
+
+    /// Has `shared` answer `ask`, saying how that went after `who`.
+    fn answering(shared: &Shared<Memory>, ask: Ask, who: &str) -> tokio::task::JoinHandle<()> {
+        let asking = shared.secret_asks.clone().expect("it asks for secrets");
+        let said = [" was given", " wasn't given"].map(|how| format!("{who}{how}"));
+        let node = shared.clone();
+        tokio::spawn(async move {
+            let line = r#"{"state":"ran"}"#;
+            node.answer_kept(&asking, &ask, line, said).await;
+        })
+    }
+
+    /// A node answering the ask of CCCCCC, a session here that left on
+    /// a carry to wren this node told of and is said nowhere since: the
+    /// node, where its inbox would be made, the session, the answering.
+    fn answering_one_gone(
+        dir: &Path,
+    ) -> (
+        Shared<Memory>,
+        std::path::PathBuf,
+        Session,
+        tokio::task::JoinHandle<()>,
+    ) {
+        let shared = asking_node(dir, r#"{"state":"ran"}"#);
+        let asker = wanting("CCCCCC", "skiff", KIND, Some("{}"));
+        let left = carry("cccccc", "skiff", "wren");
+        let told = shared.store.put_told_carries("skiff", &[left]);
+        told.expect("the carry is told");
+        let answering = answering(&shared, ask_of(&asker), "its answer");
+        (shared, dir.join("steer").join("CCCCCC"), asker, answering)
+    }
+
+    /// Has `shared` judge `sessions` as the sessions' next word.
+    fn word(shared: &Shared<Memory>, sessions: Vec<Session>) {
+        shared.lock().state.set_sessions(sessions);
+        shared.ask_secrets();
+    }
+
+    /// Has `shared` answer the ask of `one`, which is steered at once
+    /// and not held: the line saying how that went.
+    async fn answered_unheld(shared: &Shared<Memory>, one: &Session) -> String {
+        let answering = answering(shared, ask_of(one), &one.address);
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it isn't held").expect("its task ends whole");
+        line_saying(&format!("{} wasn't given", one.address)).await
+    }
+
+    /// Holds the answer of CCCCCC for its carry in a node under `dir`,
+    /// then has it judge `sessions`, at which it is let go with
+    /// nothing written: the line saying why.
+    async fn held_then_let_go(dir: &Path, sessions: Vec<Session>) -> String {
+        let (shared, inbox, _, answering) = answering_one_gone(dir);
+        line_saying(" yet: its session left skiff on a carry").await;
+        word(&shared, sessions);
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is let go").expect("its task ends whole");
+        assert!(!inbox.exists(), "nothing was written for it");
+        line_saying("its answer wasn't given: ").await
+    }
+
+    /// Has the hour an answer is kept pass at once.
+    async fn an_hour_passes() {
+        tokio::time::pause();
+        tokio::time::advance(ANSWER_KEPT).await;
+        tokio::time::resume();
+    }
+
+    // Row 21 (259FDF08 c38e5dab): a carry takes no inbox along, so an
+    // answer steered where its session left on one was written for a
+    // session that never reads it there, or dropped as it found none.
+    #[tokio::test]
+    async fn an_answer_is_held_while_its_session_has_left_on_a_carry() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, inbox, asker, answering) = answering_one_gone(dir.path());
+        assert_eq!(
+            line_saying("its answer w").await,
+            "its answer wasn't given yet: its session left skiff on a carry \
+             and is said to run nowhere since"
+        );
+        // Parked where it left, it would take what is steered there,
+        // and the carries can't be read at the sessions' next word:
+        // unread is not none told, so it is held still.
+        shared.store.fail_told_reads(true);
+        word(&shared, vec![parked(&asker)]);
+        let unread = line_saying(" told of its carries can't be read, so ").await;
+        assert!(unread.starts_with("what skiff told of its carries can't be read"));
+        // And at the word after, which reads them again.
+        let failed = shared.store.told_reads_failed();
+        word(&shared, vec![parked(&asker)]);
+        let read = tokio::time::timeout(PATIENCE, async {
+            while shared.store.told_reads_failed() == failed {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        read.await.expect("the carries are read again at that word");
+        assert!(!inbox.exists(), "nothing is written while it is held");
+        // Landed on wren, it takes nothing here.
+        shared.store.fail_told_reads(false);
+        let landed = wanting("CCCCCC", "skiff", "question", None);
+        word(&shared, vec![carried(&landed, "CCCCCC", "wren")]);
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is let go").expect("its task ends whole");
+        assert_eq!(
+            line_saying("its answer wasn't given: ").await,
+            "its answer wasn't given: its session no longer stands there to take it"
+        );
+        assert!(!inbox.exists(), "and nothing was written at any word");
+        // Held through three judgings, and unread at two, the log said
+        // each once.
+        let said = crate::lines::said();
+        let times = |part: &str| said.iter().filter(|line| line.contains(part)).count();
+        assert_eq!(times(" yet: its session left skiff "), 1, "{said:?}");
+        assert_eq!(times(" told of its carries can't be read"), 1, "{said:?}");
+    }
+
+    // The council on the rebuild: only this node and the machine an ask
+    // came from are believed of a carry, and the other tests here tell
+    // one as this node's own. The cases of one of the two unread beside
+    // the other read (-000051) are steps here, not tests of their own:
+    // they held before they were pinned.
+    #[tokio::test]
+    async fn an_answer_is_held_by_what_its_machines_node_told_and_no_bystanders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let [told, bystood, unread, late, ours] =
+            ["AAAAAA", "BBBBBB", "DDDDDD", "EEEEEE", "FFFFFF"]
+                .map(|name| wanting(name, "tern", KIND, Some("{}")));
+        let left = |one: &Session| carry(&one.id, "tern", "wren");
+        // Tern's own node tells that three of them left it, this node
+        // that one more did, and osprey, a bystander, says so of the
+        // last.
+        let terns = [left(&told), left(&unread), left(&late)];
+        let terns = shared.store.put_told_carries("tern", &terns);
+        terns.expect("tern's carries are told");
+        let own = shared.store.put_told_carries("skiff", &[left(&ours)]);
+        own.expect("this node's carries are told");
+        let ospreys = shared.store.put_told_carries("osprey", &[left(&bystood)]);
+        ospreys.expect("osprey's carries are told");
+        let held = answering(&shared, ask_of(&told), "AAAAAA");
+        assert_eq!(
+            line_saying("AAAAAA wasn't given").await,
+            "AAAAAA wasn't given yet: its session left tern on a carry \
+             and is said to run nowhere since"
+        );
+        let said = answered_unheld(&shared, &bystood).await;
+        assert!(!said.contains(" yet: "), "a bystander's holds none: {said}");
+        // Tern's unread, no other is held, though tern told that it
+        // left: this node's own, read, says nothing of it.
+        shared.store.fail_told_reads_of("tern", true);
+        let said = answered_unheld(&shared, &unread).await;
+        assert!(!said.contains(" yet: "), "unread, no other is held: {said}");
+        line_saying("what tern told of its carries can't be read, so ").await;
+        one_held_through_a_teller_unread(&shared, &held).await;
+        // Tern's unread again, one is held by what this node's own,
+        // read, told.
+        shared.store.fail_told_reads_of("tern", true);
+        let failed = shared.store.told_reads_failed();
+        let own = answering(&shared, ask_of(&ours), "FFFFFF");
+        assert_eq!(
+            line_saying("FFFFFF wasn't given").await,
+            "FFFFFF wasn't given yet: its session left tern on a carry \
+             and is said to run nowhere since"
+        );
+        let failed = shared.store.told_reads_failed() - failed;
+        assert_eq!(failed, 1, "tern's was unread as it was judged");
+        shared.store.fail_told_reads_of("tern", false);
+        // This node's own unread, one more is held by what tern, read,
+        // told.
+        shared.store.fail_told_reads_of("skiff", true);
+        let more = answering(&shared, ask_of(&late), "EEEEEE");
+        assert_eq!(
+            line_saying("EEEEEE wasn't given").await,
+            "EEEEEE wasn't given yet: its session left tern on a carry \
+             and is said to run nowhere since"
+        );
+        assert_eq!(unread_said("skiff"), 1, "said of the one unread");
+        // And those held stay held through it, at two words more.
+        let all = [&held, &own, &more];
+        let made = shared.store.told_reads_made();
+        word(&shared, Vec::new());
+        read_with_held(&shared, made + 6, &all).await;
+        word(&shared, Vec::new());
+        read_with_held(&shared, made + 12, &all).await;
+        assert_eq!(unread_said("skiff"), 1, "said once through its outage");
+        // Read again, those held go as their sessions land elsewhere.
+        shared.store.fail_told_reads_of("skiff", false);
+        let landed = ["AAAAAA", "EEEEEE", "FFFFFF"].map(|name| {
+            let landed = wanting(name, "tern", "question", None);
+            carried(&landed, name, "wren")
+        });
+        word(&shared, landed.to_vec());
+        for held in [held, more, own] {
+            let ended = tokio::time::timeout(PATIENCE, held).await;
+            ended.expect("it is let go").expect("its task ends whole");
+        }
+    }
+
+    // The same council (-000051): an ask naming no session can't be
+    // held for a carry, so nothing told is read for it.
+    #[tokio::test]
+    async fn an_answer_for_an_ask_naming_no_session_reads_no_carries_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let mut nameless = ask_of(&wanting("GGGGGG", "tern", KIND, Some("{}")));
+        nameless.session = String::new();
+        shared.store.fail_told_reads(true);
+        let answering = answering(&shared, nameless, "GGGGGG");
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it isn't held").expect("its task ends whole");
+        let said = line_saying("GGGGGG wasn't given").await;
+        assert!(!said.contains(" yet: "), "it is steered at once: {said}");
+        assert_eq!(
+            shared.store.told_reads_made(),
+            0,
+            "and no carries told are read for it"
+        );
+        assert_eq!(
+            unread_said("skiff") + unread_said("tern"),
+            0,
+            "so neither is said unread for it"
+        );
+    }
+
+    /// How many times the log said what `teller` told of its carries
+    /// can't be read.
+    fn unread_said(teller: &str) -> usize {
+        let line = format!("what {teller} told of its carries can't be read, so ");
+        let said = crate::lines::said().into_iter();
+        said.filter(|said| said.starts_with(&line)).count()
+    }
+
+    /// Waits until `shared`'s store has made `made` reads of one
+    /// machine's told carries, each answer of `held` held meanwhile.
+    async fn read_with_held(
+        shared: &Shared<Memory>,
+        made: usize,
+        held: &[&tokio::task::JoinHandle<()>],
+    ) {
+        let read = tokio::time::timeout(PATIENCE, async {
+            while shared.store.told_reads_made() < made {
+                let all = held.iter().all(|one| !one.is_finished());
+                assert!(all, "one held stays held, a teller unread");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        read.await.expect("the carries told are read at that word");
+    }
+
+    /// With tern's told carries unread and this node's own saying
+    /// nothing of it, has `shared` judge three times more, tern's read
+    /// at the second: `held`, held by what tern told, stays so, and
+    /// the log says tern's can't be read once for the first outage and
+    /// again for the next. It leaves them reading.
+    async fn one_held_through_a_teller_unread(
+        shared: &Shared<Memory>,
+        held: &tokio::task::JoinHandle<()>,
+    ) {
+        let whole: Vec<String> = shared.store.told_carries().into_keys().collect();
+        assert_eq!(
+            whole,
+            ["osprey", "skiff"],
+            "read whole, only tern's is left out"
+        );
+        let (made, failed) = (
+            shared.store.told_reads_made(),
+            shared.store.told_reads_failed(),
+        );
+        word(shared, Vec::new());
+        read_with_held(shared, made + 2, &[held]).await;
+        let failed = shared.store.told_reads_failed() - failed;
+        assert_eq!(failed, 1, "tern's was unread at that word");
+        // They read at the next word, by when the first's are read.
+        shared.store.fail_told_reads_of("tern", false);
+        word(shared, Vec::new());
+        read_with_held(shared, made + 4, &[held]).await;
+        assert!(!held.is_finished(), "one held stays held, a teller unread");
+        assert_eq!(
+            (unread_said("tern"), unread_said("skiff")),
+            (1, 0),
+            "said once through one outage, and of the one unread"
+        );
+        // And fail again at the word after.
+        shared.store.fail_told_reads_of("tern", true);
+        word(shared, Vec::new());
+        let again = tokio::time::timeout(PATIENCE, async {
+            while unread_said("tern") < 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        again.await.expect("the next outage is said again");
+        shared.store.fail_told_reads_of("tern", false);
+        assert!(!held.is_finished(), "and it is held through that too");
+    }
+
+    // The same council: one held was let go only as its session landed
+    // elsewhere or its hour was up, whatever the sessions said since.
+    #[tokio::test]
+    async fn an_answer_held_for_a_carry_is_not_given_once_its_session_wants_it_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Its session runs here again, wanting a question answered now.
+        let lowered = wanting("CCCCCC", "skiff", "question", None);
+        assert_eq!(
+            held_then_let_go(dir.path(), vec![lowered]).await,
+            "its answer wasn't given: its session no longer stands there to take it"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_answer_held_for_a_carry_is_let_go_once_another_goes_by_its_address() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut other = wanting("CCCCCC", "skiff", "question", None);
+        other.id = "another".to_owned();
+        assert_eq!(
+            held_then_let_go(dir.path(), vec![other]).await,
+            "its answer wasn't given: another session goes by CCCCCC there now",
+            "at that word, not held on to its hour"
+        );
+    }
+
+    // And the hour of one held from the first, never steered.
+    #[tokio::test]
+    async fn an_answer_held_to_its_hour_is_steered_once_to_its_session_parked_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, inbox, asker, answering) = answering_one_gone(dir.path());
+        line_saying(" yet: its session left skiff on a carry").await;
+        // Parked where it left, it stands there to take it, which no
+        // word of the sessions says before the hour is up.
+        shared.lock().state.set_sessions(vec![parked(&asker)]);
+        assert!(!inbox.exists(), "nothing is written while it is held");
+        an_hour_passes().await;
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is answered").expect("its task ends whole");
+        assert_eq!(
+            line_saying("answer was given").await,
+            "its answer was given"
+        );
+        assert!(inbox.is_dir(), "steered the once, it is in its inbox");
+    }
+
+    #[tokio::test]
+    async fn an_answer_held_to_its_hour_is_let_go_where_its_session_is_said_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_shared, inbox, _, answering) = answering_one_gone(dir.path());
+        line_saying(" yet: its session left skiff on a carry").await;
+        an_hour_passes().await;
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended
+            .expect("it is held no longer")
+            .expect("its task ends whole");
+        assert_eq!(
+            line_saying("its answer wasn't given: ").await,
+            "its answer wasn't given: its session no longer stands there to take it"
+        );
+        assert!(!inbox.exists(), "and nothing was written");
+    }
+
+    #[tokio::test]
+    async fn an_answer_held_for_a_carry_is_given_once_its_session_runs_there_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, inbox, asker, answering) = answering_one_gone(dir.path());
+        let held = line_saying("its answer w").await;
+        assert!(held.contains(" yet: its session left skiff "), "{held}");
+        assert!(!inbox.exists(), "nothing is written while it is held");
+        // The carry came to nothing, and its session runs here again.
+        word(&shared, vec![asker]);
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is answered").expect("its task ends whole");
+        assert_eq!(
+            line_saying("answer was given").await,
+            "its answer was given"
+        );
+        assert!(inbox.is_dir(), "and it is in its inbox");
+    }
+
+    // The same ruling, (3): one whose steer had failed and that was then
+    // held was let go at the hour with no last steer.
+    #[tokio::test]
+    async fn an_answer_held_after_its_steer_failed_is_steered_once_more_at_its_hour() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("CCCCCC", "skiff", KIND, Some("{}"));
+        // A file stands where its inbox would be made.
+        let inbox = dir.path().join("steer").join("CCCCCC");
+        std::fs::create_dir_all(dir.path().join("steer")).expect("the inboxes are made");
+        std::fs::write(&inbox, "").expect("a file in its place");
+        shared.lock().state.set_sessions(vec![asker.clone()]);
+        let answering = answering(&shared, ask_of(&asker), "its answer");
+        let yet = line_saying("its answer wasn't given yet: ").await;
+        assert!(yet.contains(": its inbox refused it: "), "kept: {yet}");
+        // Its session leaves on a carry, so it is held, which the log
+        // says as what it waits on changes.
+        let left = carry("cccccc", "skiff", "wren");
+        let told = shared.store.put_told_carries("skiff", &[left]);
+        told.expect("the carry is told");
+        word(&shared, Vec::new());
+        line_saying(" yet: its session left skiff on a carry").await;
+        // Its inbox can be made by now and its session runs here again,
+        // which no word of the sessions says before the hour is up.
+        std::fs::remove_file(&inbox).expect("the file goes");
+        shared.lock().state.set_sessions(vec![asker]);
+        an_hour_passes().await;
+        let ended = tokio::time::timeout(PATIENCE, answering).await;
+        ended.expect("it is answered").expect("its task ends whole");
+        assert_eq!(
+            line_saying("answer was given").await,
+            "its answer was given"
+        );
+        assert!(inbox.is_dir(), "steered a last time, it is in its inbox");
+    }
+
+    // The council on the first build: a machine telling of carries
+    // could have as many answers held for it as it chose.
+    #[tokio::test]
+    async fn no_more_answers_are_held_for_carries_than_are_kept_for_a_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let names = ["AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE"];
+        let sessions = names.map(|name| wanting(name, "tern", KIND, Some("{}")));
+        // Each left tern on a carry this node asked tern's node to make.
+        let left = sessions
+            .each_ref()
+            .map(|one| carry(&one.id, "tern", "wren"));
+        let told = shared.store.put_told_carries("skiff", &left);
+        told.expect("the carries are told");
+        let [held @ .., last] = sessions;
+        let mut kept = Vec::new();
+        for one in held {
+            kept.push(answering(&shared, ask_of(&one), &one.address));
+            let yet = format!("{} wasn't given yet: its session left tern ", one.address);
+            line_saying(&yet).await;
+        }
+        assert_eq!(
+            kept.len(),
+            EACH_MACHINE,
+            "as many as are kept for a machine"
+        );
+        // The fifth is steered at once, as it was before any was held.
+        let fifth = answering(&shared, ask_of(&last), &last.address);
+        let ended = tokio::time::timeout(PATIENCE, fifth).await;
+        ended.expect("it isn't held").expect("its task ends whole");
+        let said = line_saying("EEEEEE wasn't given").await;
+        assert!(
+            !said.contains(" yet: "),
+            "steered once and not held: {said}"
+        );
+        // Those held go as their sessions land elsewhere.
+        let landed = names.map(|name| {
+            let landed = wanting(name, "tern", "question", None);
+            carried(&landed, name, "wren")
+        });
+        word(&shared, landed.to_vec());
+        for one in kept {
+            let ended = tokio::time::timeout(PATIENCE, one).await;
+            ended.expect("it is let go").expect("its task ends whole");
+        }
+    }
+
+    #[test]
+    fn an_answer_is_held_only_for_a_carry_its_session_left_on_and_runs_nowhere_since() {
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let ask = asks(std::slice::from_ref(&asker)).remove(0);
+        let held = |here: &[Value], there: &[Value], sessions: &[Session]| {
+            gone_on_a_carry([here, there], sessions, &ask)
+        };
+        let left = || carry("aaaaaa", "tern", "wren");
+        // As this node tells of one it asked tern's node to make, in the
+        // line it keeps of it, or as tern's node tells of its own; its
+        // session said nowhere, or parked or out of reach where it left.
+        let line = json!({
+            "at": "2026-12-02T19:05:00Z", "by": "person", "session": "aaaaaa",
+            "address": "AAAAAA", "quest": "QEST-20261202-AB12CD", "from": "tern",
+            "to": "wren", "left": true,
+        });
+        assert!(
+            held(&[line], &[], &[]),
+            "as this node tells of one it asked"
+        );
+        assert!(
+            held(&[], &[left()], &[parked(&asker)]),
+            "as its machine's does"
+        );
+        let mut away = asker.clone();
+        away.state = State::Unreachable;
+        assert!(held(&[left()], &[], &[away]), "out of reach where it left");
+        // Not one only ordered, whose session runs there still and waits
+        // on its answer; nor one refused, one of another session, one
+        // from elsewhere, one ordered before it asked or at no time.
+        for told in [
+            but(left(), "left", json!(false)),
+            but(left(), "refused", json!("it is busy")),
+            carry("bbbbbb", "tern", "wren"),
+            carry("aaaaaa", "osprey", "wren"),
+            but(left(), "at", json!("2026-12-02T18:58:59Z")),
+            but(left(), "at", Value::Null),
+        ] {
+            let one = std::slice::from_ref(&told);
+            assert!(!held(one, &[], &[]) && !held(&[], one, &[]), "{told}");
+        }
+        // One ordered the second the want was raised is no earlier.
+        let at_once = but(left(), "at", json!("2026-12-02T18:59:00Z"));
+        assert!(held(&[at_once], &[], &[]), "ordered as it asked");
+        // Nor once its session runs, there again or where it landed.
+        assert!(!held(&[left()], &[], std::slice::from_ref(&asker)), "back");
+        let landed = carried(&asker, "AAAAAA", "wren");
+        assert!(!held(&[left()], &[], &[landed]), "landed elsewhere");
+        // The newest carry of it either tells of is the one that says,
+        // whatever is told of other sessions since, and each teller's
+        // by itself: neither takes back what the other tells.
+        let ordered = but(left(), "left", json!(false));
+        assert!(
+            !held(&[ordered.clone(), left()], &[], &[]),
+            "ordered again since"
+        );
+        let others = carry("bbbbbb", "tern", "wren");
+        assert!(held(&[others, left()], &[], &[]), "another's since");
+        assert!(held(&[left()], &[ordered], &[]), "this node's own says");
+        // Nor is one held for an ask that names no session.
+        let mut unnamed = ask.clone();
+        unnamed.session.clear();
+        let nameless = but(left(), "session", json!(""));
+        assert!(!gone_on_a_carry([&[nameless], &[]], &[], &unnamed), "no id");
+    }
+
     #[test]
     fn an_answer_is_kept_only_for_a_session_still_there_to_take_it() {
         let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
@@ -2047,9 +2606,6 @@ mod tests {
         let lowered = wanting("AAAAAA", "tern", "question", None);
         assert!(!stands(lowered), "wanting it no more");
         assert!(!stands(carried(&asker, "AAAAAA", "wren")), "said elsewhere");
-        let mut stub = stub_of(&asker, "wren");
-        stub.machine = "tern".to_owned();
-        assert!(!stands(stub), "a stub there is not its session");
         let mut other = asker.clone();
         other.id = "another".to_owned();
         assert!(!stands(other), "another goes by its address there");

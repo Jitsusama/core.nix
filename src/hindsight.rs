@@ -5,6 +5,10 @@
 //! placements or more to one machine within a minute while another had
 //! more headroom. Both are what a weight set is tuned against, so they
 //! are measured the same way on every machine, from what each keeps.
+//!
+//! A start onto a machine that costs money being filled tightest first
+//! passed the roomier ones on purpose, so it is neither: it is counted
+//! apart and judged by whether its machine was over a minute on.
 
 use std::collections::BTreeMap;
 
@@ -14,9 +18,13 @@ use crate::balance::Reading;
 use crate::placement::{Judgement, NEAR_BEST, Placement};
 use crate::placements::Record;
 
+mod filled;
+
+pub use filled::Crowded;
+
 /// The name of what these measures mean. A new definition gets a new
 /// name, so lines kept under an old one are never read as the new.
-pub const MEASURES: &str = "hindsight/1";
+pub const MEASURES: &str = "hindsight/2";
 
 /// How long after a placement its machine is judged: long enough for
 /// the work to start and its load to show in the balance.
@@ -32,11 +40,11 @@ pub const HERD_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_secs(60
 /// How many placements to one machine within [`HERD_WITHIN`] are a herd.
 pub const HERD_OF: usize = 3;
 
-/// The share of judged placements regretted past which placement is
-/// flagged as choosing badly.
+/// The share of judged placements regretted, or of those that filled a
+/// machine crowded, past which placement is flagged as choosing badly.
 pub const REGRETFUL: f64 = 0.1;
 
-/// The fewest judged placements a share of regrets is flagged on, so one
+/// The fewest judged placements either share is flagged on, so one
 /// unlucky placement in a quiet hour isn't a pattern.
 pub const REGRETFUL_OF: usize = 5;
 
@@ -52,7 +60,8 @@ pub struct Hindsight {
     pub judged: usize,
     /// Each placement regretted.
     pub regrets: Vec<Regret>,
-    /// The share of judged placements regretted, where any were judged.
+    /// The share regretted of those judged that filled no machine, where
+    /// there were any.
     pub regret_share: Option<f64>,
     /// Each herd.
     pub herds: Vec<Herd>,
@@ -60,6 +69,17 @@ pub struct Hindsight {
     /// estimate of what a start will take.
     #[serde(default)]
     pub bursts: Vec<Burst>,
+    /// How many of those judged went to a machine that costs money
+    /// being filled tightest first, each judged by whether its machine
+    /// was over rather than as a regret or among a herd.
+    #[serde(default)]
+    pub filled: usize,
+    /// Each of those whose machine was over when judged.
+    #[serde(default)]
+    pub crowded: Vec<Crowded>,
+    /// The share of those filled that crowded, where any were filled.
+    #[serde(default)]
+    pub crowded_share: Option<f64>,
     /// What is wrong.
     pub flags: Vec<Flag>,
 }
@@ -112,13 +132,16 @@ pub struct Burst {
 #[serde(rename_all = "snake_case", tag = "flag")]
 pub enum Flag {
     /// More than [`REGRETFUL`] of at least [`REGRETFUL_OF`] judged
-    /// placements were regretted.
+    /// placements that filled no machine were regretted.
     Regretful,
     /// Work herded onto `machine`.
     Herded {
         /// The machine.
         machine: String,
     },
+    /// More than [`REGRETFUL`] of at least [`REGRETFUL_OF`] judged
+    /// placements onto a machine being filled found it over.
+    Crowding,
 }
 
 /// Judges `records` against the balance `readings` kept around them.
@@ -132,15 +155,27 @@ pub fn judge(records: &[Record], readings: &[Reading]) -> Hindsight {
     readings.sort_by_key(|&(at, _)| at);
     let mut judged = 0;
     let mut regrets = Vec::new();
+    let mut filled = 0;
+    let mut crowded = Vec::new();
     for one in &placed {
-        let Some((reading, load)) = judged_by(one, &readings) else {
+        let judging = judged_by(one, &readings)
+            .filter(|(reading, _)| !one.filled() || filled::heard(one, reading));
+        let Some((reading, load)) = judging else {
             continue;
         };
         judged += 1;
-        regrets.extend(regret(one, reading, load));
+        // A roomier machine was passed on purpose for one being filled,
+        // so it is no regret: it is judged by whether it was over.
+        if one.filled() {
+            filled += 1;
+            crowded.extend(filled::crowded(one, reading, load));
+        } else {
+            regrets.extend(regret(one, reading, load));
+        }
     }
-    #[expect(clippy::cast_precision_loss, reason = "an hour's placements are few")]
-    let regret_share = (judged > 0).then(|| regrets.len() as f64 / judged as f64);
+    let spread = judged - filled;
+    let regret_share = share(regrets.len(), spread);
+    let crowded_share = share(crowded.len(), filled);
     let herds = herds(&placed);
     let bursts = bursts(&readings);
     let mut flags: Vec<Flag> = herds
@@ -149,8 +184,11 @@ pub fn judge(records: &[Record], readings: &[Reading]) -> Hindsight {
             machine: herd.machine.clone(),
         })
         .collect();
-    if judged >= REGRETFUL_OF && regret_share.is_some_and(|share| share > REGRETFUL) {
+    if spread >= REGRETFUL_OF && regret_share.is_some_and(|share| share > REGRETFUL) {
         flags.push(Flag::Regretful);
+    }
+    if filled >= REGRETFUL_OF && crowded_share.is_some_and(|share| share > REGRETFUL) {
+        flags.push(Flag::Crowding);
     }
     flags.sort();
     flags.dedup();
@@ -162,8 +200,17 @@ pub fn judge(records: &[Record], readings: &[Reading]) -> Hindsight {
         regret_share,
         herds,
         bursts,
+        filled,
+        crowded,
+        crowded_share,
         flags,
     }
+}
+
+/// The share `some` is of `all`, where there are any.
+fn share(some: usize, all: usize) -> Option<f64> {
+    #[expect(clippy::cast_precision_loss, reason = "an hour's placements are few")]
+    (all > 0).then(|| some as f64 / all as f64)
 }
 
 /// Each machine's [`Burst`] over `readings`.
@@ -258,6 +305,13 @@ impl<'a> Placed<'a> {
             .find(|judged| judged.machine == machine)
     }
 
+    /// Whether it went to a machine that costs money being filled
+    /// tightest first, as its record says of the machine chosen.
+    fn filled(&self) -> bool {
+        self.judgement(self.machine)
+            .is_some_and(|chosen| chosen.filled)
+    }
+
     /// Whether `other` could have taken this work instead: it qualified,
     /// and met as many of the work's preferences as the machine chosen,
     /// so a choice made for a preference is never a mistake. A machine
@@ -324,8 +378,9 @@ fn regret(one: &Placed, reading: &Reading, load: f64) -> Option<Regret> {
 /// the work could go to had more headroom beyond the dead band. A herd
 /// is said once, from its first placement.
 fn herds(placed: &[Placed]) -> Vec<Herd> {
+    // Starts onto a machine being filled bunch there on purpose.
     let mut by_machine: BTreeMap<&str, Vec<&Placed>> = BTreeMap::new();
-    for one in placed {
+    for one in placed.iter().filter(|one| !one.filled()) {
         by_machine.entry(one.machine).or_default().push(one);
     }
     let mut herds = Vec::new();
@@ -388,7 +443,7 @@ mod tests {
     use crate::placement::{Decision, Judgement, Loads, Work};
 
     /// A placement at `at` onto `chosen`, among `headrooms` by machine.
-    fn placed(at: &str, chosen: &str, headrooms: &[(&str, f64)]) -> Record {
+    pub(super) fn placed(at: &str, chosen: &str, headrooms: &[(&str, f64)]) -> Record {
         Record {
             at: at.to_owned(),
             start: true,
@@ -420,6 +475,7 @@ mod tests {
                         preferred: 0,
                         headroom,
                         chance: 0.0,
+                        filled: false,
                     })
                     .collect(),
                 weights: crate::placement::Weights::STARTING,
@@ -428,7 +484,7 @@ mod tests {
     }
 
     /// A balance reading at `at` of `loads` by machine, each with room.
-    fn reading(at: &str, loads: &[(&str, f64)]) -> Reading {
+    pub(super) fn reading(at: &str, loads: &[(&str, f64)]) -> Reading {
         Reading {
             measures: crate::balance::MEASURES.to_owned(),
             at: at.to_owned(),

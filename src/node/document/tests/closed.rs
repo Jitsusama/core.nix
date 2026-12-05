@@ -209,8 +209,8 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
             // Ends once the test lets go of its end.
             let _ = held.recv();
         });
-        let ask =
-            Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), PLAN.to_owned());
+        let plan = Some(PLAN.to_owned());
+        let ask = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), plan);
         let slow = tokio::time::timeout(PATIENCE, ask)
             .await
             .expect("an ask is answered while its read is held");
@@ -231,6 +231,24 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
                  told to ask again"
             ],
             "and the log says who was told so, naming nothing it asked for"
+        );
+        // A record asked alone waits no longer on such a store, and
+        // the log says a record was asked for.
+        let ask = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), None);
+        let slow = tokio::time::timeout(PATIENCE, ask)
+            .await
+            .expect("an ask is answered while its read is held");
+        assert_eq!(
+            slow,
+            Err("the quest store is slow to answer; ask again".to_owned())
+        );
+        assert_eq!(
+            crate::lines::said().last().map(String::as_str),
+            Some(
+                "mycelium: tern asked for a quest's record the quest store was slow to give, \
+                 and was told to ask again"
+            ),
+            "a record is said as a record"
         );
         drop(release);
         stalled.await.expect("the held thread ends");

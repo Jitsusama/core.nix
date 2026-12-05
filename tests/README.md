@@ -39,6 +39,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   is gone, and joining it once it's back
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `hours.rs`: `balance --hours` saying, from the readings `--follow`
+  kept and with no node asked, what the machines that cost money
+  carried over the last hour, as one JSON line and as a line a person
+  reads, counting neither a reading before the hour nor one that
+  doesn't say it; its sessions a least where a machine didn't say its
+  own; and failing, saying what keeps them and where, where none does
 - `hubs.rs`: the node's hub records made for `realm/`'s ten thousand
   cells within 18.56 MB, their holders read within 18.38 MB, in time
   that grows with them, and for ten thousand cells each saying 24
@@ -72,7 +78,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   an allocator of its own, which only a program of its own may hold
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
-  file, where that file isn't there; and reading the file again as it
+  file, where that file isn't there or others may write it; and
+  reading the file again as it
   runs, so a pace changed is said and takes hold on a link it already
   keeps, what went before it is owed at the new rate, lowered or
   raised, and a link whose ask after the person never comes back
@@ -140,6 +147,17 @@ The rest of the tests sit beside the code they prove, in `src/`.
   them and ending 1 where any was refused, and `mycelium sensed`
   printing a cell's records a line each, ending 77 where its asker
   isn't the cell and 69 where no node, or an older one, answers
+- `tray_roomed.rs`: `mycelium receptors wants`, `mycelium receptors
+  found` and `mycelium sensed` run with no node's socket and told a
+  worker socket, as a room's reader and lanes are: each asking that
+  socket only where it is told it is held in the realm it asks of, no
+  socket is named and no node's own stands, the cover held to the bar
+  a node's own answer is, what was found said eight sayings a
+  connection and a reading cut short saying what was taken before it
+  and what may be, a node that opens its worker socket to no senses or
+  is from before it could failing `wants` and `found` (1) and ending
+  `sensed` 69, and one that hangs up or says nothing failing `wants`
+  saying which
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

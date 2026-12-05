@@ -12,7 +12,7 @@
 //! its host's sessions it is, is its own word. The person's own login
 //! reads any cell's ([`Reader::Person`]): what the cells of their
 //! machine are told is theirs to look at, as what a receptor found is
-//! theirs alone to say.
+//! theirs alone to say, but on a room ([`lanes`]).
 //!
 //! A sense newly taken is told at once how each change beneath its
 //! unit stands, where its terms take what the change holds, with
@@ -315,6 +315,8 @@ struct Held {
     records: BTreeMap<(String, String), Record>,
     /// Whether what rests in the file is no longer what is held.
     unrested: bool,
+    /// Whether lanes say into the tray ([`lanes`]), never unset.
+    lanes: bool,
 }
 
 /// What the cells of this machine are told.
@@ -386,6 +388,7 @@ impl Tray {
             units,
             records,
             unrested,
+            ..
         } = &mut *held;
         let known = units.len();
         units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
@@ -461,6 +464,7 @@ impl Tray {
             units,
             records,
             unrested,
+            ..
         } = &mut *held;
         let mut full = false;
         let before = *seq;
@@ -577,12 +581,14 @@ impl Tray {
 
     /// What `reader` reads of the cell at `cell` after the count
     /// `after`: a session its own records ([`Self::of`]), the person
-    /// every record of that address ([`Self::of_address`]).
+    /// every record of that address ([`Self::of_address`]); each unit
+    /// told marked where lanes say into the tray ([`lanes::marked`]).
     fn read(&self, reader: &Reader, cell: &str, after: u64) -> Vec<Value> {
-        match reader {
+        let records = match reader {
             Reader::Session(session, proof) => self.of(session, cell, after, *proof),
             Reader::Person(_) => self.of_address(cell, after),
-        }
+        };
+        lanes::marked(records, self.lock().lanes)
     }
 
     /// Whether what is held is yet to be put to rest.
@@ -622,7 +628,7 @@ impl Tray {
                     })
                 })
                 .collect();
-            json!({"seq": held.seq, "units": units}).to_string()
+            json!({"seq": held.seq, "units": units, "lanes": held.lanes}).to_string()
         };
         let written = rest::written(file, resting.as_bytes());
         if written.is_err() {
@@ -776,6 +782,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
         .any(|here| here.address == cell && session.is_none_or(|session| here.id == session))
 }
 
+mod lanes;
 mod rest;
 #[cfg(test)]
 mod tests;

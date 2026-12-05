@@ -134,7 +134,17 @@ The harness mesh's messages and presence, carried between machines:
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file
   a day, and the latest whole in `now.json` beside them, written and
-  renamed into place, for a node to serve as a kind.
+  renamed into place, for a node to serve as a kind. `--hours N` reads
+  those kept lines back rather than a node, and says what the machines
+  that cost money carried over the last N hours: the mean of what each
+  reading said, the share of their cores busy over the whole stretch,
+  and the reading with the most cores busy, in a line or with `-o json`
+  as one JSON line. Its sessions are a least where a machine that took
+  work didn't say how many it held. Only readings that say it count,
+  and where none of the stretch does it fails, naming `--follow`, so a
+  unit sending the figure each hour fails aloud rather than say an idle
+  hour. The lines are those of the machine asked: one that runs no
+  `--follow` keeps none, so the figure is asked where it runs.
 - `mycelium node --eases` has the node say what its machine would do to
   ease itself while over its limits: put its waiting sessions to sleep
   while short of memory, and while another has room, carry one to a
@@ -155,7 +165,10 @@ The harness mesh's messages and presence, carried between machines:
   more starts onto one machine within a minute while another had more
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
-  herds. `--replay WEIGHTS.json` places each kept start again under
+  herds. A start onto a rented room being filled tightest first passed
+  the roomier ones on purpose, so it is neither: those are counted apart,
+  with each whose room was over a minute on and a flag past a tenth of
+  them. `--replay WEIGHTS.json` places each kept start again under
   other weights, any left out taking the starting ones and any it
   doesn't know, or that isn't a number, refused by name, keeping the kept
   choice wherever those weights would have drawn it too, and says which
@@ -164,7 +177,9 @@ The harness mesh's messages and presence, carried between machines:
   is flattered, and the count of changes says by how far. Every other
   kept answer, an ask of where or a run, is answered again too, and
   counted with those that would have differed, but only starts are
-  judged. An answer today's rules wouldn't give under the weights that
+  judged. An answer that was no start and was weighed filling no room,
+  as every run is, is answered again filling none, by the other weights
+  given. An answer today's rules wouldn't give under the weights that
   gave it, as work on a worker that didn't name it, is counted as stale
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:
@@ -238,7 +253,12 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
   that cell and to the person's own login alone, so no cell reads the
   source itself, and with `--wait SECONDS` waits for something of the
-  cell's to move.
+  cell's to move. On a room, where the reader and every lane run as
+  one account with no node's socket, each of the three asks the worker
+  socket it is told (`MYCELIUM_WORKER_SOCKET`, where `MYCELIUM_REALM`
+  names the realm asked of), which answers them only where the node
+  was started with `--worker-senses`, and what a reader says there is
+  told as that account's word, a pointer and never proof.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells
