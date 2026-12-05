@@ -3963,6 +3963,8 @@ struct Manager {
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Whether its next freeze fails, the writer left in its scope.
     fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Whether it refuses every thaw.
+    thaw_fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Whether it answers no question of whether a unit is frozen.
     unanswering: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The units it froze and hasn't thawed.
@@ -4007,6 +4009,9 @@ impl disk_guard::freezer::Freeze for Manager {
 
     fn thaw(&mut self, unit: &str) -> Result<(), String> {
         self.calls.lock().unwrap().push(format!("thaw {unit}"));
+        if self.thaw_fails.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(format!("Unit {unit} not loaded."));
+        }
         self.held.lock().unwrap().remove(unit);
         Ok(())
     }
@@ -4295,12 +4300,30 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(manager.calls(), asked, "asked again, or thawed");
     drop(guard);
     // Taken as frozen, it's thawed once the disk has room.
+    thawed_with_room(&home, &manager);
+}
+
+/// A guard on a disk with room, freezing through `manager`, after a step.
+fn roomy_stepped(home: &Home, manager: &Manager) {
     let mut roomy = home.guard(home.critically_full(false));
     roomy.freeze_with(Box::new(manager.clone()));
     roomy.step(&tick(), &CALM).unwrap();
+}
+
+/// That a guard on a disk with room thaws pid 700's scope at its step.
+fn thawed_with_room(home: &Home, manager: &Manager) {
+    roomy_stepped(home, manager);
     let thawed = manager.calls().last().cloned();
     let thaw = "thaw disk-guard-freeze-700.scope";
     assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+}
+
+/// A guard measured and resting that froze pid 700 at `resting(30.0)`.
+fn froze_a_writer(home: &Home, manager: &Manager) -> Guard {
+    let mut guard = measured_and_resting(home, manager);
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    guard
 }
 
 #[test]
@@ -4310,10 +4333,7 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     let home = Home::new();
     let manager = Manager::default();
     // Measured first, so nothing saves the memory once it's gone.
-    let mut guard = measured_and_resting(&home, &manager);
-    home.writer(700, &app(uid()), 2 * GIB);
-    guard.step(&resting(30.0), &CALM).unwrap();
-    drop(guard);
+    drop(froze_a_writer(&home, &manager));
     fs::remove_file(home.root.join("state/memory.json")).unwrap();
     // A scope frozen with nothing of its own in it is left alone, though
     // its pid was reused outside it.
@@ -4329,13 +4349,7 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
     assert_eq!(frozen[0]["name"], "dd", "{frozen}");
     assert!(frozen[1].is_null(), "took a scope with no writer: {frozen}");
     drop(guard);
-    // Taken as frozen, it's thawed once the disk has room.
-    let mut roomy = home.guard(home.critically_full(false));
-    roomy.freeze_with(Box::new(manager.clone()));
-    roomy.step(&tick(), &CALM).unwrap();
-    let thawed = manager.calls().last().cloned();
-    let thaw = "thaw disk-guard-freeze-700.scope";
-    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+    thawed_with_room(&home, &manager);
 }
 
 #[test]
@@ -4344,9 +4358,7 @@ fn a_writer_whose_freeze_goes_unanswered_is_kept_frozen() {
     // is frozen, and one let go then would stay frozen with no record.
     let home = Home::new();
     let manager = Manager::default();
-    let mut guard = measured_and_resting(&home, &manager);
-    home.writer(700, &app(uid()), 2 * GIB);
-    guard.step(&resting(30.0), &CALM).unwrap();
+    let mut guard = froze_a_writer(&home, &manager);
     let unanswering = &manager.unanswering;
     unanswering.store(true, std::sync::atomic::Ordering::Relaxed);
     home.writer(700, &its_scope(), 2 * GIB);
@@ -4357,43 +4369,99 @@ fn a_writer_whose_freeze_goes_unanswered_is_kept_frozen() {
     // Answered again, it's thawed with room as any other.
     unanswering.store(false, std::sync::atomic::Ordering::Relaxed);
     drop(guard);
-    let mut roomy = home.guard(home.critically_full(false));
-    roomy.freeze_with(Box::new(manager.clone()));
-    roomy.step(&tick(), &CALM).unwrap();
-    let thawed = manager.calls().last().cloned();
-    let thaw = "thaw disk-guard-freeze-700.scope";
-    assert_eq!(thawed.as_deref(), Some(thaw), "{:?}", manager.calls());
+    thawed_with_room(&home, &manager);
 }
 
 #[test]
 fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
     // Freezing comes only on a critically full disk, where the record
     // saved before systemd is asked may well not save: the freeze matters
-    // more, so it's asked for regardless, the step goes on to tell of it,
-    // and the record is saved at the first step after that the disk takes.
+    // more, so it's asked for regardless, and the step goes on to tell of
+    // it in the status, which isn't on that disk.
     let home = Home::new();
     let manager = Manager::default();
-    let mut guard = measured_and_resting(&home, &manager);
-    // Nothing more is saved once its folder for writing is a file.
-    let writing = home.root.join("state/.writing");
-    fs::remove_dir_all(&writing).unwrap();
-    fs::write(&writing, "").unwrap();
-    home.writer(700, &app(uid()), 2 * GIB);
-    guard.step(&resting(30.0), &CALM).unwrap();
+    let (_guard, writing) = frozen_unsaved(&home, &manager);
     let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
     assert_eq!(manager.calls(), asked, "not asked to freeze");
     let unsaved = &home.memory()["frozen"];
     assert_eq!(unsaved, &serde_json::json!([]), "saved though refused");
-    // The status isn't on that disk, so it says so at once.
     let told = &home.status()["frozen"];
     assert_eq!(told[0]["pid"], 700, "the status wasn't told: {told}");
-    // Room for the record a step on, long before a save is due, and it's
-    // saved there.
+    fs::remove_file(&writing).unwrap();
+}
+
+#[test]
+fn a_freeze_the_disk_refused_to_save_is_saved_at_the_next_step_it_takes() {
+    // Long before a save is due, and once only.
+    let home = Home::new();
+    let manager = Manager::default();
+    let (mut guard, writing) = frozen_unsaved(&home, &manager);
     fs::remove_file(&writing).unwrap();
     home.writer(700, &its_scope(), 2 * GIB);
     guard.step(&resting(35.0), &CALM).unwrap();
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen[0]["pid"], 700, "unsaved with room: {frozen}");
+    // A step that changes nothing frozen leaves the record be.
+    let path = home.root.join("state/memory.json");
+    let saved = fs::read_to_string(&path).unwrap();
+    fs::write(&path, "untouched").unwrap();
+    guard.step(&resting(40.0), &CALM).unwrap();
+    let after = fs::read_to_string(&path).unwrap();
+    assert_eq!(after, "untouched", "saved again with nothing changed");
+    fs::write(&path, saved).unwrap();
+}
+
+#[test]
+fn a_freeze_saved_where_the_rest_is_refused_is_saved_whole_at_the_next_step() {
+    // The memory lands, and what uses each source doesn't: the record is
+    // on the disk, and the rest is tried again a step on.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = measured_and_resting(&home, &manager);
+    let uses = home.root.join("state/uses.json");
+    if uses.exists() {
+        fs::remove_file(&uses).unwrap();
+    }
+    fs::create_dir(&uses).unwrap();
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "the memory unsaved: {frozen}");
+    fs::remove_dir(&uses).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
+    guard.step(&resting(35.0), &CALM).unwrap();
+    assert!(uses.is_file(), "what uses each source never saved");
+}
+
+/// A guard that has frozen pid 700 at `resting(30.0)` with its folder for
+/// writing a file, so nothing of it was saved, and that folder's path.
+fn frozen_unsaved(home: &Home, manager: &Manager) -> (Guard, PathBuf) {
+    let mut guard = measured_and_resting(home, manager);
+    let writing = home.root.join("state/.writing");
+    fs::remove_dir_all(&writing).unwrap();
+    fs::write(&writing, "").unwrap();
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    (guard, writing)
+}
+
+#[test]
+fn a_refused_thaw_keeps_a_writer_still_frozen_and_lets_one_gone_go() {
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let refusing = &manager.thaw_fails;
+    refusing.store(true, std::sync::atomic::Ordering::Relaxed);
+    roomy_stepped(&home, &manager);
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "let go though frozen: {frozen}");
+    // Its writer ended, systemd collects its scope, and a thaw of it would
+    // be refused at every step for good.
+    let first = "disk-guard-freeze-700.scope";
+    manager.held.lock().unwrap().remove(first);
+    roomy_stepped(&home, &manager);
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "kept though gone: {frozen}");
 }
 
 #[test]
@@ -4468,12 +4536,10 @@ fn a_thaw_the_journal_refuses_forgets_no_writer_still_frozen() {
     let frozen = &home.memory()["frozen"];
     assert_eq!(frozen[0]["pid"], 800, "not the one still frozen: {frozen}");
     assert!(frozen[1].is_null(), "the thawed one kept: {frozen}");
-    // It was let go in the step whose line was refused, not after.
+    // Let go as thawed already, so never frozen again.
+    let spared = &home.memory()["spared"];
+    assert_eq!(spared[0][0], 700, "not spared: {spared}");
     fs::remove_dir(&journal).unwrap();
-    guard.step(&resting(35.0), &CALM).unwrap();
-    let lines = home.journal();
-    let thaws = lines.iter().filter(|line| line["kind"] == "thaw");
-    assert_eq!(thaws.count(), 0, "let go after the refusal");
 }
 
 /// Makes the journal of `home` a folder, so no line is written to it,

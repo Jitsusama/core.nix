@@ -460,18 +460,22 @@ or launchd, and [`home.nix`][2] the account's.
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed with room as any other, rather than
   left stopped with nothing ever thawing it. A freeze's or a thaw's
-  journal line the disk refuses is told of and the step goes on, as a
-  pass's lines are, so a thaw keeps every writer it left frozen. A step
-  that changes what's frozen saves at once, and a save refused is told
-  of and tried again at each step until one lands, not five minutes on,
-  while the status, kept off that disk, and the desktop's notice name
-  the writer meanwhile. A guard a switch stops while the disk refuses
-  every save of a freeze leaves no record of it, so a guard starting
-  takes as frozen each of its own scopes systemd calls frozen that
+  journal line the disk refuses goes in the log instead and the step
+  goes on, as a pass's lines do, so a thaw keeps every writer it left
+  frozen. A step that changes what's frozen saves at once, and any save
+  refused is tried again at each step until one lands, not five minutes
+  on, while the status, kept off that disk, and the desktop's notice
+  name the writer meanwhile. The log tells of a refusal once until its
+  reason changes, and once when a save lands after. A writer thawed by
+  hand while every save is refused can be frozen again by a guard
+  restarted then, from the record saved before its freeze. A guard a
+  switch stops while the disk refuses every save of a freeze leaves no
+  record of it, so a guard starting takes as frozen each of its own scopes systemd calls frozen that
   nothing remembers, by the writer in it; one with none is left to
   `disk-guard thaw`. A writer systemd won't say is frozen or not, for a
   moment unreachable, stays frozen to be asked again, as letting it go
-  might leave it frozen for good; one systemd no longer has is let go.
+  might leave it frozen for good; one systemd no longer has, or calls
+  running, is let go, though its thaw was refused.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk

@@ -41,10 +41,11 @@ pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
 /// Journals what a freeze or a thaw did, or tells of a line refused and
 /// goes on: a full disk refuses the journal just when a writer is frozen,
 /// and the step's save, its status and its notice matter more than the
-/// line, as in a pass's own journaling.
+/// line, as in a pass's own journalling. The line goes in the log instead,
+/// as it alone says which writer, and why a freeze or a thaw failed.
 fn journaled(journal: &mut Journal, line: &Line) {
     if let Err(error) = journal.write(line) {
-        say!("disk-guard: journaling a freeze or a thaw: {error}");
+        say!("disk-guard: journalling {line:?}: {error}");
     }
 }
 
@@ -72,6 +73,12 @@ pub(super) fn thaw(
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => (false, Outcome::Reclaimed),
+                // One systemd no longer has, as when its writer ended, or
+                // has running already, is let go rather than asked again
+                // at every step for good.
+                Err(_) if freeze.frozen(&frozen.unit) == Ok(false) => {
+                    (false, Outcome::Kept("thawed already".to_owned()))
+                }
                 Err(why) => (true, Outcome::Failed(why)),
             }
         } else {
@@ -188,7 +195,7 @@ fn adopt_the_unrecorded(
         let inside = format!("/{unit}");
         let within = |cgroup: &str| cgroup.ends_with(&inside);
         let own = |sample: &&writers::Sample| {
-            sample.pid == pid && sample.cgroup.as_deref().is_some_and(&within)
+            sample.pid == pid && sample.cgroup.as_deref().is_some_and(within)
         };
         let Some(sample) = seen.iter().find(own) else {
             say!("disk-guard: {unit} is frozen with no writer in it; `disk-guard thaw` ends it");

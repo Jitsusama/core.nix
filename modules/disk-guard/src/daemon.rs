@@ -195,6 +195,9 @@ pub struct Guard {
     /// again says so.
     passing: Option<Passing>,
     saved_at: Option<f64>,
+    /// The refusal of a save last told of, while saves are refused, so
+    /// one isn't told again at every step until it changes or ends.
+    refused: Option<String>,
     written: Option<(f64, Status)>,
     /// The status last written, which each beat writes again fresh.
     beaten: Arc<Mutex<Option<Status>>>,
