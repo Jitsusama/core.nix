@@ -31,6 +31,29 @@
           ]
         },
         {
+          "name": "hypha",
+          "plural": "hyphae",
+          "was": ["quest", "quests"],
+          "about": "a piece of Joel's work, which was a quest",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["mycelium", "hyphae", "list"],
+              "about": "every hypha the node holds"
+            },
+            {
+              "name": "show",
+              "runs": ["mycelium", "hyphae", "show"],
+              "about": "one hypha, or one of its documents"
+            },
+            {
+              "name": "new",
+              "runs": ["mycelium", "sprout"],
+              "about": "starts work on words or a link"
+            }
+          ]
+        },
+        {
           "name": "session",
           "plural": "sessions",
           "was": ["cell", "cells"],
