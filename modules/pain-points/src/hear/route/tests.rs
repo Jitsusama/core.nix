@@ -414,7 +414,7 @@ fn each_pain_is_told_how_it_closes_and_only_ledgered_words_by_test_miss() {
 }
 
 #[test]
-fn a_finding_is_short_carries_links_and_asks_for_a_time() {
+fn a_finding_is_short_carries_links_and_asks_whether_its_owner_is_on_it() {
     let cells = cells(SESSIONS);
     let worst = pain(
         "s-live",
@@ -472,7 +472,14 @@ fn a_finding_is_short_carries_links_and_asks_for_a_time() {
         "what failed before it: {said}"
     );
     assert!(said.contains("red case"), "asks for a red case: {said}");
-    assert!(said.contains("hours"), "asks for a time in hours: {said}");
+    assert!(
+        said.contains("on it now") && said.contains("order of importance"),
+        "asks whether its owner is on it and where it sits: {said}"
+    );
+    assert!(
+        !said.contains("fix time") && !said.contains("in hours"),
+        "asks for a date, which Joel said makes lanes lazy: {said}"
+    );
     assert!(
         !said.contains(&"x".repeat(300)),
         "long words are cut: {said}"

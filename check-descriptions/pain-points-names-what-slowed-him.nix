@@ -13,7 +13,8 @@
   began and how, to count reloads a minute apart, leaving out a page reloading itself, and
   going back within seconds, keeping no page; and pain-points hear keeps what Joel said that
   hurt, or a turn that stalled him, with his words in its own 0700 state for a fortnight, and
-  asks the session's own cell for a fix time, once, never the void or a cell the routes say
+  asks the session's own cell to fix it and say whether it's on it now, not when, once, never
+  the void or a cell the routes say
   never to, and one the void heard or an ended session's the least-held live holder of its
   subject through that subject's hub, by the session's purpose or his words, kept as a need,
   and the fallback only when no hub takes it, sending nothing without them, and exits failed

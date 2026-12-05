@@ -1,7 +1,7 @@
 //! Readings another program already counts, read from what it writes
 //! rather than counted again: the lines where Joel sounded pained, which
 //! health counts in its day file;
-//! the security musts past due and holes open, which ISXEG8 files in the
+//! the security musts not on it and holes open, which ISXEG8 files in the
 //! ledger; the asks for a secret, which health counts from secret-asks's
 //! journal; the disk and memory the machine held, from health's day file;
 //! and the agents he corrected or lost. How fast the machine answers him
@@ -31,21 +31,29 @@ pub struct Sources {
     pub defunct_parent: Option<String>,
 }
 
-/// ISXEG8's musts open past their date: the security entries it filed with
-/// `cadence owe`, holes aside, whose date is before `now`. Cadence day's
-/// own findings carry no kind and are left out, so an asks figure judged
-/// late isn't counted as a must as well.
+/// ISXEG8's musts its owner isn't on: the security entries it filed with
+/// `cadence owe`, holes aside, that the day found it not on, or whose
+/// outside time is before `now`. A date of its own is no target (Joel, 4
+/// December), so one filed with none counts only once the day finds its
+/// owner not on it. Cadence day's own findings carry no kind and are left
+/// out, so an asks figure judged late isn't counted as a must as well.
 #[must_use]
 pub fn musts(s: &Sources, now: i64) -> Reading {
     let late = s.findings.as_ref().map(|all| {
         all.iter()
-            .filter(|f| f.axis == "security" && f.due < now)
+            .filter(|f| f.axis == "security")
+            .filter(|f| f.late || (crate::owe::beats_an_outside_time(f) && f.due < now))
             .filter(|f| f.kind.as_deref().is_some_and(|kind| kind != "hole"))
             .count()
     });
-    Reading::new("{} security musts past due", late.map(count), "", "ISXEG8")
-        .bar(Bar::AtMost(0.0))
-        .from("the ledger's security musts, as their owner files them")
+    Reading::new(
+        "{} security musts not on it or past an outside time",
+        late.map(count),
+        "",
+        "ISXEG8",
+    )
+    .bar(Bar::AtMost(0.0))
+    .from("the ledger's security musts, as their owner files them")
 }
 
 /// The security holes known and not yet closed, as ISXEG8 files them with
@@ -328,20 +336,39 @@ mod tests {
     }
 
     #[test]
-    fn musts_are_the_filed_security_musts_past_their_date() {
+    fn musts_are_the_filed_security_musts_not_on_it_or_past_an_outside_time() {
+        let filed = |mut f: Entry, said: &str| {
+            f.evidence = format!("filed by ISXEG8 with `cadence owe`{said}");
+            f
+        };
+        let outside = |f: Entry| filed(f, "");
+        // Said late, so only its kind keeps a hole or a finding of the
+        // day's own out of the count.
+        let late = |mut f: Entry| {
+            f.late = true;
+            f
+        };
         let s = Sources {
             findings: Some(vec![
-                on("security:polkit", "security", 100, r#""must""#),
-                on("security:asks", "security", 300, r#""must""#),
-                on("security:fence", "security", 100, r#""hole""#),
-                on("health.asks.again", "security", 100, "null"),
-                on("crashes:biome", "quality", 100, r#""must""#),
+                outside(on("security:polkit", "security", 100, r#""must""#)),
+                outside(on("security:asks", "security", 300, r#""must""#)),
+                on("security:keys", "security", 100, r#""must""#),
+                filed(
+                    on("security:sshd", "security", 100, r#""must""#),
+                    ", with no outside time",
+                ),
+                late(on("security:sudo", "security", 300, r#""must""#)),
+                late(on("security:fence", "security", 100, r#""hole""#)),
+                late(on("health.asks.again", "security", 100, "null")),
+                outside(on("crashes:biome", "quality", 100, r#""must""#)),
             ]),
             ..Sources::default()
         };
         assert_eq!(
             musts(&s, 200).words(),
-            "1 security must past due, at most 0"
+            "2 security musts not on it or past an outside time, at most 0",
+            "a must past its outside time, or one the day found its owner not on, \
+             wasn't counted, or one filed with no outside time was counted by its date"
         );
         assert_eq!(
             holes(&s).words(),

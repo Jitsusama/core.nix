@@ -59,7 +59,7 @@ onLinux {
   # lines, each key weighed alike, and a day without them has none; of the
   # ledger, a finding goes to the longest prefix's owner, is kept once and
   # closes two days after its last, each owner is told once in one message,
-  # and a finding past its date is late once; of the units, a loop of three
+  # and a finding its owner isn't on is said once; of the units, a loop of three
   # restarts in fifteen minutes, other than retries on a status the unit
   # names for them (13 November's slack-unreads, replayed), is told at the
   # tick after its third, once a spell, a failed unit from when it

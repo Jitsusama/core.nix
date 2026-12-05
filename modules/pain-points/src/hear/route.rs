@@ -503,8 +503,9 @@ pub fn finding_held(
     let mut said = String::from(
         "Joel was hurt, as pain-points hear heard it in his sessions: by what he said, or a \
          turn that stalled him. For each: \
-         write a red case that shows it, fix it, and answer with a fix time in hours \
-         (same day for a quick fix); if it isn't yours, send it to its owner.",
+         write a red case that shows it, fix it, and answer that you're on it now and \
+         where it sits in his order of importance, never a date; if it isn't yours, send it \
+         to its owner.",
     );
     // Only his words are followed to a landing (landed.rs), and only those
     // said where he wasn't in the void are written to the misses ledger
