@@ -15,15 +15,17 @@
 //! `units` says each shape a unit of the source takes, a level a part:
 //! a list of words the part is one of, or the kind `id` or `stamp`.
 //! `fields` says each field and the kind of what it holds. The kinds
-//! are a closed set, built in here, and none carries free words: a
-//! count, a time, a stamp, lowercase hex, an id of capitals and
-//! digits, or one word of a list the table itself gives. The table
+//! are a closed set, built in here, and none carries a sentence: a
+//! count, a time, a stamp, lowercase hex, an id that is one run of
+//! capitals and digits, or one word of a list the table itself gives.
+//! The most of its own a reader can put in one is a short word spelt
+//! in an id's capitals, with nothing to part it from the next. The table
 //! names a kind and never gives a pattern, so what a reader can say is
 //! bounded by this build whatever the table holds, and a kind is added
 //! by a ruling on this file, never by a table.
 //!
 //! The table is the person's file, but it is still held to bounds, so
-//! a table grown without end costs its node no more than these: at
+//! a node keeps of a table grown without end no more than these: at
 //! most [`MOST_SOURCES`] sources, [`MOST_SHAPES`] shapes of unit and
 //! [`MOST_FIELDS`] fields a source, [`MOST_WORDS`] words a list, and
 //! the levels a unit's path may hold. A table past any of them, or
@@ -91,8 +93,7 @@ enum Kind {
     Stamp,
     /// 7 to 64 letters of lowercase hex.
     Hex,
-    /// 1 to 32 capitals, digits, `_` and `-`, opening with a capital
-    /// or a digit.
+    /// One run of 1 to 32 capitals and digits.
     Id,
     /// One of these words.
     Words(BTreeSet<String>),
@@ -112,9 +113,12 @@ impl Kind {
     }
 
     /// `value` as a field of this kind holds it, or none where it may
-    /// not hold that.
+    /// not hold that. Whatever its kind, what is held is one value of
+    /// a term ([`is_value`](super::is_value)), so a sense can name it
+    /// and it rests as it was told: a time before the year 0 opens
+    /// with `-`, and is none.
     fn held(&self, value: &Value) -> Option<String> {
-        match self {
+        let held = match self {
             Self::Count => {
                 let count = match value {
                     Value::Number(count) => count.as_u64(),
@@ -150,7 +154,8 @@ impl Kind {
                 .as_str()
                 .filter(|word| words.contains(*word))
                 .map(str::to_owned),
-        }
+        };
+        held.filter(|held| super::is_value(held))
     }
 }
 
@@ -164,11 +169,7 @@ impl fmt::Display for Kind {
                 "a stamp: digits, a dot and digits, at most {LONGEST_STAMP} bytes"
             ),
             Self::Hex => f.write_str("7 to 64 letters of lowercase hex"),
-            Self::Id => write!(
-                f,
-                "an id: 1 to {LONGEST_ID} capitals, digits, '_' and '-', opening with a capital \
-                 or a digit"
-            ),
+            Self::Id => write!(f, "an id: 1 to {LONGEST_ID} capitals and digits"),
             Self::Words(words) => {
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
                 write!(f, "one of {}", words.join(", "))
@@ -580,15 +581,14 @@ fn is_word(word: &str) -> bool {
             .all(|each| each.is_ascii_lowercase() || each.is_ascii_digit() || each == b'-')
 }
 
-/// Whether `id` is one: 1 to 32 capitals, digits, `_` and `-`,
-/// opening with a capital or a digit. No lowercase letter and no dot
-/// is in it, so it spells no sentence and names no file.
+/// Whether `id` is one: one run of 1 to 32 capitals and digits. No
+/// lowercase letter, no dot and nothing that parts one word from the
+/// next is in it, so it spells no sentence and names no file.
 fn is_id(id: &str) -> bool {
     (1..=LONGEST_ID).contains(&id.len())
-        && id.starts_with(|first: char| first.is_ascii_uppercase() || first.is_ascii_digit())
-        && id.bytes().all(|each| {
-            each.is_ascii_uppercase() || each.is_ascii_digit() || each == b'_' || each == b'-'
-        })
+        && id
+            .bytes()
+            .all(|each| each.is_ascii_uppercase() || each.is_ascii_digit())
 }
 
 /// Whether `stamp` is one: digits, a dot and digits, at most 30 bytes.
