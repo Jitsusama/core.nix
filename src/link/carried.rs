@@ -1109,6 +1109,39 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::TimedOut, "{error}");
     }
 
+    // A link process older than a quest's ask can't read one, so its
+    // node hands one only to a link that says it carries them, as this
+    // one does when it connects (KP0L6A 3548e318).
+    #[tokio::test]
+    async fn a_dialled_link_says_it_carries_a_quests_ask_as_it_connects() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, _asked) = mpsc::unbounded_channel();
+        let (taken, _first_taken) = oneshot::channel();
+        let linking = tokio::spawn(async move {
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, _writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("a line of JSON");
+        assert_eq!(
+            (&said["Carry"]["machine"], &said["Carry"]["hyphae"]),
+            (&json!("tern"), &json!(true)),
+            "the link says it carries a quest's ask for tern: {first}"
+        );
+        linking.abort();
+    }
+
     #[test]
     fn a_command_runs_on_a_machine_as_the_dial_that_reached_it_says_or_else_over_ssh_by_name() {
         let asks = Asks::default();

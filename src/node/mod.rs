@@ -16173,7 +16173,8 @@ mod tests {
     use crate::store::memory::Memory;
 
     // Kept apart, so the tests of machines made from demand don't grow
-    // this file further.
+    // this file further, nor do those of what a link is handed.
+    mod carried;
     mod from_demand;
 
     /// How long the test waits on the node before failing. Each wait ends
