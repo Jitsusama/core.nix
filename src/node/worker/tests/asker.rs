@@ -21,7 +21,7 @@ const TAKEN: &str = "can't be told from one that took its number since";
 
 /// What `client` is answered `ask`, off the node's thread, and the
 /// client to ask more of.
-async fn asked(mut client: Client, ask: Value) -> (Client, Value) {
+pub(super) async fn asked(mut client: Client, ask: Value) -> (Client, Value) {
     let asking = move || {
         let said = client.ask(&ask);
         (client, said)
@@ -45,7 +45,7 @@ async fn next(mut client: Client) -> (Client, Value) {
 
 /// A client of `room` that holds a presence of `session`, read as it
 /// connected to have started when this process did.
-async fn present(room: &Shared<Memory>, holdings: &Holdings, session: &str) -> Client {
+pub(super) async fn present(room: &Shared<Memory>, holdings: &Holdings, session: &str) -> Client {
     let said = json!({"Presence": {"presence": presence(session, "7WRKR3")}});
     let (client, answer) = asked(client_with(room, holdings), said).await;
     assert_eq!(answer, json!({"Ok": "Present"}), "it is present");
