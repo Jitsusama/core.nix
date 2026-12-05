@@ -10556,7 +10556,7 @@ turn's end changed between them, bars the end, since the jobs' read
 may have missed what it took up meanwhile; one whose presence says
 neither of the last two as a time bars it where that presence was
 written again. A change the store's watch hasn't told it of by the
-later look is still missed. Where the sessions aren't judged again
+later look may still be missed. Where the sessions aren't judged again
 within ten seconds of the jobs' read the end is refused too, sooner
 than a node relaying the end stops waiting for its answer where the
 jobs' read itself was short. Either is to be asked again.

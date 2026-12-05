@@ -1582,8 +1582,9 @@ fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
 
 /// The word an end passed from a starter that has ended opens its
 /// refusal with while the held session is at work, or where one came
-/// or changed in the hold as its jobs were read
-/// ([`Shared::orphan_barred_here`]), so a sweep tells it apart.
+/// or changed in the hold since the node last judged its sessions
+/// before reading its jobs ([`Shared::orphan_barred_here`]), so a
+/// sweep tells it apart.
 const ORPHAN_BUSY: &str = "busy:";
 
 /// The word such an end opens its refusal with while steers wait unread
@@ -4952,10 +4953,12 @@ struct Judgements {
 /// The longest an orphan's end waits for a judgement of the sessions
 /// begun once its lane's jobs were read
 /// ([`Shared::orphan_barred_here`]). A node relaying such an end waits
-/// 30 s for its answer past the grace a hold has to end in (the
-/// link's `ANSWERED_WITHIN`), so this is kept well short of that: a
-/// refusal a minute on, as [`JUDGED_WITHIN`] would give, could reach
-/// no asker over a link. The jobs' read before it has no bound yet.
+/// 40 s for its answer, the grace a hold has to end in and the 30 s
+/// of `link::starts`' own `ANSWERED_WITHIN`, so this is kept well
+/// short of that: a refusal a minute on, as [`JUDGED_WITHIN`] would
+/// give, could reach no asker over a link. It covers the rest of a
+/// judgement running at the ask and the whole of the one after. The
+/// jobs' read before it has no bound yet.
 const ORPHAN_JUDGED_WITHIN: Duration = Duration::from_secs(10);
 
 /// The longest an ask that weighs a reopening waits for a judgement of
@@ -6238,7 +6241,7 @@ impl<S: Store> Shared<S> {
     /// for one: whether one ended `within` that long. The sessions then
     /// hold each presence as the store reads it for a judgement begun
     /// past the ask: never past a change the store was told of, though
-    /// one its watch hasn't told it of yet isn't in it
+    /// one its watch hasn't told it of yet may not be in it
     /// ([`Store::reading`]).
     async fn judged_anew(&self, within: Duration) -> bool {
         let asked = self
@@ -9161,7 +9164,7 @@ impl<S: Store> Shared<S> {
     /// meanwhile the jobs' read may have missed. So a turn the node
     /// judged while the jobs were read bars it, and one the store was
     /// told of that no judgement had taken up; one the store's watch
-    /// hasn't told it of by the later look is still missed. A
+    /// hasn't told it of by the later look may still be missed. A
     /// judgement that doesn't end within [`ORPHAN_JUDGED_WITHIN`] bars
     /// it too, as what the sessions do can't then be told.
     async fn orphan_barred_here(
