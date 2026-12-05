@@ -2157,7 +2157,20 @@ in order and says each step:
    beside its done file, which stays for `pi-carry` there to read, and
    no carry takes a done file up again until it is written afresh, newer
    than its mark, so neither a later carry nor this one taken again
-   starts a session twice. A start that fails doesn't stop the others,
+   starts a session twice. The mark holds a line each: the session's
+   id, the machine it started on as the realm names it, and the hash
+   of the done file as the carry read it here, before the handover
+   crossed. The session there starts from the done file as it arrived,
+   so where one is written afresh between the two, the mark names the
+   one before it and not the one started from. Where the machine's
+   name is empty, or holds a control character or whitespace at either
+   end, or the carry read no done file of the session, the mark holds
+   the session's id alone and says nothing of where; a mark an older
+   mycelium made is that one line too. A session whose id holds a
+   control character is given no mark though it started, so the step
+   fails naming it, and a later carry takes its done file up again
+   until it is moved out of the handover. A start that fails doesn't
+   stop the others,
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
    handover.
