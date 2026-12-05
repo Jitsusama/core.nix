@@ -3,6 +3,10 @@
 The worker socket's tests past those in `../tests.rs`, one file to an
 area, each a module of `tests.rs` that shares its helpers:
 
+- `groups.rs`: the groups a worker's session says to and hears. Any
+  group of the mesh's but the machine's, a whole kind named alone and
+  the receptors' network; heard by what its presence lists now, the
+  first few of the mesh's shape.
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
   connection's next presence is judged as a first one.

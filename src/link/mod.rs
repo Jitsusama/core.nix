@@ -2482,6 +2482,21 @@ impl<S: Store> End<S> {
                 "{other} said {id} from no session, which a worker can't"
             )));
         };
+        // What the worker's own node refuses its sessions, judged
+        // again here: that node may be older than the rule, or not
+        // what it says it is.
+        if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} to {}, {why}",
+                cut(&target)
+            )));
+        }
+        if mesh::withdraws_anothers(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
+                 which a worker can't"
+            )));
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let why = format!(
@@ -12059,6 +12074,70 @@ mod tests {
         assert!(
             skiff.message(&nobodys).is_none(),
             "one whose sender holds no presence still isn't taken"
+        );
+    }
+
+    // Our round on #819 (F41): a worker's own node refuses its sessions
+    // every group of a kind at once, the receptors' network, and
+    // withdrawing what another said, and the home end of its link took
+    // each, so the rule held only against a node that kept it.
+    #[tokio::test]
+    async fn a_workers_message_beyond_a_worker_is_let_go_by_the_home_end_too() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (kind, outside) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (anothers, own) = (recent(0, "SAK9FZ", 3), recent(0, "SAK9FZ", 4));
+        let plain = recent(0, "SAK9FZ", 5);
+        let message = |id: &str, to: &str, withdraws: Option<&str>| {
+            let mut body = json!({"id": id, "from": "SAK9FZ", "to": [to], "text": "done"});
+            if let Some(withdrawn) = withdraws {
+                body["supersedes"] = json!(withdrawn);
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&kind, "#Quest", None),
+                message(&outside, "#outside/github", None),
+                message(&anothers, "#repo/mycelium", Some("17-WCJQSG-1-a")),
+                message(&own, "#repo/mycelium", Some("17-sak9fz-1-a")),
+                message(&plain, "#repo/mycelium", None),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&plain).is_some()).await;
+        assert!(
+            skiff.message(&kind).is_none(),
+            "one to every quest's group at once is taken"
+        );
+        assert!(
+            skiff.message(&outside).is_none(),
+            "one to the receptors' network is taken"
+        );
+        assert!(
+            skiff.message(&anothers).is_none(),
+            "one withdrawing what another said is taken"
+        );
+        assert!(
+            skiff.message(&own).is_some(),
+            "one withdrawing what its own sender said isn't taken"
         );
     }
 

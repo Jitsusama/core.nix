@@ -16,11 +16,8 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::mesh::within;
 use crate::store::Presence;
-
-/// The quest groups, which reach every peer of a quest and of the quests
-/// under it, each named down its parent chain.
-const QUEST: &str = "#quest/";
 
 /// The addresses and groups of some machine's sessions, as presences name
 /// them: addresses upper case and groups lower case, as targets are
@@ -78,26 +75,6 @@ impl Target {
         } else {
             None
         }
-    }
-}
-
-/// Whether a session in `member` hears what is sent to `group`: the group
-/// itself, one under it, or, for a quest, one that names that quest
-/// anywhere down its chain, since a quest may be named by its own id.
-fn within(member: &str, group: &str) -> bool {
-    if member == group
-        || member
-            .strip_prefix(group)
-            .is_some_and(|under| under.starts_with('/'))
-    {
-        return true;
-    }
-    match (member.strip_prefix(QUEST), group.strip_prefix(QUEST)) {
-        (Some(chain), Some(quest)) => {
-            let quest = quest.rsplit('/').next().unwrap_or(quest);
-            chain.split('/').any(|one| one == quest)
-        }
-        _ => false,
     }
 }
 
