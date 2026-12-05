@@ -296,7 +296,8 @@ struct Used {
 /// build ran, a builder or none.
 fn noted(line: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(line)
-        .is_ok_and(|said| said.get("at").is_some() && said.get("on").is_some())
+        // REDMUT
+        .is_ok_and(|said| said.is_object() || said.is_array())
 }
 
 /// How nix-offload's `sends` in `text` used their queue up to `now`. A
