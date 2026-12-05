@@ -2474,11 +2474,13 @@ mod tests {
             "one past 64 KiB is never read whole, so it takes none and the node can say why"
         );
         std::fs::remove_file(&told).expect("removed");
-        std::os::unix::fs::symlink("/dev/zero", &told).expect("a link");
+        let elsewhere = home.path().join("elsewhere.json");
+        std::fs::write(&elsewhere, &kept).expect("kept");
+        std::os::unix::fs::symlink(&elsewhere, &told).expect("a link");
         assert_eq!(
             said(&sources),
             (Some((0, 0)), true),
-            "a link is never followed to whatever a session points it at"
+            "a link is never followed, even to a record that would read"
         );
         std::fs::remove_file(&told).expect("removed");
         let made = std::process::Command::new("mkfifo").arg(&told).status();
@@ -2498,8 +2500,65 @@ mod tests {
         std::fs::remove_dir(&told).expect("removed");
         assert_eq!(
             said(&sources),
-            (Some((0, 0)), false),
-            "a record not there is a queue nobody keeps, which is no fault of the node's"
+            (Some((0, 0)), true),
+            "a record not there may be a queue nobody keeps yet or a file told wrong, so \
+             the node can say it isn't there"
+        );
+    }
+
+    // The line for the node's log carried serde's words whole, which
+    // quote what the session wrote, up to 64 KiB of it; and a record of
+    // a newer shape whose parts changed read as no record at all.
+    #[test]
+    fn a_told_record_s_fault_says_its_shape_and_never_quotes_it() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let now = jiff::Timestamp::now().as_second();
+        let fault = |record: &str| {
+            std::fs::write(&told, record).expect("kept");
+            room::told(&told, now).expect_err("a fault")
+        };
+        let long = "x".repeat(60 * 1024);
+        let quoted = fault(&format!(
+            r#"{{"v": 1, "heartbeat": "{long}", "room": {{"vms": 6, "builds": 84}}}}"#
+        ));
+        assert!(
+            !quoted.contains("xxxx") && quoted.len() < 512,
+            "what the session wrote stays out of the node's log: {} bytes",
+            quoted.len()
+        );
+        let newer = fault(r#"{"v": 2, "heartbeat": "soon", "room": []}"#);
+        assert!(
+            newer.contains("shape 2"),
+            "a newer shape is said as one, whatever became of its parts: {newer}"
+        );
+        for (record, why) in [
+            (
+                r#"{"v": 1, "room": {"vms": 6, "builds": 84}}"#,
+                "no heartbeat",
+            ),
+            (r#"{"v": 1, "heartbeat": 7}"#, "no room"),
+            ("not a record", "no JSON"),
+            (r#"{"heartbeat": 7}"#, "no shape"),
+        ] {
+            assert!(
+                fault(record).contains("no queue's record"),
+                "one with {why} is no queue's record"
+            );
+        }
+        let kept = |heartbeat: i64| {
+            std::fs::write(&told, told_record(heartbeat, 84)).expect("kept");
+            room::told(&told, now).map(|takes| takes.is_some())
+        };
+        assert_eq!(
+            (
+                kept(now + 119),
+                kept(now + 120),
+                kept(now - 119),
+                kept(now - 120)
+            ),
+            (Ok(true), Ok(false), Ok(true), Ok(false)),
+            "a record lapses at two minutes, ahead as behind"
         );
     }
 
