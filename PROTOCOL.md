@@ -447,7 +447,8 @@ same code, each line a JSON value:
    one a session came to answer meanwhile is told of to nobody. A
    finding names eight lines, each with its own reasons, and counts
    the rest, of which it says only that they wait as the first does.
-   A line that ends at two nodes is told of by each. A node watches 1,024 lines at once and paces 256 senders;
+   A line that ends at two nodes is told of by each. A node
+   watches 1,024 lines at once and paces 256 senders;
    a line past either is told of to nobody, and the node's log says
    how many were. A node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
