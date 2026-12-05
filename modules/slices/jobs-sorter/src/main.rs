@@ -2749,16 +2749,16 @@ fn split(
             .unwrap_or(slice);
         let name = format!("work-{}-{}.scope", piece.root, piece.start);
         let description = format!("{} ({}), work from {unit}", piece.comm, piece.root);
+        // Read before the scope is asked for, so a parent that ends while
+        // the call waits on systemd is still said as it was.
+        let line = scoped_line(&piece, &name, into, unit, environ.as_deref(), manager);
         let result = Command::new("busctl")
             .args(scope_call(&name, into, &description, &piece.pids))
             .stdout(Stdio::null())
             .output();
         match result {
             Ok(output) if output.status.success() => {
-                eprintln!(
-                    "{}",
-                    scoped_line(&piece, &name, into, unit, environ.as_deref(), manager)
-                );
+                eprintln!("{line}");
                 // Once the scope has brought the slice into being.
                 if let (Some(weights), Some((quest, weight))) = (by_quest.as_deref_mut(), &placed) {
                     weigh(weights, quest, *weight);
@@ -2800,11 +2800,10 @@ fn scoped_line(
     manager: &str,
 ) -> String {
     // A parent that has ended has no name to read, and the line then says
-    // so; a name that isn't UTF-8 is said with its stray bytes replaced,
-    // since the parent is there.
+    // so; one whose name isn't UTF-8 is there all the same.
     let comm = fs::read(format!("/proc/{}/comm", piece.ppid))
         .ok()
-        .map(|comm| String::from_utf8_lossy(&comm).trim_end().to_owned());
+        .map(|comm| whose::program(&comm));
     let cgroup = cgroup_of(piece.ppid, manager);
     let parent = whose::Parent {
         pid: piece.ppid,
@@ -7081,9 +7080,9 @@ mod tests {
             start: 1,
             pids: vec![10],
         };
-        let comm = fs::read(format!("/proc/{pid}/comm")).unwrap();
-        let comm = String::from_utf8_lossy(&comm);
+        let comm = whose::program(&fs::read(format!("/proc/{pid}/comm")).unwrap());
         let own = cgroup_of(pid, "");
+        let outside = ", outside the account or its cgroup unread";
         let line = |manager| {
             scoped_line(
                 &piece(pid),
@@ -7095,16 +7094,20 @@ mod tests {
             )
         };
         let started = format!(
-            "Gave \"sh\" (10) work-10-1.scope in j.slice, from jobs.service, started by {:?} \
+            "Gave \"sh\" (10) work-10-1.scope in j.slice, from jobs.service, started by \"{}\" \
              ({pid})",
-            comm.trim_end()
+            comm.escape_default()
         );
         let claims = "; its environment names session s1, quest QEST-1.";
-        let inside = own
-            .as_ref()
-            .map_or_else(String::new, |own| format!(" in {own:?}"));
+        let inside = own.as_ref().map_or_else(
+            || outside.to_owned(),
+            |own| format!(" in \"{}\"", whose::shortened(own).escape_default()),
+        );
         assert_eq!(line(""), format!("{started}{inside}{claims}"));
-        assert_eq!(line("/no-manager-here"), format!("{started}{claims}"));
+        assert_eq!(
+            line("/no-manager-here"),
+            format!("{started}{outside}{claims}")
+        );
         let gone = scoped_line(
             &piece(u32::MAX),
             "work-10-1.scope",
