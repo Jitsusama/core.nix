@@ -1434,7 +1434,12 @@ Three seams shape a link:
   goes by, which may be none, `relayedFrom` naming the machine it lives
   on, and `state` and `title` shown as a log line shows them, cut
   to 120 characters, with `fence` where it is `none`, `fence` or
-  `strict`, so a room can read what ground a laptop's lane runs on. It
+  `strict` and the machine told isn't linked as a worker, so a
+  machine that lasts can read what ground a room's lane runs on. A
+  machine linked as a worker, by its way in, is told no `fence` of a
+  session living through another link: it is lent, and the field
+  told it only which lanes of other machines run unfenced. This
+  node's own sessions still go to it with theirs. It
   says no `at`, and one told with it is kept without: a stub that
   said an address and the time it was written would read, at the node
   it lands on, as a session of the machine that relayed it, and each
