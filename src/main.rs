@@ -174,8 +174,9 @@ enum Action {
     /// folders of its scratch named, and its handover whenever it is
     /// there. A machine that held its own copy of either moves it aside
     /// first. A worker given the quest only to read, as `--to` gives
-    /// it without `--write`, is sent none of its scratch and no
-    /// attachment over 256 KiB. With `--to` and `--wait`, it returns once that machine holds
+    /// it unless it was given to write, is sent none of its scratch
+    /// unasked and no attachment over 256 KiB. With `--to` and
+    /// `--wait`, it returns once that machine holds
     /// it, printing a JSON line, `{"quest", "machine", "held", ...}`.
     #[command(
         after_help = "Example:\n  mycelium share QEST-20261112-HARBOR --scratch notes \
@@ -1728,8 +1729,9 @@ struct Sharing {
     quest: String,
     /// A folder of the quest's scratch to share too, such as `notes`;
     /// none is shared unless named, but its handover, and one holding
-    /// more than 10,000 files or 1 GiB is refused. A worker given the
-    /// quest only to read is sent none of it, which the share says.
+    /// more than 10,000 files or 4 GiB is refused. A worker given the
+    /// quest only to read is sent none of it unasked, which a share
+    /// with `--to` says as it answers.
     #[arg(long)]
     scratch: Vec<String>,
     /// The machine to wait for, by name.
@@ -5401,6 +5403,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let reached = &reached;
     print_line(&Shared { reached, writing })?;
+    scratch_left(reached, writing, socket);
     match &reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),
@@ -5419,9 +5422,7 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// needs no ledger, so a share refused or held up after has taken it
 /// back all the same: `took` is set as it is, to whether it could be,
 /// and one that can't take it back fails saying it stands. Writing
-/// taken back, or left by a share that named none, is said on stderr,
-/// as is a `scratch` named for a machine left only to read, which,
-/// where it is a worker, is sent none of it.
+/// taken back, or left by a share that named none, is said on stderr.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5456,18 +5457,61 @@ fn given_as(
     if matches!(gift, Gift::Write) {
         shares.give_to_write(to, quest)?;
     }
-    // Whether `to` is a worker is the node's to know, so it is said of
-    // one: a machine of the person's is sent the scratch whatever its
-    // mark.
-    if !scratch.is_empty() && !writes_it(shares, to, quest) {
-        tell!(
-            "mycelium: {to} is given {quest} only to read, and a worker given a quest \
-             so is sent nothing of its scratch, {} included, but a file it asks for by \
-             name: --write gives it the scratch too",
-            scratch.join(", ")
-        );
-    }
     Ok(())
+}
+
+/// Says on stderr, as a share that offered a quest still shared
+/// answers, what of its scratch the machine it was given to is left
+/// without: the
+/// folders the answer lists as shared, where the machine only reads
+/// the quest as the share answers (`writing` isn't `given`). A worker
+/// given a quest so is sent nothing of its scratch unasked, and the
+/// answer lists the folders all the same. Whether the machine is a
+/// worker is this machine's node's to say, asked at `socket` once the
+/// answer is printed, so the asking holds no answer up: of one it
+/// reached as a worker it is said plainly; of one a link reaches that
+/// is none, which is sent the scratch whatever its mark, nothing; and
+/// where the node says neither, or doesn't answer, as what a worker
+/// would be left without. With it goes what `--write` gives besides.
+fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
+    use reached::{Reason, Watching};
+    // Refused, it may not be given; stopped or ended, none is sent it.
+    let unsent = matches!(
+        reached.reason,
+        Some(Reason::Refused | Reason::Stopped | Reason::Ended)
+    );
+    if unsent || reached.scratch.is_empty() || writing == Some("given") {
+        return;
+    }
+    let (to, quest) = (&reached.machine, &reached.quest);
+    let mut node = reached::Node::new(socket.to_owned());
+    let linked = match reached.reason {
+        Some(Reason::NoNode) => None,
+        _ => node.linked(to),
+    };
+    let worker = linked.map(|linked| (node.worker(to), linked));
+    let folders = reached
+        .scratch
+        .iter()
+        .map(|folder| format!("{folder:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let writes = "--write sends a worker the scratch, and takes home what it writes of the \
+                  quest's record";
+    match worker {
+        Some((true, _)) => tell!(
+            "mycelium: {to}, a worker, is given {quest} only to read, so it is sent \
+             nothing of its scratch unasked, and what the answer lists as shared stays \
+             on this machine: {folders}. {writes}"
+        ),
+        Some((false, true)) => {}
+        _ => tell!(
+            "mycelium: {to} is given {quest} only to read, and whether it is a worker \
+             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             unasked, so what the answer lists as shared would stay on this machine: \
+             {folders}. {writes}"
+        ),
+    }
 }
 
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
