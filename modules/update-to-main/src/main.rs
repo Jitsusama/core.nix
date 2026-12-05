@@ -412,7 +412,7 @@ enum Asking {
 /// How long the command for a system built elsewhere may run, as the
 /// follower waits on it: long enough to copy a system in, and a copy cut
 /// short is taken up again at the next look.
-const BUILT_ELSEWHERE_WITHIN: Duration = Duration::from_secs(15 * 60);
+const BUILT_ELSEWHERE_WITHIN: Duration = Duration::from_mins(15);
 
 impl Asking {
     /// The system built elsewhere this asks for, if any.
@@ -430,7 +430,7 @@ impl Asking {
 /// it's asked for again, since a refusal of the system itself (its key,
 /// its machine, its commits) holds for good, and one of the moment (a
 /// pause, a call) seldom passes sooner.
-const REFUSED_AGAIN: Duration = Duration::from_secs(30 * 60);
+const REFUSED_AGAIN: Duration = Duration::from_mins(30);
 
 /// What the follower knows of systems built elsewhere between its looks:
 /// why it last asked nothing, said once until it changes, and the last
