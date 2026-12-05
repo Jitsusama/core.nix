@@ -190,7 +190,7 @@ fn a_lend_handed_here_is_kept_only_where_its_folder_is_kept_in_memory() {
 #[test]
 fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
     type Change = fn(&Path);
-    let changes: [(&str, Change); 7] = [
+    let changes: [(&str, Change); 8] = [
         ("its mode is 644", |runtime| {
             fs::set_permissions(kept(runtime), fs::Permissions::from_mode(0o644))
                 .expect("its mode is changed");
@@ -213,6 +213,10 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
         ("it doesn't read as what was handed", |runtime| {
             fs::write(kept(runtime), "{\"lend\": {}, \"key\": \"Bearer ha")
                 .expect("it is cut short");
+        }),
+        // The key where a reason quoting what didn't parse would say it.
+        ("it doesn't read as what was handed", |runtime| {
+            rewritten(runtime, |said| said["handed"] = json!("Bearer handed-key"));
         }),
         ("it is no lend", |runtime| {
             rewritten(runtime, |said| {
