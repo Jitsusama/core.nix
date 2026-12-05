@@ -670,6 +670,10 @@ mod tests {
     fn a_secret_it_asks_for_is_still_said_in_its_drawer() {
         let mut presence = busy();
         presence["wants"] = json!({"kind": "secret-ask", "said": "a secret for gh"});
+        assert!(
+            !crate::joels::asks_joel(&presence, &crate::joels::JoelCan::default()),
+            "the want this case draws is one of Joel's, so it shows nothing of a secret ask"
+        );
         let drawn = drawer(
             Session(&record(&presence)),
             false,

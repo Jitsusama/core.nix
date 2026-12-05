@@ -2,7 +2,9 @@
 # checks.nix: the node core locks, the agents daemon and the shell each
 # declare it in one line of code, and the daemon's and the shell's must be
 # the node's. Apart from the check, so the check can show it refusing
-# stand-ins as well as passing the tree.
+# stand-ins as well as passing the tree. It holds each declaration, not
+# its use: that the daemon's and the shell's rules read their constants is
+# their own cases' to hold (joels.rs, tests/waiting-on-you.qml).
 { lib }:
 let
   # A Rust constant's declaration, as a pattern a whole line matches whose
@@ -25,7 +27,9 @@ let
     };
     shell = {
       called = "modules/quickshell/Waiting.js";
-      declares = "const SECRET_ASK = \"([^\"]*)\";.*";
+      # At any depth, as the Rust ones are, so one declared again inside
+      # the function that reads it shows as a second kind.
+      declares = "[[:space:]]*const SECRET_ASK = \"([^\"]*)\";.*";
     };
   };
   # The kind `file` declares by `pattern`, or why it gives none.

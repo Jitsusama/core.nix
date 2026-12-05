@@ -32,12 +32,15 @@ onLinux {
   # moving to a mycelium that renamed it, or either rule's spelling
   # drifting, fails here, naming the file that fell short and how, rather
   # than the want quietly being listed in Needs You again, its item and
-  # command drawn there whole. The same reading refuses a node that renamed
-  # the kind, one naming it only in comments and one with no such file, and
-  # passes one declaring it another way, so its patterns can be made
-  # neither too loose nor too strict unseen. It holds core's own lock: a
-  # harness that renamed the kind, or a machine running a mycelium ahead of
-  # this lock, reaches a daemon with every check here green.
+  # command drawn there whole. The same reading is shown on stand-ins for
+  # all three places (tests/secret-ask-kinds), which spell a kind of their
+  # own and are read only against each other, so a real rename moves none
+  # of them: each case below names the place it must and no other, so its
+  # patterns can be made neither too loose nor too strict unseen, and a
+  # case that reads wrongly is said by name with what it gave. It holds
+  # core's own lock: a harness that renamed the kind, or a machine running
+  # a mycelium ahead of this lock, reaches a daemon with every check here
+  # green.
   a-secret-ask-is-spelt-as-its-node-spells-it =
     let
       inherit (import ./secret-ask-kind.nix { inherit lib; }) declares shorts;
@@ -48,28 +51,74 @@ onLinux {
           daemon = ./src/joels.rs;
           shell = ../quickshell/Waiting.js;
         };
-      standIn = name: ./tests/secret-ask-kinds + "/${name}.rs";
+      standIn = name: ./tests/secret-ask-kinds + "/${name}";
       locked = against "${self.inputs.mycelium}/src/node/secret_asks.rs";
-      parts = why: lib.hasInfix "spells it \"secret-ask\" where the node spells it \"secret\"" why;
+      # The stand-ins that agree, with one of them changed for each case.
+      stood =
+        changed:
+        shorts (
+          {
+            node = standIn "reshaped.rs";
+            daemon = standIn "daemon.rs";
+            shell = standIn "shell.txt";
+          }
+          // lib.mapAttrs (_: standIn) changed
+        );
+      node = "mycelium's src/node/secret_asks.rs";
+      daemon = "modules/agents/src/joels.rs";
+      shell = "modules/quickshell/Waiting.js";
+      # Each case: the stand-in changed, and every line the reading must give.
+      cases = {
+        "all three agreeing" = {
+          gave = stood { };
+          must = [ ];
+        };
+        "a node that renamed the kind" = {
+          gave = stood { node = "renamed.rs"; };
+          must = [
+            "${daemon} spells it \"stood-in\" where the node spells it \"renamed\""
+            "${shell} spells it \"stood-in\" where the node spells it \"renamed\""
+          ];
+        };
+        "a node naming it only in comments" = {
+          gave = stood { node = "commented.rs"; };
+          must = [ "${node} has no line of code matching ${declares.node}" ];
+        };
+        "a node declaring it twice" = {
+          gave = stood { node = "twice.rs"; };
+          must = [ "${node} declares it as more than one of stood-in, other" ];
+        };
+        "a node with no such file" = {
+          gave = stood { node = "none.rs"; };
+          must = [ "${node} is missing" ];
+        };
+        "a daemon that alone parted" = {
+          gave = stood { daemon = "daemon-renamed.rs"; };
+          must = [ "${daemon} spells it \"other\" where the node spells it \"stood-in\"" ];
+        };
+        "a shell naming it only in a comment" = {
+          gave = stood { shell = "shell-commented.txt"; };
+          must = [ "${shell} has no line of code matching ${declares.shell}" ];
+        };
+        "a shell declaring it again in its function" = {
+          gave = stood { shell = "shell-shadowed.txt"; };
+          must = [ "${shell} declares it as more than one of stood-in, other" ];
+        };
+      };
+      misread = lib.filterAttrs (_: case: case.gave != case.must) cases;
     in
-    holds "a-secret-ask-is-spelt-as-its-node-spells-it"
-      (
-        if locked != [ ] then
-          "The mycelium core locks, the agents daemon and the shell no longer spell a secret ask's kind as one, so a session asking for a secret would be listed in Needs You beside the ask itself: ${lib.concatStringsSep "; " locked}. Where a spelling parted, bring the daemon's and the shell's to the node's, and the cases' with them; where a file moved or its line was reshaped with the kind unchanged, change what secret-ask-kind.nix reads."
-        else
-          "secret-ask-kind.nix no longer reads the stand-ins in tests/secret-ask-kinds as it must: a node that renamed the kind parts from the daemon and the shell alone, one naming it only in comments has no line declaring it, one with no such file is missing, and one declaring it another way passes."
-      )
-      (
-        locked == [ ]
-        && against (standIn "reshaped") == [ ]
-        && lib.length (against (standIn "renamed")) == 2
-        && lib.all parts (against (standIn "renamed"))
-        &&
-          against (standIn "commented") == [
-            "mycelium's src/node/secret_asks.rs has no line of code matching ${declares.node}"
-          ]
-        && against (standIn "none") == [ "mycelium's src/node/secret_asks.rs is missing" ]
-      );
+    holds "a-secret-ask-is-spelt-as-its-node-spells-it" (
+      if locked != [ ] then
+        "The mycelium core locks, the agents daemon and the shell no longer spell a secret ask's kind as one, so a session asking for a secret would be listed in Needs You beside the ask itself: ${lib.concatStringsSep "; " locked}. Where a spelling parted, bring the daemon's and the shell's to the node's, and the cases' with them; where a file moved or its line was reshaped with the kind unchanged, change what secret-ask-kind.nix reads."
+      else
+        "secret-ask-kind.nix no longer reads the stand-ins in tests/secret-ask-kinds as it must, the tree's own three agreeing: ${
+          lib.concatStringsSep "; " (
+            lib.mapAttrsToList (
+              name: case: "${name} gave ${builtins.toJSON case.gave}, not ${builtins.toJSON case.must}"
+            ) misread
+          )
+        }. The stand-ins spell a kind of their own, so the reading changed, not the kind."
+    ) (locked == [ ] && misread == { });
   # clippy finds nothing in the agents daemon, its tests included.
   agents-passes-clippy = passesClippy "agents-passes-clippy" (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account of a machine in a realm, following

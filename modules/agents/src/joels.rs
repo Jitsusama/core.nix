@@ -1,7 +1,7 @@
 //! What of a session's is truly Joel's: who has something he can do now
 //! (`JoelCan`), and whether the one want its presence leads with is his to
-//! answer (`asks_joel`), which the row, the want records and how a session
-//! stands all read through `Session::asks`. Ported from the shell's
+//! answer (`asks_joel`), which the row and how a session stands read
+//! through `Session::asks`, and the want records read bare. Ported from the shell's
 //! Waiting.js, whose cases these tests carry; apart from session.rs since
 //! the rule changes with the kinds of want, not with a session's record.
 
