@@ -3863,6 +3863,11 @@ struct Shared<S> {
     /// carry and the node's own never both pass for one session, over the
     /// ordered carries told lately.
     carrying: Arc<tokio::sync::Mutex<Vec<ToldCarry>>>,
+    /// The fence each session here ran in as it was last told to carry
+    /// as the person, and when, for as long as this node runs: what its
+    /// arrival declares where no line kept since says one
+    /// ([`Self::told_fence_of`]).
+    carried_fences: Arc<Mutex<HashMap<String, (jiff::Timestamp, crate::declared::Kind)>>>,
     /// The socket its machine's updater takes asks on.
     updater: PathBuf,
     starter: Option<Arc<Starter>>,
@@ -4131,6 +4136,7 @@ impl<S: Clone> Clone for Shared<S> {
             shares: self.shares.clone(),
             claiming: self.claiming.clone(),
             carrying: self.carrying.clone(),
+            carried_fences: self.carried_fences.clone(),
             updater: self.updater.clone(),
             starter: self.starter.clone(),
             fences_held: self.fences_held,
@@ -5927,6 +5933,7 @@ impl<S: Store> Shared<S> {
             shares: sharing.clone().map(Arc::new),
             claiming: Arc::default(),
             carrying: Arc::default(),
+            carried_fences: Arc::default(),
             client: None,
             client_started: None,
             client_user: None,
@@ -9289,15 +9296,26 @@ impl<S: Store> Shared<S> {
     /// ordered one is kept, so the person sees it with the rest and the
     /// trees it leaves here are let go once it arrives: by the person, as
     /// this node saw who asked, never as the asker says, and with no why.
-    /// Its quest is the one the quests' record the node serves holds its
-    /// session in, as an ordered carry's is, never the quest its presence
-    /// claims. A carry to no other machine, or of a session no quest's
-    /// record holds running here, is carried with nothing kept, since
-    /// nothing settles a carry without its quest, and the log says why.
+    /// It keeps the fence its session runs in as it is told
+    /// ([`Self::carried_in`]), which its arrival then declares whether or
+    /// not the session has ended by then. Its quest is the one the
+    /// quests' record the node serves holds its session in, as an ordered
+    /// carry's is, never the quest its presence claims. A carry to no
+    /// other machine, or of a session no quest's record holds running
+    /// here, is carried with nothing kept, since nothing settles a carry
+    /// without its quest, and the log says why. Where it proved the
+    /// person asks, the node remembers the fence of each session told
+    /// so all the same, line or none ([`Self::remember_fences`]), so
+    /// the start that brings one back declares what the ask before the
+    /// carry judged. An asker it couldn't read has nothing remembered,
+    /// as it has no line kept, and its arrival is strict once gone.
     fn keep_persons_carry(&self, steer: &Steer, sessions: &[Session]) -> Result<(), String> {
         let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
         if !carries {
             return Ok(());
+        }
+        if steer.checked {
+            self.remember_fences(sessions);
         }
         let unkept = |why: &str| {
             said!(
@@ -9325,19 +9343,16 @@ impl<S: Store> Shared<S> {
             .records("quest")
             .map(|records| records.into_values().collect())
             .unwrap_or_default();
-        let Some((known, quest)) = sessions
+        let Some((known, quest, fence)) = sessions
             .iter()
-            .filter(|session| {
-                session.machine == self.machine
-                    && (matches!(session.state, SessionState::Busy | SessionState::Idle)
-                        || parked_presence(session))
-            })
+            .filter(|session| self.told_here(session))
             .find_map(|session| {
                 let known = ordered::Known {
                     session: crate::carry::session_id(session)?,
                     address: &session.address,
                 };
-                Some((known, ordered::quest_of(known, &quests).ok()?))
+                let quest = ordered::quest_of(known, &quests).ok()?;
+                Some((known, quest, self.carried_in(Some(session))))
             })
         else {
             return unkept("no quest's record holds a session of it running here");
@@ -9350,12 +9365,44 @@ impl<S: Store> Shared<S> {
             "quest": quest,
             "from": self.machine,
             "to": to,
+            // What the start bringing it back declares at least
+            // ([`Self::brought_back_declaring`]).
+            "fence": fence,
         });
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
         self.said.sessions.send_modify(|said| *said += 1);
         self.tell_carries();
         Ok(())
+    }
+
+    /// Whether `session` runs here, or is parked here by its presence,
+    /// so a carry told its address is told it.
+    fn told_here(&self, session: &Session) -> bool {
+        session.machine == self.machine
+            && (matches!(session.state, SessionState::Busy | SessionState::Idle)
+                || parked_presence(session))
+    }
+
+    /// Remembers, for as long as this node runs, the fence each of
+    /// `sessions` running here runs in as a carry is told it as the
+    /// person ([`Self::carried_in`]): the node's own reading, never a
+    /// word of the asker's. Its arrival declares that fence whether or
+    /// not a line is kept for the carry and however soon the session
+    /// has gone ([`Self::told_fence_of`]). What was remembered longer
+    /// ago than a kept carry is looked at is forgotten, and isn't read.
+    fn remember_fences(&self, sessions: &[Session]) {
+        let now = jiff::Timestamp::now();
+        let mut told = self
+            .carried_fences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        told.retain(|_, (at, _)| now.duration_since(*at) < settle::LOOKED_FOR);
+        for session in sessions.iter().filter(|one| self.told_here(one)) {
+            if let Some(id) = crate::carry::session_id(session) {
+                told.insert(id.to_owned(), (now, self.carried_in(Some(session))));
+            }
+        }
     }
 
     /// The id of the session this connection's client asks for. Each
@@ -11866,41 +11913,107 @@ impl<S: Store> Shared<S> {
     }
 
     /// `asked` declaring at least the fence its session ran in here, where
-    /// it brings one carried from here back ([`declaring_carried`]): the
-    /// fence its carry was judged by, as the newest carry of it kept here
-    /// says, since the session has ended by the time it arrives. A carry
-    /// keeping none, as the person's, takes the stricter of what the
-    /// session claims and the strictest it was seen in while it is still
-    /// here, and strict once it is gone or that can't be read. And pi's
+    /// it brings one carried from here back ([`declaring_carried`]), as
+    /// [`Self::arrives_in`] tells it once the carry is told. And pi's
     /// bare resume of a session ([`declaring_resumed`]) declares at least
     /// the strictest fence it was seen in here, strict where that can't
     /// be read.
-    fn brought_back_declaring(&self, mut asked: Start) -> Start {
+    fn brought_back_declaring(&self, asked: Start) -> Start {
+        self.declaring_back(asked, false)
+    }
+
+    /// As [`Self::brought_back_declaring`], where `ahead` says the
+    /// start is only asked about, ahead of the carry being told.
+    fn declaring_back(&self, mut asked: Start, ahead: bool) -> Start {
         use crate::declared::Kind;
         asked.work.fence = declaring_resumed(&asked.command, asked.work.fence, |session| {
             self.fences.strictest(session).unwrap_or(Kind::Strict)
         });
         asked.work.fence =
             declaring_carried(&asked.command, &self.machine, asked.work.fence, |session| {
-                let kind_of = |said: Option<&serde_json::Value>| -> Option<Kind> {
-                    serde_json::from_value(said?.clone()).ok()
-                };
-                let judged = self
-                    .carries_looked_at()
-                    .into_iter()
-                    .find(|kept| kept.said("session") == session)
-                    .and_then(|kept| kind_of(kept.line.get("fence")));
-                if let Some(judged) = judged {
-                    return judged;
-                }
-                let sessions = self.lock().state.sessions();
-                let Some(one) = sessions.iter().find(|one| easing::id(one) == session) else {
-                    return Kind::Strict;
-                };
-                let shown = self.fences.strictest(session).unwrap_or(Kind::Strict);
-                shown.max(kind_of(one.presence.get("fence")).unwrap_or(Kind::Strict))
+                self.arrives_in(session, ahead)
             });
         asked
+    }
+
+    /// The fence the start that brings `session` back from here declares
+    /// at least. Asked `ahead` of the carry, of one still running here,
+    /// it is the fence the session runs in now ([`Self::carried_in`]):
+    /// the carry told next keeps and remembers that one, whatever a
+    /// carry before it kept. Else it is the fence its newest carry was
+    /// told in ([`Self::told_fence_of`]), raised to what the session
+    /// was seen in or claims since, so nothing told lowers what the
+    /// node saw later: strict where what it was seen in can't be told,
+    /// or where one still listed claims no fence that can be read, as
+    /// [`Self::carried_in`] reads them. With none told, it
+    /// is the fence it runs in while it is still listed here, and
+    /// strict once it is gone.
+    fn arrives_in(&self, session: &str, ahead: bool) -> crate::declared::Kind {
+        use crate::declared::Kind;
+        let sessions = self.lock().state.sessions();
+        let here = sessions.iter().find(|one| easing::id(one) == session);
+        if ahead && let Some(one) = here.filter(|one| self.told_here(one)) {
+            return self.carried_in(Some(one));
+        }
+        let Some(told) = self.told_fence_of(session) else {
+            return self.carried_in(here);
+        };
+        let seen = self.fences.strictest(session).unwrap_or(Kind::Strict);
+        let claims = here.map(|one| {
+            let said = one.presence.get("fence").cloned();
+            said.and_then(|said| serde_json::from_value(said).ok())
+                .unwrap_or(Kind::Strict)
+        });
+        told.max(seen).max(claims.unwrap_or(told))
+    }
+
+    /// The fence `one`, a session here, is carried in where no carry
+    /// kept says one: the stricter of what it claims and the strictest
+    /// it was seen in, strict where either can't be read, and strict
+    /// for one that is gone.
+    fn carried_in(&self, one: Option<&Session>) -> crate::declared::Kind {
+        use crate::declared::Kind;
+        let Some(one) = one else {
+            return Kind::Strict;
+        };
+        let shown = self.fences.strictest(easing::id(one));
+        let claims = one.presence.get("fence").cloned();
+        let claims = claims.and_then(|said| serde_json::from_value(said).ok());
+        shown
+            .unwrap_or(Kind::Strict)
+            .max(claims.unwrap_or(Kind::Strict))
+    }
+
+    /// The fence `session` ran in as its newest carry from here was
+    /// told: the newer of what that carry's line kept, as an ordered
+    /// carry's and the person's do, and what this node remembers of a
+    /// carry told as the person ([`Self::remember_fences`]), which keeps
+    /// no line where no quest's record holds its session. None where
+    /// the newer says no fence it can read, as a line a node before this
+    /// one kept, or a torn one.
+    fn told_fence_of(&self, session: &str) -> Option<crate::declared::Kind> {
+        let kept = self
+            .carries_looked_at()
+            .into_iter()
+            .find(|kept| kept.said("session") == session)
+            .map(|kept| {
+                let fence = kept.line.get("fence").cloned();
+                (
+                    kept.at,
+                    fence.and_then(|said| serde_json::from_value(said).ok()),
+                )
+            });
+        let told = self
+            .carried_fences
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(session)
+            .filter(|(at, _)| jiff::Timestamp::now().duration_since(*at) < settle::LOOKED_FOR)
+            .map(|(at, kind)| (*at, Some(*kind)));
+        match (kept, told) {
+            (Some(kept), Some(told)) if kept.0 > told.0 => kept.1,
+            (kept, told) => told.or(kept)?.1,
+        }
     }
 
     /// Starts `asked`, from the asker judged `by` whose start counts
@@ -13121,9 +13234,12 @@ impl<S: Store> Shared<S> {
     /// [`Self::started`] places it, one after another, starting and
     /// counting nothing: the last one's machine, or the refusal the first
     /// refused would answer. Each is judged as its start is, by its own
-    /// declared fence, then by the book of starts, waiting for room up to
-    /// [`START_WAITS_MOST`] from when the one before it would have gone,
-    /// then by placement. An agent's arrival in a carry said to be
+    /// declared fence, then, where it is a carried session's arrival, by
+    /// whether the machine it names would refuse it for that fence once
+    /// relayed there ([`Self::refused_once_there`]), which this node's
+    /// placement doesn't ask; then by the book of starts, waiting for
+    /// room up to [`START_WAITS_MOST`] from when the one before it would
+    /// have gone, then by placement. An agent's arrival in a carry said to be
     /// ordered is weighed as the carry line kept as the order is taken
     /// would free it, since that line is kept only after the ask. It
     /// judges the realm's machines alone, so work none of them takes is
@@ -13154,12 +13270,28 @@ impl<S: Store> Shared<S> {
         let mut weighed = Vec::with_capacity(asked.starts.len());
         let mut book = Vec::with_capacity(asked.starts.len());
         let mut unweighed = None;
+        // Read once, so each arrival is judged by one reading of the
+        // realm's machines.
+        let there = self.as_carried(self.others());
         for one in &asked.starts {
-            let one = &self.brought_back_declaring(one.clone());
+            let one = &self.declaring_back(one.clone(), true);
             let judged = match self.judged_declaring(one.work.fence).await {
-                Ok((by, _, charged)) => self
-                    .booked_as((by, charged), one, asked.ordered)
-                    .map(|(one, kept)| (by, one, kept)),
+                Ok((by, asks, charged)) => {
+                    // An ordered carry, or a session's of itself, is told
+                    // next by this node, whose own look judges it then,
+                    // raised where it raises: only the person's has none.
+                    let arrives = !asked.ordered && crate::carry::arrives(&one.command).is_some();
+                    let unfenced = arrives && self.unfenced_asking(asks, None).await.is_some();
+                    let refused = (!asked.ordered)
+                        .then(|| self.refused_once_there(one, &there, (asks, unfenced)))
+                        .flatten();
+                    match refused {
+                        Some(why) => Err(why),
+                        None => self
+                            .booked_as((by, charged), one, asked.ordered)
+                            .map(|(one, kept)| (by, one, kept)),
+                    }
+                }
                 Err(why) => Err(why),
             };
             match judged {
@@ -13194,6 +13326,78 @@ impl<S: Store> Shared<S> {
             (Some((_, why)), _) | (None, Some(why)) => Err(why),
             (None, None) => answer,
         }
+    }
+
+    /// Why `one`, a carried session's arrival from here on the one
+    /// machine it names, would be refused once relayed there, if it
+    /// would, as the look before a carry this node makes judges it
+    /// ([`Self::carry_from_here`]), so the person's own carry, which asks
+    /// only this, tells no session to carry and end that then starts
+    /// nowhere: by the fence it declares, as raised to the one its
+    /// session ran in here, where that fence there holds no session of
+    /// the agent's ([`ground::holds_none`]), or its node may raise it to
+    /// a strict one that holds none ([`ground::turns_strict`]). One
+    /// declaring the agent or the strict fence is asked that look's Mac
+    /// and launcher rules too ([`ground::brought_back`]), which the node
+    /// there judges by the fence declared whoever asks. Where an agent
+    /// not shown unfenced asks, as `by` and `unfenced` say, it is judged
+    /// in the stricter of its fence and the arrival's besides, as that
+    /// look judges it, since the start asked next starts no looser than
+    /// its asker. The fence `one` declares is the one its start will:
+    /// the carry told next keeps or remembers the fence a session still
+    /// running here runs in ([`Self::arrives_in`]), which its arrival
+    /// declares in place of one a carry before it kept. A machine
+    /// `there` doesn't hold is left to placement, as this one is, which
+    /// judges each as it measures it: a carry reads the realm's
+    /// machines less those whose make can't be told from one kept for
+    /// good, which the person may still carry to. The arrival of a
+    /// quest's own trees starts no agent, so it is refused for none of
+    /// these.
+    fn refused_once_there(
+        &self,
+        one: &Start,
+        there: &[facts::Machine],
+        (by, unfenced): (By, bool),
+    ) -> Option<String> {
+        use crate::declared::Kind;
+        let arrives =
+            crate::carry::arrives(&one.command).filter(|arrives| arrives.from == self.machine)?;
+        let [Need::Machine(to)] = one.work.needs.as_slice() else {
+            return None;
+        };
+        if *to == self.machine {
+            return None;
+        }
+        let refused = |why: String| {
+            format!(
+                "the start that brings {} back there would be refused: {why}",
+                arrives.session
+            )
+        };
+        let there = there.iter().find(|machine| machine.name == *to)?;
+        let declared = there.declared.as_ref();
+        // It declares the fence its session ran in, strict where that
+        // can't be read ([`Self::declaring_back`]), so one declaring
+        // none is unfenced: the far node then reads who works there.
+        let kind = one.work.fence.map_or(Kind::None, |said| said.kind.into());
+        let look = |kind: Kind| {
+            let lands = match kind {
+                Kind::Fence | Kind::Strict => {
+                    let system = there.system.as_deref();
+                    ground::brought_back(to, declared, system, there.fences_held, Some(kind))
+                }
+                Kind::None => ground::holds_none(to, declared, Some(kind)),
+            };
+            lands.or_else(|| ground::turns_strict(to, Some(there), Some(kind)))
+        };
+        let raised = asks_in(by, unfenced).map(|asks| kind.max(asks));
+        look(kind)
+            .or_else(|| {
+                let raised = raised.filter(|raised| *raised != kind)?;
+                look(raised)
+                    .map(|why| format!("{why}: its asker runs {raised}, and starts nothing looser"))
+            })
+            .map(refused)
     }
 
     /// Why none of `starts` is taken, where one of them is a carry's
