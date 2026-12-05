@@ -22,9 +22,12 @@
 //! message carried from one wakes less ([`worker_gives_turn`]): only a
 //! question or hold to a session's own address, or an answer to one it
 //! sent, never a pivot nor a group's question, so one session there can't
-//! start a turn in every session of a group here; and a worker's link
+//! wake every parked session of a group here; and a worker's link
 //! wakes at most [`WORKER_WAKES`] a minute, the rest reading theirs at
-//! their next start.
+//! their next start. A session that runs is woken by nothing here: it
+//! reads a worker's question to a group it is in from its own watch, as
+//! any session's, and whether that starts its turn is its harness's to
+//! judge.
 
 use std::io;
 use std::path::{Path, PathBuf};

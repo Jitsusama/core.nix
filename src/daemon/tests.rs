@@ -78,6 +78,18 @@ impl Holds for Held {
             self.readied.fetch_add(1, Ordering::Relaxed);
         }
     }
+
+    // Held only as a get or a list reads it in its turn, as what was made
+    // ready is, and never as a watch's records.
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        if kind != "readied" {
+            return self.records(kind);
+        }
+        Some(BTreeMap::from([(
+            "readied:a".to_owned(),
+            Record::from(record("readied", "a", 1, json!({}))),
+        )]))
+    }
 }
 
 impl Steers for Held {
@@ -116,6 +128,49 @@ async fn next(lines: &mut Lines<impl AsyncBufRead + Unpin>) -> Value {
         .expect("a readable line")
         .expect("an answer before the hang-up");
     serde_json::from_str(&line).expect("an answer is JSON")
+}
+
+/// The id `answer` answers, and the key of each record it holds, if it
+/// holds records.
+fn keys(answer: &Value) -> (Value, Option<Vec<&str>>) {
+    let keys = answer["records"].as_array().map(|records| {
+        records
+            .iter()
+            .filter_map(|one| one["key"].as_str())
+            .collect()
+    });
+    (answer["id"].clone(), keys)
+}
+
+#[tokio::test]
+async fn a_get_and_a_list_read_their_kind_as_read_in_their_turn_not_as_a_watchs_records() {
+    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+    writing
+        .write_all(
+            concat!(
+                r#"{"id":1,"ask":"list","kind":"readied"}"#,
+                "\n",
+                r#"{"id":2,"ask":"get","keys":["readied:a"]}"#,
+                "\n",
+            )
+            .as_bytes(),
+        )
+        .await
+        .expect("asked");
+    let mut lines = BufReader::new(reading).lines();
+    assert_eq!(next(&mut lines).await["id"], json!(0), "the hello first");
+    let listed = next(&mut lines).await;
+    assert_eq!(
+        keys(&listed),
+        (json!(1), Some(vec!["readied:a"])),
+        "a list reads its kind as read in its turn: {listed}"
+    );
+    let got = next(&mut lines).await;
+    assert_eq!(
+        keys(&got),
+        (json!(2), Some(vec!["readied:a"])),
+        "and so does a get: {got}"
+    );
 }
 
 #[tokio::test]

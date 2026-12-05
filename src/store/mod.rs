@@ -20,9 +20,14 @@
 mod ends;
 pub(crate) mod folder;
 pub mod folders;
+mod left;
 #[cfg(test)]
 pub mod memory;
 mod reading;
+mod waited;
+
+pub use left::{Ended, Leavings};
+pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -148,6 +153,34 @@ pub enum Change {
     Rescan,
 }
 
+/// The leases of each session that another machine can weigh, by session.
+pub type Carried = BTreeMap<String, Vec<Value>>;
+
+/// What `holdings` say each of this machine's sessions holds that another
+/// machine can weigh, in the order they are kept, a hand's among its
+/// session's.
+#[must_use]
+pub fn carried_in(holdings: &[Value]) -> Carried {
+    let mut carried = Carried::new();
+    for holding in holdings {
+        let Some(session) = holding
+            .get("handOf")
+            .or_else(|| holding.get("session"))
+            .and_then(Value::as_str)
+        else {
+            continue;
+        };
+        let leases = crate::mesh::carried_leases(std::slice::from_ref(holding), session);
+        if !leases.is_empty() {
+            carried
+                .entry(session.to_owned())
+                .or_default()
+                .extend(leases);
+        }
+    }
+    carried
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
@@ -266,6 +299,41 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// judged again once a link stands, however long ago it was sent.
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()>;
 
+    /// Keeps `waited`, a worker's messages that waited for their
+    /// sender's presence as its link ended, for `machine`'s next link,
+    /// beside any kept for it already. Links take turns at a
+    /// machine's claim and each takes up all that is kept as it
+    /// begins, so none is kept as a link ends today: the adding
+    /// guards the order links end in, should that change ([`waited`]).
+    /// One kept already is kept once, by the time it first came. They
+    /// are kept in memory
+    /// alone, so a node that stops keeps none ([`waited`]), and by
+    /// this store as it was opened and each copy of it: a store
+    /// opened again over the same folders finds none of them, so the
+    /// next link must run over a copy of the one that kept them, as
+    /// every link of a node does.
+    fn keep_waited(&self, machine: &str, waited: Vec<Waited>);
+
+    /// Takes what is kept for `machine` ([`Self::keep_waited`]) that
+    /// has waited `at_least` so long since it came, or all of it
+    /// where none is given. What is taken is kept no more, so each is
+    /// judged by one taker.
+    fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
+
+    /// Hands `leavings`, what a link with `machine` left to be
+    /// watched once it ended, to the one watch the machine has
+    /// ([`left`]), and says whether none runs: the caller then starts
+    /// it, or what was handed is never looked at. Kept in memory, by
+    /// this store as it was opened and each copy of it, as what
+    /// waited is ([`Self::keep_waited`]).
+    #[must_use = "where it says no watch runs, the caller starts one"]
+    fn hand_left(&self, machine: &str, leavings: Leavings) -> bool;
+
+    /// What links handed `machine`'s watch since it last took. None
+    /// once nothing was and the watch `holds` nothing more: the watch
+    /// is then over, and what a link next leaves starts another.
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Leavings>;
+
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()>;
@@ -369,6 +437,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Every holding of leases kept here, as the mesh writes them: one per
     /// session, this machine's and those carried from others.
     fn holdings(&self) -> Vec<Value>;
+
+    /// The leases each of this machine's sessions holds that another
+    /// machine can weigh ([`crate::mesh::carried_leases`]), by session,
+    /// as the holdings kept say now: what every link sends beside each
+    /// presence. A store may read them from disk, and may have one that
+    /// asks wait while another's reading is made and take it, so it is
+    /// asked away from a thread that must not wait, as a link asks it.
+    fn carried_leases(&self) -> Arc<Carried> {
+        Arc::new(carried_in(&self.holdings()))
+    }
 
     /// Keeps the leases held by a session that runs on `machine`, another
     /// machine, as that machine said them, or lets them go when there are

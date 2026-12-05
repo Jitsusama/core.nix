@@ -3,6 +3,10 @@
 The worker socket's tests past those in `../tests.rs`, one file to an
 area, each a module of `tests.rs` that shares its helpers:
 
+- `groups.rs`: the groups a worker's session says to and hears. Any
+  group of the mesh's but the machine's, a whole kind named alone and
+  the receptors' network; heard by what its presence lists now, the
+  first few of the mesh's shape.
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
   connection's next presence is judged as a first one.
@@ -11,6 +15,10 @@ area, each a module of `tests.rs` that shares its helpers:
   over the link it dialled, answers as it started it, and refuses a lend
   for another quest, one asked wrongly, or one where it borrows from no
   machine.
+- `own.rs`: a lane's own record, read through the worker socket.
+  Whole for its own, known by its hold's wake; another lane's cut to
+  who and where it is, its folder under its presence, as the cell
+  reader reads it.
 - `reads.rs`: the realm a room's session reads. A hold the node started
   looser than strict reads every session and machine, where work would
   go and what a read of the cells lists, each as the node's own socket

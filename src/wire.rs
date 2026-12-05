@@ -93,6 +93,11 @@ pub enum Request {
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
+    /// The folders this node was started with, for a process that runs
+    /// apart from it, as the end of a link another machine dialled does,
+    /// to read and write where its node does whatever its own login's
+    /// environment says: answered with [`Response::Keeps`].
+    Keeps {},
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -438,6 +443,57 @@ pub struct Sprout {
     /// Mac.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<PathBuf>,
+    /// The model its session runs on, where it names one; the machine
+    /// it starts on chooses where it names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Model>,
+}
+
+/// The model a sprout's session runs on, as pi names one: a provider's
+/// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
+/// never a flag or a path, as a reopened session's is judged. So no word
+/// a sprout says in a model's place reopens a session, loads a file or
+/// reads as another word of the command it ends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Model(String);
+
+impl Model {
+    /// Whether `name` names a model.
+    #[must_use]
+    pub fn names(name: &str) -> bool {
+        let plain = name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':'));
+        !name.is_empty() && plain && !name.starts_with(['-', '/', '.']) && !name.contains("..")
+    }
+
+    /// Its name, as pi is told it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Model {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        if Self::names(&name) {
+            Ok(Self(name))
+        } else {
+            Err(format!(
+                "{name:?} names no model: say a provider's and its own name, such as \
+                 anthropic/claude-fable-5-2"
+            ))
+        }
+    }
+}
+
+impl From<Model> for String {
+    fn from(model: Model) -> Self {
+        model.0
+    }
 }
 
 /// A command to run, and where. It never makes a machine, since a run
@@ -581,6 +637,42 @@ pub struct Started {
     pub attach: Vec<String>,
 }
 
+/// The folders a node was started with, as it reads and writes them,
+/// each a whole path from the root. A later node may say more, and an
+/// asker passes over what it doesn't know.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keeps {
+    /// Its machine's sessions' steer inboxes.
+    pub steers: PathBuf,
+    /// The quests' waiting files.
+    pub waiting: PathBuf,
+    /// Where the harness marks each session it parks there.
+    pub parked: PathBuf,
+    /// Its realm's folder of held sessions.
+    pub held: PathBuf,
+    /// The mesh's own store, where the realm's messages and presences
+    /// are kept.
+    pub mesh: PathBuf,
+    /// Mycelium's own folder, where its realm, its claims and its
+    /// ledgers are kept.
+    pub state: PathBuf,
+    /// Where it keeps the quests it shares; left out by a node sharing
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shares: Option<Shares>,
+}
+
+/// Where a node keeps the quests it shares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shares {
+    /// The quest store: a folder a quest.
+    pub quests: PathBuf,
+    /// The quests' scratch folders: one a quest, by its id.
+    pub scratch: PathBuf,
+    /// The account's home folder.
+    pub home: PathBuf,
+}
+
 /// A message as a client writes it; the node gives it its id and time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
@@ -656,6 +748,9 @@ pub enum Response {
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).
     Places(Vec<crate::places::Place>),
+    /// The folders the node was started with, boxed since they are larger
+    /// than any answer but a machine.
+    Keeps(Box<Keeps>),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started.
@@ -900,6 +995,60 @@ mod tests {
         );
     }
 
+    // The asker of a node's folders reads nodes older and newer than
+    // itself: one sharing nothing leaves `shares` out, and a later one
+    // may say a folder this build doesn't know.
+    #[test]
+    fn a_nodes_folders_read_with_no_shares_and_with_more_than_is_known() {
+        let bare = serde_json::json!({"Ok": {"Keeps": {
+            "steers": "/s", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": "/st",
+        }}});
+        let read: Answer =
+            serde_json::from_value(bare.clone()).expect("a node sharing nothing reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            bare,
+            "and is written again as it was said, no shares named"
+        );
+        let mut known = bare;
+        known["Ok"]["Keeps"]["shares"] =
+            serde_json::json!({"quests": "/q", "scratch": "/c", "home": "/home"});
+        let mut more = known.clone();
+        more["Ok"]["Keeps"]["later"] = serde_json::json!("/l");
+        more["Ok"]["Keeps"]["shares"]["later"] = serde_json::json!("/l");
+        let read: Answer = serde_json::from_value(more).expect("a later node's answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            known,
+            "what this build doesn't know is passed over, and the rest is kept"
+        );
+        // Each folder named here is said by every node that answers, so
+        // an answer lacking one is no answer, never a folder read empty.
+        for folder in ["steers", "waiting", "parked", "held", "mesh", "state"] {
+            let mut lacking = known.clone();
+            lacking["Ok"]["Keeps"]
+                .as_object_mut()
+                .expect("the folders")
+                .remove(folder);
+            assert!(
+                serde_json::from_value::<Answer>(lacking).is_err(),
+                "an answer lacking its {folder} doesn't read"
+            );
+        }
+        for place in ["quests", "scratch", "home"] {
+            let mut lacking = known.clone();
+            lacking["Ok"]["Keeps"]["shares"]
+                .as_object_mut()
+                .expect("the places it shares from")
+                .remove(place);
+            assert!(
+                serde_json::from_value::<Answer>(lacking).is_err(),
+                "nor does one whose shares lack their {place}"
+            );
+        }
+    }
+
     #[test]
     fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
         let start = |proven| Request::Relayed {
@@ -1100,6 +1249,41 @@ mod tests {
             serde_json::from_str::<Request>(later).is_err(),
             "a field it can't read may say where the work must go, so it never starts unsaid"
         );
+    }
+
+    #[test]
+    fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
+        let named = r#"{"Sprout":{"words":["fix it"],"model":"anthropic/claude-fable-5-2"}}"#;
+        let read = serde_json::from_str::<Request>(named).expect("a sprout may name its model");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            named,
+            "said again as it was read"
+        );
+        let plain = r#"{"Sprout":{"words":["fix it"]}}"#;
+        let read = serde_json::from_str::<Request>(plain).expect("it reads");
+        assert_eq!(
+            serde_json::to_string(&read).expect("it writes"),
+            plain,
+            "one naming none says none, so a node from before reads it"
+        );
+        for (model, why) in [
+            ("-p", "a flag"),
+            ("--session", "a flag that reopens"),
+            ("/tmp/model", "a path"),
+            ("./model", "a path from here"),
+            ("x/../../model", "a path climbing"),
+            ("a b", "two words"),
+            ("m;sh", "a shell's words"),
+            ("", "no name"),
+        ] {
+            let asked = serde_json::json!({"Sprout": {"words": ["fix it"], "model": model}});
+            let refused = serde_json::from_value::<Request>(asked).expect_err(why);
+            assert!(
+                refused.to_string().contains("names no model"),
+                "{why}: {refused}"
+            );
+        }
     }
 
     #[test]

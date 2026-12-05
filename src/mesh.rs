@@ -40,14 +40,11 @@ pub fn stays_here(body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool
 }
 
 /// Whether a mesh message is sent to the machine-wide group.
-fn to_machine(body: &Value) -> bool {
-    body.get("to").and_then(Value::as_array).is_some_and(|to| {
-        to.iter().filter_map(Value::as_str).any(|to| {
-            MACHINE_TARGETS
-                .iter()
-                .any(|target| target.eq_ignore_ascii_case(to))
-        })
-    })
+#[must_use]
+pub fn to_machine(body: &Value) -> bool {
+    body.get("to")
+        .and_then(Value::as_array)
+        .is_some_and(|to| to.iter().filter_map(Value::as_str).any(machine_wide))
 }
 
 /// What a mesh message says that steers the sessions of the machine it
@@ -147,6 +144,113 @@ pub fn target_for(group: &Group) -> String {
     match group.as_str().strip_prefix("peer.") {
         Some(address) if !address.contains('.') => format!("@{}", address.to_uppercase()),
         _ => format!("#{}", group.as_str().replace('.', "/")),
+    }
+}
+
+/// Whether `target`, as the mesh writes it, is its machine-wide group.
+#[must_use]
+pub fn machine_wide(target: &str) -> bool {
+    MACHINE_TARGETS
+        .iter()
+        .any(|machine| machine.eq_ignore_ascii_case(target))
+}
+
+/// The kinds of group the mesh makes one of for every quest, repository,
+/// orchestration and peer, each named alone: every session in any quest
+/// is within `#quest`, so a message to it reaches the realm.
+const WHOLE_KINDS: [&str; 4] = ["#quest", "#repo", "#orchestration", "#peer"];
+
+/// Why a worker machine's session can't say to the group `target`, as
+/// the mesh writes it, lower case, if it can't: a whole kind named
+/// alone ([`WHOLE_KINDS`]), which every group of that kind is within,
+/// so it reaches wider than the machine's does; or the receptors'
+/// network and each source's under it, where a hearer weighs what is
+/// said as a fact a receptor sensed. Any other group it says to as
+/// every session does, on purpose (ruled on 4 December 2026): a root
+/// quest's, which every quest under it is within, and a group of one
+/// part such as `#harness` among them, since those are where its work
+/// is talked of.
+#[must_use]
+pub fn beyond_a_worker(target: &str) -> Option<&'static str> {
+    let outside = format!("#{}", crate::receptor::OUTSIDE);
+    if WHOLE_KINDS.contains(&target) {
+        Some("every group of its kind at once, which a worker can't say to: name one of them")
+    } else if within(target, &outside) {
+        Some("the receptors' network, where only a receptor of the machine speaks")
+    } else {
+        None
+    }
+}
+
+/// The first group a worker's message saying `body` goes to that is
+/// beyond a worker ([`beyond_a_worker`]), however it spelled it, and
+/// why: what its own node refuses it as it is said, judged again by
+/// the home end of its link, since a worker's node may be older than
+/// the rule or not what it says it is.
+#[must_use]
+pub fn goes_beyond_a_worker(body: &Value) -> Option<(String, &'static str)> {
+    let to = body.get("to").and_then(Value::as_array)?;
+    to.iter().filter_map(Value::as_str).find_map(|target| {
+        let written = target_for(&group_for(target)?);
+        Some((written.clone(), beyond_a_worker(&written)?))
+    })
+}
+
+/// The sender a message `id` names, as the mesh writes an id: its
+/// time, its sender, its process and a count, with `-` between.
+#[must_use]
+pub fn sender_of(id: &str) -> Option<&str> {
+    let (_, rest) = id.split_once('-')?;
+    let (rest, _) = rest.rsplit_once('-')?;
+    let (sender, _) = rest.rsplit_once('-')?;
+    (!sender.is_empty()).then_some(sender)
+}
+
+/// Whether a worker's message saying `body` withdraws (`supersedes`)
+/// a message its own sender didn't say, by the sender that message's
+/// id names. A session hears every group it lists, so it knows the
+/// ids of others' questions there, and what waits on an answer takes
+/// a message for withdrawn on this field alone. It is held to the
+/// name the message itself is from, which the home end of its link
+/// holds to a session of the worker's that no session elsewhere
+/// answers to; a name its presence merely lists proves less.
+#[must_use]
+pub fn withdraws_anothers(body: &Value) -> bool {
+    let Some(withdrawn) = body.get("supersedes").and_then(Value::as_str) else {
+        return false;
+    };
+    let from = body.get("from").and_then(Value::as_str);
+    !from.is_some_and(|from| {
+        sender_of(withdrawn).is_some_and(|sender| sender.eq_ignore_ascii_case(from))
+    })
+}
+
+/// The quest groups, which reach every peer of a quest and of the quests
+/// under it, each named down its parent chain.
+const QUEST_GROUPS: &str = "#quest/";
+
+/// Whether a session in `member` hears what is sent to `group`, each as
+/// the mesh writes a group, lower case: the group itself, one under it,
+/// or, for a quest, one that names that quest anywhere down its chain,
+/// since a quest may be named by its own id.
+#[must_use]
+pub fn within(member: &str, group: &str) -> bool {
+    if member == group
+        || member
+            .strip_prefix(group)
+            .is_some_and(|under| under.starts_with('/'))
+    {
+        return true;
+    }
+    match (
+        member.strip_prefix(QUEST_GROUPS),
+        group.strip_prefix(QUEST_GROUPS),
+    ) {
+        (Some(chain), Some(quest)) => {
+            let quest = quest.rsplit('/').next().unwrap_or(quest);
+            chain.split('/').any(|one| one == quest)
+        }
+        _ => false,
     }
 }
 
