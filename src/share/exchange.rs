@@ -13252,6 +13252,78 @@ mod tests {
         );
     }
 
+    // PUR3W9's rooms, 5 December (90eb4f41, 259FDF08's row): a room kept
+    // offering its copy of a file home had laid beside its own, and never
+    // took home's. Home says its copy newer by its own count and the
+    // worker's, taking nothing the worker says of any other machine, so
+    // a worker whose copy holds a count home's lacks, as one that took
+    // the file from another of the person's machines does, read home's
+    // word as written apart and waited for a settling that had been
+    // made. It takes home's, then and as home writes on.
+    #[test]
+    fn a_worker_holding_another_machines_count_takes_this_ends_copy() {
+        const NOTES: &str = "attachments/notes.md";
+        let kestrel = Machine::new("kestrel");
+        let tern = Machine::new("tern");
+        shared(&kestrel, QUEST, "# A Quest\n");
+        kestrel.write(NOTES, "kestrel's\n");
+        kestrel
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        talked(&kestrel, &tern);
+        assert_eq!(
+            tern.read(NOTES).as_deref(),
+            Some("kestrel's\n"),
+            "tern holds the notes as kestrel wrote them"
+        );
+
+        // skiff holds the quest too, with notes of its own, and has
+        // never heard kestrel's.
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# A Quest\n");
+        skiff.write(NOTES, "skiff's\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("kestrel's\n"),
+            "tern's copy is laid beside skiff's"
+        );
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("skiff's\n"), Some("skiff's\n")),
+            "skiff's stands, and tern takes it"
+        );
+
+        // What skiff writes after reaches tern on the same link: of the
+        // notes, and of a README the two held alike under counts apart.
+        skiff.write(NOTES, "skiff's again\n");
+        skiff.write("README.md", "# A Quest, as skiff has it\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (tern.read(NOTES), tern.read("README.md")),
+            (
+                Some("skiff's again\n".to_owned()),
+                Some("# A Quest, as skiff has it\n".to_owned())
+            ),
+            "tern holds each as skiff wrote it since"
+        );
+        assert!(
+            none_beside(&skiff, "README.md", "tern") && none_beside(&tern, NOTES, "skiff"),
+            "with no copy more beside on either end"
+        );
+    }
+
     /// skiff and a worker `named`, lent [`QUEST`] to write, each holding
     /// `readme` and `journey` of it, with each one's end of their link.
     fn lent(
