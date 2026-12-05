@@ -26,7 +26,10 @@
 # import nothing, then raised by 8 on 4 December for the spawn decider's
 # case taking the node stand-in's tell from Watch.js: its imports and root
 # then open it as they open the hosted reopen's case, and QML shares no
-# import block.
+# import block, then by 18 on 5 December for sense-reader's and
+# changes-github's package.nix: each cuts its source from the modules
+# folder with its tests, in the eight lines every crate cut so opens with,
+# and core has no builder the crates share to say them once.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and the flake gives both
@@ -35,7 +38,7 @@
 # raise here leaves behind.
 {
   held = {
-    duplicated-lines = 10760;
+    duplicated-lines = 10778;
     suppressions = 564;
     vm-test-lines = 45699;
   };
