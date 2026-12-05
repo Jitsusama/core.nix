@@ -98,8 +98,15 @@ onLinux {
       mac = account macWorkstation;
       service = home.systemd.user.services.pi-sweep;
       timer = home.systemd.user.timers.pi-sweep;
-      # The sweep by hand, which the rest's journal line names.
-      now = home.systemd.user.services.pi-sweep-now;
+      # The sweep by hand, which the rest's journal line names, by one
+      # name throughout, so a unit renamed but not in the line fails.
+      hand = "pi-sweep-now";
+      handOf = account: account.systemd.user.services.${hand} or { Unit = { }; };
+      now = handOf home;
+      # A machine's own ordering of the timer's unit, which the hand's
+      # keeps, as it keeps everything of the timer's unit but its rest.
+      givenNow = (handOf given).Unit;
+      givenAfter = lib.toList (given.systemd.user.services.pi-sweep.Unit.After or [ ]);
       but = names: unit: removeAttrs unit names;
       # Every service a timer of the account's runs, by the Timer's Unit
       # or the timer's own name, as systemd reads it.
@@ -159,6 +166,9 @@ onLinux {
         self.nixosModules.workstation
         {
           home-manager.users.someone.programs.git.package = pkgs.gitMinimal;
+          home-manager.users.someone.systemd.user.services.pi-sweep.Unit.After = [
+            "graphical-session.target"
+          ];
           home-manager.users.someone.jitsusama.pi = {
             agentProxy.builderKey = "/keys/store_ed25519";
             sweep.providerModules = [
@@ -207,7 +217,7 @@ onLinux {
       ];
     in
     holds "pi-sweeps-work-trees-in-a-unit-of-its-own"
-      "pi's tree sweep doesn't run only each quarter hour by the wall clock, within ten seconds, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest after the last sweep ended, at most 90 minutes, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or reaches a Mac, or its sweep by hand differs from it but by its rest, its name and the timer's run waiting on it, isn't the unit the rest's line names, is run by a timer or wanted by a target, or a timer's run doesn't wait for it to end."
+      "pi's tree sweep doesn't run only each quarter hour by the wall clock, within ten seconds, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest after the last sweep ended, at most 90 minutes, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or it or its sweep by hand reaches a Mac, or its sweep by hand differs from it but by its rest, its name and the timer's run waiting on it, drops an ordering a machine gave the timer's unit, isn't the unit the rest's line names, is run by a timer or wanted by a target, or a timer's run doesn't wait for it to end."
       (
         lib.elem "timers.target" timer.Install.WantedBy
         &&
@@ -264,16 +274,21 @@ onLinux {
         && cleared givenSweep == lib.sort lib.lessThan (cleared givenHost ++ bashReads)
         && !(mac.systemd.user.timers ? pi-sweep)
         && !(mac.systemd.user.services ? pi-sweep)
+        && !(mac.systemd.user.services ? ${hand})
         && but [ "Description" "After" ] now.Unit == but [ "Description" "After" ] service.Unit
-        && lib.toList service.Unit.After == [ "pi-sweep-now.service" ]
+        && lib.toList (service.Unit.After or [ ]) == [ "${hand}.service" ]
         && !(now.Unit ? After)
+        &&
+          lib.sort lib.lessThan givenAfter == [
+            "graphical-session.target"
+            "${hand}.service"
+          ]
+        && lib.toList (givenNow.After or [ ]) == [ "graphical-session.target" ]
         && but [ "ExecCondition" ] now.Service == but [ "ExecCondition" ] service.Service
         && "${first now.Service.ExecCondition} 5400" == first service.Service.ExecCondition
-        && lib.hasInfix "systemctl --user start --no-block pi-sweep-now\"" (
-          builtins.readFile ./sweep-room.sh
-        )
+        && lib.hasInfix "systemctl --user start --no-block ${hand}\"" (builtins.readFile ./sweep-room.sh)
         && !(now ? Install)
-        && !(lib.elem "pi-sweep-now" timedRuns)
+        && !(lib.elem hand timedRuns)
         && lib.elem "pi-sweep" timedRuns
       );
 

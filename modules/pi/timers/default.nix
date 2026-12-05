@@ -195,12 +195,18 @@ in
       Unit = {
         Description = "Sweeps ended pi sessions' work trees";
         # A sweep by hand still going holds a timer's run back until it
-        # ends, as a run of its own already does, so that run reads the
-        # stamp the hand's left and rests. Unordered, the stamp, dated
-        # only as a run ends, aged past the rest while a hand's sweep ran,
-        # and the timer's run started beside it, waited on the lock, and
-        # swept again straight after. A start job orders behind another
-        # unit's that is under way, and a oneshot's lasts until it ends.
+        # ends, so that run reads the stamp the hand's left and rests.
+        # Unordered, the stamp, dated only as a run ends, aged past the
+        # rest while a hand's sweep ran, and the timer's run started
+        # beside it, waited on the lock, and swept again straight after.
+        # A start job waits behind one of a unit it is after while that
+        # one is under way, and a oneshot's lasts until it ends, but a
+        # hand's start beside a timer's run under way isn't held: a probe
+        # of two oneshots on systemd 262 showed both on 5 December. So a
+        # hand's started while a timer's run waits for room, past its one
+        # read of the stamp, still sweeps back to back with it, in a
+        # window of that wait's 15 minutes. A held run says nothing until
+        # it starts; systemctl --user list-jobs shows it waiting.
         After = [ "pi-sweep-now.service" ];
         ConditionPathExists = sweepScript;
         # A switch would otherwise stop a sweep partway through its trees.
@@ -240,7 +246,8 @@ in
         # machine finds it 86 to 101 minutes old: the wait and the readings
         # apart set that length, and the 90 minutes given bound only a
         # run that starts late in a quarter: a timer's on waking or
-        # catching up a quarter missed, or a start of this unit by hand.
+        # catching up a quarter missed, or held behind a sweep by hand
+        # until it ended, or a start of this unit by hand.
         # That run waits up to its 15
         # minutes, and a wait it runs out of starts the sweep, or, for a
         # sweep that ended in one minute of the fifteen, skips as any wait
@@ -359,19 +366,25 @@ in
     # December, so the timer's runs rest with nothing to read and no lost
     # mark can sweep them back to back. It waits for room as theirs do and
     # may skip too, ending unfailed with its journal saying which. A
-    # timer's run waits for it to end, by pi-sweep's After, which it
-    # leaves out, as a unit ordered after itself means nothing. Started
-    # while a timer's run sweeps, by my reading of the harness's
-    # pi-sweep.ts, it waits up to half an hour on the sweep's lock and
-    # then sweeps, as asked.
+    # timer's run waits for it to end, by pi-sweep's After on this unit,
+    # which it leaves out, as a unit ordered after itself means nothing,
+    # keeping any other the timer's unit is given. Started while a
+    # timer's run sweeps, by my reading of the harness's sweep.ts, it
+    # waits up to half an hour on the sweep's lock and sweeps if the
+    # lock frees in that time; if not, it ends unfailed, having swept
+    # nothing, and sweep.log says it skipped and how long it waited.
     systemd.user.services.pi-sweep-now =
       let
         timed = config.systemd.user.services.pi-sweep;
+        after = lib.remove "pi-sweep-now.service" (lib.toList (timed.Unit.After or [ ]));
       in
       {
-        Unit = removeAttrs timed.Unit [ "After" ] // {
-          Description = "Sweeps ended pi sessions' work trees now, past the rest";
-        };
+        Unit =
+          removeAttrs timed.Unit [ "After" ]
+          // lib.optionalAttrs (after != [ ]) { After = after; }
+          // {
+            Description = "Sweeps ended pi sessions' work trees now, past the rest";
+          };
         Service = timed.Service // {
           ExecCondition = sweepWaits;
         };
