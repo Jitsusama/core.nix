@@ -6206,8 +6206,19 @@ points the link at the path, by a sibling link moved over it,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
 `links/mycelium.was` is there the build the link names is on trial,
-and another take of mycelium is refused, saying to ask again once
-the first has ended.
+and another take of either kind is refused, saying to ask again once
+the first has ended: a harness says how it ended in the same `taken`
+fact, and taken meanwhile would write over what the trial's waiter
+reads. A take of the build the link names and the node runs, with
+none on trial, points at nothing and restarts nothing: it is
+answered `took` at once, asked nothing of nix, and the `taken` fact
+is left as it was, since nothing here changed and the fact may be
+another take's ending its asker has yet to read; so a machine that
+asks what it has loses no node to it. A build the
+link names that the node doesn't run is restarted on, and one the
+node runs by no link is pointed at, as any other. So is one the
+`taken` fact says stands `unproved`: taken again it stands trial
+again, which is the one way it is proved.
 
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made

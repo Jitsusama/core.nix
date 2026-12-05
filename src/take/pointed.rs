@@ -92,6 +92,37 @@ pub fn named(links: &Path) -> Option<PathBuf> {
     std::fs::read_link(links.join(LINK)).ok()
 }
 
+impl Was {
+    /// Why a take of `path` is refused while this one is on trial.
+    #[must_use]
+    pub fn holds_off(&self, path: &Path) -> String {
+        format!(
+            "the build taken last, {}, hasn't proved itself yet, so {} waits: ask again \
+             once the `taken` fact says how that ended",
+            self.path.display(),
+            path.display()
+        )
+    }
+}
+
+/// Whether the node stands on the build at `path` already: the link
+/// in `links` names it and the node `ran` it. Pointed at it again the
+/// node would restart and stand trial for nothing, as a machine that
+/// follows a record of builds would ask each time it reads one. A
+/// build the link names and the node doesn't run is still to restart
+/// on, and one the node runs by no link is still to point at, since
+/// its unit starts what the link names from then. Nor does it stand
+/// on one the fact in `kept` says stands unproved
+/// ([`super::UNPROVED`]): taken again it is tried again, which is the
+/// one way it is ever proved.
+#[must_use]
+pub fn stands(links: &Path, kept: &Path, path: &Path, ran: Option<&Path>) -> bool {
+    let unproved = super::last(kept).is_some_and(|last| {
+        last["ended"] == super::UNPROVED && last["path"].as_str().map(Path::new) == Some(path)
+    });
+    ran == Some(path) && named(links).as_deref() == ran && !unproved
+}
+
 /// The take in `links` that has yet to prove itself, or none where
 /// none waits. One whose link has since been taken away is none, and
 /// what is left of it is let go.
