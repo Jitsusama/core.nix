@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
+mod again;
 mod groups;
 mod hold;
 mod hyphae;
@@ -16,6 +17,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod said;
 mod wanted;
 use super::*;
 use crate::store::memory::Memory;

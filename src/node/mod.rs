@@ -5601,6 +5601,18 @@ fn declaring_at_least(
     }
 }
 
+/// The fence an agent asking `by` runs in, for a carry it asks to be
+/// judged by, since the start that brings the session back, where that
+/// agent asks it, starts no looser ([`fence_of`]); none for the person,
+/// and none for an agent shown `unfenced`, whose start is let through
+/// in no fence of its asker's ([`starts_in`]).
+fn asks_in(by: By, unfenced: bool) -> Option<crate::declared::Kind> {
+    match by {
+        By::Agent(kind) if !unfenced => Some(kind),
+        By::Agent(_) | By::Person => None,
+    }
+}
+
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
 /// as its runs are, and none for the person, whose work goes wherever
 /// placement says.
@@ -7381,6 +7393,9 @@ impl<S: Store> Shared<S> {
         // relay's where its agent fence opens nothing
         // ([`Self::relayed_as_an_agents`]).
         here.arrival_fence = self.keeps_an_arrivals_fence().into();
+        // Only how the node was started tells it, so it says so: a node
+        // carrying a session here can't see it another way.
+        here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
         here
     }
@@ -10454,6 +10469,21 @@ impl<S: Store> Shared<S> {
         )))
     }
 
+    /// The fence the agent whose command asks a carry now asks in
+    /// ([`asks_in`]): as `vouched` judged it where the node carries the
+    /// carry on, so the look and the start that follows rest on one
+    /// reading of the asker, and judged now otherwise.
+    async fn asks_a_carry_in(
+        &self,
+        vouched: Option<&Vouched>,
+    ) -> Result<Option<crate::declared::Kind>, String> {
+        if let Some(vouched) = vouched {
+            return Ok(asks_in(vouched.by, vouched.unfenced.is_some()));
+        }
+        let (by, ..) = self.judged_charging().await?;
+        Ok(asks_in(by, self.unfenced_asking(by, None).await.is_some()))
+    }
+
     /// Puts a carry an orchestrator orders into the inbox of the session
     /// going by `address`, once the node has proved from its own record
     /// that the session asking orchestrates that session's quest: the
@@ -10528,7 +10558,9 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, &address, said, &order.by, extra)
+        let vouched = carrying_on.as_ref().map(|(_, vouched)| vouched);
+        let asks = self.asks_a_carry_in(vouched).await?;
+        self.carry_from_here(target, &address, said, (&order.by, asks), extra)
             .await?;
         let carries_on = carrying_on.is_some();
         let carries_with = carries_on && together.is_some();
@@ -10636,7 +10668,8 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, &address, &said, &address, extra)
+        let asks = asks_in(by, unfenced.is_some());
+        self.carry_from_here(target, &address, &said, (&address, asks), extra)
             .await?;
         let why = said
             .get("why")
@@ -10776,13 +10809,14 @@ impl<S: Store> Shared<S> {
     /// Carries `target`, a session standing here by `address` in capitals,
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
-    /// it, then told.
+    /// it, then told. `asks` is the fence the agent whose command asks
+    /// it runs in ([`asks_in`]), none where the node eases itself.
     async fn carry_from_here(
         &self,
         target: &Session,
         address: &str,
         said: &serde_json::Value,
-        by: &str,
+        (by, asks): (&str, Option<crate::declared::Kind>),
         extra: serde_json::Value,
     ) -> Result<(), String> {
         let address = address.to_owned();
@@ -10819,21 +10853,35 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::kept_as_lent) {
             return Err(carried_starts_nowhere(to));
         }
-        ground::firm(
-            kind,
-            crate::declared::read(&self.declared).as_ref(),
-            to,
-            there.as_ref(),
-        )?;
+        let here = crate::declared::read(&self.declared);
+        ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
-        // unfenced. Refused here first, before any session is told to
-        // carry and ends.
+        // unfenced, and where its node may raise it to a strict fence
+        // that holds no agent. Refused here first, before any session is
+        // told to carry and ends. The agent whose command asks the carry
+        // may ask that start too, which then starts no looser than that
+        // agent runs, so it is judged in the session's fence and in the
+        // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
         let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let fences_held = there.as_ref().is_some_and(|machine| machine.fences_held);
-        if let Some(why) = ground::brought_back(to, declared, system, fences_held, kind) {
+        let look = |kind| {
+            ground::brought_back(to, declared, system, fences_held, kind)
+                .or_else(|| ground::turns_strict(to, there.as_ref(), kind))
+        };
+        let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
+        let refused = look(kind).or_else(|| {
+            let raised = raised.filter(|raised| Some(*raised) != kind)?;
+            // Placement judges that start's ground in its asker's fence.
+            ground::looser_offered(raised, here.as_ref(), to, declared)
+                .or_else(|| look(Some(raised)))
+                .map(|why| {
+                    format!("{why}: {by}, which asks it, runs {raised}, and starts nothing looser")
+                })
+        });
+        if let Some(why) = refused {
             return Err(format!(
                 "{address} isn't carried to {to}, as the start that brings it back there would \
                  be refused: {why}"
@@ -10945,7 +10993,7 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, &by, extra)
+        self.carry_from_here(target, &address, &said, (&by, None), extra)
             .await
     }
 
@@ -22929,6 +22977,249 @@ esac
             held_in(&inboxes(&socket).join("HARBOR")),
             Vec::<Value>::new(),
             "nor reaches the inbox"
+        );
+    }
+
+    /// What `name` says of itself, declaring each fence with the doors
+    /// [`fenced`] gives its strict one, its strict fence holding no
+    /// session of the agent's where `strict_holds_none`, as a room's does.
+    fn fenced_each_way(name: &str, strict_holds_none: bool) -> facts::Machine {
+        use crate::declared::Kind;
+        let mut said = fenced(name, &["remote"]);
+        let fences = said
+            .declared
+            .as_mut()
+            .and_then(|declared| declared.fence.as_mut())
+            .expect("its fences");
+        let doors = fences[&Kind::Strict].clone();
+        fences.insert(Kind::Fence, doors.clone());
+        fences.insert(Kind::None, doors);
+        fences
+            .get_mut(&Kind::Strict)
+            .expect("its strict fence")
+            .holds_no_agent = strict_holds_none;
+        said
+    }
+
+    /// WCJQSG's session, the steward's, claims and shows at the node at
+    /// `socket` that it runs in `fence`, where [`harbour_claiming`] has
+    /// it strictly fenced.
+    fn steward_runs_in(store: &Memory, socket: &Path, (fence, began): (&str, &str)) {
+        let presence = json!({
+            "session": "s-steward", "addresses": ["WCJQSG"],
+            "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
+            "orchestratedBy": "WCJQSG", "fence": fence,
+            "owner": {"pid": 7001, "startTicks": started_at(7001)},
+        });
+        store.start_here("s-steward", presence, true);
+        pi_runs(socket, 7001, began);
+    }
+
+    /// What a node on skiff answers WCJQSG, running in the fence `by`,
+    /// ordering HARBOR, claiming and shown in `fence` there, carried to
+    /// a tern that says `tern` of itself; each asked of a node of its
+    /// own.
+    async fn harbour_ordered_to(by: (&str, &str), fence: (&str, &str), tern: &Value) -> Reply {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &orchestrations(), &[], fence).await;
+        steward_runs_in(&store, &socket, by);
+        steward_claims(&socket).await;
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        store
+            .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
+            .expect("what it said is kept");
+        orders_harbour(&socket, 7001).await
+    }
+
+    // PR 865's review (council 000033): the look judged the fence the
+    // session ran in, while a machine where no person works starts an
+    // arrival strict unless its node keeps the fence it declares, so an
+    // unfenced session passed the look to one whose strict fence holds
+    // no agent, ended here, and would have started nowhere.
+    #[tokio::test]
+    async fn an_ordered_carry_isnt_sent_where_its_arrival_would_turn_strict_and_be_refused() {
+        let (none, fence, strict) = (("none", UNFENCED), ("fence", UNFENCED), ("strict", STRICT));
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &orchestrations(), &[], none).await;
+        steward_runs_in(&store, &socket, none);
+        steward_claims(&socket).await;
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        // Tern is one of the person's own, free and lasting, lent by no
+        // link: whether a person works there is its node's alone to
+        // know, so it is judged by what that node says it keeps (the
+        // round on this change's third head, council 000043).
+        let tern = fenced_each_way("tern", true);
+        store.put_machine(&tern).expect("what it said is kept");
+        assert_eq!(
+            orders_harbour(&socket, 7001).await,
+            Err(
+                "HARBOR isn't carried to tern, as the start that brings it back there would be \
+                 refused: tern doesn't say it keeps the fence a carried session ran in, or its \
+                 node is too old to say, so it may start this one strictly fenced, and it \
+                 declares that no agent's session starts strictly fenced there"
+                    .to_owned()
+            ),
+            "a machine that may raise the arrival to a fence holding no agent takes none"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "and nothing refused is kept as carried"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "nor is its session told to carry and end"
+        );
+        // Its node's word that an arrival keeps its fence, read as it
+        // crosses, and each fence a session here may run in.
+        let silent = serde_json::to_value(&tern).expect("it is JSON");
+        let mut says = silent.clone();
+        says["arrives_as_declared"] = json!(true);
+        let holds = serde_json::to_value(fenced_each_way("tern", false)).expect("it is JSON");
+        let refused =
+            |answered: &Reply, why: &str| matches!(answered, Err(said) if said.contains(why));
+        let fenced = harbour_ordered_to(none, fence, &silent).await;
+        assert!(
+            refused(&fenced, "tern doesn't say it keeps the fence"),
+            "a fenced session may be raised to strict there as well: {fenced:?}"
+        );
+        let kept = harbour_ordered_to(none, fence, &says).await;
+        assert!(
+            matches!(kept, Ok(Response::Steered { .. })),
+            "one whose node says it keeps the arrival's fence takes it: {kept:?}"
+        );
+        // An unfenced session's arrival declares no fence for that node
+        // to keep, so one where no person works starts it strict.
+        let undeclared = harbour_ordered_to(fence, none, &says).await;
+        assert!(
+            refused(&undeclared, "this one's declares no agent fence"),
+            "an unfenced session has no fence kept there: {undeclared:?}"
+        );
+        let held = harbour_ordered_to(none, none, &holds).await;
+        assert!(
+            matches!(held, Ok(Response::Steered { .. })),
+            "a strict fence that holds an agent's session refuses no arrival: {held:?}"
+        );
+        let as_it_ran = harbour_ordered_to(none, strict, &silent).await;
+        assert!(
+            refused(
+                &as_it_ran,
+                "starts strictly fenced there, as this one would"
+            ),
+            "a strict session is refused by the fence it runs in: {as_it_ran:?}"
+        );
+        // The round on this change's second head (council 000041): the
+        // orchestrator asks the start that brings the session back, which
+        // starts no looser than it runs, so a strict one's order of a
+        // fenced session arrives declaring strict and is refused there.
+        let ordered = harbour_ordered_to(strict, fence, &says).await;
+        assert!(
+            refused(
+                &ordered,
+                "tern declares that no agent's session starts strictly fenced there, as this \
+                 one would: WCJQSG, which asks it, runs strictly fenced"
+            ),
+            "a strict orchestrator's order starts strict there: {ordered:?}"
+        );
+        let held_strict = harbour_ordered_to(strict, fence, &holds).await;
+        assert!(
+            matches!(held_strict, Ok(Response::Steered { .. })),
+            "where the strict fence holds an agent's session, its order is taken: {held_strict:?}"
+        );
+        // That start's ground is judged in its asker's fence too, so a
+        // machine running no strict session takes no strict agent's order.
+        let mut bare = says.clone();
+        bare["declared"]["fence"]
+            .as_object_mut()
+            .expect("its fences")
+            .remove("strict");
+        let looser = harbour_ordered_to(strict, fence, &bare).await;
+        assert!(
+            refused(
+                &looser,
+                "tern runs no strictly fenced session, so the session would land looser \
+                 there: WCJQSG, which asks it, runs strictly fenced"
+            ),
+            "a strict orchestrator's order lands on no looser ground: {looser:?}"
+        );
+    }
+
+    // The round on this change's third head (council 000043): a session
+    // that carries itself asks the start that brings it back, which
+    // starts in the agent fence at least unless the session is shown
+    // unfenced, so an unfenced one not shown so is refused a Mac whose
+    // node fences no held start, where it passed as unfenced and its
+    // arrival was refused.
+    #[tokio::test]
+    async fn a_sessions_own_carry_is_judged_in_the_fence_its_start_is_asked_in() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_sharing(
+            &store,
+            &socket,
+            (&orchestrations(), &[]),
+            ("none", UNFENCED),
+            Some(sharing),
+        )
+        .await;
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&fenced_each_way("skiff", false).declared).expect("it is JSON"),
+        )
+        .expect("this machine declares each fence");
+        store
+            .put_machine(&facts::Machine {
+                system: Some("macos".to_owned()),
+                ..fenced_each_way("tern", false)
+            })
+            .expect("what it said is kept");
+        asks_below(&socket, 7003);
+        let itself = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: json!({"act": "self-carry", "to": "tern",
+                              "why": "skiff is short of memory"}),
+            },
+        )
+        .await;
+        assert_eq!(
+            itself,
+            Err(
+                "HARBOR isn't carried to tern, as the start that brings it back there would be \
+                 refused: tern is a Mac, where a fenced session brought back held would run \
+                 outside any fence: HARBOR, which asks it, runs fenced, and starts nothing \
+                 looser"
+                    .to_owned()
+            ),
+            "its own carry is judged in the agent fence its start is asked in"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "and nothing refused is kept as carried"
         );
     }
 
@@ -40422,6 +40713,70 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Whether a person works at a machine is its node's alone to know,
+    // by how it was started: no cost, lifetime or link's worker mark
+    // tells it (council 000043, F1, F14, F24). So each node says it, for
+    // a node carrying a session there to tell a machine that starts the
+    // arrival as the person's from one that starts it as an agent's. A
+    // machine only measured, and a node from before the word, say
+    // nothing, which reads as untold rather than as either.
+    #[tokio::test]
+    async fn a_node_says_whether_a_person_works_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let says = |link: &Shared<Memory>| {
+            let said = serde_json::to_value(link.measure()).expect("it is JSON");
+            said.get("attended").cloned()
+        };
+        assert_eq!(
+            says(&link),
+            Some(json!(false)),
+            "a room, started unattended, says no person works there"
+        );
+        link.processes = Arc::new(Processes::Listed.unattended());
+        assert_eq!(
+            says(&link),
+            Some(json!(false)),
+            "whatever its kernel can prove of a link's end"
+        );
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a machine a person works at says so"
+        );
+        // What its realm reads keeps the word, and reads none where none
+        // was said.
+        let said = serde_json::to_value(link.measure()).expect("it is JSON");
+        let read: facts::Machine = serde_json::from_value(said.clone()).expect("it reads");
+        assert_eq!(
+            serde_json::to_value(&read)
+                .expect("it is JSON")
+                .get("attended"),
+            Some(&json!(true)),
+            "the word is kept as read"
+        );
+        let mut old = said;
+        old.as_object_mut()
+            .expect("a machine is an object")
+            .remove("attended");
+        let read: facts::Machine = serde_json::from_value(old).expect("an old node's reads");
+        assert_eq!(
+            serde_json::to_value(&read)
+                .expect("it is JSON")
+                .get("attended"),
+            None,
+            "a node too old to say it is read as untold, not as either"
+        );
+        assert_eq!(
+            serde_json::to_value(facts::measure("skiff", &facts::Sources::nowhere()))
+                .expect("it is JSON")
+                .get("attended"),
+            None,
+            "a machine only measured says nothing of it"
+        );
+    }
+
     // Council 000021 (F1, F5): what a fence holding no agent refuses is
     // told wide, since telling one only refuses: the program by its file
     // name, whatever path names it, and a carried session's arrival, but
@@ -40887,16 +41242,21 @@ exec sleep 30 >/dev/null 2>&1
         let name = facts.name.clone();
         let far_node = dir.join(format!("{name}.sock"));
         stand_in_node(&far_node, facts, answers);
-        // Neither end reads a file of what it declares, so the far end asks
-        // its node what its machine is, as a dialled link's end does.
+        // The far end reads no file of what it declares, so it asks its
+        // node what its machine is, as a dialled link's end does. Skiff's
+        // end is one its node keeps, which says what the node reads, so
+        // it reads a file that isn't there and truly declares nothing:
+        // left to ask a node that never answers it would stay one yet
+        // to say what it declares, of which a worker takes no start.
         let starting = |node: PathBuf, asking: Option<Asking>| Starting {
             node,
             held: dir.join("held"),
+            sources: (asking.is_some())
+                .then(|| facts::Sources::declaring(dir.join("declared.json"))),
             asking,
             steers: dir.join("steer"),
             parked: dir.join("parked"),
             health: None,
-            sources: None,
             measure: None,
             lender: None,
             gates: None,

@@ -181,7 +181,7 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
 /// could say any fence for its own hold. The file is judged as it is
 /// opened to be read ([`crate::hold::fenced_by`]), never by its path
 /// and then opened again.
-fn nodes_word<S>(shared: &Shared<S>, held: &str) -> Result<Option<Kind>, String> {
+pub(super) fn nodes_word<S>(shared: &Shared<S>, held: &str) -> Result<Option<Kind>, String> {
     let mut trusted = shared.runs.declarers.clone();
     trusted.push(rustix::process::geteuid().as_raw());
     crate::declared::sealed(&shared.held, &trusted)?;
