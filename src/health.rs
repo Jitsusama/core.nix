@@ -477,6 +477,134 @@ mod tests {
         );
     }
 
+    /// The `nth` of the quests the links below shared.
+    fn quest(nth: u64) -> String {
+        format!("QEST-20261117-{nth:06}")
+    }
+
+    /// What the link to `machine` kept: tern's passed some on and shared
+    /// eleven quests, having dropped the names of others, osprey's passed
+    /// on all it sent, of the first of those quests, and any other's
+    /// neither passed on nor shared.
+    fn passing(machine: &str) -> Tally {
+        let kept = match machine {
+            "tern" => json!({
+                "since": 5,
+                "kinds": {
+                    "Share": {"frames": 13, "bytes": 9_000},
+                    "Presence": {"frames": 2, "bytes": 1_000},
+                },
+                "passed": {
+                    "Share": {"frames": 4, "bytes": 4_000},
+                    "Presence": {"frames": 1, "bytes": 400},
+                },
+                "quests": (1..=11)
+                    .map(|nth| (quest(nth), json!({"frames": 1, "bytes": nth * 100})))
+                    .collect::<serde_json::Map<_, _>>(),
+                "others": {"frames": 2, "bytes": 30},
+            }),
+            "osprey" => json!({
+                "since": 5,
+                "kinds": {"Share": {"frames": 1, "bytes": 5_000}},
+                "passed": {"Share": {"frames": 1, "bytes": 5_000}},
+                "quests": {quest(1): {"frames": 1, "bytes": 5_000}},
+            }),
+            _ => json!({"since": 5, "kinds": {"Presence": {"frames": 1, "bytes": 300}}}),
+        };
+        serde_json::from_value(kept).expect("a tally reads")
+    }
+
+    #[test]
+    fn each_link_says_what_it_passed_on_and_the_quests_most_was_shared_of() {
+        // Proves health says, of what a link sent, how much this machine
+        // only passed on, by kind, and the ten quests most was shared of
+        // with the rest counted together, for each link and summed, so a
+        // read names the quest a link's bytes went on; a link that passed
+        // nothing on and shared nothing says neither.
+        let machines = [
+            machine("skiff", Readiness::Ready),
+            machine("tern", Readiness::Ready),
+            machine("osprey", Readiness::Ready),
+            machine("wren", Readiness::Ready),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 0,
+                refused: |_: &str| None,
+                linked: |_: &str| None,
+                tallied: |machine: &str| Some(passing(machine)),
+            },
+        );
+        let named = |from: u64, to: u64, bytes: &dyn Fn(u64) -> u64| -> Vec<Value> {
+            (from..=to)
+                .rev()
+                .map(|nth| json!({"quest": quest(nth), "frames": 1, "bytes": bytes(nth)}))
+                .collect()
+        };
+        let tern = &line["links"][1]["sent"];
+        assert_eq!(
+            tern["passedOn"],
+            json!({
+                "frames": 5, "bytes": 4_400,
+                "kinds": {
+                    "Presence": {"frames": 1, "bytes": 400},
+                    "Share": {"frames": 4, "bytes": 4_000},
+                },
+            }),
+            "tern's link says what it passed on, by kind: {line}"
+        );
+        assert_eq!(
+            tern["quests"],
+            Value::Array(named(2, 11, &|nth| nth * 100)),
+            "the ten quests most was shared of, the most first: {line}"
+        );
+        assert_eq!(
+            tern["otherQuests"],
+            json!({"frames": 3, "bytes": 130}),
+            "the eleventh is counted with those the link no longer names: {line}"
+        );
+        let wren = &line["links"][2]["sent"];
+        assert_eq!(wren["frames"], 1, "{line}");
+        assert!(
+            ["passedOn", "quests", "otherQuests"]
+                .iter()
+                .all(|key| wren.get(key).is_none()),
+            "a link that passed nothing on and shared nothing says neither: {line}"
+        );
+        assert_eq!(
+            line["sent"]["passedOn"],
+            json!({
+                "frames": 6, "bytes": 9_400,
+                "kinds": {
+                    "Presence": {"frames": 1, "bytes": 400},
+                    "Share": {"frames": 5, "bytes": 9_000},
+                },
+            }),
+            "the line sums what the links passed on: {line}"
+        );
+        let mut summed = vec![json!({"quest": quest(1), "frames": 2, "bytes": 5_100})];
+        summed.extend(named(3, 11, &|nth| nth * 100));
+        assert_eq!(
+            line["sent"]["quests"],
+            Value::Array(summed),
+            "the line sums each quest over the links before it takes the ten: {line}"
+        );
+        assert_eq!(
+            line["sent"]["otherQuests"],
+            json!({"frames": 3, "bytes": 230}),
+            "and counts the rest together: {line}"
+        );
+    }
+
     #[test]
     fn a_link_down_says_since_it_last_stood_and_one_never_linked_says_null() {
         let machines = [
