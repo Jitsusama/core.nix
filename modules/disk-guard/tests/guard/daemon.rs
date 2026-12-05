@@ -4298,27 +4298,158 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
 fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
     // Freezing comes only on a critically full disk, where the record
     // saved before systemd is asked may well not save: the freeze matters
-    // more, so it's asked for regardless.
+    // more, so it's asked for regardless, the step goes on to tell of it,
+    // and the record is saved at the first step after that the disk takes.
     let home = Home::new();
     let manager = Manager::default();
-    let mut guard = home.guard(home.critically_full(true));
-    guard.freeze_with(Box::new(manager.clone()));
-    home.writer(700, &app(uid()), 0);
-    guard.step(&tick(), &CALM).unwrap();
+    let mut guard = measured_and_resting(&home, &manager);
     // Nothing more is saved once its folder for writing is a file.
     let writing = home.root.join("state/.writing");
     fs::remove_dir_all(&writing).unwrap();
     fs::write(&writing, "").unwrap();
     home.writer(700, &app(uid()), 2 * GIB);
-    let later = Tick {
-        wall: wall() + 30.0,
-        monotonic: 3630.0,
-        ..tick()
-    };
-    let stepped = guard.step(&later, &CALM);
-    assert!(stepped.is_err(), "the disk took the step's save");
+    guard.step(&resting(30.0), &CALM).unwrap();
     let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
     assert_eq!(manager.calls(), asked, "not asked to freeze");
+    let unsaved = &home.memory()["frozen"];
+    assert_eq!(unsaved, &serde_json::json!([]), "saved though refused");
+    // The status isn't on that disk, so it says so at once.
+    let told = &home.status()["frozen"];
+    assert_eq!(told[0]["pid"], 700, "the status wasn't told: {told}");
+    // Room for the record a step on, long before a save is due, and it's
+    // saved there.
+    fs::remove_file(&writing).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
+    guard.step(&resting(35.0), &CALM).unwrap();
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "unsaved with room: {frozen}");
+}
+
+#[test]
+fn a_freeze_the_journal_refuses_is_saved_and_told_at_once() {
+    // The freeze's journal line comes after it's recorded, and a full disk
+    // may refuse it where the step's save still lands: the line is told
+    // of, and the freeze saved and in the status long before a save is due.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = measured_and_resting(&home, &manager);
+    let journal = spoiled_journal(&home);
+    home.writer(700, &app(uid()), 2 * GIB);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
+    assert_eq!(manager.calls(), asked, "not asked to freeze");
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "unsaved: {frozen}");
+    let told = &home.status()["frozen"];
+    assert_eq!(told[0]["pid"], 700, "the status wasn't told: {told}");
+    fs::remove_dir(&journal).unwrap();
+}
+
+#[test]
+fn a_writer_let_go_as_another_is_frozen_is_saved_at_once() {
+    // As many frozen after the step as before, and yet not the same.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = measured_and_resting(&home, &manager);
+    home.writer(700, &app(uid()), 2 * GIB);
+    home.writer(800, &app(uid()), 0);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    // The first is thawed by hand as a second runs away.
+    let first = "disk-guard-freeze-700.scope";
+    manager.held.lock().unwrap().remove(first);
+    home.writer(700, &its_scope(), 2 * GIB);
+    home.writer(800, &app(uid()), 8 * GIB);
+    guard.step(&resting(35.0), &CALM).unwrap();
+    let froze = "freeze disk-guard-freeze-800.scope [800, 801]";
+    assert_eq!(manager.calls().last().map(String::as_str), Some(froze));
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 800, "not the one frozen now: {frozen}");
+}
+
+#[test]
+fn a_thaw_the_journal_refuses_forgets_no_writer_still_frozen() {
+    // Letting go of a writer thawed by hand is journaled, and a line the
+    // full disk refuses mustn't drop the others from the record, or the
+    // next save leaves them frozen with nothing to thaw them.
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    drop(guard);
+    // A second writer frozen beside it, as the next guard reads them.
+    let path = home.root.join("state/memory.json");
+    let mut saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let mut other = saved["frozen"][0].clone();
+    other["pid"] = 800.into();
+    other["unit"] = "disk-guard-freeze-800.scope".into();
+    saved["frozen"].as_array_mut().unwrap().push(other);
+    fs::write(&path, saved.to_string()).unwrap();
+    let unit = "disk-guard-freeze-800.scope".to_owned();
+    manager.held.lock().unwrap().insert(unit);
+    let mut guard = measured_and_resting(&home, &manager);
+    // The first is thawed by hand, and its letting go isn't journaled.
+    let first = "disk-guard-freeze-700.scope";
+    manager.held.lock().unwrap().remove(first);
+    let journal = spoiled_journal(&home);
+    guard.step(&resting(30.0), &CALM).unwrap();
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 800, "not the one still frozen: {frozen}");
+    assert!(frozen[1].is_null(), "the thawed one kept: {frozen}");
+    // It was let go in the step whose line was refused, not after.
+    fs::remove_dir(&journal).unwrap();
+    guard.step(&resting(35.0), &CALM).unwrap();
+    let lines = home.journal();
+    let thaws = lines.iter().filter(|line| line["kind"] == "thaw");
+    assert_eq!(thaws.count(), 0, "let go after the refusal");
+}
+
+/// Makes the journal of `home` a folder, so no line is written to it,
+/// answering where it is.
+fn spoiled_journal(home: &Home) -> PathBuf {
+    let journal = home.root.join("state/journal.jsonl");
+    if journal.exists() {
+        fs::remove_file(&journal).unwrap();
+    }
+    fs::create_dir(&journal).unwrap();
+    journal
+}
+
+/// A guard freezing through `manager` on a critically full disk, whose
+/// first pass found nothing, with pid 700 not yet writing, and whose
+/// measure of what holds the disks has ended: that measure's thread
+/// saves through the folder for writing, and its end forces a save, so
+/// either would hide a save refused later.
+fn measured_and_resting(home: &Home, manager: &Manager) -> Guard {
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    // The measure runs at idle, which on a loaded builder has taken past
+    // 30 s to start; the wait ends as soon as it's seen to finish.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    let measured = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
+    let mut stepped = false;
+    // The step's monotonic clock, which times the rests, stays put however
+    // long the measure takes, so the rest its first pass began holds over
+    // every step a test takes next.
+    while !(stepped && measured(home)) && std::time::Instant::now() < deadline {
+        guard.step(&tick(), &CALM).unwrap();
+        stepped = true;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(measured(home), "the measure of holders never ended");
+    guard
+}
+
+/// A step `seconds` after `tick()`, within the first pass's rest, so
+/// only what the step itself did decides whether it saves.
+fn resting(seconds: f64) -> Tick {
+    Tick {
+        wall: wall() + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    }
 }
 
 #[test]

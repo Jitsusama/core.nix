@@ -17,13 +17,14 @@
 //! leaves every later comparison against that commit one evaluation to pay.
 //! It goes only to a builder already standing.
 //! `changed-checks keep-main` does that for each head of origin's main, once
-//! it has stood 30 s, where runs are sent (`keep.rs` says why). A keep
+//! it has stood 30 s, where runs are sent, or with `--here` on this
+//! machine where it builds for itself (`keep.rs` says why). A keep
 //! also keeps what the base's VM tests read, for gates to pass over those
 //! a change doesn't reach (`reads.rs`), and then what each other check
 //! read alone, for the same (`alone.rs`).
 //!
 //! Usage: `changed-checks [--base REF] [--system SYSTEM] [--build] [--no-vm] [--name-only]
-//! [--keep-base] [--here]`, or `changed-checks keep-main [--follow PATH]`
+//! [--keep-base] [--here]`, or `changed-checks keep-main [--follow PATH] [--here]`
 //!
 //! The working tree is read as Nix reads a git checkout, so a new file
 //! counts only once git knows it (`git add -N`). A change that only some
@@ -232,17 +233,14 @@ fn main() -> ExitCode {
             .split_first()
             .map(|(first, rest)| (first.as_str(), rest))
         {
-            let follow = match rest {
-                [] => None,
-                [flag, path] if flag == "--follow" => Some(Path::new(path)),
-                _ => {
-                    return Err(
-                        Failure::new(Exit::Usage, "keep-main takes only --follow PATH")
-                            .try_this("changed-checks keep-main --help"),
-                    );
-                }
+            let Some((follow, here)) = keep::asked(rest) else {
+                return Err(Failure::new(
+                    Exit::Usage,
+                    "keep-main takes only --follow PATH and --here",
+                )
+                .try_this("changed-checks keep-main --help"));
             };
-            keep::main(follow);
+            keep::main(follow, here);
             return Ok(());
         }
         let options = Options::parse(arguments.iter().cloned())
@@ -371,7 +369,8 @@ enum Compared {
 
 /// Keep `head`'s checks where runs are sent, from the keeper's own clone,
 /// as a run on a branch cut from it would send them. Nothing that took it
-/// says false, since it's never kept on this machine.
+/// says false: it's kept on this machine only where nix-offload runs
+/// what it's sent here, as on one that builds for itself.
 fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
     keep::check_out(url, clone, head)?;
     env::set_current_dir(clone)

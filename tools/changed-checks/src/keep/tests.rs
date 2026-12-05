@@ -380,3 +380,133 @@ fn no_builders_are_kept_on_while_neither_of_the_two_stands() {
     assert_eq!(builders(&dirs[0], &dirs[1], Some(&also)), None);
     let _ = std::fs::remove_dir_all(root);
 }
+
+fn words(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
+#[test]
+fn keep_main_takes_a_program_to_follow_and_here_in_either_order_and_nothing_else() {
+    let installed = Path::new("/installed");
+    assert_eq!(asked(&[]), Some((None, false)), "asked nothing");
+    assert_eq!(
+        asked(&words(&["--here"])),
+        Some((None, true)),
+        "asked to keep here"
+    );
+    for order in [
+        ["--follow", "/installed", "--here"],
+        ["--here", "--follow", "/installed"],
+    ] {
+        assert_eq!(
+            asked(&words(&order)),
+            Some((Some(installed), true)),
+            "asked {order:?}"
+        );
+    }
+    assert_eq!(
+        asked(&words(&["--follow"])),
+        None,
+        "--follow named no program"
+    );
+    assert_eq!(asked(&words(&["--there"])), None, "a word it doesn't take");
+    // #8185's second round, F27: `--follow --here` followed a program
+    // called `--here` and kept nothing here, saying nothing.
+    assert_eq!(
+        asked(&words(&["--follow", "--here"])),
+        None,
+        "--follow took an option for its program"
+    );
+}
+
+#[test]
+fn asked_to_keep_here_a_head_is_kept_once_with_no_builder_lent() {
+    // On 5 December a machine that builds for itself lent no builder, so
+    // its keeper would have sent nothing, and each new main was evaluated
+    // by the first gate to meet it.
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    let here = kept_on(true, None);
+    assert_eq!(
+        keeper.due("a", here.as_deref(), start),
+        None,
+        "a head only just seen was kept here"
+    );
+    assert_eq!(
+        keeper.due("a", here.as_deref(), start + STOOD),
+        Some("a".to_owned()),
+        "a head that stood wasn't kept here, with no builder lent"
+    );
+    keeper.kept("a", here.as_deref().expect("this machine"));
+    // A builder lent afterwards starts with nothing kept, and the head
+    // kept here is none of its business.
+    let lent = kept_on(true, Some("one".to_owned()));
+    assert_eq!(
+        keeper.due("a", lent.as_deref(), start + STOOD * 30),
+        None,
+        "a head kept here was kept again once a builder was lent"
+    );
+    assert_eq!(
+        kept_on(false, None),
+        None,
+        "not asked to keep here, it kept with no builder lent"
+    );
+    assert_eq!(
+        kept_on(false, Some("one".to_owned())).as_deref(),
+        ONE,
+        "not asked to keep here, it left the lent builder"
+    );
+}
+
+#[test]
+fn a_keep_here_is_sent_only_where_the_machine_builds_for_itself() {
+    // #8185's round, F18: kept as this program's own `--here` run, a head
+    // took none of nix-offload's four turns and evaluated beside them.
+    let sent = std::cell::Cell::new(0);
+    let keep = || {
+        sent.set(sent.get() + 1);
+        Ok(true)
+    };
+    let unsent =
+        keep_here(Some(false), keep).expect_err("a machine that sends its keeps kept one here");
+    assert!(
+        unsent.contains("doesn't say this machine builds for itself"),
+        "a keep left unsent doesn't say why: {unsent}"
+    );
+    let unasked = keep_here(None, keep).expect_err("a keep was sent with nix-offload unasked");
+    assert!(
+        unasked.contains("couldn't be asked"),
+        "a keep left unsent with nix-offload unasked reads as one it answered: {unasked}"
+    );
+    assert_eq!(
+        sent.get(),
+        0,
+        "a keep was sent from a machine whose keeps go to a builder, or unasked"
+    );
+    assert_eq!(
+        keep_here(Some(true), keep),
+        Ok(true),
+        "a keep wasn't passed on where the machine builds for itself"
+    );
+    assert_eq!(sent.get(), 1, "a keep here wasn't sent once");
+}
+
+#[test]
+fn a_keep_that_got_no_turn_here_names_no_builder() {
+    // #8185's second round, F29: a keep turned away here after its wait
+    // was logged as one a builder lacked, on a machine that asks none.
+    let here = unkept(true, "88b33a3be8c2", UNANSWERED_AGAIN);
+    assert!(
+        here.contains("88b33a3be8c2 got no turn on this machine") && here.contains("120 s"),
+        "a keep here doesn't say what it waited for, or when it's sent again: {here}"
+    );
+    assert!(
+        !here.contains("builder"),
+        "a keep here names a builder: {here}"
+    );
+    let sent = unkept(false, "88b33a3be8c2", UNANSWERED_AGAIN);
+    assert!(
+        sent.contains("nothing took 88b33a3be8c2, or a builder lacks it") && sent.contains("120 s"),
+        "a keep sent to builders no longer says none took it: {sent}"
+    );
+}
