@@ -2820,6 +2820,117 @@ mod tests {
         );
     }
 
+    /// What both of `clones` take of the leases that cross once they take
+    /// one reading between them in which `here` holds `held` leases, and
+    /// take it still a moment on, since a watch may tell a change late or
+    /// twice. Panics with `what` where they never do.
+    async fn read_once_by_both(
+        clones: &[Folders; 2],
+        held: usize,
+        what: &str,
+    ) -> Arc<BTreeMap<String, Vec<Value>>> {
+        let read_once = async {
+            loop {
+                let one = clones[0].carried_leases();
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                if one.get("here").map_or(0, Vec::len) == held
+                    && Arc::ptr_eq(&one, &clones[1].carried_leases())
+                {
+                    return one;
+                }
+            }
+        };
+        tokio::time::timeout(PATIENCE, read_once)
+            .await
+            .unwrap_or_else(|_| panic!("{what}"))
+    }
+
+    // On 4 December a node with 84 links read and parsed its whole leases
+    // folder once for each link at every lease a session took or let go,
+    // a fifth of all the node's processor did.
+    #[tokio::test]
+    async fn the_leases_that_cross_are_read_once_for_every_clone_until_one_moves() {
+        let (_dir, store) = store();
+        let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
+        let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
+        // Each link watches for itself, so two watches stand, each told
+        // of every change.
+        let clones = [store.clone(), store.clone()];
+        let watches = [
+            clones[0].changes().expect("the store tells its changes"),
+            clones[1].changes().expect("the store tells its changes"),
+        ];
+        let read = |clone: usize| clones[clone].carried_leases();
+        let held = json!({"session": "here", "leases": [flake]});
+        write_over(&store.leases(), "here", &held);
+        let first = read_once_by_both(
+            &clones,
+            1,
+            "another clone takes what the first read, the folder as it was",
+        )
+        .await;
+        assert_eq!(
+            first.get("here"),
+            Some(&vec![flake.clone()]),
+            "what a session holds is read"
+        );
+
+        // A lease a session takes moves it, once a watch tells its change.
+        let both = json!({"session": "here", "leases": [flake, lock]});
+        write_over(&store.leases(), "here", &both);
+        let second = read_once_by_both(
+            &clones,
+            2,
+            "a lease taken is read once its change is told, once for both",
+        )
+        .await;
+
+        // A holding the node itself keeps moves it at once, waiting on no
+        // watch, and those asking beside each other, as the links told of
+        // one change do, wait on one reading and take it.
+        store
+            .put_leases("there", "kestrel", std::slice::from_ref(&lock))
+            .expect("another machine's session's, kept");
+        let together = Arc::new(std::sync::Barrier::new(8));
+        let asking: Vec<_> = (0..8)
+            .map(|_| {
+                let (store, together) = (store.clone(), Arc::clone(&together));
+                std::thread::spawn(move || {
+                    together.wait();
+                    store.carried_leases()
+                })
+            })
+            .collect();
+        let taken: Vec<_> = asking
+            .into_iter()
+            .map(|one| one.join().expect("it asked"))
+            .collect();
+        assert!(
+            !Arc::ptr_eq(&second, &taken[0]),
+            "a holding the node wrote has the folder read again"
+        );
+        assert!(
+            taken.iter().all(|one| Arc::ptr_eq(one, &taken[0])),
+            "eight asking at once wait on one reading and take it"
+        );
+        assert_eq!(taken[0], second, "though another machine's never crosses");
+
+        // With no watch standing nothing tells of a change, so nothing
+        // read is kept: what is read after the last watch went isn't
+        // served once the folder has moved on.
+        drop(watches);
+        assert_eq!(
+            read(0).get("here").map(Vec::len),
+            Some(2),
+            "the folder is read as it stands once none watches it"
+        );
+        fs::remove_file(store.leases().join("here.json")).expect("the session's holding gone");
+        assert!(
+            read(0).is_empty() && read(1).is_empty(),
+            "and each reads it as it stands then, keeping nothing"
+        );
+    }
+
     #[tokio::test]
     async fn a_write_the_node_makes_is_read_at_once_by_every_clone() {
         // Proves no clone of the store serves a reading of presence older
