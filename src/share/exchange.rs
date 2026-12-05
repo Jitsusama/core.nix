@@ -453,6 +453,12 @@ pub(super) const WORKER_LARGEST: u64 = 16 << 20;
 /// The longest done file of a carry read for what it names, in bytes.
 const DONE_LARGEST: u64 = 1 << 20;
 
+/// The most gates' files a worker sent on one link that are kept until a
+/// look enters that it holds them ([`Exchange::sent_held`]): each look
+/// of a quest empties what it found of it, so this bounds what a worker
+/// keeps here by sending files a look can't find.
+const SENT_KEPT: usize = 64;
+
 /// The longest either copy of a README may be, in bytes, for a worker's
 /// to be merged with this machine's: each session and tree of one copy
 /// is looked for among the other's, so a README of many thousands would
@@ -615,6 +621,12 @@ pub struct Exchange {
     /// beside it, so it is said once, and said to the worker once a
     /// carry names it ([`Self::withholds_large`]).
     too_large: BTreeMap<String, BTreeMap<String, String>>,
+    /// The gates' files of each quest the other end, a worker, sent here
+    /// on this link, each with its hash, until a look finds one and
+    /// enters that the worker holds it ([`Self::sent_held`]): at most
+    /// [`SENT_KEPT`], one past them judged at the next link, when the
+    /// worker says what it holds again.
+    sent_here: BTreeMap<String, BTreeMap<String, String>>,
     /// Each shared quest's ledger as this link's last look found it, so the
     /// next says what another link, a take or a share moved since
     /// ([`Self::moved_since_looked`]).
@@ -936,6 +948,7 @@ impl Exchange {
             pieces,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
+            sent_here: BTreeMap::new(),
             looked_at: BTreeMap::new(),
             cloning: Cloning::default(),
             theirs: None,
@@ -1636,6 +1649,9 @@ impl Exchange {
                 if gate::kind(key) == "outbox" {
                     self.outbox_failed.remove(&asked);
                     self.outbox_hashes.insert(asked, hash.to_owned());
+                } else if self.sent_here.values().map(BTreeMap::len).sum::<usize>() < SENT_KEPT {
+                    let sent = self.sent_here.entry(id.to_owned()).or_default();
+                    sent.insert(key.to_owned(), hash.to_owned());
                 }
                 said!(
                     "{}: took {key} of {id} from {}, a worker",
@@ -2348,6 +2364,7 @@ impl Exchange {
                 whole.insert(id.clone());
             }
             let mut changed: BTreeSet<String> = scanned.into_iter().collect();
+            let ledger = self.sent_held(&ledgers, &id, ledger, &mut changed)?;
             changed.extend(self.unsaid.remove(&id).unwrap_or_default());
             changed.extend(self.moved_since_looked(&id, &ledger));
             self.above_again |= changed.contains(README);
@@ -2480,6 +2497,69 @@ impl Exchange {
             .collect()
     }
 
+    /// Enters in quest `id`'s ledger that the other end, a worker, holds
+    /// each gate's file it sent here on this link ([`Self::gate_whole`])
+    /// that `ledger` holds now as it was sent, naming each in `changed`
+    /// so it is said held, and answering the ledger as it is kept. The
+    /// worker's word that it holds one came before this machine held the
+    /// file, so the ledger kept none of it ([`Ledger::read_by`]), and a
+    /// bundle past what a worker is sent would be withheld back from it.
+    /// One no look found yet waits for the look that does, as does each
+    /// where the ledger can't be held or kept now.
+    fn sent_held(
+        &mut self,
+        ledgers: &Ledgers,
+        id: &str,
+        mut ledger: Arc<Ledger>,
+        changed: &mut BTreeSet<String>,
+    ) -> io::Result<Arc<Ledger>> {
+        let Some(mut sent) = self.sent_here.remove(id) else {
+            return Ok(ledger);
+        };
+        let as_sent = |ledger: &Ledger, sent: &BTreeMap<String, String>| {
+            let held = |(key, hash): (&String, &String)| {
+                let entry = ledger.files.get(key)?;
+                (entry.hash.as_ref() == Some(hash)).then(|| (key.clone(), entry.state()))
+            };
+            sent.iter().filter_map(held).collect::<BTreeMap<_, _>>()
+        };
+        if !as_sent(&ledger, &sent).is_empty() {
+            let other = &self.other;
+            let enter = || -> io::Result<Option<(Arc<Ledger>, Vec<String>)>> {
+                let mut held = ledgers.hold(id)?;
+                // Stopped since the look: nothing is kept that would
+                // share the quest again.
+                if !ledgers.shares(id) {
+                    return Ok(None);
+                }
+                let files = as_sent(&held.ledger, &sent);
+                let keys = files.keys().cloned().collect();
+                if held.ledger.read_by(other, files) {
+                    held.keep()?;
+                }
+                Ok(Some((Arc::new(held.ledger), keys)))
+            };
+            match enter() {
+                Ok(Some((kept, keys))) => {
+                    changed.extend(keys);
+                    ledger = kept;
+                }
+                Ok(None) => {}
+                // Kept for the next look, so a look that failed forgets
+                // nothing the worker sent.
+                Err(error) => {
+                    self.sent_here.insert(id.to_owned(), sent);
+                    return Err(error);
+                }
+            }
+        }
+        sent.retain(|key, _| !ledger.files.contains_key(key));
+        if !sent.is_empty() {
+            self.sent_here.insert(id.to_owned(), sent);
+        }
+        Ok(ledger)
+    }
+
     /// Whether file `key` of `quest` is withheld from the other end for
     /// its size: a worker is sent none [`too_large_for_worker`] but one
     /// it said it holds as this end does, as a gate's bundle it sent here
@@ -2531,6 +2611,7 @@ impl Exchange {
         ledgers.stop(id)?;
         self.unsaid.remove(id);
         self.too_large.remove(id);
+        self.sent_here.remove(id);
         self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);

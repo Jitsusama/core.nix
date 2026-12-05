@@ -975,8 +975,10 @@ leaves there what the other machine needs to start. A worker is sent no
 scratch file over 16 MiB but one a carry names: a file in
 `handover/<machine>/` that a done file beside it, `<session>.done.json`,
 says is its session's file or the bundle or patch of one of its trees,
-or one the worker said it holds as this end does, as a gate's bundle
-it sent here. A done file over 1 MiB, or one that isn't JSON, names
+or one the worker holds as this end does: one it said it holds, or a
+gate's bundle it sent here, which the node enters as held by it once
+a look finds the file, since the worker's own word of it came before
+this end held it. A done file over 1 MiB, or one that isn't JSON, names
 nothing. One withheld so is said once in the node's log for as long as
 it is, with each done file beside it that names nothing and why, and
 once more when it is withheld no longer; it is never said to the
