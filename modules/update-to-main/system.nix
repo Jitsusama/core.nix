@@ -574,6 +574,24 @@ in
         machine runs (docs/machines.md). None to build every system here.
       '';
     };
+    builtElsewhere = mkOption {
+      type = types.nullOr (types.nonEmptyListOf types.str);
+      default = null;
+      example = [
+        "/run/current-system/sw/bin/door-build"
+        "--wait"
+      ];
+      description = ''
+        The command the follower runs, as its account, at heads it would
+        ask at, each given as NAME=COMMIT after its own arguments (main as
+        `self`). It brings into the store a system built elsewhere at those
+        heads and signed by one of `trustedBuilders`, and prints its store
+        path, or prints nothing while none is built there yet. Set, the
+        follower asks only for a system the command names and never has one
+        built here; a command that fails asks nothing at those heads, and
+        says why. None to have the follower's asks built as any other.
+      '';
+    };
     health = mkOption {
       type = types.listOf (types.nonEmptyListOf types.str);
       description = ''
@@ -800,6 +818,9 @@ in
           # Only when named, so a binary from before it never meets it.
           // lib.optionalAttrs (cfg.trustedBuilders != [ ]) {
             trusted_builders = cfg.trustedBuilders;
+          }
+          // lib.optionalAttrs (cfg.builtElsewhere != null) {
+            built_elsewhere = cfg.builtElsewhere;
           }
           // removeAttrs cfg.system [
             "tools"

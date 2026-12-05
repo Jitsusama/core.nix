@@ -313,6 +313,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
+    let mut unbuilt = None;
     let mut seen = None;
     loop {
         let config = match Config::read(file) {
@@ -352,7 +353,12 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     follower.saw_switch(at);
                 }
                 follower.saw(follow::someone_here(), Instant::now());
-                if follower.should_ask(&heads, &ended, Instant::now(), every) {
+                let built = if follower.should_ask(&heads, &ended, Instant::now(), every) {
+                    elsewhere(&config, &heads, &mut unbuilt)
+                } else {
+                    None
+                };
+                if let Some(built) = built {
                     let at: Vec<String> = heads
                         .iter()
                         .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
@@ -365,7 +371,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     // Said like an answer's own ending, since otherwise an
                     // ask that never reached the daemon leaves no trace;
                     // once until it changes, since it's asked every minute.
-                    let ending = match heard(&config, &heads) {
+                    let ending = match heard(&config, &heads, built) {
                         Ok(ending) => {
                             unanswered = None;
                             ending
@@ -409,6 +415,40 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     }
 }
 
+/// What the follower asks with at heads it would ask at: `Some(None)` to
+/// have the daemon build them, as when no command for a system built
+/// elsewhere is set, `Some(Some(at))` for main's commit and the system
+/// that command brought in, and `None` to ask nothing at these heads yet,
+/// since none is built there or the command failed. Why none is said once
+/// until it changes, as the follower looks every half minute.
+fn elsewhere(
+    config: &Config,
+    heads: &Followed,
+    unbuilt: &mut Option<String>,
+) -> Option<Option<Vec<(String, String)>>> {
+    let Some(said) = config.built_elsewhere.as_deref() else {
+        return Some(None);
+    };
+    let why = match follow::built_elsewhere(said, heads).map(|built| {
+        built.map(|path| follow::with_system(heads, &path).ok_or_else(follow::no_main))
+    }) {
+        Ok(Some(Ok(at))) => {
+            *unbuilt = None;
+            return Some(Some(at));
+        }
+        Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
+        Ok(Some(Err(why))) | Err(why) => why,
+    };
+    if unbuilt.as_ref() != Some(&why) {
+        println!(
+            "{}",
+            update_to_main::stamped(&format!("asking nothing: {why}"))
+        );
+        *unbuilt = Some(why);
+    }
+    None
+}
+
 /// Starts the system's newer update-to-main in this one's place, with the
 /// same arguments and in the same process, so its service never stands
 /// stopped between them for a switch to leave stopped. It returns only
@@ -429,14 +469,28 @@ fn started_in_place(program: &Path) -> Result<(), Failure> {
 /// Asks for an update at `heads` and hears it to its ending, looking at
 /// main meanwhile and stopping the update once it has long fetched heads
 /// main has moved past (`follow::stale`), so the next ask fetches the new.
-fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
+fn heard(
+    config: &Config,
+    heads: &Followed,
+    at: Option<Vec<(String, String)>>,
+) -> std::io::Result<Line> {
     let (told, lines) = mpsc::channel::<Line>();
     let socket = config.socket.clone();
     let asking = thread::spawn(move || {
-        ask::follow(&socket, &mut |line| {
+        let mut hear = |line: &Line| {
             println!("{}", line.json());
             let _ = told.send(line.clone());
-        })
+        };
+        match at {
+            None => ask::follow(&socket, &mut hear),
+            Some(at) => {
+                let pairs: Vec<(&str, &str)> = at
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value.as_str()))
+                    .collect();
+                ask::follow_at(&socket, &pairs, &mut hear)
+            }
+        }
     });
     let (mut latest, mut since, mut stopped) = (None, Instant::now(), false);
     loop {
