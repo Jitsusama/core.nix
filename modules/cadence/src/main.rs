@@ -749,9 +749,10 @@ fn gather(
         .as_deref()
         .map(|a| mesh.sent_by(a))
         .unwrap_or_default();
-    let (watcher_alive, watcher_session) = args.watcher.as_deref().map_or((false, None), |a| {
-        watch::there::gathered(mesh, a, &sent, now)
-    });
+    let (watcher_alive, watcher_session, watcher_on) =
+        args.watcher.as_deref().map_or((false, None, None), |a| {
+            watch::there::gathered(mesh, a, &sent, now)
+        });
     let orchestrator = args.orchestrator.as_deref().map(|s| format!("@{s}"));
     Ok(Snapshot {
         now,
@@ -789,6 +790,7 @@ fn gather(
         net_hung: crate::net::hung(&net.join("findings"), now - 3600),
         watcher_alive,
         watcher_session,
+        watcher_on,
         last_card: sent
             .iter()
             .filter(|m| {

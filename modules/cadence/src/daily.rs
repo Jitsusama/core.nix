@@ -302,6 +302,16 @@ fn said_unjudged(musts: Vec<String>, here: &str) -> Vec<String> {
     late
 }
 
+/// How many of this machine's sessions among `presences` ended a turn
+/// from `since` on that their own log among `logs` doesn't bear out by
+/// anything it said, a reply cut short among them. Only the turns ended
+/// by the time the logs were read, ahead of the lock: one ended while
+/// the day waited on it is in no log read, and counted, it would say
+/// the logs went unread.
+fn unborne(logs: &Logs, presences: &[mesh::Presence], here: &str, since: i64) -> usize {
+    seats::unborne(presences, here, since, logs.read, &logs.said)
+}
+
 /// The orchestrator's line when the session `logs` here don't bear out
 /// the presences: they couldn't be listed, or `unborne` sessions here
 /// say they ended a turn in the last half day that their own log
@@ -373,10 +383,7 @@ fn put_late(
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let since = read - gone::QUIET_AT_MOST;
-    // Only the turns ended by the time the logs were read, ahead of the
-    // lock: one ended while the day waited on it is in no log read, and
-    // counted, it would say the logs went unread.
-    let unborne = seats::unborne(&presences, &here, since, logs.read, &logs.said);
+    let unborne = unborne(logs, &presences, &here, since);
     let unread = unread(logs, unborne).map(|line| format!("{line} on {here}"));
     if let Some(line) = &unread {
         eprintln!(
@@ -886,6 +893,40 @@ mod tests {
             "the work a log written since holds wasn't read or one written before was \
              read, a cut reply wasn't read as said or was as work, or a folder not there \
              or not known read as listed"
+        );
+    }
+
+    /// A turn is held against what its session's log said, a reply cut
+    /// short as much as work, and only when it ended by the time the
+    /// logs were read.
+    #[test]
+    fn a_turn_is_held_against_what_its_log_said_by_the_time_the_logs_were_read() {
+        let read = 20 * DAY;
+        let turn = |session: &str, at: i64| -> mesh::Presence {
+            let at = Timestamp::from_second(at).expect("a time in range");
+            serde_json::from_value(serde_json::json!({
+                "session": session, "addresses": ["SEAT01"], "state": "listening",
+                "at": at.to_string(),
+                "usage": {"turns": {"last": {"at": at.to_string(), "duration_ms": 0}}},
+            }))
+            .expect("a presence is read from its record")
+        };
+        let presences = [
+            turn("s-failed", read - 60),
+            turn("s-silent", read - 60),
+            turn("s-later", read + 1),
+        ];
+        let logs = Logs {
+            listed: true,
+            read,
+            said: BTreeMap::from([("s-failed".to_owned(), read - 60)]),
+            ..Logs::default()
+        };
+        assert_eq!(
+            unborne(&logs, &presences, "here", read - 3600),
+            1,
+            "a turn its log bore out by a reply cut short was counted, one no log showed \
+             wasn't, or one ended after the logs were read was"
         );
     }
 

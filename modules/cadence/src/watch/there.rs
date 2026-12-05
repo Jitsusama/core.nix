@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::hour::put::{AHEAD_AT_MOST, mirrored, newest, says_there, there_within};
-use crate::hour::reached_here;
+use crate::hour::{measures, reached_here};
 use crate::mesh::{self, Mesh, Message, Presence, Rosters};
 
 /// How long after it last wrote its presence or sent a message a watcher
@@ -15,19 +15,26 @@ use crate::mesh::{self, Mesh, Message, Presence, Rosters};
 pub const SAID_WITHIN: i64 = 2 * 3600;
 
 /// This machine as a watcher running on it is judged: its name, the boot
-/// it is in, when that could be read, and what its pi hosts hold.
+/// it is in, when that could be read, what its pi hosts hold, and
+/// whether one of them resumes its sessions now, asked only of a
+/// watcher that would else read as gone.
 pub struct Here<'a> {
     pub name: &'a str,
     pub boot: Option<&'a str>,
     pub rosters: &'a Rosters,
+    pub resuming: &'a dyn Fn() -> bool,
 }
+
+/// Whether the watcher is there, the session to start again if it isn't,
+/// and the machine that session was last on when that isn't this one.
+pub type Read = (bool, Option<String>, Option<String>);
 
 /// Whether the watcher going by `address` is there at `now`, and the
 /// session to start again if it isn't, by the mesh and this machine as
 /// they stand and the messages it `sent`. A boot that can't be read is
 /// said in the journal, since a watcher here is then there until it
 /// says it ended.
-pub fn gathered(mesh: &Mesh, address: &str, sent: &[Message], now: i64) -> (bool, Option<String>) {
+pub fn gathered(mesh: &Mesh, address: &str, sent: &[Message], now: i64) -> Read {
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|b| b.trim().to_owned());
@@ -38,10 +45,12 @@ pub fn gathered(mesh: &Mesh, address: &str, sent: &[Message], now: i64) -> (bool
         );
     }
     let (name, rosters) = (terminal_kit::environment::machine(), mesh.rostered(now));
+    let resuming = || measures::resuming(measures::hosts_started(now).as_deref(), now);
     let here = Here {
         name: &name,
         boot: boot.as_deref(),
         rosters: &rosters,
+        resuming: &resuming,
     };
     let ids = sent.iter().map(|m| &*m.id);
     read(&mesh.all(), address, &here, ids, now, |pid| {
@@ -55,7 +64,10 @@ pub fn gathered(mesh: &Mesh, address: &str, sent: &[Message], now: i64) -> (bool
 /// as the hour picks an owner's, by the time each says and none stamped
 /// far ahead, since which machine the one picked names decides how the
 /// watcher is judged: picked by its text, a room's stamped far ahead
-/// would outrank the one of a watcher running here.
+/// would outrank the one of a watcher running here. The machine is
+/// given only for a presence mirrored from another, since the session
+/// starts again where its log is, and told without it the orchestrator
+/// would start a room's session here.
 pub fn read<'a>(
     presences: &[Presence],
     address: &str,
@@ -63,7 +75,7 @@ pub fn read<'a>(
     ids: impl Iterator<Item = &'a str>,
     now: i64,
     process_exists: impl Fn(u32) -> bool,
-) -> (bool, Option<String>) {
+) -> Read {
     let presence = newest(presences, address, now);
     let said: Vec<i64> = ids
         .filter_map(mesh::stamped_at)
@@ -72,6 +84,9 @@ pub fn read<'a>(
     (
         watcher(presence, here, &said, now, process_exists),
         presence.map(|p| p.session.clone()),
+        presence
+            .filter(|p| mirrored(p, here.name))
+            .and_then(|p| p.machine.clone()),
     )
 }
 
@@ -79,7 +94,10 @@ pub fn read<'a>(
 /// when it sent each message, in `said`. One of the machine `here` is
 /// there as the hour reads a session reached, whatever it sent: not
 /// ended, and running in this boot and held by its host, or parked
-/// where it will start again. One mirrored from another machine, as a
+/// where it will start again, or, while a pi host here resumes, any
+/// not ended, since their pids are dead until their presences are
+/// written again and one told gone then would be started a second
+/// time beside its host's own resume. One mirrored from another machine, as a
 /// seat in a room is, has no pid here to ask after, so its word decides:
 /// its presence says it's there and was written within `SAID_WITHIN`,
 /// or, where the mirror went stale, it still says a state a session is
@@ -114,6 +132,7 @@ fn watcher(
             there_within(p, now, SAID_WITHIN) || (says_there(p) && lately)
         } else {
             reached_here(p, here.boot, here.rosters, process_exists)
+                || (p.state != "ended" && (here.resuming)())
         }
     })
 }
@@ -166,6 +185,7 @@ mod tests {
             name: "here",
             boot: Some("now"),
             rosters: &rosters,
+            resuming: &|| false,
         };
         let is = |presence: Option<Presence>, said: &[i64], runs: bool| {
             watcher(presence.as_ref(), &here, said, NOW, |_| runs)
@@ -213,30 +233,43 @@ mod tests {
 
     /// A watcher here that a pi host holds is there while the host's
     /// roster holds it, and gone once the host dropped it, though the
-    /// host's own process runs on.
+    /// host's own process runs on; while a host here resumes, one not
+    /// ended is there whatever its roster and pid say, and one that
+    /// ended isn't.
     #[test]
-    fn a_watcher_its_host_dropped_is_gone_though_the_host_runs() {
-        let mut hosted = seat("busy", 60, None);
-        hosted.hosted = Some(Hosted {
-            host: "h".to_owned(),
-            conversation: "s-watcher".to_owned(),
-        });
+    fn a_watcher_its_host_dropped_is_gone_unless_a_host_resumes() {
+        let hosted = |state: &str| {
+            let mut made = seat(state, 60, None);
+            made.hosted = Some(Hosted {
+                host: "h".to_owned(),
+                conversation: "s-watcher".to_owned(),
+            });
+            made
+        };
         let holding = |held: &[&str]| {
             let held: BTreeSet<String> = held.iter().map(|s| (*s).to_owned()).collect();
             Rosters(BTreeMap::from([("h".to_owned(), Some(held))]))
         };
-        let there = |rosters: &Rosters| {
+        let there = |state: &str, held: &[&str], resuming: bool, runs: bool| {
+            let rosters = holding(held);
             let here = Here {
                 name: "here",
                 boot: Some("now"),
-                rosters,
+                rosters: &rosters,
+                resuming: &|| resuming,
             };
-            watcher(Some(&hosted), &here, &[NOW - 60], NOW, |_| true)
+            watcher(Some(&hosted(state)), &here, &[NOW - 60], NOW, |_| runs)
         };
         assert_eq!(
-            [there(&holding(&["s-watcher"])), there(&holding(&[]))],
-            [true, false],
-            "a watcher on its host's roster was gone, or one its host dropped was there"
+            [
+                there("busy", &["s-watcher"], false, true),
+                there("busy", &[], false, true),
+                there("busy", &[], true, false),
+                there("ended", &["s-watcher"], true, true),
+            ],
+            [true, false, true, false],
+            "a watcher on its host's roster was gone, one its host dropped was there, one \
+             was gone while a host resumed, or one that ended was there then"
         );
     }
 
@@ -263,12 +296,16 @@ mod tests {
             name: "here",
             boot: Some("now"),
             rosters: &rosters,
+            resuming: &|| false,
         };
         let reads = |presences: &[Presence], address: &str, ids: &[String], runs: bool| {
             let ids = ids.iter().map(String::as_str);
             read(presences, address, &here, ids, NOW, |_| runs)
         };
-        let named = |session: &str| Some(session.to_owned());
+        let named = |there: bool, session: &str, on: Option<&str>| {
+            (there, Some(session.to_owned()), on.map(str::to_owned))
+        };
+        let room = Some("a-room");
         assert_eq!(
             [
                 reads(&both, "WATCH1", &[], true),
@@ -279,16 +316,17 @@ mod tests {
                 reads(&both, "NOBODY", &sent, true),
             ],
             [
-                (true, named("s-watcher")),
-                (true, named("s-room")),
-                (true, named("s-watcher")),
-                (false, named("s-watcher")),
-                (false, named("s-watcher")),
-                (false, None)
+                named(true, "s-watcher", None),
+                named(true, "s-room", room),
+                named(true, "s-watcher", room),
+                named(false, "s-watcher", room),
+                named(false, "s-watcher", room),
+                (false, None, None)
             ],
             "a shadow stamped ahead or an older presence listed first hid the watcher, a \
              message's stamp wasn't read from its id or an old one was, an id with no \
-             stamp counted, or an address no session goes by was there"
+             stamp counted, an address no session goes by was there, or a room's session \
+             was given with no machine or this machine's with one"
         );
     }
 }
