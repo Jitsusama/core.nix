@@ -570,6 +570,8 @@ async fn run_paced(
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
+        told_by_id: VecDeque::new(),
+        opened: now(),
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
@@ -1587,8 +1589,16 @@ struct End<S> {
     /// changes, and an idle session doesn't.
     renamed: BTreeMap<String, Frame>,
     /// Each session told its words signed with a name went no further,
-    /// with that name, so it is told once for as long as the link stands.
+    /// with that name, so what it said before the link opened is told
+    /// once for as long as the link stands ([`Self::tell_refused`]).
     told_refused: HashSet<(String, String)>,
+    /// Each telling this link wrote by a word's id in the last minute,
+    /// with when: a word said again within it is told once, and no more
+    /// than [`TOLD_A_MINUTE`] are written so.
+    told_by_id: VecDeque<(i64, String)>,
+    /// When this link opened, in milliseconds of the wall clock, which
+    /// tells a worker's word said since from one its catch-up brings.
+    opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
     /// was told why, so it is said once for as long as the link stands;
     /// none where this end's node is another's worker, so tells no link
@@ -2282,25 +2292,77 @@ impl<S: Store> End<S> {
 
     /// Tells each of the worker's sessions kept without `from`, a name a
     /// session elsewhere answers to, that words `id` signed with it went
-    /// no further, once for each name while the link stands. Any of them
-    /// may have said them, as a message names no session, so none is told
-    /// it did. Each still hears what is sent to its own address, so it
-    /// learns why nothing it signs so is answered, rather than its askers
-    /// and itself waiting on words that can't come.
-    fn tell_refused(&mut self, id: &str, from: &str, presences: &[store::Presence]) {
+    /// no further. Any of them may have said them, as a message names no
+    /// session, so none is told it did. Each still hears what is sent to
+    /// its own address, so it learns why nothing it signs so is answered,
+    /// rather than its askers and itself waiting on words that can't
+    /// come.
+    ///
+    /// Each word sent since the link opened is told, by the time its id
+    /// opens with: a send there reads as sent, so a lane told of the
+    /// first alone took every one after for heard. What it sent before
+    /// comes all at once as the link catches up, so that is told once for
+    /// each name while the link stands, which says all it signs so goes
+    /// nowhere. The time is the worker's clock against this machine's: a
+    /// worker's running behind tells it once for the name, as before, and
+    /// one running ahead tells each word its catch-up brings.
+    ///
+    /// A worker says what it likes, and each telling is a finding written
+    /// here, so they are bounded: sessions heard by one address are told
+    /// there once, a word said again within a minute is told by its id
+    /// once, one whose id isn't as the mesh writes ids is never told by
+    /// it, and a link writes no more than [`TOLD_A_MINUTE`] tellings by
+    /// id a minute, the oldest forgotten, as a worker's wakes are. Only a
+    /// telling the store kept counts, toward that and as told, so a word
+    /// nobody is told of spends nothing. Answers with how many tellings
+    /// were written, and why any weren't by the word's id, for the log.
+    fn tell_refused(
+        &mut self,
+        id: &str,
+        from: &str,
+        presences: &[store::Presence],
+    ) -> (usize, Option<&'static str>) {
+        let at = now();
+        while (self.told_by_id.front()).is_some_and(|(told, _)| at - told >= 60_000) {
+            self.told_by_id.pop_front();
+        }
+        let mut for_name = if !store::folders::sent_since(id, self.opened) {
+            Some("it was sent before this link opened")
+        } else if !quoted(id) {
+            Some("its id isn't one the mesh writes")
+        } else if self.told_by_id.iter().any(|(_, told)| told == id) {
+            Some("it was told by its id already")
+        } else {
+            None
+        };
+        let (mut reached, mut told) = (BTreeSet::new(), 0);
         for to in refused_to(&self.stripped, presences, &self.other, from) {
-            if !self
-                .told_refused
-                .insert((to.clone(), from.to_ascii_uppercase()))
-            {
+            if !reached.insert(to.to_ascii_uppercase()) {
+                continue;
+            }
+            let name = (to.clone(), from.to_ascii_uppercase());
+            let first = !self.told_refused.contains(&name);
+            if for_name.is_none() && self.told_by_id.len() >= TOLD_A_MINUTE {
+                for_name = Some("this link wrote all the tellings by id it may in a minute");
+            }
+            if !(first || for_name.is_none()) {
                 continue;
             }
             let Some(draft) = refusal_told(&self.here, &self.other, id, from, &to) else {
                 continue;
             };
-            let (told, said) = mesh::written(&draft, std::process::id());
-            self.kept(&told, self.store.put_message(&told, &said).map(drop));
+            let (finding, said) = mesh::written(&draft, std::process::id());
+            let put = self.store.put_message(&finding, &said).map(drop);
+            if put.is_ok() {
+                told += 1;
+                self.told_refused.insert(name);
+                if for_name.is_none() {
+                    self.told_by_id.push_back((at, id.to_owned()));
+                }
+            }
+            self.kept(&finding, put);
         }
+        (told, for_name)
     }
 
     /// The answer refusing a worker's `ask`: this machine `does` nothing
@@ -2345,11 +2407,15 @@ impl<S: Store> End<S> {
         };
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
+            let (told, for_name) = self.tell_refused(id, from, presences);
+            let how = for_name.map_or_else(String::new, |why| {
+                format!(", each other only once for the name, since {why}")
+            });
             let why = format!(
-                "{other} said {id} as {from}, which a session living elsewhere answers to, \
-                 so a worker can't"
+                "{} said {id} as {from}, which a session living elsewhere answers to, so a \
+                 worker can't; {told} of its sessions' addresses were told of it{how}",
+                self.other
             );
-            self.tell_refused(id, from, presences);
             return Some(Untaken::Dropped(why));
         }
         (!its_own).then_some(Untaken::Waits)
@@ -4970,9 +5036,16 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
     Some(Refused::Renamed(Box::new(frame), why))
 }
 
+/// The most tellings by a word's id one link writes a minute
+/// ([`End::tell_refused`]): as many as words may wait on a link at
+/// once. A lane told at its own address signs with the name no more, so
+/// only one that doesn't yield, or a worker saying what it likes,
+/// reaches it, and what it signs so past it is told once for the name.
+const TOLD_A_MINUTE: usize = waiting::MOST;
+
 /// The address of each session living through the worker `other` that
-/// was kept without `from` ([`End::stripped`]): the first it still lists,
-/// or its id.
+/// was kept without `from` ([`End::stripped`]): its session's own where
+/// it still lists it, else the first it still lists, or its id.
 fn refused_to(
     stripped: &BTreeMap<String, Vec<String>>,
     presences: &[store::Presence],
@@ -4987,8 +5060,26 @@ fn refused_to(
                 .get(&presence.session)
                 .is_some_and(|taken| taken.iter().any(|name| name.eq_ignore_ascii_case(from)))
         })
-        .filter_map(|presence| names(&presence.session, &presence.body).first().cloned())
+        .filter_map(|presence| {
+            let names = names(&presence.session, &presence.body);
+            let (id, listed) = names.split_last()?;
+            let own = sessions_own(id);
+            (listed.iter().find(|name| name.eq_ignore_ascii_case(&own)))
+                .or_else(|| listed.first())
+                .or(Some(id))
+                .cloned()
+        })
         .collect()
+}
+
+/// The address a session `session` always has, as its harness mints it:
+/// the last eight characters of its id, dashes aside, since an id begins
+/// with its start time. A lane gives up a name another session holds only on
+/// a word sent to this address alone, and its presence lists it last,
+/// after each quest it was on before.
+fn sessions_own(session: &str) -> String {
+    let plain: Vec<char> = session.chars().filter(|one| *one != '-').collect();
+    plain[plain.len().saturating_sub(8)..].iter().collect()
 }
 
 /// The finding `here`'s node tells `to`, a session living on the worker
@@ -4999,7 +5090,7 @@ fn refused_to(
 /// quoted only where it is shaped as the mesh writes ids.
 fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Option<Draft> {
     let group = Group::new(format!("peer.{}", to.to_ascii_lowercase())).ok()?;
-    let id = if id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    let id = if quoted(id) {
         id
     } else {
         "with an id the mesh doesn't write"
@@ -5026,6 +5117,13 @@ fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Opti
 /// The longest message id a refusal quotes: the mesh's own, its time,
 /// sender, process and tail, is under 64.
 const ID_MOST: usize = 96;
+
+/// Whether a refusal quotes the message id `id`, a worker's own word:
+/// only one shaped as the mesh writes ids, which alone is told by its
+/// id and kept as told.
+fn quoted(id: &str) -> bool {
+    id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
 
 /// What an unkept presence of `session`, saying `body`, is put again as:
 /// a worker's, judged with `taken` the names of its another session
