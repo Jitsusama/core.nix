@@ -294,14 +294,16 @@ impl Asked {
     /// commit. Nothing applied, copied back or brought here, whose output
     /// is wanted, and nothing but checks, which are built for their passing.
     pub fn kept_at(&self) -> Option<passed::At> {
+        self.checks_alone().then(|| self.at()).flatten()
+    }
+
+    /// Whether what's asked is checks alone, built for their passing.
+    fn checks_alone(&self) -> bool {
         let checks = self
             .attributes
             .iter()
             .all(|attribute| attribute.starts_with("checks."));
-        if self.derivations || self.apply.is_some() || self.out.is_some() || self.print || !checks {
-            return None;
-        }
-        self.at()
+        checks && !self.derivations && self.apply.is_none() && self.out.is_none() && !self.print
     }
 
     /// Where the flake is, and what's run as one line, when what's asked
@@ -309,16 +311,38 @@ impl Asked {
     /// pictures copied back: run again at the same commit with the same
     /// words, they pass again and take the same pictures.
     pub fn subtests_at(&self) -> Option<(passed::At, String)> {
+        let run = self.subtests_run()?;
+        Some((self.at()?, run))
+    }
+
+    /// What's run as one line, when what's asked is a VM test's subtests
+    /// with their pictures copied back.
+    fn subtests_run(&self) -> Option<String> {
         let ([attribute], Some(apply), Some(_)) =
             (self.attributes.as_slice(), &self.apply, &self.out)
         else {
             return None;
         };
         let subtests = attribute.starts_with("legacyPackages.") && attribute.ends_with(".subtests");
-        if self.derivations || self.print || !subtests {
+        (subtests && !self.derivations && !self.print).then(|| format!("{attribute} {apply}"))
+    }
+
+    /// How the folder was asked for, when that alone is why a run whose
+    /// passing is otherwise kept keeps none: as a `path:` flake or with a
+    /// query of its own. Such a run is built again each time it's asked,
+    /// so it says why (#8168's review, F20). None for what keeps no pass
+    /// anyway, and for a folder asked for as git tracks it.
+    pub fn unkept_as_asked(&self) -> Option<&'static str> {
+        folder_of(&self.flake)?;
+        let keeps = self.checks_alone() || self.subtests_run().is_some();
+        if !keeps || as_git_tracks(&self.flake) {
             return None;
         }
-        Some((self.at()?, format!("{attribute} {apply}")))
+        Some(if self.flake.starts_with("path:") {
+            "as a `path:` flake, which reads what git doesn't track"
+        } else {
+            "with a query of its own, which may read another commit than the tree's"
+        })
     }
 
     /// Where the flake is in its repository, when a commit names all it
@@ -397,6 +421,16 @@ impl Asked {
             self.pinned = pinned_at(&folder, scratch);
         }
         self
+    }
+
+    /// The flake's folder, once its files have moved from the commit this
+    /// run was pinned at: none while they're as that commit has them, and
+    /// none for a run pinned nowhere. A tree git can't commit now reads as
+    /// moved, since nothing says it's still what was pinned.
+    pub fn moved_on(&self, scratch: &Path) -> Option<PathBuf> {
+        let pinned = self.pinned.as_ref()?;
+        let folder = folder_of(&self.flake)?;
+        (tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)).then_some(folder)
     }
 
     /// `nix build`'s arguments for this, built here.
@@ -6754,11 +6788,7 @@ fn sent_nearby(
         // A nearby machine is sent the tree's files as they stand, so once
         // they've moved from the commit this run is pinned at, it fails
         // rather than build, and be kept as passed at, what wasn't asked.
-        Some(folder)
-            if asked.pinned.as_ref().is_some_and(|pinned| {
-                tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)
-            }) =>
-        {
+        Some(folder) if asked.moved_on(scratch).is_some() => {
             eprintln!(
                 "nix-offload: {} moved on from the commit this run began at, so {} builds \
                  nothing of it; run it again to build it as it is",

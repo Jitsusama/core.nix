@@ -356,6 +356,9 @@ pub struct Guard {
     /// walks; without one given, nothing stops a survey.
     stop: Box<dyn Fn() -> bool>,
     writers: Writers,
+    /// When the writers a freeze left behind were last looked at for one
+    /// their unit says is frozen, a minute apart, as each look asks systemd.
+    unfrozen_looked: Option<f64>,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.

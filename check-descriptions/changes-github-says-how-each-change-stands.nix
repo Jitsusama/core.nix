@@ -1,7 +1,13 @@
 ''
-  the program sense-reader runs for github.com says a change's unit as that change and a
-  repository's as each change open in it, and once more each that has ended since, so a cell
-  hears it merge or close; says each field in mycelium's words, and leaves unsaid what
-  GitHub's answer holds in no shape it reads; refuses a unit GitHub can't answer in its own
-  words, never GitHub's, while the others are read; and asks a GitHub that can't be asked once
+  the program sense-reader runs for github.com says a change's unit as that change, though
+  its repository is wanted beside it, and a repository's as each change open in it, and in a
+  few readings each that has ended since, so a cell hears it merge or close though its node
+  missed a reading; keeps what was open in a repository through readings that refused it or
+  left it out, and a change still open that is no longer shown, each asked after in its
+  turn; says each field in mycelium's words, and leaves unsaid what GitHub's answer holds in
+  no shape it reads or errs on; refuses a unit GitHub can't answer in its own words, never
+  GitHub's nor the broker's, while the others are read; asks a GitHub that can't be asked
+  once, and leaves one that is slow inside the minute the reader gives it, ending as one
+  that read what it could; names no more failed checks than mycelium keeps; and ends as its
+  help says a reading of each kind does
 ''

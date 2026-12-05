@@ -227,7 +227,7 @@ Provider {
     }
     // Its opening work run now, while it waits for Now to wake in an open
     // launcher, as the notices' history is given again, which every change
-    // the daemon sends does. A notice come or read before then would be
+    // to what it holds of a notice does. A notice come or read before then would be
     // held still from no opening (latelyNotices), so a row read under the
     // cursor would drop and come back as Now woke.
     function opensIfWaiting() {

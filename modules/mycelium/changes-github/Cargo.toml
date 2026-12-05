@@ -9,8 +9,8 @@ license = "MIT"
 publish = false
 
 [dependencies]
-# A token from the machine's GitHub broker, which can read and do nothing
-# else, and the one query to GitHub it may carry (../../repos), so GitHub
+# A token from the machine's GitHub broker and the one query to GitHub
+# it may carry, which reads and writes nothing (../../repos), so GitHub
 # is asked here as repos asks it, by the same code.
 repos = { path = "../../repos" }
 # A unit as mycelium reads one, and the lines a host's program is given

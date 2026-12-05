@@ -2,8 +2,6 @@
 //! `changes/HOST/OWNER/NAME/NUMBER`. A unit is itself and all beneath it
 //! by whole parts, compared byte for byte.
 
-use std::collections::BTreeSet;
-
 /// The most bytes a unit runs to.
 const LONGEST: usize = 256;
 
@@ -73,16 +71,6 @@ fn is_part(part: &str) -> bool {
         && part.bytes().any(|each| each != b'.')
 }
 
-/// The cover of `units`: each once, and none beneath another, so nothing
-/// is read twice where two realms want a repository and a change of it.
-pub fn cover(units: impl IntoIterator<Item = Unit>) -> Vec<Unit> {
-    let each: BTreeSet<Unit> = units.into_iter().collect();
-    each.iter()
-        .filter(|unit| !each.iter().any(|other| other != *unit && other.holds(unit)))
-        .cloned()
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,26 +120,5 @@ mod tests {
         ] {
             assert_eq!(tern.holds(&unit(said)), held, "{said}");
         }
-    }
-
-    #[test]
-    fn a_cover_names_each_unit_once_and_none_beneath_another() {
-        let covered = cover(
-            [
-                "changes/git.example/jsama/tern/12",
-                "changes/git.example/jsama/tern",
-                "changes/git.example/jsama/skiff/3",
-                "changes/git.example/jsama/tern",
-            ]
-            .map(unit),
-        );
-        assert_eq!(
-            covered,
-            [
-                "changes/git.example/jsama/skiff/3",
-                "changes/git.example/jsama/tern"
-            ]
-            .map(unit)
-        );
     }
 }
