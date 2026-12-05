@@ -1423,7 +1423,9 @@ sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
 held it. A done file over
-1 MiB, or one that isn't JSON, names nothing. One withheld so is said
+1 MiB, or one that isn't JSON, names nothing, nor does one that isn't
+a plain file of that length as it is read, which is as a mark is, so
+a pipe under a done file's name holds nothing. One withheld so is said
 once in the node's log for as long as it is, with each done file
 beside it that names nothing and why, and once more when it is
 withheld no longer; it is never said to the worker nor sent it for a

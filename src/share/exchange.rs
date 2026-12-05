@@ -5830,10 +5830,15 @@ fn large_beside_marks(quest: &Quest, ledger: &Ledger, changed: &BTreeSet<String>
 
 /// What stands for when the carries beside the scratch file `key` were
 /// last written or started: the times `ledger` saw on their done files
-/// and marks, summed, so one withheld is judged again only once either
-/// is written.
+/// and marks, each folded in at its place among them, so one withheld
+/// is judged again only once either is written, and then even where
+/// two writes leave two of them at each other's times, which a sum
+/// would read as none.
 fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
     use crate::carry::through::DONE;
+    /// What each time before is multiplied by as the next is added:
+    /// odd, so no two orders of different times fold to the same.
+    const PLACE: u128 = 0x0100_0000_01b3;
     let Some((folder, _)) = key.rsplit_once('/') else {
         return 0;
     };
@@ -5844,7 +5849,9 @@ fn carries_as_of(ledger: &Ledger, key: &str) -> u128 {
         .take_while(|(key, _)| key.starts_with(&beside))
         .filter(|(key, _)| key.ends_with(DONE) || key.ends_with(STARTED))
         .filter_map(|(_, entry)| entry.seen)
-        .fold(0, |sum, seen| sum.wrapping_add(seen.modified))
+        .fold(0, |as_of: u128, seen| {
+            as_of.wrapping_mul(PLACE).wrapping_add(seen.modified)
+        })
 }
 
 /// What a link holds of a scratch file it withholds from a worker for
@@ -5914,18 +5921,29 @@ struct CarriedTree {
 
 /// The files the done file `done` of `quest` names beside it, or why it
 /// names none: it is longer than [`DONE_LARGEST`], can't be read or
-/// isn't a done file's JSON.
+/// isn't a done file's JSON. It is read as a start's mark is, opened
+/// without waiting and only where what was opened is a plain file that
+/// short ([`read_short`]): a pipe under a done file's name, or one
+/// grown since it was looked at, holds no read for a writer with the
+/// ledger held, and names nothing.
 fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
     let unread = |error: io::Error| format!("can't be read ({error})");
-    match quest.seen_of(done).map_err(unread)? {
-        Some(seen) if seen.len > DONE_LARGEST => {
-            return Err(format!(
-                "is longer than the {DONE_LARGEST} bytes read of one"
-            ));
-        }
-        _ => {}
+    let seen = quest.seen_of(done).map_err(unread)?;
+    if seen.is_some_and(|seen| seen.len > DONE_LARGEST) {
+        return Err(format!(
+            "is longer than the {DONE_LARGEST} bytes read of one"
+        ));
     }
-    let read = quest.read(done).map_err(unread)?.unwrap_or_default();
+    // One that isn't here, or is reached through a link, reads as empty.
+    let read = match seen {
+        Some(_) => {
+            let path = quest.path_of(done).map_err(unread)?;
+            read_short(&path, DONE_LARGEST).ok_or_else(|| {
+                format!("isn't a plain file of {DONE_LARGEST} bytes or fewer as it is read")
+            })?
+        }
+        None => Vec::new(),
+    };
     let carried: Carried = serde_json::from_slice(&read).map_err(|error| {
         let error = crate::declared::controls_escaped(&error.to_string());
         format!("isn't a done file's JSON ({error})")
