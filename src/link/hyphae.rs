@@ -16,13 +16,17 @@
 //! A quest that keeps its documents home is reached only where it was
 //! itself given, since its record names them, and nothing is reached
 //! through it. Any quest of the realm is a wider reach still, a rule
-//! to loosen by its own ruling and not where this one ends.
+//! to loosen by its own ruling and not where this one ends. Where a
+//! mark of this machine's own can't be read the quest is reached by
+//! nothing, the end is told what it is told of any quest it doesn't
+//! reach, and the log alone says which mark and why ([`Unreached`]).
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
 //! reply longer than [`MOST_WRITTEN`].
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -161,12 +165,12 @@ impl Answering {
             let (quest, document) = (asked.quest.clone(), asked.document.clone());
             let end = between.other.clone();
             let mut read = tokio::task::spawn_blocking(move || {
-                if !reaches(&places, &end, &quest) {
-                    return Ok(None);
+                if let Err(unreached) = reaches(&places, &end, &quest) {
+                    return Ok(Err(unreached));
                 }
                 Client::connect_within(&node, NODE_WITHIN)?
                     .ask(&Request::Hypha { quest, document })
-                    .map(Some)
+                    .map(Ok)
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
@@ -277,6 +281,9 @@ enum Went {
     Refused,
     /// The other end doesn't reach the quest.
     Unreached,
+    /// This machine can't say whether the other end reaches the
+    /// quest, and why: a mark of its own it couldn't read.
+    Unread(String),
     /// This machine's node answered it.
     Answered,
     /// This machine's node refused it, in words of its own.
@@ -292,7 +299,7 @@ enum Went {
 impl Went {
     /// Whether the node heard the ask, or was meant to.
     const fn heard(&self) -> bool {
-        !matches!(self, Self::Refused | Self::Unreached)
+        !matches!(self, Self::Refused | Self::Unreached | Self::Unread(_))
     }
 }
 
@@ -315,6 +322,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let went = match went {
         Went::Refused => "and was refused".to_owned(),
         Went::Unreached => "which it doesn't reach, and was refused".to_owned(),
+        Went::Unread(why) => format!(
+            "which it can't say it reaches ({}), and was refused",
+            forage::one_line(why)
+        ),
         Went::Answered => "which its node answered".to_owned(),
         Went::Kept => "which its node refused".to_owned(),
         Went::Long => "which its node answered past what a link writes".to_owned(),
@@ -329,25 +340,29 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
 /// in words that say nothing of where the node is; and how it went,
 /// for the log.
 fn answered(
-    read: Result<std::io::Result<Option<Reply>>, tokio::task::JoinError>,
+    read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
-        Ok(Ok(Some(Ok(response @ Response::Hypha(_))))) => match written(response) {
+        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match written(response) {
             Ok(response) => (Ok(response), Went::Answered),
             Err(why) => (Err(why), Went::Long),
         },
         // Only a quest's answer crosses, and only one keeps a turn
         // until the link writes it.
-        Ok(Ok(Some(Ok(_)))) => (
+        Ok(Ok(Ok(Ok(_)))) => (
             Err(format!(
                 "{here}'s node gave no answer for the quest; ask again"
             )),
             Went::Gone("what it said is no answer to a quest's ask".to_owned()),
         ),
-        Ok(Ok(Some(Err(why)))) => (Err(why), Went::Kept),
-        Ok(Ok(None)) => (Err(unreached(here, other)), Went::Unreached),
+        Ok(Ok(Ok(Err(why)))) => (Err(why), Went::Kept),
+        // The end is told the same of a quest it doesn't reach and of
+        // one this machine can't say it reaches, so the refusal tells
+        // nothing of what is held here; the log says which it was.
+        Ok(Ok(Err(Unreached::ByMarks))) => (Err(unreached(here, other)), Went::Unreached),
+        Ok(Ok(Err(Unreached::Unread(why)))) => (Err(unreached(here, other)), Went::Unread(why)),
         Ok(Err(error)) => (
             Err(format!(
                 "{here}'s node gave no answer for the quest; ask again"
@@ -396,6 +411,16 @@ fn written(response: Response) -> Result<Response, String> {
 /// refused with.
 const LONG: &str = "the quest's record is past what a link answers in one line";
 
+/// Why an end is answered nothing of a quest before any node is asked.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Unreached {
+    /// By this machine's marks, each read, it doesn't reach the quest.
+    ByMarks,
+    /// A mark on the way couldn't be read, so this machine can't say
+    /// that it reaches the quest: which mark, and why.
+    Unread(String),
+}
+
 /// Whether the end `other` reaches the quest `quest`, by this machine's
 /// own marks in `places`:
 ///
@@ -422,9 +447,12 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 ///   so an ask that reaches nothing reads no mark. It is this
 ///   machine's own reading, made before its node is asked: a node of
 ///   any build is asked only for a quest this end may be answered. A
-///   store that can't be read for the mark reads as a mark, as a
-///   ledger that can't be read reaches nothing, and neither is said
-///   in the log.
+///   README that can't be read for the mark reads as a mark.
+///
+/// A ledger that can't be read reaches nothing, and a README on the
+/// way up that can't be opened ends the walk there; either is said as
+/// [`Unreached::Unread`], the first one met, for the log. A quest
+/// reached is reached whatever else couldn't be read.
 ///
 /// Nothing above a quest is reached: its parent is its README's word,
 /// and nothing here says for good whose word a README is. What a
@@ -434,40 +462,67 @@ const LONG: &str = "the quest's record is past what a link answers in one line";
 /// keeps the quests above unanswered. Its mark stands as its parent
 /// does: a worker that wrote such a README without the mark has its
 /// quest answered to an end that reaches it as under, though a
-/// person marked it; that worker was given the quest whole. A ledger that can't be read
-/// reaches nothing. An id that is no quest's reaches nothing, and is
-/// never looked for.
-pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
+/// person marked it; that worker was given the quest whole. An id
+/// that is no quest's reaches nothing, and is never looked for.
+///
+/// # Errors
+///
+/// When `other` doesn't reach `quest`, or this machine can't say.
+pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
     if !is_quest(quest) {
-        return false;
+        return Err(Unreached::ByMarks);
     }
     let ledgers = places.ledgers();
+    let unread = RefCell::new(None);
     let stands = |id: &str, right: fn(&Ledger) -> bool| {
-        !ledgers.unshared(id) && ledgers.look(id).is_ok_and(|ledger| right(&ledger))
+        !ledgers.unshared(id)
+            && match ledgers.look(id) {
+                Ok(ledger) => right(&ledger),
+                Err(error) => {
+                    let why = || format!("{id}'s ledger can't be read: {error}");
+                    unread.borrow_mut().get_or_insert_with(why);
+                    false
+                }
+            }
     };
     let given = |id: &str| {
         places.given(other, id) && ledgers.shares(id) && stands(id, |ledger| !ledger.above)
     };
-    if given(quest) {
-        return true;
-    }
     let walked = |id: &str| {
         !places.given(other, id) && !places.begun(id) && stands(id, |ledger| !wrote_readme(ledger))
     };
-    if !walked(quest) {
-        return false;
-    }
-    let mut under = vec![quest.to_owned()];
-    for above in places.above(quest) {
-        if given(&above) && !places.begun(&above) {
-            return !under.iter().any(|id| kept_home(&places.quests, id));
+    let reached = || {
+        if given(quest) {
+            return true;
         }
-        if !walked(&above) {
+        if !walked(quest) {
             return false;
         }
-        under.push(above);
+        let mut under = vec![quest.to_owned()];
+        for above in places.above(quest) {
+            if given(&above) && !places.begun(&above) {
+                return !under.iter().any(|id| kept_home(&places.quests, id));
+            }
+            if !walked(&above) {
+                return false;
+            }
+            under.push(above);
+        }
+        // The walk ended at a quest whose README names none above
+        // it, or at one whose README couldn't be read for the name.
+        let top = under.last().map_or(quest, String::as_str);
+        if let Err(error) = std::fs::File::open(places.record(top).join("README.md"))
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            let why = || format!("{top}'s README can't be opened: {error}");
+            unread.borrow_mut().get_or_insert_with(why);
+        }
+        false
+    };
+    if reached() {
+        return Ok(());
     }
-    false
+    Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
 /// Whether `ledger` says a worker wrote its quest's README, which is

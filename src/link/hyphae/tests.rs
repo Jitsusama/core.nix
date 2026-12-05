@@ -100,6 +100,12 @@ fn kept(dir: &Path) -> Places {
     places
 }
 
+/// Whether `other` reaches `quest` by the marks in `places`: the
+/// link's own word, less why not.
+fn reaches(places: &Places, other: &str, quest: &str) -> bool {
+    super::reaches(places, other, quest).is_ok()
+}
+
 /// The answers a link gives, as they come.
 type Replies = mpsc::UnboundedReceiver<Reply>;
 
