@@ -132,21 +132,42 @@ The harness mesh's messages and presence, carried between machines:
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, and whether they could carry it on
   one fewer as its `pack`. That weighs those that cost money and take
-  work: the `cores` work may use on them and the `cores_taken`, counted
-  as a run that names its cores is placed; their `memory` and the
-  `memory_used`, in bytes; the `overhead_cores` kept free between them,
-  which is the cores of the largest of them (`overhead_by` `largest`)
-  until a realm declares the number; and the `emptiest`, the one
-  holding the fewest sessions, then with the fewest cores taken, then
-  first by name. Its `verdict` is `one_more` where fewer cores than the
-  overhead are free between them or none of them has room, `one_fewer`
-  where there are two or more and, with the emptiest gone, the cores
-  taken and the overhead fit in the cores of the rest and the memory in
-  use in four fifths of theirs, and `as_is` otherwise. While any of
-  them doesn't say its figures now it is named in `unsaid`, and the
-  sums, the emptiest and the verdict are null rather than guessed.
-  Nothing acts on it: it is one minute's word, kept in each line for
-  whatever drains a machine or has one made to hold over several.
+  work, how many as `machines` and how many of them with room as
+  `roomy`, but for one that runs within another, whose cores and
+  memory are its host's: the `cores` work may use on them and the
+  `cores_taken`, counted as a run that names its cores is placed and
+  held on each between none and all of its cores; their `memory` and
+  the `memory_used`, in bytes; the `overhead_cores` kept free between
+  them, which is the cores of the largest of them (`overhead_by`
+  `largest`) until a realm declares the number; and the `emptiest`,
+  the one holding the fewest sessions, then with the fewest cores
+  taken, then first by name, where there are two or more. Its
+  `verdict` is `one_more` where fewer cores than the overhead are free
+  between them or none of them has room, so one machine alone wants
+  another as soon as a core of it is taken; `one_fewer` where there
+  are two or more and, with the emptiest gone, one of the rest has
+  room, the cores taken and the cores of the largest of the rest fit
+  in their cores, and the memory in use fits in four fifths of theirs;
+  and `as_is` otherwise. While any of them doesn't say its figures now
+  it is listed in `unsaid` as `{"machine": "tern", "lacks":
+  ["runs_in_hand"]}`, and the sums, the emptiest and the verdict are
+  null rather than guessed, as `overhead_cores` is where one shows no
+  cores. What it `lacks` is each of these that holds, in this order:
+  `fresh_facts`, where its facts are dated more than 150 seconds from
+  now, before or after, or at no time it says; `busy_share`, where it
+  says no share of its cores busy and declares no cores; `cores`,
+  where it says none; `runs_in_hand`, where it says its cores and what
+  its runs in hand take of them isn't known; `memory`, where it says
+  none; and `room`, where it says none. Facts and a room are late by
+  minutes and said again by a machine that is up. A share, cores and
+  memory stay lacking until its node says them. Runs in hand stay
+  lacking for good where no queue's record is read there or its node
+  is too old to pass them on, and otherwise until its room is heard
+  again or a run in hand that named no cores is done. Nothing acts on
+  it: it is one minute's word, kept in each line `--follow` writes for
+  whatever drains a machine or has one made to hold over several. A
+  `pack` this build can't read, as one a later build wrote, reads as
+  none, and the rest of its line stands.
   `--follow` reads
   each minute, says the flags seen in most of the last ten, and keeps
   each reading as a JSON line in the state folder's `balance`, one file

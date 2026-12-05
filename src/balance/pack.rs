@@ -2,30 +2,42 @@
 //! on one fewer, or want one more, said in every reading of its balance
 //! beside what they carry ([`super::Paid`]). A reading says it and
 //! nothing acts on it: whatever drains a machine or has one made reads
-//! the lines kept each minute and holds a verdict over several before
-//! it moves, so a verdict here is of its minute alone.
+//! the lines `balance --follow` keeps each minute and holds a verdict
+//! over several before it moves, so a verdict here is of its minute
+//! alone. A node's own reading as it eases itself carries the part too,
+//! made before it marks the machines it hasn't heard again as out of
+//! reach, so the two may differ and the lines kept are the ones to read.
 //!
-//! It weighs the machines that cost money and take work. Their cores,
-//! and those taken of them, are counted as a run that names its cores
-//! is placed ([`placement::cores_taken`]), so what is weighed here and
-//! where a run goes never disagree; their memory is what each has and
-//! what its room says is in use. The overhead is how many cores are
-//! kept free between them: the cores of the largest machine weighed,
-//! until a realm declares the number, and [`Pack::overhead_by`] says
-//! which.
+//! It weighs the machines that cost money and take work, but for one
+//! that runs within another: its cores and memory are its host's, and
+//! its host is weighed where it costs money. Their cores, and those
+//! taken of them, are counted as a run that names its cores is placed
+//! ([`placement::cores_taken`]), so what is weighed here and where a run
+//! goes never disagree, each machine's held between none and all of its
+//! cores, since one machine's word is summed with the others'; their
+//! memory is what each has and what its room says is in use. The
+//! overhead is how many cores are kept free between them: the cores of
+//! the largest machine weighed, until a realm declares the number, and
+//! [`Pack::overhead_by`] says which.
 //!
 //! They want one more where fewer cores than the overhead are free
 //! between them, or where none of them has room by the reading's own
-//! lines. Otherwise they pack on one fewer where there are two or more
-//! and, with the emptiest gone, the cores taken and the overhead still
-//! fit in the cores of the rest and the memory in use in
+//! lines; so one machine alone wants another as soon as a core of it is
+//! taken. Otherwise they pack on one fewer where there are two or more
+//! and, with the emptiest gone, one of the rest has room, the cores
+//! taken and the overhead the rest would keep, the cores of the largest
+//! of them, still fit in their cores, and the memory in use in
 //! [`ROOM_MEMORY`] of theirs. The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
-//! name, among those that may be drained ([`kept`]). Otherwise they
-//! stay as they are.
+//! name, among those that may be drained ([`kept`]), and only it is
+//! tried. Otherwise they stay as they are.
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
-//! now, it is named, and the reading sums nothing and says no verdict.
+//! now, it is named with what it lacks ([`Lacks`]), and the reading
+//! sums nothing and says no verdict.
+//!
+//! Long because its tests, two thirds of it, each set out the figures
+//! of a few machines beside the verdict they should give.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,21 +52,22 @@ use crate::record::{Session, State};
 #[serde(default)]
 pub struct Pack {
     /// How many machines are weighed: those that cost money and take
-    /// work.
+    /// work, but for one that runs within another.
     pub machines: usize,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
-    /// The cores kept free between them.
-    pub overhead_cores: u32,
+    /// The cores kept free between them, none where one of them shows
+    /// no cores, since it may be the largest.
+    pub overhead_cores: Option<u32>,
     /// Where that number is from.
     pub overhead_by: Overhead,
-    /// Those that don't say their figures now: while there are any,
-    /// nothing below is said.
+    /// Those that don't say their figures now, each with what it lacks:
+    /// while there are any, nothing below is said.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub unsaid: Vec<String>,
+    pub unsaid: Vec<Unsaid>,
     /// The cores work may use on all of them.
     pub cores: Option<u32>,
-    /// How many of those are taken, to a hundredth of a core.
+    /// How many of those are taken, in whole cores.
     pub cores_taken: Option<f64>,
     /// The memory of all of them, in bytes.
     pub memory: Option<u64>,
@@ -77,6 +90,42 @@ pub enum Overhead {
     Largest,
 }
 
+/// A machine that doesn't say its figures now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unsaid {
+    /// The machine.
+    pub machine: String,
+    /// Each thing it lacks, never none, in the order [`Lacks`] lists
+    /// them.
+    pub lacks: Vec<Lacks>,
+}
+
+/// A thing a machine weighed must say and doesn't. Facts and a room
+/// come again within minutes from a machine that is up; the rest stay
+/// lacking until its node, or what its node reads, says them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lacks {
+    /// Facts measured at a time it says, no further from now, either
+    /// way, than may be placed by ([`STALE_SECONDS`]).
+    FreshFacts,
+    /// How busy its cores are, which only a machine that declares its
+    /// cores need not say.
+    BusyShare,
+    /// The cores work may use on it.
+    Cores,
+    /// What its runs in hand take of its cores, as placement counts it
+    /// ([`placement::cores_taken`]): its room says no runs in hand, as
+    /// with no queue's record read there or a node too old to pass them
+    /// on; or wasn't said lately; or a run in hand said no cores that
+    /// nothing covers. Said only of a machine that says its cores.
+    RunsInHand,
+    /// How much memory it has.
+    Memory,
+    /// A room, which says how much of its memory is free.
+    Room,
+}
+
 /// The machine that would be drained first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Emptiest {
@@ -86,7 +135,7 @@ pub struct Emptiest {
     pub sessions: usize,
     /// The cores work may use on it.
     pub cores: u32,
-    /// How many of those are taken, to a hundredth of a core.
+    /// How many of those are taken, in whole cores.
     pub cores_taken: f64,
 }
 
@@ -102,6 +151,16 @@ pub enum Verdict {
     AsIs,
 }
 
+/// A reading's part as a line kept says it, or none where this build
+/// can't read it, as with a word a later build wrote: it spoils its own
+/// part, never the loads and the rest of the line beside it.
+pub(super) fn or_none<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Box<Pack>>, D::Error> {
+    let part = serde_json::Value::deserialize(said)?;
+    Ok(serde_json::from_value(part).ok())
+}
+
 /// What one machine weighed says now.
 struct Weighed<'a> {
     machine: &'a Machine,
@@ -110,66 +169,71 @@ struct Weighed<'a> {
     memory: u64,
     used: u64,
     sessions: usize,
+    roomy: bool,
 }
 
 /// Whether `machines` that cost money and take work pack as of `now`,
 /// with the `sessions` the mesh knows and the `loads` this reading made
-/// of them, or nothing where none costs money and takes work.
+/// of them, or nothing where none weighed costs money and takes work.
 pub(super) fn read(
     machines: &[Machine],
     sessions: &[Session],
     loads: &[Load],
     now: jiff::Timestamp,
 ) -> Option<Pack> {
-    let costs = |machine: &Machine| {
-        machine
-            .declared
-            .as_ref()
-            .is_some_and(|declared| declared.costs_money)
+    let counts = |machine: &&Machine| {
+        let costs = |declared: &crate::declared::Declared| {
+            declared.costs_money && declared.within.is_none()
+        };
+        machine.state == Readiness::Ready && machine.declared.as_ref().is_some_and(costs)
     };
-    let counted: Vec<&Machine> = machines
-        .iter()
-        .filter(|machine| costs(machine) && machine.state == Readiness::Ready)
-        .collect();
+    let counted: Vec<&Machine> = machines.iter().filter(counts).collect();
     if counted.is_empty() {
         return None;
     }
-    let named = |load: &&Load| counted.iter().any(|one| one.name == load.machine);
-    let roomy = loads.iter().filter(named).filter(|load| load.room).count();
-    let overhead = counted.iter().filter_map(|one| cores_of(one)).max();
+    let roomy = |machine: &Machine| {
+        let named = |load: &&Load| load.machine == machine.name;
+        loads.iter().find(named).is_some_and(|load| load.room)
+    };
+    let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
+    let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut pack = Pack {
         machines: counted.len(),
-        roomy,
-        overhead_cores: overhead.unwrap_or(0),
+        roomy: counted.iter().filter(|one| roomy(one)).count(),
+        overhead_cores: largest,
         ..Pack::default()
     };
     let mut weighed = Vec::new();
     for machine in counted {
-        match weigh(machine, sessions, now) {
-            Some(one) => weighed.push(one),
-            None => pack.unsaid.push(machine.name.clone()),
+        match weigh(machine, sessions, roomy(machine), now) {
+            Ok(one) => weighed.push(one),
+            Err(lacks) => pack.unsaid.push(Unsaid {
+                machine: machine.name.clone(),
+                lacks,
+            }),
         }
     }
-    if !pack.unsaid.is_empty() {
+    let Some(overhead) = pack.overhead_cores.filter(|_| pack.unsaid.is_empty()) else {
         return Some(pack);
-    }
-    let cores = weighed
-        .iter()
-        .fold(0_u32, |sum, one| sum.saturating_add(one.cores));
+    };
+    let sum = |of: fn(&Weighed) -> u64| {
+        weighed
+            .iter()
+            .fold(0_u64, |sum, one| sum.saturating_add(of(one)))
+    };
+    let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
-    let memory = weighed
-        .iter()
-        .fold(0_u64, |sum, one| sum.saturating_add(one.memory));
-    let used = weighed
-        .iter()
-        .fold(0_u64, |sum, one| sum.saturating_add(one.used));
+    let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
     let emptiest = emptiest(&weighed);
-    let kept_free = f64::from(pack.overhead_cores);
     let fits = |gone: &Weighed| {
-        taken + kept_free <= f64::from(cores.saturating_sub(gone.cores))
+        let rest = || weighed.iter().filter(|one| !std::ptr::eq(*one, gone));
+        let kept_free = rest().map(|one| one.cores).max().unwrap_or(0);
+        rest().any(|one| one.roomy)
+            && taken + f64::from(kept_free) <= f64::from(cores.saturating_sub(gone.cores))
             && within(used, memory.saturating_sub(gone.memory))
     };
-    pack.verdict = Some(if f64::from(cores) - taken < kept_free || roomy == 0 {
+    let wants_more = f64::from(cores) - taken < f64::from(overhead) || pack.roomy == 0;
+    pack.verdict = Some(if wants_more {
         Verdict::OneMore
     } else if emptiest.is_some_and(fits) {
         Verdict::OneFewer
@@ -177,14 +241,14 @@ pub(super) fn read(
         Verdict::AsIs
     });
     pack.cores = Some(cores);
-    pack.cores_taken = Some(hundredth(taken));
+    pack.cores_taken = Some(taken);
     pack.memory = Some(memory);
     pack.memory_used = Some(used);
     pack.emptiest = emptiest.map(|one| Emptiest {
         machine: one.machine.name.clone(),
         sessions: one.sessions,
         cores: one.cores,
-        cores_taken: hundredth(one.taken),
+        cores_taken: one.taken,
     });
     Some(pack)
 }
@@ -203,28 +267,43 @@ fn cores_of(machine: &Machine) -> Option<u32> {
     declared.or(machine.cpu.cores)
 }
 
-/// What `machine` says now, or nothing where it doesn't say all of it:
-/// facts measured at a time it says, no older than may be placed by
-/// ([`STALE_SECONDS`]); how busy its cores are, unless it declares its
-/// cores, when its runs in hand alone count; what is taken of its cores
-/// ([`placement::cores_taken`]); its memory, and a room saying how much
-/// of it is free.
+/// What `machine` says now, with whether it is `roomy`, or each thing
+/// it lacks where it doesn't say all of it: facts measured at a time it
+/// says, no further from now than may be placed by ([`STALE_SECONDS`]);
+/// how busy its cores are, unless it declares its cores, when its runs
+/// in hand alone count; its cores and what is taken of them
+/// ([`placement::cores_taken`]), held between none and all of them;
+/// its memory; and a room saying how much of it is free.
 fn weigh<'a>(
     machine: &'a Machine,
     sessions: &[Session],
+    roomy: bool,
     now: jiff::Timestamp,
-) -> Option<Weighed<'a>> {
-    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok()?;
-    if now.duration_since(measured).as_secs().abs() > STALE_SECONDS {
-        return None;
-    }
+) -> Result<Weighed<'a>, Vec<Lacks>> {
+    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok();
+    let fresh = measured.is_some_and(|at| now.duration_since(at).as_secs().abs() <= STALE_SECONDS);
     let declares = machine.declared.as_ref().and_then(|said| said.cores);
-    if declares.is_none() {
-        machine.cpu.busy.filter(|busy| busy.is_finite())?;
-    }
-    let (cores, taken) = placement::cores_taken(machine, now)?;
-    let memory = machine.memory.filter(|&memory| memory > 0)?;
-    let free = machine.room.as_ref()?.memory_available;
+    let busy = declares.is_some() || machine.cpu.busy.is_some_and(f64::is_finite);
+    let cores = cores_of(machine);
+    let taken = placement::cores_taken(machine, now);
+    let memory = machine.memory.filter(|&memory| memory > 0);
+    let free = machine.room.as_ref().map(|room| room.memory_available);
+    let lacks: Vec<Lacks> = [
+        (!fresh).then_some(Lacks::FreshFacts),
+        (!busy).then_some(Lacks::BusyShare),
+        cores.is_none().then_some(Lacks::Cores),
+        (cores.is_some() && taken.is_none()).then_some(Lacks::RunsInHand),
+        memory.is_none().then_some(Lacks::Memory),
+        free.is_none().then_some(Lacks::Room),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let (Some((cores, taken)), Some(memory), Some(free), true) =
+        (taken, memory, free, lacks.is_empty())
+    else {
+        return Err(lacks);
+    };
     let known = sessions
         .iter()
         .filter(|one| one.machine == machine.name)
@@ -235,13 +314,14 @@ fn weigh<'a>(
     let held = machine
         .holds
         .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
-    Some(Weighed {
+    Ok(Weighed {
         machine,
         cores,
-        taken,
+        taken: taken.clamp(0.0, f64::from(cores)),
         memory,
         used: memory.saturating_sub(free),
         sessions: known.max(held),
+        roomy,
     })
 }
 
@@ -267,11 +347,6 @@ fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>]) -> Option<&'b Weighed<'a>> {
 fn within(used: u64, memory: u64) -> bool {
     let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
     mebibytes(used) <= ROOM_MEMORY * mebibytes(memory)
-}
-
-/// `cores` to a hundredth.
-fn hundredth(cores: f64) -> f64 {
-    (cores * 100.0).round() / 100.0
 }
 
 #[cfg(test)]

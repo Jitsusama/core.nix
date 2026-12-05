@@ -45,7 +45,7 @@ mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
-pub use pack::{Emptiest, Overhead, Pack, Verdict};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict};
 pub use paid::Paid;
 pub use shown::said;
 
@@ -120,7 +120,11 @@ pub struct Reading {
     pub paid: Option<Box<Paid>>,
     /// Whether the machines that cost money and take work pack, none
     /// where none does or in a reading kept before it was said.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "pack::or_none"
+    )]
     pub pack: Option<Box<Pack>>,
     /// What is wrong now.
     pub flags: Vec<Flag>,
