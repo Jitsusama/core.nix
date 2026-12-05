@@ -1058,33 +1058,36 @@ deletion to the machines sharing the quest and comes back from one
 that holds it, and one written at its path after starts at nothing,
 so a machine's older copy stands over it; what the other machines
 held is said by each again. A mark that holds something no ledger
-can be read from is said in the log, and the share starts every file
-at nothing.
+can be read from is said by the command that shares the quest, not
+in the node's log, and the share starts every file at nothing.
+
 A ledger the stop left behind that is no quest above's, as one cut
 short between its mark and the ledger's going leaves, is ended at a
 link's next look, which the log says, the mark holding it from then.
-A file of the quest asked for before the person stopped it may still
-be written before that look, and nothing else of it is taken. What
-the other end said it holds of the quest while the mark stands is
-kept by the link, whether the quest is untaken or shared as one
-above, up to 10,000 files and while the other end names the quest,
-and heard at the first look after the mark is lifted, where a quest
-not shared here yet is taken up as that end shares it, and the
-scratch folders that end names that the quest's ledger doesn't. So a
-link
-made while the mark stood brings all that end holds as the mark
-lifts, and one that stood through the stop brings what that end
-said since, the rest as it is said again: as a file changes there
-or the link is made again. Two things don't lift the mark. A
-quest under it shared there shares its README alone, as any quest
-above one, and leaves it marked, and marked it carries its README
-alone even where the other end shares it by name; a machine naming
-it as the quest above one it shares has it taken up so only where
-the marked machine holds no record of it, since one there would be
-moved aside for that machine's README. And a share one
-machine stops by itself, as of a quest ended or one above with none
-under it left, leaves no mark, so that one is shared there again as
-another machine shares it anew. `unshare --from` leaves no mark either.
+A file of the quest asked for or waiting its turn before the person
+stopped it may still be written before that look, and nothing else
+of it is taken. What the other end said it holds of the quest while
+the mark stands is kept by the link, whether the quest is untaken or
+shared as one above, up to 10,000 files, one past them left out
+unsaid, and while the other end names the quest, and heard at the
+first look after the mark is lifted, where a quest not shared here
+yet is taken up as that end shares it, and the scratch folders that
+end names that the quest's ledger doesn't. So a link made while the
+mark stood brings what was kept of that end's as the mark lifts, and
+one that stood through the stop brings what that end said since,
+the rest as it is said again: as a file changes there or the link
+is made again.
+
+Two things don't lift the mark. A quest under it shared there shares
+its README alone, as any quest above one, and leaves it marked, and
+marked it carries its README alone even where the other end shares
+it by name; a machine naming it as the quest above one it shares has
+it taken up so only where the marked machine holds no record of it,
+since one there would be moved aside for that machine's README. And
+a share one machine stops by itself, as of a quest ended or one
+above with none under it left, leaves no mark, so that one is shared
+there again as another machine shares it anew. `unshare --from`
+leaves no mark either.
 
 The quest's record crosses: its README, journey, log, documents and
 attachments, never a lock, a staging file or a copy kept beside. Of its
