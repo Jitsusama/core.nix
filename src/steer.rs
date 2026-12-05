@@ -599,11 +599,23 @@ fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
 /// no event ends nothing and hides no line after it. A file that can't
 /// be read holds no end, so its talk stays asked for.
 fn ended_in(path: &Path) -> bool {
-    let Ok(file) = fs::File::open(path) else {
-        return false;
-    };
-    let mut file = io::BufReader::new(file);
-    while file.fill_buf().is_ok_and(|held| !held.is_empty()) {
+    ended_within(path, u64::MAX).unwrap_or(false)
+}
+
+/// Whether a line within the first `bytes` of the talk's file at
+/// `path` names a stage that ends the talk, read as [`ended_in`]
+/// reads a whole file, or why they couldn't be read. A line those
+/// bytes end within is judged by what of it they hold: an event
+/// whole where they end counts as one alone on its line, and what
+/// else is no event yet, the line being judged again as it is
+/// carried ([`ended_by`]).
+///
+/// # Errors
+///
+/// The file can't be opened, or a read of it fails.
+pub fn ended_within(path: &Path, bytes: u64) -> io::Result<bool> {
+    let mut file = io::BufReader::new(fs::File::open(path)?.take(bytes));
+    while !file.fill_buf()?.is_empty() {
         let mut line = Line {
             of: &mut file,
             over: false,
@@ -613,14 +625,14 @@ fn ended_in(path: &Path) -> bool {
         let mut events = serde_json::Deserializer::from_reader(&mut line).into_iter::<Ending>();
         let ends = matches!(events.next(), Some(Ok(Ending(true)))) && events.next().is_none();
         // What of the line the event left unread is passed over.
-        if !line.over && io::copy(&mut line, &mut io::sink()).is_err() {
-            return false;
+        if !line.over {
+            io::copy(&mut line, &mut io::sink())?;
         }
         if ends {
-            return true;
+            return Ok(true);
         }
     }
-    false
+    Ok(false)
 }
 
 /// One line of what `of` reads, its ending apart: a read past the

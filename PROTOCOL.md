@@ -914,9 +914,18 @@ The lines are:
     another that does, which would drop them, and the names of a
     room's talks are no sibling's to hear. Where either has yet to
     say what it is the telling waits for that word, and is made at
-    the next look once the other end says it is no worker. An end
+    the next look once the other end says it is no worker. A
+    machine's own end with a node behind it, linked with an end
+    that didn't make it, opens waiting on its node, so where that
+    machine is no worker its telling too comes at the first look
+    after its node answers, not as the link opens. An end
     whose hello takes no facts never says what it is, so it is
-    told only by a machine that is no worker or one it made.
+    told only by a machine that is no worker or one it made. Two
+    limits stand. An end whose node answers that it declares
+    nothing is taken as no worker, so a sibling room whose
+    declaration reads as nothing as the link opens is told once,
+    before it says it is a worker. And each of these words is the
+    other end's own of what it is, which nothing here proves.
 12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
     byte `from` on to the end of a whole line, looked for each second:
@@ -931,9 +940,11 @@ The lines are:
     past such a stage crosses only while the link that carried the
     stage stands: the other end asks for no more of a talk whose copy
     holds one as a link opens. One it asks for again within the
-    link, for a reply that left its copy short, is followed anew,
-    until a stage past where it asked from ends it or a day passes
-    with nothing written.
+    link, for a reply that left its copy short, is carried on with
+    from where it asked; where the file holds such a stage before
+    there, only until a look finds all the file holds carried. The
+    file is read up to there for the stage by the first look whose
+    reads of it work.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1419,9 +1430,14 @@ Three seams shape a link:
   couldn't write, has its talk asked for again the same way,
   whatever the other end is, so the talk doesn't go silent while
   the link stands; while the writing in a talk fails the next ask
-  for that talk waits a look, then two, doubling to eight. It is
-  asked for so though the copy holds a `replied` or `failed` stage,
-  and the other end then holds no stage against it. A link
+  for that talk waits a look, then two, doubling to eight, counted
+  for 64 talks a link: one more takes the place of the one whose
+  wait is up soonest, which is asked for at the next look, so
+  while the writing fails in more than 64 talks a look still asks
+  for one or two. It is asked for so though the copy holds a
+  `replied` or `failed` stage, and the other end, whose file holds
+  that stage, then carries what the copy lacks and follows the talk
+  no further. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names

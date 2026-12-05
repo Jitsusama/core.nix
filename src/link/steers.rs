@@ -5,6 +5,9 @@
 //! no more of a talk than [`steer::READ_MOST`]. The other end says which
 //! talks it still follows each time a link starts, so a talk carries on
 //! across a dropped link.
+//!
+//! Long because its tests, two thirds of it, each write a talk's file
+//! and walk the looks that carry it.
 
 use std::collections::HashMap;
 use std::io;
@@ -34,9 +37,14 @@ const UNREAD_SAID_EVERY: u64 = 3_600;
 struct Carried {
     /// The bytes of its file carried.
     bytes: u64,
-    /// Whether a stage carried has ended it, so it is followed only until
-    /// all its file holds is carried.
+    /// Whether a stage has ended it, so it is followed only until all
+    /// its file holds is carried: one carried, or one its file held
+    /// before where it was taken up from.
     ended: bool,
+    /// Whether what its file held before where it was taken up from
+    /// has yet to be read for such a stage, which the next look whose
+    /// reads work does.
+    unjudged: bool,
     /// How its reads have failed since one last worked, where the last
     /// did.
     unread: Option<Unread>,
@@ -52,11 +60,12 @@ struct Unread {
 
 impl Carried {
     /// A talk carried as far as `bytes` of its file, not known to have
-    /// ended.
+    /// ended: what the file holds before them says at its next look.
     fn to(bytes: u64) -> Self {
         Self {
             bytes,
             ended: false,
+            unjudged: bytes > 0,
             unread: None,
         }
     }
@@ -186,7 +195,11 @@ impl Following {
 
     /// Carries on with the talks the other end still follows, from where
     /// its copies end, for each whose file is here; the rest are another
-    /// machine's, or none.
+    /// machine's, or none. The other end names a talk again within a
+    /// link where its copy came up short, whatever stage that copy
+    /// holds, so one named from past the stage that ended it is
+    /// carried to its file's end and followed no further
+    /// ([`Self::look`]).
     pub(super) fn follow(&mut self, talks: Vec<Talk>) {
         for talk in talks {
             let here = steer::replies(&self.inboxes, &talk.address, &talk.id);
@@ -200,7 +213,13 @@ impl Following {
     /// the most [`steer::READ_MOST`] of a talk, the rest of it at the looks
     /// after. No more of a talk is looked for once a stage has ended it
     /// and a look finds all its file holds carried, or once nothing has
-    /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
+    /// been written to it for [`steer::FOLLOWED_FOR`]. A talk taken up
+    /// from within its file is read here up to there for a stage that
+    /// ended it, away from the link's own work as every look is, by
+    /// the first look whose reads work: one that fails leaves it to
+    /// the next, so no talk is taken as open for a read that failed,
+    /// nor let go as ended before a read of what it is owed has
+    /// worked. A file that can't be
     /// read is looked at again next time, until then too, with nothing
     /// of it carried meanwhile. That is said as it first fails, each
     /// hour of looks it still does and as it fails another way
@@ -212,10 +231,22 @@ impl Following {
             let Some(path) = steer::replies(inboxes, address, id) else {
                 return false;
             };
+            let judged = if talk.unjudged {
+                match steer::ended_within(&path, talk.bytes) {
+                    Ok(ended) => Some(ended),
+                    Err(error) => return talk.failed((address, id), &path, &error),
+                }
+            } else {
+                None
+            };
             let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
                 Err(error) => return talk.failed((address, id), &path, &error),
             };
+            if let Some(ended) = judged {
+                talk.ended = ended;
+                talk.unjudged = false;
+            }
             // A read that works, whatever it carries.
             talk.unread = None;
             if lines.is_empty() {
@@ -502,6 +533,172 @@ mod tests {
             .open(path)
             .and_then(|mut file| file.write_all(more))
             .expect("added");
+    }
+
+    /// What a look of `following` carries, as each talk's lines.
+    fn looked(following: &mut Following) -> Vec<String> {
+        let looked = following.look();
+        looked.into_iter().map(|replies| replies.lines).collect()
+    }
+
+    /// How many bytes `written` is.
+    fn bytes(written: &str) -> u64 {
+        u64::try_from(written.len()).expect("a count of bytes")
+    }
+
+    // The round on the join of the change that tells a room's talks
+    // only where they are wanted (000094 F1, the owner's go on it): a
+    // talk the other end asked for again, its copy short, was followed
+    // as one no stage had ended though this end's file held the stage
+    // before where it asked from, and so was looked at each second
+    // until a later stage or a day with nothing written.
+    #[test]
+    fn a_talk_named_from_past_the_stage_that_ended_it_is_followed_only_to_its_files_end() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        let path = talk_of(dir.path(), format!("{stage}{{\"n\":1}}\n").as_bytes());
+        // The other end's copy holds the stage and no more.
+        let mut following = following_from(dir.path(), bytes(stage));
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "what the other end's copy lacks is carried"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk named from past the stage that ended it was followed past its file's end"
+        );
+
+        // One whose copy ends within the line that holds the stage is
+        // judged by that line as it is carried, as ever.
+        let path = talk_of(dir.path(), format!("{stage}{{\"n\":1}}\n").as_bytes());
+        let mut following = following_from(dir.path(), 4);
+        assert_eq!(looked(&mut following).len(), 1, "the rest of it is carried");
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk named from within the line that ended it was followed past its file's end"
+        );
+
+        // And one no stage has ended is followed on, wherever it is
+        // named from.
+        let line = "{\"stage\":\"delivered\"}\n";
+        let path = talk_of(dir.path(), line.as_bytes());
+        let mut following = following_from(dir.path(), bytes(line));
+        assert!(looked(&mut following).is_empty(), "all of it is there");
+        add(&path, b"{\"n\":2}\n");
+        assert_eq!(looked(&mut following), ["{\"n\":2}\n"], "it is open still");
+    }
+
+    // The round on the mend of that (000013 F1, F10): what a talk's
+    // file held before where it was named from was read for a stage
+    // the once, so a read that failed left the talk followed as one
+    // no stage had ended.
+    #[test]
+    fn a_talk_named_from_past_its_stage_as_its_file_cant_be_read_is_judged_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        let whole = format!("{stage}{{\"n\":1}}\n");
+        let path = talk_of(dir.path(), whole.as_bytes());
+        let mut following = following_from(dir.path(), bytes(stage));
+        // A folder where the file was fails every read of it.
+        std::fs::remove_file(&path).expect("removed");
+        std::fs::create_dir(&path).expect("made");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a folder is no talk's file"
+        );
+        std::fs::remove_dir(&path).expect("removed");
+        std::fs::write(&path, whole.as_bytes()).expect("written");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "what the other end's copy lacks is carried once its file reads"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk whose file couldn't be read as it was named was followed past the stage"
+        );
+    }
+
+    // The round on that mend (000015 F14, F17, F23): the case above
+    // fails the read that judges, so nothing held the other half, a
+    // talk judged ended whose next read fails being let go as ended
+    // with what the other end's copy lacks never carried.
+    #[test]
+    fn a_talk_judged_ended_as_what_it_is_owed_cant_be_read_is_carried_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        // What is before where it is named from reads, and holds the
+        // stage; what is after is no text, which no read carries.
+        let path = talk_of(dir.path(), &[stage.as_bytes(), b"\xff\n"].concat());
+        let mut following = following_from(dir.path(), bytes(stage));
+        assert!(
+            looked(&mut following).is_empty(),
+            "what is no text is carried"
+        );
+        std::fs::write(&path, format!("{stage}{{\"n\":1}}\n")).expect("written");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "a talk judged ended was let go before what its copy lacks was carried"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk a stage ended was followed past what its copy lacked"
+        );
+    }
+
+    // The same finding's other half (000095 F8): a talk followed here
+    // already, a stage carried having ended it, was taken as open
+    // again by being named.
+    #[test]
+    fn a_talk_a_stage_ended_is_no_more_open_for_being_named_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"failed\"}\n";
+        let path = talk_of(dir.path(), format!("{stage}{{\"text\":\"a pl").as_bytes());
+        let mut following = following_from(dir.path(), 0);
+        assert_eq!(looked(&mut following), [stage], "the stage is carried");
+        // The other end, whose copy came up short of the stage, asks
+        // for the talk again from where its copy ends, and is carried
+        // the stage once more.
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: 0,
+        }]);
+        assert_eq!(
+            looked(&mut following),
+            [stage],
+            "the stage is carried again"
+        );
+        // It asks once more, from past the stage: the line still being
+        // written is carried as it ends, and nothing after it.
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: bytes(stage),
+        }]);
+        assert!(looked(&mut following).is_empty(), "the line has yet to end");
+        add(&path, b"an\"}\n");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"text\":\"a plan\"}\n"],
+            "the line being written as it ended is carried once whole"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk a stage ended was followed on for being named again"
+        );
     }
 
     // The same finding: a talk a stage ended was let go at once, so
