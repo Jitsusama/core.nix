@@ -1964,9 +1964,25 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// Holds the other end to the name its way in pinned, `named`, if it pins
 /// one, pinning the first it says where none was yet, so a machine dialled
 /// as one can't say hello as another; one that does is refused, and why is
-/// kept in `store`. A name pinned now is kept in `store` under `way`, what
-/// names the way in past this node, so a node started again can say a
-/// stop of its machine by name before any link over it comes up.
+/// kept in `store`. The name is kept in `store` under `way`, what names
+/// the way in past this node, so a node started again can say a stop of
+/// its machine by name before any link over it comes up.
+///
+/// A first name `store` already knows ([`known_as`]) is pinned over
+/// such a `way` only where that way reached the machine before, as the
+/// name kept under it says: one new to its way in that says the name
+/// of a machine known here would be let in as that machine, to speak
+/// for its sessions and, as a worker, to take the place of a home
+/// node's stubs of them. It is refused with nothing pinned and nothing
+/// kept under that name, which is another machine's. A way named ahead
+/// keeps its name under `way` as well, so another of the node's ways by
+/// the same program and place, as a links file's line for a machine its
+/// provider made, reaches that machine too and gives way.
+///
+/// A way that pins a first name and is kept by none, as a line of the
+/// SSH file is, pins whatever it first hears: its far end is proven by
+/// its host key, and a machine it reached before the node last started
+/// is known by every such start.
 fn pinned(
     store: &impl Store,
     named: Option<&OnceLock<String>>,
@@ -1976,14 +1992,23 @@ fn pinned(
     let Some(named) = named else {
         return Ok(());
     };
-    let mut now = false;
-    let pinned = named.get_or_init(|| {
-        now = true;
-        said.to_owned()
-    });
+    let kept = way.and_then(|way| store.named_over(way));
+    if let Some(way) = way
+        && named.get().is_none()
+        && kept.as_deref() != Some(said)
+        && let Some(known) = known_as(store, said)
+    {
+        let why = format!(
+            "a machine first reached over {way} said hello as {said}, which this node knows \
+             as {known}"
+        );
+        said!("{why}, so it is refused");
+        return Err(refusal(why));
+    }
+    let pinned = named.get_or_init(|| said.to_owned());
     if pinned == said {
-        if let Some(way) = way.filter(|_| now)
-            && store.named_over(way).as_deref() != Some(said)
+        if let Some(way) = way
+            && kept.as_deref() != Some(said)
             && let Err(error) = store.keep_named_over(way, said)
         {
             said!("{said} isn't kept as the machine {way} reaches: {error}");
@@ -1995,6 +2020,28 @@ fn pinned(
         said!("why {pinned} was refused isn't kept: {error}");
     }
     Err(refusal(why))
+}
+
+/// What `store` knows the name `said` as, where it knows it: a machine
+/// that said what it is, one a session held here runs on, or one a home
+/// node's stub says a session lives on.
+fn known_as(store: &impl Store, said: &str) -> Option<&'static str> {
+    if store.machines().iter().any(|machine| machine.name == said) {
+        return Some("a machine that said what it is");
+    }
+    store.presences().iter().find_map(|presence| {
+        let stubbed = presence
+            .body
+            .get(stubs::RELAYED_FROM)
+            .and_then(Value::as_str);
+        if presence.elsewhere.as_deref() == Some(said) {
+            Some("the machine a session it holds runs on")
+        } else if stubbed == Some(said) {
+            Some("the machine a stub says a session lives on")
+        } else {
+            None
+        }
+    })
 }
 
 /// Keeps that this store is linked with `machine`, as of now where it
