@@ -8072,7 +8072,10 @@ impl<S: Store> Shared<S> {
     /// ordered carry is proved; a presence naming its orchestrator proves
     /// nothing, since a session writes its own. A session also ends the
     /// hold it runs in, where the kernel shows it asking from below that
-    /// hold's program. Its presence leaves the sessions as its program's
+    /// hold's program. The cell this node's book names as having asked the
+    /// start ends it too, as its starter, as it ends one that landed on
+    /// another machine ([`Self::end_away`]). Its presence leaves the
+    /// sessions as its program's
     /// ends, and its hold's record goes with its holder. Where the cell
     /// this node's book names as the hold's starter has ended, its end
     /// passes to that cell's orchestrator, saying what of its tree in
@@ -8088,12 +8091,20 @@ impl<S: Store> Shared<S> {
                 let its_own = self
                     .client
                     .is_some_and(|pid| runs_in(&holds, held, pid, &self.processes).is_ok());
-                let proved = if its_own {
+                // A hold whose program parked before any session ran is
+                // held by no session and for no quest, so nothing could
+                // prove an orchestrator of it: its starter ends it, by
+                // the book, as it would on another machine.
+                let started = !its_own && self.started_here(held, address, &sessions);
+                let proved = if its_own || started {
                     Ok(())
                 } else {
                     self.orchestrates_held(held, address, asking, &sessions)
                         .await
                 };
+                if started {
+                    ender = format!("{address}, whose start it is");
+                }
                 if let Err(why) = proved {
                     let known = ordered::Known {
                         session: asking,
@@ -8146,6 +8157,18 @@ impl<S: Store> Shared<S> {
         }
         self.end_away(held, asker, (asking.as_deref(), tree), &sessions)
             .await
+    }
+
+    /// Whether this node's book names `address` as the cell that asked
+    /// the start held here as `held`: an agent's, since the book names no
+    /// starter of the person's start, and no hold two of `sessions`
+    /// claim, since the book can't say which of them it started.
+    fn started_here(&self, held: &str, address: &str, sessions: &[Session]) -> bool {
+        self.starts
+            .starters()
+            .but_shared(claims(sessions))
+            .of(&self.machine, held)
+            .is_some_and(|starter| starter.eq_ignore_ascii_case(address))
     }
 
     /// Ends the session held here as `held` for good, as the node of the

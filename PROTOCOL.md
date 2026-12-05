@@ -6809,8 +6809,14 @@ runs in, here, once the kernel shows its process below that hold's
 program; a parked hold runs none. A fenced session, told no hold's id,
 asks `mycelium holds self end`, which asks the worker socket
 `{"EndOwn": {}}` (The Worker Socket) and ends only the hold the kernel
-shows it below. The cell this node's book of
-starts names as having asked a start that landed on another machine,
+shows it below. The cell this node's book of starts names as having
+asked a start held here ends it as its starter, orchestrating
+nothing, and the log says whose start it was: a hold whose program
+parked before any session ran has no session and no quest, so no
+orchestrator could be proved of it. The book names no starter of the
+person's start, and none is taken of a hold two sessions claim, so no
+cell ends those so. The cell the book
+names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
 it as such, and that machine's node ends it only where its own book
 took that start as relayed from this machine, logging the hold, the
