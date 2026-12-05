@@ -1516,10 +1516,7 @@ fn waiting(
     filings: &[(&Measure, Filed)],
     now: i64,
 ) -> BTreeSet<String> {
-    let caps = [
-        (owner_in as Capped, OWNERS_HOURLY),
-        (woken_in as Capped, WOKEN_HOURLY),
-    ];
+    let caps: [(Capped, usize); 2] = [(owner_in, OWNERS_HOURLY), (woken_in, WOKEN_HOURLY)];
     let mut waits = BTreeSet::new();
     for (capped, most) in caps {
         let asked = owners_asked(ledger, measures, filings, (capped, most, now));
