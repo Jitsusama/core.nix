@@ -21,7 +21,7 @@ use jiff::tz::TimeZone;
 use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
-use crate::findings::{gone, hubs};
+use crate::findings::{gone, hubs, seats};
 use crate::gate;
 use crate::health;
 use crate::holders;
@@ -77,6 +77,15 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .into_iter()
         .map(|from| (from, found_again(from, now, &held)))
         .collect();
+    // What the session logs hold and whether a pi host resumes are read
+    // ahead of the lock too: a log with no work near its end is read far
+    // back, and neither read should hold back the hour. A typed run
+    // tells nobody, so it marks nobody told or late, and reads no log.
+    let sending = told.orchestrator.is_some();
+    let logs = sending
+        .then(|| logs_read(afresh() - gone::QUIET_AT_MOST))
+        .unwrap_or_default();
+    let resuming = resuming_here(afresh());
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
     // The note and the day's record keep every finding found; only the
@@ -91,21 +100,23 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .map(|b| b.trim().to_owned())
         .unwrap_or_default();
     let rosters = mesh.rostered(now);
-    let running = |p: &mesh::Presence| {
+    let by_pid = |p: &mesh::Presence| {
         mesh::running(p, &boot, &rosters, |pid| {
             Path::new(&format!("/proc/{pid}")).exists()
         })
     };
+    // While a pi host here resumes, the sessions its roster holds are
+    // taken as running, for the owners gone as for who is on what, so a
+    // day caught up at boot names none of them gone.
+    let running = |p: &mesh::Presence| seats::runs(p, &host, resuming, &rosters, &by_pid);
     // Judged at the time the presences are read, after the day's slow
     // reads, so one a session rewrote meanwhile isn't read as ahead of
     // the clock and its owner gone.
     let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, afresh());
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
-    // A typed run tells nobody, so it marks nobody told or late.
-    let sending = told.orchestrator.is_some();
     let (late, put, unread) = if sending {
-        put_late(&mesh, &mut ledger, state_home, running, now)
+        put_late(&mesh, &mut ledger, state_home, running, &logs, now)
     } else {
         (Vec::new(), Vec::new(), None)
     };
@@ -125,24 +136,9 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     if let Err(error) = hubs::keep(&mesh.root, &needs) {
         eprintln!("cadence day: the needs for late findings put to hubs weren't kept: {error}");
     }
-    // Each its own line past the note's room, so it crowds out no finding.
     let mut note = judge::note(&today, &judged, before.len(), &late);
     let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
-    for line in flags.iter().chain(&unread) {
-        note.push_str("- ");
-        note.push_str(line);
-        note.push_str(".\n");
-    }
-    match put.len() {
-        0 => {}
-        1 => note.push_str("- 1 late finding went back to its subject's hub as a need.\n"),
-        n => {
-            let _ = writeln!(
-                note,
-                "- {n} late findings went back to their subjects' hubs as needs."
-            );
-        }
-    }
+    said_beside(&mut note, flags.iter().chain(&unread), put.len());
     let mut record = serde_json::to_value(&today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
@@ -188,6 +184,78 @@ fn orchestrators<'a>(
     ))
 }
 
+/// Adds to `note` each of `lines` as its own line past the note's room,
+/// so it crowds out no finding, and after them how many late findings
+/// were `put` to hubs, if any.
+fn said_beside(note: &mut String, lines: impl Iterator<Item = &String>, put: usize) {
+    for line in lines {
+        note.push_str("- ");
+        note.push_str(line);
+        note.push_str(".\n");
+    }
+    match put {
+        0 => {}
+        1 => note.push_str("- 1 late finding went back to its subject's hub as a need.\n"),
+        n => {
+            let _ = writeln!(
+                note,
+                "- {n} late findings went back to their subjects' hubs as needs."
+            );
+        }
+    }
+}
+
+/// Whether a pi host on this machine resumes its sessions at `now`, as
+/// the hour reads it. Hosts that can't be listed are read as none
+/// resuming, as the hour reads them, and the journal says so.
+fn resuming_here(now: i64) -> bool {
+    let hosts = measures::hosts_started(now);
+    if hosts.is_none() {
+        eprintln!(
+            "cadence day: the pi hosts here couldn't be listed, so a session whose host \
+             is resuming it reads as not running"
+        );
+    }
+    measures::resuming(hosts.as_deref(), now)
+}
+
+/// What the session logs on this machine say of a stretch, read once
+/// ahead of the ledger's lock.
+#[derive(Default)]
+struct Logs {
+    /// Where they are kept, when a home is known.
+    folder: Option<PathBuf>,
+    /// Whether they could be listed.
+    listed: bool,
+    /// How many were written in the stretch.
+    written: usize,
+    /// When each session last worked, of those written in the stretch,
+    /// as `mesh::logs_worked` reads them.
+    worked: BTreeMap<String, i64>,
+}
+
+/// The session logs here written at `since` or later, and what they
+/// hold.
+fn logs_read(since: i64) -> Logs {
+    logs_under(agent_folder().map(|agent| agent.join("sessions")), since)
+}
+
+/// The session logs under `folder` written at `since` or later, and
+/// what they hold; with no folder known, or one that can't be listed,
+/// they read as unlisted.
+fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
+    let Some(logs) = folder.as_deref() else {
+        return Logs::default();
+    };
+    let written = mesh::logs_written(logs);
+    Logs {
+        listed: fs::read_dir(logs).is_ok(),
+        written: written.values().filter(|at| **at >= since).count(),
+        worked: mesh::logs_worked(logs, since),
+        folder,
+    }
+}
+
 /// The orchestrator's line beside a must past its outside time on a day
 /// no session was at work, so the silence on who is on what isn't read
 /// as nothing else late; the machine follows.
@@ -205,26 +273,30 @@ fn said_unjudged(musts: Vec<String>, here: &str) -> Vec<String> {
     late
 }
 
-/// The orchestrator's line when the sessions' logs here don't bear out
-/// their presences: the logs couldn't be `listed`, or `turned` sessions
-/// here say they ended a turn at `since` or later and none `logged` a
-/// reply or tool result that recent. Each session is then read by its
+/// The orchestrator's line when the session `logs` here don't bear out
+/// the presences: they couldn't be listed; or some were written in the
+/// last half day and not one held a reply or a tool's result at all;
+/// or `turned` sessions here say they ended a turn at `since` or later
+/// and none held work that recent. Each session is then read by its
 /// presence alone, which a restart or midnight empties, so a reader
 /// pi's format outran, or logs kept somewhere else, would read sessions
 /// at work as off it; it's said so the judgement isn't trusted blind.
-/// Logs a host wrote resuming idle sessions say nothing either way, so
-/// only a turn a presence names is held against them.
-fn unread(
-    listed: bool,
-    turned: usize,
-    logged: &BTreeMap<String, i64>,
-    since: i64,
-) -> Option<String> {
+/// Logs a host wrote resuming idle sessions still hold their older
+/// work, so they say nothing either way: only logs holding none, or a
+/// turn a presence names, is held against them.
+fn unread(logs: &Logs, turned: usize, since: i64) -> Option<String> {
     let by = "so each session is read by its presence alone";
-    if !listed {
+    if !logs.listed {
         return Some(format!("The session logs couldn't be listed, {by}"));
     }
-    let recent = logged.values().any(|at| *at >= since);
+    if logs.written > 0 && logs.worked.is_empty() {
+        return Some(format!(
+            "Of the {} session logs written in the last half day none held a reply or a \
+             tool's result, {by}",
+            logs.written
+        ));
+    }
+    let recent = logs.worked.values().any(|at| *at >= since);
     (turned > 0 && !recent).then(|| {
         format!(
             "By their presences {turned} of this machine's sessions ended a turn in the last \
@@ -244,13 +316,15 @@ fn afresh() -> i64 {
 /// session to answer, as `gone` reads it, is on nothing. With no node to
 /// ask, every late finding is a line, and the journal says why. With no
 /// session at work, only a must past its outside time is said. Last is
-/// the line for logs that didn't bear out the presences, if any, which
-/// is said either way.
+/// the line for `logs` that didn't bear out the presences, if any, which
+/// is said either way. `running` says which of this machine's sessions
+/// run, a resuming host's among them.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
     running: impl Fn(&mesh::Presence) -> bool,
+    logs: &Logs,
     now: i64,
 ) -> (Vec<String>, Vec<hubs::Put>, Option<String>) {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
@@ -268,42 +342,25 @@ fn put_late(
     // An owner is on what it holds while its session takes turns, as gone
     // reads it, a must's quest as much as a finding's owner. With no log
     // read, a turn reads by its presence alone, so the journal says so.
-    // The time is read afresh, as the presences and logs are read only
-    // after the day's slow reads.
+    // The time is read afresh, as the presences are read only after the
+    // day's slow reads.
     let read = afresh();
     let here = terminal_kit::environment::machine();
-    // While a pi host here resumes, its sessions' pids are dead until
-    // their presences are written again, so each not ended is taken as
-    // running, as the hour takes it; hosts that can't be listed are read
-    // as none resuming, and the journal says so.
-    let hosts = measures::hosts_started(read);
-    if hosts.is_none() {
-        eprintln!(
-            "cadence day: the pi hosts here couldn't be listed, so a session whose host \
-             is resuming it reads as not running"
-        );
-    }
-    let resuming = measures::resuming(hosts.as_deref(), read);
-    let local = |p: &mesh::Presence| gone::runs_here(p, resuming, &running);
-    let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &local);
+    let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
-    let logs = agent_folder().map(|agent| agent.join("sessions"));
     let since = read - gone::QUIET_AT_MOST;
-    let logged = logs
-        .as_deref()
-        .map(|l| mesh::logs_worked(l, since))
-        .unwrap_or_default();
-    let listed = logs.as_deref().is_some_and(|l| fs::read_dir(l).is_ok());
-    let turned = gone::turned(&presences, &here, since, read);
-    let unread = unread(listed, turned, &logged, since).map(|line| format!("{line} on {here}"));
+    let turned = seats::turned(&presences, &here, since, read);
+    let unread = unread(logs, turned, since).map(|line| format!("{line} on {here}"));
     if let Some(line) = &unread {
         eprintln!(
             "cadence day: {line}, under {}",
-            logs.as_deref()
+            logs.folder
+                .as_deref()
                 .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
         );
     }
-    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &runs, read);
+    let logged = &logs.worked;
+    let at_work = |a: &str| gone::at_work(a, &presences, logged, &runs, read);
     // With no session at work, here or mirrored, as on a day nobody
     // worked or after every machine slept, being quiet says nothing of
     // anyone leaving their work, so nothing is said of who is on what. A
@@ -311,7 +368,7 @@ fn put_late(
     // says it, and beside it why nothing else is. A machine that slept
     // past half a day while another worked is judged: its sessions have
     // been off what they hold that long.
-    if !gone::anyone(&presences, &logged, &runs, read) {
+    if !gone::anyone(&presences, logged, &runs, read) {
         eprintln!(
             "cadence day: none of the {} sessions on the mesh is at work now, so who is \
              on what waits for a day one is",
@@ -320,7 +377,7 @@ fn put_late(
         let musts = hubs::past_outside_alone(ledger, now);
         return (said_unjudged(musts, &here), Vec::new(), unread);
     }
-    let takes = |a: &str| gone::takes(a, &presences, &logged, &runs, read);
+    let takes = |a: &str| gone::takes(a, &presences, logged, &runs, read);
     // Each hub's cell, read once, as running or not: a hub stands while
     // its cell runs, since it passes nothing on, and a holder takes a
     // finding only while at work and not parked, as a parked one reads
@@ -767,35 +824,86 @@ mod tests {
         );
     }
 
+    /// What the logs say is read from their folder: how many were
+    /// written since a time, which of those hold work, and whether the
+    /// folder could be listed at all.
+    #[test]
+    fn the_logs_written_since_a_time_are_counted_and_a_folder_not_there_is_unlisted() {
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        let folder = dir.path().join("--home--");
+        fs::create_dir_all(&folder).expect("a folder for a working directory");
+        let reply = serde_json::json!({
+            "type": "message", "timestamp": "2026-12-04T10:00:00Z",
+            "message": {"role": "assistant"},
+        });
+        fs::write(folder.join("a_s-idle.jsonl"), "{}\n").expect("a log");
+        fs::write(folder.join("b_s-busy.jsonl"), format!("{reply}\n")).expect("a log");
+        let said = |under: Option<PathBuf>, since: i64| {
+            let logs = logs_under(under, since);
+            (logs.listed, logs.written, logs.worked.len())
+        };
+        let kept = || Some(dir.path().to_owned());
+        assert_eq!(
+            [
+                said(kept(), 0),
+                said(kept(), i64::MAX),
+                said(Some(dir.path().join("none")), 0),
+                said(None, 0),
+            ],
+            [(true, 2, 1), (true, 0, 0), (false, 0, 0), (false, 0, 0)],
+            "a log written since wasn't counted or one before was, the work one holds \
+             wasn't read, or a folder not there or not known read as listed"
+        );
+    }
+
     /// The logs don't bear out the presences when they can't be listed,
-    /// or when a session here says it ended a turn in the last half day
-    /// and none held a reply that recent, however many held older work;
-    /// with no turn named, as after a host resumed idle sessions, or a
-    /// log holding recent work, nothing is said.
+    /// when some were written in the last half day and none held any
+    /// work, or when a session here says it ended a turn in the last
+    /// half day and none held a reply that recent, however many held
+    /// older work; with no turn named and older work held, as after a
+    /// host resumed idle sessions, with no log written and no turn
+    /// named, or with a log holding recent work, nothing is said.
     #[test]
     fn logs_that_dont_bear_out_a_turn_or_couldnt_be_listed_are_said() {
         let by = "so each session is read by its presence alone";
         let unlisted = format!("The session logs couldn't be listed, {by}");
+        let blank = format!(
+            "Of the 3 session logs written in the last half day none held a reply or a \
+             tool's result, {by}"
+        );
         let none = format!(
             "By their presences 2 of this machine's sessions ended a turn in the last half \
              day, and no log held a reply from it, {by}"
         );
         let since = 1000;
-        let logged = |worked: &[i64]| -> BTreeMap<String, i64> {
-            worked.iter().map(|at| (format!("s-{at}"), *at)).collect()
+        let logs = |listed: bool, written: usize, worked: &[i64]| Logs {
+            folder: None,
+            listed,
+            written,
+            worked: worked.iter().map(|at| (format!("s-{at}"), *at)).collect(),
         };
-        let (old, recent) = (logged(&[1, since - 1]), logged(&[1, since]));
+        let (old, recent) = ([1, since - 1], [1, since]);
         assert_eq!(
             [
-                unread(false, 0, &recent, since),
-                unread(true, 2, &old, since),
-                unread(true, 2, &logged(&[]), since),
-                unread(true, 2, &recent, since),
-                unread(true, 0, &old, since),
+                unread(&logs(false, 2, &recent), 0, since),
+                unread(&logs(true, 3, &[]), 0, since),
+                unread(&logs(true, 2, &old), 2, since),
+                unread(&logs(true, 0, &[]), 2, since),
+                unread(&logs(true, 2, &recent), 2, since),
+                unread(&logs(true, 2, &old), 0, since),
+                unread(&logs(true, 0, &[]), 0, since),
             ],
-            [Some(unlisted), Some(none.clone()), Some(none), None, None],
-            "logs unlisted or not bearing out a turn went unsaid, or readable or idle ones \
-             were said"
+            [
+                Some(unlisted),
+                Some(blank),
+                Some(none.clone()),
+                Some(none),
+                None,
+                None,
+                None,
+            ],
+            "logs unlisted, holding no work or not bearing out a turn went unsaid, or \
+             readable, idle or unwritten ones were said"
         );
     }
 
