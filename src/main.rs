@@ -7046,6 +7046,23 @@ mod tests {
     }
 
     #[test]
+    fn cores_are_a_need_said_as_a_count() {
+        use mycelium::placement::Need;
+        let twelve = std::num::NonZeroU32::new(12).expect("more than none");
+        assert_eq!(need("cores=12"), Ok(Need::Cores(twelve)));
+        for said in ["cores=0", "cores=-1", "cores=1.5", "cores=many", "cores=", "cores"] {
+            assert!(
+                need(said).is_err_and(|why| why.contains("cores=12")),
+                "{said} names no count of cores, and is told how one is said"
+            );
+        }
+        assert!(
+            need("clouds").is_err_and(|why| why.contains("cores")),
+            "a word that isn't a need names cores among those that are"
+        );
+    }
+
+    #[test]
     fn a_held_program_starts_within_its_fence_outside_the_login_shell() {
         let fence = ["pi-fence", "--kind", "strict", "--"].map(str::to_owned);
         let through = held_through(&fence, true, "harbour", None);

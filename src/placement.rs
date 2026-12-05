@@ -5392,6 +5392,204 @@ pub(crate) mod tests {
         );
     }
 
+    /// `machine` whose room says its runs in hand said `said` cores and
+    /// those waiting `waiting`, with its cores `busy` where given.
+    fn carrying(mut machine: Machine, said: u32, waiting: Option<u32>, busy: Option<f64>) -> Machine {
+        use crate::room::{Cores, InHand};
+        machine.room.as_mut().expect("a room").in_hand = Some(InHand {
+            running: 1,
+            waiting: u32::from(waiting.is_some()),
+            cores: Cores { said, unsaid: 0 },
+            waiting_cores: waiting.map(|said| Cores { said, unsaid: 0 }),
+            turned_away: None,
+        });
+        machine.cpu.busy = busy;
+        machine
+    }
+
+    /// As many cores free as a run names, as a need.
+    fn cores(asked: u32) -> Need {
+        Need::Cores(std::num::NonZeroU32::new(asked).expect("more than none"))
+    }
+
+    #[test]
+    fn a_run_that_needs_cores_goes_where_a_room_says_they_are_free() {
+        // Each of eight cores. The fullest has the most memory free, so
+        // nothing but its cores passes it over.
+        let full = carrying(machine("kestrel", "linux", 60, &[]), 6, None, None);
+        let fits = carrying(machine("osprey", "linux", 8, &[]), 2, Some(2), None);
+        let unsaid = machine("tern", "linux", 32, &[]);
+        let realm = [full.clone(), unsaid.clone(), fits.clone()];
+        let Placement::Placed { machine, passed } = place(&needing(vec![cores(4)]), &realm) else {
+            panic!("the room with four cores free takes it")
+        };
+        assert_eq!(machine, "osprey", "two said and two waiting of eight leave four");
+        assert_eq!(
+            passed,
+            [
+                Miss {
+                    machine: "kestrel".to_owned(),
+                    because: vec![Because::Lacks(cores(4))],
+                },
+                Miss {
+                    machine: "tern".to_owned(),
+                    because: vec![Because::Unknown(cores(4))],
+                },
+            ],
+            "six of eight said leave two, and a room that says no runs in hand hasn't said"
+        );
+        assert_eq!(
+            placed(&place(&needing(vec![cores(5)]), &realm)),
+            None,
+            "a run past every room's cores goes nowhere: its asker is told, and none is tried"
+        );
+        let preferring = |asked: u32| Work {
+            prefers: vec![cores(asked)],
+            ..needing(Vec::new())
+        };
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &[unsaid.clone(), fits.clone()])),
+            Some("tern"),
+            "with no cores named the roomier machine takes it"
+        );
+        assert_eq!(
+            placed(&place(&preferring(4), &[unsaid.clone(), fits])),
+            Some("osprey"),
+            "preferred, a room known to fit goes ahead of one that hasn't said"
+        );
+        assert!(
+            placed(&place(&preferring(4), &[full, unsaid])).is_some(),
+            "and where none is known to fit the run still goes: the room's own door decides"
+        );
+    }
+
+    #[test]
+    fn cores_free_are_those_neither_said_by_its_runs_nor_busy_now() {
+        let because = |machine: &Machine, asked: u32, now: jiff::Timestamp| {
+            let work = needing(vec![cores(asked)]);
+            let machines = std::slice::from_ref(machine);
+            match place_at(&work, machines, &Loads::new(), now, &mut first) {
+                Placement::Placed { .. } => None,
+                Placement::Pending { misses } | Placement::Refused { misses } => {
+                    Some(misses[0].because.clone())
+                }
+            }
+        };
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let quiet = carrying(kestrel(), 0, None, Some(0.75));
+        assert_eq!(
+            because(&quiet, 2, now()),
+            None,
+            "six of eight busy leave two, whatever its runs said"
+        );
+        assert_eq!(
+            because(&quiet, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "work nobody said still takes the cores it is busy on"
+        );
+        let said = carrying(kestrel(), 6, None, Some(0.25));
+        assert_eq!(
+            because(&said, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "cores its runs said are taken though they sit idle now"
+        );
+        assert_eq!(
+            because(&carrying(kestrel(), 4, None, Some(0.5)), 4, now()),
+            None,
+            "the greater of the two, not their sum: a run in hand isn't counted twice"
+        );
+        assert_eq!(
+            because(&carrying(kestrel(), 4, None, Some(f64::NAN)), 4, now()),
+            None,
+            "a busy share that is no number counts for nothing"
+        );
+        assert_eq!(
+            because(&carrying(kestrel(), u32::MAX, Some(u32::MAX), None), 1, now()),
+            Some(vec![Because::Lacks(cores(1))]),
+            "sums past any count are still more than its cores"
+        );
+        assert_eq!(
+            because(&carrying(kestrel(), 0, None, None), 8, now()),
+            None,
+            "an idle room takes a run asking every core"
+        );
+        let later = now()
+            .checked_add(ROOM_HEARD_WITHIN)
+            .and_then(|at| at.checked_add(jiff::SignedDuration::from_secs(1)))
+            .expect("a later time");
+        assert_eq!(
+            because(&carrying(kestrel(), 0, None, None), 1, later),
+            Some(vec![Because::Unknown(cores(1))]),
+            "a room not heard lately says nothing of its cores now"
+        );
+        let mut uncounted = carrying(kestrel(), 0, None, None);
+        uncounted.cpu.cores = None;
+        assert_eq!(
+            because(&uncounted, 1, now()),
+            Some(vec![Because::Unknown(cores(1))]),
+            "nor does a machine that doesn't say how many it has"
+        );
+    }
+
+    #[test]
+    fn cores_are_a_need_said_as_a_count_and_met_only_where_work_is_placed() {
+        assert_eq!(
+            Because::Lacks(cores(12)).to_string(),
+            "lacks 12 cores free",
+            "a miss says it in words"
+        );
+        assert_eq!(
+            Because::Unknown(cores(12)).to_string(),
+            "hasn't said 12 cores free"
+        );
+        assert_eq!(
+            serde_json::to_value(cores(12)).expect("a need says itself"),
+            serde_json::json!({"cores": 12}),
+            "as PROTOCOL.md says it"
+        );
+        assert_eq!(
+            serde_json::from_str::<Need>(r#"{"cores": 12}"#).ok(),
+            Some(cores(12)),
+            "and is read back"
+        );
+        for written in [
+            r#"{"cores": 0}"#,
+            r#"{"cores": -1}"#,
+            r#"{"cores": 1.5}"#,
+            r#"{"cores": "12"}"#,
+            r#"{"cores": 4294967296}"#,
+            r#"{"cores": null}"#,
+            r#""cores""#,
+        ] {
+            assert!(
+                serde_json::from_str::<Need>(written).is_err(),
+                "{written} is no count of cores, and is refused as it is read"
+            );
+        }
+        let work = Work {
+            prefers: vec![cores(12)],
+            ..needing(vec![cores(12), Need::System("linux".to_owned())])
+        };
+        let there = work.asked_there();
+        assert_eq!(
+            (there.needs, there.prefers),
+            (vec![Need::System("linux".to_owned())], Vec::new()),
+            "the machine chosen is asked none of it: its node may be too old to read it"
+        );
+        let hard = |cores: Option<u32>, asked: u32| {
+            let mut offer = offer("small", "0.12", None, &[]);
+            offer.facts.cores = cores;
+            judge_offer(&needing(vec![self::cores(asked)]), &offer).hard
+        };
+        assert_eq!(hard(Some(8), 8), [], "a machine not yet made has every core free");
+        assert_eq!(hard(Some(8), 9), [Because::Lacks(self::cores(9))]);
+        assert_eq!(
+            hard(None, 1),
+            [Because::Unknown(self::cores(1))],
+            "and a shape that doesn't say its cores hasn't said"
+        );
+    }
+
     // A machine cutting trees is weighed only where the start is placed,
     // never asked of the machine chosen, whose node may be too old to read
     // it and would drop the link (#774 round 1 F9, F16).
