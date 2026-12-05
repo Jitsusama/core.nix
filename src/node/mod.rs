@@ -43953,6 +43953,48 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Council 000026 on #1140 (F1, F7, F23): a room that dials a sibling
+    // room holds that link's end in its own process, the one asker a
+    // room took as relaying for the person. So a start that end said a
+    // key proved, as a sibling's is, started as the person's own: in
+    // the agent fence where it declared none, past the person's stop on
+    // agents' starts, and counted toward no cell.
+    #[tokio::test]
+    async fn a_room_takes_a_proven_relay_by_its_own_process_as_an_agents() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.client = i32::try_from(std::process::id()).ok();
+        link.client_started = None;
+        let declaring_none = Start {
+            work: work(vec![Need::Machine("skiff".to_owned())]),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, declaring_none.clone()).await,
+            Some("FENCED=strict"),
+            "a start declaring no fence starts strict, as from any link's end"
+        );
+        fs::write(dir.path().join("starts.stopped"), "").expect("the person's stop");
+        let stopped = link
+            .relayed_over("tern", declaring_none.clone(), true)
+            .await;
+        assert!(
+            stopped
+                .as_ref()
+                .is_err_and(|why| why.contains("the person stopped agents")),
+            "and the person's stop on agents' starts stops it: {stopped:?}"
+        );
+        // One its end says no key proved is left as it was, so a
+        // machine no person works on that dials one of the person's own
+        // still takes that machine's start as the person's.
+        assert_eq!(
+            fenced_as(&link, &given, false, declaring_none).await,
+            Some("FENCED=fence"),
+            "a relay no key proved, by this node's own process, is the person's still"
+        );
+    }
+
     // A room keeps the fence a proven relay declares only where the
     // session it opens is told: a new one, or one pi reopens as a bare
     // `--session` reads. One pi picks itself, or any program but pi,
