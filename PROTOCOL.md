@@ -223,8 +223,8 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches", "takes"}}`, first,
-   from each end. Each end's
+   "parks", "plain_runs", "hands", "patches", "takes", "hyphae"}}`,
+   first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
    older than it says nothing of machines and is sent nothing. `starts`
@@ -258,7 +258,10 @@ same code, each line a JSON value:
    of it (`Patch`, below); an end older than it would skip one and keep
    the presence it had, so it is sent each whole. `takes` says it is
    asked to take a signed build (`Take`, below); an end older than it
-   is asked none.
+   is asked none. `hyphae` says it answers a quest asked of its node
+   (`Hypha`, below), or refuses it saying why; an end older than it
+   would skip the frame, as one it can't read, and its asker would
+   wait on an answer that never comes, so it is never sent one.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -509,8 +512,8 @@ same code, each line a JSON value:
    `Lent` or `Started`, which are what the sending end says of its
    sessions and its answers; a `Follow` or a `Carries`; and what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
-   `Update`, a `Take`, an `End`, a `Hands`, a `Lend`, and the `Unrun`
-   or `Unlend` that stops a run or a lend. Until 5 December 2026 every
+   `Update`, a `Take`, an `End`, a `Hands`, a `Lend`, a `Hypha`, and
+   the `Unrun` or `Unlend` that stops a run or a lend. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
@@ -799,6 +802,48 @@ same code, each line a JSON value:
     before the answer crosses; where the other end asked its node and
     the node went before answering, it answers for it that the
     machine restarts.
+22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
+    `quest` the other end's node holds: its record, and its document
+    `document` where one is named, as a `"Hypha"` request says it
+    ([One Document of a Quest](#one-document-of-a-quest)), answered by
+    `Started`, its reply `{"Hypha": {"record", "document"}}`. A quest
+    is pulled when asked and never pushed. `by` is who asked the
+    asking end's node, in its words, which the answering end's log
+    says and nothing weighs.
+    The other end answers only where this end is its worker, or a
+    machine its node made which its way in releases, as for a lend;
+    any other end is refused, as is one that has yet to say what it
+    declares. And it answers only for a quest this end reaches by the
+    answering machine's own marks, never by the id it asks with
+    alone: a quest it was given, one under such a quest as the READMEs
+    there name each one's parent, and one above a quest it was given
+    and may not write. An end given a quest to write writes that
+    quest's README, so the parent it names is the end's own word, and
+    nothing is answered above it: the quests above a carried quest are
+    answered only through one given to read, as the parent of a start
+    is. Any other quest, held there or not, is refused in one line
+    that names no quest and says to ask for a share of it, and the
+    answering machine's node never hears of it. That bound is where
+    the first ruling stands (KP0L6A, 5 December 2026) and not where
+    the design ends: any quest of the realm is a wider reach, a rule
+    to loosen by a ruling of its own.
+    What its node refuses is answered in the node's words. The
+    answering end's log says which end asked for which quest, for
+    whom and how it went, never a document's name or what was
+    answered: a quest by its id only where that is shaped as one,
+    `by` as one line of at most 64 letters, the same line once a
+    minute, and no more than 30 lines a minute a link, the rest
+    counted and the count said.
+    An answer is one line, sent straight: it waits behind no share
+    and no pace holds it. So an end answers two at a time a link and
+    refuses a third, as one to ask again, rather than keep it
+    waiting, and two such lines may cross at the wire's speed whatever
+    the pace says. No answer is written past 320 KiB: a document that
+    would write a longer line is answered `{"Kept": "Long"}` with its
+    record, and a record past it alone is refused. The answering end
+    waits 25 seconds on its node. It is sent only to an end saying
+    `hyphae`, so an end too old to know that word is never sent the
+    frame.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

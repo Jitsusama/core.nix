@@ -1579,6 +1579,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Unrun { .. }
         | Frame::Lend { .. }
         | Frame::Unlend { .. }
+        | Frame::Hypha { .. }
         | Frame::Hands(_)
         | Frame::Follow { .. }
         | Frame::Carries { .. } => true,
@@ -1589,7 +1590,6 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Start { .. }
         | Frame::Carry { .. }
         | Frame::Run { .. }
-        | Frame::Hypha { .. }
         | Frame::HandedOver => false,
     }
 }
@@ -1610,6 +1610,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::End { .. }
             | Frame::Run { .. }
             | Frame::Follow { .. }
+            | Frame::Hypha { .. }
     )
 }
 
@@ -3603,7 +3604,8 @@ impl<S: Store> End<S> {
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it. One
             // from an end yet to say what it declares is no worker's.
-            Frame::Hypha { .. } => None,
+            Frame::Hypha { .. } if self.hears_a_worker() => None,
+            Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
                 ask: *ask,
                 ran: Ran::Failed(format!(

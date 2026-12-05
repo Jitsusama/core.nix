@@ -190,7 +190,7 @@ impl Membership for Realm {
             hands: true,
             patches: true,
             takes: true,
-            hyphae: false,
+            hyphae: true,
         }
     }
 
