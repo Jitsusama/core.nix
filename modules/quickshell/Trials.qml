@@ -85,10 +85,10 @@ Scope {
     // and saying the row it took by `stepKey` where that's the launcher's
     // own place or a program (Presented.timedShown), and a key that's the
     // launcher's `own`, an arrow or a vi move, said whole, so what's slow
-    // can be read as Joel types, an arrow whose move took long with what
-    // the move spent in place of a search's parts (`frame.moved`,
-    // launcher/Arrowed.js). Nothing asked for, such as a password, is
-    // ever timed.
+    // can be read as Joel types, and after a search's parts, or in their
+    // place for an arrow, what the moves of the frame's arrows spent where
+    // one took long (`frame.moved`, launcher/Arrowed.js). Nothing asked
+    // for, such as a password, is ever timed.
     function timed(searched, drawn, parts, typed, frame, step, own, stepKey) {
         trial = Trials.timed(trial, { searched, drawn, heard: frame?.heardLate ?? 0,
             pressed: frame?.pressed ?? -1 }, parts);
@@ -104,7 +104,7 @@ Scope {
                         : ""}`
                     + `${parts.waited
                         ? `, waiting ${parts.waited} on answers${Trials.behindSaid(parts)}`
-                        : ""})` : frame?.moved ?? "")
+                        : ""})` : "") + (frame?.moved ?? "")
                 + (frame ? `, then ${frame.waiting} waiting for its frame and ${frame.drawing}`
                     + " drawing it" + Thread.drawingApart(frame) + collecting(frame, drawn)
                     + framesBeforeSaid(frame)
@@ -128,6 +128,13 @@ Scope {
         const late = key.stamped ? Math.max(0, Math.round(key.heard - key.pressed)) : 0;
         const pressed = key.stamped && from >= 0 ? Math.round(key.pressed - from) : -1;
         return { took: drawn - key.began + late, late: late, pressed: pressed };
+    }
+
+    // Whether a key that took `drawn` ms to its frame is one whose line is
+    // written, so the launcher knows whether a frame's newest key says
+    // anything before choosing whose line the frame's is (Arrowed.framed).
+    function felt(drawn) {
+        return Trials.felt(drawn);
     }
 
     // How long after its press the shell heard a key, where it was late,

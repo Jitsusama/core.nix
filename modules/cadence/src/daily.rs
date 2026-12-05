@@ -21,7 +21,7 @@ use jiff::tz::TimeZone;
 use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
-use crate::findings::order::{self, Place};
+use crate::findings::order::{self, Rank};
 use crate::findings::{gone, hubs, seats};
 use crate::gate;
 use crate::health;
@@ -43,7 +43,7 @@ pub struct Told {
     pub orchestrator: Option<String>,
     pub watcher: Option<String>,
     pub owners: BTreeMap<String, String>,
-    pub order: Vec<Place>,
+    pub order: Vec<Rank>,
 }
 
 /// Reads, keeps and judges the day that ends at `now`, brings the ledger
@@ -152,7 +152,8 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     }
     let mut note = judge::note(&today, &judged, before.len(), &late);
     let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
-    said_beside(&mut note, flags.iter().chain(&unread), put.len());
+    let beside = beside_the_findings(flags, unread, &told.order);
+    said_beside(&mut note, beside.iter(), put.len());
     let mut record = serde_json::to_value(&today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
@@ -168,7 +169,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         for (to, text) in asks {
             mesh.send(&message(&to, "finding", text))?;
         }
-        let beside = flags.iter().chain(&unread).map(String::as_str);
+        let beside = beside.iter().map(String::as_str);
         if let Some(text) = orchestrators(&today.date, &late, beside) {
             mesh.send(&message(orchestrator, "finding", text))?;
         }
@@ -196,6 +197,22 @@ fn orchestrators<'a>(
         "cadence day {date}, yours to act on (the whole note is in cadence's day/{date}.txt):\n- {}\n",
         lines.join("\n- ")
     ))
+}
+
+/// What the day says beside its findings: the owners gone, as `flags`
+/// has them, that the session logs went `unread`, and each rank of
+/// `order` that was given but couldn't be read, each day it is, so an
+/// order that ranks less than Joel gave never reads as whole.
+fn beside_the_findings(
+    flags: Option<String>,
+    unread: Option<String>,
+    order: &[Rank],
+) -> Vec<String> {
+    flags
+        .into_iter()
+        .chain(unread)
+        .chain(order::unread(order))
+        .collect()
 }
 
 /// Adds to `note` each of `lines` as its own line past the note's room,
@@ -294,16 +311,23 @@ fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
 /// as nothing else late; the machine follows.
 const UNJUDGED: &str = "Not judged: who is on what, as no session was at work";
 
-/// What the orchestrator is told on a day nobody is judged: the `musts`
-/// past their outside time, which the clock alone says, and beside them
-/// that nothing else was judged on the machine `here`; with no must,
-/// nothing, as nobody is there to act on it.
-fn said_unjudged(musts: Vec<String>, here: &str) -> Vec<String> {
-    let mut late = musts;
-    if !late.is_empty() {
-        late.push(format!("{UNJUDGED} on {here}"));
+/// The day's lines for the orchestrator from `late`, highest rank in
+/// `order` first, as [`order::ranked`] reads them. On a day nobody is
+/// judged, `unjudged` naming the machine, `late` is the musts past their
+/// outside time, which the clock alone says and no rank covers, as each
+/// is a session's own, and after them comes that nothing else was
+/// judged there; with no must, nothing, as nobody is there to act on it.
+/// The orchestrator's message holds every line, and the day's note the
+/// first of them its eight lines have room for, so what no rank covers
+/// is what a long day's note cuts.
+fn told_late(late: Vec<hubs::Late>, order: &[Rank], unjudged: Option<&str>) -> Vec<String> {
+    let mut lines = order::ranked(late, order);
+    if let Some(here) = unjudged
+        && !lines.is_empty()
+    {
+        lines.push(format!("{UNJUDGED} on {here}"));
     }
-    late
+    lines
 }
 
 /// How many of this machine's sessions among `presences` ended a turn
@@ -361,7 +385,7 @@ fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
-    order: &[Place],
+    order: &[Rank],
     running: impl Fn(&mesh::Presence) -> bool,
     logs: &Logs,
     now: i64,
@@ -413,8 +437,9 @@ fn put_late(
              on what waits for a day one is",
             presences.len()
         );
-        let musts = order::ranked(hubs::past_outside_alone(ledger, now), order);
-        return (said_unjudged(musts, &here), Vec::new(), unread);
+        let musts = hubs::past_outside_alone(ledger, now);
+        let lines = told_late(musts, order, Some(&here));
+        return (lines, Vec::new(), unread);
     }
     let takes = |a: &str| gone::takes(a, &presences, logged, &runs, read);
     // Each hub's cell, read once, as running or not: a hub stands while
@@ -428,7 +453,7 @@ fn put_late(
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
-    (order::ranked(late, order), put, unread)
+    (told_late(late, order, None), put, unread)
 }
 
 /// The days kept before the one ending at `now`: the newest `BEFORE` that
@@ -842,24 +867,72 @@ mod tests {
         );
     }
 
-    /// A day nobody is judged says so only beside a must past its
-    /// outside time, naming the machine.
+    /// A rank that was given but couldn't be read is said beside the
+    /// day's findings, after an owner gone and the logs unread, though
+    /// nothing was late.
     #[test]
-    fn a_day_nobody_is_judged_says_so_only_beside_a_must() {
-        let must = vec!["Past its outside time: a must".to_owned()];
+    fn a_rank_that_went_unread_is_said_beside_the_days_findings() {
+        let order = [
+            Rank::passed_over("typing"),
+            Rank::parse("receptors=RECEPT").unwrap_or_default(),
+        ];
+        let said = beside_the_findings(
+            Some("an owner gone".to_owned()),
+            Some("the logs unread".to_owned()),
+            &order,
+        );
+        assert_eq!(
+            said,
+            [
+                "an owner gone",
+                "the logs unread",
+                "Rank 1 of the order of importance, given as \"typing\", names nothing or \
+                 covers nothing, so it ranks nothing",
+            ],
+            "a rank that couldn't be read went unsaid, or one that could was said unread"
+        );
+    }
+
+    /// A judged day's lines are ranked by Joel's order, by key or by the
+    /// owner the ledger keeps. A day nobody is judged has only musts past
+    /// their outside time to say, each a session's own and so of no
+    /// rank, and says last, only beside one, that nobody was judged,
+    /// naming the machine.
+    #[test]
+    fn a_judged_days_lines_are_ranked_and_an_unjudged_day_says_so_last() {
+        let order = [Rank::parse("typing=switch.,cell").unwrap_or_default()];
+        let must = || hubs::Late {
+            parts: Vec::new(),
+            counts: 1,
+            text: "Past its outside time: a must".to_owned(),
+        };
+        let units = hubs::Late {
+            parts: vec![hubs::Part {
+                key: "units".to_owned(),
+                owner: Some("CELL".to_owned()),
+            }],
+            counts: 1,
+            text: "Not on it: units".to_owned(),
+        };
         assert_eq!(
             [
-                said_unjudged(Vec::new(), "here"),
-                said_unjudged(must, "here")
+                told_late(vec![must(), units], &order, None),
+                told_late(vec![must()], &order, Some("here")),
+                told_late(Vec::new(), &order, Some("here")),
             ],
             [
-                vec![],
+                vec![
+                    "Rank 1 of the order of importance (\"typing\"): Not on it: units",
+                    "Past its outside time: a must",
+                ],
                 vec![
                     "Past its outside time: a must",
                     "Not judged: who is on what, as no session was at work on here",
                 ],
+                vec![],
             ],
-            "that nobody was judged was said with no must beside it, or not beside one"
+            "a judged day wasn't ranked by the order, a session's must took a rank, or \
+             that nobody was judged wasn't said last and only beside a line"
         );
     }
 

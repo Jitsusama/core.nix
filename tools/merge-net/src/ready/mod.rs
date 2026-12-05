@@ -82,12 +82,6 @@ impl Before {
             Self::Shares(..) | Self::Unchecked => None,
         }
     }
-
-    /// Whether an earlier run speaks for the head, as [`Before::speaker`]
-    /// names it.
-    pub fn speaks_for_the_head(&self) -> bool {
-        self.speaker().is_some()
-    }
 }
 
 /// How many passes of the same change sharing files with main's moves are

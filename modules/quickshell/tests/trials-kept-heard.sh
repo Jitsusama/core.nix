@@ -25,7 +25,14 @@ if ! grep -aqE '"down" took 45 ms to its frame, 2 ms searching.*, heard 37 ms af
   failed=1
 fi
 # What an arrow's move spent, said where a search's parts would be.
-heard "an arrow's move" 'ms searching (1 placing its ground; 0 rows built, 0 made), then'
+# The sentence as launcher/Arrowed.js writes it (modules/quickshell/tests/arrowed.qml).
+moved='1 placing its ground, 120 showing its row, 4 following it, 28 in what reads the'
+heard "an arrow's move" "ms searching ($moved selection; 12 rows built, 0 made), then"
+# A letter drawn in a stalled arrow's frame keeps its line, the arrow's move after its parts.
+before='(a key before it in its frame moved in 153 ms: 0 placing its ground, 150 showing'
+heard "a stalled arrow before a letter" "7 letters took 170 ms to its frame, 3 ms searching"
+heard "its move after the letter's parts" "(lists 1, rows 0, answers 2) $before"
+heard "and how many keys its frame drew" "0 made; its frame drew 2 keys), then"
 
 if grep -aF 'Harbour' "$said"; then
   echo "a line names the row with reports off"

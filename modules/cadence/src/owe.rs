@@ -115,6 +115,19 @@ pub fn beats_an_outside_time(entry: &Entry) -> bool {
     entry.kind.is_some() && entry.evidence.ends_with(" with `cadence owe`")
 }
 
+/// Whether `entry` is a must a session filed itself with `cadence owe`,
+/// with an outside time to beat or none, so its key, its owner and its
+/// words are that session's word alone, which the hour's own asks aren't.
+#[must_use]
+pub fn filed_by_a_session(entry: &Entry) -> bool {
+    let evidence = entry.evidence.as_str();
+    entry.kind.is_some()
+        && evidence
+            .strip_suffix(NO_OUTSIDE)
+            .unwrap_or(evidence)
+            .ends_with(" with `cadence owe`")
+}
+
 /// What a must `owner` filed with `cadence owe` says it was filed by.
 fn filed_by(owner: &str) -> String {
     format!("filed by {owner} with `cadence owe`")
@@ -346,6 +359,15 @@ pub(crate) fn done(
     });
     if let (Some(entry), Some(fix)) = (settled, fix) {
         return Ok(fixed_after(entry, key, fix, now));
+    }
+    // The hour closes an ask of a measure cadence makes no more, so its
+    // owner's word on it afterwards is told that, not that no such key
+    // is filed, which reads as a key mistyped.
+    if hour::withdrawn(key) && ledger.iter().any(|e| !e.open && e.key == key) {
+        return Ok(format!(
+            "cadence: {key} was closed already, as cadence makes its measure no more, so \
+             nothing is held"
+        ));
     }
     let Some(fix) = fix else {
         if ledger.iter().any(|e| e.open && e.key == key) {
@@ -632,7 +654,7 @@ mod tests {
         let mut legacy = ledger[1].clone();
         "filed by T with `cadence owe`".clone_into(&mut legacy.evidence);
         let mut hours = ledger[1].clone();
-        "filed by cadence's hour from its slips measure".clone_into(&mut hours.evidence);
+        "filed by cadence's hour from its drift measure".clone_into(&mut hours.evidence);
         assert_eq!(
             (
                 beats_an_outside_time(&legacy),
@@ -640,6 +662,17 @@ mod tests {
             ),
             (true, false),
             "a must filed before, or an ask the hour filed, was misread"
+        );
+        // Each of the three a session filed is its word alone, whatever
+        // time it has to beat; the hour's ask isn't.
+        let own: Vec<bool> = [&ledger[0], &ledger[1], &legacy, &hours]
+            .into_iter()
+            .map(filed_by_a_session)
+            .collect();
+        assert_eq!(
+            own,
+            [true, true, true, false],
+            "a must a session filed wasn't read as its own, or the hour's ask was"
         );
     }
 
@@ -1006,7 +1039,7 @@ mod tests {
             "hour:rulings-unsourced:T6E7X6:0000000a",
             "hour:rulings-unsourced:5UTLKM:0000000b",
             "hour:rulings-unsourcedness",
-            "hour:slips",
+            "hour:drift",
         ] {
             let drag = Owed {
                 kind: "drag".to_owned(),
@@ -1036,7 +1069,7 @@ mod tests {
             open,
             [
                 "hour:rulings-unsourcedness",
-                "hour:slips",
+                "hour:drift",
                 "hour:rulings-unsourced:A2VLJN:0000000c",
             ],
             "a must under the key stayed open, or one outside it, or a finding of cadence's own \
@@ -1053,10 +1086,10 @@ mod tests {
             Err(Exit::NotFound),
             "a key ending in a colon with no must open under it was said done"
         );
-        let exact = done(&mut ledger, "hour:slips", None, 2 * DAY).map_err(|f| f.exit);
+        let exact = done(&mut ledger, "hour:drift", None, 2 * DAY).map_err(|f| f.exit);
         assert_eq!(
             (exact, ledger[2].open, ledger[3].open),
-            (Ok("cadence: hour:slips is done".to_owned()), true, false),
+            (Ok("cadence: hour:drift is done".to_owned()), true, false),
             "an exact key didn't close itself alone"
         );
     }
@@ -1089,7 +1122,7 @@ mod tests {
         for key in [
             "hour:rulings-unsourced:T6E7X6:0000000a",
             "hour:rulings-unsourced:5UTLKM:0000000b",
-            "hour:slips",
+            "hour:drift",
         ] {
             owe(&mut ledger, owed(key, DUE), "d1", DAY);
         }
@@ -1153,7 +1186,7 @@ mod tests {
     /// drag the hour closed is refused, as before, rather than said held.
     #[test]
     fn a_fix_named_after_the_hour_closed_another_drag_is_unfiled() {
-        let key = "hour:slips";
+        let key = "hour:drift";
         let mut ledger = Vec::new();
         owe(
             &mut ledger,
@@ -1170,6 +1203,42 @@ mod tests {
             (said, ledger[0].closed, ledger[0].fixed.as_deref()),
             (Err(Exit::NotFound), None, None),
             "a drag that no fix holds was said held once the hour closed it"
+        );
+    }
+
+    /// The hour closes an ask of a measure cadence makes no more, and its
+    /// owner's word on it afterwards, with a fix or none, is told so
+    /// rather than that no such key is filed, which reads as a key
+    /// mistyped; one never filed is still no key.
+    #[test]
+    fn a_word_on_an_ask_of_a_measure_withdrawn_is_told_it_was_closed() {
+        let key = "hour:asks-unproven:CELL:0000000a";
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                ..owed(key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        assert!(settle(&mut ledger, key), "the hour couldn't close its drag");
+        let told = format!(
+            "cadence: {key} was closed already, as cadence makes its measure no more, so \
+             nothing is held"
+        );
+        for fix in [None, Some("core #6000")] {
+            assert_eq!(
+                done(&mut ledger, key, fix, 2 * DAY).map_err(|f| f.exit),
+                Ok(told.clone()),
+                "a word on a withdrawn measure's ask, its fix {fix:?}, read as a key unknown"
+            );
+        }
+        assert_eq!(
+            done(&mut ledger, "hour:slips", None, 2 * DAY).map_err(|f| f.exit),
+            Err(Exit::NotFound),
+            "a withdrawn measure's key that was never filed was said closed"
         );
     }
 
