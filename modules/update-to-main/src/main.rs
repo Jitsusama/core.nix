@@ -102,9 +102,17 @@ fn help() -> Help {
                     "update-to-main ask --at self=COMMIT --at core=COMMIT",
                     "main itself and core each at a commit",
                 )
+                .example(
+                    "update-to-main ask --at self=COMMIT --at core=COMMIT --at system=PATH",
+                    "switches to PATH, built at those commits by a trusted builder",
+                )
                 .option(
                     "--at INPUT=COMMIT",
                     "builds INPUT, or main itself as self, at COMMIT, once each",
+                )
+                .option(
+                    "--at system=PATH",
+                    "switches to PATH, signed by a trusted builder, building nothing",
                 )
                 .exit(Exit::Failed, "the update failed")
                 .exit(Exit::Refused, "the update was refused"),

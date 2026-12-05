@@ -18,6 +18,7 @@
 use crate::boot_default;
 use crate::busy;
 use crate::config::{Config, Kind};
+use crate::elsewhere;
 use crate::follows;
 use crate::git::{self, Repo};
 use crate::held;
@@ -194,6 +195,7 @@ fn run(
 ) -> Line {
     let last = last(config);
     let (own, at) = own_commit(at);
+    let (system, at) = system_built(&at);
     let at = &at;
     // Every judgement of the holds this update makes shares what it fetched.
     let mut copies = held::Copies::default();
@@ -202,6 +204,20 @@ fn run(
         .or_else(|| busy::now(config))
     {
         return Line::Refused { commit: last, why };
+    }
+    if let Some(system) = system {
+        let Some(own) = own else {
+            let why = format!(
+                "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
+            );
+            return Line::Refused { commit: last, why };
+        };
+        let room = Elsewhere {
+            system: std::path::Path::new(&system),
+            own,
+            at,
+        };
+        return switch_built(config, granted, following, room, last, &mut copies, tell);
     }
     // The ask that brings the grant a built switch waited for switches to
     // that one, rather than fetch main again and build what merged since:
@@ -331,6 +347,103 @@ fn own_commit(at: &follows::Followed) -> (Option<String>, follows::Followed) {
     let mut followed = at.clone();
     let own = followed.remove(OWN);
     (own, followed)
+}
+
+/// The name an ask gives a system already built elsewhere by, its value a
+/// store path rather than a commit.
+pub const SYSTEM: &str = "system";
+
+/// The system an ask names as built elsewhere, if it names one, and the
+/// followed inputs it names besides.
+fn system_built(at: &follows::Followed) -> (Option<String>, follows::Followed) {
+    let mut followed = at.clone();
+    let system = followed.remove(SYSTEM);
+    (system, followed)
+}
+
+/// A system built elsewhere at `own` with `at`, which an ask names for
+/// this machine to switch to without building it.
+struct Elsewhere<'a> {
+    system: &'a std::path::Path,
+    own: String,
+    at: &'a follows::Followed,
+}
+
+/// Switches to a system built and signed elsewhere, rather than fetching
+/// main and building it here. On 4 December a switch on a workstation
+/// spent eleven minutes fetching and judging main before its build found
+/// the system already copied down, and the person felt the load. The
+/// system must be in the store, signed by a key `trusted_builders` names,
+/// and one this machine's kind can switch to; that it was built from the
+/// commits the ask names is the signer's word. Every hold, pause and busy
+/// check a build here meets is met here too, and a switch the follower
+/// asked for waits for a grant as a built one does.
+fn switch_built(
+    config: &Config,
+    granted: bool,
+    following: &dyn Fn() -> bool,
+    room: Elsewhere<'_>,
+    last: Option<String>,
+    copies: &mut held::Copies,
+    tell: &mut dyn FnMut(&Line),
+) -> Line {
+    let Elsewhere { system, own, at } = room;
+    if let Some(why) = busy::at_the_ask(config, following) {
+        return Line::Refused { commit: last, why };
+    }
+    if let Err(failure) = elsewhere::built_by_a_trusted_builder(config, system) {
+        return failed(last, failure);
+    }
+    if let Some(why) = held::stops(config, &own, at, copies) {
+        return Line::Refused { commit: last, why };
+    }
+    tell(&Line::Building {
+        commit: own.clone(),
+    });
+    mark_behind(config);
+    if let Some(why) = held(config, system, granted) {
+        keep_waiting(config, &own, at, system, Some(own.as_str()));
+        return Line::Refused { commit: last, why };
+    }
+    if runs_wholly(config, system) {
+        if let Err(e) = ran_wholly(config, &own, at) {
+            return failed(Some(own), e);
+        }
+        return unchanged(own, at.clone());
+    }
+    if let Some(why) = busy::quiet(config, following)
+        .or_else(|| busy::now(config))
+        .or_else(|| paused(config, following))
+    {
+        return Line::Refused { commit: last, why };
+    }
+    // Only a boot check reads the flake, as for a system that waited, so
+    // only then is main's commit fetched into root's copy.
+    let flake = if system::waits_on_its_boot_check(config, system) {
+        let fetched = match &config.hosted {
+            None => git::fetch_commit(&Repo::main(config), &own),
+            Some(_) => Ok(()),
+        };
+        match fetched.and_then(|()| waiting_flake(config, &own)) {
+            Ok(flake) => flake,
+            Err(failure) => return failed(last, failure),
+        }
+    } else {
+        String::new()
+    };
+    tell(&Line::Switching {
+        commit: own.clone(),
+    });
+    if run::stopping() {
+        return failed(last, Failure::new("the update was stopped"));
+    }
+    let overrides = follows::overrides(config, at);
+    let built = system::Built {
+        system,
+        flake: &flake,
+        overrides: &overrides,
+    };
+    switch(config, &built, last, own.clone(), at.clone(), Some(own))
 }
 
 /// The commit of main to build: main's head, or `own`, the commit an ask

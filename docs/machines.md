@@ -262,7 +262,14 @@ forward to go, and holds judge it as they judge a head. `--at
 self=COMMIT` pins the flake's own repository the same way: the machine
 builds main at COMMIT, once main's head is shown to hold it, rather than
 at a head that moved since, so a switch can build exactly what a build
-made ahead of it was made from. An input of an
+made ahead of it was made from. `--at system=PATH` beside `--at
+self=COMMIT` switches to a system built elsewhere at those commits,
+fetching, evaluating and building nothing here, for a machine whose
+person would feel its own build: PATH must be in the store, a system the
+machine's kind switches to, and signed by a key the module's
+`trustedBuilders` names, none by default. That it was built from those
+commits is that builder's word, and every hold, pause and busy check
+judges it as it judges a build. An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
 main: it moves when an ask names it, or as its lock moves, so a merge to a

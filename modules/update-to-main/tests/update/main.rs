@@ -179,6 +179,9 @@ impl World {
                  *'.config.jitsusama.update-to-main.planWith '*) echo \"$*\" >> {planned}; \
                  if [ -e {plan} ]; then cat {plan}; exit 0; fi; \
                  echo \"error: flake does not provide attribute 'planWith'\" >&2; exit 1;;\n\
+                 *' path-info --json --sigs '*) if [ -e {unsigned} ]; then \
+                 echo '[{{\"signatures\": []}}]'; else \
+                 echo '[{{\"signatures\": [\"builder-1:c2ln\"]}}]'; fi; exit 0;;\n\
                  *' eval '*) if [ -e {fetch_fails} ]; then \
                  echo 'could not read Username' >&2; exit 1; fi; \
                  echo \"$UPDATE_TO_MAIN_LOCKED\" >> {fetched}; echo /nix/store/x-source; exit 0;;\n\
@@ -199,6 +202,7 @@ impl World {
                 log = root.join("builds").display(),
                 fetched = root.join("fetched").display(),
                 fetch_fails = root.join("fetch-fails").display(),
+                unsigned = root.join("unsigned").display(),
                 plan = root.join("plan").display(),
                 planned = root.join("planned").display(),
                 overridden = root.join("overridden").display(),
@@ -293,6 +297,7 @@ impl World {
             battery_floor: 20,
             refuse_while: Vec::new(),
             follower_tells: None,
+            trusted_builders: Vec::new(),
             holds: None,
             power_supplies: root.join("power"),
             cpu_pressure: root.join("pressure"),
@@ -4285,6 +4290,77 @@ fn an_ask_at_a_commit_off_its_main_is_refused_and_nothing_is_built() {
         "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "a commit off core's main was built");
+}
+
+/// Updates as a person asks, at each of `at`'s names and values.
+fn asked_at(world: &World, at: &[(&str, &str)]) -> Line {
+    let at = at
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect();
+    update::update_at(&world.config, &|| false, &at, &mut |_| {})
+}
+
+/// An ask naming a system a trusted builder signed switches to it at
+/// main's commit it names, fetching and building nothing.
+#[test]
+fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
+    let mut world = World::new();
+    world.config.trusted_builders = vec!["builder-1".to_owned()];
+    let own = world.signed("built elsewhere");
+    let system = world.system("elsewhere");
+    let path = system.display().to_string();
+    assert_eq!(
+        asked_at(&world, &[("self", &own), ("system", &path)]),
+        done(&own),
+        "a signed system built elsewhere wasn't switched to"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+    assert_eq!(world.builds(), 0, "a system built elsewhere was built here");
+}
+
+/// A system built elsewhere is switched to only when a key the machine
+/// names signed it, and only beside main's commit it was built at.
+#[test]
+fn a_system_built_elsewhere_is_refused_unless_a_trusted_builder_signed_it() {
+    let mut world = World::new();
+    let own = world.signed("built elsewhere");
+    let system = world.system("elsewhere");
+    let path = system.display().to_string();
+    let both = [("self", own.as_str()), ("system", path.as_str())];
+    let Line::Failed { why, .. } = asked_at(&world, &both) else {
+        panic!("a machine naming no trusted builder switched to a built system")
+    };
+    assert!(
+        why.contains("names no trusted builder"),
+        "failed for another reason: {why}"
+    );
+    world.config.trusted_builders = vec!["builder-2".to_owned()];
+    let Line::Failed { why, .. } = asked_at(&world, &both) else {
+        panic!("a system another key signed was switched to")
+    };
+    assert!(
+        why.contains("signed by builder-1, and no key this machine trusts"),
+        "failed for another reason: {why}"
+    );
+    world.config.trusted_builders = vec!["builder-1".to_owned()];
+    fs::write(world.root.join("unsigned"), "").unwrap();
+    let Line::Failed { why, .. } = asked_at(&world, &both) else {
+        panic!("an unsigned system was switched to")
+    };
+    assert!(
+        why.contains("signed by nothing"),
+        "failed for another reason: {why}"
+    );
+    let Line::Refused { why, .. } = asked_at(&world, &[("system", &path)]) else {
+        panic!("a system named with no commit of main was switched to")
+    };
+    assert!(
+        why.contains("names main's own commit"),
+        "refused for another reason: {why}"
+    );
+    assert_ne!(world.running(), system, "a refused system runs");
+    assert_eq!(world.builds(), 0, "a refused system was built here");
 }
 
 /// A switch asked at the commit a build ahead of it was made at builds

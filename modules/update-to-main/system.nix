@@ -547,6 +547,20 @@ in
         only log it.
       '';
     };
+    trustedBuilders = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "builder-1" ];
+      description = ''
+        The names of the keys, as Nix names a signing key, whose signature
+        on a system built elsewhere lets `update-to-main ask --at
+        self=COMMIT --at system=PATH` switch to it without fetching,
+        evaluating or building anything here. That it was built from
+        those commits is the builder's word, so name only a builder that
+        builds this machine's systems from its main. None to build every
+        system here.
+      '';
+    };
     health = mkOption {
       type = types.listOf (types.nonEmptyListOf types.str);
       description = ''
@@ -765,6 +779,10 @@ in
               curl = lib.getExe pkgs.curl;
             }
             // cfg.system.tools;
+          }
+          # Only when named, so a binary from before it never meets it.
+          // lib.optionalAttrs (cfg.trustedBuilders != [ ]) {
+            trusted_builders = cfg.trustedBuilders;
           }
           // removeAttrs cfg.system [
             "tools"

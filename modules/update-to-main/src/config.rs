@@ -104,6 +104,12 @@ pub struct Config {
     /// to only log it.
     #[serde(default)]
     pub follower_tells: Option<Vec<String>>,
+    /// The names of the keys whose signature on a system built elsewhere
+    /// lets an ask naming it switch to it without building it here
+    /// (`crate::elsewhere`); none to build every system here. Written
+    /// only when the module names one, so an older binary never meets it.
+    #[serde(default)]
+    pub trusted_builders: Vec<String>,
     /// Daemons a switch mustn't restart unless an asker has granted it,
     /// such as the one every build on the machine goes through.
     #[serde(default)]

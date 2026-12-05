@@ -6,12 +6,17 @@
 //! module wrote to the store. So whoever may ask, Joel's agents through the
 //! node included, can make the machine run only what main already holds,
 //! signed, or named by its host where the host signs nothing, and descended
-//! from what it ran. No sudoers rule is needed, and no
-//! command takes a path to switch to.
+//! from what it ran. No sudoers rule is needed, and the one
+//! ask that takes a path to switch to takes only a system signed by a
+//! builder the module names in `trustedBuilders`, none unless it names
+//! one, so a machine whose person would feel its own build can switch to
+//! one its builder made.
 //!
 //! - `config`: what the module tells it.
 //! - `serve`: the socket, and asks joining the update that's running.
 //! - `update`: one update, from fetching main to its ending.
+//! - `elsewhere`: whether a system built and signed elsewhere may be
+//!   switched to without building it here.
 //! - `busy`: what the machine is busy with, as its busy commands say, and
 //!   how long the follower's asks may be refused for it.
 //! - `held`: a pause, which refuses the follower's updates, and holds on
@@ -44,6 +49,7 @@ pub mod batches;
 pub mod boot_default;
 pub mod busy;
 pub mod config;
+pub mod elsewhere;
 pub mod fetch_log;
 pub mod follow;
 pub mod follows;
