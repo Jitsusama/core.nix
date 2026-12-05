@@ -144,8 +144,14 @@ pub fn there(presence: &Presence, now: i64) -> bool {
 /// The same of a word written `within` seconds of `now`, for a reader
 /// that can't wait out half a day on a machine gone quiet.
 pub fn there_within(presence: &Presence, now: i64, within: i64) -> bool {
-    THERE.contains(&presence.state.as_str())
+    says_there(presence)
         && said_at(presence).is_some_and(|at| now - at <= within && at - now <= AHEAD_AT_MOST)
+}
+
+/// Whether a mirrored `presence` says a state of `THERE`, whenever it
+/// was written, for a reader that dates its session by something else.
+pub fn says_there(presence: &Presence) -> bool {
+    THERE.contains(&presence.state.as_str())
 }
 
 /// The newest presence of the session going by `address`, in any case,

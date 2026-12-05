@@ -750,12 +750,7 @@ fn gather(
         .map(|a| mesh.sent_by(a))
         .unwrap_or_default();
     let (watcher_alive, watcher_session) = args.watcher.as_deref().map_or((false, None), |a| {
-        let (here, ids) = (
-            terminal_kit::environment::machine(),
-            sent.iter().map(|m| &*m.id),
-        );
-        let exists = |pid: u32| Path::new(&format!("/proc/{pid}")).exists();
-        watch::there::read(&mesh.all(), a, &here, ids, now, exists)
+        watch::there::gathered(mesh, a, &sent, now)
     });
     let orchestrator = args.orchestrator.as_deref().map(|s| format!("@{s}"));
     Ok(Snapshot {
