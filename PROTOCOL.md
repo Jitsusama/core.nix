@@ -2791,7 +2791,37 @@ in order and says each step:
    session's arrival and the quest's own, and its refusal is said, as
    `HARBOR's sessions can't start on osprey now: this asks as a fenced
    agent, so it starts nothing held on a Mac: ...`, before any session
-   is told to carry and end. Some starts are known only after the ask:
+   is told to carry and end. Asked for the person's own carry, the
+   node answers a session's arrival
+   from its own machine as the look before a carry of its own does
+   (below): refused where the fence it would start in there
+   `holds_no_agent`, or where that machine's node may raise it to a
+   strict fence that does, as `... the start that brings s-harbour
+   back there would be refused: wren doesn't say it keeps the fence a
+   carried session ran in, or its node is too old to say, so it may
+   start ...`. One declaring the agent or the strict fence is refused
+   a Mac whose node doesn't say `fences_held`, and a machine whose
+   fence `runs` nothing, as that look refuses them. One declaring
+   none is an unfenced session's. Where that machine's strict fence
+   `holds_no_agent`, it is read by who works there as its node says
+   `attended`: it goes where a person does, and is refused where
+   none does or the node doesn't say, since the person's carry
+   declares the fence its session ran in and no node raises it. An
+   ordered carry's ask, and a session's of itself, are left to the
+   look the node makes as it is told each, which raises such a one
+   to the agent fence. Where an agent
+   not shown unfenced asks, it is judged in the stricter of that
+   fence and the agent's own besides. The arrival of a session still
+   running here is judged in the fence it runs in now, whatever a
+   carry before it kept: the carry told next keeps that fence with
+   its line, and the node remembers it while it runs where no line is
+   kept, of a carry it proved the person asked, so the start declares
+   what the ask judged however soon the session has gone. A machine
+   the node
+   doesn't carry to, as one it doesn't know, is left to placement,
+   which answers for it as it did. The arrival of a quest's own trees
+   starts no agent, so it is refused for none of these.
+   Some starts are known only after the ask:
    a session that had ended before the carry, found as `pi-carry`
    carries what no running session held, and one an earlier carry left
    unstarted. The ask doesn't weigh those, and the hour's limits may
@@ -3571,7 +3601,10 @@ one-act `carry` ask, is kept in `carries.jsonl` too, as each `carry`
 steer reaches a session here, and only where the asker was the
 person's own, as this node judged it or, for a carry a link brought,
 as the linked node said it checked: `by` is `person`, as the node
-judged it, since a steer giving `by` is refused. It holds no `why`,
+judged it, since a steer giving `by` is refused, and `fence` is the
+fence its session runs in then, the stricter of what it claims and
+the strictest it was seen in, which the start bringing it back
+declares at least. It holds no `why`,
 `asker`, `chain` or `source`, since the person gives no reason and is
 asked by nobody. Its quest is the one whose record the node serves
 holds the session running here, never the quest its presence claims.
@@ -6800,9 +6833,13 @@ any declaration only raises, and a Mac's node taking one relayed as the
 person's starts it within that `fence`'s launcher. A start bringing a
 session carried from this machine back declares at least the fence
 that session ran in here: the fence its carry was judged by, kept with
-the carry as `fence`, or strict where none was kept and the session is
-gone, so a carry run by an asker in a looser fence never starts it
-looser. Its line in the book keeps that raised `fence` as `declared`.
+the carry as `fence`, as an ordered carry's and the person's are, or
+remembered by the node while it runs where the person's carry kept
+no line, raised to what the session was seen in or claims since. It
+is strict where no fence was kept or remembered and the session is
+gone, as after a line that says none, so a carry run by an asker in
+a looser fence never starts it looser. Its line in the book keeps
+that raised `fence` as `declared`.
 Only an
 agent shown unfenced is let through to a Mac whose node doesn't say
 `fences_held`, screened then as a run is: its start
