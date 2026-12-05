@@ -414,6 +414,7 @@ pub fn for_a_terminal(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::os::unix::net::UnixListener;
+    use std::time::Instant;
 
     use super::*;
 
@@ -452,25 +453,35 @@ mod tests {
                 "and a node that took longer still is said to have had that long"
             );
         }
-        // Every other read is answered by the node asked alone.
+        // Every other read is answered by the node asked alone:
+        // what the step each is made in hands back, and for a
+        // machine's list, which is made in none, what it asks.
         let (_, _, machines) =
             one(Through::Node(socket), "QEST-A", Some("README.md")).expect("a machine's ask");
         for (read, within) in [
             ("a machine's read of one quest", machines),
-            ("a machine's list", waits(Through::Node(socket), false)),
+            (
+                "the wait for a machine's index",
+                waits(Through::Node(socket), false),
+            ),
             ("a page of a room's index", page(socket, None).1),
         ] {
             assert_eq!(within, WITHIN, "{read}");
         }
         // The wait a read is handed is the one it keeps and names,
-        // shown on a wait short enough to run out here (our council
-        // 000049): nothing takes this socket's connection up.
+        // shown on a wait short enough to run out here (our councils
+        // 000049 and 000051): nothing takes this socket's connection
+        // up. A read that kept the wait every read had before would
+        // name this one and end six hundred times later.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let silent = dir.path().join("node.sock");
         let _listening = UnixListener::bind(&silent).expect("a socket nobody answers at");
         let (at, ask, _) = one(Through::Worker(&silent), "QEST-A", None).expect("an ask");
+        let began = Instant::now();
         let unanswered = answered(at, &ask, "Hypha", Duration::from_millis(50))
             .expect_err("an answer nobody gave");
+        let took = began.elapsed();
+        assert!(took < WITHIN, "ended by the wait it was handed: {took:?}");
         assert!(
             matches!(
                 unanswered.kind(),
