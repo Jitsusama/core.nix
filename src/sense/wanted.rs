@@ -7,9 +7,11 @@
 //! is read by the grammar again, and an answer holding one that is no
 //! unit is refused whole, so nothing a receptor is handed to read was
 //! shaped by anything but the grammar. What is handed on is the cover
-//! of what the node said, so no unit comes twice or beneath another
-//! whatever it said. An answer that holds no list of records says
-//! nothing of what is wanted, and is never read as none wanted.
+//! of what the node said, so no unit comes twice whatever it said. A
+//! unit beneath another is handed on beside it, since a node says one
+//! where a cell wants it read by itself. An answer that holds no list
+//! of records says nothing of what is wanted, and is never read as
+//! none wanted.
 
 use std::io;
 use std::path::Path;

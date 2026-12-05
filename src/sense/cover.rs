@@ -1,39 +1,33 @@
-//! The cover of what cells want of a source: the fewest units whose
-//! reading answers every sense of it.
+//! The cover of what cells want of a source: the units whose reading
+//! answers every sense of it, each wanted unit once.
 //!
 //! A receptor reads for every cell of its machine at once, so what it
-//! is asked to read is never one line a sense: a unit another wanted
-//! unit already holds is read with that one, and a unit two cells want
-//! is read once. What is left is the cover, each unit in it held by no
-//! other, and it is all a receptor is told: which units, never whose.
+//! is asked to read is never one line a sense: a unit two cells want
+//! is read once. No unit is left out for a wider one that holds it,
+//! since what a wider unit's reading holds is its reader's to know
+//! and not the node's. A repository is read as its open changes, or
+//! refused as holding too many, so a change wanted by its number
+//! would be told nothing once it ended; and a unit no reader reads at
+//! all, as an owner is to one that reads repositories, would silence
+//! every cell's sense beneath it. A reader that knows one of its
+//! readings answers another unit may skip that one itself. The cover
+//! is all a receptor is told: which units, never whose.
 
 use super::Unit;
 
-/// The cover of `wanted`: every unit of it that no other unit of it
-/// holds, each once, in the order units sort by. Units of two sources
-/// never hold each other, so the cover of several sources' wants is
-/// each source's cover, one after another.
+/// The cover of `wanted`: every unit of it, each once, in the order
+/// units sort by. That is by their source and then part by part, never
+/// by how they are written, so each source's units stand together and
+/// a unit stands just ahead of those it holds.
 ///
 /// `wanted` is the units of senses already taken, each judged open to
 /// its cell ([`super::Open::opens`]): the cover is all a receptor
-/// reads, so a shut unit given here would be read, and one left to be
-/// judged after it could stand in for an open unit beneath it.
+/// reads, so a shut unit given here would be read.
 #[must_use]
 pub fn cover<'a>(wanted: impl IntoIterator<Item = &'a Unit>) -> Vec<Unit> {
-    let mut sorted: Vec<&Unit> = wanted.into_iter().collect();
-    sorted.sort_unstable();
-    // A unit sorts just ahead of everything beneath it, so each one
-    // already covered follows the unit that covers it, with nothing but
-    // others it covers between. That holds because units order by their
-    // source and then part by part, never by how they are written: as
-    // written, `tern-2/4` would sort between `tern` and `tern/4` and
-    // part them (`a_unit_covers_by_whole_parts_and_within_its_source_alone`).
-    let mut cover: Vec<Unit> = Vec::new();
-    for unit in sorted {
-        if !cover.last().is_some_and(|last| last.holds(unit)) {
-            cover.push(unit.clone());
-        }
-    }
+    let mut cover: Vec<Unit> = wanted.into_iter().cloned().collect();
+    cover.sort_unstable();
+    cover.dedup();
     cover
 }
 

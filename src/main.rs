@@ -323,9 +323,10 @@ enum Action {
     /// and what the unit holds now. `--after` leaves out those that
     /// haven't moved since a count read before, and `--wait` waits for
     /// one to move, so a cell that waits needn't ask again and again.
-    /// Answered only to the
-    /// session that is that cell: any other asker ends 77, as one asking
-    /// where no node answers, or a node too old to, ends 69.
+    /// Answered to the session that is that cell, and to the person's
+    /// own login, which reads any cell's of its machine: any other
+    /// asker ends 77, as one asking where no node answers, or a node
+    /// too old to, ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
     /// Prints how the realm's network stands, for a daily read.
@@ -1804,9 +1805,10 @@ enum ReceptorAct {
     /// Prints what this machine's cells want read of a source.
     ///
     /// The cover of every sense the node has taken of SOURCE, a unit a
-    /// line in the order units sort by: each wanted unit that no other
-    /// wanted unit holds, and nothing of which cell wants it. A receptor
-    /// reads these and no more, and only of a run that ended well: one
+    /// line in the order units sort by: each wanted unit once, a change
+    /// wanted by its number beside its repository wanted whole, and
+    /// nothing of which cell wants it. A receptor reads these and no
+    /// more, and only of a run that ended well: one
     /// that didn't says nothing of what is wanted. No line and a run
     /// that ended well mean no sense of that source is taken here, as
     /// of a word no unit opens with, since no list of sources is kept.
@@ -1832,7 +1834,8 @@ enum ReceptorAct {
 /// Which cell's senses to read.
 #[derive(clap::Args)]
 struct SensedAsked {
-    /// The cell's address, which is the asking session's own.
+    /// The cell's address: the asking session's own, or from the
+    /// person's own login any cell's of this machine.
     #[arg(long)]
     cell: String,
     /// Only what moved after this count, a `seq` read before.
