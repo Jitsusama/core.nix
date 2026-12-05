@@ -465,9 +465,10 @@ if [[ ${said} != *"none of its 3 merges signed"* ]]; then
   echo "FAIL landing a train says whether its merges are signed: ${said}" >&2
   failed=1
 fi
-if [[ ${said} == *"didn't make this train"* ]]; then
-  echo "FAIL landing a train this checkout made speaks for its signatures," \
-    "not of its headers alone: ${said}" >&2
+# The line ends at the count, whatever a later sentence is worded as.
+if [[ ${said} != *"none of its 3 merges signed." ]]; then
+  echo "FAIL landing a train this checkout made says nothing after" \
+    "whether its merges are signed: ${said}" >&2
   failed=1
 fi
 points refs/heads/main "${tip}" "main moves to the train's tip"
@@ -544,22 +545,76 @@ onward=$(commit onward)
 rode goes "riding ${onward:0:12};" \
   "a train made on a signed main where git shows signatures" make "${onward}"
 git config --unset log.showSignature
-# A train this checkout never pushed, as one made in another checkout
-# is, signed by whoever made it. It lands, since the gate judges its tip
-# as it does any other, but said to be signed only as its headers say:
-# until 5 December 2026 it was said to be signed just as one made here
-# is, on a header anyone who can push a branch can write. Main's gate
-# here is still the one that lands RACE_FIRST first, which as main's own
-# tip moves nothing.
-elsewhere=$(git commit-tree -S "${onward}^{tree}" -p "${sealed}" -p "${onward}" -m elsewhere)
+# That signed train, made here, lands said to be signed and no more:
+# the checkout wrote each signature itself. Main's gate here is still
+# the one that lands RACE_FIRST first, which as main's own tip moves
+# nothing.
+here=$(made)
+pass "${here}"
+RACE_FIRST=${sealed} rode goes "main is now ${here:0:12}" \
+  "a signed train this checkout made lands" land "${here}"
+if [[ ${said} != *"each of its 1 merges signed." ]]; then
+  echo "FAIL landing a signed train this checkout made says nothing after" \
+    "whether its merges are signed: ${said}" >&2
+  failed=1
+fi
+
+# A train of one merge on `main` that this checkout never pushed, as one
+# made in another checkout is, said as its tip: `name` is its rider's
+# branch, and what follows is how the merge is written, -S for a signed
+# one. It is pushed and every check a merge waits for passed at it.
+stand_in() {
+  local main=$1 name=$2 rider tip
+  shift 2
+  git checkout -q -b "${name}" "${main}"
+  rider=$(commit "${name}")
+  tip=$(git commit-tree "$@" "${rider}^{tree}" -p "${main}" -p "${rider}" -m "${name}")
+  git push -q origin "${tip}:refs/heads/train/${tip:0:12}"
+  pass "${tip}"
+  echo "${tip}"
+}
+headers_only="This checkout has no record of making this train, so all it"
+headers_only+=" knows of those merges is their headers, which anyone who can"
+headers_only+=" push a branch can write."
+
+# A signed train this checkout never pushed, signed by whoever made it.
+# It lands, since the gate judges its tip as it does any other, but
+# said to be signed only as its headers say: until 5 December 2026 it
+# was said to be signed just as one made here is, on a header anyone
+# who can push a branch can write. It differs from the landing above in
+# the record alone.
+elsewhere=$(stand_in "${here}" elsewhere -S)
 merges "${elsewhere}" 1 signed "the stand-in for a train signed elsewhere is"
-git push -q origin "${elsewhere}:refs/heads/train/${elsewhere:0:12}"
-pass "${elsewhere}"
-RACE_FIRST=${sealed} rode goes \
-  "each of its 1 merges signed. This checkout didn't make this train, so that is only what its headers say" \
+RACE_FIRST=${here} rode goes "each of its 1 merges signed. ${headers_only}" \
   "a signed train this checkout didn't make lands, said to be signed only as its headers say" \
   land "${elsewhere}"
 points refs/heads/main "${elsewhere}" "a train made elsewhere lands as the gate lets it"
+
+# The same from a clone that never made a train, so keeps no record at
+# all, as whoever lands another's train is.
+afar=$(stand_in "${elsewhere}" afar -S)
+cd "${work}/peer"
+if [[ -e $(git rev-parse --git-common-dir)/merge-trains ]]; then
+  echo "FAIL the clone that made no train keeps a record of some" >&2
+  exit 1
+fi
+RACE_FIRST=${elsewhere} rode goes "each of its 1 merges signed. ${headers_only}" \
+  "a signed train lands from a clone with no record of any, said the same" \
+  land "${afar}"
+cd "${work}/tree"
+points refs/heads/main "${afar}" "a train lands from a clone that made none"
 git config --unset commit.gpgsign
+
+# An unsigned train made elsewhere has no header to doubt, so its
+# landing says it is unsigned and no more.
+plain=$(stand_in "${afar}" plain)
+merges "${plain}" 1 unsigned "the stand-in for an unsigned train made elsewhere is"
+RACE_FIRST=${afar} rode goes "main is now ${plain:0:12}" \
+  "an unsigned train this checkout didn't make lands" land "${plain}"
+if [[ ${said} != *"none of its 1 merges signed." ]]; then
+  echo "FAIL landing an unsigned train made elsewhere doubts headers it" \
+    "hasn't: ${said}" >&2
+  failed=1
+fi
 
 finish
