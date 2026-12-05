@@ -2971,6 +2971,23 @@ mod tests {
             ((8, None, 0.0_f64.to_bits()), false),
             "once nothing is there, its own login's record is read again"
         );
+        // A folder that is a link to itself can't be looked in, whoever
+        // asks.
+        let unlookable = home.path().join("loop");
+        std::os::unix::fs::symlink(&unlookable, &unlookable).expect("a link to itself");
+        let behind_a_fault = Sources {
+            found_queue: Some(unlookable.join("queue.json")),
+            ..sources.clone()
+        };
+        assert_eq!(
+            (
+                started_asked_and_felt(&behind_a_fault),
+                behind_a_fault.told_fault(now).is_some()
+            ),
+            ((0, None, kernel), true),
+            "a name that can't be looked for is taken as there, so a fault of its folder's \
+             never has its login's record speak for a door that may be keeping one"
+        );
     }
 
     #[test]

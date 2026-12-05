@@ -447,6 +447,64 @@ fn a_node_told_its_queue_s_record_by_its_unit_reads_it_and_keeps_it_from_what_it
     }
 }
 
+// Council 000050: nothing started a node that looks in its data home,
+// so the one line that has it look could go and every test still pass.
+// Only a kernel that says its pressure feels a room for the runs to be
+// said beside, so elsewhere this asks nothing.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_node_told_of_no_record_says_the_runs_of_the_one_in_its_data_home() {
+    if !Path::new("/proc/pressure/cpu").exists() {
+        return;
+    }
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let kept = home.join("d").join("mycelium");
+    fs::create_dir_all(&kept).expect("mycelium's folder of its data home");
+    let heartbeat = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past the epoch")
+        .as_secs();
+    let record = serde_json::json!({
+        "v": 1, "at": "2026-12-05T17:26:45.000Z", "heartbeat": heartbeat,
+        "room": {"vms": 0, "builds": 44, "running": {"run": 4}, "waiting": 0,
+            "runningCores": {"said": 52, "unsaid": 0}}
+    });
+    fs::write(kept.join("queue.json"), record.to_string()).expect("a door's record");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
+    let listed = mycelium(home, &["machines"])
+        .output()
+        .expect("machines runs");
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+    let first = listed.stdout.split(|byte| *byte == b'\n').next();
+    let machines: serde_json::Value =
+        serde_json::from_slice(first.unwrap_or_default()).expect("the machines, as JSON");
+    let room = &machines["Ok"]["Machines"][0]["room"];
+    assert_eq!(
+        (
+            room["takes"]["builds"].as_u64(),
+            room["in_hand"]["running"].as_u64(),
+            room["in_hand"]["cores"]["said"].as_u64()
+        ),
+        (Some(44), Some(4), Some(52)),
+        "its room says what the record found would start and has in hand: {room}"
+    );
+}
+
 // A unit that counted the node's start says so, and the node then
 // counts none: a start already counted beside its link is no second.
 #[test]

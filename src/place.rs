@@ -388,6 +388,12 @@ fn xdg(variable: &str, default: &[&str]) -> PathBuf {
         .unwrap_or_else(env::temp_dir)
 }
 
+/// The data home of an account whose `XDG_DATA_HOME` says `named` and
+/// whose home folder is `home`.
+fn data_home_of(_named: Option<&OsString>, _home: Option<PathBuf>) -> Option<PathBuf> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -439,6 +445,33 @@ mod tests {
             found_queue_in(Path::new("")),
             None,
             "as under one named empty"
+        );
+    }
+
+    #[test]
+    fn a_data_home_is_the_one_named_else_the_home_s_and_never_a_temporary_folder() {
+        let home = || Some(PathBuf::from("/home/tern"));
+        let named = OsString::from("/world/node/share");
+        assert_eq!(
+            data_home_of(Some(&named), home()),
+            Some(PathBuf::from("/world/node/share")),
+            "the folder its variable names"
+        );
+        assert_eq!(
+            data_home_of(None, home()),
+            Some(PathBuf::from("/home/tern/.local/share")),
+            "else the one under its home folder"
+        );
+        assert_eq!(
+            data_home_of(Some(&OsString::new()), home()),
+            Some(PathBuf::from("/home/tern/.local/share")),
+            "as where the variable is set to nothing"
+        );
+        assert_eq!(
+            data_home_of(None, None),
+            None,
+            "and none with neither: a record another account keeps is never looked for in \
+             the temporary folder, which any account may write"
         );
     }
 
