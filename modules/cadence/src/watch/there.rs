@@ -143,10 +143,10 @@ mod tests {
 
     /// The same of this machine, long since written, its pi started in
     /// the boot before.
-    fn earlier(state: &str) -> Option<Presence> {
+    fn earlier(state: &str) -> Presence {
         let mut made = seat(state, DAY, None);
         made.owner.as_mut().expect("an owner").boot_id = Some("then".to_owned());
-        Some(made)
+        made
     }
 
     /// A watcher of this machine's, one naming it or none among them, is
@@ -183,8 +183,8 @@ mod tests {
             (is(Some(seat("busy", 60, None)), &late, no), false),
             (is(Some(seat("busy", 60, Some("here"))), &late, no), false),
             (is(local("ended", None), &late, up), false),
-            (is(earlier("busy"), &late, up), false),
-            (is(earlier("parked"), &late, up), false),
+            (is(Some(earlier("busy")), &late, up), false),
+            (is(Some(earlier("parked")), &late, up), false),
             // A room's, by its presence: fresh, two hours old and past
             // them with a pid here, a little ahead and far ahead.
             (is(room("busy", 60), &[], no), true),
