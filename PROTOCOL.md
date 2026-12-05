@@ -875,21 +875,30 @@ Three seams shape a link:
   one under it, each as the mesh writes it and once; groups that
   are neither a list nor nothing are kept as none. That node cuts
   them so already, and this end cuts them again, since a worker's
-  node may be older than the rule or not what it says it is, and a
-  link carries a session a group's words by the groups its presence
-  lists. A presence is cut as it is said from then on: a record an
+  node may be older than the rule or not what it says it is. A link
+  judges a message to a group by the presences kept, so a worker is
+  carried one that a session within reach lists only where a
+  session of its own is kept listing it; a group no presence names
+  still goes over every link, a worker's too, so the cut closes no
+  more than that. A presence is cut as it is said from then on: a record an
   earlier build kept stands as it was until its session is said
   again, as each is when a link begins, and one never said again
   stays out of reach and counts nowhere ten minutes on. The log
   says how many groups it read a presence without, how many of
   them a peer's own, and the first three, a peer's own first, each
   cut to 40 characters and with why; the machine's own names and a
-  group listed twice are left out unsaid. It says so when that is
+  group listed twice are left out unsaid, and it says what that
+  means of the worker's node: older than the rule, to be updated,
+  or not what it says it is. It says so when that is
   more than this link has said of the session and it said nothing
   of it in the last minute, and counts a peer's own apart by the
   same rule, so one listed after more of other words is still
-  said. It remembers the latest 64 sessions it said so of, from
-  when the link began.
+  said. It remembers each count, not which were listed, so as many
+  of other words later are said no more, and a rise inside the
+  minute is said at the session's next presence past it. It
+  remembers the latest 64 sessions it said so of, from when the
+  link began, and says each count of no more than 64 in a minute,
+  as the worker's own node does.
   Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,

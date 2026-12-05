@@ -2211,7 +2211,8 @@ struct End<S> {
     /// groups that don't count, and those it last said lists a
     /// peer's own, so a node that keeps listing them is said once a
     /// session and a rise ([`Self::counted`]). Each remembers the
-    /// latest 64 sessions said of, and begins with the link.
+    /// latest 64 sessions said of, says of no more than 64 in a
+    /// minute, and begins with the link.
     uncounted: [listed::Said; 2],
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
@@ -4426,25 +4427,32 @@ impl<S: Store> End<S> {
     /// groups that count ([`crate::listed`]): what the worker's own
     /// node holds its sessions to as each says its presence, held
     /// again here before anything is judged or kept of it, since that
-    /// node may be older than the rule or not what it says it is. A
-    /// link carries a session a group's words by the groups its
-    /// presence lists, so one listing a peer's own group would be
+    /// node may be older than the rule or not what it says it is. What
+    /// is kept is what every session here reads of the worker's, and
+    /// what a link judges a message to a group by ([`usable::Lives`]):
+    /// a worker is carried one that a session within reach lists only
+    /// where a session of its own is kept listing it. So one kept
+    /// listing a peer's own group that the peer lists would be
     /// carried what is said to that peer, and a list of any length
-    /// would be read at every message. Groups that are no list are
-    /// read as none; the machine's own names and a group listed twice
-    /// are left out unsaid, as the worker's own node leaves them.
+    /// would be read at every message. The cut closes no more than
+    /// that: a group no presence names goes over every link, a
+    /// worker's too. Groups that are no list are read as none; the
+    /// machine's own names and a group listed twice are left out
+    /// unsaid, as the worker's own node leaves them.
     ///
     /// How many don't count is said, with the first
     /// [`UNCOUNTED_SHOWN`] and why, a peer's own ahead of the rest,
-    /// since those are the ones that would have carried another's
+    /// since those are the ones that could have carried another's
     /// words. It is said as the worker's own node says it of a
     /// session: when that is more than this link has said of the
     /// session and it said nothing of it in the last minute
     /// ([`listed::Said::rose`]). A peer's own are counted apart by the
     /// same rule, so one listed after a longer list of other words
-    /// is still said. The line is this end's only telling, so it
-    /// says what was read, kept or not: a presence then refused is
-    /// said of too.
+    /// is still said. Each is a count, not which were listed, so as
+    /// many of other words in a later presence are said no more. The
+    /// line is this end's only telling, so it says what was read,
+    /// kept or not, and what it means of the worker's node: a
+    /// presence then refused is said of too.
     fn counted(&mut self, mut frame: Frame) -> Frame {
         if !self.worker {
             return frame;
@@ -4487,7 +4495,8 @@ impl<S: Store> End<S> {
             said!(
                 "{} listed {dropped} groups for {session} that a worker's session can't \
                  list, {peers} of them a peer's own, so its presence is read without \
-                 them: {}",
+                 them, and its node, which lets them through, is older than the rule, \
+                 to be updated, or not what it says it is: {}",
                 self.other,
                 shown.join(", ")
             );
