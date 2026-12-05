@@ -2731,6 +2731,9 @@ fn split(
             );
             continue;
         }
+        // A tree that has ended, or one run as another account, has no
+        // environment to read, and then names no quest or session: it
+        // goes in the slice for no quest and its line says none.
         let environ = fs::read(format!("/proc/{}/environ", piece.root)).ok();
         let placed = by_quest
             .as_deref()
@@ -2793,6 +2796,8 @@ fn tell_scoped(
     environ: Option<&[u8]>,
     manager: &str,
 ) {
+    // A parent that has ended has no name to read, and the line then says
+    // it has gone, which is what the failed read means.
     let comm = fs::read_to_string(format!("/proc/{}/comm", piece.ppid)).ok();
     let cgroup = cgroup_of(piece.ppid, manager);
     let parent = whose::Parent {

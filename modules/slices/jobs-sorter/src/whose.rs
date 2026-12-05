@@ -130,7 +130,11 @@ mod tests {
             comm: Some("systemd"),
             cgroup: None,
         };
-        assert!(said(&made, &outside, None, None).contains("started by systemd (1), session none"));
+        assert_eq!(
+            said(&made, &outside, None, None),
+            "Gave sh (10) work-10-1.scope in jobs-work.slice, from jobs.service, started by \
+             systemd (1), session none, quest none."
+        );
     }
 
     #[test]
@@ -141,8 +145,10 @@ mod tests {
             comm: Some("p\ni"),
             cgroup: None,
         };
-        let line = said(&made, &parent, Some("s\ns"), None);
-        assert!(!line.contains('\n'));
-        assert!(line.contains(r"a\nb") && line.contains(r"p\ni") && line.contains(r"s\ns"));
+        assert_eq!(
+            said(&made, &parent, Some("s\ns"), None),
+            "Gave a\\nb (3) work-3-1.scope in j.slice, from jobs.service, started by p\\ni (2), \
+             session s\\ns, quest none."
+        );
     }
 }
