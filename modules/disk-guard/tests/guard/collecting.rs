@@ -2224,8 +2224,10 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
 fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
     // Back in their own batches, at the head of the order, four of them
     // gave a batch up as stale, and a stale batch withdrew the listing.
+    // Nix names four before giving up, and the fifth, unnamed, is held as
+    // long, rather than offered again each pass.
     let store = Store::new();
-    let alive = ["aaa", "bbb", "ccc", "ddd"].map(|name| {
+    let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
         fs::write(path.with_extension("alive"), "").unwrap();
         path
