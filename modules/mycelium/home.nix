@@ -647,6 +647,7 @@ in
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
+    { inherit (pace) warnings; }
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     # Warned of rather than refused, so a machine lending models before
