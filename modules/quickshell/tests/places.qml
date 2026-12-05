@@ -1215,9 +1215,9 @@ QtObject {
             true);
         expect("and one that is no text names none, the helper's own guard",
             Reopening.plainId(7), false);
-        // The marks themselves take an id of any name, as the restore list's
-        // ids reach them unasked: marked again, handed back and kept past
-        // another's going.
+        // The marks themselves take an id of any name, whatever a way in
+        // asks of one before it words it: marked again, handed back and
+        // kept past another's going.
         const dunder = Reopening.handingBack({ begun: {}, handedBack: {} }, "__proto__", 1000,
             2500);
         expect("one named __proto__ is marked and handed back as any other",
