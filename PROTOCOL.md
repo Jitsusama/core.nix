@@ -2119,7 +2119,17 @@ A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
 each other: the journey and the log keep both ends' entries, and any
 other file keeps the far end's beside it as `<file>.from-<machine>`,
-written and told once for each copy that comes. A copy beside from an
+written and told once for each copy that comes. Where one copy only
+begins the other, both holding something, the shorter is behind the
+longer and not apart from it, as a room's copy of a day's journal is
+that home has added to since: the longer stands on both ends, nothing
+is put beside and no session is told, and where it is the settling
+node's own that stands, its log says so once. Where it is the other
+end's, that end holds it from then at the version the settling node
+took it at, said back, so a wait for the quest to reach it reads the
+file held, and what it changes next is a change to that one copy. A
+copy cut short on one end reads as one not yet added to, so it comes
+back whole. A copy beside from an
 earlier clash may be the only one of what it holds, so a later copy is
 written over it only where it begins with it, and so holds all it held;
 any other goes beside under a name of its own, `<file>.from-<machine>.2`,
@@ -3866,9 +3876,20 @@ from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
-node in a container says its host's. The room is `null` where the
-queue's record is of another shape or unwritten for two minutes, since
-a harness that stopped is a fault no reading should hide; where the
+node in a container says its host's. Where the node is told of a
+queue's record another account keeps, as a room's worker does, the room
+is still its kernel's and only `takes` is the record's, of none where
+nobody keeps it: the record is a session's word, so its memory,
+pressure and limits are never read. Such a record is read only as a
+plain file of 64 KiB or less, never through a link or a pipe, and is
+kept by nobody once its heartbeat is two minutes from the node's clock
+either way. One that isn't there, can't be read, is no record or is of
+another shape takes none too. A node told of such a record no longer reads its
+own login's for its room, so that one gone stale no longer makes the
+room `null`; whose work is queued is still read from its own login's.
+Untold, the room is `null` where its own login's record is of another
+shape or unwritten for two minutes, since a harness that stopped is a
+fault no reading should hide; told or not, where the
 machine runs within another and its host's word has lapsed, since its
 kernel doesn't see its host's work; and where its kernel can't say all
 of its pressure and memory free, as a Mac's. A machine keeps no reserve
