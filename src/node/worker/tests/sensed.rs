@@ -3,6 +3,7 @@
 //! told, only where the node's own start line opens it, every unit so
 //! told marked as the lanes' account's word.
 
+use std::io::BufRead as _;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::super::super::Given;
 use super::super::super::tests::alone_with;
+use super::reads::started;
 use super::{Client, own_uid, worker_within};
 use crate::store::memory::Memory;
 
@@ -20,18 +22,23 @@ const TERN: &str = "changes/git.example/jsama/tern/12";
 const UNSENSED: &str = "changes/git.example/jsama/tern/99";
 /// A change of another repository open to every cell.
 const SKIFF: &str = "changes/git.example/jsama/skiff/3";
+/// A change of a repository open only to a cell in no fence.
+const OSPREY: &str = "changes/git.example/jsama/osprey/5";
 
-/// A room's node in `dir`: its table opens both repositories to every
-/// cell, it holds `5e551011`, which this process runs in where
-/// `program` is its `4242`, and its worker socket takes and says what
-/// cells sense only where `opens`, as its start line would.
+/// A room's node in `dir`: its table opens two repositories to every
+/// cell and a third to one in no fence, it holds `5e551011`, which this process runs in where
+/// `program` is its `4242`, started at a time the node can read, and
+/// its worker socket takes and says what cells sense only where
+/// `opens`, as its start line would.
 fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     let table = dir.join("senses.json");
     let open = [
         "changes/git.example/jsama/tern",
         "changes/git.example/jsama/skiff",
     ];
-    std::fs::write(&table, json!({"open": open}).to_string()).expect("the table is written");
+    let unfenced = ["changes/git.example/jsama/osprey"];
+    let opens_to = json!({"open": open, "unfenced": unfenced});
+    std::fs::write(&table, opens_to.to_string()).expect("the table is written");
     for (path, mode) in [(dir, 0o700), (&table, 0o600)] {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("it is shut");
     }
@@ -42,7 +49,38 @@ fn room(dir: &Path, program: Option<u32>, opens: bool) -> Given {
     given.senses = Some(table);
     given.receptors = Some(dir.join("receptors"));
     given.runs.declarers = vec![0, 65534, own_uid()];
+    given.logs = dir.join("logs");
+    given.hosts = dir.join("hosts");
+    started(dir, 500);
     given
+}
+
+/// Says under `dir`, in the stand-ins a [`room`] there looks at, that
+/// the pi `owner`, by its id and when it started, runs in no fence and
+/// holds the log of `session` open: all a look needs to tell that
+/// session unfenced.
+fn runs_pi(dir: &Path, owner: (i32, u64), session: &str) {
+    let (pid, ticks) = owner;
+    let process = dir.join("proc").join(pid.to_string());
+    std::fs::create_dir_all(process.join("fd")).expect("its folder is made");
+    let group = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
+                 mycelium-pi-f3d9.scope\n";
+    let zeros = "0 ".repeat(17);
+    for (file, holds) in [
+        ("status", "Name:\tpi\nPPid:\t1\n".to_owned()),
+        ("cgroup", group.to_owned()),
+        ("stat", format!("{pid} (pi) S 1 {zeros}{ticks} 0 0\n")),
+        ("environ", "HOME=/home/jsama\0".to_owned()),
+    ] {
+        std::fs::write(process.join(file), holds).expect("it is written");
+    }
+    let logs = dir.join("logs").join("--home-jsama--");
+    std::fs::create_dir_all(&logs).expect("pi's logs are made");
+    let log = logs.join(format!("2026-11-15T12-00-00-000Z_{session}.jsonl"));
+    let opens = format!("{{\"type\":\"session\",\"id\":\"{session}\"}}\n");
+    std::fs::write(&log, opens).expect("its log is written");
+    let log = std::fs::canonicalize(log).expect("its real path");
+    std::os::unix::fs::symlink(log, process.join("fd").join("3")).expect("held open");
 }
 
 /// The presence of the cell at `address`, kept as `session`, that
@@ -169,6 +207,7 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
                 .is_some_and(|why| why.contains("only what was found")),
             "{after}"
         );
+        assert!(reader.hung_up(), "and its connection ends");
         // A connection says no more than a few times what a node
         // holds, so no one of the account's keeps the node reading.
         let mut long = Client::connect(&worker);
@@ -182,6 +221,7 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
                 .is_some_and(|why| why.contains("8 sayings")),
             "{ninth}"
         );
+        assert!(long.hung_up(), "and its connection ends");
         let other = json!({"Found": {"source": "issues", "lines": []}});
         let other = Client::connect(&worker).ask(&other);
         assert!(
@@ -194,6 +234,10 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
         let read = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
         let records = read["Ok"]["Sensed"].as_array().expect("its records");
         assert_eq!(records.len(), 1, "its own sense's record alone: {read}");
+        assert_eq!(
+            records[0]["by"], "worker",
+            "how the record stands is the worker account's word too: {read}"
+        );
         let told = records[0]["told"].as_array().expect("what it was told");
         assert_eq!(told.len(), 1, "{read}");
         assert_eq!(
@@ -212,19 +256,64 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
             json!({"Ok": {"Sensed": []}}),
             "and nothing that hasn't moved since the count it read"
         );
-        let anothers = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "4UHC5Q"}}));
-        assert!(
-            anothers["Ok"]["Unheld"]
-                .as_str()
-                .is_some_and(|why| why.contains("runs no cell that senses by that address")),
-            "an address is no secret, so naming another cell's reads nothing: {anothers}"
-        );
-        assert!(!anothers.to_string().contains("skiff"), "{anothers}");
         let rested = std::fs::read_to_string(&rests).expect("the tray rests");
         assert!(
             rested.contains("\"lanes\":true"),
             "that lanes say into the tray rests with it: {rested}"
         );
+    })
+    .await
+    .expect("the worker's side ran");
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
+
+// Which session a hold runs is that hold's own word, and so is the
+// wake its presence names where a session writes its own. So a lane
+// reads by it only what any cell of the machine might: of a cell in no
+// fence that names this lane's hold, the records of units open to
+// every cell and none of one open to the unfenced alone. A cell of
+// another hold, or of another machine, it reads nothing of, though an
+// address is no secret.
+#[tokio::test]
+async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let wake = |hold: &str| json!(crate::hold::wake(&dir.path().join("held"), hold));
+    let mut unfenced = sensing("01c3", "8HOME1", &[TERN, OSPREY]);
+    unfenced["owner"] = json!({"pid": 5151, "startTicks": 700});
+    unfenced["wake"] = wake("5e551011");
+    store.start_here("01c3", unfenced, true);
+    let mut other = sensing("01a1", "4UHC5Q", &[SKIFF]);
+    other["wake"] = wake("b0b0d1ce");
+    store.start_here("01a1", other, true);
+    let mut away = sensing("01d4", "9AWAY1", &[TERN]);
+    away["wake"] = wake("5e551011");
+    store.start_elsewhere("01d4", "osprey", away);
+    let worker = dir.path().join("worker").join("socket");
+    let given = room(dir.path(), Some(4242), true);
+    runs_pi(dir.path(), (5151, 700), "01c3");
+    let (stop, node) = alone_with(&store, &socket, given);
+    tokio::task::spawn_blocking(move || {
+        // All three are in the cover, so the unfenced cell's sense of
+        // what only it may be told was taken.
+        covered(&socket, 3);
+        let own = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "8HOME1"}}));
+        let records = own["Ok"]["Sensed"].as_array().expect("its records");
+        assert_eq!(records.len(), 1, "{own}");
+        assert_eq!(records[0]["said"], TERN, "{own}");
+        assert!(!own.to_string().contains("osprey"), "{own}");
+        for cell in ["4UHC5Q", "9AWAY1"] {
+            let anothers = Client::connect(&worker).ask(&json!({"Sensed": {"cell": cell}}));
+            assert!(
+                anothers["Ok"]["Unheld"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("runs no cell that senses by that address")),
+                "naming another's cell reads nothing: {anothers}"
+            );
+            assert!(!anothers.to_string().contains("jsama"), "{anothers}");
+        }
     })
     .await
     .expect("the worker's side ran");
@@ -270,9 +359,10 @@ async fn a_tray_lanes_said_into_marks_what_it_tells_after_its_node_starts_again(
     node.await.expect("the node ended").expect("it ended well");
 }
 
-// A lane waits as a cell does on the node's own socket: one ask held
+// A lane waits as a cell does on the node's own socket: an ask held
 // until a record of its own moves, or answered with none once its
-// time passes.
+// time passes; four a session at once; and let go as its asker hangs
+// up, which is the one bound this road adds.
 #[tokio::test]
 async fn a_lane_waits_through_the_worker_socket_for_what_it_senses_to_move() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -285,9 +375,11 @@ async fn a_lane_waits_through_the_worker_socket_for_what_it_senses_to_move() {
         covered(&socket, 1);
         let read = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
         let seq = read["Ok"]["Sensed"][0]["seq"].as_u64().expect("a count");
-        let quiet = json!({"SensedWithin": {"cell": "7WRKR1", "after": seq, "within": 1}});
+        let wait = |within: u32| {
+            json!({"SensedWithin": {"cell": "7WRKR1", "after": seq, "within": within}})
+        };
         assert_eq!(
-            Client::connect(&worker).ask(&quiet),
+            Client::connect(&worker).ask(&wait(0)),
             json!({"Ok": {"Sensed": []}}),
             "a wait that nothing moved in"
         );
@@ -299,22 +391,50 @@ async fn a_lane_waits_through_the_worker_socket_for_what_it_senses_to_move() {
                 .is_some_and(|why| why.contains("how long")),
             "{unbounded}"
         );
-        let mut waiting = Client::connect(&worker).patient(Duration::from_secs(20));
-        waiting.say(&json!({"SensedWithin": {"cell": "7WRKR1", "after": seq, "within": 60}}));
-        // Said once the wait stands, or it is answered at once all the same.
-        std::thread::sleep(Duration::from_millis(200));
+        let mut waiting: Vec<Client> = (0..4)
+            .map(|_| {
+                let mut one = Client::connect(&worker).patient(Duration::from_secs(20));
+                one.say(&wait(60));
+                one
+            })
+            .collect();
+        // A fifth is refused once the four stand, which is how this
+        // knows they do; asked before then it waits no time.
+        let fifth_refused = |refused: bool| {
+            let began = Instant::now();
+            loop {
+                let fifth = Client::connect(&worker).ask(&wait(0));
+                let full = fifth["Err"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("wait already"));
+                if full == refused {
+                    return;
+                }
+                assert!(
+                    began.elapsed() < Duration::from_secs(20),
+                    "a fifth wait was never answered {fifth} as one {refused} is"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        fifth_refused(true);
+        // One whose asker hangs up is left, so a fifth is taken again.
+        drop(waiting.pop());
+        fifth_refused(false);
         let said = json!({"Found": {"source": "changes", "lines": [line(TERN, "draft", "no")]}});
         assert_eq!(
             Client::connect(&worker).ask(&said)["Ok"]["Found"]["moved"],
             1
         );
-        let moved = waiting.next();
-        let told = &moved["Ok"]["Sensed"][0]["told"][0];
-        assert_eq!(
-            [&told["unit"], &told["by"]],
-            [&json!(TERN), &json!("worker")],
-            "{moved}"
-        );
+        for one in &mut waiting {
+            let moved = one.next();
+            let told = &moved["Ok"]["Sensed"][0]["told"][0];
+            assert_eq!(
+                [&told["unit"], &told["by"]],
+                [&json!(TERN), &json!("worker")],
+                "{moved}"
+            );
+        }
     })
     .await
     .expect("the worker's side ran");
@@ -338,6 +458,12 @@ async fn a_process_in_no_hold_reads_no_cells_tray_through_the_worker_socket() {
     let (stop, node) = alone_with(&store, &socket, room(dir.path(), None, true));
     tokio::task::spawn_blocking(move || {
         covered(&socket, 1);
+        // A reader runs in no hold, and is taken all the same.
+        let said = json!({"Found": {"source": "changes", "lines": [line(SKIFF, "draft", "no")]}});
+        assert_eq!(
+            Client::connect(&worker).ask(&said)["Ok"]["Found"]["moved"],
+            1
+        );
         for asked in [
             json!({"Sensed": {"cell": "4UHC5Q"}}),
             json!({"SensedWithin": {"cell": "4UHC5Q", "within": 30}}),
@@ -350,6 +476,90 @@ async fn a_process_in_no_hold_reads_no_cells_tray_through_the_worker_socket() {
                 "{asked} was answered {answer}"
             );
             assert!(!answer.to_string().contains("skiff"), "{answer}");
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
+
+// A read is answered though its asker says no more: one that closes
+// its side once it has asked, as a pipe's end does, left no wait, so
+// its close is no hang-up to drop the answer for.
+#[tokio::test]
+async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    tokio::task::spawn_blocking(move || {
+        let _present = lane(&worker);
+        covered(&socket, 1);
+        // More than once, since which is seen first, the ask's answer
+        // or its asker's close, is the node's to choose.
+        for _ in 0..24 {
+            let mut asking = Client::connect(&worker).patient(Duration::from_secs(20));
+            asking.say(&json!({"Sensed": {"cell": "7WRKR1"}}));
+            asking
+                .writing
+                .shutdown(std::net::Shutdown::Write)
+                .expect("its side closes");
+            let mut answer = String::new();
+            asking.lines.read_line(&mut answer).expect("it is read");
+            assert!(
+                answer.starts_with("{\"Ok\":{\"Sensed\":["),
+                "it was answered {answer:?}"
+            );
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+}
+
+// The process that reads is the one that connected only where the node
+// can tell when it started: one whose start can't be read is told from
+// no other that took its number since, as the socket's other reads
+// judge it.
+#[tokio::test]
+async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
+    let stat = dir
+        .path()
+        .join("proc")
+        .join(std::process::id().to_string())
+        .join("stat");
+    tokio::task::spawn_blocking(move || {
+        let _present = lane(&worker);
+        covered(&socket, 1);
+        let read = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
+        assert!(
+            read["Ok"]["Sensed"].is_array(),
+            "one whose start is read reads: {read}"
+        );
+        assert!(
+            !read.to_string().contains("worker"),
+            "unmarked, since no lane said into the tray: {read}"
+        );
+        std::fs::remove_file(&stat).expect("its start is unsaid");
+        for asked in [
+            json!({"Sensed": {"cell": "7WRKR1"}}),
+            json!({"SensedWithin": {"cell": "7WRKR1", "within": 30}}),
+        ] {
+            let answer = Client::connect(&worker).ask(&asked);
+            assert!(
+                answer["Ok"]["Unheld"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("took its number")),
+                "{asked} was answered {answer}"
+            );
         }
     })
     .await
