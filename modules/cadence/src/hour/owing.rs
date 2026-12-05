@@ -113,8 +113,8 @@ fn quoted(text: &str) -> String {
 /// sentence it quotes opens with one.
 fn name_of(key: &str, line: &str) -> String {
     let first = line.split_whitespace().next().unwrap_or_default();
-    let parent = Some(line)
-        .filter(|_| key == UNTAKEN)
+    let parent = (key == UNTAKEN)
+        .then_some(line)
         .and_then(parent_of_childless);
     if OPENS_WITH_CELL.contains(&key) && address(first) {
         first.to_owned()
