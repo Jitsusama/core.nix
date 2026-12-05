@@ -40864,15 +40864,22 @@ exec sleep 30 >/dev/null 2>&1
         // That home is the one this machine's records give the account
         // its worker socket serves, found once as the node is made: here
         // the first account they name that isn't this one and whose
-        // home is another folder than this one's, so the node's own
-        // home found in its place would show.
+        // home is another folder than this one's, as those records and
+        // as its environment give it, so the node's own home found in
+        // its place would show.
         let own = rustix::process::geteuid().as_raw();
-        let ours = enters::home_of(own);
-        let accounts = fs::read_to_string("/etc/passwd").unwrap_or_default();
+        let ours = [enters::home_of(own), std::env::home_dir()];
+        let accounts = match fs::read_to_string("/etc/passwd") {
+            Ok(accounts) => accounts,
+            Err(error) => {
+                eprintln!("proved nothing: /etc/passwd here can't be read: {error}");
+                return;
+            }
+        };
         let another = accounts.lines().find_map(|line| {
             let uid = line.split(':').nth(2)?.parse::<u32>().ok()?;
             let home = enters::home_of(uid)?;
-            (uid != own && Some(&home) != ours.as_ref()).then_some((uid, home))
+            (uid != own && !ours.contains(&Some(home.clone()))).then_some((uid, home))
         });
         let Some((uid, home)) = another else {
             eprintln!(
@@ -40881,6 +40888,10 @@ exec sleep 30 >/dev/null 2>&1
             );
             return;
         };
+        eprintln!(
+            "account {uid}, whose home is {}, stands for the other",
+            home.display()
+        );
         let room = dir.path().join("room");
         fs::create_dir(&room).expect("made");
         let given = Given {
