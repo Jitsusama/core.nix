@@ -10,6 +10,13 @@
 //! holding anything else is refused whole: a reader that says one
 //! thing wrongly isn't believed about the rest of it.
 //!
+//! What is held of a change is held one way, however its reader wrote
+//! it, so the same state said twice never reads as a change: a time
+//! to the second, the names of failed checks in the order they sort
+//! and once each, a count as its digits. The names go with the
+//! checks: a line that says how the checks stand and names none says
+//! there are none, so a name never outlives the failure it was of.
+//!
 //! Every value is held as a term's value is written, so a sense's
 //! terms compare with it letter for letter. A check's name is a
 //! stranger's words. It is cut to a value's length and letters before
@@ -29,8 +36,17 @@ pub const SOURCE: &str = "changes";
 /// that names it.
 pub const FAILED: &str = "failed";
 
-/// The most names of failed checks held of one change.
+/// The most names of failed checks held of one change: the first of
+/// them as they sort.
 const MOST_FAILED: usize = 20;
+
+/// The longest a time is read, in bytes: one with nine digits to its
+/// second.
+const LONGEST_TIME: usize = 30;
+
+/// The fields that say how a change's checks stand, so a line saying
+/// either says which failed, if only that none did.
+const CHECKS: [&str; 2] = ["checks", "failing"];
 
 /// The longest a check's name is held, in letters.
 const LONGEST_NAME: usize = 100;
@@ -68,16 +84,22 @@ const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments
 /// What `line`, one a reader of [`SOURCE`] said, holds: the change and
 /// each field as it is held.
 ///
+/// A line that says how the checks stand and leaves `failed` out is
+/// held as naming none. One that leaves `ends` out ends as its `state`
+/// says, and goes on where it says none.
+///
 /// # Errors
 ///
-/// When it is no object of `unit`, `fields` and `ends` alone; when its
-/// unit is no change of this source, a repository and a number under a
-/// host; or when a field is none of this source's or holds what that
-/// field may not. Why names the field and never says a value back.
+/// When it is no object of `unit`, `fields` and `ends` alone, or is
+/// its reader's word that it couldn't read the unit, an object holding
+/// `refused`; when its unit is no change of this source, a repository
+/// and a number under a host; when a field is none of this source's
+/// or holds what that field may not; or when `ends` and `state`
+/// disagree. Why names the field and never says a value back.
 pub fn said(line: &Value) -> Result<Said, String> {
     let line = line.as_object().ok_or("a line is an object")?;
     if line.contains_key("refused") {
-        return Err("its reader refused the unit".to_owned());
+        return Err("its reader couldn't read the unit".to_owned());
     }
     if let Some(other) = line
         .keys()
@@ -93,20 +115,14 @@ pub fn said(line: &Value) -> Result<Said, String> {
         .and_then(Value::as_str)
         .ok_or("a line names its unit")?;
     let unit = Unit::parse(unit)?;
-    let number = |part: &String| part.len() <= 10 && part.bytes().all(|each| each.is_ascii_digit());
     if unit.source() != SOURCE
         || unit.parts().len() != 4
-        || !unit.parts().last().is_some_and(number)
+        || !unit.parts().last().is_some_and(|part| numbers(part))
     {
         return Err(format!(
             "a line of {SOURCE} is of one change, {SOURCE}/HOST/OWNER/NAME/NUMBER"
         ));
     }
-    let ends = match line.get("ends") {
-        None => false,
-        Some(Value::Bool(ends)) => *ends,
-        Some(_) => return Err("ends is true or false".to_owned()),
-    };
     let said = line
         .get("fields")
         .and_then(Value::as_object)
@@ -119,7 +135,28 @@ pub fn said(line: &Value) -> Result<Said, String> {
         })?;
         fields.insert(field.clone(), held);
     }
+    if CHECKS.iter().any(|field| fields.contains_key(*field)) {
+        fields.entry(FAILED.to_owned()).or_default();
+    }
+    let over = fields
+        .get("state")
+        .map(|state| state.iter().all(|state| state != "open"));
+    let ends = match (line.get("ends"), over) {
+        (None, over) => over.unwrap_or(false),
+        (Some(Value::Bool(ends)), over) if over.is_none_or(|over| over == *ends) => *ends,
+        (Some(Value::Bool(_)), _) => {
+            return Err(
+                "ends is true once the state is merged or closed, and not before".to_owned(),
+            );
+        }
+        (Some(_), _) => return Err("ends is true or false".to_owned()),
+    };
     Ok(Said { unit, fields, ends })
+}
+
+/// Whether `part` numbers a change: 1 to 10 digits.
+fn numbers(part: &str) -> bool {
+    (1..=10).contains(&part.len()) && part.bytes().all(|each| each.is_ascii_digit())
 }
 
 /// Whether this source can ever answer `sense`, so a cell isn't left
@@ -127,18 +164,40 @@ pub fn said(line: &Value) -> Result<Said, String> {
 ///
 /// # Errors
 ///
-/// When its unit is beneath a change, which holds nothing beneath it,
-/// or a term of it names a field this source has none of.
+/// When its unit is of another source, is beneath a change, which
+/// holds nothing beneath it, or is a change by no number; when a term
+/// of it names a field this source has none of; or when no value a
+/// term names is one its field could hold.
 pub fn answers(sense: &Sense) -> Result<(), String> {
-    if sense.unit().parts().len() > 4 {
+    let unit = sense.unit();
+    if unit.source() != SOURCE {
+        return Err(format!("a unit of {SOURCE} opens with {SOURCE}"));
+    }
+    if unit.parts().len() > 4 {
         return Err(format!(
             "{SOURCE} holds nothing beneath a change, {SOURCE}/HOST/OWNER/NAME/NUMBER"
         ));
     }
-    match sense.fields().find(|field| shape(field).is_none()) {
-        Some(field) => Err(format!("{SOURCE} has no field {field}")),
-        None => Ok(()),
+    if unit.parts().len() == 4 && !unit.parts().last().is_some_and(|part| numbers(part)) {
+        return Err(format!(
+            "a change of {SOURCE} goes by a number, {SOURCE}/HOST/OWNER/NAME/NUMBER"
+        ));
     }
+    if let Some(field) = sense.fields().find(|field| shape(field).is_none()) {
+        return Err(format!("{SOURCE} has no field {field}"));
+    }
+    for (field, values) in sense.terms() {
+        let could = |value: &String| {
+            field == FAILED
+                || held(field, &Value::from(&value[..])).is_some_and(|held| held == [&value[..]])
+        };
+        if let Some(shape) = shape(field).filter(|_| !values.iter().any(could)) {
+            return Err(format!(
+                "the field {field} holds {shape}, and its term names none it could"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `key` as a refusal says it back: itself where a term's key could be
@@ -163,7 +222,7 @@ fn shape(field: &str) -> Option<String> {
     match field {
         "head" => Some("7 to 64 letters of lowercase hex".to_owned()),
         "updated" => Some("a time as 2026-12-04T19:00:00Z".to_owned()),
-        FAILED => Some(format!("at most {MOST_FAILED} names")),
+        FAILED => Some("a list of names".to_owned()),
         _ => None,
     }
 }
@@ -178,7 +237,9 @@ fn held(field: &str, value: &Value) -> Option<Vec<String>> {
     if COUNTS.contains(&field) {
         let count = match value {
             Value::Number(count) => count.as_u64(),
-            Value::String(digits) if !digits.is_empty() && digits.len() <= 9 => {
+            Value::String(digits)
+                if digits.len() <= 9 && digits.bytes().all(|each| each.is_ascii_digit()) =>
+            {
                 digits.parse::<u64>().ok()
             }
             _ => None,
@@ -196,15 +257,18 @@ fn held(field: &str, value: &Value) -> Option<Vec<String>> {
         "updated" => {
             let time = value
                 .as_str()
-                .filter(|time| time.len() <= 30 && time.ends_with('Z'))?;
-            time.parse::<jiff::Timestamp>().ok()?;
-            super::is_value(time).then(|| vec![time.to_owned()])
+                .filter(|time| time.len() <= LONGEST_TIME && time.ends_with('Z'))?;
+            let time: jiff::Timestamp = time.parse().ok()?;
+            let time = jiff::Timestamp::from_second(time.as_second()).ok()?;
+            Some(vec![time.to_string()])
         }
         FAILED => {
-            let names = value
-                .as_array()
-                .filter(|names| names.len() <= MOST_FAILED)?;
-            names.iter().map(|name| name.as_str().map(named)).collect()
+            let names: Option<BTreeSet<String>> = value
+                .as_array()?
+                .iter()
+                .map(|name| name.as_str().map(named))
+                .collect();
+            Some(names?.into_iter().take(MOST_FAILED).collect())
         }
         _ => None,
     }
@@ -251,14 +315,23 @@ pub fn read(before: Option<&Fields>, said: &Fields) -> (Fields, BTreeSet<String>
     (now, changed)
 }
 
-/// `fields` as the cell holding `sense` is told them: all of them
-/// where the sense names [`FAILED`] in a term, and otherwise all but
-/// the names, which are a stranger's words no cell is handed unasked.
+/// `fields` as the cell holding `sense` is told them. The names of
+/// failed checks are a stranger's words no cell is handed unasked:
+/// all of them go to a sense that asks what changed of them with
+/// `on`, only those a sense itself names in a term of [`FAILED`] go to
+/// that one, and any other sense is told none, the field left out.
 #[must_use]
 pub fn shown(fields: &Fields, sense: &Sense) -> Fields {
     let mut shown = fields.clone();
-    if !sense.names(FAILED) {
-        shown.remove(FAILED);
+    if sense.on().contains(FAILED) {
+        return shown;
+    }
+    let named = sense.terms().find(|(field, _)| *field == FAILED);
+    match (named, shown.get_mut(FAILED)) {
+        (Some((_, named)), Some(held)) => held.retain(|name| named.contains(name)),
+        _ => {
+            shown.remove(FAILED);
+        }
     }
     shown
 }

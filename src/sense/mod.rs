@@ -275,18 +275,23 @@ impl Sense {
         &self.unit
     }
 
-    /// Whether a term of this sense names `field`: `on` as a field
-    /// whose change is wanted, or a term of its own for what it may
-    /// hold.
-    #[must_use]
-    pub fn names(&self, field: &str) -> bool {
-        self.on.contains(field) || self.terms.contains_key(field)
-    }
-
     /// The fields its terms name: each `on` names, and each a term of
     /// its own says what it may hold.
     pub fn fields(&self) -> impl Iterator<Item = &str> {
         self.on.iter().chain(self.terms.keys()).map(String::as_str)
+    }
+
+    /// The fields whose change it asks to be told of, with `on`.
+    #[must_use]
+    pub fn on(&self) -> &BTreeSet<String> {
+        &self.on
+    }
+
+    /// Each term of its own: a field, and the values it may hold.
+    pub fn terms(&self) -> impl Iterator<Item = (&str, &BTreeSet<String>)> {
+        self.terms
+            .iter()
+            .map(|(field, values)| (&field[..], values))
     }
 
     /// Whether `event` is one this sense is told: of its unit or one
