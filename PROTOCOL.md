@@ -1146,7 +1146,12 @@ in `given` as given to that worker to write, by the node itself, and
 shared from here. Its
 files then come as a worker's of any quest given to write do, each a
 new file, and it is served on as any quest here is; the node's log
-says once which worker began which. At most 64 quests one worker began
+says once which worker began which. Only an end that is a worker by
+its way in, or that declares itself one, begins a quest. One served
+as a worker for speaking of a quest undeclared, as below, begins none
+while that link stands, even once it declares itself a worker: the
+mark is for good, and its node may yet answer that it is none. At most
+64 quests one worker began
 stand here at once, each marked in `begun` for good: one stands while
 this machine shares it, and for a day after it was begun, so a worker
 ending each it began begins no more for that. The next is refused and
@@ -1259,7 +1264,9 @@ saying falsely to a worker that it is no worker, or that it made the
 worker, is heard as the worker's home is: it reads the quests that
 worker shares and writes into them, as the home does, and the worker
 says what was written on to its home as its own, where a worker's
-files are taken only of a quest given to it to write. An end saying
+files are taken only of a quest given to it to write, as a quest that
+end plants on the worker is once the worker names it to its home, as
+one the worker began. An end saying
 falsely to a machine that is no worker that it is none either, or
 that it declares nothing, as a room on a link it dialled could, is
 shared with as the person's own: it is sent every quest that machine

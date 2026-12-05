@@ -892,12 +892,14 @@ impl Homed {
             (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
                 "{other} spoke of a quest having said nothing of what its machine declares, \
                  as an end whose node doesn't answer does, so until that node answers it is \
-                 shared only the quests given to it, and nothing it says of one is taken, as \
-                 with a worker"
+                 shared only the quests given to it, and of what it says of one only what \
+                 it was given to write is taken, as with a worker, though no quest it names \
+                 is taken up as one it began"
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
-                 it, and nothing it says of one is taken"
+                 it, and of what it says of one only what it was given to write is taken, a \
+                 quest it began among them"
             )),
             (_, _, Carrying::AsMade) => None,
         }
@@ -5122,8 +5124,15 @@ impl<S: Store> End<S> {
                 // Served as a worker in what is shared alone: the gates
                 // a worker's way in is given, and what a worker may not
                 // ask ([`Self::refused_of_worker`]), go by the way in.
+                // One that never said it is a worker begins no quest:
+                // that would mark for good what a slow node misled.
                 if carrying == Carrying::AsWorker {
-                    self.exchange = self.exchange.take().map(Exchange::for_worker);
+                    let served = if self.homed.there == There::Worker {
+                        Exchange::for_worker
+                    } else {
+                        Exchange::for_worker_undeclared
+                    };
+                    self.exchange = self.exchange.take().map(served);
                 }
                 self.homed.began_said(carrying, &self.other)
             }

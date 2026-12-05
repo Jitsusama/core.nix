@@ -837,8 +837,13 @@ pub struct Exchange {
     /// which it says whole, is told from one it named before.
     named: BTreeSet<String>,
     /// Whether the other end is a worker, which is served only the quests
-    /// it was given and has nothing it says of a quest taken.
+    /// it was given, and of what it says of a quest has only what it was
+    /// given to write taken.
     worker: bool,
+    /// Whether the other end is served as a worker though it never said
+    /// it is one ([`Self::for_worker_undeclared`]), so no quest it names
+    /// is taken up as one it began.
+    undeclared: bool,
     /// How the quests shared only for those under them stand with the
     /// other end: withheld, as from a worker, lifted but not yet taken up,
     /// or carried ([`Self::withhold_above`]).
@@ -1085,6 +1090,7 @@ impl Exchange {
             above_again: true,
             named: BTreeSet::new(),
             worker: false,
+            undeclared: false,
             above: Above::Carried,
             held_back: BTreeMap::new(),
             ungiven_holds: BTreeMap::new(),
@@ -1195,6 +1201,21 @@ impl Exchange {
             worker: true,
             above: Above::Withheld,
             ..self
+        }
+    }
+
+    /// This end's talk with an end served as a worker ([`Self::for_worker`])
+    /// that never said it is one and is none by its way in: one that
+    /// spoke of a quest having declared nothing, as a machine of the
+    /// person's own whose node is slow to answer does. It is served as a
+    /// worker is, but no quest it names is taken up as one it began
+    /// ([`Self::begin_theirs`]): that marks the quest for good, where the
+    /// link ends the minute the end says what it is.
+    #[must_use]
+    pub fn for_worker_undeclared(self) -> Self {
+        Self {
+            undeclared: true,
+            ..self.for_worker()
         }
     }
 
@@ -2742,7 +2763,7 @@ impl Exchange {
 
     /// Takes what the other end said, returning what this end says back.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        if self.worker {
+        if self.worker && !self.undeclared {
             self.begin_theirs(&say);
         }
         let say = self.over_ungiven(say);
