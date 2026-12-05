@@ -6062,8 +6062,9 @@ pub(crate) mod tests {
                 &offer("small", "0.12", None, &[])
             )
             .hard,
-            Vec::new(),
-            "a machine not yet made takes a name of its own, so it is another"
+            [Because::Unknown(other("tern"))],
+            "no machine is made to be another: the word passes over one standing, and \
+             is no lever to rent a new one beside it"
         );
     }
 

@@ -7354,15 +7354,60 @@ mod tests {
             said,
             ["tern turned the run away; asking for another machine"]
         );
+        // The next machine couldn't run it at all: it ends as that one
+        // ended, and what each said is already on its asker's screen.
+        let (code, asked, said) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("osprey", 255)],
+        );
+        assert_eq!((code, asked.len(), said.len()), (255, 2, 1));
+    }
+
+    #[test]
+    fn a_run_asked_again_keeps_every_need_it_had_and_each_machine_passed() {
+        let needs = |said: &[&str]| working(said).needs;
+        let (code, asked, _) = taken(
+            working(&["other=wren", "cores=12"]),
+            &[ended("tern", 75), ended("skiff", 75), ended("osprey", 0)],
+        );
+        assert_eq!(code, 0);
+        assert_eq!(
+            asked,
+            [
+                needs(&["other=wren", "cores=12"]),
+                needs(&["other=wren", "cores=12", "other=tern"]),
+                needs(&["other=wren", "cores=12", "other=tern", "other=skiff"]),
+            ],
+            "each asking passes every machine that turned it away, beside what its \
+             asker said, and never the last one alone"
+        );
+        // A machine it would only rather have is no machine named.
+        let rather = Work {
+            prefers: vec![need("machine=tern").expect("a need")],
+            ..working(&["cores=12"])
+        };
+        let (code, asked, _) = taken(rather, &[ended("tern", 75), ended("osprey", 0)]);
+        assert_eq!((code, asked.len()), (0, 2));
+    }
+
+    #[test]
+    fn a_run_that_only_prefers_cores_is_asked_once() {
+        // Preferred, cores only rank: it may have been sent where none
+        // were said free, and asked again it would run on every machine.
         let preferring = Work {
             prefers: vec![need("cores=12").expect("a need")],
             ..working(&[])
         };
-        let (code, asked, _) = taken(preferring, &[ended("tern", 75), ended("osprey", 0)]);
-        assert_eq!(
-            (code, asked.len()),
-            (0, 2),
-            "a run that only prefers the cores is asked again too"
+        let (code, asked, said) = taken(preferring, &[ended("tern", 75)]);
+        assert_eq!((code, asked.len(), said.len()), (75, 1, 0));
+    }
+
+    #[test]
+    fn other_is_a_need_naming_the_machine_to_pass_over() {
+        assert_eq!(need("other=tern"), Ok(Need::Other("tern".to_owned())));
+        assert!(
+            need("other=").is_err_and(|why| why.contains("a machine to pass over")),
+            "no name passes over no machine, so it is no need"
         );
     }
 
@@ -7381,24 +7426,30 @@ mod tests {
         assert_eq!(
             said.last().map(String::as_str),
             Some(
-                "turned away by tern, skiff, and no other machine takes it: no machine takes \
-                 it: osprey lacks 12 cores free"
+                "turned away by tern, skiff; asked again, the node answered: no machine \
+                 takes it: osprey lacks 12 cores free"
             ),
-            "each machine that turned it away, and why the rest don't take it"
+            "each machine that turned it away, and the node's own words for the rest, \
+             which may be of no machine at all"
         );
         let (code, asked, said) = taken(working(&["cores=12"]), &[refused]);
+        assert_eq!((code, asked.len()), (255, 1));
         assert_eq!(
-            (code, asked.len(), said.len()),
-            (255, 1, 1),
-            "a run no machine was ever sent couldn't run, as before"
+            said,
+            ["no machine takes it: osprey lacks 12 cores free"],
+            "a run no machine was ever sent couldn't run, as before, for the node's reason"
         );
-        // A node that sent it back where it was turned away is not asked
-        // a third time.
-        let (code, asked, _) = taken(
+        // A node that sent it back where it was turned away, as one too
+        // old to read `other` would, is not asked a third time.
+        let (code, asked, said) = taken(
             working(&["cores=12"]),
             &[ended("tern", 75), ended("tern", 75)],
         );
         assert_eq!((code, asked.len()), (75, 2));
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("turned away by tern, and the node sent it to tern again")
+        );
     }
 
     #[test]
