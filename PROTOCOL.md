@@ -1109,7 +1109,11 @@ isn't taken either, so no write fails for its path's length with its
 folders made and nothing counted: 512 is half what a Mac takes of a
 whole path. One the worker says it holds is never asked for, and is
 waited on as the file of a full quest is, until the worker says it
-holds it no longer; the log names the first of a quest on a link, and
+holds it no longer, no more than 10,000 of a quest on a link, those
+past them neither asked for nor waited on; one that is only the copy
+of this machine's the worker last held, changed here since, is no
+file of the worker's, and is said newer as any is. The log names the
+first of a quest on a link, and
 the quest's sessions are told once a link, without its name. Neither
 is waited on once the writing is taken back from the worker. A file is
 judged by the

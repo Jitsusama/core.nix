@@ -1226,7 +1226,6 @@ impl Exchange {
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
                 || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
-                || self.refuses_long(id, key, &shared)
             {
                 continue;
             }
@@ -1240,6 +1239,11 @@ impl Exchange {
                 if standing != Standing::Newer {
                     beside.insert(key.clone(), theirs.version.clone());
                 }
+                continue;
+            }
+            // Judged once it is known to be the worker's own writing: a
+            // copy only behind is on this end too, and newer.
+            if self.refuses_long(id, key, &shared) {
                 continue;
             }
             // A copy put beside and since taken away is asked again.
