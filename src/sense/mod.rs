@@ -48,10 +48,12 @@ use serde_json::Value;
 pub mod changes;
 mod cover;
 mod open;
+pub mod sources;
 mod wanted;
 
 pub use cover::cover;
 pub use open::Open;
+pub use sources::Sources;
 pub use wanted::{WANTED, source, wanted, wanted_roomed};
 
 /// The kind of standing want a sense is, as a presence says it.

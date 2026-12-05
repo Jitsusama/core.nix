@@ -2045,6 +2045,64 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_sense_of_a_source_the_table_says_is_held_to_what_that_source_answers() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = table_in(folder.path());
+        let text = json!({
+            "open": [TERN, "threads/harbour", "vault/pages"],
+            "sources": {"threads": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp", "replies": "count"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &declarers());
+        assert_eq!(why, None, "a table saying a source is taken");
+        let said = [
+            "threads/harbour/rooms/C0123ABCD on=latest",
+            "threads/harbour/rooms/general",
+            "threads/harbour/rooms/C0123ABCD on=title",
+            "threads/harbour/rooms/C0123ABCD replies=many",
+            "threads/harbour",
+            "vault/pages/12 on=title",
+        ];
+        let session = cell("AAAAAA", "skiff", "idle", &said);
+        let asked = sense::asked(&session.presence);
+        let cell = taken_by(asked, "AAAAAA", &open, Fence::Told(Kind::Strict));
+        assert_eq!(
+            units(&cell),
+            [
+                "threads/harbour/rooms/C0123ABCD",
+                "threads/harbour",
+                "vault/pages/12"
+            ],
+            "one its source could answer is taken, as is one of a source nothing is known of"
+        );
+        let refused: Vec<(&str, &str)> = cell
+            .refused
+            .iter()
+            .map(|refused| (&refused.id[..], &refused.why[..]))
+            .collect();
+        assert_eq!(
+            refused,
+            [
+                (
+                    "sense@1",
+                    "threads holds no such unit: this machine's table says how its units are \
+                     shaped"
+                ),
+                ("sense@2", "threads has no field title"),
+                (
+                    "sense@3",
+                    "the field replies of threads holds a count, and its term names none it \
+                     could"
+                ),
+            ],
+            "and one a said source can never answer is refused by its id, saying why"
+        );
+    }
+
     #[tokio::test]
     async fn a_cell_reads_what_it_is_told_and_no_other_session_does() {
         use crate::wire::Response;
