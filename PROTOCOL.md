@@ -1244,7 +1244,27 @@ Three seams shape a link:
   is kept listing only the addresses judged of it (the first 64 spelled
   as addresses, ASCII alone), less each such a session answers to, so
   a second lane of one quest on another room is kept and reached by its
-  id. It is kept listing only the groups a worker's session may
+  id. A session on another machine holds its names so only until
+  this node has seen that machine out of reach for ten minutes, and
+  its id for as long as it stands: a machine stopped or retired may
+  never leave the realm's records, and a session there says and
+  hears nothing here, so a worker's session that says the name then
+  is kept with it, its messages are taken, and other workers are
+  told of it with the name. One kept without the name meanwhile is
+  judged again as those minutes end. They are of time the node saw
+  the machine gone, so a node started after hours down gives a
+  machine that was linked as it stopped ten minutes to link again;
+  one out of reach before a node was killed, or one this run never
+  marked, is counted by the clock. Should the machine link again,
+  its session holds its names again where its presence is taken as
+  said: a worker's session kept with one meanwhile lists it until
+  its presence is next said, and a message it signs with it is
+  refused and the session told at its own address, as one kept
+  without it is. A worker's session that comes back is judged as
+  any worker's is, so a name another worker's session was kept with
+  meanwhile stays that one's. It is kept listing only
+  the groups a worker's
+  session may
   list, too, as the worker's own node counts them of what its
   session says (the worker socket, below): the first 64 of the
   mesh's shape, each of at most 128 bytes and none a peer's own or

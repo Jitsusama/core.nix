@@ -185,7 +185,7 @@ fn make(
     now: i64,
     linked: impl Fn(&str) -> Option<i64>,
 ) -> Made {
-    let held = held_by(presences);
+    let held = held_by(presences, now);
     let linked = asked_once(linked);
     let made: Made = presences
         .iter()
@@ -460,13 +460,17 @@ fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
 
 /// How many sessions standing go by each address, upper case, as
 /// addresses are matched: living, parked this boot or woken here, as a
-/// worker's word of a name is judged ([`super::stands`]).
+/// worker's word of a name is judged ([`super::stands`]), less the
+/// addresses of one on a machine long out of reach at `now`, which
+/// holds none against such a word ([`super::holds_name`]): a lane
+/// kept with a name so is told with it.
 /// A session answers to its own id too ([`super::names`]), so an id
 /// counts as one of its names, once.
-fn held_by(presences: &[Presence]) -> HashMap<String, usize> {
+fn held_by(presences: &[Presence], now: i64) -> HashMap<String, usize> {
     let mut held = HashMap::new();
     for presence in presences.iter().filter(|presence| super::stands(presence)) {
         let mut names = addresses(&presence.body);
+        names.retain(|name| super::holds_name(presence, name, now));
         let id = presence.session.to_ascii_uppercase();
         if !names.contains(&id) {
             names.push(id);
