@@ -195,10 +195,13 @@ mod tests {
 
     #[test]
     fn a_program_that_ignores_being_told_to_end_is_killed() {
+        // Three seconds, since the script must have said it is deaf
+        // before its time is up, and a loaded machine starts a shell
+        // late.
         let ran = script(
             "trap '' TERM; echo deaf; while :; do sleep 600; done",
             b"",
-            Duration::from_millis(300),
+            Duration::from_secs(3),
         );
         assert!(ran.stopped, "it ran past its time");
         assert_eq!(ran.said, b"deaf\n");

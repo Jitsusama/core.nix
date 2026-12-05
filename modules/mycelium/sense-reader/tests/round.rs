@@ -44,6 +44,9 @@ const TERN: &str = "changes/git.example/jsama/tern";
 struct Machine {
     folder: tempfile::TempDir,
     told: Told,
+    /// How long a program may take: the reader's own patience, unless a
+    /// case is of a program that never ends.
+    reading: Duration,
 }
 
 impl Machine {
@@ -56,6 +59,7 @@ impl Machine {
             told: Told {
                 hosts: std::collections::BTreeMap::new(),
             },
+            reading: Patience::default().reading,
         }
     }
 
@@ -105,7 +109,7 @@ impl Machine {
             credentials: credentials.is_dir().then_some(credentials.as_path()),
             now,
             patience: Patience {
-                reading: Duration::from_millis(500),
+                reading: self.reading,
                 ..Patience::default()
             },
         }
@@ -135,8 +139,24 @@ fn a_line_each<Said: ToString>(said: &[Said]) -> String {
         .collect()
 }
 
+/// Makes `script` a stand-in at `path`, copied into place by `cp` so this
+/// process never holds it open for writing. The cases run on threads, and
+/// a child one of them forks keeps every file open here until it runs its
+/// own program; a stand-in run meanwhile is refused as busy (ETXTBSY),
+/// which read as a node that didn't answer on a loaded machine.
 fn executable(path: &Path, script: &str) {
-    fs::write(path, script).expect("the stand-in is written");
+    let aside = path.with_extension("written");
+    fs::write(&aside, script).expect("the stand-in is written aside");
+    let copying = std::process::Command::new("cp")
+        .arg(&aside)
+        .arg(path)
+        .status()
+        .expect("cp runs");
+    assert!(
+        copying.success(),
+        "cp put no stand-in at {}",
+        path.display()
+    );
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("it is made to run");
 }
 
@@ -314,7 +334,7 @@ fn a_later_program_reads_what_the_earlier_said_and_its_fields_are_kept_over_them
 #[test]
 fn a_program_that_read_none_says_nothing_and_its_host_is_said_unread() {
     let mut machine = Machine::new();
-    machine.wants("home", &[TERN, "changes/forge/a/b/7", "changes/slow/a/b/1"]);
+    machine.wants("home", &[TERN, "changes/forge/a/b/7"]);
     let open = json!({"state": "open"});
     let git = machine.program(
         "git",
@@ -322,14 +342,8 @@ fn a_program_that_read_none_says_nothing_and_its_host_is_said_unread() {
         2,
     );
     let forge = machine.program("forge", &[holds("changes/forge/a/b/7", &open)], 1);
-    let slow = machine.at("slow");
-    executable(
-        &slow,
-        "#!/bin/sh\necho '{\"unit\": \"changes/slow/a/b/1\", \"fields\": {}}'\nsleep 600\n",
-    );
     machine.reads("git.example", vec![git, machine.at("missing")], None);
     machine.reads("forge", vec![forge], None);
-    machine.reads("slow", vec![slow], None);
 
     let (outcome, notes) = machine.round(&["home"], 1000);
 
@@ -338,13 +352,13 @@ fn a_program_that_read_none_says_nothing_and_its_host_is_said_unread() {
         Outcome {
             answered: names(&["home"]),
             read: names(&["forge"]),
-            unread: names(&["git.example", "slow"]),
+            unread: names(&["git.example"]),
             ..Outcome::default()
         }
     );
     assert_eq!(
         outcome.short().as_deref(),
-        Some("nothing read of git.example, slow")
+        Some("nothing read of git.example")
     );
     assert_eq!(
         machine.lines("found-home"),
@@ -360,13 +374,45 @@ fn a_program_that_read_none_says_nothing_and_its_host_is_said_unread() {
             "{} read nothing of git.example: it couldn't be run",
             machine.at("missing").display()
         ),
-        format!(
-            "{} read nothing of slow: it was stopped after 0 s",
-            machine.at("slow").display()
-        ),
     ] {
         assert!(notes.contains(&said), "{said} isn't in {notes}");
     }
+}
+
+#[test]
+fn a_program_that_never_ends_is_stopped_and_its_host_is_said_unread() {
+    let mut machine = Machine::new();
+    machine.wants("home", &["changes/slow/a/b/1"]);
+    let slow = machine.at("slow");
+    executable(
+        &slow,
+        "#!/bin/sh\necho '{\"unit\": \"changes/slow/a/b/1\", \"fields\": {}}'\nsleep 600\n",
+    );
+    machine.reads("slow", vec![slow], None);
+    // Only the program that never ends runs in this round, so a short
+    // patience can stop nothing that a loaded machine merely slowed.
+    machine.reading = Duration::from_millis(300);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(
+        outcome,
+        Outcome {
+            answered: names(&["home"]),
+            unread: names(&["slow"]),
+            ..Outcome::default()
+        }
+    );
+    assert_eq!(
+        machine.lines("found-home"),
+        Vec::<Value>::new(),
+        "what a stopped program printed is handed to no node"
+    );
+    let said = format!(
+        "{} read nothing of slow: it was stopped after 0 s",
+        machine.at("slow").display()
+    );
+    assert!(notes.contains(&said), "{said} isn't in {notes}");
 }
 
 #[test]
