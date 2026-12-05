@@ -1962,8 +1962,8 @@ const FOUND_AT_MOST: u64 = 64 << 20;
 /// became of them. A line that is no JSON is counted refused here and
 /// the rest still go; any refused, here or by the node, fails the run
 /// once all were handed over, each reason said once. A reading cut
-/// short part way fails saying what the node took before that, which
-/// cells are told of already, and prints no sum.
+/// short part way fails saying how far it got ([`cut_short`]), and
+/// prints no sum.
 fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Result<()> {
     use std::io::BufRead as _;
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
@@ -1979,61 +1979,21 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
             Err(_) => unread += 1,
         }
     }
-    let (mut moved, mut same, mut unwanted, mut refused) = (0, 0, 0, unread);
-    let mut reasons = BTreeSet::new();
-    if unread > 0 {
-        reasons.insert("a line is one JSON object".to_owned());
-    }
-    let sum = |moved: usize, same: usize, unwanted: usize, refused: usize| {
-        format!("moved {moved}, same {same}, unwanted {unwanted}, refused {refused}")
-    };
     let mut client = Client::connect(socket)?;
-    let mut took = 0;
+    let mut took = Took::default();
     let sayings = lines.chunks(mycelium::sense::changes::MOST_AT_ONCE);
     for (said, saying) in sayings.enumerate() {
-        let reply = say_found(&mut client, socket, said, source, saying).map_err(|error| {
-            if took == 0 {
-                return error;
-            }
-            // What was taken is told to cells already, and saying it
-            // again finds it as it was: so the failure says how far
-            // the reading got, for a caller not to read it as none.
-            let unsaid = lines.len() - took;
-            let before = sum(moved, same, unwanted, refused);
-            io::Error::new(
-                error.kind(),
-                format!("{error}; before that the node took {took} lines ({before}), and {unsaid} went unsaid"),
-            )
-        })?;
-        took += saying.len();
-        match reply {
-            Response::Found {
-                moved: more,
-                same: as_before,
-                unwanted: dropped,
-                refused: turned_back,
-                why,
-            } => {
-                moved += more;
-                same += as_before;
-                unwanted += dropped;
-                refused += turned_back;
-                reasons.extend(why);
-            }
-            other => {
-                return Err(io::Error::other(format!(
-                    "the node answered what was found with {other:?}"
-                )));
-            }
-        }
+        say_found(&mut client, socket, said, source, saying, &mut took)
+            .map_err(|cut| cut_short(cut, &took, saying.len(), lines.len(), unread))?;
     }
-    writeln!(
-        io::stdout().lock(),
-        "{}",
-        sum(moved, same, unwanted, refused)
-    )?;
+    let refused = took.refused + unread;
+    writeln!(io::stdout().lock(), "{}", took.sum(refused))?;
     if refused == 0 {
         return Ok(());
+    }
+    let mut reasons = took.why;
+    if unread > 0 {
+        reasons.insert("a line is one JSON object".to_owned());
     }
     let reasons: Vec<String> = reasons.into_iter().collect();
     Err(io::Error::other(format!(
@@ -2042,35 +2002,135 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
     )))
 }
 
+/// What a node answered of the lines a reader said to it so far.
+#[derive(Default)]
+struct Took {
+    /// The lines it answered for.
+    lines: usize,
+    /// Those whose units moved, or were first read.
+    moved: usize,
+    /// Those whose units hold what they held.
+    same: usize,
+    /// Those of a unit no cell there senses.
+    unwanted: usize,
+    /// Those it refused, which counts none this command never said.
+    refused: usize,
+    /// Why it refused them, each reason once.
+    why: BTreeSet<String>,
+}
+
+impl Took {
+    /// What became of the lines, `refused` of them refused.
+    fn sum(&self, refused: usize) -> String {
+        let Self {
+            moved,
+            same,
+            unwanted,
+            ..
+        } = self;
+        format!("moved {moved}, same {same}, unwanted {unwanted}, refused {refused}")
+    }
+}
+
+/// A saying that got no answer to count: why, and whether it was sent
+/// with no refusal coming back, when the node may have taken its lines
+/// all the same.
+struct Cut {
+    /// Why no count came of it.
+    error: io::Error,
+    /// Whether it was sent and not refused.
+    sent: bool,
+}
+
+/// The failure of a reading that `cut` ended part way, the saying it
+/// ended on holding `last` of the `all` lines there were to say and
+/// `unread` more being no JSON. What a node took is told to cells
+/// already, and said again it is found as it was: so where any was
+/// taken, or may have been, the failure says how far the reading got,
+/// for a caller not to read it as none. What the node refused is kept
+/// apart from what this command never said to it.
+fn cut_short(cut: Cut, took: &Took, last: usize, all: usize, unread: usize) -> io::Error {
+    let maybe = if cut.sent { last } else { 0 };
+    if took.lines == 0 && maybe == 0 {
+        return cut.error;
+    }
+    let mut far = Vec::new();
+    if took.lines > 0 {
+        let why: Vec<&str> = took.why.iter().map(String::as_str).collect();
+        let why = if why.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", why.join("; "))
+        };
+        far.push(format!(
+            "before that the node took {} lines ({}{why})",
+            took.lines,
+            took.sum(took.refused)
+        ));
+    }
+    if maybe > 0 {
+        far.push(format!("the last saying, of {maybe}, may be taken too"));
+    }
+    far.push(format!("never said: {}", all - took.lines - maybe));
+    if unread > 0 {
+        far.push(format!("no JSON object: {unread}"));
+    }
+    io::Error::new(
+        cut.error.kind(),
+        format!("{}; {}", cut.error, far.join("; ")),
+    )
+}
+
 /// Says the `lines` a reader found of `source` to the node `client`
 /// reaches at `socket`, the saying numbered `said` of its reading, and
-/// gives its answer. A worker socket answers so many sayings a
-/// connection and no more, so each next lot is said on a fresh one;
+/// adds its answer to `took`. A worker socket answers so many sayings
+/// a connection and no more, so each next lot is said on a fresh one;
 /// and one of a node from before it took a saying is told as that,
-/// the node's own words after.
+/// the node's own words after. A saying the node refused, or that no
+/// connection was made for, is one it took nothing of; one that went
+/// and was answered by no count, the node going or saying something
+/// else, it may have taken.
 fn say_found(
     client: &mut Client,
     socket: &Path,
     said: usize,
     source: &str,
     lines: &[serde_json::Value],
-) -> io::Result<Response> {
+    took: &mut Took,
+) -> Result<(), Cut> {
+    let cut = |sent: bool| move |error: io::Error| Cut { error, sent };
     if said > 0 && said.is_multiple_of(mycelium::sense::MOST_SAYINGS) {
-        *client = Client::connect(socket)?;
+        *client = Client::connect(socket).map_err(cut(false))?;
     }
     let found = Request::Found {
         source: source.to_owned(),
         lines: lines.to_vec(),
     };
-    client.ask(&found)?.map_err(|why| {
-        if why.starts_with(NO_SUCH_ASK) {
-            return io::Error::other(format!(
-                "the node here was started before it took what was found through its worker \
-                 socket: restart it on this build ({why})"
-            ));
+    match client.ask(&found).map_err(cut(true))? {
+        Ok(Response::Found {
+            moved,
+            same,
+            unwanted,
+            refused,
+            why,
+        }) => {
+            took.lines += lines.len();
+            took.moved += moved;
+            took.same += same;
+            took.unwanted += unwanted;
+            took.refused += refused;
+            took.why.extend(why);
+            Ok(())
         }
-        io::Error::other(why)
-    })
+        Ok(other) => Err(cut(true)(io::Error::other(format!(
+            "the node answered what was found with {other:?}"
+        )))),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(cut(false)(io::Error::other(format!(
+            "the node here was started before it took what was found through its worker \
+             socket: restart it on this build ({why})"
+        )))),
+        Err(why) => Err(cut(false)(io::Error::other(why))),
+    }
 }
 
 /// Which source's cover a receptor asks.
@@ -2083,10 +2143,11 @@ struct ReceptorWants {
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
 /// a line, asked of the worker socket `roomed` where this process is
-/// told one and has no node's socket, as a room's reader hasn't. Only a word that can't be a source is asked wrongly; the
-/// node failing, whatever way, is the run's failure. Every unit is read
-/// before any is printed and they go in one write, so only a write
-/// that itself fails part way leaves lines behind a run that failed.
+/// told one and has no node's socket, as a room's reader hasn't. Only
+/// a word that can't be a source is asked wrongly; the node failing,
+/// whatever way, is the run's failure. Every unit is read before any
+/// is printed and they go in one write, so only a write that itself
+/// fails part way leaves lines behind a run that failed.
 fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Result<()> {
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
     let units = match roomed {

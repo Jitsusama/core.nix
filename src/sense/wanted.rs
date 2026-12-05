@@ -102,7 +102,8 @@ pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<U
 ///
 /// When `source` isn't a source's name ([`source`]), which is said
 /// before any socket is asked; when no node answers there, or none
-/// within `within`, or it hangs up unanswered; when it refuses, as one
+/// within `within`, or it hangs up before its answer ends; when it
+/// refuses, as one
 /// not started to say the cover does, or one from before it took the
 /// ask; or when its answer holds no list of units, or a unit that is
 /// none.
@@ -133,15 +134,21 @@ pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Resul
                 );
                 return io::Error::new(error.kind(), waited);
             }
-            error
+            let went = format!(
+                "the node at {} went as it was asked: {error}",
+                socket.display()
+            );
+            io::Error::new(error.kind(), went)
         })?;
-    // A node that went before it answered said nothing, which is no
-    // answer to read and no sign of its build.
-    if line.is_empty() {
-        let left = format!(
-            "the node at {} hung up before it answered",
-            socket.display()
-        );
+    // A node that went before its answer ended said nothing whole,
+    // which is no answer to read and no sign of its build.
+    if !line.ends_with('\n') {
+        let how = if line.is_empty() {
+            "before it answered"
+        } else {
+            "part way through its answer"
+        };
+        let left = format!("the node at {} hung up {how}", socket.display());
         return Err(io::Error::new(io::ErrorKind::UnexpectedEof, left));
     }
     let unsaid = |why: &str| {
