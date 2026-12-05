@@ -1601,7 +1601,7 @@ enum Housed {
 }
 
 /// This end of a link, and what it knows of the other.
-struct End<S> {
+struct End<S: Store> {
     store: S,
     /// This end's machine.
     here: String,
@@ -2040,6 +2040,30 @@ impl Handover {
             releases,
             skipped_shares,
             ..Self::default()
+        }
+    }
+}
+
+/// Keeps what still waits where the link's run is dropped before it
+/// could leave: a node ends a link itself so, as when its machine's
+/// line leaves the links file, and the link, dropped where it stood,
+/// came to none of its leaving. A line put back links the worker
+/// again, which says again only what is within its reach, so what
+/// waited longer would be lost with time still to wait. What waits is
+/// kept and handed to the machine's watch here as a link that
+/// leaves does it ([`End::leave_waiting`]), which took all there
+/// was where the link did leave, so this keeps nothing twice. The
+/// ends it held aren't handed: its machine isn't marked out of reach
+/// until after the drop, and where nothing names the machine its
+/// sessions go with it. A node that stops keeps none, as its memory
+/// goes with it.
+impl<S: Store> Drop for End<S> {
+    fn drop(&mut self) {
+        let waited = self.leave_waiting();
+        // The watch runs as a task, so only where there is a runtime
+        // to start it on: dropped with none, the node is stopping.
+        if !waited.is_empty() && tokio::runtime::Handle::try_current().is_ok() {
+            self.watch_left(Vec::new(), waited);
         }
     }
 }

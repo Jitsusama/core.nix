@@ -934,11 +934,13 @@ Three seams shape a link:
   link that finds more than it holds takes the newest 64 while
   this node's log names the rest. One no link of the worker's
   comes for in its own time is let go then, and this
-  node's log names it. A home node that stops, or that ends the link
-  itself as when its line leaves the links file, keeps none of
-  it, so the worker says again over the next link only what it sent
-  in the minute before it was last heard, and one that had waited
-  longer is lost. One whose name a session elsewhere has taken since it came
+  node's log names it. A home node that ends the link itself, as
+  when its line leaves the links file, keeps what waits as a link
+  that drops does, for a line put back. A home node that stops
+  keeps none of it, so the worker says again over the next link only
+  what it sent in the minute before it was last heard, and one that
+  had waited longer is lost. One whose name a session elsewhere has
+  taken since it came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is told. When one is
