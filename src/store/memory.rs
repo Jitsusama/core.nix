@@ -270,9 +270,10 @@ impl Memory {
     }
 
     /// Has the presence of each of `sessions` refuse to be read from
-    /// here on, as a file a disk refuses for a while does, and every
-    /// other read: a reading that leaves one out says it came up short,
-    /// as the folders' does. With none named, each reads again.
+    /// here on, as a file a disk refuses for a while does, every other
+    /// presence still read: a reading that leaves one out says it came
+    /// up short, as the folders' does. With none named, each reads
+    /// again.
     pub fn refuse_presences(&self, sessions: &[&str]) {
         self.held().unread = sessions
             .iter()
