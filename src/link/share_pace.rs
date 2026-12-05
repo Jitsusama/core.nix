@@ -188,15 +188,32 @@ const NO_CALL_ASKED_EVERY: Duration = Duration::from_secs(5);
 /// ask still out can't tell, so the line is kept the person's.
 pub const ANSWER_HOLDS_FOR: Duration = Duration::from_secs(15);
 
-/// How long after a link said it gave up on its ask of the pace one
-/// that gives up goes unsaid, where the settings weren't told again
-/// between and no ask answered before its link gave up on it: a mark
-/// that takes a little too long at every ask would otherwise fill a
-/// journal. It bounds a way that answers late each time. One that
-/// never answers again is given up on once, by the link whose ask it
-/// was, since every later ask finds that one still out and waits on
-/// nothing.
+/// How long after an ask of the pace was said late the next goes
+/// unsaid, where the settings weren't told again between and no ask
+/// answered in time: a mark that takes a little too long at every ask
+/// would otherwise fill a journal. It bounds a way that answers late
+/// each time, to 24 lines a day, and one that never answers again,
+/// which is said anew each hour that a send still finds it out.
 const GIVEN_UP_SAID_EVERY: Duration = Duration::from_secs(60 * 60);
+
+/// The least between two such lines where an ask answered in time
+/// since the last: a way that works and then stops is news, said
+/// inside the hour, but one that stalls now and then stops as often
+/// as it is asked, each second files are sent. It bounds that way to
+/// 96 lines a day, under the 125 or so a pace file refused at every
+/// read may say. A stop inside it is said once it has passed, should
+/// the ask still be out; one that answered meanwhile goes unsaid.
+/// Only settings told again waive it, since each telling is itself
+/// said and the way asked is another.
+const GIVEN_UP_SAID_APART: Duration = Duration::from_secs(15 * 60);
+
+/// How long an ask after the person is out before the pace says so
+/// for itself, where a send finds it so: twice what an answer holds
+/// for, so a link still waiting on that ask, which gives up a second
+/// past [`ANSWER_HOLDS_FOR`], says it first and names itself. It is
+/// what says an ask whose link ended before it gave up, and one given
+/// up on inside the hour or the quarter that is still out after it.
+const SAID_BY_THE_PACE_AFTER: Duration = Duration::from_secs(2 * ANSWER_HOLDS_FOR.as_secs());
 
 /// How long the call program may take before it counts as a call and is
 /// stopped.
@@ -622,13 +639,18 @@ struct State {
     /// before a telling answers nothing after it: it asked the way
     /// before.
     told: u64,
-    /// Whether a link gave up on the ask now out. One that answers
-    /// after all answered late, and tells nothing of a way that works.
-    given_up_on: bool,
-    /// When a link last said it gave up on its ask of this pace, until
-    /// the settings are told again or an ask answers that no link gave
-    /// up on: after either, the next given up on is news.
+    /// Whether the ask now out is late: a link gave up on it, or a
+    /// send found it out past [`SAID_BY_THE_PACE_AFTER`]. One that
+    /// answers after all answered late, and tells nothing of a way
+    /// that works.
+    late: bool,
+    /// When an ask of this pace was last said late, until the
+    /// settings are told again: the next after that is news.
     said_given_up: Option<Duration>,
+    /// Whether an ask answered in time since one was last said late,
+    /// by the pace's own clock and whoever waited on it: the next
+    /// late is news, and waits out [`GIVEN_UP_SAID_APART`] alone.
+    worked_since: bool,
 }
 
 impl Pace {
@@ -648,8 +670,9 @@ impl Pace {
                 asking_since: None,
                 here: true,
                 told: 0,
-                given_up_on: false,
+                late: false,
                 said_given_up: None,
+                worked_since: false,
             }),
         }
     }
@@ -700,8 +723,9 @@ impl Pace {
         // The ask out the old way is no longer waited on, and what
         // was said of it says nothing of the new.
         state.asking_since = None;
-        state.given_up_on = false;
+        state.late = false;
         state.said_given_up = None;
+        state.worked_since = false;
         state.told = state.told.wrapping_add(1);
     }
 
@@ -734,7 +758,16 @@ impl Pace {
     /// How long a link waits before it sends `bytes` of a file now. It may
     /// run the call program, so a link asks it away from its own work.
     pub fn owed(&self, bytes: u64) -> Duration {
-        self.owed_at(bytes, self.began.elapsed())
+        self.owed_by(bytes, self.began.elapsed(), &|| self.began.elapsed())
+    }
+
+    /// How many times the settings were told again ([`Self::retold`]):
+    /// what a link keeps as it asks ([`Self::owed`]), so that giving
+    /// up on that ask after another telling says nothing of the way
+    /// told since ([`Self::says_given_up`]).
+    #[must_use]
+    pub fn told(&self) -> u64 {
+        self.state().told
     }
 
     /// How long a link waits before it sends `bytes` of a file now, going
@@ -752,51 +785,79 @@ impl Pace {
     }
 
     /// Whether a link that gave up on its ask of this pace says so
-    /// now, which this takes it to do. It is kept here and by no
-    /// link, since the ask that never came back is the node's: its
-    /// links say it once between them, and a link made anew says it
-    /// no sooner.
+    /// now, which this takes it to do. `told` is what [`Self::told`]
+    /// said as the link asked. It is kept here and by no link, since
+    /// the ask that never came back is the node's: its links say it
+    /// once between them, and a link made anew says it no sooner.
     ///
-    /// The first to give up says so. After it one goes unsaid for
+    /// The first late ask is said. After it one goes unsaid for
     /// [`GIVEN_UP_SAID_EVERY`], unless the next is news: the settings
     /// were told again since, the way asked being another, or an ask
-    /// answered since that no link had given up on, the way having
-    /// worked between. An ask that answers after its link gave up on
-    /// it answered late and makes nothing news, which is what keeps a
-    /// way a little too slow at every ask to a line an hour. A way
-    /// that now works and now doesn't is said each time it stops,
-    /// each a true change, and no oftener than its asks are given up
-    /// on.
+    /// answered in time since, the way having worked between, and
+    /// then [`GIVEN_UP_SAID_APART`] has passed since the last line.
+    /// In time is the pace's to judge, by its own clock from when the
+    /// ask began: one that takes [`ANSWER_HOLDS_FOR`] or longer
+    /// answered late whether or not a link waited on it to say so,
+    /// as one whose link ended first didn't, and makes nothing news.
+    /// That keeps a way a little too slow at every ask to a line an
+    /// hour, and one that now works and now doesn't to four.
     ///
-    /// With no ask of the pace's way out, nothing is said: the ask
-    /// given up on was of a way before, which the settings told since
-    /// replaced and nothing waits on, or it answered as its link gave
-    /// up. One of a way before given up on while an ask of the new is
-    /// out is taken for the new way's, and said of a way that may yet
-    /// answer; the next ask to answer in time makes the next given up
-    /// on news again. The settings are told again only as a file that
-    /// changes them is taken, which is itself said, so settings
-    /// changed over and over earn no more of these lines than of
-    /// those.
-    pub fn says_given_up(&self) -> bool {
-        self.says_given_up_at(self.began.elapsed())
+    /// A late ask unsaid for either wait, or whose link ended before
+    /// it gave up, is said by the pace itself, once the wait has
+    /// passed and a send finds it out [`SAID_BY_THE_PACE_AFTER`] or
+    /// longer. So an ask that never answers again is said, and said
+    /// anew each hour, while this node's links send files; while
+    /// none does, nothing looks, and nothing is paced by it either.
+    ///
+    /// With no ask of the pace's way out, nothing is said: it
+    /// answered as its link gave up. Nor where the settings were told
+    /// again since the link asked: its ask was of a way before, which
+    /// nothing waits on, and says nothing of the way told since,
+    /// whether or not an ask of that one is out. The settings are
+    /// told again only as a file that changes them is taken, which
+    /// is itself said, so settings changed over and over earn no
+    /// more of these lines than of those.
+    pub fn says_given_up(&self, told: u64) -> bool {
+        self.says_given_up_at(self.began.elapsed(), told)
     }
 
     /// Whether a link that gave up at `now`, since the pace began,
-    /// says so.
-    fn says_given_up_at(&self, now: Duration) -> bool {
+    /// on an ask begun when the settings had been told again `told`
+    /// times, says so.
+    fn says_given_up_at(&self, now: Duration, told: u64) -> bool {
         let mut state = self.state();
-        if state.asking_since.is_none() {
-            return false;
-        }
-        state.given_up_on = true;
+        state.told == told && state.asking_since.is_some() && Self::says_late(&mut state, now)
+    }
+
+    /// Takes the ask out as late at `now`, and says whether that is
+    /// said: where none was said since the settings were last told,
+    /// or the last was [`GIVEN_UP_SAID_EVERY`] ago, or an ask answered
+    /// in time since it and it was [`GIVEN_UP_SAID_APART`] ago.
+    fn says_late(state: &mut State, now: Duration) -> bool {
+        state.late = true;
+        let apart = if state.worked_since {
+            GIVEN_UP_SAID_APART
+        } else {
+            GIVEN_UP_SAID_EVERY
+        };
         let says = state
             .said_given_up
-            .is_none_or(|said| now.saturating_sub(said) >= GIVEN_UP_SAID_EVERY);
+            .is_none_or(|said| now.saturating_sub(said) >= apart);
         if says {
             state.said_given_up = Some(now);
+            state.worked_since = false;
         }
         says
+    }
+
+    /// How long the ask after the person has been out at `now`, where
+    /// a send that found it out is to say so for the pace: one out
+    /// [`SAID_BY_THE_PACE_AFTER`] or longer that is said late now
+    /// ([`Self::says_given_up`]).
+    fn still_out_at(&self, now: Duration) -> Option<Duration> {
+        let mut state = self.state();
+        let out = now.saturating_sub(state.asking_since?);
+        (out >= SAID_BY_THE_PACE_AFTER && Self::says_late(&mut state, now)).then_some(out)
     }
 
     /// How long a send of `bytes` at `now` waits, asking after nobody.
@@ -804,8 +865,17 @@ impl Pace {
         self.counted(bytes, now, None, Some(Duration::ZERO))
     }
 
-    /// How long a send of `bytes` at `now`, since the pace began, waits.
+    /// How long a send of `bytes` at `now`, since the pace began, waits,
+    /// an ask after the person answering the moment it is asked.
+    #[cfg(test)]
     fn owed_at(&self, bytes: u64, now: Duration) -> Duration {
+        self.owed_by(bytes, now, &|| now)
+    }
+
+    /// How long a send of `bytes` at `now`, since the pace began, waits.
+    /// `clock` says how long since the pace began it is once an ask
+    /// after the person answers.
+    fn owed_by(&self, bytes: u64, now: Duration, clock: &dyn Fn() -> Duration) -> Duration {
         // The link that finds the person due to be asked asks with the
         // state let go, so the others send meanwhile on the last answer
         // rather than wait on a call program.
@@ -822,15 +892,18 @@ impl Pace {
         let answer = if due {
             let way = Arc::clone(&self.way());
             match way.try_lock() {
-                Ok(mut presence) => self.ask(&mut **presence, now, told),
+                Ok(mut presence) => self.ask(&mut **presence, now, told, clock),
                 // A link that panicked while asking left the presence as it
                 // was, so this one asks it as it stands.
                 Err(std::sync::TryLockError::Poisoned(poisoned)) => {
-                    self.ask(&mut **poisoned.into_inner(), now, told)
+                    self.ask(&mut **poisoned.into_inner(), now, told, clock)
                 }
                 // Another link is still asking, so this one goes on the
                 // last answer rather than wait on it.
-                Err(std::sync::TryLockError::WouldBlock) => None,
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    self.say_still_out(now);
+                    None
+                }
             }
         } else {
             None
@@ -884,28 +957,52 @@ impl Pace {
     /// ask answers. `told` is how many times the settings had been
     /// told again when the link found the ask due: once they are told
     /// again ([`Self::retold`]) the way asked is no longer the pace's,
-    /// so it is not asked, or what it answers says nothing.
-    fn ask(&self, presence: &mut dyn Presence, now: Duration, told: u64) -> Option<bool> {
+    /// so it is not asked, or what it answers says nothing. `clock`
+    /// says how long since the pace began it is once the ask answers.
+    fn ask(
+        &self,
+        presence: &mut dyn Presence,
+        now: Duration,
+        told: u64,
+        clock: &dyn Fn() -> Duration,
+    ) -> Option<bool> {
         {
             let mut state = self.state();
             if state.told != told {
                 return None;
             }
             state.asking_since = Some(now);
-            state.given_up_on = false;
+            state.late = false;
         }
         let here = presence.here();
+        let took = clock().saturating_sub(now);
         let mut state = self.state();
         if state.told != told {
             return None;
         }
         state.asking_since = None;
-        // An answer no link gave up on shows the way works, so the
-        // next given up on is said.
-        if !std::mem::take(&mut state.given_up_on) {
-            state.said_given_up = None;
+        // An answer in time shows the way works, so the next late is
+        // news. Whether it was is judged here and not left to a link
+        // to have said: one whose link ended, or was busy elsewhere
+        // as it answered, was late all the same.
+        if !std::mem::take(&mut state.late) && took < ANSWER_HOLDS_FOR {
+            state.worked_since = true;
         }
         Some(here)
+    }
+
+    /// Says for the pace that the ask after the person is still out at
+    /// `now`, where it is to ([`Self::still_out_at`]).
+    fn say_still_out(&self, now: Duration) {
+        let Some(out) = self.still_out_at(now) else {
+            return;
+        };
+        said!(
+            "the node's ask after the person has been out {}s and hasn't answered, so every \
+             link of this node sends files at the person's rate until it does; what the \
+             pace file names as mark, seen and call is what it asks",
+            out.as_secs()
+        );
     }
 }
 
@@ -1772,7 +1869,7 @@ mod tests {
         };
         let (person, asking, answer) = slow();
         let pace = Arc::new(Pace::new(rates, person));
-        let says = |now: Duration| pace.says_given_up_at(now);
+        let says = |now: Duration| pace.says_given_up_at(now, pace.told());
         assert!(!says(at(0)), "with no ask out, none is");
 
         let link = out(&pace, &asking, at(0));
@@ -1843,6 +1940,96 @@ mod tests {
         old.join().expect("the link that asked the way before");
         again.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
+
+        an_answer_the_pace_finds_late_makes_nothing_news();
+        a_give_up_on_an_ask_of_the_way_before_says_nothing_of_the_way_told_since();
+    }
+
+    /// An ask that answers late makes nothing news though no link gave
+    /// up on it, as where its link ended first or was busy elsewhere
+    /// as it answered: the pace judges it by its own clock (the same
+    /// council, F22). It rides in the test above for the red-first
+    /// gate, since it names a clock only the fix gives a pace.
+    fn an_answer_the_pace_finds_late_makes_nothing_news() {
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let (person, asking, answer) = slow();
+        let pace = Arc::new(Pace::new(rates, person));
+        let link = out(&pace, &asking, at(0));
+        assert!(pace.says_given_up_at(at(16), pace.told()));
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        answer.send(true).expect("the pace holds the person asked");
+        let _: Duration = pace.owed_by(1, minutes(20), &|| minutes(20) + ANSWER_HOLDS_FOR);
+        asking.recv().expect("the person was asked");
+        let link = out(&pace, &asking, minutes(21));
+        assert!(
+            !pace.says_given_up_at(minutes(21) + at(16), pace.told()),
+            "an answer that took as long as one holds for made nothing news"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        answer.send(true).expect("the pace holds the person asked");
+        let sooner = minutes(22) + ANSWER_HOLDS_FOR.saturating_sub(Duration::from_millis(1));
+        let _: Duration = pace.owed_by(1, minutes(22), &|| sooner);
+        asking.recv().expect("the person was asked");
+        let link = out(&pace, &asking, minutes(23));
+        assert!(
+            pace.says_given_up_at(minutes(23) + at(16), pace.told()),
+            "and one a millisecond sooner did"
+        );
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+    }
+
+    /// A link that gives up on an ask of the way before, while an ask
+    /// of the way told since is out, says nothing and leaves that ask
+    /// to answer in time (the same council, F25). It rides in the
+    /// test above for the red-first gate, since it names what a link
+    /// keeps of a pace as it asks, which only the fix gives it.
+    fn a_give_up_on_an_ask_of_the_way_before_says_nothing_of_the_way_told_since() {
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let (person, asking, answer) = slow();
+        let pace = Arc::new(Pace::new(rates, person));
+        let old = out(&pace, &asking, at(0));
+        let before = pace.told();
+        let (person, asking, again) = slow();
+        pace.retold_at(rates, person, at(5));
+        assert_ne!(pace.told(), before, "a telling is counted");
+        let link = out(&pace, &asking, at(6));
+        assert!(
+            !pace.says_given_up_at(at(16), before),
+            "one of the way before isn't said while one of the way told since is out"
+        );
+        again.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+        let link = out(&pace, &asking, at(8));
+        assert!(
+            pace.says_given_up_at(at(24), pace.told()),
+            "the first is said"
+        );
+        again.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        // The ask that answered between was in time, the give-up on
+        // the way before having marked nothing of it: the next late
+        // is news, said inside the hour once the quarter has passed.
+        answered_in_time(&pace, &asking, &again, minutes(1));
+        let link = out(&pace, &asking, minutes(20));
+        assert!(pace.says_given_up_at(minutes(20) + at(16), pace.told()));
+        answer
+            .send(true)
+            .expect("the old way's link waits on its answer");
+        old.join().expect("the link that asked the way before");
+        again.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
     }
 
     /// How many lines the pace said for itself of an ask still out, on
@@ -1901,13 +2088,13 @@ mod tests {
         let (person, asking, answer) = slow();
         let pace = Arc::new(Pace::new(rates, person));
         let link = out(&pace, &asking, at(0));
-        assert!(pace.says_given_up_at(at(16)));
+        assert!(pace.says_given_up_at(at(16), pace.told()));
         answer.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
 
         let link = out(&pace, &asking, minutes(30));
         assert!(
-            !pace.says_given_up_at(minutes(30) + at(16)),
+            !pace.says_given_up_at(minutes(30) + at(16), pace.told()),
             "its link gives up inside the hour, unsaid"
         );
         let _: Duration = pace.owed_at(1, minutes(45));

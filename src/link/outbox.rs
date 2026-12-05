@@ -159,11 +159,17 @@ pub(super) struct Outbox {
     /// The file last given to be read, whose bytes may still wait in
     /// `said`.
     read: Option<Wanted>,
-    /// Whether an ask was let go for want of room, so it is said once.
+    /// Whether an ask was let go for want of room since the asks kept
+    /// were last all read, so it is said once each time they fill.
     overfull: bool,
-    /// Whether an ask was let go for the bytes its names take, so it is
-    /// said once.
+    /// Whether an ask was let go for the bytes the names kept take
+    /// since the asks kept were last all read, so it is said once
+    /// each time they fill.
     overlong: bool,
+    /// Whether an ask was let go for the bytes its own names take, so
+    /// it is said once a link: reading what is kept makes no room for
+    /// such a one, and each costs its sender only its own bytes.
+    overnamed: bool,
     /// The first of `said` that keeps its place and sends what was said
     /// before it ahead of its pace ([`Self::pulls`]), where one waits.
     pull: Option<Pull>,
@@ -184,18 +190,25 @@ pub(super) struct Outbox {
     /// the person is ever out long: few, however many files go. The
     /// other end adds none at will, since a file goes so only ahead of
     /// an ask this end itself keeps.
-    unheard: Vec<Unheard>,
+    unheard: Vec<Asked>,
     first: First,
 }
 
-/// An ask of the pace nobody waits on, its file gone with an ask of
-/// the other end's, whether let go of unanswered or begun as the file
-/// went: it counts the bytes as it answers, and one still out at the
-/// time to give up on it never counted them.
-struct Unheard {
+/// An ask of the pace how long a file's bytes wait, made away from the
+/// link's own work, since the pace may run the call program. One the
+/// link waits on is what stands first; one nobody waits on, its file
+/// gone with an ask of the other end's, whether let go of unanswered
+/// or begun as the file went, counts the bytes as it answers, and one
+/// still out at the time to give up on it never counted them.
+struct Asked {
     asking: JoinHandle<Duration>,
+    /// The time it is waited on until.
     until: Instant,
     bytes: u64,
+    /// How many times the pace's settings had been told again as it
+    /// was asked ([`Pace::told`]), so giving up on it says nothing of
+    /// a way told since.
+    told: u64,
 }
 
 /// The first ask kept that sends what was said before it ahead.
@@ -244,10 +257,9 @@ impl Pull {
 enum First {
     /// Not asked of it yet.
     Unasked,
-    /// The pace is being asked how long these bytes wait, away from the
-    /// link's own work, since the pace may run the call program; it is
-    /// waited on until the time named.
-    Asking(JoinHandle<Duration>, Instant, u64),
+    /// The pace is being asked how long its bytes wait, and is waited
+    /// on until the ask's time.
+    Asking(Asked),
     /// It goes at this time.
     Goes(Instant),
 }
@@ -266,6 +278,7 @@ impl Outbox {
             read: None,
             overfull: false,
             overlong: false,
+            overnamed: false,
             pull: None,
             pulls_kept: 0,
             pulls_gone: 0,
@@ -345,7 +358,10 @@ impl Outbox {
     /// before has gone. One asked again while its ask or its bytes still
     /// wait is kept once, and one past [`MOST_ASKED`] is let go, as is
     /// one whose names would take what is kept past
-    /// [`MOST_ASKED_BYTES`].
+    /// [`MOST_ASKED_BYTES`]. Either is said once each time the asks
+    /// kept fill, until all of them are read: a line for each that
+    /// 65,536 asks or 16 MiB of names were sent and read through. One
+    /// whose own names pass [`MOST_ASKED_BYTES`] is said once a link.
     pub(super) fn ask(&mut self, wanted: Wanted) {
         let answering =
             self.read.as_ref() == Some(&wanted) && self.said.iter().any(|frame| carried(frame) > 0);
@@ -366,6 +382,18 @@ impl Outbox {
             return;
         }
         let named = named_bytes(&wanted);
+        if named > MOST_ASKED_BYTES {
+            if !self.overnamed {
+                said!(
+                    "the link to {} was asked for a file whose own names take more than \
+                     {MOST_ASKED_BYTES} bytes, so that ask is let go, and each like it from \
+                     here on unsaid: this end keeps no ask so long, whatever it has read",
+                    self.other
+                );
+            }
+            self.overnamed = true;
+            return;
+        }
         if self.asked_bytes.saturating_add(named) > MOST_ASKED_BYTES {
             if !self.overlong {
                 said!(
@@ -415,6 +443,12 @@ impl Outbox {
                 };
                 self.unread.remove(&wanted);
                 self.asked_bytes = self.asked_bytes.saturating_sub(named_bytes(&wanted));
+                if self.asked.is_empty() {
+                    // All kept are read, so asks let go from here on
+                    // are another time they filled, said anew.
+                    self.overfull = false;
+                    self.overlong = false;
+                }
                 self.read = Some(wanted.clone());
                 return Ok(Next::Read(wanted));
             };
@@ -424,22 +458,21 @@ impl Outbox {
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
-                    let (asking, until, bytes) = asked_of(pace, bytes);
-                    self.first = First::Asking(asking, until, bytes);
+                    self.first = First::Asking(asked_of(pace, bytes));
                 }
-                First::Asking(asking, until, bytes) => {
-                    let bytes = *bytes;
+                First::Asking(ask) => {
                     let owed = tokio::select! {
                         biased;
-                        owed = asking => Some(owed),
-                        () = tokio::time::sleep_until(*until) => None,
+                        owed = &mut ask.asking => Some(owed),
+                        () = tokio::time::sleep_until(ask.until) => None,
                     };
+                    let (bytes, told) = (ask.bytes, ask.told);
                     // A handle that answered is never asked again, and one
                     // given up on is let go.
                     self.first = First::Unasked;
                     let owed = match owed {
                         Some(owed) => owed.map_err(io::Error::other)?,
-                        None => self.given_up(bytes),
+                        None => self.given_up(bytes, told),
                     };
                     self.first = First::Goes(Instant::now() + owed);
                 }
@@ -519,24 +552,19 @@ impl Outbox {
         let asked = match first {
             First::Unasked if bytes > 0 => self.pace.clone().map(|pace| asked_of(pace, bytes)),
             First::Unasked | First::Goes(_) => None,
-            First::Asking(asking, until, bytes) => Some((asking, until, bytes)),
+            First::Asking(ask) => Some(ask),
         };
-        if let Some((asking, until, bytes)) = asked {
-            self.unheard.push(Unheard {
-                asking,
-                until,
-                bytes,
-            });
-        }
+        self.unheard.extend(asked);
         Some(share)
     }
 
     /// How long `bytes` of a file wait once the pace asked of them is
     /// given up on: as long as it says of them counted unasked, on what
-    /// it last learned of the person.
-    fn given_up(&mut self, bytes: u64) -> Duration {
+    /// it last learned of the person. `told` is the ask's own
+    /// ([`Asked`]).
+    fn given_up(&mut self, bytes: u64, told: u64) -> Duration {
         self.pace.as_ref().map_or(Duration::ZERO, |pace| {
-            say_given_up(pace, &self.other);
+            say_given_up(pace, &self.other, told);
             pace.owed_unasked(bytes)
         })
     }
@@ -563,7 +591,7 @@ impl Outbox {
             } else if now >= ask.until {
                 let ask = self.unheard.swap_remove(at);
                 // How long they would have waited no longer matters.
-                let _: Duration = self.given_up(ask.bytes);
+                let _: Duration = self.given_up(ask.bytes, ask.told);
             } else {
                 at += 1;
             }
@@ -579,7 +607,10 @@ impl Drop for Outbox {
     /// bytes counted without asking after the person, as the link would
     /// have. Where no runtime is they are let go. The node's own is
     /// left as it stands when the node stops, so a task begun then
-    /// never runs, and the process ends.
+    /// never runs, and the process ends. An ask the link still waited
+    /// on is let go with it, its file never gone: one that then never
+    /// answers is said by the pace itself, as a send of another link
+    /// finds it out ([`Pace::says_given_up`]).
     fn drop(&mut self) {
         let unheard = std::mem::take(&mut self.unheard);
         let (Some(pace), false) = (self.pace.clone(), unheard.is_empty()) else {
@@ -594,7 +625,7 @@ impl Drop for Outbox {
                 match tokio::time::timeout_at(ask.until, ask.asking).await {
                     Ok(Ok(_)) => continue,
                     Ok(Err(_)) => {}
-                    Err(_) => say_given_up(&pace, &other),
+                    Err(_) => say_given_up(&pace, &other, ask.told),
                 }
                 let _: Duration = pace.owed_unasked(ask.bytes);
             }
@@ -608,22 +639,29 @@ const fn named_bytes(wanted: &Wanted) -> usize {
 }
 
 /// Asks `pace`, away from the link's own work, how long `bytes` of a
-/// file wait: the ask, the time it is waited on until, and the bytes.
-fn asked_of(pace: Arc<Pace>, bytes: u64) -> (JoinHandle<Duration>, Instant, u64) {
+/// file wait.
+fn asked_of(pace: Arc<Pace>, bytes: u64) -> Asked {
+    let told = pace.told();
     let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
-    (asking, Instant::now() + PACE_ANSWERS_WITHIN, bytes)
+    Asked {
+        asking,
+        until: Instant::now() + PACE_ANSWERS_WITHIN,
+        bytes,
+        told,
+    }
 }
 
-/// Says that `pace`, asked by the link to `other`, was given up on,
-/// where the pace has it said ([`Pace::says_given_up`]): it keeps how
-/// lately any link said so and whether this one is news, since the ask
-/// that never came back is the node's and no one link's, and while it
-/// is out the pace takes the person as there, for every link. What
+/// Says that `pace`, asked by the link to `other` when its settings
+/// had been told again `told` times, was given up on, where the pace
+/// has it said ([`Pace::says_given_up`]): it keeps how lately a late
+/// ask was said and whether this one is news, since the ask that
+/// never came back is the node's and no one link's, and while it is
+/// out the pace takes the person as there, for every link. What
 /// never answered isn't guessed at: a call program is stopped well
 /// before this, which leaves the mark and the record the pace reads,
 /// on a mount that hangs, or a program that couldn't be started.
-fn say_given_up(pace: &Pace, other: &str) {
-    if !pace.says_given_up() {
+fn say_given_up(pace: &Pace, other: &str, told: u64) {
+    if !pace.says_given_up(told) {
         return;
     }
     said!(
@@ -1893,8 +1931,8 @@ mod tests {
         // back to hear it until the time to give up on it has passed.
         assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
         let guard = std::time::Instant::now() + GUARD;
-        while let First::Asking(asking, ..) = &outbox.first {
-            if asking.is_finished() {
+        while let First::Asking(ask) = &outbox.first {
+            if ask.asking.is_finished() {
                 break;
             }
             assert!(
