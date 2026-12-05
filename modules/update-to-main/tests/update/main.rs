@@ -1287,15 +1287,38 @@ fn a_rewritten_main_is_refused() {
     assert_eq!(world.running(), world.system(&one));
 }
 
-/// A main that moved by a merge whose first parents never held what the
-/// machine ran, which came in on the merge's other side, still descends
-/// from it: the first parents miss it, and the whole history answers.
+/// Has root's git write each `merge-base` it runs to the world's `walks`,
+/// so a test sees whether a descent was settled by the first parents or
+/// walked the whole history.
+fn logging_walks(world: &mut World) {
+    let walks = world.root.join("walks");
+    let logging = world.root.join("logging-git");
+    write_program(
+        &logging,
+        &format!(
+            "{}\ncase \" $* \" in *\" merge-base \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            walks.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = logging;
+}
+
+/// A main that moves by commits onto itself is judged from its first
+/// parents alone, which hold what the machine ran, and never walks its
+/// whole history: over an imported repository's, that walk sat at its
+/// memory line for 25 minutes. A main moved by a merge whose first
+/// parents never held what the machine ran, which came in on the merge's
+/// other side, still descends from it: the first parents miss it, and the
+/// whole history answers.
 #[test]
 fn what_ran_off_mains_first_parents_is_still_descended_from() {
-    let world = World::new();
+    let mut world = World::new();
     let base = world.signed("base");
     world.system(&base);
     world.update();
+    logging_walks(&mut world);
     let ran = world.signed("ran");
     world.system(&ran);
     world.update();
@@ -1303,6 +1326,11 @@ fn what_ran_off_mains_first_parents_is_still_descended_from() {
         world.running(),
         world.system(&ran),
         "the machine didn't take what main ran first"
+    );
+    assert_eq!(
+        world.read("walks"),
+        "",
+        "main's first parents didn't settle a main moved onto itself"
     );
     git(&world.origin, &["checkout", "--quiet", "--detach", &base]);
     world.signed("beside");
@@ -1336,6 +1364,47 @@ fn what_ran_off_mains_first_parents_is_still_descended_from() {
         world.running(),
         world.system(&merged),
         "the machine doesn't run the merge"
+    );
+    assert!(
+        world.read("walks").contains(&ran),
+        "what came in on the merge's other side wasn't walked for: {}",
+        world.read("walks")
+    );
+}
+
+/// A main taken back along its own first parents is refused from them
+/// alone, since a commit can't descend from one of its own first parents:
+/// the whole walk isn't needed to say no.
+#[test]
+fn a_main_taken_back_along_its_first_parents_is_refused_without_a_walk() {
+    let mut world = World::new();
+    let base = world.signed("base");
+    world.system(&base);
+    world.update();
+    let ran = world.signed("ran");
+    world.system(&ran);
+    world.update();
+    logging_walks(&mut world);
+    git(&world.origin, &["update-ref", "refs/heads/main", &base]);
+    let (_, ending) = world.update();
+    let Line::Refused { commit, why } = ending else {
+        panic!("not refused: {ending:?}")
+    };
+    assert_eq!(
+        commit.as_deref(),
+        Some(ran.as_str()),
+        "refused against another commit than what ran"
+    );
+    assert!(why.contains("doesn't descend from"), "{why}");
+    assert_eq!(
+        world.read("walks"),
+        "",
+        "the whole history was walked for a main taken back"
+    );
+    assert_eq!(
+        world.running(),
+        world.system(&ran),
+        "the machine doesn't run what it ran"
     );
 }
 

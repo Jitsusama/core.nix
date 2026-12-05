@@ -788,6 +788,10 @@ fn is_waiting(line: &str) -> bool {
         || (line.starts_with("error:") && line.contains("dependencies of derivation"))
 }
 
+#[path = "run_reading.rs"]
+mod reading;
+pub use reading::{Heard, reading};
+
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod tests;
