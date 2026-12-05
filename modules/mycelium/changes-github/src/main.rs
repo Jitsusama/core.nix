@@ -6,7 +6,8 @@
 //! sense-reader runs it for the host `github.com`, the wanted units a
 //! JSON line each on its input, with a folder to keep its marks in as
 //! `STATE_DIRECTORY`. It asks GitHub with a token from the machine's
-//! GitHub broker, at its socket in the runtime folder.
+//! GitHub broker, at its socket in the runtime folder, and ends itself
+//! inside the minute the reader gives it (the library's asking.rs).
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
@@ -16,10 +17,9 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use changes_github::asking::{Asker, LEAST, TIME};
 use changes_github::open::Open;
 use changes_github::read::{Reading, read};
-use repos::github::{GRAPHQL, Token};
-use repos::{broker, github};
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use terminal_kit::{Exit, Failure, Help, flags};
@@ -92,15 +92,8 @@ fn reading() -> Result<(), Failure> {
         folder("XDG_RUNTIME_DIR", "there's no GitHub broker to ask")?.join("github-broker.sock");
     let kept = Open::file(&state);
     let mut open = Open::read(&kept);
-    // The broker is asked for a token only once a unit needs GitHub.
-    let mut token: Option<Token> = None;
-    let mut ask = |query: &str| {
-        if token.is_none() {
-            token = Some(broker::token(&socket)?);
-        }
-        let token = token.as_ref().ok_or("the GitHub broker gave no token")?;
-        github::post(GRAPHQL, token, query).map_err(|failed| failed.why)
-    };
+    let mut asker = Asker::new(socket, TIME, LEAST);
+    let mut ask = |query: &str| asker.ask(query);
     let Reading {
         lines,
         answered,
