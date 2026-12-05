@@ -508,10 +508,17 @@ or launchd, and [`home.nix`][2] the account's.
   dials is dialled so (`src/dial.rs`): the notice's session bus, the
   system bus it reads the power profile from, and `disk-guard thaw`'s,
   so a bus that takes the socket and never answers holds the guard's
-  no longer than a patience. The command waits on its one dial five,
-  as nothing takes up a dial it gave up on, and a person thaws when
-  the machine is slowest. A step puts the rest
-  owed off again, keeping when each was first put off, so past the
+  no longer than a patience. The command waits on its dial five, as
+  nothing takes up a dial it gave up on, and a person thaws when the
+  machine is slowest; it dials afresh only when a kept dial fails, as
+  the daemon would, says its wait on stderr but for `--json`, whose
+  stderr the launcher reads whole as the error, and names the five when
+  they run out. A system bus connection on which no profile
+  read got a reply, a bus's word that no daemon has the name being
+  one, is dropped and dialled afresh at the next read once the read
+  before it is stale, as one whose bus restarted answers nothing and
+  would read unsaved for good. A
+  step puts the rest owed off again, keeping when each was first put off, so past the
   first two silences a step makes two spent asks at most, and no count
   of units that never answer, nor a step come late, can hold a writer
   for good: each put off since is served after it. One owed walked
