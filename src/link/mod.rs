@@ -16332,6 +16332,7 @@ mod tests {
             carries: false,
             once: None,
             zone: None,
+            made_by: None,
         };
         let newer = realm("kestrel").hello();
         let older = Hello {
@@ -17645,12 +17646,23 @@ mod tests {
         // Read from the line an end of any build writes, and written
         // back under the same names: a frame holds its start boxed,
         // which the line never shows.
-        let line = r#"{"Start":{"ask":1,"start":{"work":{},"command":["pi"],"carries":true}}}"#;
+        let line = r#"{"Start":{"ask":1,"start":{"work":{},"command":["pi"],"carries":true,"made_by":{"cell":"TERN01"}}}}"#;
         let start: Frame = serde_json::from_str(line).expect("a start's line");
         let said = serde_json::to_value(&start).expect("a frame is said");
+        let written = &said["Start"]["start"];
         assert_eq!(
-            (&said["Start"]["ask"], &said["Start"]["start"]["command"]),
-            (&json!(1), &json!(["pi"])),
+            (
+                &said["Start"]["ask"],
+                &written["command"],
+                &written["carries"],
+                &written["made_by"]
+            ),
+            (
+                &json!(1),
+                &json!(["pi"]),
+                &json!(true),
+                &json!({"cell": "TERN01"})
+            ),
             "a start is written as it is read"
         );
         says(
@@ -17678,6 +17690,11 @@ mod tests {
             .expect("its node is asked in time");
         skiff_end.abort();
         assert_eq!(from, "kestrel", "from the machine that asked");
+        assert_eq!(
+            start.made_by,
+            Some(crate::wire::Maker::Cell("TERN01".to_owned())),
+            "who asked for its cell rides to the node asked to start it"
+        );
         (start, proven)
     }
 
@@ -18075,7 +18092,8 @@ mod tests {
     }
 
     /// kestrel's start as skiff's node is handed it, pinned there, its
-    /// carry's mark kept as `carries` says.
+    /// carry's mark kept as `carries` says, and who asked for its cell
+    /// as kestrel said.
     fn a_carry(carries: bool) -> Start {
         let mut start: Start =
             serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
@@ -18085,6 +18103,7 @@ mod tests {
             .push(crate::placement::Need::Machine("skiff".to_owned()));
         start.may_cost = false;
         start.carries = carries;
+        start.made_by = Some(crate::wire::Maker::Cell("TERN01".to_owned()));
         start
     }
 

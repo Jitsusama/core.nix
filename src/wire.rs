@@ -434,6 +434,19 @@ pub struct Start {
     /// it, and begins it where it would have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zone: Option<PathBuf>,
+    /// Who asked for its cell. A stub: nothing reads or writes it yet.
+    #[serde(skip)]
+    pub made_by: Option<Maker>,
+}
+
+/// Who asked for a cell. A stub yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Maker {
+    /// A cell, by its address.
+    Cell(String),
+    /// The person.
+    Person,
 }
 
 /// The longest title a start may name, in characters, so a cell's name
@@ -1287,6 +1300,67 @@ mod tests {
             serde_json::from_str::<Start>(&written).expect("a titled start reads"),
             titled,
             "the title and owner cross whole, as a relay carries them"
+        );
+    }
+
+    // A start says who asked for its cell, a cell or the person, apart
+    // from the hand that ran the start; one that names none, as an older
+    // end writes it, reads as before, and one whose word this build
+    // can't read is still a start, without it.
+    #[test]
+    fn a_start_carries_who_asked_for_its_cell_and_reads_without_one() {
+        let bare = r#"{"work":{},"command":["pi"]}"#;
+        let start = serde_json::from_str::<Start>(bare).expect("a start naming none reads");
+        let written = serde_json::to_string(&start).expect("a start writes");
+        assert!(!written.contains("made_by"), "{written}");
+        // Each is read from a line's text, as a socket and a link read
+        // it: a word read out of a value already held proves less.
+        let read = |maker: &str| {
+            let said = format!(r#"{{"work":{{}},"command":["pi"],"made_by":{maker}}}"#);
+            serde_json::from_str::<Start>(&said)
+        };
+        for maker in [r#"{"cell":"TERN01"}"#, r#""person""#] {
+            let start = read(maker).expect("a start naming one reads");
+            let written = serde_json::to_value(&start).expect("a start writes");
+            assert_eq!(
+                written["made_by"].to_string(),
+                maker,
+                "who asked is written as it was read"
+            );
+        }
+        // A start that didn't read would end the link it came over, so a
+        // word a later build may write, or one that could be no cell's,
+        // costs the start that word alone. Only a word written as this
+        // build writes it names a maker.
+        for unread in [
+            "null",
+            r#""TERN01""#,
+            r#"{"cell":7}"#,
+            r#"{"machine":"kestrel"}"#,
+            r#"{"cell":"TERN 01"}"#,
+            r#"{"cell":""}"#,
+            r#"{"person":null}"#,
+            r#"{"cell":"TERN01","machine":"kestrel"}"#,
+            "[]",
+            "7",
+        ] {
+            let start = read(unread).expect("still a start");
+            assert_eq!(
+                (start.command.as_slice(), &start.made_by),
+                (["pi".to_owned()].as_slice(), &None),
+                "{unread} names no maker, and its start reads without one"
+            );
+        }
+        // What a line's read can't hold at all is no start, whichever
+        // word says it.
+        let deep = format!("{}7{}", "[".repeat(200), "]".repeat(200));
+        for unheld in ["1e999", r#""\ud800""#, &deep] {
+            assert!(read(unheld).is_err(), "{unheld} is held by no read");
+        }
+        let twice = r#"{"work":{},"command":["pi"],"made_by":"person","made_by":"person"}"#;
+        assert!(
+            serde_json::from_str::<Start>(twice).is_err(),
+            "nor is a start one that says it twice"
         );
     }
 
