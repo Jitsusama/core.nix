@@ -174,6 +174,7 @@ fn placed_on(placement: &Placement) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::balance::Load as Carried;
+    use crate::facts::HeldFor;
     use crate::placement::tests::{machine, needing, pressed};
     use crate::placement::{Load, Loads, decide_as};
 
@@ -453,5 +454,59 @@ mod tests {
         let replay = replay(&[asked], &[], &Weights::STARTING);
         assert_eq!(replay.asks, 1);
         assert_eq!(replay.answered, []);
+    }
+
+    // A run fills no room: its node weighs it keeping to nothing, and it
+    // goes where the most room is. Replayed filling rooms, every run kept
+    // among rooms to fill read as answered elsewhere, under the very
+    // weights its node runs.
+    #[test]
+    fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
+        let room = |name: &str, free: u64| {
+            let mut one = machine(name, "linux", free, &[]);
+            one.declared.as_mut().expect("declared").costs_money = true;
+            one.held_for = HeldFor::Agents;
+            one
+        };
+        let machines = vec![room("wren", 48), room("tern", 20)];
+        let work = needing(Vec::new());
+        let as_a_run = Weights {
+            keeps: None,
+            ..Weights::STARTING
+        };
+        let at = AT.parse().expect("a time");
+        let decision = decide_as(&work, &machines, &Loads::new(), &[], at, &as_a_run);
+        assert_eq!(
+            placed_on(&decision.placement),
+            Some("wren"),
+            "a run goes where the most room is"
+        );
+        let run = Record {
+            at: AT.to_owned(),
+            start: false,
+            work,
+            machines,
+            loads: Loads::new(),
+            refused: Vec::new(),
+            decision,
+        };
+        let again = replay(std::slice::from_ref(&run), &[], &Weights::STARTING);
+        assert_eq!((again.asks, again.stale), (1, 0));
+        assert_eq!(
+            again.answered,
+            [],
+            "the weights its node runs answer a run where its node did"
+        );
+        let start = Record { start: true, ..run };
+        let again = replay(&[start], &[], &Weights::STARTING);
+        assert_eq!(
+            again.changed,
+            [Change {
+                at: AT.to_owned(),
+                kept: "wren".to_owned(),
+                replayed: Some("tern".to_owned()),
+            }],
+            "a start kept before rooms were filled is still replayed filling one"
+        );
     }
 }
