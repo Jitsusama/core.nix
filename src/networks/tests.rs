@@ -2823,8 +2823,16 @@ fn a_cut_record_without_its_id_says_when_it_began_and_where() {
     let mycelium = Mycelium::of("work", &[], &[cut], &[]);
     let cell = mycelium.cell("CUT001").expect("the cut cell");
     assert_eq!(
-        (cell.since.as_deref(), cell.cwd.as_deref(), cell.id.as_deref()),
-        (Some("2026-11-12T15:00:00.001Z"), Some("/world/trees/other"), None),
+        (
+            cell.since.as_deref(),
+            cell.cwd.as_deref(),
+            cell.id.as_deref()
+        ),
+        (
+            Some("2026-11-12T15:00:00.001Z"),
+            Some("/world/trees/other"),
+            None
+        ),
         "a cut record from {began} says when it began and where, and no id"
     );
 }
