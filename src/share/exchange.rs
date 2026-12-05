@@ -10649,6 +10649,71 @@ mod tests {
         assert!(said.is_empty(), "and said them at no look after: {said:?}");
     }
 
+    // On 5 December each of five rooms that only read
+    // QEST-20261120-M6HZ8T was sent its two named scratch folders whole,
+    // 52 MB over the home line (K205V7's finding 93b5a03a): only the
+    // handover of a quest's scratch stayed home from a reader. Nothing of
+    // its scratch is sent one, but a file it asks for by name. Given the
+    // quest to write, it is said the rest.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_sent_nothing_of_a_named_scratch_folder() {
+        const RUN: &str = "scratch/logs/run.log";
+        const MORE: &str = "scratch/logs/more.log";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let logs = skiff.places.scratch.join(QUEST).join("logs");
+        fs::create_dir_all(&logs).expect("made");
+        fs::write(logs.join("run.log"), "a run\n").expect("written");
+        fs::write(logs.join("more.log"), "more\n").expect("written");
+        skiff.places.name_scratch(QUEST, "logs").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from(["record/README.md".to_owned()]),
+            "it is said the record, and nothing of a folder named"
+        );
+        assert!(
+            sent(&mut near, RUN).is_empty(),
+            "nor is a file there sent when asked"
+        );
+        fs::write(logs.join("run.log"), "a run, longer\n").expect("written");
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "nor said as it changes: {said:?}");
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "the log says once what stays home: {told:?}");
+        assert!(
+            told[0].starts_with(&format!("2 of the files of {QUEST}, 11 bytes in all")),
+            "as the first look to leave one home found them: {told:?}"
+        );
+        assert!(
+            told[0].contains("unsaid: its scratch, and each attachment of over"),
+            "naming its scratch as what stays home: {told:?}"
+        );
+
+        near.hear(asks_by_name(RUN)).expect("heard");
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::from([RUN.to_owned()]),
+            "one it asks for by name is said at the next look, and no other"
+        );
+        assert!(!sent(&mut near, RUN).is_empty(), "and sent when asked");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(MORE),
+            "given the quest to write, it is said the rest: {said:?}"
+        );
+        assert!(!sent(&mut near, MORE).is_empty(), "and sent it when asked");
+    }
+
     /// Skiff, and its end of a link to tern, a worker given [`QUEST`]
     /// only to read, whose handover holds each of `files` at its length.
     fn read_by_tern(files: &[(&str, u64)]) -> (Machine, Exchange) {
@@ -11099,7 +11164,8 @@ mod tests {
         put(&scratch, "notes/ttc/weights.bin", "weights\n");
         put(&scratch, "notes/plan.md", "plan\n");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, since a reader is said nothing of a folder named.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let asked = |near: &mut Exchange, at: Option<u64>| {
             near.hear(Say::Want {

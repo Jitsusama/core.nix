@@ -1793,4 +1793,49 @@ mod tests {
             "it says this machine stopped sharing it: {reached:?}"
         );
     }
+
+    // A wait counts what the link sends, and the link sends a worker
+    // given a quest only to read nothing of a scratch folder named for
+    // the seats that write it (K205V7's finding 93b5a03a, 5 December):
+    // counted one, the wait would read behind for good.
+    #[test]
+    fn a_wait_for_a_reader_counts_nothing_of_a_named_scratch_folder() {
+        const RUN: &str = "scratch/logs/run.log";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        put(places.scratch.join(QUEST).join("logs/run.log"), "a run\n");
+        places
+            .offer(QUEST, &["logs".to_owned()])
+            .expect("shared with the folder named");
+        places.give("skiff", QUEST).expect("given to read");
+        let mut here = holds_here(&places, QUEST, "kestrel").expect("read");
+        assert!(here.contains_key(RUN), "kestrel holds the run's log");
+        here.retain(|key, _| key.starts_with("record/"));
+        {
+            // Held no longer than this, or the wait would wait on it.
+            let mut held = places.ledgers().hold(QUEST).expect("held");
+            held.ledger.read.insert("skiff".to_owned(), here);
+            held.keep().expect("kept");
+        }
+        let wait = |worker: bool| {
+            let mut watching = clock(true);
+            watching.worker = worker;
+            let within = Duration::from_secs(10);
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching).expect("waited")
+        };
+
+        let reached = wait(true);
+        assert!(reached.held, "held with the record alone: {reached:?}");
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert!(
+            line.get("larger_than").is_none(),
+            "and none is said withheld for a worker's size: {line}"
+        );
+        let reached = wait(false);
+        assert_eq!(reached.reason, Some(Reason::Behind), "{reached:?}");
+        assert!(
+            reached.lacking.contains(&RUN.to_owned()),
+            "a machine of the person's is waited for whole: {reached:?}"
+        );
+    }
 }
