@@ -324,7 +324,8 @@ pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, Str
     } else {
         pull_of(&slug, branch)?
     };
-    let pull = of_commit(of_branch, commit, || pull_at(&slug, commit))?;
+    let at = crate::git(&["rev-parse", "HEAD"])?;
+    let pull = of_commit(of_branch, commit, &at, || pull_at(&slug, commit))?;
     Ok(pull.map(|pull| (slug, pull.number)))
 }
 
@@ -334,12 +335,17 @@ pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, Str
 /// is on another change's branch, or on none, and the one the commit
 /// heads counts: rounds -000082 and -000086 found `ready` asked of
 /// another change's head read the branch's findings. With neither, the
-/// branch's still counts, as it must through a push GitHub doesn't show
-/// yet.
-fn of_commit(of_branch: Option<Pull>, commit: &str, heading: impl FnOnce() -> Asked) -> Asked {
+/// branch's still counts for the commit the tree is `at`, as it must
+/// through a push GitHub doesn't show yet, and for no other commit.
+fn of_commit(
+    of_branch: Option<Pull>,
+    commit: &str,
+    at: &str,
+    heading: impl FnOnce() -> Asked,
+) -> Asked {
     match of_branch {
         Some(pull) if pull.head == commit => Ok(Some(pull)),
-        other => Ok(heading()?.or(other)),
+        other => Ok(heading()?.or(other.filter(|_| at == commit))),
     }
 }
 
@@ -744,36 +750,41 @@ mod tests {
         };
         let number = |asked: Asked| asked.map(|pull| pull.map(|pull| pull.number));
         assert_eq!(
-            number(of_commit(Some(pull(1, "abc")), "abc", || Err(
+            number(of_commit(Some(pull(1, "abc")), "abc", "abc", || Err(
                 "asked".to_owned()
             ))),
             Ok(Some(1)),
             "the branch's pull request at the commit wasn't taken, or GitHub was asked again"
         );
         assert_eq!(
-            number(of_commit(Some(pull(1, "old")), "abc", || Ok(Some(pull(
-                2, "abc"
-            ))))),
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Ok(Some(
+                pull(2, "abc")
+            )))),
             Ok(Some(2)),
             "a commit heading another pull request was read as the branch's"
         );
         assert_eq!(
-            number(of_commit(Some(pull(1, "old")), "abc", || Ok(None))),
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Ok(None))),
             Ok(Some(1)),
             "a push GitHub doesn't show yet lost the branch's pull request"
         );
         assert_eq!(
-            number(of_commit(None, "abc", || Ok(Some(pull(2, "abc"))))),
+            number(of_commit(Some(pull(1, "old")), "abc", "old", || Ok(None))),
+            Ok(None),
+            "a commit the tree isn't at was read as the branch's pull request"
+        );
+        assert_eq!(
+            number(of_commit(None, "abc", "abc", || Ok(Some(pull(2, "abc"))))),
             Ok(Some(2)),
             "a tree on no branch didn't find the pull request its commit heads"
         );
         assert_eq!(
-            number(of_commit(None, "abc", || Ok(None))),
+            number(of_commit(None, "abc", "abc", || Ok(None))),
             Ok(None),
             "a commit of no pull request was given one"
         );
         assert_eq!(
-            number(of_commit(Some(pull(1, "old")), "abc", || Err(
+            number(of_commit(Some(pull(1, "old")), "abc", "abc", || Err(
                 "down".to_owned()
             ))),
             Err("down".to_owned()),
