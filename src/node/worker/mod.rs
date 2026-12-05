@@ -413,9 +413,7 @@ pub(super) async fn serve<S: Store>(
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Hyphae(asking)) => {
-            let _ = write(&mut writing, &hyphae::asked(&shared, client, asking).await).await;
-        }
+        Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
         Ok(Asked::Wanted(named)) => {
             let reply = wanted::here(&shared, answers.wanted, &named);
             let _ = write(&mut writing, &reply).await;

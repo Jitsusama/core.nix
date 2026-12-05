@@ -28,9 +28,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use serde::Deserialize;
+use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::Shared;
 use super::super::hyphae::{Hyphae, Reading};
+use super::super::{Shared, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::daemon;
@@ -82,10 +83,22 @@ fn session_in(held: &str) -> String {
     format!("the worker's session in {held}")
 }
 
+/// Answers a connection whose first ask is `asking` on `writing`, and
+/// ends it ([`asked`]). A reader that hung up already hears nothing
+/// either way.
+pub(super) async fn answer<S: Store>(
+    shared: &Shared<S>,
+    asker: Asker,
+    asking: Asking,
+    mut writing: OwnedWriteHalf,
+) {
+    let _ = write(&mut writing, &asked(shared, asker, asking).await).await;
+}
+
 /// The answer to `asking`, for the process `asker` names, where the
 /// hold it runs in reads the realm; else why it doesn't. The log says
 /// which hold read what, never what any of it held.
-pub(super) async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Reply {
+async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Reply {
     let (held, _) = reads::reader(shared, asker)?;
     let Asking {
         quest,
