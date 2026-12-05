@@ -243,7 +243,7 @@ in
   # and said to the journal once (while-here-test.sh). The script a
   # machine runs is the one tested with its path filled in, and the
   # settings it's given hold the keys it reads.
-  update-to-main-reads-what-a-switch-restarts =
+  update-to-main-reads-what-a-switch-stops =
     let
       inherit ((lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere))
         command
@@ -251,7 +251,7 @@ in
       script = builtins.elemAt command 1;
       given = builtins.elemAt command 2;
     in
-    pkgs.runCommandLocal "update-to-main-reads-what-a-switch-restarts"
+    pkgs.runCommandLocal "update-to-main-reads-what-a-switch-stops"
       {
         nativeBuildInputs = [
           pkgs.jq
@@ -259,21 +259,14 @@ in
         ];
       }
       ''
-        $BASH ${./while-here-test.sh} ${./while-here.sh}
-        if grep -q '@path@' ${script} || ! grep -q '^PATH=/nix/store/.*-jq-[^:]*/bin:' ${script}; then
-          echo "the script a machine runs hasn't its path filled in" >&2
-          exit 1
-        fi
-        $BASH -n ${script}
-        jq -e '.spares == ["niri.service"] and .sparesSlices == [] and .waitsWhile == []' ${given} > /dev/null \
-          || { echo "the settings a machine gives it don't hold what it reads: $(cat ${given})" >&2; exit 1; }
+        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${script} ${given}
         touch $out
       '';
   # With switchesWhileHere, the wait for someone at the machine is
   # while-here.sh's, its why kept, still bounded at 45 minutes; without
   # it, the marks alone hold the switch, by one script and no why.
-  update-to-main-switches-while-here-by-what-it-restarts =
-    holds "update-to-main-switches-while-here-by-what-it-restarts"
+  update-to-main-switches-while-here-by-what-it-stops =
+    holds "update-to-main-switches-while-here-by-what-it-stops"
       "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why; or one with it off does."
       (
         lib.any (
