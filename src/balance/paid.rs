@@ -299,7 +299,7 @@ mod tests {
             line(&machines, &[])["paid"],
             json!({
                 "machines": 2, "ready": 2, "stopped": 0, "measured": 1,
-                "cores": 96, "cores_busy": 48.0, "holding": 2, "sessions": 5,
+                "cores": 96, "cores_busy": 48.0, "holding": 1, "sessions": 5,
             }),
             "osprey's link stands, so it and its sessions count, but how busy \
              it was that long ago says nothing of now"
@@ -333,6 +333,33 @@ mod tests {
         assert!(
             !flags.iter().any(|flag| matches!(flag, Flag::Stale { .. })),
             "and its row flags neither: {flags:?}"
+        );
+    }
+
+    #[test]
+    fn what_a_machine_held_too_long_ago_leaves_its_sessions_a_least() {
+        let mut osprey = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3));
+        osprey.measured_at =
+            (now() - jiff::SignedDuration::from_secs(STALE_SECONDS + 1)).to_string();
+        let skiff = machine("skiff", true, Readiness::Ready, 96, Some(0.5), Some(2));
+        let paid = line(&[osprey, skiff], &[])["paid"].clone();
+        assert_eq!(
+            (&paid["holding"], &paid["sessions"]),
+            (&json!(1), &json!(5)),
+            "what osprey held is as old as how busy it was, so its three count \
+             but skiff alone says what it holds now"
+        );
+    }
+
+    #[test]
+    fn a_machine_that_says_no_cores_is_not_one_measured() {
+        let osprey = machine("osprey", true, Readiness::Ready, 0, Some(0.5), Some(1));
+        let skiff = machine("skiff", true, Readiness::Ready, 96, Some(0.5), Some(2));
+        let paid = line(&[osprey, skiff], &[])["paid"].clone();
+        assert_eq!(
+            (&paid["measured"], &paid["cores"], &paid["cores_busy"]),
+            (&json!(1), &json!(96), &json!(48.0)),
+            "a share of no cores adds none, so skiff alone is measured"
         );
     }
 
