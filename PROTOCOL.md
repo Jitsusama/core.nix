@@ -906,11 +906,24 @@ Three seams shape a link:
   without that name, so whichever judges it first, a look or that
   presence, its refusal is told. When one is
   refused for a name another session answers to, each session there
-  kept without it is told,
-  once for each such name while the link stands: a finding from
-  `mycelium@<machine>` to the address it is still heard by, naming the
+  kept without it is told: a finding from
+  `mycelium@<machine>`, naming the
   message but not who sent it, which a message doesn't say, so its
-  sender can say it again as itself. A message is never kept when it
+  sender can say it again as itself. It goes to the session's own
+  address, the last eight characters of its id, dashes aside, where
+  its presence still lists that, since a harness gives up a name only
+  on a word sent to that address alone; else to the first address the
+  session still lists, or its id. Sessions heard by one address are
+  told there once. Each such message sent since the link opened, by
+  the time its id opens with, is told by its id, since a send on the
+  worker reads as sent whatever became of it here, and one said again
+  within a minute is told once. A link writes no more than 64 such
+  tellings a minute, since a worker says what it likes and each is
+  written here, and only one that was written counts. What was sent
+  before comes all at once as the link catches up, and is told once
+  for each such name while the link stands, as is what comes past the
+  64 and a message whose id isn't as the mesh writes ids. A message is
+  never kept when it
   steers this machine's sessions: a hold, a pivot, the end of a hold,
   or anything to the machine-wide group or answering what was. Nor is
   one kept unless its `intent` is one of the mesh's five, exactly, and
