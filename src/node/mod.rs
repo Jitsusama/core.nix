@@ -33854,6 +33854,152 @@ esac
         drop(holders);
     }
 
+    // Round 000064: the look that gave a waiting holder its turn told
+    // it first that its turn waits, so a holder heard `"Waits"` and then
+    // `"Turn"` with no look between them. Time is paused, so a look
+    // falls only once the holder's ask and this test both wait, and
+    // the holder's own look is the only one that can find its turn.
+    #[tokio::test(start_paused = true)]
+    async fn a_holder_whose_turn_comes_as_the_node_looks_is_told_its_turn_alone() {
+        let sessions = ["s-turn-0", "s-turn-1", "s-turn-2", "s-turn-3", "s-told"];
+        let shared = listening_here(&sessions);
+        // As many as go at once take every place, each held by the
+        // turns themselves and not by what its asker keeps.
+        for session in &sessions[..4] {
+            match shared.ask_turn(session) {
+                Asked::Wait { mut go, .. } => {
+                    assert!(go.try_recv().is_ok(), "{session} goes at once");
+                }
+                Asked::Go => panic!("{session} is known, and takes a place"),
+            }
+        }
+        // The next waits, and is told so as its wait begins.
+        let began = tokio::time::Instant::now();
+        let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
+        let (reading, writing) = theirs.into_split();
+        let holder = tokio::spawn({
+            let shared = shared.clone();
+            async move {
+                let lines = BufReader::new(reading).lines();
+                take_turn(&shared, "s-told", true, lines, writing).await;
+            }
+        });
+        let mut said = BufReader::new(ours).lines();
+        let first = said.next_line().await.expect("the node's answer");
+        let first: Option<Value> = first.and_then(|line| serde_json::from_str(&line).ok());
+        assert_eq!(first, Some(json!({"Ok": "Waits"})), "it is told it waits");
+        // The clock stands only while no timer is set as the holder
+        // writes, and the look sets its next once it is waited on
+        // again: a timer put about that write would move the clock
+        // here with no look made (round 000095).
+        assert_eq!(
+            tokio::time::Instant::now(),
+            began,
+            "with no look made yet but the one its ask made"
+        );
+        // A turn its session is done with frees a place, which nothing
+        // finds but the waiting holder's next look.
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("soon")
+            .to_string();
+        shared
+            .store
+            .start_here("s-turn-0", heard_listening("s-turn-0", &later), false);
+        shared.read_sessions();
+        let then = said.next_line().await.expect("the node's answer");
+        let then: Option<Value> = then.and_then(|line| serde_json::from_str(&line).ok());
+        assert_eq!(
+            then,
+            Some(json!({"Ok": "Turn"})),
+            "the look that finds its turn says so, and never first that it waits"
+        );
+        assert_eq!(
+            tokio::time::Instant::now(),
+            began + turns::LOOKS_EVERY,
+            "and it is the first look after the place was freed"
+        );
+        holder.await.expect("its ask ends with its turn");
+        let after = said.next_line().await.expect("the node's end of it");
+        assert_eq!(after, None, "and nothing is said after its turn");
+    }
+
+    /// What a session's presence says of one listening since `at`.
+    fn heard_listening(session: &str, at: &str) -> Value {
+        json!({"session": session, "addresses": [session.to_uppercase()],
+               "groups": [], "busy": false, "state": "listening", "at": at})
+    }
+
+    /// A node of skiff's that knows each of `sessions` as listening
+    /// here, for a test of its turns alone.
+    fn listening_here(sessions: &[&str]) -> Shared<Memory> {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            bare("/nowhere/steer".into(), None),
+            to_dial,
+        );
+        let at = jiff::Timestamp::now().to_string();
+        for session in sessions {
+            shared
+                .store
+                .start_here(session, heard_listening(session, &at), false);
+        }
+        shared.read_sessions();
+        shared
+    }
+
+    // Round 000092: a holder that asked to be told, with a place free,
+    // is given its turn as it asks, and could still hear first that it
+    // waits where the wait's first look fell due with its turn and was
+    // drawn ahead of it, about one ask in three. Forty are asked, each
+    // of a node with every place free, so that order shows but for one
+    // run in ten million. The clock stands still, as it must for that
+    // look to be due at once: on a running one it isn't until the
+    // node's thread has turned, so the turn was read first there
+    // (round 000095). What a running node shows of it is a waiting
+    // holder given its turn by another's look, or by a start weighed,
+    // as its own look falls due: the same turn given with a look due
+    // (round 000100).
+    #[tokio::test(start_paused = true)]
+    async fn a_told_holder_given_its_turn_at_once_hears_its_turn_first() {
+        // What the forty lean on, held here so it fails by name: a
+        // look just made is due as it is first asked.
+        let mut look = tokio::time::interval(turns::LOOKS_EVERY);
+        let due = std::future::poll_fn(|within| {
+            std::task::Poll::Ready(look.poll_tick(within).is_ready())
+        });
+        assert!(due.await, "a paused clock's first look is due at once");
+        for asked in 0..40 {
+            let shared = listening_here(&["s-told"]);
+            let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
+            let (reading, writing) = theirs.into_split();
+            let lines = BufReader::new(reading).lines();
+            // Bounded, so a node that gives no turn at once fails this
+            // rather than tells nobody each second that it waits.
+            tokio::time::timeout(PATIENCE, take_turn(&shared, "s-told", true, lines, writing))
+                .await
+                .expect("a place is free, so its turn is given at once");
+            assert!(
+                shared.lock().turns.holds("s-told"),
+                "ask {asked}: it took a place, as a session the node knows does"
+            );
+            let mut said = BufReader::new(ours).lines();
+            let first = said.next_line().await.expect("the node's answer");
+            let first: Option<Value> = first.and_then(|line| serde_json::from_str(&line).ok());
+            assert_eq!(
+                first,
+                Some(json!({"Ok": "Turn"})),
+                "ask {asked}: a turn given at once is said first, never that it waits"
+            );
+        }
+    }
+
     // WCJQSG (2026-11-18): a refused start must never wait on the person,
     // so one with room again within a minute waits and goes through.
     #[tokio::test]
