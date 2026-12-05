@@ -409,19 +409,64 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
     Some((kept, seen))
 }
 
-/// The most lines one answer keeps ([`asked`]).
+/// The most lines one answer keeps ([`asked`]), of the sessions it
+/// names first: more than a quest usually runs on one machine, and few
+/// enough
+/// that no machine's answer, which is its own word of sessions it
+/// says itself, crowds this node's own carries out of what it tells
+/// ([`MOST_TOLD`]).
 pub const ASKED_EACH: usize = 16;
 
 /// The lines a node keeps of a carry it asked another machine's node
-/// to make, once that node's `answer` says it carried.
+/// to make, as the person's carry of a quest does where its sessions
+/// run there, once that node's `answer` says it carried: one for each
+/// session the answer names by address that this node saw living on
+/// `from` in `quest` itself, among `sessions` as it stood when it
+/// asked, timed `at`, when the answer came.
+///
+/// What a machine answers is its own word, so nothing of a line is
+/// taken from it but which addresses went. The session's id is the
+/// one this node holds it under, and `to` the machine the person's
+/// ask named, whatever the answer names; so no answer makes a session
+/// of another machine, or one this node never saw there, read as
+/// carried. An address two sessions went by there keeps no line,
+/// since which went can't be told, nor does a session whose presence
+/// doesn't name the id it is held under, or held under none, nor any
+/// the answer names past its first [`ASKED_EACH`].
 #[must_use]
 pub fn asked(
-    _sessions: &[Session],
-    _answer: &Value,
-    _carry: (&str, &str, &str),
-    _at: jiff::Timestamp,
+    sessions: &[Session],
+    answer: &Value,
+    (quest, from, to): (&str, &str, &str),
+    at: jiff::Timestamp,
 ) -> Vec<Value> {
-    Vec::new()
+    let seen = |session: &&Session| {
+        session.machine == from
+            && session.quest.as_deref() == Some(quest)
+            && (super::runs(session) || super::parked(session, None))
+    };
+    let named = answer.get("sessions").and_then(Value::as_array);
+    let named = named.into_iter().flatten();
+    let named = named.take(ASKED_EACH);
+    let named = named.filter_map(|arrived| arrived.get("address")?.as_str());
+    let mut kept: Vec<Value> = Vec::new();
+    for address in named {
+        let going_by = |session: &&Session| session.address.eq_ignore_ascii_case(address);
+        let mut there = sessions.iter().filter(seen).filter(going_by);
+        let (Some(session), None) = (there.next(), there.next()) else {
+            continue;
+        };
+        let its_own = super::session_id(session) == Some(session.id.as_str());
+        let again = kept.iter().any(|line| line["session"] == session.id);
+        if session.id.is_empty() || !its_own || again {
+            continue;
+        }
+        kept.push(serde_json::json!({
+            "at": at.to_string(), "by": "person", "session": session.id,
+            "address": session.address, "quest": quest, "from": from, "to": to,
+        }));
+    }
+    kept
 }
 
 #[cfg(test)]

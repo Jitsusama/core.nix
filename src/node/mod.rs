@@ -6754,8 +6754,11 @@ impl<S: Store> Shared<S> {
     }
 
     /// Keeps the carries this node ordered within the last day as its
-    /// links tell them, when they moved, and lets go of those another
-    /// machine told of once no link has carried it for a day.
+    /// links tell them, when they moved, with those it asked other
+    /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
+    /// as left, since it is kept only once that node said its session
+    /// went; and lets go of those another machine told of once no link
+    /// has carried it for a day.
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -6763,15 +6766,20 @@ impl<S: Store> Shared<S> {
     /// changes instead.
     fn tell_carries(&self) {
         let since = shown_since();
-        let told = kept::bounded(
-            self.carries_here(since)
-                .iter()
-                .map(|carry| {
-                    let seen = self.handed(carry);
-                    kept::told(carry, seen.refused.as_deref(), seen.left)
-                })
-                .collect(),
-        );
+        let here = self.carries_here(since);
+        let here = here.iter().map(|carry| {
+            let seen = self.handed(carry);
+            let told = kept::told(carry, seen.refused.as_deref(), seen.left);
+            (carry.at, told)
+        });
+        let asked = self.asked_carries_read(since);
+        let asked = asked
+            .iter()
+            .map(|carry| (carry.at, kept::told(carry, None, true)));
+        // The newest first, as each is read, whichever file kept it.
+        let mut told: Vec<_> = here.chain(asked).collect();
+        told.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        let told = kept::bounded(told.into_iter().map(|(_, told)| told).collect());
         let heard = self.store.told_carries();
         let moved = heard
             .get(&self.machine)
@@ -8484,9 +8492,14 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))??;
-        let from = crate::carry::runs_on(&self.lock().state.sessions(), quest)?;
+        let sessions = self.lock().state.sessions();
+        let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
-            return self.asks.carry(&from, quest, to, true).await;
+            let carried = self.asks.carry(&from, quest, to, true).await;
+            if let Ok(Response::Carried(answer)) = &carried {
+                self.keep_asked_carry(&sessions, answer, (quest, &from, to));
+            }
+            return carried;
         }
         let shares = self
             .shares
@@ -8500,6 +8513,79 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// Where this node keeps the carries it asked other machines' nodes
+    /// to make: beside those ordered from here and apart from them,
+    /// since settling lets go of trees here by those alone.
+    fn asked_carries(&self) -> PathBuf {
+        self.carries.with_file_name("carries-asked.jsonl")
+    }
+
+    /// The carries this node asked other machines' nodes to make since
+    /// `since`, newest first; none where their file can't be read, the
+    /// log saying so once until it reads again.
+    fn asked_carries_read(&self, since: jiff::Timestamp) -> Vec<kept::Kept> {
+        let file = self.asked_carries();
+        let unread = format!(
+            "the carries asked of other machines in {} can't be read",
+            file.display()
+        );
+        match kept::read(&file, since) {
+            Ok(asked) => {
+                self.unreadable.read_again(&unread);
+                asked
+            }
+            Err(error) => {
+                let why = format!("{unread}, so none of them is told: {error}");
+                if self.unreadable.first(&why) {
+                    said!("{why}");
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    /// Keeps a line of each session `answer`, what `from`'s node
+    /// answered to the carry of `quest` to `to` this node asked of it,
+    /// says went, as [`kept::asked`] takes it from `sessions`, those
+    /// this node saw as it asked; and tells of them with its own
+    /// carries, as left. The node of the machine a session ran on is
+    /// the only one to keep its carry otherwise, and a worker's link
+    /// tells none, so without this nothing this node tells of says a
+    /// session it had a room carry has moved.
+    fn keep_asked_carry(
+        &self,
+        sessions: &[Session],
+        answer: &serde_json::Value,
+        (quest, from, to): (&str, &str, &str),
+    ) {
+        let lines = kept::asked(sessions, answer, (quest, from, to), jiff::Timestamp::now());
+        let from = from.escape_debug();
+        let named = answer.get("sessions").and_then(serde_json::Value::as_array);
+        let named = named.map_or(0, Vec::len);
+        if lines.len() < named {
+            // Counted, never named: the answer is that machine's word.
+            said!(
+                "{} of the {named} sessions {from} answered it carried of {quest} keep no \
+                 line of their own here: one is kept only of a session this node saw \
+                 living there as it asked, alone under its address and held under the id \
+                 its presence names, and of the first {} an answer names",
+                named - lines.len(),
+                kept::ASKED_EACH
+            );
+        }
+        if lines.is_empty() {
+            return;
+        }
+        let file = self.asked_carries();
+        if let Err(error) = lines.iter().try_for_each(|line| ordered::keep(&file, line)) {
+            said!(
+                "the carry of {quest} asked of {from} can't be kept, so its sessions aren't \
+                 known to have moved: {error}"
+            );
+        }
+        self.tell_carries();
     }
 
     /// Puts what the person says into the inbox of the session going by
