@@ -675,7 +675,7 @@ impl Weights {
     /// it goes to the machine with the most room. No start is kept for
     /// a run, so nothing counts one against its machine until its room
     /// shows it, and a burst of them would all fill the tightest.
-    const fn for_a_run() -> Self {
+    pub(crate) const fn for_a_run() -> Self {
         Self {
             keeps: None,
             ..Self::STARTING

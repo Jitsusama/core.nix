@@ -486,27 +486,34 @@ mod tests {
             one
         };
         let machines = vec![room("wren", 48), room("tern", 20)];
-        let work = needing(Vec::new());
-        let as_a_run = Weights {
-            keeps: None,
-            ..Weights::STARTING
+        let at: jiff::Timestamp = AT.parse().expect("a time");
+        // An answer that was no start, weighed by `weights` as a node
+        // keeps it.
+        let answered = |machines: &[crate::facts::Machine], loads: &Loads, weights: &Weights| {
+            let work = needing(Vec::new());
+            Record {
+                at: AT.to_owned(),
+                start: false,
+                decision: decide_as(&work, machines, loads, &[], at, weights),
+                work,
+                machines: machines.to_vec(),
+                loads: loads.clone(),
+                refused: Vec::new(),
+            }
         };
-        let at = AT.parse().expect("a time");
-        let decision = decide_as(&work, &machines, &Loads::new(), &[], at, &as_a_run);
+        let elsewhere = |kept: &str, replayed: &str| {
+            [Change {
+                at: AT.to_owned(),
+                kept: kept.to_owned(),
+                replayed: Some(replayed.to_owned()),
+            }]
+        };
+        let run = answered(&machines, &Loads::new(), &Weights::for_a_run());
         assert_eq!(
-            placed_on(&decision.placement),
+            placed_on(&run.decision.placement),
             Some("wren"),
             "a run goes where the most room is"
         );
-        let run = Record {
-            at: AT.to_owned(),
-            start: false,
-            work,
-            machines,
-            loads: Loads::new(),
-            refused: Vec::new(),
-            decision,
-        };
         let again = replay(std::slice::from_ref(&run), &[], &Weights::STARTING);
         assert_eq!((again.asks, again.stale), (1, 0));
         assert_eq!(
@@ -518,12 +525,41 @@ mod tests {
         let again = replay(&[start], &[], &Weights::STARTING);
         assert_eq!(
             again.changed,
-            [Change {
-                at: AT.to_owned(),
-                kept: "wren".to_owned(),
-                replayed: Some("tern".to_owned()),
-            }],
+            elsewhere("wren", "tern"),
             "a start kept before rooms were filled is still replayed filling one"
+        );
+
+        // Only keeping is set aside: the candidate's other weights still
+        // answer a run, or no replay could say what they would change.
+        let (crowded, loads) = crowded_skiff();
+        let run = answered(&crowded, &loads, &Weights::for_a_run());
+        let heavier = Weights {
+            session: 1.0,
+            ..Weights::STARTING
+        };
+        let again = replay(&[run], &[], &heavier);
+        assert_eq!(
+            again.answered,
+            elsewhere("skiff", "kestrel"),
+            "a run is answered again by the candidate's other weights"
+        );
+
+        // An ask weighed filling a room, as a `"Place"` is, is no run: the
+        // candidate's keeping answers it, alike where it keeps the same
+        // and elsewhere where it keeps to nothing.
+        let asked = answered(&machines, &Loads::new(), &Weights::STARTING);
+        assert_eq!(placed_on(&asked.decision.placement), Some("tern"));
+        let again = replay(std::slice::from_ref(&asked), &[], &Weights::STARTING);
+        assert_eq!(
+            (again.asks, again.answered),
+            (1, Vec::new()),
+            "an ask weighed filling is answered again filling"
+        );
+        let again = replay(&[asked], &[], &Weights::for_a_run());
+        assert_eq!(
+            again.answered,
+            elsewhere("tern", "wren"),
+            "and by a candidate that fills nothing, where the most room is"
         );
     }
 }
