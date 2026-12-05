@@ -41842,7 +41842,9 @@ esac
         osprey.state = Readiness::Stopped;
         osprey.stopped = Some(facts::Stopped {
             since: 1_796_180_000,
-            said: jiff::Timestamp::now().as_second() + 1,
+            // Well past when the node begins below, however long the
+            // stand-ins take to write, so its stop stands.
+            said: jiff::Timestamp::now().as_second() + 60,
             by: "osprey-place is TERMINATED".to_owned(),
         });
         store.put_machine(&osprey).expect("osprey is kept");
@@ -41945,6 +41947,107 @@ esac
             !dir.path().join("asked").exists() && dials.try_recv().is_err(),
             "its provider isn't asked, and nothing is dialled"
         );
+    }
+
+    // Each start a stopped machine would take asked its provider to
+    // start it. A provider starts a machine once and refuses it while it
+    // is starting, so of a cell's starts asked together all but the
+    // first went on to make another machine beside the one they wanted.
+    #[tokio::test]
+    async fn a_stopped_machine_two_starts_would_take_is_started_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "sleep 1\nexit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let asked = || fs::read_to_string(dir.path().join("asked")).unwrap_or_default();
+        let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let both = async { tokio::join!(start(), start()) };
+        let dialled = tokio::select! {
+            replies = both => panic!("each waits for osprey to link: {replies:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert!(
+            dialled.is_ok_and(|dialled| dialled.is_some()),
+            "once its provider started it, the node's loop is told to dial it"
+        );
+        assert_eq!(
+            (asked().as_str(), dials.try_recv().is_err()),
+            ("start osprey-place unknown\n", true),
+            "its provider is asked once for both, and it is dialled once"
+        );
+        // Both gave up as the choice above ended, and osprey is on its
+        // way up still, so the next start waits for it as they did.
+        let waited = tokio::time::timeout(Duration::from_millis(300), start()).await;
+        assert!(
+            waited.is_err(),
+            "the next waits for osprey to link: {waited:?}"
+        );
+        assert_eq!(
+            (asked().as_str(), dials.try_recv().is_err()),
+            ("start osprey-place unknown\n", true),
+            "and its provider isn't asked, nor osprey dialled, a second time"
+        );
+    }
+
+    // The start that had a machine started ran its provider's program
+    // itself, so an asker that gave up, as a harness does two minutes
+    // in, ended the program as it started the machine: one started and
+    // paid for that nothing dialled.
+    #[tokio::test]
+    async fn a_stopped_machine_is_started_though_its_asker_gives_up() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ended = dir.path().join("ended");
+        let ends = format!("sleep 1\n: > '{}'\nexit 0", ended.display());
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), &ends);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let asked = dir.path().join("asked");
+        // Nothing tells a test when a program is asked, so it looks again
+        // every few milliseconds until it was.
+        let was_asked = async {
+            while !asked.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::select! {
+            reply = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false) => {
+                panic!("the start waits for osprey to link: {reply:?}")
+            }
+            seen = tokio::time::timeout(PATIENCE, was_asked) => {
+                seen.expect("its provider is asked within the test's patience");
+            }
+        }
+        // The start is given up here, its provider's program still going.
+        let dialled = tokio::time::timeout(Duration::from_secs(10), dials.recv()).await;
+        assert!(
+            ended.exists()
+                && dialled.is_ok_and(|dialled| {
+                    dialled.is_some_and(|(made, _)| made.machine == "osprey")
+                }),
+            "its provider's program runs to its end, and osprey is dialled once it has"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stopped_machine_its_provider_wont_start_refuses_two_starts_as_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ends = "sleep 1\necho 'osprey-place is not yours to start' >&2\nexit 1";
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), ends);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let (first, second) = tokio::join!(start(), start());
+        for refused in [first, second] {
+            let refused = refused.expect_err("nothing else takes it, and none is offered");
+            assert!(
+                refused.contains("osprey wasn't started again")
+                    && refused.contains("osprey-place is not yours to start"),
+                "each refusal says its provider wouldn't start it, in its words: {refused}"
+            );
+        }
+        assert_eq!(
+            fs::read_to_string(dir.path().join("asked")).expect("its provider was asked"),
+            "start osprey-place unknown\n",
+            "its provider is asked once, and its one answer is both starts'"
+        );
+        assert!(dials.try_recv().is_err(), "and it isn't dialled");
     }
 
     #[tokio::test]
