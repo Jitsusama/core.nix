@@ -313,6 +313,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
+    let mut unbuilt = None;
     let mut seen = None;
     loop {
         let config = match Config::read(file) {
@@ -352,20 +353,17 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                     follower.saw_switch(at);
                 }
                 follower.saw(follow::someone_here(), Instant::now());
-                if follower.should_ask(&heads, &ended, Instant::now(), every) {
-                    let at: Vec<String> = heads
-                        .iter()
-                        .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
-                        .collect();
-                    // Stamped, since a Mac's log has no time of its own.
-                    println!(
-                        "{}",
-                        update_to_main::stamped(&format!("asking at {}", at.join(" ")))
-                    );
+                let asking = if follower.should_ask(&heads, &ended, Instant::now(), every) {
+                    elsewhere(&config, &heads, &mut unbuilt)
+                } else {
+                    Asking::Nothing
+                };
+                if !matches!(asking, Asking::Nothing) {
+                    say_asking(&heads);
                     // Said like an answer's own ending, since otherwise an
                     // ask that never reached the daemon leaves no trace;
                     // once until it changes, since it's asked every minute.
-                    let ending = match heard(&config, &heads) {
+                    let ending = match heard(&config, &heads, asking) {
                         Ok(ending) => {
                             unanswered = None;
                             ending
@@ -409,6 +407,45 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     }
 }
 
+/// What the follower asks at heads it would ask at.
+enum Asking {
+    /// The heads, built as the daemon builds them, as when no command for
+    /// a system built elsewhere is set.
+    Built,
+    /// Main's commit and the system the command brought in.
+    Elsewhere(Vec<(String, String)>),
+    /// Nothing at these heads yet, since none is built there or the command
+    /// failed.
+    Nothing,
+}
+
+/// What the follower asks at `heads`, by the config's command for a
+/// system built elsewhere where it has one. Why it asks nothing is said
+/// once until it changes, as the follower looks every half minute.
+fn elsewhere(config: &Config, heads: &Followed, unbuilt: &mut Option<String>) -> Asking {
+    let Some(said) = config.built_elsewhere.as_deref() else {
+        return Asking::Built;
+    };
+    let why = match follow::built_elsewhere(said, heads).map(|built| {
+        built.map(|path| follow::with_system(heads, &path).ok_or_else(follow::no_main))
+    }) {
+        Ok(Some(Ok(at))) => {
+            *unbuilt = None;
+            return Asking::Elsewhere(at);
+        }
+        Ok(None) => "no system is built elsewhere at these heads yet".to_owned(),
+        Ok(Some(Err(why))) | Err(why) => why,
+    };
+    if unbuilt.as_ref() != Some(&why) {
+        println!(
+            "{}",
+            update_to_main::stamped(&format!("asking nothing: {why}"))
+        );
+        *unbuilt = Some(why);
+    }
+    Asking::Nothing
+}
+
 /// Starts the system's newer update-to-main in this one's place, with the
 /// same arguments and in the same process, so its service never stands
 /// stopped between them for a switch to leave stopped. It returns only
@@ -429,14 +466,37 @@ fn started_in_place(program: &Path) -> Result<(), Failure> {
 /// Asks for an update at `heads` and hears it to its ending, looking at
 /// main meanwhile and stopping the update once it has long fetched heads
 /// main has moved past (`follow::stale`), so the next ask fetches the new.
-fn heard(config: &Config, heads: &Followed) -> std::io::Result<Line> {
+/// Says the heads the follower asks at, stamped, since a Mac's log has no
+/// time of its own.
+fn say_asking(heads: &Followed) {
+    let at: Vec<String> = heads
+        .iter()
+        .map(|(name, commit)| format!("{name}@{}", &commit[..commit.len().min(12)]))
+        .collect();
+    println!(
+        "{}",
+        update_to_main::stamped(&format!("asking at {}", at.join(" ")))
+    );
+}
+
+fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<Line> {
     let (told, lines) = mpsc::channel::<Line>();
     let socket = config.socket.clone();
     let asking = thread::spawn(move || {
-        ask::follow(&socket, &mut |line| {
+        let mut hear = |line: &Line| {
             println!("{}", line.json());
             let _ = told.send(line.clone());
-        })
+        };
+        match asking {
+            Asking::Built | Asking::Nothing => ask::follow(&socket, &mut hear),
+            Asking::Elsewhere(at) => {
+                let pairs: Vec<(&str, &str)> = at
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value.as_str()))
+                    .collect();
+                ask::follow_at(&socket, &pairs, &mut hear)
+            }
+        }
     });
     let (mut latest, mut since, mut stopped) = (None, Instant::now(), false);
     loop {
