@@ -92,9 +92,10 @@ function none() {
 
 // How long after a key an unseen run leaves its turns to the keys, in
 // milliseconds, read by who gives a run its `keyed` (Agents.qml): past
-// the 210 ms Joel's keyboard waits before a held key repeats, so a held
-// arrow's frames are its own from its first press, and a run goes on in
-// the quiet after the last.
+// the 200 ms a held key waits before it repeats (modules/keyboard's
+// repeat.nix, which a delay raised to this or past it would outrun), so
+// a held arrow's frames are its own from its first press, and a run goes
+// on in the quiet after the last.
 const QUIET = 250;
 
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
@@ -216,8 +217,10 @@ function bound(rows, most) {
 // to share a frame a held arrow draws in, as every turn of an opening's
 // run did for the three seconds it took under 300 changing sessions, 706
 // rows for the 414 it owed (a VM of vm-desktop-launcher-keeps-up,
-// 2026-12-05). A turn left so is asked again (`quieter`) and counts for
-// nothing against the bound. The run ends with the rest left once nobody
+// 2026-12-05). A turn given so is asked again (`quieter`) and counts for
+// nothing against the bound, and the run's first is told (`gave()`), so
+// a case reads that a run gave way before it lets it go on. The run ends
+// with the rest left once nobody
 // who asked stands (`left` true) or once it has turned past its bound
 // ("stuck"), and whole with the turn that takes the last row owed. Its
 // first turn works out every list, to count what the run owes; each after
@@ -234,6 +237,9 @@ function frame(run, ways, at) {
     }
     if (!wraps.seen && ways.keyed()) {
         run.yielded += 1;
+        if (run.yielded === 1) {
+            ways.gave();
+        }
         run.asked = true;
         quieter(ways);
         return;
@@ -297,7 +303,7 @@ function said(run, most, left) {
     return `agents wrapped ${rowsSaid(rows, run.owed)} ahead in ${took}`
         + (undrawn > 0 ? `, ${undrawn} with no frame drawn` : "")
         + `, at most ${most} a ${turn}`
-        + (run.yielded > 0 ? `, ${run.yielded} more left to keys` : "")
+        + (run.yielded > 0 ? `, ${run.yielded} more given to keys` : "")
         + (left ? ", the rest left as the launcher moved on" : "");
 }
 
@@ -322,6 +328,6 @@ function reported(run, most, left) {
         ending = " and left";
     }
     const counted = Math.max(0, run.owed);
-    const keyed = run.yielded > 0 ? ` past ${run.yielded} left to keys` : "";
+    const keyed = run.yielded > 0 ? ` past ${run.yielded} given to keys` : "";
     return `${shares} of ${counted} at most ${most} ${run.opening || "placed"}${keyed}${ending}`;
 }

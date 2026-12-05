@@ -3,8 +3,10 @@
   before any fold's, each frame asked of what's owed then, so a placing between frames wraps the
   row it let go once more, no other twice, and begins nothing again; a turn at home under a
   key just heard wraps nothing, asks the fallback alone for the next and counts nothing
-  against the bound, the run going on in the quiet after and saying the turns it left, where
-  one for Agents shown leaves none; a list after one that more
+  against the bound, the run telling the first it gives, beginning nothing again where it's
+  asked while it gives way, going on in the quiet after and saying the turns it gave, where
+  one for Agents shown, or for home with its rows seen there, gives none; a list after one
+  that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
   launcher shut or left home between frames wraps nothing more and says the rest was left; one
   a row threw in, or whose frame ran at once, leaves the next ask a run of its own; one whose

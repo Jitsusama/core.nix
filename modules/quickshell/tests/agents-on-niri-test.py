@@ -4936,6 +4936,54 @@ def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell:
     assert not ended[-1].endswith(" and left"), f"the opening left home: {ended}"
 
 
+def wrap_quiet_for(shell: Shell, ms: int) -> str:
+    """Set how long after a key a run at home gives way, 0 for the shell's own, and say it."""
+    call = f"qs -p {shell.folder} ipc call agents wrapQuietFor {ms}"
+    return shell.as_account(call).strip()
+
+
+# A quiet no case outlasts, in milliseconds: an hour.
+QUIET_HELD = 3_600_000
+
+
+def test_an_openings_wrapping_at_home_gives_way_to_a_key_the_launcher_timed(shell: Shell) -> None:
+    """A run of wrapping at home gives its turns to a key the launcher timed, then goes on.
+
+    An arrow held as home opens shared its frames with the opening's wrapping, eight rows a
+    turn (vm-desktop-launcher-keeps-up, 2026-12-05). Whether a key was just heard is read in
+    the view, from the launcher's own clock, where the offscreen check has a stand-in. So the
+    quiet is held open here, no time judged: the keys that shut the launcher are timed, the
+    opening after them gives its first turn away and says so, and with the quiet set back it
+    ends, saying how many it gave.
+    """
+    ended: list[str] = []
+
+    def said(rest: str) -> bool:
+        ended.append(rest)
+        return True
+
+    shell.launcher_closed()
+    launcher_on_niri.warmed(shell)
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.close_launcher()
+    assert wrap_quiet_for(shell, QUIET_HELD) == f"quiet for {QUIET_HELD} ms"
+    try:
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        try:
+            shell.launcher_ready()
+            shell.reported("agents wrapping gave a turn to a key", lambda rest: rest == "", since)
+            assert wrap_quiet_for(shell, 0) == "quiet for 250 ms"
+            shell.reported("agents wrapped ahead: ", said, since)
+        finally:
+            shell.close_launcher()
+    finally:
+        wrap_quiet_for(shell, 0)
+    assert " given to keys" in ended[0], f"the run gave no turn to a key: {ended}"
+    assert not ended[0].endswith(" and left"), f"the run was left: {ended}"
+
+
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
     shell: Shell,
 ) -> None:
@@ -4984,7 +5032,10 @@ def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
         assert all(at == "timer" or at.isdigit() for _, at in shares), (
             f"a share ran outside any frame: {frames}"
         )
-        assert frames[-1] == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
+        # The word after the most a turn takes, whatever the run says past it of turns it gave
+        # to a key.
+        stood = frames[frames.index("most") + 2]
+        assert stood == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
         drawn = [int(at) for _, at in shares if at != "timer"]
         assert drawn == sorted(set(drawn)), f"two shares ran in one frame: {frames}"
         made_settled(shell)

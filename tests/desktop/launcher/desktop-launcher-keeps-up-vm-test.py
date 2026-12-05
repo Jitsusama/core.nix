@@ -456,10 +456,12 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
         # An opening at home wraps the Agents rows that moved while it was shut, a few a frame
         # once home is drawn and none in a frame a key just heard draws, where it made them all
         # in the frame after (Agents.qml's wrapSoon). Under this crowd that run takes some 90
-        # turns, about three seconds, and turns begun under it counted 444 and 426 of its rows
-        # as made unseen (2026-12-05), since a key here may come later than the quiet a run
-        # waits for. That share is the opening's, asked for, so the turns begin once its run
-        # says it ended, however it did; no row a change brings after is made unseen.
+        # turns, about three seconds, and a turn begun under it counted its rows as made
+        # unseen: 444 and 426 before a run gave way to keys, 432 and 272 since, made before
+        # the turn's first key and after its last, which here sit further from what the turn
+        # reads than the quiet a run waits (2026-12-05). That share is the opening's, asked
+        # for, so the turns begin once its run says it ended, however it did; no row a
+        # change brings after is made unseen.
         desktop.reported("agents wrapped ahead: ", lambda _: True, since)
         if where != "home":
             desktop.down_to(where)

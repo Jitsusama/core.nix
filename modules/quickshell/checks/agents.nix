@@ -202,8 +202,9 @@
   # opening asks its run as one drawn already, is
   # an-agents-return-does-its-harmless-act-on-niri's to show. The view's
   # own timer is held by neither: no case here makes niri hold a frame
-  # back while Agents' rows are owed. Nor is its reading of when a key was
-  # last heard, a time no case judges.
+  # back while Agents' rows are owed. Its reading of when a key was last
+  # heard is that niri check's too, by a case that holds the quiet open
+  # and judges no time.
   agents-wraps-a-few-rows-a-frame-ahead =
     let
       qt = pkgs.qt6.qtdeclarative;

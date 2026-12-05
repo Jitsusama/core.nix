@@ -29,7 +29,7 @@ QtObject {
     function stood(keys, tops, most) {
         const there = { shown: false, home: true, keys, closed: [], tops, wrapped: [], asks: 0,
             frame: 100, framed: [], armed: false, ends: [], topsAsked: 0, throws: null,
-            atOnce: false, sticks: [], keyed: false };
+            atOnce: false, sticks: [], keyed: false, gave: 0 };
         there.run = WrapAhead.none();
         const owes = from => from.filter(key => !there.wrapped.includes(key));
         there.ways = {
@@ -38,6 +38,9 @@ QtObject {
             shown: () => there.shown,
             home: () => there.home,
             keyed: () => there.keyed,
+            gave: () => {
+                there.gave += 1;
+            },
             owed: () => ({ shown: [owes(there.keys), () => owes(there.closed)], home: [() => {
                         there.topsAsked += 1;
                         return owes(there.tops);
@@ -217,7 +220,7 @@ QtObject {
         // takes nothing, counts nothing and asks its next turn of the
         // fallback alone, no frame, though its opening's own frame was
         // the one it waited on; in the quiet after it goes on, and says
-        // how many turns it left.
+        // how many turns it gave, having told the first as it gave it.
         const keyed = stood(["a", "b", "c"], ["top:a"], 2);
         WrapAhead.ask(keyed.run, "typing", keyed.ways, "undrawn");
         keyed.keyed = true;
@@ -226,17 +229,25 @@ QtObject {
             + " alone for the next",
             [left, keyed.wrapped, keyed.topsAsked, keyed.run.owed, keyed.armed, keyed.asks],
             [[true, true, true, false], [], 0, -1, true, 1]);
+        Expect.same("telling the first turn it gave, once", keyed.gave, 1);
+        // Asked again while it waits out a key, as a placing asks once
+        // something is typed, the run is the same run: nothing of it is
+        // begun again, and no second turn is asked.
+        WrapAhead.ask(keyed.run, "shown", keyed.ways, "");
+        Expect.same("a run asked while it gives way to a key begins nothing again",
+            [keyed.run.yielded, keyed.run.opening, keyed.run.typing, keyed.asks],
+            [3, "undrawn", true, 1]);
         keyed.keyed = false;
         keyed.fire();
         keyed.stepAll();
-        Expect.same("and the run goes on in the quiet after, saying the turns it left",
+        Expect.same("and the run goes on in the quiet after, saying the turns it gave",
             [keyed.wrapped, keyed.ends.map(end => [end.said, end.reported])],
             [["a", "b", "c", "top:a"], [["agents wrapped 4 rows ahead in 2 turns, 1 with no frame"
-                        + " drawn, at most 2 a turn, 3 more left to keys",
-                        "2@timer 2@102 of 4 at most 2 undrawn past 3 left to keys"]]]);
+                        + " drawn, at most 2 a turn, 3 more given to keys",
+                        "2@timer 2@102 of 4 at most 2 undrawn past 3 given to keys"]]]);
 
         // An arrow held longer than a run's bound of turns leaves the run
-        // whole: a turn left to a key is none of those the bound counts.
+        // whole: a turn given to a key is none of those the bound counts.
         const held = stood(["a", "b"], [], 2);
         WrapAhead.ask(held.run, "typing", held.ways, "drawn");
         held.keyed = true;
@@ -245,7 +256,7 @@ QtObject {
             held.fire();
         held.keyed = false;
         held.fire();
-        Expect.same("turns left to keys count nothing against a run's bound",
+        Expect.same("turns given to keys count nothing against a run's bound",
             [held.wrapped, held.ends.map(end => end.left), held.asks], [["a", "b"], [false], 1]);
 
         // Agents' rows on screen are rows Joel reads, so a run there
@@ -256,8 +267,20 @@ QtObject {
         seen.keyed = true;
         WrapAhead.ask(seen.run, "shown", seen.ways, "");
         seen.stepAll();
-        Expect.same("a run while Agents is shown leaves no turn to a key",
+        Expect.same("a run while Agents is shown gives no turn to a key",
             [seen.wrapped, seen.run.yielded], [["a", "b", "c"], 0]);
+
+        // Something typed at home, Agents' rows are seen there too, and
+        // seen wins: the rows Joel arrows through are wrapped under his
+        // keys.
+        const both = stood(["a", "b", "c"], ["top:a"], 2);
+        both.shown = true;
+        both.keyed = true;
+        WrapAhead.ask(both.run, "typing", both.ways, "drawn");
+        WrapAhead.ask(both.run, "shown", both.ways, "");
+        both.stepAll();
+        Expect.same("nor does a run at home whose rows are seen there",
+            [both.wrapped, both.run.yielded, both.gave], [["a", "b", "c", "top:a"], 0, 0]);
 
         // A launcher shut under a held key ends the run as any does.
         const shut = stood(["a"], [], 2);
@@ -266,9 +289,9 @@ QtObject {
         shut.step();
         shut.home = false;
         shut.fire();
-        Expect.same("a run that left turns to keys ends once home is gone",
+        Expect.same("a run that gave turns to keys ends once home is gone",
             [shut.ends.map(end => end.reported), shut.armed],
-            [["none of 0 at most 2 drawn past 1 left to keys and left"], false]);
+            [["none of 0 at most 2 drawn past 1 given to keys and left"], false]);
     }
 
     function fallbacks() {

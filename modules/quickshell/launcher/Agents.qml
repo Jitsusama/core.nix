@@ -665,16 +665,18 @@ Provider {
     // sends no frame to a surface it doesn't need drawn, which held a
     // waking opening's second slice 6,962 ms until a key drew one
     // (Launcher.qml's wakeLater, 2026-11-13), and a run held so would leave
-    // all but its first rows to the first letter. At home a turn is left
-    // to a key heard within WrapAhead.QUIET of it, as the launcher times
-    // every key that acts or moves (its keyHeardAt), so an arrow held
-    // there shares no frame with rows nobody sees.
+    // all but its first rows to the first letter. At home a turn is given
+    // to a key heard within wrapQuiet of it, as the launcher times every
+    // key that acts or moves (its keyHeardAt), so an arrow held there
+    // shares no frame with rows nobody sees; the first a run gives is told
+    // to a case.
     readonly property var wrapWays: ({
         most: WrapAhead.EACH,
         turns: WrapAhead.turns(),
         shown: () => provider.opened() && provider.wanted,
         home: () => provider.atHome(),
-        keyed: () => KeyTimes.now() - provider.launcher.keyHeardAt < WrapAhead.QUIET,
+        keyed: () => KeyTimes.now() - provider.launcher.keyHeardAt < provider.wrapQuiet,
+        gave: () => Report.say("agents wrapping gave a turn to a key"),
         owed: () => provider.wrapOwed(),
         wrap: now => provider.wrapNow(now),
         frame: then => provider.launcher.afterFrame(then),
@@ -687,6 +689,24 @@ Provider {
             wrapFallback.restart();
         else
             wrapFallback.stop();
+    }
+
+    // How long after a key a run at home gives its turns to keys, and what
+    // a case asks of it: the quiet held open however long, so a run after
+    // a key the launcher timed gives way whenever its turn comes, says so,
+    // and goes on once the quiet is set back (0), a case judging no time.
+    // Only a shell that reports takes it, as the launcher's
+    // arrowsSayEachMove.
+    property int wrapQuiet: WrapAhead.QUIET
+    IpcHandler {
+        target: "agents"
+
+        function wrapQuietFor(ms: int): string {
+            if (!Options.reports)
+                return "refused";
+            provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
+            return `quiet for ${provider.wrapQuiet} ms`;
+        }
     }
     // Stands in for a frame niri doesn't send, and is no time judged: two
     // frames at 60 Hz, as the launcher's own fallback for a waking opening
