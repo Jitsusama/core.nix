@@ -685,10 +685,18 @@ fn the_keepers_note_asks_for_no_owner_named_in_an_answer_and_says_how_one_is_giv
 /// A note joins the thread of each pain it names, so the listener marks
 /// as gone to the keeper those [`noted`] gives and no other.
 #[test]
-fn a_note_names_the_worst_fifteen_and_says_the_rest_wait_for_their_own() {
+fn a_note_names_the_oldest_fifteen_and_says_the_rest_wait_for_their_own() {
     let cells = cells(SESSIONS);
+    // Each said a minute before the one before it and hit once less, so
+    // the two said last are the two he hit most.
     let many: Vec<Heard> = (0..NOTED_AT_MOST + 2)
-        .map(|n| pain("s-live", &format!("e{n}"), "the bar is tight", n + 1))
+        .map(|n| {
+            let said = pain("s-live", &format!("e{n}"), "the bar is tight", 20 - n);
+            Heard {
+                at: said.at - 60_000 * i64::try_from(n).expect("a small count"),
+                ..said
+            }
+        })
         .collect();
     let all: Vec<&Heard> = many.iter().collect();
     let named: Vec<&str> = noted(&all).iter().map(|p| p.entry.as_str()).collect();
@@ -699,8 +707,9 @@ fn a_note_names_the_worst_fifteen_and_says_the_rest_wait_for_their_own() {
             named.contains(&"e0"),
             named.contains(&"e1")
         ),
-        (NOTED_AT_MOST, "e16", false, false),
-        "the note's pains weren't the fifteen he hit most, the worst first"
+        (NOTED_AT_MOST, "e2", false, false),
+        "the note's pains weren't the fifteen said longest ago, which have the least \
+         time left to be asked of anyone, the worst of them first"
     );
     let note = ledger_note(&all, &cells, 0);
     assert!(

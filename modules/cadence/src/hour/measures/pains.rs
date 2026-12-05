@@ -372,6 +372,33 @@ mod tests {
         );
     }
 
+    /// The row has up to four things behind it, each for another reader:
+    /// joined three to a line and the rest counted, as other rows are,
+    /// the worst pain's words would be the one counted away.
+    #[test]
+    fn everything_behind_the_row_is_shown_on_a_line_of_its_own() {
+        let text = json!({"at": (NOW - 60) * 1000, "open": 1, "lost": 1, "worst": "the bar",
+            "sent_to": {"ABC123": 1}, "unanswered": {"FIT002": 1}})
+        .to_string();
+        let m = pains(Some(&text), NOW, "WCJQSG");
+        let shown = crate::hour::lines::shown_lines(Class::Pains, &[&m]);
+        let behind: Vec<String> = m.behind.iter().map(|line| format!("  {line}")).collect();
+        assert_eq!(
+            (
+                m.behind.len(),
+                &shown[1..],
+                shown.last().map(String::as_str)
+            ),
+            (
+                4,
+                behind.as_slice(),
+                Some("  the worst, said once: \"the bar\"")
+            ),
+            "the cells unanswered, those sent, the lost and the worst weren't each shown \
+             on a line of its own: {shown:?}"
+        );
+    }
+
     /// The summary's keys are whatever the hearer kept, so a line names
     /// a few by their address's letters and counts the rest.
     #[test]

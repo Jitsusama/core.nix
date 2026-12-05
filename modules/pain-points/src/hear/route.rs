@@ -618,16 +618,20 @@ fn line(n: usize, pain: &Heard, to: &str, cells: &BTreeMap<String, Cell>, offset
     )
 }
 
-/// The pains of `pains` one keeper's note names: the worst first, at most
-/// `NOTED_AT_MOST` of them. The rest wait for a note of their own, since
-/// a note joins the thread of each pain it names and no other's, so one
-/// marked as gone to the keeper in a note that didn't name it could be
-/// taken up by no answer.
+/// The pains of `pains` one keeper's note names: the `NOTED_AT_MOST` he
+/// said longest ago, the worst of them first. The rest wait for a note
+/// of their own, since a note joins the thread of each pain it names and
+/// no other's, so one marked as gone to the keeper in a note that didn't
+/// name it could be taken up by no answer. The oldest are named whatever
+/// their hits, since the keeper is asked only of a pain said within the
+/// day: one left waiting past that would be sent to no one, so those
+/// left are the ones with the longest still to wait.
 pub fn noted<'a>(pains: &[&'a Heard]) -> Vec<&'a Heard> {
-    let mut ranked = pains.to_vec();
-    ranked.sort_by_key(|pain| (std::cmp::Reverse(pain.hits), pain.at));
-    ranked.truncate(NOTED_AT_MOST);
-    ranked
+    let mut named = pains.to_vec();
+    named.sort_by_key(|pain| pain.at);
+    named.truncate(NOTED_AT_MOST);
+    named.sort_by_key(|pain| (std::cmp::Reverse(pain.hits), pain.at));
+    named
 }
 
 /// The note the ledgers' keeper is asked of pains no owner has, each

@@ -373,14 +373,19 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
     );
 }
 
-/// Seventeen pains kept at `place` as heard three hours after he said
-/// each, so none went to its owner and each is the keeper's to steer.
+/// Seventeen pains kept at `place` as heard three hours and more after
+/// he said each, so none went to its owner and each is the keeper's to
+/// steer. Each was said a minute before the one kept before it and hit
+/// once less, so the fifteen said longest ago are neither the first
+/// fifteen kept nor the fifteen he hit most.
 fn seventeen_heard_late(place: &Place) {
     let kept: Vec<String> = (0..route::NOTED_AT_MOST + 2)
         .map(|n| {
+            let said = AT - 3 * HOUR_MS - 60_000 * i64::try_from(n).expect("a small count");
             json!({"key": format!("s-live/e{n}"), "session": "s-live",
-                "entry": format!("e{n}"), "at": AT - 3 * HOUR_MS, "carried": false,
-                "words": format!("page {n} is broken"), "kinds": ["corrected"], "hits": 1})
+                "entry": format!("e{n}"), "at": said, "carried": false,
+                "words": format!("page {n} is broken"), "kinds": ["corrected"],
+                "hits": 20 - n})
             .to_string()
         })
         .collect();
@@ -448,8 +453,10 @@ fn a_keepers_note_marks_only_the_pains_it_names_and_the_next_takes_the_rest() {
         next.len() == 1
             && next[0].starts_with("2 pains heard from Joel")
             && heard.iter().all(|h| h.routed_at.is_some())
-            && heard.iter().filter(|h| named(&next[0], h)).count() == 2,
-        "the two the first note had no room for didn't go in the next: {next:?} {heard:?}"
+            && heard.iter().filter(|h| named(&next[0], h)).count() == 2
+            && ["#e0,", "#e1,"].iter().all(|entry| next[0].contains(entry)),
+        "the two said last, which the first note had no room for, didn't go in the next: \
+         {next:?} {heard:?}"
     );
 }
 
