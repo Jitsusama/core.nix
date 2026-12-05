@@ -104,10 +104,9 @@ fn bases(folders: &BTreeMap<&str, Vec<&str>>, roots: &[String]) -> Vec<Base> {
         let tops = folders
             .keys()
             .filter(|folder| {
-                folder.rsplit_once('/').map_or_else(
-                    || root.is_empty() && !folder.is_empty(),
-                    |(parent, _)| parent == root,
-                )
+                folder
+                    .rsplit_once('/')
+                    .map_or(root.is_empty(), |(parent, _)| parent == root)
             })
             .filter(|folder| {
                 let last = folder.rsplit('/').next().unwrap_or_default();
