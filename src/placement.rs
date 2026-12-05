@@ -20,6 +20,14 @@
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
+//! Where the best is a machine that costs money, the draw is among
+//! machines that cost money instead, tightest first: the one with the
+//! least headroom that still keeps [`KEEPS_WEIGHT`] of it, and those near
+//! it. Such a machine is paid for by being up, so filling one and leaving
+//! another to empty is what lets that other go. Where none keeps that
+//! much, the one with the most room takes the work, as among the person's
+//! own machines, which is the sign another is needed.
+//!
 //! Where no machine of the realm takes work, an offer may
 //! ([`to_make`]): each is judged by the facts its provider promises, the
 //! same way, and what isn't promised meets no need.
@@ -532,8 +540,8 @@ pub const KEEPS_WEIGHT: f64 = 1.0;
 /// replay of kept placements varies to tune placing. A set read with
 /// [`Weights::read`] takes the starting weight for each it leaves out, so a
 /// candidate names only the knob it turns; one deserialized as a record's
-/// does too, but for `running`, which it leaves none, as a record kept
-/// before it was said was weighed.
+/// does too, but for `running` and `keeps`, which it leaves none, as a
+/// record kept before each was said was weighed.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Weights {
@@ -576,7 +584,7 @@ impl Weights {
         rather_not: RATHER_NOT_WEIGHT,
         filling: FILLING_WEIGHT,
         near_best: NEAR_BEST,
-        keeps: None,
+        keeps: Some(KEEPS_WEIGHT),
     };
 
     /// Reads weights `said` as a JSON object, each left out taking its
@@ -620,18 +628,24 @@ impl Weights {
         // weight said twice for serde to refuse by name.
         let mut read: Self = serde_json::from_str(said).map_err(|error| error.to_string())?;
         // A record's weights without `running` were weighed before it was
-        // said, but a candidate's leave it to the starting one.
+        // said, but a candidate's leave it to the starting one, as they
+        // do `keeps`.
         if !fields.contains_key("running") {
             read.running = Self::STARTING.running;
+        }
+        if !fields.contains_key("keeps") {
+            read.keeps = Self::STARTING.keeps;
         }
         Ok(read)
     }
 
     /// What weighed a decision kept before it said its weights: the
-    /// starting ones of then, which weighed a session running as a start.
+    /// starting ones of then, which weighed a session running as a start
+    /// and took the machine with the most room.
     fn before_said() -> Self {
         Self {
             running: None,
+            keeps: None,
             ..Self::STARTING
         }
     }
@@ -1244,7 +1258,8 @@ fn decide_at(
     });
     let near: Vec<usize> = ranked.first().map_or_else(Vec::new, |&first| {
         let best = &judged[first];
-        ranked
+        // Those as good as the best but for headroom, most first.
+        let alike: Vec<usize> = ranked
             .iter()
             .copied()
             .take_while(|&at| {
@@ -1252,9 +1267,20 @@ fn decide_at(
                 rank(one) == rank(best)
                     && one.preferred == best.preferred
                     && newness[at] == newness[first]
-                    && one.headroom >= best.headroom - weights.near_best
             })
-            .collect()
+            .collect();
+        let packed = weights
+            .keeps
+            .filter(|_| costs_money(&machines[first]))
+            .map(|keeps| tightest(&alike, machines, &judged, keeps, weights.near_best))
+            .filter(|fits| !fits.is_empty());
+        packed.unwrap_or_else(|| {
+            let least = best.headroom - weights.near_best;
+            alike
+                .into_iter()
+                .take_while(|&at| judged[at].headroom >= least)
+                .collect()
+        })
     });
     #[expect(clippy::cast_precision_loss, reason = "a realm's machines are few")]
     let chance = 1.0 / near.len().max(1) as f64;
@@ -1279,6 +1305,46 @@ fn decide_at(
         judged: judgements,
         weights: *weights,
     }
+}
+
+/// Whether `machine` declares that it costs money while it is up.
+fn costs_money(machine: &Machine) -> bool {
+    machine
+        .declared
+        .as_ref()
+        .is_some_and(|declared| declared.costs_money)
+}
+
+/// Of `alike`, the machines that cost money, are heard and neither over
+/// nor saturated, and have `keeps` of headroom or more: the tightest and
+/// those within `band` above it, tightest first, then by name. A machine
+/// that costs money is paid for by being up, so work fills the one with
+/// the least room that still keeps enough, and another is left to empty
+/// and be let go; none where no such machine keeps that much.
+fn tightest(
+    alike: &[usize],
+    machines: &[Machine],
+    judged: &[Judged],
+    keeps: f64,
+    band: f64,
+) -> Vec<usize> {
+    let mut fits: Vec<usize> = alike
+        .iter()
+        .copied()
+        .filter(|&at| {
+            let one = &judged[at];
+            costs_money(&machines[at]) && tier(one) == 0 && one.headroom >= keeps
+        })
+        .collect();
+    fits.sort_by(|&one, &other| {
+        let (one, other) = (&judged[one], &judged[other]);
+        one.headroom
+            .total_cmp(&other.headroom)
+            .then_with(|| one.name.cmp(&other.name))
+    });
+    let most = fits.first().map_or(keeps, |&at| judged[at].headroom) + band;
+    fits.retain(|&at| judged[at].headroom <= most);
+    fits
 }
 
 /// Which tier `one` ranks in, first first: heard and neither over nor
@@ -2184,6 +2250,7 @@ pub(crate) mod tests {
             Weights {
                 session: 1.0,
                 running: None,
+                keeps: None,
                 ..Weights::STARTING
             }
         );
@@ -2193,6 +2260,7 @@ pub(crate) mod tests {
             decision.is_ok_and(|decision| decision.weights
                 == Weights {
                     running: None,
+                    keeps: None,
                     ..Weights::STARTING
                 }),
             "a decision kept before weights were said was weighed by the starting ones of then"
@@ -4545,9 +4613,14 @@ pub(crate) mod tests {
     }
 
     /// Which of `machines` may take `work`, given the `kits` heard: each
-    /// with a chance of it.
+    /// with a chance of it, the one with the most room first, as weights
+    /// that keep none place, so only its kit moves a machine ahead.
     fn among_kits(work: &Work, machines: &[Machine], kits: &Kits) -> Vec<String> {
         let kits = (&[][..], kits);
+        let by_room = Weights {
+            keeps: None,
+            ..Weights::STARTING
+        };
         let decision = decide_at(
             work,
             machines,
@@ -4555,7 +4628,7 @@ pub(crate) mod tests {
             kits,
             now(),
             &mut first,
-            &Weights::STARTING,
+            &by_room,
         );
         decision
             .judged
