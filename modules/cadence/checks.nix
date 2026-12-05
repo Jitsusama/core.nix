@@ -843,7 +843,8 @@ onLinux {
   # And each rank is a `--rank` and its word in the day's unit, as the
   # shell would quote them, in the order given, which isn't the order of
   # their names, its covers joined by commas, read off the example laptop
-  # given an orchestrator and an order.
+  # given an orchestrator and an order. Asked For's daemon ends its command
+  # with the same ranks, each one word quoted the same way, with no flag.
   cadence-order-takes-only-ranks-the-day-reads =
     let
       rank = alone.options.jitsusama.cadence.order.type.getSubOptions [ ];
@@ -898,9 +899,16 @@ onLinux {
         "--rank"
         "keep what he's typing in working=switch.,launcher."
       ];
+      spec = builtins.unsafeDiscardStringContext (
+        lib.concatStringsSep "\n" (lib.toList services.cadence-spec.Service.ExecStart)
+      );
+      ranks = lib.escapeShellArgs [
+        "receptors=RECEPT"
+        "keep what he's typing in working=switch.,launcher."
+      ];
     in
     holds "cadence-order-takes-only-ranks-the-day-reads"
-      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the order may be set in two places and joined; or the day's unit doesn't name each rank, as the shell would quote it, in the order given."
+      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the order may be set in two places and joined; or the day's unit, or Asked For's daemon, doesn't name each rank, as the shell would quote it, in the order given."
       (
         alone.options.jitsusama.cadence.order.type.name == "unique"
         && !lib.any names refused
@@ -911,6 +919,7 @@ onLinux {
         && lib.all names (map (r: r.name) given ++ [ "a,b" ])
         && lib.all cover (lib.concatMap (r: r.covers) given ++ [ "a=b" ])
         && lib.hasInfix words day
+        && lib.hasSuffix " ${ranks}" spec
       );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }

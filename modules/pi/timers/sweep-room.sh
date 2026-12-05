@@ -69,14 +69,18 @@
 # hour's run, a minute late, will find the stamp young enough to wait
 # its whole wait, so the run after a rest reads the machine first; at
 # the unit's numbers that ends a timer's rest at about 86 to 101
-# minutes, whatever the REST past that, which then bounds only a
-# timer's run fired late in a quarter, as on waking. The rest is
+# minutes, whatever the REST past that, which then bounds only a run
+# that starts late in a quarter: a timer's on waking, or held behind a
+# sweep by hand until it ended, or the timer's unit started by hand.
+# The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
 # or ahead of the clock starts the sweep and never rests it. The rest's
 # line names the unit that sweeps past it, pi-sweep-now, whose run
 # gives no REST and so judges the room as any run does, rather than
 # telling the timer's runs from a run by hand: systemd hands a timer's
-# TRIGGER_UNIT on to the next start by hand of the unit it started.
+# TRIGGER_UNIT on to the next start by hand of the unit it started. The
+# timer's unit is ordered after pi-sweep-now, so its run waits for a
+# hand's to end and then reads the stamp that run left.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 

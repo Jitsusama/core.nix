@@ -68,30 +68,37 @@
       "in": "asked",
       "said": {
         "open": "{count} open",
-        "late": "{late} late of {count}",
+        "off": "{off} of {count} with no one on it",
         "none": "nothing you asked for is open",
-        "unread": "can't read the list now"
+        "unread": "can't read what you asked for now"
+      }
+    },
+    {
+      "id": "asked:seat",
+      "in": "asked",
+      "said": {
+        "open": "{count} open",
+        "off": "not on it",
+        "unowned": "nobody yet",
+        "untitled": "{address}, a session with no quest",
+        "unreached": "no session to talk to"
       }
     },
     {
       "id": "asked:row",
       "in": "asked",
       "said": {
-        "due": "due {time}",
-        "late": "late since {time}",
-        "undated": "no date yet",
-        "passes": "probe passed {time}",
-        "fails": "probe fails since {time}",
-        "unrun": "probe not run yet",
-        "unread": "probe can't be read",
-        "unprobed": "no probe yet"
+        "fix": "fix named",
+        "past": "past its time"
       }
     },
     {
       "id": "asked:drawer",
       "in": "asked",
       "said": {
-        "eyebrow": "asked for · open"
+        "open": "asked for · open",
+        "seat": "asked for · answered by",
+        "must": "owed by its session"
       }
     },
     {
@@ -102,41 +109,46 @@
     {
       "id": "asked:at",
       "in": "asked:drawer",
-      "name": "Asked"
+      "name": "Said"
     },
     {
-      "id": "asked:due",
+      "id": "asked:what",
       "in": "asked:drawer",
-      "name": "Due",
+      "name": "What Went Wrong"
+    },
+    {
+      "id": "asked:fix",
+      "in": "asked:drawer",
+      "name": "Fix"
+    },
+    {
+      "id": "asked:waits",
+      "in": "asked:drawer",
+      "name": "Waits On"
+    },
+    {
+      "id": "asked:beats",
+      "in": "asked:drawer",
+      "name": "Must Beat"
+    },
+    {
+      "id": "asked:open",
+      "in": "asked:drawer",
+      "name": "Open"
+    },
+    {
+      "id": "asked:on",
+      "in": "asked:drawer",
+      "name": "On It",
       "said": {
-        "undated": "no date yet"
+        "yes": "yes",
+        "no": "no"
       }
     },
     {
-      "id": "asked:probe",
+      "id": "asked:rank",
       "in": "asked:drawer",
-      "name": "Probe",
-      "said": {
-        "passes": "passed {time}",
-        "fails": "fails since {time}",
-        "unrun": "not run yet",
-        "unread": "can't be read",
-        "unprobed": "none yet"
-      }
-    },
-    {
-      "id": "asked:moved",
-      "in": "asked:drawer",
-      "name": "Date Moved",
-      "said": {
-        "once": "once",
-        "times": "{count} times"
-      }
-    },
-    {
-      "id": "asked:change",
-      "in": "asked:drawer",
-      "name": "Change"
+      "name": "Rank"
     }
   ]
 }
