@@ -239,14 +239,17 @@ fn a_ledger_kept_for_a_readme_alone_anchors_nothing_and_a_readme_a_worker_wrote_
 
 // HBZALA's word on the record asked alone (b3a9b5e8): a quest that
 // keeps its documents home names them in its record, so it is reached
-// only as one given, which the share sends that end already. The mark
-// is read on this machine's disk, by the node's own reading of it, and
-// one that can't be read is one.
+// only as one given, which the share sends that end already, and it
+// anchors nothing under it: what is reached under it would say, by the
+// parent it names, that the quest between is kept home (our council's
+// round of 5 December). The mark is read on this machine's disk, by
+// the node's own reading of it, and one that can't be read is one.
 #[test]
 fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
     const HOME: &str = "QEST-20261116-HOME01";
     const BELOW: &str = "QEST-20261116-BELOW1";
-    const HALF: &str = "QEST-20261116-HALF01";
+    const UNREAD: &str = "QEST-20261116-UNREAD";
+    const UNDER_IT: &str = "QEST-20261116-UNDRIT";
     const THEIRS: &str = "QEST-20261116-THEIRS";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let places = kept(dir.path());
@@ -273,15 +276,19 @@ fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
         "one under it that keeps its documents home is not, beside one that keeps none"
     );
     assert!(
-        reached(BELOW),
-        "what hangs under such a quest keeps its own word, and says none"
+        !reached(BELOW),
+        "nor is what hangs under such a quest, which would tell of it"
     );
-    // A README whose front matter never closes says a parent and may
-    // say a mark further on than was read.
-    written(HALF, format!("---\nparent: {GIVEN}\n# Half written\n"));
-    assert!(!reached(HALF), "a mark that can't be read is one");
-    // The mark is never taken from a README the walk doesn't read: one
-    // a worker wrote that says no word for its documents reaches nothing.
+    // A README that says a parent and holds what no text does can't be
+    // read for its mark, so it is one, and for what hangs under it too.
+    written(UNREAD, format!("---\nparent: {GIVEN}\n---\n# Not\0text\n"));
+    quest(&places, UNDER_IT, Some(UNREAD));
+    assert!(
+        !reached(UNREAD) && !reached(UNDER_IT),
+        "a mark that can't be read is one"
+    );
+    // A README a worker wrote reaches nothing, whatever it says of the
+    // mark: here it says no word for its documents.
     quest(&places, THEIRS, Some(GIVEN));
     let mut held = places.ledgers().hold(THEIRS).expect("its ledger held");
     let theirs = held.ledger.written.entry("osprey".to_owned()).or_default();

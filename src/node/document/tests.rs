@@ -735,6 +735,7 @@ async fn a_document_is_read_in_its_turn_and_an_ask_that_finds_none_is_told_to_as
     let first = Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), plan);
     let sent = first.await.expect("its plan");
     assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
+    let patient = documents.patience;
     let alone = Arc::get_mut(&mut documents).expect("the read let go of them");
     alone.patience = Duration::from_millis(50);
     let ask = |asker: &str| {
@@ -753,6 +754,11 @@ async fn a_document_is_read_in_its_turn_and_an_ask_that_finds_none_is_told_to_as
         "an ask that finds no turn is answered, and waits on nobody for good"
     );
     drop(held);
-    let sent = ask("osprey").await.expect("its plan, once a turn is free");
+    // A read that must end is given the patience a node gives.
+    let alone = Arc::get_mut(&mut documents).expect("the asks let go of them");
+    alone.patience = patient;
+    let plan = Some(PLAN.to_owned());
+    let again = Arc::clone(&documents).asked("osprey".to_owned(), KESTRL.to_owned(), plan);
+    let sent = again.await.expect("its plan, once a turn is free");
     assert_eq!(sent.document, Some(Document::Said(HOVERS.to_owned())));
 }
