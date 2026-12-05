@@ -310,8 +310,9 @@ mod tests {
 
     /// A tree of tests apart from the source: each folder of it is read
     /// by the folder it mirrors, in the repository or in a top folder of
-    /// it, and one mirroring a bare folder, no folder, or only a name a
-    /// note gives, is bare.
+    /// it, and one mirroring a bare folder, no folder, only a name a
+    /// note gives, a folder deeper than a top one's or a hidden one's,
+    /// is bare.
     #[test]
     fn a_folder_under_a_top_tests_says_what_it_holds_when_the_folder_it_mirrors_does() {
         let files = [
@@ -331,6 +332,7 @@ mod tests {
             file("lib/core/README.md", "# The core\n"),
             file("lib/core/log/README.md", "# Logs\n"),
             file("lib/wire/README.md", "# The wire\n"),
+            file(".kept/quiet/README.md", "# Quiet\n"),
             file("tests/panels/guard/a.test.ts", "\n"),
             file("tests/panels/guard/b.test.ts", "\n"),
             file("tests/panels/bare/a.test.ts", "\n"),
@@ -343,14 +345,20 @@ mod tests {
             file("tests/lone/b.test.ts", "\n"),
             file("tests/gone/a.test.ts", "\n"),
             file("tests/gone/b.test.ts", "\n"),
+            file("tests/log/a.test.ts", "\n"),
+            file("tests/log/b.test.ts", "\n"),
+            file("tests/quiet/a.test.ts", "\n"),
+            file("tests/quiet/b.test.ts", "\n"),
         ];
         assert_eq!(
             bare(&files),
             [
                 "panels/bare",
                 "tests/gone",
+                "tests/log",
                 "tests/lone",
-                "tests/panels/bare"
+                "tests/panels/bare",
+                "tests/quiet",
             ],
             "a folder of tests was judged apart from the source it mirrors, or one with \
              no source that says what it holds was passed"
