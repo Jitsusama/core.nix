@@ -38,9 +38,11 @@
 # Build every check the gate asks of a merge there, as the gate names
 # them:
 #
-#   gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#   git fetch -q origin main &&
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
-#     nix-offload there github:Jitsusama/mycelium/TIP ${asks}
+#     printf '%s\n' "${asks}" |
+#       xargs nix-offload there github:Jitsusama/mycelium/TIP
 #
 # land asks main's own merge gate whether the tip may merge (it holds main
 # and every check a merge waits for passed at it), then moves main to it

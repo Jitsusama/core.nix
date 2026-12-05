@@ -18,10 +18,11 @@
 # profile of their own (nix/checks.nix), and the three checks together
 # still took 15 to 17 minutes that day on a room building a tip beside
 # them, against 8 to 10 for the twelve a merge waits for. So a tip lands
-# every ten minutes on what proves the join, and the release builds
-# stay left for main, named as a head merges, and --after says whether main at SHA may be taken, by a
-# lock in core.nix or by a node: SHA is on main, and every Linux check
-# passed there, those left for main among them. Nothing takes a main
+# on about ten minutes of checks, those that prove the join, and the
+# release builds stay left for main, named as a head merges, and --after
+# says whether main at SHA may be taken, by a lock in core.nix or by a
+# node: SHA is on main, and every Linux check passed there, those left
+# for main among them. Nothing takes a main
 # before that, and a check red there reverts the change it names. The yes
 # is for SHA and all it held, so it covers every landing before it, and
 # SHA must be on main's own line, its first parents: a rider's own head,
@@ -41,19 +42,30 @@
 # One yes covers every main it holds, so the release builds needn't run
 # at each landing: on a room that builds one set at a time they run at
 # the newest main as the set before ends. Whether an older main is held
-# is read, never remembered: `git merge-base --is-ancestor OLDER NEWER`
-# ends 0. A set red at a main holding several landings names none of
-# them green: build the set at each main between, oldest first, to find
-# the landing that broke, and revert the change it names.
+# is read, never remembered, and read as --after reads a landing: the
+# older is on the newer's own line, so `git rev-list --first-parent
+# NEWER` names it. `git merge-base --is-ancestor OLDER NEWER` ending 0
+# is needed and isn't enough, being as true of a rider's own head. A
+# set red at a main holding several landings names none of them green:
+# build the set at each main between, oldest first, to find the landing
+# that broke, and revert the change it names.
 #
 # --asks names each check a merge waits for by its whole name, a line
 # each, and --asks --after each one left for main, reading no checkout,
 # so whatever builds a tip or a main asks the gate rather than keep a
-# list of its own to fall behind:
+# list of its own to fall behind. A list with nothing in it is refused,
+# so an end that names nothing is never taken for nothing to build. Main
+# is fetched first, as for a merge, and the names go on as lines, which
+# a Mac's zsh passes on as bash does where an unquoted word would stay
+# whole there:
 #
-#   gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#   git fetch -q origin main &&
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
-#     nix-offload there github:Jitsusama/mycelium/TIP ${asks}
+#     printf '%s\n' "${asks}" |
+#       xargs nix-offload there github:Jitsusama/mycelium/TIP
+#
+# Its end is no yes: only a line the gate says of a commit is one.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -125,6 +137,10 @@ if ((asks)); then
   named=("${checks[@]}")
   if ((after_landing)); then
     named=("${after[@]}")
+  fi
+  if ((${#named[@]} == 0)); then
+    echo "merge-gate: the gate names no check there, which is no list to build." >&2
+    exit 1
   fi
   for check in "${named[@]}"; do
     echo "checks.${system}.${check}"
