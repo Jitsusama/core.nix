@@ -83,6 +83,10 @@ impl Freeze for Freezer {
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
         Freezer::frozen(self, unit).map_err(|error| error.to_string())
     }
+
+    fn ours(&mut self) -> Result<Vec<String>, String> {
+        Freezer::ours(self).map_err(|error| error.to_string())
+    }
 }
 
 /// The account's own service manager, on its session bus, connected when
@@ -124,6 +128,10 @@ impl Freeze for Session {
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
         self.with(|freezer| freezer.frozen(unit))
+    }
+
+    fn ours(&mut self) -> Result<Vec<String>, String> {
+        self.with(Freezer::ours)
     }
 }
 

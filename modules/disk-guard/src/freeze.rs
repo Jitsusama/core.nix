@@ -6,6 +6,12 @@ pub fn unit_for(pid: u32) -> String {
     format!("disk-guard-freeze-{pid}.scope")
 }
 
+/// Whose scope `unit` is, when it's one the guard names for a writer.
+pub fn pid_of(unit: &str) -> Option<u32> {
+    let pid = unit.strip_prefix("disk-guard-freeze-")?.strip_suffix(".scope")?;
+    pid.parse().ok()
+}
+
 /// What the daemon freezes and thaws through: a service manager, or a
 /// stand-in for one.
 pub trait Freeze {
@@ -14,4 +20,6 @@ pub trait Freeze {
     fn freeze_in_place(&mut self, unit: &str) -> Result<(), String>;
     fn thaw(&mut self, unit: &str) -> Result<(), String>;
     fn frozen(&mut self, unit: &str) -> Result<bool, String>;
+    /// The scopes the guard made that the manager still has, frozen or not.
+    fn ours(&mut self) -> Result<Vec<String>, String>;
 }

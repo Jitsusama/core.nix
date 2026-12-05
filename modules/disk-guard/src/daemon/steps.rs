@@ -129,6 +129,7 @@ impl Guard {
             stop: Box::new(|| false),
             writers: Writers::default(),
             unfrozen_looked: None,
+            scopes_due: Some(f64::NEG_INFINITY),
             unread: (0, None),
             damaged,
             kept: Vec::new(),
