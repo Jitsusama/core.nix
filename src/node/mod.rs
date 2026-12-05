@@ -80,6 +80,7 @@ mod feeding;
 mod fences;
 mod formed;
 pub use formed::Formed;
+mod document;
 mod glyph;
 mod hub;
 mod hyphae;
@@ -411,8 +412,8 @@ async fn take_clients<S: Store>(
                 Err(error) => Some((error, "client")),
             },
             accepted = worker::accept(workers.as_deref()) => match accepted {
-                Ok((stream, uid)) => {
-                    tokio::spawn(worker::serve(stream, shared.clone(), uid, holdings.clone()));
+                Ok((stream, whom)) => {
+                    tokio::spawn(worker::serve(stream, shared.clone(), whom, holdings.clone()));
                     None
                 }
                 Err(error) => Some((error, "worker")),
@@ -3897,6 +3898,8 @@ struct Shared<S> {
     sensing: Arc<sensing::Sensing>,
     /// The quests this machine's store holds, as last looked at (`hyphae`).
     hyphae: Arc<hyphae::Hyphae>,
+    /// The documents of those quests, each got by name (`document`).
+    documents: Arc<document::Documents>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
     /// Where the tokens that machine feeds this one are written: nowhere,
@@ -4130,6 +4133,7 @@ impl<S: Clone> Clone for Shared<S> {
             stimuli: self.stimuli.clone(),
             sensing: Arc::clone(&self.sensing),
             hyphae: Arc::clone(&self.hyphae),
+            documents: Arc::clone(&self.documents),
             lends_from: self.lends_from.clone(),
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
@@ -5850,6 +5854,8 @@ impl<S: Store> Shared<S> {
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
         let (held, keeping_receptors) = keep_receptors(receptors.clone(), &hello.realm, &said);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
+        let quests = sharing.as_ref().map(|places| places.quests.clone());
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
             began: jiff::Timestamp::now().as_millisecond(),
             processes: processes.into(),
@@ -5923,9 +5929,8 @@ impl<S: Store> Shared<S> {
             receptors: held,
             stimuli,
             sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
-            hyphae: Arc::new(hyphae::Hyphae::at(
-                sharing.as_ref().map(|places| places.quests.clone()),
-            )),
+            documents: Arc::new(document::Documents::of(quests, Arc::clone(&hyphae))),
+            hyphae,
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,
@@ -8175,6 +8180,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
+            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
@@ -8541,10 +8547,12 @@ impl<S: Store> Shared<S> {
         running.sort();
         running.dedup();
         let machine = steered_to(&address, &running, only, &sessions)?;
-        if let Some(talk) = steer.talk() {
-            steer::open_talk(&self.steers, &address, talk)
-                .map_err(|error| format!("its talk didn't open here: {error}"))?;
-        }
+        // Only what a session elsewhere answers lands in its talk here,
+        // so its words still go to it; one here is told nothing, since
+        // the person would never see it take them up.
+        let unopened = steer
+            .talk()
+            .and_then(|talk| steer::open_talk(&self.steers, &address, talk).err());
         if machine != self.machine {
             // The far end of a link puts a steer in the inbox there but
             // wakes nothing, so a wake carried would only be left unread.
@@ -8554,10 +8562,23 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let steered = self.asks.steer(&machine, steer.clone()).await;
-            if person && matches!(steered, Ok(Response::Steered { .. })) {
-                self.keep_word(&steer, &machine);
+            if matches!(steered, Ok(Response::Steered { .. })) {
+                // Said only once it is told, so the log never speaks of
+                // an answer to words that didn't arrive.
+                if let Some((talk, error)) = steer.talk().zip(unopened) {
+                    said!(
+                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
+                        machine.escape_debug()
+                    );
+                }
+                if person {
+                    self.keep_word(&steer, &machine);
+                }
             }
             return steered;
+        }
+        if let Some(error) = unopened {
+            return Err(format!("its talk didn't open here: {error}"));
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
@@ -15206,6 +15227,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
+        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
         Ok(Request::Steer { address, steer }) => shared.steer(&address, &steer).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
@@ -23879,6 +23901,7 @@ esac
             worker: Some(Worker {
                 socket: dir.join("worker").join("socket"),
                 uid: rustix::process::getuid().as_raw(),
+                says_wanted: false,
             }),
             ..given_beside(&socket, None, Some(sharing))
         };
@@ -25110,6 +25133,83 @@ esac
             one["title"] == "Fish"
         })
         .await;
+    }
+
+    // Quests looked up across links, its second step (5 December): one
+    // document of one quest is got by the name its hypha lists it under,
+    // whole or kept and why, and nothing its hypha doesn't name.
+    #[tokio::test]
+    async fn a_node_answers_one_document_of_a_quest_by_the_name_its_hypha_lists() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let quests = dir.path().join("quests");
+        let quest = quests.join("QEST-20261116-SKIFFS");
+        fs::create_dir_all(quest.join("plans")).expect("its folders");
+        fs::create_dir_all(quest.join("attachments")).expect("its folders");
+        fs::write(quest.join("README.md"), "---\nstatus: active\n---\n# Row\n")
+            .expect("its README");
+        fs::write(quest.join("attachments").join("chart.md"), "a chart").expect("a chart");
+        let plan = "# Row to Tern\n\n- [ ] push off\n";
+        fs::write(quest.join("plans").join("PLAN-20261116-ROWING.md"), plan).expect("its plan");
+        let home = quests.join("QEST-20261116-TERNS1");
+        fs::create_dir_all(&home).expect("its folder");
+        fs::write(
+            home.join("README.md"),
+            "---\ndocuments: home\n---\n# Fish\n",
+        )
+        .expect("its README");
+        let places = Places {
+            quests: quests.clone(),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(places),
+        );
+        let asked = |quest: &str, document: &str| {
+            let asked = Request::Hypha {
+                quest: quest.to_owned(),
+                document: document.to_owned(),
+            };
+            ask(socket.clone(), asked)
+        };
+        let Ok(Response::Hypha(got)) =
+            asked("QEST-20261116-SKIFFS", "plans/PLAN-20261116-ROWING.md").await
+        else {
+            panic!("the node answers with the plan");
+        };
+        assert_eq!(
+            (&got.record["title"], &got.document),
+            (&json!("Row"), &crate::wire::Document::Said(plan.to_owned())),
+            "the plan comes whole with its quest's record"
+        );
+        assert_eq!(
+            asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
+            Err("the quest's hypha names no such document".to_owned()),
+            "an attachment is never sent"
+        );
+        assert_eq!(
+            asked("QEST-20261116-ABSENT", "README.md").await,
+            Err("this node holds no such quest".to_owned()),
+        );
+        let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
+            panic!("the node answers with the record alone");
+        };
+        assert_eq!(
+            (&kept.record["title"], &kept.document),
+            (
+                &json!("Fish"),
+                &crate::wire::Document::Kept(crate::wire::Kept::Home)
+            ),
+            "a quest that keeps its documents home is answered by its record"
+        );
     }
 
     // H2VYOB's lineage (2026-11-18): a cell this node started is told its
@@ -27004,6 +27104,106 @@ esac
             let stopped = node.await.expect("the node runs to its end");
             assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
+    }
+
+    // The council on #721 (round -000058 F1): a talk that couldn't
+    // open here failed a steer for a session on another machine,
+    // though only what it answers lands here.
+    #[tokio::test]
+    async fn a_steer_for_a_session_elsewhere_goes_without_a_talk_that_cant_open_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        let far_steers = inboxes(&far_socket);
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        // One runs here too, and a file stands where the inbox of each,
+        // its talks in it, would be made here.
+        let near_store = Memory::default();
+        let here = json!({
+            "session": "1e51", "addresses": ["OAR002"],
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        near_store.start_here("1e51", here, true);
+        let near_steers = inboxes(&near_socket);
+        fs::create_dir_all(&near_steers).expect("the inboxes are made");
+        for address in ["SAK9FZ", "OAR002"] {
+            fs::write(near_steers.join(address), "").expect("a file in its place");
+        }
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        listed(near_socket.clone(), "0e50").await;
+        let said = |address: &str| Request::Steer {
+            address: address.to_owned(),
+            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        };
+        let unopened = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("didn't open here"))
+                .collect()
+        };
+        // Nothing tells the near node who asks, so kestrel refuses the
+        // steer, and of words that never arrived the log says nothing.
+        let unseen = ask(near_socket.clone(), said("sak9fz")).await;
+        assert!(
+            unseen
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the machine it was asked on didn't say")),
+            "a steer as Joel nobody saw is refused across the link: {unseen:?}"
+        );
+        assert!(
+            unopened().is_empty(),
+            "it was told nothing: {:?}",
+            unopened()
+        );
+        asks_as_person(&near_socket);
+        assert_eq!(
+            ask(near_socket.clone(), said("sak9fz")).await,
+            Ok(Response::Steered {
+                machine: "kestrel".to_owned(),
+                by: None,
+                carries_on: false,
+                carries_with: false,
+            }),
+            "its words go to it there all the same"
+        );
+        let inbox = fs::read_dir(far_steers.join("SAK9FZ"))
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .count();
+        assert_eq!(inbox, 1, "the steer is in its inbox there, once");
+        let unopened = unopened();
+        let line = "the talk t1 of what SAK9FZ on kestrel is told didn't open here: ";
+        assert!(
+            unopened.len() == 1 && unopened[0].starts_with(line),
+            "the log says once that it couldn't: {unopened:?}"
+        );
+        // One running here is told nothing without its talk, as before.
+        let refused = ask(near_socket, said("oar002")).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.starts_with("its talk didn't open here: ")),
+            "a steer for a session here fails where its talk can't open: {refused:?}"
+        );
     }
 
     #[tokio::test]
@@ -35080,6 +35280,7 @@ esac
             worker: Some(Worker {
                 socket: worker.clone(),
                 uid,
+                says_wanted: false,
             }),
             ..bare(dir.path().join("steer"), Some(holds))
         };
@@ -35164,6 +35365,7 @@ esac
             let said = serve_workers(Some(Worker {
                 socket: socket.clone(),
                 uid: own + 1,
+                says_wanted: false,
             }))
             .map(|served| served.map(|(worker, _)| worker))
             .expect_err("it isn't served");

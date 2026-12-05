@@ -347,7 +347,23 @@ same code, each line a JSON value:
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
    message from there answers it, since an answer proves that end saw
-   it, not that the peer it names is there. A Have gets every message
+   it, not that the peer it names is there. Two workers that link each
+   other send as to a worker too, whatever the way in: where an end's
+   machine declares itself a worker and the other end declared the
+   same, or has yet to say its machine, and didn't make it (the count
+   of sessions told, below, holds between the same two), a group is
+   judged by its members there and one for a peer no presence names
+   waits for a session there to say that address. Until this rule a
+   room that linked its siblings sent each of them every such line it
+   held. An end told few sessions names the rest by no presence, so a
+   line for one of those, or for a group only they hear, is held from
+   it as well, and reaches it through a machine told every session,
+   as the one that made both is. What was held from an end so, and
+   what a minute set aside of it past the hour, is judged again at
+   once when it says a machine that declares itself no worker, or one
+   that declares nothing, which is sent as any other machine is until
+   it declares. A Have gets every
+   message
    within reach it didn't list that the other end can use, judged the
    same way. What is held
    back is kept for the next link to that machine, written each minute
@@ -456,7 +472,8 @@ same code, each line a JSON value:
    it names the sending machine, as ready while the link stands and as
    unreachable, with what it last said, once the link drops. Nothing
    an end says is heard ahead of the first `Machine` it says, though
-   much goes ahead of the later ones, as below: what that declares
+   much goes ahead of the later ones, as below, and of the shares
+   before that first one by the same list: what that declares
    decides how all it says after is weighed, and a lasting machine's
    sessions heard ahead of it were weighed as a worker's by a worker
    it never made.
@@ -1300,18 +1317,45 @@ held it. A done file over
 1 MiB, or one that isn't JSON, names nothing. One withheld so is said
 once in the node's log for as long as it is, with each done file
 beside it that names nothing and why, and once more when it is
-withheld no longer; it is never said to the worker nor sent it if
-asked, and is said to it once a carry names it, which is judged as a
+withheld no longer; it is never said to the worker nor sent it for a
+`Want`, and is said to it once a carry names it, which is judged as a
 done file or a start's mark beside it is written or the link starts
-again. One said to a worker before its carry's start elsewhere was
+again, or once the worker asks for it by name. One said to a worker
+before its carry's start elsewhere was
 marked is judged again as a look finds the mark's words changed, and
 withheld from then: what the worker asks of it is answered nothing
 for as long as it is withheld. A mark written again with the words it
 had is found by no look, so a file said since it was first written is
 still not sent when asked, but with no line in the log. The mark's
 and the done file's times are this machine's own, so on a machine
-the handover crossed to they are when each arrived.
-Sharing a quest
+the handover crossed to they are when each arrived. A worker's
+`Name` of a path in the scratch that the link carries, a file there
+or not, has that file said to it and sent whatever its size while the
+link stands, which the node's log says with the worker and the file.
+A worker's `Want` naming no `at` of any file over 16 MiB, named or
+not, is answered from its first piece, so none but the record's own
+`.md` and `.log` text, which is read whole for each piece as its
+places are made portable, is read whole to be sent. A file crossing
+in pieces is still read whole to be hashed: as it starts to cross,
+at most twice a minute while its size and time stand, and at each
+`Want` of it while they change. A worker older than `at`, if one is
+linked, is so sent a `Piece` of such a file where it was sent the
+file whole.
+At most 16 paths a link are named so, and one named again is said
+again at the next look. One the link doesn't carry, a file of a quest
+shared only for those under it among them, one of a gate's
+that no worker is sent, one of a quest the worker wasn't given, and
+one past the 16 are refused in the log, 16 lines a link at most, and
+nothing is said back to the worker. The ask is the link's alone: a
+link made again withholds the file until it is named again, unless
+the worker has said it holds the file as this end does, which it can
+say once it was named, having the file or not. A wait for the worker
+still names it `withheld` while it crosses. A file within a git clone
+under a shared folder or among the record's attachments, or in a
+shared folder that is one, is sent no end for a `Want`, and a `Name`
+of one is refused as one the link doesn't carry: a clone crosses as
+its remote and branch, so no look walks into one. No build sends a
+`Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1338,14 +1382,37 @@ than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
+A worker names the hash each piece is staged under, so what it has
+staged here is held to a bound: a first piece under another hash takes
+the place of what was staged of its file, and with 16 of its files
+staged in pieces, a gate's among them, each that no ask awaits now is
+dropped as the next begins, which the node's log says: what a quest
+stopped, a writing taken back, a gate's file refused or an ask lapsed
+left. An ask lapsed whose pieces go so is made again from its start
+in its turn, and what the worker sends of a file whose ask waits its
+turn isn't taken, which the log says as that and not as sent unasked.
+So a worker's pieces fill no more of this disk than 16
+files, or as many as this machine asks of it at once, none of which is
+ever turned away: 8 files of each quest given it to write, each gate's
+file it says of a quest given it while this machine's gates name it,
+and each outbox's file it says of one while the node's outbox list
+names it. How many gates' files are asked at once has no bound yet,
+an outbox's are held to the most its folder takes, and an ask of
+either never lapses, so a worker the gates name can still have this
+machine stage as many as it names.
 One it says again while pieces of it are staged under another hash
 changed there since, so it is asked again from its start, as a node's
 is; with none staged, the ask already out brings it as it is, and
 should that ask go unanswered, its answer lost or refused, the file is
-asked again in its turn. Once the writing is taken back, none is asked
-or waited on any longer. Whether one was built on this machine's copy
-is judged by this machine's own record of the copy the worker last
-said it held, never by the version it sends, and
+asked again in its turn. One whose ask went unanswered is waited on
+until the worker says it again, and no longer where it is then said
+deleted, or as this machine holds it, or is outranked rather than
+asked for. Once the writing is taken back, none is asked
+or waited on any longer, nor of a quest the worker names no more; its
+saying what it shares again, as it does each time that changes, lets
+go nothing asked of a quest it still names. Whether one was built on
+this machine's copy is judged by this machine's own record of the
+copy the worker last said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
 the copy as it stands is taken, landing as a file nobody may run,
 whatever mode the worker says and whatever file it lands on: read and
@@ -1618,9 +1685,22 @@ hearing the other end is said at the next look:
   already ended here that says it ended still changes nothing of
   whose end it is. It goes with the ledger as the share
   stops, so a quest shared again while its README still says it
-  ended is swept as one a person ended: by a person, as a quest above
-  one shared or carried, or by a frame of the worker's taken as the
-  share stops. Each link looks on its own, so the ended README
+  ended is swept as one a person ended: by a person, or as a quest
+  above one shared or carried. A file, a file's last piece or a Want
+  shares no quest again that a link stopped the moment before: each
+  is judged holding the quest's ledger, and one that finds it gone
+  is let be, nothing of it written into the quest, kept or answered,
+  since a ledger kept anew would share the quest again with nothing
+  of what the stop took, whose end it was among it. All the link
+  asked of that quest is forgotten then, so none of it is asked in
+  its turn or waited on. An earlier piece is judged with nothing
+  held, so one may be staged as the share stops, where it stays
+  until the link's staged pieces are dropped. Only the taking up of
+  a quest starts a ledger, as a Shares or a Holds from a machine of
+  the person's does, and a worker's word does only where a file it
+  was given to write was refused here and is heard again. Each link
+  looks on its own, so the
+  ended README
   crosses on to another machine sharing the quest wherever its link
   looks before the worker's stops the share, which a worker that
   never says what it shares puts off as long as it likes; that
@@ -1662,7 +1742,8 @@ hearing the other end is said at the next look:
 - `{"Holds": {"quest", "files"}}`: each changed file's state.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
-  sent the file whole. An end pacing what it shares reads the file once
+  sent the file whole, but a worker one over 16 MiB from its first
+  piece. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
   it stands then, and nothing if it no longer shares it. A `Start` or
   a `Carry` such an end asks of the other keeps its place behind a
@@ -1699,6 +1780,14 @@ hearing the other end is said at the next look:
   answers slowly keeps its turns and one that says nothing back holds
   none. One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
+- `{"Name": {"quest", "file"}}`: a worker's ask, by name, for a
+  scratch file withheld from it for its size. The end serving the
+  worker says the file to it at its next look and sends it for a
+  `Want` from then, while the link stands. From an end that is no
+  worker it is let go with nothing said. No hello says yet that an
+  end hears it, and no build sends it: an end on a build before it
+  skips the frame as a share it can't read, and so lets no machine
+  go on its `HandedOver` on that link after.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
@@ -2977,6 +3066,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
+| `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, one document of a quest this node's store holds, whole or kept and why ([Hyphae](#hyphae)) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -5024,7 +5114,11 @@ park marker of this boot names a running holder, whatever its record
 says. One live in a pi of its own is never woken through a marker.
 A talk's file, `<ADDRESS>/replies/<id>.jsonl`, is opened on the asking machine
 first, and the lines its session writes are carried back to it, so a
-talk reads the same wherever its session runs.
+talk reads the same wherever its session runs. Where it can't be opened
+there, a steer for a session on that machine fails, saying so; one for a
+session on another machine goes all the same, the log saying once it
+is told that its talk didn't open: what it answers is kept there only
+where that file stands all the same.
 An `act` of `wake`, alone, as the launcher's Wake asks, puts nothing in
 the inbox, since the harness has no such act, and only wakes the session
 there, so the launcher wakes one without starting a program to write its
@@ -6092,6 +6186,24 @@ says which hold read them, never what they held. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
 isn't the one it asked of, and, where it reads no more than these, says
 a machine named there as its cell, since no socket answers more.
+
+`{"Wanted": {}}`, a connection's first and only ask, reads what this
+machine's cells want of outside sources, as a room's reader asks it
+where it has no node socket: `{"Ok": {"Wanted": {"units": [...]}}}`,
+each unit of the cover as it is written, and nothing of which cell
+wants one, what it waits for, or anything else a presence holds. Only a
+node started with `--worker-says-wanted` answers it. That is the word
+of whoever wrote the node's start line and of nothing said on the
+socket: a node started without it refuses the ask whatever it names, so
+a home node, whose worker socket an agent in a fence reaches, never
+says what the person's cells want. Where it is answered, it is answered
+to any process of the worker's account, in a hold or in none, since a
+reader runs in none. So the flag is given only where every session of
+that account may know what is read for the others, as on a room, whose
+lanes are all the one account. It names nothing, and one naming
+anything is refused, as is one asked after a presence. The node's log
+says that the cover was read, at most once a minute, never what it
+held.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
@@ -7665,7 +7777,9 @@ unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
 `heard` being when the unit first stood in the cover. A record names
 no cell, and goes once no taken sense needs its unit read. The kind is
 the node's own socket's alone: the worker socket doesn't list it, so no
-agent in a fence and no room lane reads what the machine's cells want.
+agent in a fence reads what the machine's cells want, and a room's lane
+reads only the units, where its node was started to say them (The
+Worker Socket).
 Each sense taken, lowered or refused is said once in the node's log
 with its cell's address and its id. The address is the cell's own
 word, so it is said escaped and cut to 16 bytes.
@@ -8089,6 +8203,122 @@ no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
 nobody, and no link carries it: each node indexes its own store.
+
+#### One Document of a Quest
+
+What a document holds is said only when it is asked for, one document
+an ask, and never sent unasked. On the node's own socket
+`{"Hypha": {"quest": "QEST-20261116-KESTRL", "document":
+"plans/PLAN-20261116-HOVERS.md"}}` asks for one by its quest's id and
+the `name` the quest's hypha lists it under, and is answered
+`{"Ok": {"Hypha": {"record", "document"}}}`: the quest's hypha as
+the kind holds it, and the document, one of
+
+| `document` | What it says |
+| --- | --- |
+| `{"Said": text}` | the document whole |
+| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Token"}` | it holds something shaped like a token |
+| `{"Kept": "Long"}` | it is longer than an answer may be |
+
+A kept document stays where it is, and the record says it is there,
+for its reader to ask whoever owns the quest. A later node may keep
+one for a reason not listed here, which a reader takes as kept all
+the same. An ask is refused, `{"Err": why}`, for a quest this node's
+store doesn't hold, for a document the quest's hypha doesn't name,
+and for one that isn't text, as one written two bytes a letter isn't.
+One the node can't answer now is refused as one to ask again, each in
+words ending `ask again`, and never as a quest or a document that
+isn't there: where the store can't be read, as where a document its
+hypha names isn't this account's to open; where the store holds the
+quest and the index doesn't, as while its first look is under way;
+where no turn to read came within ten seconds; and where the read
+didn't end within ten more. A quest the index never holds, as one
+past the most it holds, or one asked for in another case of a store
+that folds case, is answered so each time. These are the terms a
+document is sent on (ISXEG8, 1 December), which hold for every way
+one is asked for:
+
+- Only a document the quest's hypha names is ever opened, so nothing
+  else is sent: no attachment, no scratch, no session and no memory.
+  The quest's folder, the document's folder and the document are each
+  opened from the folder holding them, as what they are and none
+  through a link, so one swapped for a link or a pipe since the store
+  was looked at leads nowhere. A document past the 128 a hypha names
+  can't be asked for.
+- A quest whose README's front matter says `documents: home` keeps
+  its documents home: whatever is asked of it, a document it names or
+  not, is answered `{"Kept": "Home"}` with its record alone. The
+  front matter is found where the index finds it, and the mark is
+  looked for in each of its lines as written, through no reader of
+  YAML, which would pass over a key written another way than it
+  expects. A mark misspelt, quoted, set in, in any case or said on
+  the line below its key is a mark still, so any word said for
+  `documents` keeps them; only a quest that says none, or null, sends
+  them. So does a README whose front matter doesn't close in its
+  first 1 MiB, one that holds nothing, as one caught being written
+  does, and one written two bytes a letter, since what each would
+  have said can't be known.
+- A document that holds anything shaped like a token isn't sent: one
+  whose file's name says it holds a secret, as a carry judges a
+  handover's files ([Carrying a Quest](#carrying-a-quest)), such as
+  `research/the-tokens.md`; or whose text holds one of the shapes
+  below.
+- An answer is capped. A document past 256 KiB isn't sent, and none
+  is ever cut short, since half a plan reads as a whole one.
+- The node's log says who asked for which document of which quest and
+  how it was answered, and never a word of what the document holds:
+  one line an ask, the same line said once a minute however often it
+  is asked. It names a quest only where the index holds it, and a
+  document only where the hypha names it, so nothing an asker made up
+  is written there. A kept token is said by its shape, in the node's
+  own words. A client of the node's own socket is named as the kernel
+  names it, by its process, its account and its control group.
+
+The shapes of a token, few, and each told in one walk of the text
+however it was written:
+
+- a private key's opening line, `-----BEGIN` … `PRIVATE KEY`;
+- a token minted with a prefix: a letter or digit, a `_`, then thirty
+  or more letters and digits unbroken with both among them;
+- at a word's start, a token told by how it opens: `sk-` and twenty
+  or more letters, digits, `-` and `_`; `sk_live_`, `sk_test_`,
+  `rk_live_` or `rk_test_` and sixteen or more letters and digits;
+  `xox`, a letter, `-` and ten or more; `AKIA` or `ASIA` and sixteen
+  or more capitals and digits; `AIza` and thirty-five or more;
+  `ya29.`, `glpat-` or `pypi-` and twenty or more;
+  `AGE-SECRET-KEY-1` and twenty or more capitals and digits; `ghp_`,
+  `gho_`, `ghu_`, `ghs_`, `ghr_` or `npm_` and thirty-six or more
+  letters and digits, `hf_` and thirty-four, `github_pat_` and
+  twenty-two, none needing a digit;
+- a signed web token: two runs of ten or more each beginning `eyJ`,
+  a `.` between them;
+- what a request's header carries, at a word's start: the word
+  `bearer`, a space, and twenty or more letters, digits and `-._~+/=`
+  unbroken with a digit among them; or the word `basic`, a space, and
+  twenty or more letters, digits, `+`, `/` and `=`;
+- a web address carrying a password, `://name:word@` with a name or
+  none, the password holding anything but a blank, a `/` and an `@`,
+  or carrying for its name twenty or more unbroken with a letter and
+  a digit among them.
+
+A commit's id, a checksum and a store's path standing alone are none
+of these, so a plan that names them is sent. One joined to a word by
+a `_`, as `rev_` and forty letters and digits are, reads as a token
+minted with a prefix, and an address written out with a password
+reads as one though the password is nobody's: nothing tells either
+from a token, and a document kept for it is asked of its owner. The
+shapes catch what is minted to be told apart; a token of a kind not
+listed, and a password written out in words, are caught by none, so a
+quest that holds such things is marked to keep its documents home.
+
+A document is read on a thread of its own, four at once and the rest
+in their turn, after the store is looked at as a get of the kind
+looks at it. A turn is held until its read ends, whoever still waits
+for it. An ask that finds none within ten seconds is told to ask
+again, and so is one whose read hasn't ended ten seconds after its
+turn came, so a store that stops answering holds four threads and no
+asker.
 
 ## A Held Session
 
