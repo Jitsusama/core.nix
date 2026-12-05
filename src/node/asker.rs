@@ -1215,6 +1215,17 @@ impl Tree {
     /// or children can't make it read without end; once `left` is spent
     /// no more is read.
     fn children_of(&self, parent: i32, left: &mut usize) -> Vec<(i32, String)> {
+        self.children_with(parent, left, threads_of)
+    }
+
+    /// As [`Self::children_of`], a process's threads listed by `list`,
+    /// which is handed its `task` folder and how many to list at most.
+    fn children_with(
+        &self,
+        parent: i32,
+        left: &mut usize,
+        mut list: impl FnMut(&Path, usize) -> Option<Vec<PathBuf>>,
+    ) -> Vec<(i32, String)> {
         let mut spend = || {
             let had = *left;
             *left = left.saturating_sub(1);
@@ -1229,18 +1240,14 @@ impl Tree {
                 .collect(),
             Self::Asked(procs) => {
                 let threads = procs.join(parent.to_string()).join("task");
-                let Ok(threads) = fs::read_dir(threads) else {
-                    return Vec::new();
-                };
+                let threads = listings_agreed(|| list(&threads, usize::MAX));
                 let mut read = vec![0_u8; CHILDREN_READ];
                 let mut told = Vec::new();
-                for thread in threads.flatten() {
+                for thread in threads {
                     if !spend() {
                         return Vec::new();
                     }
-                    if let Some(children) =
-                        told_children(&thread.path().join("children"), &mut read)
-                    {
+                    if let Some(children) = told_children(&thread.join("children"), &mut read) {
                         told.extend(
                             children
                                 .split_whitespace()
@@ -1275,11 +1282,21 @@ impl Tree {
     /// reached from it through [`FENCED_THROUGH`] alone, at any depth,
     /// within [`LOOKED_THROUGH`] reads in all.
     fn fences_below(&self, pid: i32) -> bool {
+        self.fences_with(pid, Self::children_of)
+    }
+
+    /// As [`Self::fences_below`], each process's children told by
+    /// `children`, as [`Self::children_of`] tells them.
+    fn fences_with(
+        &self,
+        pid: i32,
+        mut children: impl FnMut(&Self, i32, &mut usize) -> Vec<(i32, String)>,
+    ) -> bool {
         let mut below = vec![pid];
         let mut seen = std::collections::BTreeSet::from([pid]);
         let mut left = LOOKED_THROUGH;
         while let Some(parent) = below.pop() {
-            for (child, named) in self.children_of(parent, &mut left) {
+            for (child, named) in children(self, parent, &mut left) {
                 if named == BWRAP {
                     return true;
                 }
@@ -1290,6 +1307,18 @@ impl Tree {
         }
         false
     }
+}
+
+/// The threads the kernel lists in `threads`, a process's `task`
+/// folder; none where it can't be listed.
+fn threads_of(threads: &Path, _most: usize) -> Option<Vec<PathBuf>> {
+    let listed = fs::read_dir(threads).ok()?;
+    Some(listed.flatten().map(|thread| thread.path()).collect())
+}
+
+/// What `list` lists.
+fn listings_agreed<T: Ord + Clone>(mut list: impl FnMut() -> Option<Vec<T>>) -> Vec<T> {
+    list().unwrap_or_default()
 }
 
 /// What the kernel's children file at `path` tells, read in reads of
@@ -2327,8 +2356,10 @@ fn mounts_otherwise(procs: &Path, pid: i32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::{Cell, RefCell};
     use std::collections::BTreeMap;
     use std::path::Path;
+    use std::rc::Rc;
 
     use serde_json::json;
 
@@ -4680,6 +4711,163 @@ mod tests {
             listed.children_of(58, &mut left).len(),
             1,
             "looked through, each child named is taken from it too"
+        );
+    }
+
+    // KP0L6A (9b001c49), row 29: the kernel can leave a living thread
+    // out of one listing of a process's threads while an older thread
+    // of it ends, 31 times in 286,143 listings made so, and a look
+    // that listed them once and met that missed what the thread
+    // started.
+    #[test]
+    fn a_processs_threads_are_listed_until_two_listings_running_agree() {
+        let lists = |listings: Vec<Option<Vec<i32>>>| {
+            let (mut asked, mut listings) = (0, listings.into_iter());
+            let agreed = listings_agreed(|| {
+                asked += 1;
+                listings.next().flatten()
+            });
+            (agreed, asked)
+        };
+        let all = |listed: &[i32]| Some(listed.to_vec());
+        assert_eq!(
+            lists(vec![
+                all(&[58, 60]),
+                all(&[58, 59, 60]),
+                all(&[60, 59, 58]),
+                all(&[1])
+            ]),
+            (vec![58, 59, 60], 3),
+            "one left out of a listing is in the next, and the third agrees"
+        );
+        assert_eq!(
+            lists(vec![all(&[58]), all(&[58]), all(&[1])]),
+            (vec![58], 2),
+            "a process whose threads stay is listed twice"
+        );
+        assert_eq!(
+            lists(vec![all(&[1]), all(&[2]), all(&[3]), all(&[4]), all(&[5])]),
+            (vec![1, 2, 3, 4], 4),
+            "none agreeing, four are made and each thread any named is taken"
+        );
+        assert_eq!(
+            lists(vec![all(&[58, 59]), all(&[58]), all(&[58, 59]), all(&[7])]),
+            (vec![7, 58, 59], 4),
+            "one agreeing with an earlier listing, not the one before it, is no agreement"
+        );
+        assert_eq!(
+            lists(vec![None, all(&[1])]),
+            (Vec::new(), 1),
+            "one whose threads can't be listed has none"
+        );
+        assert_eq!(
+            lists(vec![all(&[58]), None, None, None, all(&[9])]),
+            (vec![58], 4),
+            "one gone since its first listing keeps what that named"
+        );
+        assert_eq!(
+            lists(vec![all(&[58]), None, all(&[58]), all(&[9])]),
+            (vec![58], 3),
+            "a listing that couldn't be made once is made again"
+        );
+    }
+
+    /// A pi, 58, whose second thread, 59, started the shell the fence's
+    /// bubblewrap runs under.
+    fn a_pi_of_two_threads() -> tempfile::TempDir {
+        let (procs, _logs, _hosts) =
+            fenced_pi("HOME=/home/jsama\0", &[(70, "bash", 58), (71, "bwrap", 70)]);
+        tells_children(procs.path());
+        let task = procs.path().join("58").join("task");
+        fs::write(task.join("58").join("children"), "").expect("its first thread's");
+        fs::create_dir(task.join("59")).expect("a second thread");
+        fs::write(task.join("59").join("children"), "70 ").expect("told under it");
+        procs
+    }
+
+    /// A listing of a process's threads that leaves thread 59 out the
+    /// first time it is asked, as the kernel may, counting in `asked`
+    /// how many times it was.
+    fn left_out_once(
+        asked: &Rc<Cell<usize>>,
+    ) -> impl FnMut(&Path, usize) -> Option<Vec<PathBuf>> + use<> {
+        let asked = Rc::clone(asked);
+        move |threads: &Path, _most: usize| {
+            asked.set(asked.get() + 1);
+            let listed = fs::read_dir(threads).ok()?;
+            let listed = listed.flatten().map(|thread| thread.path());
+            Some(
+                listed
+                    .filter(|thread| asked.get() > 1 || !thread.ends_with("59"))
+                    .collect(),
+            )
+        }
+    }
+
+    #[test]
+    fn a_look_finds_the_fence_below_a_thread_one_listing_left_out() {
+        let procs = a_pi_of_two_threads();
+        let asked = Rc::new(Cell::new(0));
+        let mut left = LOOKED_THROUGH;
+        let listing = left_out_once(&asked);
+        let children = Tree::of(procs.path()).children_with(58, &mut left, listing);
+        assert_eq!(
+            children,
+            vec![(70, "bash".to_owned())],
+            "the thread left out once is listed again, and its child found"
+        );
+        assert_eq!(asked.get(), 3, "listed until two listings running agree");
+        assert_eq!(
+            left,
+            LOOKED_THROUGH - 3,
+            "each thread read once however many listings named it, and the child"
+        );
+        // The look for a fence, through a listing that leaves the
+        // thread out so.
+        let mut listing = left_out_once(&Rc::default());
+        assert!(
+            Tree::of(procs.path()).fences_with(58, |tree, parent, left| {
+                tree.children_with(parent, left, &mut listing)
+            }),
+            "and the fence below that thread's child is seen"
+        );
+    }
+
+    #[test]
+    fn a_look_lists_no_more_of_a_processs_threads_than_it_may_read() {
+        let procs = a_pi_of_two_threads();
+        let task = procs.path().join("58").join("task");
+        let listed = |most| threads_of(&task, most).map(|listed| listed.len());
+        assert_eq!(listed(1), Some(1), "a listing is cut at as many as asked");
+        assert_eq!(listed(2), Some(2), "and holds each thread within that");
+        assert_eq!(listed(9), Some(2), "and no more than there are");
+        assert_eq!(
+            threads_of(&task.join("none"), 9),
+            None,
+            "one that can't be listed is told so"
+        );
+        // What a look asks of its listing.
+        let asked = RefCell::new(Vec::new());
+        let listing = |threads: &Path, most: usize| {
+            asked.borrow_mut().push(most);
+            threads_of(threads, most)
+        };
+        let tree = Tree::of(procs.path());
+        let mut left = 0;
+        assert!(
+            tree.children_with(58, &mut left, listing).is_empty(),
+            "a look with nothing left to read tells no child"
+        );
+        assert_eq!(*asked.borrow(), Vec::<usize>::new(), "and lists no thread");
+        let mut left = 5;
+        assert_eq!(
+            tree.children_with(58, &mut left, listing),
+            vec![(70, "bash".to_owned())]
+        );
+        assert_eq!(
+            *asked.borrow(),
+            vec![6, 6],
+            "each listing is cut at one more thread than the look may read"
         );
     }
 
