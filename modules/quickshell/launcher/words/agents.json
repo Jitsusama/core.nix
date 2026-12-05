@@ -365,6 +365,7 @@
         "hosted": "not opened \u00b7 its host gave no way to view it",
         "hostless": "not opened \u00b7 no host serves it yet, nor said how to wait",
         "unnamed": "not opened \u00b7 its session's id can't name a window",
+        "unworded": "not opened \u00b7 its session's id is no plain word",
         "opening": "not asked again \u00b7 its window was asked for a moment ago",
         "unviewable": "started in its host \u00b7 it can't be viewed from here",
         "unviewableHost": "started in its host \u00b7 its host has a name it can't be viewed under",

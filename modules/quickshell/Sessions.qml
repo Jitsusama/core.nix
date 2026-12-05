@@ -469,7 +469,10 @@ Singleton {
     // Whether `id` may be said in a shell's words, as reopened and
     // reopenedHeld say it, whoever asks: a Recent row's comes as its
     // presence wrote it, with no rule held to it. One that may not is
-    // said in the journal as `left`, since nothing fails silently.
+    // said in the journal as `left`, since nothing fails silently. Each
+    // way in that begins one here asks before it begins, counts or waits
+    // for it, so those two ask again only as a backstop, whose no the
+    // walk and a resume don't hear.
     function wordable(id, left) {
         if (Reopening.plainId(id))
             return true;
@@ -642,8 +645,9 @@ Singleton {
     }
     // Each one's row as the daemon words it, by its id: its name, side,
     // note, whether its folder is gone and the host that gave it back.
+    // Kept with no prototype, so no id finds a row there that isn't its own.
     readonly property var reopenRows: {
-        const rows = {};
+        const rows = Places.byName();
         for (const one of offered)
             rows[one.session?.id] = one.row ?? {};
         return rows;
@@ -697,12 +701,9 @@ Singleton {
     // no quest here to start afresh. Its row said so already unless the
     // folder went since it was listed, so it says so from now on too.
     function reopen(lost, gone) {
-        // One whose id is no plain word is never begun or joined, and its
-        // row says so, never a press that does nothing (wordable).
-        if (!root.wordable(lost.id, "not reopened")) {
-            unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id]), "unnamed");
-            return;
-        }
+        // One another machine holds is joined by its entry's own words,
+        // and one a host runs is viewed by its own, as the harness wrote
+        // them, so neither says its id to a shell and neither is asked it.
         if (lost.machine !== undefined) {
             rejoin(lost);
             return;
@@ -718,6 +719,14 @@ Singleton {
                 goTo(session);
             else
                 reopenWaiting(lost);
+            return;
+        }
+        // One begun here is said in a shell's words by its id, so one
+        // whose id is no plain word is never begun, and its row says so by
+        // the name it showed, a Recent row's being its own, never a press
+        // that does nothing (wordable).
+        if (!root.wordable(lost.id, "not reopened")) {
+            unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id] ?? lost), "unworded");
             return;
         }
         // One begun moments ago is said as its window asked for already,
@@ -1787,12 +1796,14 @@ Singleton {
         // (Reopening.broughtBack).
         const arranged = keptAt !== undefined
             || Object.keys(boots.restored ?? {}).length > 0;
-        // Those whose id is no plain word are left out, and said, before
-        // any is joined, counted or looked for, since each would be said
-        // in a shell's words, here or another machine's (wordable); the
-        // agents daemon holds the restore list's to a word's letters, but
-        // not to how it begins.
-        const worded = lost.filter(one => root.wordable(one.id, "not reopened"));
+        // Those begun here whose id is no plain word are left out, and
+        // said, before any is counted or looked for, since the walk would
+        // say each in a shell's words (wordable); the agents daemon holds
+        // the restore list's to a word's letters, but not to how it
+        // begins. One another machine holds, or a host runs, comes back by
+        // its entry's own words, never its id, so it's asked nothing.
+        const worded = lost.filter(one => one.machine !== undefined || one.hosted === true
+            || root.wordable(one.id, "not reopened"));
         worded.filter(one => one.machine !== undefined).forEach(one => rejoin(one, true));
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
@@ -2856,9 +2867,11 @@ Singleton {
     // A row's Reopen or a hosted start tells it too, why naming the one
     // that held: "hostless", no host serves it and its entry gives no
     // words to wait with; "opening", its viewer was asked for moments ago
-    // (heldBack); "unviewable", started in pi's host under an id it can't
-    // view by, or "unviewableHost", a host's name it can't. Each is said
-    // in the launcher's foot, since a press is never met with nothing.
+    // (heldBack); "unworded", its id is no plain word, so no shell is
+    // told it (wordable); "unviewable", started in pi's host under an id
+    // it can't view by, or "unviewableHost", a host's name it can't. Each
+    // is said in the launcher's foot, since a press is never met with
+    // nothing.
     signal unhosted(var session, string why)
     // A window Go To opens goes where the session would reopen (goesTo),
     // never on whichever workspace Joel is on. Whether it went: false only

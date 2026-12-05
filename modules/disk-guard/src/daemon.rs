@@ -7,6 +7,7 @@ mod deletes;
 mod hearing;
 mod nix_garbage;
 mod passes;
+mod revived;
 mod runaways;
 mod status;
 mod steps;
@@ -266,12 +267,13 @@ pub struct Guard {
     /// Kept until the guard restarts, as a switch restarts it.
     refused: BTreeSet<String>,
     /// The store's dead paths Nix called alive since the listing, by the
-    /// wall clock when it last did, which a batch holding them pays nothing
-    /// for while they live: a revived path of a GiB let small garbage
-    /// through a rest beside it each time it was offered. Each is held out
-    /// a while after it's refused, and then offered again, so a dead one
-    /// still goes; kept until the next listing, which says whether it died.
-    revived: BTreeMap<String, f64>,
+    /// wall clock when it last did and how many times more it did, which a
+    /// batch holding them pays nothing for while they live: a revived path
+    /// of a GiB let small garbage through a rest beside it each time it was
+    /// offered. Each is held out a while after it's refused, longer each
+    /// time, and then offered again, so a dead one still goes; kept until
+    /// the next listing, which says whether it died.
+    revived: BTreeMap<String, (f64, u32)>,
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,

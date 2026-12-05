@@ -3,6 +3,7 @@
 //! store's floor.
 
 use super::hearing::spoken_for;
+use super::revived::batch_name;
 use super::{GARBAGE, Guard, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -16,7 +17,7 @@ use crate::plan::{Candidate, Class};
 use crate::pool::pool;
 use crate::survey::{Action, Offer, named};
 use crate::{dedupe, garbage, generations, state};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
@@ -40,13 +41,6 @@ pub(super) fn min_free_again(failures: u32) -> f64 {
     let doublings = failures.saturating_sub(1).min(4);
     (MIN_FREE_AGAIN * f64::from(1_u32 << doublings)).min(MIN_FREE_EVERY)
 }
-
-/// How long a path Nix called alive is held out of every batch, with what
-/// it refers to, before it's offered again: each refusal costs a delete
-/// Nix's whole look for roots, minutes on a laptop, so offered every pass
-/// it spent that each time, while held until a listing a dead one waited
-/// on one an hour off, or failing.
-pub(super) const REVIVED_HOLD: f64 = 900.0;
 
 /// What linking the store's identical files is journaled and run as.
 pub(super) const DEDUPE: &str = "dedupe";
@@ -473,12 +467,13 @@ impl Guard {
 
     /// The listing's batches, with the files running programs hold known
     /// only by Nix's hard link to them, which only a walk of a batch's
-    /// paths can place, so it's left for the delete of each.
+    /// paths can place, so it's left for the delete of each; and whether
+    /// the last is the batch of what Nix called alive.
     pub(super) fn batches_and_links(
         &self,
         listing: &Listing,
         now: f64,
-    ) -> (Vec<Batch>, BTreeSet<crate::held::File>) {
+    ) -> (Vec<Batch>, BTreeSet<crate::held::File>, bool) {
         let Some((garbage, _)) = self.store() else {
             return Default::default();
         };
@@ -489,9 +484,7 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        let fresh = |at: &f64| now - at < REVIVED_HOLD;
-        let lately = self.revived.iter().filter(|(_, at)| fresh(at));
-        roots.extend(lately.map(|(path, _)| path.clone()));
+        roots.extend(self.alive_held(now).cloned());
         let held = listing.held_back(&roots);
         let mut batches = listing.batches(
             |dead| {
@@ -506,50 +499,8 @@ impl Guard {
             garbage.budget.of(space.total),
             MOST_PER_BATCH,
         );
-        self.alive_goes_last(listing, &mut batches);
-        (batches, running.links)
-    }
-
-    /// Moves what Nix called alive, past its hold, and the dead paths that
-    /// refers to, which Nix refuses while it lives, into one batch after
-    /// all others that pays nothing for them: a GiB come alive let small
-    /// garbage through a rest beside it, and a delete meeting a fourth gives
-    /// its batch up as stale. Each still goes once it dies, rather than
-    /// waiting on a listing that may be an hour off or failing.
-    fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) {
-        if self.revived.is_empty() {
-            return;
-        }
-        let revived: HashSet<String> = self.revived.keys().cloned().collect();
-        let alive = listing.held_back(&revived);
-        let sizes: HashMap<&str, u64> = (listing.dead.iter())
-            .filter(|dead| alive.contains(dead.path.as_str()))
-            .map(|dead| (dead.path.as_str(), dead.size))
-            .collect();
-        let mut last = Batch {
-            paths: Vec::new(),
-            size: 0,
-            newest: f64::MIN,
-            kept: true,
-        };
-        for batch in &mut *batches {
-            let paths = std::mem::take(&mut batch.paths).into_iter();
-            let in_last = |path: &String| sizes.contains_key(path.as_str());
-            let (moved, stay): (Vec<_>, _) = paths.partition(in_last);
-            batch.paths = stay;
-            if moved.is_empty() {
-                continue;
-            }
-            let unpaid: u64 = moved.iter().map(|path| sizes[path.as_str()]).sum();
-            batch.size = batch.size.saturating_sub(unpaid);
-            last.newest = last.newest.max(batch.newest);
-            last.kept &= batch.kept;
-            last.paths.extend(moved);
-        }
-        batches.retain(|batch| !batch.paths.is_empty());
-        if !last.paths.is_empty() {
-            batches.push(last);
-        }
+        let alive = self.alive_goes_last(listing, &mut batches);
+        (batches, running.links, alive)
     }
 
     /// What Nix's garbage offers: the listing's batches in the policy's
@@ -583,13 +534,14 @@ impl Guard {
         if self.stale_listing {
             return vec![self.gc_offer(tick, device)];
         }
-        let (batches, links) = self.batches_and_links(listing, tick.wall);
+        let (batches, links, alive) = self.batches_and_links(listing, tick.wall);
+        let last = batches.len().checked_sub(1).filter(|_| alive);
         batches
             .into_iter()
             .enumerate()
             .map(|(order, batch)| Offer {
                 candidate: candidate(
-                    named(store, &format!("{GARBAGE}-{order}")),
+                    named(store, &batch_name(order, last)),
                     Class::Garbage {
                         kept: batch.kept,
                         order: u16::try_from(order).unwrap_or(u16::MAX),
