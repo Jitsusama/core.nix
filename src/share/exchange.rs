@@ -318,6 +318,40 @@ impl Places {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
     }
 
+    /// Gives quest `id` to worker `worker` to read, as [`Self::give`]
+    /// does, and its attachments whole with it: those past
+    /// [`READER_LARGEST`], which a worker given a quest only to read
+    /// is otherwise not sent ([`home_from_a_reader`]). The quest's
+    /// scratch stays home from it all the same, and writing it was
+    /// given is taken back, as [`Self::give`] takes it. Giving it
+    /// again with [`Self::give`] takes the attachments back, which no
+    /// command does yet of one given no writing; sharing it again
+    /// with [`Self::offer_to`] doesn't.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::give`], or when the mark can't be written.
+    pub fn give_attachments(&self, worker: &str, id: &str) -> io::Result<()> {
+        // Given so already, its mark is left as it stands: written again
+        // it would read for a moment as given none of them, and a link
+        // looking then would leave home what it is owed.
+        if self.given_attachments(worker, id) {
+            return Ok(());
+        }
+        self.give(worker, id)?;
+        fs::write(self.given_to(worker).join(id), ATTACHED)
+    }
+
+    /// Whether quest `id` was given to worker `worker` to read with its
+    /// attachments whole ([`Self::give_attachments`]): never where
+    /// `worker` can't be a machine's name, so no mark is read outside
+    /// the gifts' folder.
+    #[must_use]
+    pub fn given_attachments(&self, worker: &str, id: &str) -> bool {
+        let mark = || fs::read(self.given_to(worker).join(id));
+        may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ATTACHED)
+    }
+
     /// Takes up quest `id`, which worker `worker` began and this machine
     /// has no record and no ledger of, as a quest given to that worker to
     /// write ([`Self::give_to_write`]) and shared from here, so what the
@@ -551,14 +585,18 @@ impl Places {
     /// given it to write already ([`Self::give_to_write`]) stays given
     /// so: a share that says nothing of writing takes none back, as a
     /// room's start shares the quests above its lanes' with no word of
-    /// it, to a room where a seat may write one.
+    /// it, to a room where a seat may write one. So does one given its
+    /// attachments whole ([`Self::give_attachments`]), which a share
+    /// that says nothing of them takes back no more than it does
+    /// writing.
     ///
     /// # Errors
     ///
     /// As [`Self::offer`], or when the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
-        if may_be_machine(to) && self.given_to_write(to, quest) {
+        let stands = |to: &str| self.given_to_write(to, quest) || self.given_attachments(to, quest);
+        if may_be_machine(to) && stands(to) {
             return Ok(said);
         }
         self.give(to, quest).map_err(|error| {
@@ -678,6 +716,11 @@ const MOST_NESTED: usize = 16;
 /// What a quest's mark under `given` holds when it was given to its
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
+
+/// What a quest's mark under `given` holds when it was given to its
+/// worker to read with its attachments whole
+/// ([`Places::give_attachments`]).
+const ATTACHED: &[u8] = b"attachments\n";
 
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
@@ -3473,9 +3516,14 @@ impl Exchange {
         says.extend(holds);
         says.append(&mut self.owed);
         // What stayed home is forgotten with a quest said no longer, and
-        // once this look said it to a worker given the quest to write.
-        self.home
-            .retain(|id, home| !home.said && shares.contains_key(id));
+        // once this look said it to a worker given the quest to write,
+        // or given its attachments, which are all of it that stayed.
+        self.home.retain(|id, home| {
+            let freed = std::mem::take(&mut home.freed);
+            home.keys.retain(|key| !freed.contains(key));
+            let left = freed.is_empty() || !home.keys.is_empty();
+            !home.said && left && shares.contains_key(id)
+        });
         self.told = shares;
         self.whole = whole;
         self.passed_over = passed_over;
@@ -3548,13 +3596,21 @@ impl Exchange {
                 .is_some_and(|entry| entry.hash.is_some())
         });
         // What stayed home from a worker given the quest only to read
-        // is said once it is given the quest to write.
+        // is said once it is given the quest to write, and its
+        // attachments once it is given those whole.
         // They are let go only once the look that says them stands
         // ([`Self::look_quests`]), so a look that fails says them again.
         let reads = self.worker && !self.writes(id);
-        let given = self.home.get_mut(id).filter(|_| !reads).map(|home| {
-            home.said = true;
-            home.keys.clone()
+        let attached = reads && self.places.given_attachments(&self.other, id);
+        let given = self.home.get_mut(id).map(|home| {
+            if reads {
+                let owed = |key: &&String| attached && is_attachment(key);
+                home.freed = home.keys.iter().filter(owed).cloned().collect();
+                home.freed.clone()
+            } else {
+                home.said = true;
+                home.keys.clone()
+            }
         });
         let given = given.unwrap_or_default();
         let states: BTreeMap<String, State> = match changed {
@@ -3595,8 +3651,12 @@ impl Exchange {
         // What stays home from a reader is judged first, so the log
         // says of none of it that it is withheld for its size, or no
         // longer withheld, while it stays home all the same.
+        // Whether the attachments are given is read once a look,
+        // above, so what the look lets go is what it says: a mark
+        // written as the look runs is the next look's. Whether the
+        // quest is given to write is read apart, before it.
         let said = if reads {
-            self.leaves_home(id, carried, ledger, said)
+            self.leaves_home(id, carried, ledger, said, attached)
         } else {
             said
         };
@@ -3608,13 +3668,34 @@ impl Exchange {
     /// Whether file `key` of quest `id` stays home from the other end, a
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
-    /// scratch, and an attachment past [`READER_LARGEST`]. Three are
+    /// scratch, and an attachment past [`READER_LARGEST`] unless it
+    /// was given the quest's attachments whole
+    /// ([`Places::give_attachments`]). Three are
     /// sent it all the same: a gate's or a lend's result, since its ask
     /// waits on it; one it asked for by name ([`Self::hear_name`]); and
     /// one it said it holds as this end does, as it does the request
     /// and the bundle of a gate it asked, which it is told is held here
     /// as any other.
     fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        let attached = is_attachment(key) && self.places.given_attachments(&self.other, id);
+        self.stays_home_from(id, quest, ledger, key, attached)
+    }
+
+    /// Whether file `key` of quest `id` stays home as
+    /// [`Self::stays_home`] says, the worker being given the quest's
+    /// attachments whole or not as `attached` says, for a look, which
+    /// reads whether they are given once for all it says.
+    fn stays_home_from(
+        &self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        attached: bool,
+    ) -> bool {
+        if attached && is_attachment(key) {
+            return false;
+        }
         home_from_a_reader(quest, ledger, key)
             && !gate::is_result(key)
             && !self
@@ -3674,17 +3755,21 @@ impl Exchange {
     /// same, as a deletion sends nothing. The log says how many stay
     /// and their bytes at the first look that leaves one home, and of
     /// those that join them nothing, for as long as this link says the
-    /// quest so, so a seat that lacks one can see why.
+    /// quest so, so a seat that lacks one can see why. It says so
+    /// again at the first look that leaves one home once the quest's
+    /// attachments are given the worker whole, as `attached` says, or
+    /// taken back, since the line names which kinds stay.
     fn leaves_home(
         &mut self,
         id: &str,
         quest: &Quest,
         ledger: &Ledger,
         said: BTreeMap<String, State>,
+        attached: bool,
     ) -> BTreeMap<String, State> {
         let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) =
             said.into_iter().partition(|(key, state)| {
-                state.hash.is_some() && self.stays_home(id, quest, ledger, key)
+                state.hash.is_some() && self.stays_home_from(id, quest, ledger, key, attached)
             });
         // Given to write and taken back before a look stood, they stay
         // home again.
@@ -3696,17 +3781,23 @@ impl Exchange {
         }
         let kept = self.home.entry(id.to_owned()).or_default();
         kept.keys.extend(home.keys().cloned());
-        if !std::mem::replace(&mut kept.logged, true) {
+        if kept.logged.replace(attached) != Some(attached) {
             let length = |key: &String| {
                 let seen = ledger.files.get(key).and_then(|entry| entry.seen);
                 let seen = seen.or_else(|| quest.seen_of(&shared_of(key)?).ok().flatten());
                 seen.map(|seen| seen.len)
             };
+            // One given the quest's attachments whole is left none of
+            // them, so the line names its scratch alone.
+            let kinds = if attached {
+                "its scratch, its attachments being given it whole".to_owned()
+            } else {
+                format!("its scratch, and each attachment of over {READER_LARGEST} bytes")
+            };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read, as does each that joins them, unsaid: its scratch, and \
-                 each attachment of over {READER_LARGEST} bytes; given it to write, it is \
-                 said them as any worker is",
+                 it only to read, as does each that joins them, unsaid: {kinds}; given it \
+                 to write, it is said them as any worker is",
                 home.len(),
                 crate::declared::controls_escaped(id),
                 home.keys().filter_map(length).sum::<u64>(),
@@ -6328,6 +6419,13 @@ pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> b
         && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 
+/// Whether file `key` of a quest is one of its record's attachments,
+/// which a worker given them whole is sent whatever their size
+/// ([`Places::give_attachments`]).
+pub(super) fn is_attachment(key: &str) -> bool {
+    key.starts_with("record/attachments/")
+}
+
 /// Whether `machine` said it holds file `key` as `ledger` holds it, by
 /// its content's hash.
 pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
@@ -6478,8 +6576,14 @@ struct Home {
     /// Whether a look said them, the quest given to write since: they
     /// are let go once that look stands.
     said: bool,
-    /// Whether the log said that some stay home, which it says once.
-    logged: bool,
+    /// Those of them a look said, the quest's attachments given whole
+    /// since: they are let go once that look stands.
+    freed: BTreeSet<String>,
+    /// Whether the quest's attachments were given the worker whole as
+    /// the log last said that some stay home, or `None` where it
+    /// hasn't: it says so once, and again when that changes, as the
+    /// line names which kinds stay.
+    logged: Option<bool>,
     /// Whether the log said that the worker asked for one, which it
     /// says once.
     asked: bool,
@@ -11619,18 +11723,25 @@ mod tests {
     #[test]
     fn the_log_says_again_what_stays_home_from_a_reader_given_a_quest_again() {
         let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let note = handed("note.md");
         let before = crate::lines::said().len();
         holds_said(&mut near);
+        assert!(sent(&mut near, &note).is_empty(), "asked for, it is unsent");
         skiff.places.take_back("tern", QUEST).expect("taken back");
         holds_said(&mut near);
         skiff.places.give("tern", QUEST).expect("given again");
         let said = holds_said(&mut near);
         assert!(
-            said.contains("record/README.md") && !said.contains(&handed("note.md")),
+            said.contains("record/README.md") && !said.contains(&note),
             "given again to read, it is said the quest without its handover: {said:?}"
         );
         let told = stay_home_said(before);
         assert_eq!(told.len(), 2, "and the log says so each time: {told:?}");
+        // Council 000095: as it says each time the first ask refused.
+        assert!(sent(&mut near, &note).is_empty(), "asked for again");
+        let unsent = |line: &&String| line.contains(", is not sent it, nor is any other");
+        let refused = crate::lines::said()[before..].iter().filter(unsent).count();
+        assert_eq!(refused, 2, "the log says its ask unsent each time too");
     }
 
     // What stayed home was let go as the Holds that names it was made,
@@ -11740,8 +11851,9 @@ mod tests {
     // look that leaves a file there where such an ask was kept before.
     #[test]
     fn an_ask_refused_a_reader_is_said_once_and_spends_no_line_of_what_stays_home() {
-        let (skiff, mut near) = read_by_tern(&[("note.md", 6), ("more.md", 4)]);
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6), ("more.md", 4), ("gone.md", 5)]);
         let [note, more, later] = ["note.md", "more.md", "later.md"].map(handed);
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         skiff
             .places
             .give_to_write("tern", QUEST)
@@ -11751,17 +11863,29 @@ mod tests {
             said.contains(&note) && said.contains(&more),
             "a writer is said them: {said:?}"
         );
+        fs::remove_file(handover.join("skiff/gone.md")).expect("taken away");
+        holds_said(&mut near);
         skiff.places.give("tern", QUEST).expect("taken back");
         let before = crate::lines::said().len();
-        assert!(
-            sent(&mut near, &note).is_empty() && sent(&mut near, &more).is_empty(),
-            "asked for once the worker only reads, neither is sent"
-        );
         let refused_since = |before: usize| -> Vec<String> {
             let unsent = |line: &&String| line.contains(", is not sent it, nor is any other");
             let said = crate::lines::said();
             said[before..].iter().filter(unsent).cloned().collect()
         };
+        // Council 000095: an ask for no file that stands here spends no
+        // line and is kept nowhere, whatever name the worker chose.
+        let [gone, never] = ["gone.md", "never.md"].map(handed);
+        assert!(
+            sent(&mut near, &gone).is_empty() && sent(&mut near, &never).is_empty(),
+            "one taken away and one that never was are sent nothing"
+        );
+        let refused = refused_since(before);
+        assert!(refused.is_empty(), "and the log says neither: {refused:?}");
+        assert!(near.home.is_empty(), "nor is either kept");
+        assert!(
+            sent(&mut near, &note).is_empty() && sent(&mut near, &more).is_empty(),
+            "asked for once the worker only reads, neither is sent"
+        );
         let refused = refused_since(before);
         assert_eq!(refused.len(), 1, "the log says so once: {refused:?}");
         assert!(
@@ -11772,7 +11896,6 @@ mod tests {
         assert!(told.is_empty(), "no look left one home yet: {told:?}");
 
         // One joins the handover: the first a look leaves home.
-        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         fs::write(handover.join("skiff/later.md"), "later\n").expect("written");
         let said = holds_said(&mut near);
         assert!(!said.contains(&later), "it stays home: {said:?}");
@@ -11847,11 +11970,18 @@ mod tests {
             })
             .expect("skiff hears it asked")
         };
+        let began = crate::lines::said().len();
         assert!(
             !holds_said(&mut near).contains(CORPUS),
             "one no carry names is withheld for its size"
         );
         assert!(asked(&mut near).is_empty(), "and not sent when asked");
+        // Council 000095: withheld for its size, and tern no reader.
+        let unsent = |line: &String| line.contains(", is not sent it, nor is any other");
+        assert!(
+            !crate::lines::said()[began..].iter().any(unsent),
+            "which the log doesn't say stays home from a reader"
+        );
 
         let before = crate::lines::said().len();
         let back = near.hear(asks_by_name(CORPUS)).expect("heard");
@@ -15873,6 +16003,13 @@ mod tests {
         let at = lend_path(&skiff, QUEST, "request.json");
         fs::remove_file(&at).expect("taken away");
         holds_said(&mut near);
+        let kept = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
+        assert!(
+            kept.files
+                .get(&lent)
+                .is_some_and(|here| here.hash.is_none()),
+            "which the ledger keeps as taken away"
+        );
         fs::write(&at, request).expect("written again");
         assert_eq!(
             says(&mut near, &[(&lent, holding(request.as_bytes()))]),
@@ -19707,5 +19844,253 @@ mod tests {
             mode: None,
         });
         assert!(!again, "it isn't asked again");
+    }
+
+    // KP0L6A's ruling 3a85153c: a worker given a quest only to read is
+    // sent no attachment past 256 KiB, and a seat that needs the large
+    // ones could be sent them only by being given the quest to write,
+    // which gives it far more. A mark of `attachments` in `given` gives
+    // a reader the quest's attachments whole: what stayed home of them
+    // is said at the next look that stands, each is sent when asked,
+    // and the scratch, its handover with it, stays home all the same.
+    // A share that says nothing of them takes none back, as with
+    // writing.
+    #[test]
+    fn a_reader_given_the_attachments_is_sent_the_large_ones_and_no_handover() {
+        const GALLERY: &str = "record/attachments/gallery.png";
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let at = skiff.places.record(QUEST).join("attachments");
+        fs::create_dir_all(&at).expect("made");
+        let sized = |length: u64| {
+            let file = fs::File::create(at.join("gallery.png")).expect("made");
+            file.set_len(length).expect("sized");
+        };
+        sized(READER_LARGEST + 1);
+        let mark = skiff.places.given_to("tern").join(QUEST);
+        let (gallery, note) = (BTreeSet::from([GALLERY.to_owned()]), handed("note.md"));
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert!(
+            !said.contains(GALLERY) && !said.contains(&note),
+            "given the quest only to read, it is said neither: {said:?}"
+        );
+        fs::write(&mark, "attachments\n").expect("marked");
+        assert_eq!(
+            holds_said(&mut near),
+            gallery,
+            "given its attachments, it is said the large one that stayed home"
+        );
+        assert!(
+            !sent(&mut near, GALLERY).is_empty() && sent(&mut near, &note).is_empty(),
+            "and sent it when asked, and nothing of the handover"
+        );
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and said it at no look after: {said:?}");
+        sized(READER_LARGEST + 2);
+        assert_eq!(
+            holds_said(&mut near),
+            gallery,
+            "one that changes is said as any file is"
+        );
+
+        skiff
+            .places
+            .offer_to("tern", QUEST, &[])
+            .expect("shared again");
+        assert_eq!(
+            fs::read(&mark).expect("a mark"),
+            b"attachments\n",
+            "a share that says nothing of them takes none back"
+        );
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given only to read");
+        sized(READER_LARGEST + 3);
+        let said = holds_said(&mut near);
+        assert!(
+            said.is_empty() && sent(&mut near, GALLERY).is_empty(),
+            "taken back, it is neither said as it changes nor sent: {said:?}"
+        );
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "the log says once what stays home: {told:?}");
+    }
+
+    /// Writes [`QUEST`]'s attachment `gallery.png` on `skiff`, `past`
+    /// bytes over the most a reader is sent, and marks tern as given
+    /// the quest's attachments whole where `marked`, as nothing but a
+    /// hand does yet. Answers the attachment's key.
+    fn gallery(skiff: &Machine, past: u64, marked: bool) -> String {
+        let at = skiff.places.record(QUEST).join("attachments");
+        fs::create_dir_all(&at).expect("made");
+        let file = fs::File::create(at.join("gallery.png")).expect("made");
+        file.set_len(READER_LARGEST + past).expect("sized");
+        if marked {
+            let mark = skiff.places.given_to("tern").join(QUEST);
+            fs::write(mark, "attachments\n").expect("marked");
+        }
+        "record/attachments/gallery.png".to_owned()
+    }
+
+    // Council 000099: nothing held that a quest whose attachments were
+    // all that stayed home keeps nothing of them once they are given,
+    // so the log, which says once what stays home, says it again when
+    // they are taken back and one stays home anew.
+    #[test]
+    fn attachments_that_were_all_that_stayed_home_are_kept_no_longer_once_given() {
+        let (skiff, mut near) = read_by_tern(&[]);
+        let before = crate::lines::said().len();
+        let large = gallery(&skiff, 1, false);
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&large), "only read, it stays home: {said:?}");
+        gallery(&skiff, 1, true);
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "given, it is said: {said:?}");
+        assert!(near.home.is_empty(), "and nothing is kept as home");
+
+        skiff.places.give("tern", QUEST).expect("taken back");
+        gallery(&skiff, 2, false);
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&large), "taken back, it stays: {said:?}");
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 2, "so the log says it stays again: {told:?}");
+    }
+
+    // Council 000099: nothing held that attachments given are let go
+    // only once the look that says them stands. A look that failed on
+    // a later quest would have lost them to the reader until each next
+    // changed, with a wait for it counting them as lacking meanwhile.
+    #[test]
+    fn attachments_given_are_said_by_a_look_that_stands() {
+        const LATER: &str = "QEST-20261013-ZZZZZZ";
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let large = gallery(&skiff, 1, false);
+        shared(&skiff, LATER, "# Later\n");
+        skiff.places.give("tern", LATER).expect("given to read");
+        holds_said(&mut near);
+        gallery(&skiff, 1, true);
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{LATER}.json"));
+        let kept = fs::read(&ledger).expect("kept");
+        fs::write(&ledger, "no ledger\n").expect("spoiled");
+        near.watch.hear_anything();
+        let failed = near.look();
+        fs::write(&ledger, kept).expect("mended");
+        assert!(failed.is_err(), "the look fails past the quest given");
+
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "the next says it: {said:?}");
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "and none after it does: {said:?}");
+    }
+
+    // Council 000100: the line that names which kinds stay home was
+    // said once and stood when the attachments were taken back, so
+    // the log's last word of a large attachment that stayed home again
+    // was that the attachments are given whole, and the other way
+    // about for a handover's file once they were given.
+    #[test]
+    fn the_log_says_again_what_stays_home_once_the_attachments_change_hands() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let large = gallery(&skiff, 1, true);
+        let before = crate::lines::said().len();
+        holds_said(&mut near);
+        skiff.places.give("tern", QUEST).expect("taken back");
+        gallery(&skiff, 2, false);
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&large), "taken back, it stays: {said:?}");
+        let told = stay_home_said(before);
+        assert!(
+            matches!(told.as_slice(), [given, taken]
+                if given.contains("its attachments being given it whole")
+                    && taken.starts_with("1 of the files")
+                    && taken.contains("each attachment of over")),
+            "the log says the attachment stays home again: {told:?}"
+        );
+
+        gallery(&skiff, 3, true);
+        let folder = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::write(folder.join("skiff").join("note.md"), "a longer note\n").expect("written");
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "given again, it is said: {said:?}");
+        let told = stay_home_said(before);
+        assert!(
+            matches!(told.as_slice(), [_, _, given]
+                if given.starts_with("1 of the files")
+                    && given.contains("its scratch, its attachments being given it whole")),
+            "and that only the scratch does once they are given: {told:?}"
+        );
+    }
+
+    // Council 000100: nothing held attachments given and taken back
+    // before a look stood to stay home, kept, so that given again they
+    // are said: the twin of a writing taken back before a look stood.
+    #[test]
+    fn attachments_taken_back_before_a_look_stood_stay_home_until_given_again() {
+        const LATER: &str = "QEST-20261013-ZZZZZZ";
+        let (skiff, mut near) = read_by_tern(&[]);
+        let large = gallery(&skiff, 1, false);
+        shared(&skiff, LATER, "# Later\n");
+        skiff.places.give("tern", LATER).expect("given to read");
+        holds_said(&mut near);
+        gallery(&skiff, 1, true);
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{LATER}.json"));
+        let kept = fs::read(&ledger).expect("kept");
+        fs::write(&ledger, "no ledger\n").expect("spoiled");
+        near.watch.hear_anything();
+        let failed = near.look();
+        fs::write(&ledger, kept).expect("mended");
+        assert!(failed.is_err(), "the look fails past the quest given");
+
+        skiff.places.give("tern", QUEST).expect("taken back");
+        let said = holds_said(&mut near);
+        assert!(!said.contains(&large), "taken back, it stays: {said:?}");
+        gallery(&skiff, 1, true);
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "given again, it is said: {said:?}");
+    }
+
+    // Council 000100: nothing held that only the one line is the mark,
+    // and a hand, the only writer yet, may well leave the line unended
+    // or write more beside it.
+    #[test]
+    fn only_the_one_line_marks_a_reader_as_given_its_attachments() {
+        let (skiff, mut near) = read_by_tern(&[]);
+        let mark = skiff.places.given_to("tern").join(QUEST);
+        let marks = ["attachments", "attachments\nwrite\n", "Attachments\n"];
+        for (past, words) in (1..).zip(marks) {
+            fs::write(&mark, words).expect("marked");
+            let large = gallery(&skiff, past, false);
+            let said = holds_said(&mut near);
+            assert!(
+                !said.contains(&large),
+                "marked {words:?}, it is a reader sent none: {said:?}"
+            );
+        }
+        let large = gallery(&skiff, 1, true);
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "the one line gives it: {said:?}");
+    }
+
+    // Council 000099: the log's line of what stays home said of a
+    // reader given its attachments whole that each large attachment
+    // stays home, when none does, and whoever wonders why a seat lacks
+    // a file reads that line first.
+    #[test]
+    fn the_log_names_no_attachment_as_home_from_a_reader_given_them_whole() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let large = gallery(&skiff, 1, true);
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert!(said.contains(&large), "it is said the large one: {said:?}");
+        let told = stay_home_said(before);
+        assert!(
+            matches!(told.as_slice(), [line] if line.starts_with("1 of the files")
+                && line.contains("its scratch, its attachments being given it whole")
+                && !line.contains("each attachment of over")),
+            "the log counts and names its scratch alone: {told:?}"
+        );
     }
 }
