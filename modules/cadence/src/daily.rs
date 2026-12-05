@@ -217,13 +217,25 @@ fn put_late(
         );
     }
     let at_work = |a: &str| gone::at_work(a, &presences, &logged, &running, now);
-    // Each address the hubs name, read once, as taking work or not: a hub
-    // holder takes a finding only while at work, as its owner keeps one.
+    // Each address the hubs name, read once, as taking work or not: a
+    // holder takes a finding only while at work, as its owner keeps one,
+    // and a hub stands while its cell runs, since it passes nothing on.
+    let fits: std::collections::BTreeSet<&str> = hubs
+        .iter()
+        .flat_map(|h| &h.fits)
+        .map(String::as_str)
+        .collect();
     let live: std::collections::BTreeSet<&str> = hubs
         .iter()
         .flat_map(|h| std::iter::once(&h.cell).chain(&h.fits))
         .map(String::as_str)
-        .filter(|&a| at_work(a))
+        .filter(|&a| {
+            if fits.contains(a) {
+                at_work(a)
+            } else {
+                mesh.presence(a).is_some_and(|p| running(&p))
+            }
+        })
         .collect();
     let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), at_work, now);
     (late, put)

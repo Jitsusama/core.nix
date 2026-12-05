@@ -86,7 +86,7 @@ pub fn put_late(
     }
     for entry in ledger
         .iter_mut()
-        .filter(|e| e.open && e.late && on_it(e, &answers))
+        .filter(|e| e.open && e.late && !past_outside(e, now) && on_it(e, &answers))
     {
         entry.late = false;
     }
@@ -414,6 +414,11 @@ mod tests {
             lines,
             ["Past its outside time: crashes:chrome got worse, open since d1, with A"],
             "a must past its time was said as its owner not on it"
+        );
+        let (_, again) = put_late(&mut ledger, &[], |_| true, |a| a == "A", 11 * DAY);
+        assert!(
+            ledger[0].late && again.is_empty(),
+            "a must said past its time lost its mark once its owner was on it, or was said again"
         );
     }
 

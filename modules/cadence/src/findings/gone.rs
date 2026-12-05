@@ -16,6 +16,11 @@ use crate::mesh::Presence;
 /// run finds still reaches a session that can answer before it falls due.
 pub const QUIET_AT_MOST: i64 = DAY / 2;
 
+/// How far ahead of now a turn's end may read and still count: five
+/// minutes of clock drift, so a time stamped ahead can't keep a seat at
+/// work until it comes round.
+const AHEAD_AT_MOST: i64 = 5 * 60;
+
 /// The owners with no session to answer them, of those `owners` names and
 /// those holding an open finding of the ledger's, found by a unit's name:
 /// by each address's newest presence, none at all, or one quiet past
@@ -67,7 +72,8 @@ pub fn at_work(
         } else {
             p.last_turn_ended().or(log)
         };
-        (p.state == "parked" || running(p)) && last.is_some_and(|at| now - at <= QUIET_AT_MOST)
+        (p.state == "parked" || running(p))
+            && last.is_some_and(|at| at - now <= AHEAD_AT_MOST && now - at <= QUIET_AT_MOST)
     })
 }
 
@@ -315,6 +321,7 @@ mod tests {
             seat("TURNED", "listening", 1, Some(hour)),
             seat("LOGGED", "listening", 1, None),
             seat("CRASHD", "busy", 2, Some(hour)),
+            seat("AHEAD1", "listening", 1, Some(now + DAY)),
         ];
         let logged: BTreeMap<String, i64> = [
             ("INTURN", now - 60),
@@ -329,8 +336,8 @@ mod tests {
         .collect();
         let running = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let working: Vec<&str> = [
-            "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY", "PARKED",
-            "RESUMD", "STALEP", "TURNED", "WEDGED",
+            "AHEAD1", "BUSYTN", "CRASHD", "FRESH1", "IDLE01", "INTURN", "LOGGED", "NOBODY",
+            "PARKED", "RESUMD", "STALEP", "TURNED", "WEDGED",
         ]
         .into_iter()
         .filter(|a| at_work(a, &presences, &logged, &running, now))
