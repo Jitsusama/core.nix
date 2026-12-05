@@ -885,7 +885,10 @@ onLinux {
         ];
       };
       services = ranked.config.home-manager.users.joel.systemd.user.services;
-      day = builtins.unsafeDiscardStringContext services.cadence-day.Service.ExecStart;
+      # The unit keeps its command as a list of one line.
+      day = builtins.unsafeDiscardStringContext (
+        lib.concatStringsSep "\n" (lib.toList services.cadence-day.Service.ExecStart)
+      );
       words = lib.escapeShellArgs [
         "--rank"
         "keep what he's typing in working=switch.,launcher."
