@@ -1179,7 +1179,19 @@ Three seams shape a link:
   between two workers opens with more than 64 told, and tells the
   rest once that end says a machine that declares itself no worker.
   The end that made a worker is told every session, whatever it
-  declares.
+  declares. The end that hears holds to the count too, whatever it
+  is told: a worker keeps no more than 64 of another worker's
+  sessions, the first by their ids, those an earlier link left
+  among them, and leaves out each past them, saying so once in its
+  log. One told whose id comes before the last kept takes its
+  place, as the teller's own count has it when it links again and
+  tells by ids ahead of the end of what it now leaves out. What was
+  kept before both ends were heard to be workers, as what an end
+  told ahead of its machine, is let go past the 64 once they are.
+  A machine its way in makes its worker, or releases, is no
+  such other: its maker keeps every session it tells. One left out
+  is kept when it is told again after another has ended, and what
+  it says it is reached by counts all the same.
   One told and left out since ends at the far end, as one that ended
   does. Each of two such ends is a worker to the other too, whatever
   its way in: where a machine declares itself a worker, or its node
