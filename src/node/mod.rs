@@ -22973,20 +22973,25 @@ esac
         watching
             .ask(json!({"id": 3, "ask": "watch", "kind": "session"}))
             .await;
-        assert!(
-            watching.next().await["records"].is_array(),
-            "the sessions are sent whole first"
-        );
+        let fenced =
+            |record: &Value| record["key"] == "session:s-harbour" && record["fence_shown"] == shown;
+        // Sent whole first, and a change says only what moved, so one
+        // the node's own look already saw there is never said again.
+        let whole = watching.next().await;
+        let records = whole["records"].as_array();
+        if records
+            .expect("the sessions are sent whole first")
+            .iter()
+            .any(fenced)
+        {
+            return;
+        }
         store.start_here("s-passing", listening("s-passing", &["PASSNG"]), true);
         let seen = tokio::time::timeout(Duration::from_secs(30), async {
             loop {
                 let said = watching.next().await;
-                let fenced = said["changed"].as_array().is_some_and(|changed| {
-                    changed.iter().any(|record| {
-                        record["key"] == "session:s-harbour" && record["fence_shown"] == shown
-                    })
-                });
-                if fenced {
+                let changed = said["changed"].as_array();
+                if changed.is_some_and(|changed| changed.iter().any(fenced)) {
                     break;
                 }
             }
@@ -26132,13 +26137,14 @@ esac
              holds, which ended here and is told nothing"
         );
         // A carry told by an asker whose process the node can't read,
-        // as none is written here, keeps no line either and is
-        // remembered no more, so once its session has gone its arrival
-        // is strict (round 000061).
+        // as none is written here, keeps no line either, though this
+        // node's record holds its session, and is remembered no more,
+        // so once its session has gone its arrival is strict (round
+        // 000061).
         let socket = dir.path().join("unproven").join("work.sock");
         let store = Memory::default();
         let (_stop, _node, _client) =
-            harbour_claiming(&store, &socket, &quests, &[], ("fence", UNFENCED)).await;
+            harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", UNFENCED)).await;
         let mut wren = person_reaches_each(&store);
         wren.arrival_fence = true.into();
         store.put_machine(&wren).expect("what it said is kept");
@@ -26146,6 +26152,10 @@ esac
         let address = "harbor".to_owned();
         let told = ask(socket.clone(), Request::Steer { address, steer }).await;
         assert!(told.is_ok(), "it is told all the same: {told:?}");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "with no line kept as the person's for an asker it never proved"
+        );
         store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
         store
             .remove_presence("s-harbour", "wren")
@@ -37764,6 +37774,12 @@ esac
             ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
+        assert!(
+            answers[6..]
+                .iter()
+                .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
+            "and each start placed nowhere is refused for the machine it names: {answers:?}"
+        );
         let mut records: Vec<placements::Record> = fs::read_dir(&kept)
             .expect("the log's folder")
             .flat_map(|entry| {
@@ -40859,6 +40875,11 @@ exec sleep 30 >/dev/null 2>&1
             let one = claiming("s-pier", unread.clone());
             assert_eq!(shared.carried_in(Some(&one)), Kind::Strict, "{unread}");
         }
+        let silent = Session {
+            presence: Arc::new(json!({"session": "s-pier"})),
+            ..claiming("s-pier", Value::Null)
+        };
+        assert_eq!(shared.carried_in(Some(&silent)), Kind::Strict, "no word");
         let unfenced = claiming("s-pier", json!("none"));
         assert_eq!(shared.carried_in(Some(&unfenced)), Kind::None, "as claimed");
         // A carry is remembered of a session running here alone.
@@ -45979,7 +46000,8 @@ esac
             matches!(&plain, Err(why) if why.contains(unattended)),
             "the same agent's ask of the person's form isn't: {plain:?}"
         );
-        // Nor an unfenced agent's, Dory's own, which raises nothing.
+        // Nor Dory's own pi's: refused as the person's ask is, by the
+        // arrival's own fence, before what its asker runs in is read.
         asks_below(&socket, 7004);
         let own = takes_carried(&socket, "s-dory", "wren").await;
         assert!(refused(&own, unattended), "nor its own: {own:?}");
@@ -45991,25 +46013,21 @@ esac
             theirs.is_ok(),
             "where a person works it starts as theirs: {theirs:?}"
         );
-        // Dory's own pi, shown unfenced, asks in no fence of its own:
-        // wren's agent fence, holding no agent's session for now, refuses
-        // nothing of an arrival declaring none (the desk, 5 December).
-        let mut closed = wren.clone();
-        let fences = closed
-            .declared
-            .as_mut()
-            .and_then(|said| said.fence.as_mut());
-        let fence = fences.and_then(|fences| fences.get_mut(&crate::declared::Kind::Fence));
-        fence.expect("its agent fence").holds_no_agent = true;
-        store.put_machine(&closed).expect("what it said is kept");
+        // Where the arrival's own fence is taken, an agent's ask is
+        // judged in its asker's besides: gull, a Mac fencing no held
+        // start, takes Dory from the person and not from Dory's own pi,
+        // which a test's node, reading no fence of it, judges strict.
+        // No node here can show an asker unfenced, so nothing holds
+        // that one raises nothing (round 000091).
+        let persons = takes_carried(&socket, "s-dory", "gull").await;
+        assert!(persons.is_ok(), "gull takes it of the person: {persons:?}");
         asks_below(&socket, 7004);
-        let own = takes_carried(&socket, "s-dory", "wren").await;
+        let own = takes_carried(&socket, "s-dory", "gull").await;
         assert!(
-            !refused(&own, "its asker runs"),
-            "an unfenced asker raises nothing: {own:?}"
+            refused(&own, "gull is a Mac") && refused(&own, "its asker runs strictly fenced"),
+            "an agent's ask is raised to the fence it is judged in: {own:?}"
         );
         asks_as_the_person(&socket);
-        store.put_machine(&wren).expect("what it said is kept");
         // Told as the person and then gone, it arrives as it was told,
         // unfenced: read by who works there, not as a strict arrival
         // (round 000059, F10).
@@ -46036,7 +46054,7 @@ esac
     /// The desk's read of 5 December, where wren says no person works
     /// there: what the node at `socket` answers a person's ask of an
     /// arrival carried from another machine, and of a session in `store`
-    /// it never saw a process of.
+    /// that ended here, still listed, which it never saw a process of.
     async fn one_from_elsewhere_is_left_and_one_unseen_carried_as_claimed(
         socket: &Path,
         store: &Memory,
@@ -46058,12 +46076,17 @@ esac
         let taking = Request::Takes(Taking { starts, ordered });
         let elsewhere = ask(socket.to_owned(), taking).await;
         assert!(
-            !matches!(&elsewhere, Err(why) if why.contains("would be refused")),
-            "one carried from elsewhere is placement's: {elsewhere:?}"
+            matches!(
+                &elsewhere,
+                Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "wren"
+            ),
+            "one carried from elsewhere is placement's, which places it: {elsewhere:?}"
         );
-        // A presence the node never saw a process of is carried as it
-        // claims, here unfenced, so it is refused as Dory is and not
-        // as a strict arrival (the desk's C5).
+        // One ended and still listed, which the node never saw a
+        // process of, is asked as it claims, here unfenced, so it is
+        // refused as Dory is and not as a strict arrival (the desk's
+        // C5). Whether one never proved should read strict, as an
+        // ordered carry's does, is the desk's to say.
         let mut unseen = listening("s-unseen", &["UNSEEN"]);
         unseen["fence"] = json!("none");
         store.start_here("s-unseen", unseen, false);
@@ -46073,7 +46096,7 @@ esac
             matches!(&claimed, Err(why) if why.contains(
                 "with no person working there it starts strictly fenced"
             )),
-            "one never seen is carried as it claims: {claimed:?}"
+            "one ended and never seen is asked as it claims: {claimed:?}"
         );
     }
 
@@ -46149,29 +46172,24 @@ esac
             matches!(&raised, Err(why) if why.contains(holds_none)),
             "it arrives no looser than it claims since: {raised:?}"
         );
-        // Told again now that it has ended, the carry keeps no line of
-        // it: only one running here is carried (the desk, 5 December).
+        // Told again now that it has ended, nothing is told, since no
+        // session runs under its address, so nothing more is kept. The
+        // carry's own passing over of one ended beside one running is
+        // held where HARBOR's record holds `s-ended`.
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let _ = ask(socket.clone(), Request::Steer { address, steer }).await;
+        let untold = ask(socket.clone(), Request::Steer { address, steer }).await;
+        assert!(
+            matches!(&untold, Err(why) if why.contains("no session goes by")),
+            "an address no session runs under is steered nowhere: {untold:?}"
+        );
         let kept = fs::read_to_string(&carries).expect("the carries read");
         let lines = kept.lines().map(serde_json::from_str::<Value>);
         let persons = lines
             .filter_map(Result::ok)
             .filter(|line| line["by"] == "person");
-        assert_eq!(persons.count(), 1, "one ended keeps no line: {kept}");
-        // One still listed that claims no fence, or one that can't be
-        // read, arrives strict, never in the fence told (round 000061).
-        for claim in [Value::Null, json!(7)] {
-            let mut unread = harbour_once_ended();
-            unread["fence"] = claim;
-            store.start_here("s-harbour", unread, false);
-            let strict = takes_carried(&socket, "s-harbour", "wren").await;
-            assert!(
-                matches!(&strict, Err(why) if why.contains(holds_none)),
-                "a claim that can't be read is strict: {strict:?}"
-            );
-        }
+        assert_eq!(persons.count(), 1, "so no line more is kept: {kept}");
+        harbour_unread_arrives_strict(&socket, &store).await;
         // Once it has ended and gone from here, as wren's link writes
         // it and lets it go, its arrival declares that fence still:
         // not the strict one the carry before it kept, which wren holds
@@ -46192,6 +46210,36 @@ esac
 
     /// HARBOR's presence once its session has ended, claiming the agent
     /// fence it ran in.
+    /// One still listed that claims no fence, or one that can't be
+    /// read, or says no word of one, arrives strict, never in the fence
+    /// told (round 000061): s-harbour in `store`, ended, asked of the
+    /// node at `socket` once it lists each claim, so none is answered
+    /// by the claim before it.
+    async fn harbour_unread_arrives_strict(socket: &Path, store: &Memory) {
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
+        let claims = [Some(Value::Null), Some(json!(7)), None];
+        let listed: [fn(&Session) -> bool; 3] = [
+            |one| one.presence.get("fence").is_some_and(Value::is_null),
+            |one| one.presence.get("fence").is_some_and(Value::is_number),
+            |one| one.presence.get("fence").is_none(),
+        ];
+        for (claim, listed) in claims.into_iter().zip(listed) {
+            let mut unread = harbour_once_ended();
+            let words = unread.as_object_mut().expect("a presence is an object");
+            match claim {
+                Some(claim) => words.insert("fence".to_owned(), claim),
+                None => words.remove("fence"),
+            };
+            store.start_here("s-harbour", unread, false);
+            listed_as(socket.to_owned(), "s-harbour", listed).await;
+            let strict = takes_carried(socket, "s-harbour", "wren").await;
+            assert!(
+                matches!(&strict, Err(why) if why.contains(holds_none)),
+                "a claim that can't be read is strict: {strict:?}"
+            );
+        }
+    }
+
     fn harbour_once_ended() -> Value {
         json!({
             "session": "s-harbour", "addresses": ["HARBOR"], "groups": [], "busy": false,
