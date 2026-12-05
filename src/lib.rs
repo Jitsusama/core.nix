@@ -106,6 +106,7 @@ pub mod disk;
 pub mod facts;
 pub mod feed;
 pub mod flow;
+pub mod follow;
 pub mod forage;
 pub mod fork;
 pub mod gate;
