@@ -158,8 +158,8 @@ pub fn read(queue: &Path, now: i64) -> Option<Room> {
 const TOLD_AT_MOST: u64 = 64 * 1024;
 
 /// What the queue whose record another account keeps at `queue` would
-/// start now, as of `now` in epoch seconds; none where no record is
-/// there or nobody has kept it within two minutes either way, so one
+/// start now, as of `now` in epoch seconds; none where nobody has kept
+/// it within two minutes either way, so one
 /// dated ahead lapses as one behind does and no single write outlives
 /// its keeper. Only its shape, its heartbeat and what it would start
 /// are parsed: the record is a session's word, so what it says of the
@@ -167,14 +167,20 @@ const TOLD_AT_MOST: u64 = 64 * 1024;
 ///
 /// # Errors
 ///
-/// Why the record can't be read, in a line for the node's log: it is no
-/// plain file, a link, larger than 64 KiB, behind a fault of its
+/// Why the record can't be read, in a line for the node's log: it isn't
+/// there, which is a queue nobody keeps yet or a file told wrong; it is
+/// no plain file, a link, larger than 64 KiB, behind a fault of its
 /// folder's, no record, or of a shape this doesn't read. The node can't
 /// tell any of these from a queue nobody keeps by what the room takes.
+/// The line says where in the record it stopped reading and never what
+/// it read there, which is a session's to write.
 pub fn told(queue: &Path, now: i64) -> Result<Option<Takes>, String> {
     #[derive(Deserialize)]
-    struct Queue {
+    struct Shape {
         v: u64,
+    }
+    #[derive(Deserialize)]
+    struct Queue {
         heartbeat: Option<i64>,
         room: Option<Left>,
     }
@@ -187,17 +193,30 @@ pub fn told(queue: &Path, now: i64) -> Result<Option<Takes>, String> {
     let at = queue.display();
     let record = match small(queue) {
         Ok(record) => record,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(format!(
+                "{at} isn't there: no queue keeps it yet, or this node was told the wrong file"
+            ));
+        }
         Err(error) => return Err(format!("{at} can't be read: {error}")),
     };
-    let said: Queue = serde_json::from_slice(&record)
-        .map_err(|error| format!("{at} is no queue's record: {error}"))?;
-    if said.v != SHAPE {
+    // Serde's own words quote the text it stopped at.
+    let unread = |error: &serde_json::Error| {
+        format!(
+            "{at} is no queue's record: it stops reading as one at line {}, column {}",
+            error.line(),
+            error.column()
+        )
+    };
+    // Its shape first, so one whose parts have changed is said as newer.
+    let shape: Shape = serde_json::from_slice(&record).map_err(|error| unread(&error))?;
+    if shape.v != SHAPE {
         return Err(format!(
             "{at} is of shape {}, and this node reads shape {SHAPE}",
-            said.v
+            shape.v
         ));
     }
+    let said: Queue = serde_json::from_slice(&record).map_err(|error| unread(&error))?;
     let (Some(heartbeat), Some(room)) = (said.heartbeat, said.room) else {
         return Err(format!(
             "{at} is no queue's record: it says no heartbeat or no room"

@@ -502,8 +502,9 @@ impl Sources {
     }
 
     /// Why the queue's record this node is told of can't be read as of
-    /// `now`, where one is told and can't be ([`room::told`]): nothing
-    /// where it reads, isn't there or is kept by nobody. Its room says it
+    /// `now`, where one is told and can't be ([`room::told`]), one that
+    /// isn't there among them: nothing
+    /// where it reads or is kept by nobody. Its room says it
     /// takes none either way, so this is the node's to say on its log.
     #[must_use]
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
