@@ -5487,12 +5487,24 @@ presence that no longer holds it or by its end, sends the command's
 process group `TERM`, which takes the ask back, and nothing is
 answered. A link carries no session of another machine once it has
 ended, so a session gone from a machine a link reaches now has ended.
+A machine this node made, has said left since the ask was put, and
+shows in its book as let go is dialled by this node no more, so a
+session there that is said no more is taken as ended with it: its ask
+is taken back the same way, though no link reach the machine to say
+so, and the log says its room was let go. The book is read as the
+sessions are next judged, a minute at most after the release is
+booked, and one that can't be read takes nothing back. A room whose
+release failed lives on to its time and may link again: an ask put
+after the machine left is such a room's and stands as any other, and
+one taken back with its room is asked for again if its session is
+heard wanting again.
 A session out of reach or parked says nothing of its wants, so its
 ask runs on. Five seconds after its answer or its stop, and
 as the node drops it, what is left of the group is sent `KILL`. Each
 want runs once for the node's life under each address and machine its
-session asks from, however often its presence is said again; a
-session asking again raises a new want. A session is known by its id,
+session asks from, however often its presence is said again, but for
+one taken back with its room; a session asking again raises a new
+want. A session is known by its id,
 which it keeps where it is carried, whatever address it lands under,
 and one saying no id is taken for no other. A node holds one presence
 of a session, so it sees it on one machine at a time, and a stub's
