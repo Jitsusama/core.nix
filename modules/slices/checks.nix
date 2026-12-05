@@ -99,11 +99,15 @@
   # statistics flush on every folio it stores (nixos.nix). Only a ceiling
   # of infinity is the same as none: one of 0 flushes nothing but turns
   # every page away, which with writeback off leaves the sessions nothing
-  # to swap to. A ceiling is looked for in every shape a machine or the
-  # account can declare one in, per uid as well as for all; the scopes a
-  # session runs in are made as it starts, so no evaluation can read them.
-  # The message names each clause that failed, and each ceiling with its
-  # value, since one line covers nine.
+  # to swap to. A ceiling is looked for in the settings a machine or an
+  # account gives agents.slice and the slices systemd names inside it, the
+  # units it places in them, user.slice, each user's slice and manager, and
+  # in the text of each scope template and each unit it writes by hand for
+  # them. What no evaluation reads stays outside: a unit a package ships,
+  # a file written outside Nix, a property set as a scope starts, and the
+  # machines built on core, whose own checks hold them. The message names
+  # each clause that failed, and each ceiling with its value, since one
+  # line covers nine.
   session-memory-is-protected =
     let
       # Each compressed pool ceiling a machine declares on agents.slice, a
@@ -114,16 +118,46 @@
           inherit (machine) systemd;
           # A slice and those systemd's naming puts in it, like user-1000.
           under = base: lib.filterAttrs (name: _: name == base || lib.hasPrefix "${base}-" name);
-          inAgents = settings: (settings.Slice or null) == "agents.slice";
+          inAgents =
+            settings:
+            let
+              slice = settings.Slice or "";
+              inner = lib.hasPrefix "agents-" slice && lib.hasSuffix ".slice" slice;
+            in
+            slice == "agents.slice" || inner;
           said =
             unit: settings:
             let
               ceiling = settings.MemoryZSwapMax or null;
+              bounded = ceiling != null && ceiling != "infinity";
             in
-            lib.optional (ceiling != null && ceiling != "infinity") "${unit} at ${toString ceiling}";
+            lib.optional bounded "${unit} at ${toString ceiling}";
           each =
             suffix: settingsOf: units:
-            lib.concatLists (lib.mapAttrsToList (name: unit: said "${name}${suffix}" (settingsOf unit)) units);
+            let
+              one = name: unit: said "${name}${suffix}" (settingsOf unit);
+            in
+            lib.concatLists (lib.mapAttrsToList one units);
+          # Each ceiling a unit's own text sets, for a unit written whole.
+          written =
+            units:
+            let
+              textOf = unit: if unit.text or null == null then "" else unit.text;
+              lines = unit: lib.splitString "\n" (textOf unit);
+              set =
+                unit:
+                map (lib.removePrefix "MemoryZSwapMax=") (
+                  lib.filter (lib.hasPrefix "MemoryZSwapMax=") (map lib.trim (lines unit))
+                );
+            in
+            lib.concatLists (
+              lib.mapAttrsToList (
+                name: unit:
+                map (ceiling: "${name} as written at ${ceiling}") (
+                  lib.filter (ceiling: ceiling != "infinity") (set unit)
+                )
+              ) units
+            );
           account =
             home:
             let
@@ -136,12 +170,18 @@
         in
         each ".slice" (slice: slice.sliceConfig or { }) (under "agents" systemd.user.slices)
         ++ each ".service" (service: service.serviceConfig or { }) (
-          lib.filterAttrs (_: service: inAgents (service.serviceConfig or { })) systemd.user.services
+          lib.filterAttrs (_: service: inAgents service.serviceConfig or { }) systemd.user.services
         )
         ++ each ".slice" (slice: slice.sliceConfig or { }) (under "user" systemd.slices)
         ++ each ".service" (service: service.serviceConfig or { }) (
           lib.filterAttrs (name: _: lib.hasPrefix "user@" name) systemd.services
         )
+        ++ written (
+          lib.filterAttrs (
+            name: _: lib.hasSuffix ".scope" name || lib.hasPrefix "agents" name
+          ) systemd.user.units
+        )
+        ++ written (lib.filterAttrs (name: _: lib.hasPrefix "user" name) systemd.units)
         ++ lib.concatLists (
           lib.mapAttrsToList (user: home: map (one: "${user}'s ${one}") (account home)) (
             machine.home-manager.users or { }
@@ -197,23 +237,27 @@
             }
             {
               held = ceilings == [ ];
-              said =
-                "the compressed pool has a ceiling on agents.slice, above or in it: "
-                + lib.concatStringsSep ", " ceilings;
+              said = ceilingClause + lib.concatStringsSep ", " ceilings;
             }
           ];
         in
         map (clause: clause.said) (lib.filter (clause: !clause.held) clauses);
+      ceilingClause = "the compressed pool has a ceiling on agents.slice, above or in it: ";
       machine = {
         inherit (graphical.config) systemd home-manager;
       };
       # The machine's own settings with one ceiling put in at a time, in
       # each shape it can take, so the ceilings read are seen finding
-      # each, and infinity on agents.slice seen taken as none. Only the
-      # ceilings are judged, so a real failure elsewhere is said as itself.
-      given =
+      # each, the clause seen refusing one, and infinity on agents.slice
+      # seen taken as none. Only the ceilings are judged, so a real failure
+      # elsewhere is said as itself. A place is its option path, dotted, or
+      # a list where a name holds a dot.
+      planted =
         at: value:
-        ceilingsOf (lib.recursiveUpdate machine (lib.setAttrByPath (lib.splitString "." at) value));
+        lib.recursiveUpdate machine (
+          lib.setAttrByPath (if lib.isList at then at else lib.splitString "." at) value
+        );
+      given = at: value: ceilingsOf (planted at value);
       # Each case is where a ceiling goes, its value, and how it's said.
       seen =
         at: value: said:
@@ -269,13 +313,46 @@
           value = service "8G";
           said = "someone's probe.service at 8G";
         }
+        {
+          at = "systemd.user.slices.agents-x.sliceConfig.MemoryZSwapMax";
+          value = "9G";
+          said = "agents-x.slice at 9G";
+        }
+        {
+          at = "${account}.slices.agents-y.Slice.MemoryZSwapMax";
+          value = "10G";
+          said = "someone's agents-y.slice at 10G";
+        }
+        {
+          at = "systemd.user.services.probe.serviceConfig";
+          value = service "11G" // {
+            Slice = "agents-x.slice";
+          };
+          said = "probe.service at 11G";
+        }
+        {
+          at = [
+            "systemd"
+            "user"
+            "units"
+            "mycelium-pi-.scope"
+            "text"
+          ];
+          value = "[Scope]\nMemoryZSwapMax=12G\n";
+          said = "mycelium-pi-.scope as written at 12G";
+        }
       ];
-      infinite = given "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax" "infinity";
+      agentsAt = "systemd.user.slices.agents.sliceConfig.MemoryZSwapMax";
+      infinite = given agentsAt "infinity";
       infinityTaken = "a ceiling of infinity on agents.slice was taken as a ceiling";
+      refusing = lib.any (
+        said: lib.hasPrefix ceilingClause said && lib.hasInfix "agents.slice at 1G" said
+      ) (failing (planted agentsAt "1G"));
       failed =
         failing machine
         ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
-        ++ lib.optional (lib.any (lib.hasPrefix "agents.slice at") infinite) infinityTaken;
+        ++ lib.optional (lib.any (lib.hasPrefix "agents.slice at") infinite) infinityTaken
+        ++ lib.optional (!refusing) "a ceiling the check found was not refused";
     in
     holds "session-memory-is-protected"
       "Session, app and agents memory isn't protected as declared: ${lib.concatStringsSep "; " failed}."
