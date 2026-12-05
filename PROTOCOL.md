@@ -1124,18 +1124,39 @@ hearing the other end is said at the next look:
   there, from offset `at`. An end older than `at` names none and is
   sent the file whole. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
-  it stands then, and nothing if it no longer shares it. What such an
-  end asks of the other, a `Start`, a `Run` or a `Lend` and what stops
-  one among them, keeps its place behind a share of its own not yet
-  gone, and waits on no pace there: a file's bytes said before it go
-  with it at once, and count against the files after. Eight of a
-  quest's files are asked at once, and the rest in their turn as those
-  come. One left unanswered gives its turn to the next once two minutes
-  pass in which the other end answers no ask of this end's, with a file
-  or a piece of one, so an end that answers slowly keeps its turns and
-  one that says nothing back holds none. One given up is still waited
-  on, taken if it comes late, and asked again as the other end next
-  says it holds it.
+  it stands then, and nothing if it no longer shares it. A `Start` or
+  a `Carry` such an end asks of the other keeps its place behind a
+  share of its own not yet gone, and waits on no pace there: a file's
+  bytes said before it go with it at once, and count against the files
+  after. A `Carry` sends only its own quest's shares so, with any
+  `Shares`, and goes ahead of the other quests'. Whatever else it asks,
+  a `Run` or a `Lend` and what stops one, a `Steer`, an `Update`, a
+  `Take`, an `End` or a `Hands`, needs no file to be there: it goes
+  ahead of the shares not yet gone and sends none with it, behind only
+  an ask kept before it. An `Update` and a `Take` are among these
+  because the other end serves each from what its own store fetches,
+  so nothing said before one on this link is needed for it. A `Run`
+  naming a quest needs that quest's `Holds` heard, since the other end
+  takes the quest only for a machine it has heard holds it. While this
+  end's `Holds` of the quest is not yet gone, with no file of the
+  quest's before it, such a `Run` keeps its place as a `Carry` does
+  and sends ahead the quest's shares up to that `Holds`, with any
+  `Shares`: none carries a file's bytes. That `Holds` is not always
+  enough: an end that kept a record of its own of the quest takes the
+  quest for no machine until the first file of this end's record is
+  written there, and a work tree is judged by the quests of the
+  sessions holding it, which the `Run` may not name. A `Run` asked
+  before then runs without its quest's scratch, or is refused the tree
+  and told so. A `Run` asked after this end stops sharing its quest
+  may still be taken for it: the other end goes by its ledger of the
+  quest, and a `Shares` no longer naming the quest takes no machine
+  out of that. Eight of a quest's files are asked at once, and the
+  rest in their turn as those come. One left unanswered gives its turn
+  to the next once two minutes pass in which the other end answers no
+  ask of this end's, with a file or a piece of one, so an end that
+  answers slowly keeps its turns and one that says nothing back holds
+  none. One given up is still waited on, taken if it comes late, and
+  asked again as the other end next says it holds it.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

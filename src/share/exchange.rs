@@ -540,7 +540,7 @@ pub enum Say {
 impl Say {
     /// The quest this says something of, or `None` for a Shares, which
     /// speaks of every quest.
-    fn quest(&self) -> Option<&str> {
+    pub(crate) fn quest(&self) -> Option<&str> {
         match self {
             Self::Shares { .. } => None,
             Self::Holds { quest, .. }

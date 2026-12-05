@@ -2744,12 +2744,16 @@ impl<S: Store> End<S> {
     /// Says `frame` in its turn: at once, or, where a file said before it
     /// still waits on the pace, once that has gone, as the link's loop
     /// sends what its outbox keeps. What this end asks of the other goes
-    /// this way, since a carried session's start must find the shares
-    /// said before it written; until 4 December 2026 an ask went ahead of
-    /// a file waiting on its pace. The file goes with the ask then, not
-    /// after its pace, which is asked of its bytes as it goes
-    /// ([`outbox`]). What may go ahead of shares
-    /// ([`jumps_shares`]) is sent, not said.
+    /// this way. A start or a carry keeps its place, since a carried
+    /// session's start must find the shares said before it written;
+    /// until 4 December 2026 an ask went ahead of a file waiting on its
+    /// pace. The file goes with such an ask then, not after its pace,
+    /// which is asked of its bytes as it goes. Any other ask needs no
+    /// file, and goes ahead of the shares that wait, behind only the
+    /// asks said before it ([`outbox`]); a run follows the first word
+    /// of what this end holds of its quest, where that still waits.
+    /// What may go ahead of shares as it is heard ([`jumps_shares`])
+    /// is sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
@@ -2938,8 +2942,8 @@ impl<S: Store> End<S> {
             }
             RunSaid::Hands(handed) => Frame::Hands(handed),
         };
-        // What stops a run or a lend keeps its place behind the ask that
-        // began it, which may still wait behind a file.
+        // What stops a run or a lend follows the ask that began it,
+        // which may still wait behind a start or a carry.
         let sent = if jumps_shares(&frame) {
             send(writing, &frame).await
         } else {
@@ -14974,9 +14978,11 @@ mod tests {
     // Round judge-20261204T173654299-000004: with a file waiting on its
     // pace, what a paced end asked of the other went ahead of the shares
     // it had said before, though an ask keeps its place behind them so a
-    // carried start finds them written.
+    // carried start finds them written. And KP0L6A's ruling of that day:
+    // only an ask that must find them written does, so a steer sends no
+    // file ahead of its pace.
     #[tokio::test]
-    async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+    async fn a_carry_keeps_its_place_behind_a_file_waiting_on_its_pace_and_a_steer_goes_ahead() {
         tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (pace, mut asking, answer) = pace_asking_after();
@@ -15023,13 +15029,32 @@ mod tests {
         .await
         .expect("skiff answers the update itself");
         assert!(refused.is_err(), "tern is asked no update: {refused:?}");
-
-        answers_from_now(&answer);
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
         assert!(
-            heard.iter().any(|frame| carries_of(frame, CHILD)),
-            "the steer went ahead of the file said before it: {heard:?}"
+            !heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the steer sent the file ahead of its pace: {heard:?}"
         );
+
+        let mut carrying = std::pin::pin!(asks.carry("tern", CHILD, "dory", true));
+        let refused = within_patience(async {
+            tokio::select! {
+                biased;
+                reply = &mut carrying => panic!("tern answered no carry: {reply:?}"),
+                refused = asks.update("tern") => refused,
+            }
+        })
+        .await
+        .expect("skiff answers the update itself");
+        assert!(refused.is_err(), "tern is asked no update: {refused:?}");
+
+        // The person's answer is still held, so no pace has let the
+        // file go: it is the carry that sends it.
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Carry { .. })).await;
+        assert!(
+            heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the carry went ahead of the file said before it: {heard:?}"
+        );
+        answers_from_now(&answer);
     }
 
     // Round judge-20261204T173654299-000004: nothing failed if a machine
