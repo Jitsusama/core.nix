@@ -151,7 +151,8 @@ impl Tree<'_> {
 
     /// Whether a folder says what it holds, trying the ways in the order
     /// core's rule does, and for a folder none of them passes, when
-    /// `mirrors` is set, by what it mirrors.
+    /// `mirrors` is set, by what it mirrors; a `tests` folder is read as
+    /// the folder it tests is, by a mirror or by none.
     fn says_by(&self, folder: &str, mirrors: bool) -> bool {
         let names = self.folders.get(folder).map_or(&[][..], Vec::as_slice);
         if names.iter().any(|name| is_note(name)) {
@@ -164,13 +165,13 @@ impl Tree<'_> {
         let told = if parent.is_empty() {
             self.mapped(last)
         } else if last == "tests" {
-            self.says(parent)
+            self.says_by(parent, mirrors)
         } else if folder.ends_with("/src/bin") {
             self.programs_say(folder, names)
         } else {
-            self.named_by_parent(parent, last) || (mirrors && self.mirrors_only_what_says(folder))
+            self.named_by_parent(parent, last)
         };
-        told || self.entered(folder, names)
+        told || (mirrors && self.mirrors_only_what_says(folder)) || self.entered(folder, names)
     }
 
     /// Whether a folder under a top `tests` mirrors a folder, and each it
@@ -378,7 +379,9 @@ mod tests {
     /// it, and one mirroring a bare folder, no folder, only a name a
     /// note gives, a folder deeper than a top one's, a hidden one's,
     /// both a noted folder and a bare one, or a folder of tests that
-    /// itself mirrors a noted one, is bare.
+    /// itself mirrors a noted one, is bare, and so is a `tests` in it;
+    /// a `src/bin` of tests is read by the `src/bin` it mirrors, and a
+    /// folder under a `tests` that isn't a top one mirrors nothing.
     #[test]
     fn a_folder_under_a_top_tests_says_what_it_holds_when_the_folder_it_mirrors_does() {
         let files = [
@@ -390,8 +393,18 @@ mod tests {
                     "| `lib/` | the library |\n",
                     "| `panels/` | the panels |\n",
                     "| `gone/` | a folder since removed |\n",
+                    "| `src/` | the programs |\n",
                 ),
             ),
+            file("src/bin/one.rs", "//! One.\n"),
+            file("tests/src/bin/a.test.ts", "\n"),
+            file("tests/src/bin/b.test.ts", "\n"),
+            file("panels/tests/guard/a.test.ts", "\n"),
+            file("panels/tests/guard/b.test.ts", "\n"),
+            file("tests/panels/guard/tests/a.test.ts", "\n"),
+            file("tests/panels/guard/tests/b.test.ts", "\n"),
+            file("tests/tests/panels/guard/tests/a.test.ts", "\n"),
+            file("tests/tests/panels/guard/tests/b.test.ts", "\n"),
             file("panels/guard/README.md", "# The guard\n"),
             file("panels/bare/a.ts", "\n"),
             file("panels/bare/b.ts", "\n"),
@@ -429,6 +442,7 @@ mod tests {
             [
                 "panels/bare",
                 "panels/core/log",
+                "panels/tests/guard",
                 "tests/core/log",
                 "tests/deep",
                 "tests/gone",
@@ -437,6 +451,7 @@ mod tests {
                 "tests/quiet",
                 "tests/tests/panels",
                 "tests/tests/panels/guard",
+                "tests/tests/panels/guard/tests",
             ],
             "a folder of tests was judged apart from the source it mirrors, or one with \
              no source that says what it holds was passed"
@@ -648,7 +663,8 @@ mod tests {
 
     /// Where several folders of a larger repository are read, each is a
     /// top of its own: its tests mirror what stands beside them in it,
-    /// never what another of the folders holds.
+    /// right beside or in a top folder of it, never what another of the
+    /// folders holds nor one of the folders itself.
     #[test]
     fn a_tree_of_tests_in_a_folder_read_mirrors_that_folders_own() {
         let files = [
@@ -657,6 +673,11 @@ mod tests {
             file("areas/app/tests/core/a.test.ts", "\n"),
             file("areas/app/tests/core/b.test.ts", "\n"),
             file("areas/web/README.md", "# Web\n"),
+            file("areas/web/feed/README.md", "# The feed\n"),
+            file("areas/web/tests/feed/a.test.ts", "\n"),
+            file("areas/web/tests/feed/b.test.ts", "\n"),
+            file("areas/web/tests/app/a.test.ts", "\n"),
+            file("areas/web/tests/app/b.test.ts", "\n"),
             file("areas/web/tests/core/a.test.ts", "\n"),
             file("areas/web/tests/core/b.test.ts", "\n"),
         ];
@@ -664,7 +685,7 @@ mod tests {
         let roots = ["areas/app".to_owned(), "areas/web".to_owned()];
         assert_eq!(
             without_notes(&paths, &files, &roots),
-            ["areas/web/tests/core"],
+            ["areas/web/tests/app", "areas/web/tests/core"],
             "a folder's tests weren't read by what stands beside them in it, or were \
              passed by what another folder holds"
         );
