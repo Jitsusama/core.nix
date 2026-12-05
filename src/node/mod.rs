@@ -15123,10 +15123,11 @@ impl<S: Store> Shared<S> {
     }
 
     /// Starts a watch of `groups` whose first messages are those
-    /// `first` takes of the state, as a worker's session is first sent
-    /// the latest within its own reach, read under the lock as
+    /// `first` takes of the state, read under the lock as
     /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
-    /// file.
+    /// file: a worker's watch takes every message shared there and
+    /// none as its first, then walks them for the latest within its
+    /// own reach once the node is let go.
     fn watch_from(
         &self,
         groups: Option<&Pattern>,
