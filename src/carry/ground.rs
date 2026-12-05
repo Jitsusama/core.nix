@@ -375,7 +375,13 @@ pub fn runs_nothing_offered(kind: Kind, to: &str, there: Option<&Declared>) -> O
 /// `kind` [`Kind::None`]: one already unfenced here runs no looser
 /// unfenced there, and [`firm`] still holds its doors to this machine's.
 /// A session whose fence can't be told is refused every Mac, since its
-/// node would start it within no launcher.
+/// node would start it within no launcher. It is the agent's own start
+/// besides, so it is refused where the fence it would start in there
+/// declares that it holds no session of the agent's
+/// ([`Declared::holds_no_agent`]), whose node would refuse it once the
+/// session had ended here: the fence it runs in, and for one unfenced,
+/// or whose fence can't be told, the agent fence too, which a machine
+/// whose sessions run as an account of their own raises it to.
 #[must_use]
 pub fn brought_back(
     to: &str,
@@ -394,6 +400,19 @@ pub fn brought_back(
         return Some(format!(
             "{to} is a Mac, where a fenced session brought back held would run outside any \
              fence"
+        ));
+    }
+    let starts_in = match kind {
+        Some(Kind::Strict) => [Kind::Strict, Kind::Strict],
+        Some(Kind::Fence) => [Kind::Fence, Kind::Fence],
+        Some(Kind::None) | None => [Kind::None, Kind::Fence],
+    };
+    if let Some(held) = starts_in
+        .into_iter()
+        .find(|kind| declared.is_some_and(|declared| declared.holds_no_agent(*kind)))
+    {
+        return Some(format!(
+            "{to} declares that no agent's session starts {held} there, as this one would"
         ));
     }
     [Kind::Fence, Kind::Strict]
@@ -653,6 +672,7 @@ mod tests {
             secrets: names(secrets),
             runs: Vec::new(),
             accepts: BTreeMap::new(),
+            holds_no_agent: false,
         }
     }
 
@@ -1445,6 +1465,57 @@ mod tests {
         assert!(
             brought_back("osprey", Some(&shut), Some(MAC), true, Some(Kind::Strict)).is_some(),
             "but not where its strict fence runs nothing"
+        );
+    }
+
+    // KP0L6A 8d060ae6, 5 December: a session carried to a room ended at
+    // home and started nowhere. A room gives no strict sandbox, and says
+    // so of its strict fence, so a strict session's carry there is
+    // refused before anything ends, as one to a Mac is, and an unfenced
+    // one where the agent fence it would be raised to holds none.
+    #[test]
+    fn a_carry_is_refused_where_its_fence_holds_no_agent() {
+        const FENCE: &str = "/nix/store/0000-fence/bin/fence";
+        let runs = BTreeMap::from([
+            (Kind::None, running(&[FENCE, "--none", "--"])),
+            (Kind::Fence, running(&[FENCE, "--"])),
+            (Kind::Strict, running(&[FENCE, "--strict", "--"])),
+        ]);
+        // Said as a machine's own configuration writes it.
+        let holding_none = |kind: &str| -> Declared {
+            let mut said = serde_json::to_value(declaring(Some(runs.clone()))).expect("written");
+            said["fence"][kind]["holds_no_agent"] = serde_json::json!(true);
+            serde_json::from_value(said).expect("read")
+        };
+        let back = |declared: &Declared, kind| {
+            brought_back("tern", Some(declared), Some("linux"), false, kind)
+        };
+        let room = holding_none("strict");
+        assert!(
+            back(&room, Some(Kind::Strict))
+                .is_some_and(|why| why.contains("tern") && why.contains("strictly fenced")),
+            "a strict session isn't carried where the strict fence holds no agent"
+        );
+        assert_eq!(
+            back(&room, Some(Kind::Fence)),
+            None,
+            "a fenced one is, since its fence there holds one"
+        );
+        assert_eq!(back(&room, Some(Kind::None)), None, "as is an unfenced one");
+        let shut = holding_none("fence");
+        assert!(
+            back(&shut, Some(Kind::None)).is_some(),
+            "an unfenced one isn't carried where the agent fence, which a machine whose \
+             sessions run apart raises it to, holds none"
+        );
+        assert!(
+            back(&shut, None).is_some(),
+            "nor one whose fence can't be told"
+        );
+        assert_eq!(
+            back(&shut, Some(Kind::Strict)),
+            None,
+            "a strict one still is, as its own fence holds one"
         );
     }
 

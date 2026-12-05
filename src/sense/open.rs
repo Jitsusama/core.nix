@@ -1,0 +1,354 @@
+//! The open table: which units of outside sources a machine's cells may
+//! sense at all.
+//!
+//! A sense grants no reading, and a cell's presence is its own writing,
+//! so which units a cell may be told of is never a cell's to say. It is
+//! the person's, kept as the stimuli table is in a file only root or
+//! the Nix store holds: `{"open": ["changes/git.example/jsama"]}`. A
+//! unit it names is open, with everything beneath it, to every cell of
+//! the machine alike, so it names only what each of them could read for
+//! itself. A unit it doesn't name is shut, and so is every unit when the
+//! file isn't sealed so or holds anything this build doesn't read: the
+//! table only ever opens, and has no way to say what is shut.
+//!
+//! Cells of one machine differ in what they can read: a fenced one
+//! reaches less than an unfenced one, and a strictly fenced one least.
+//! So the table may open more to the less fenced, under `fenced` for a
+//! cell not strictly fenced and under `unfenced` for one in no fence,
+//! each a list as `open` is. A cell is judged by the strictest of the
+//! fence its process shows and any it was seen in before, which its
+//! node keeps and it can't lower. A cell never seen fenced is not
+//! thereby one seen unfenced: whoever asks hands the strict fence for a
+//! cell whose process it hasn't looked at or can't tell.
+
+use std::path::Path;
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+use super::Unit;
+use crate::declared::Kind;
+
+/// The person's table of the units a machine's cells may sense.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Open {
+    /// Each unit opened, with the strictest fence a cell may run in and
+    /// still be told of it.
+    units: Vec<(Kind, Unit)>,
+}
+
+/// The table as its file holds it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    /// Open to every cell, whatever its fence.
+    #[serde(default)]
+    open: Vec<Value>,
+    /// Open to a cell not strictly fenced.
+    #[serde(default)]
+    fenced: Vec<Value>,
+    /// Open to a cell in no fence.
+    #[serde(default)]
+    unfenced: Vec<Value>,
+}
+
+impl Open {
+    /// A table in which every unit is shut.
+    #[must_use]
+    pub fn shut() -> Self {
+        Self::default()
+    }
+
+    /// The table `file` holds, taken only where no account but
+    /// `declarers` can change it, as what a machine declares is
+    /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
+    /// one thing that is no unit in any of its lists, every unit is
+    /// shut, and why is said, for the node to say as it starts. It is
+    /// read once then, so a change to the file holds from the node's
+    /// next start, as a change to what a machine declares does.
+    #[must_use]
+    pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
+        let Some(file) = file else {
+            return (Self::shut(), None);
+        };
+        let taken = crate::declared::sealed(file, declarers)
+            .and_then(|()| std::fs::read(file).map_err(|error| error.to_string()))
+            // Its lists are told apart by name alone: a list of lists
+            // would be read by place, saying nowhere which fence each is
+            // for. Then read whole from its text, where a name said twice
+            // is refused, which an object once read no longer shows.
+            .and_then(|text| {
+                serde_json::from_slice::<Map<String, Value>>(&text)
+                    .and_then(|_| serde_json::from_slice::<Written>(&text))
+                    .map_err(|error| error.to_string())
+            })
+            .and_then(|written| {
+                [
+                    ("open", Kind::Strict, written.open),
+                    ("fenced", Kind::Fence, written.fenced),
+                    ("unfenced", Kind::None, written.unfenced),
+                ]
+                .iter()
+                .flat_map(|(list, fence, units)| {
+                    units.iter().enumerate().map(move |(at, said)| {
+                        said.as_str()
+                            .ok_or_else(|| "it isn't written as words".to_owned())
+                            .and_then(Unit::parse)
+                            .map(|unit| (*fence, unit))
+                            .map_err(|why| format!("unit {} of `{list}` is none: {why}", at + 1))
+                    })
+                })
+                .collect::<Result<Vec<(Kind, Unit)>, String>>()
+            });
+        match taken {
+            Ok(units) => (Self { units }, None),
+            Err(why) => (
+                Self::shut(),
+                Some(format!(
+                    "no unit is open to sense, since {} isn't taken: {why}",
+                    file.display()
+                )),
+            ),
+        }
+    }
+
+    /// Whether a cell of this machine whose strictest fence is `fence`
+    /// may be told of `unit`: whether the table names it, or a unit it
+    /// is beneath, in a list open to a cell so fenced. A unit above one
+    /// the table names is shut, since it holds what was never opened.
+    ///
+    /// `fence` is the strictest of what the cell's process shows now and
+    /// any it was seen in, and `Kind::Strict` where neither can be told.
+    /// A node's record of the fences it saw says unfenced for a session
+    /// it never looked at, so that record alone is not it.
+    #[must_use]
+    pub fn opens(&self, unit: &Unit, fence: Kind) -> bool {
+        self.units
+            .iter()
+            .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use super::*;
+    use crate::declared::Kind;
+
+    fn declarers() -> Vec<u32> {
+        vec![0, 65534, rustix::process::getuid().as_raw()]
+    }
+
+    fn unit(said: &str) -> Unit {
+        Unit::parse(said).expect("a unit")
+    }
+
+    /// The table a file holding `text` is read as, and why it wasn't
+    /// taken, if it wasn't.
+    fn table(text: &str) -> (Open, Option<String>) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = sealed_in(folder.path(), text);
+        Open::read(Some(&file), &declarers())
+    }
+
+    /// A file holding `text` in `folder`, both made this account's alone
+    /// to write whatever mask the tests run under.
+    fn sealed_in(folder: &Path, text: &str) -> std::path::PathBuf {
+        let file = folder.join("senses.json");
+        fs::write(&file, text).expect("written");
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).expect("its folder shut");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
+        file
+    }
+
+    const TERN: &str = r#"{"open": ["changes/git.example/jsama/tern"]}"#;
+
+    #[test]
+    fn a_unit_the_table_names_is_open_with_what_is_beneath_it_and_no_other() {
+        let (open, why) = table(TERN);
+        assert_eq!(why, None, "a sealed table is taken");
+        for (said, opened, what) in [
+            ("changes/git.example/jsama/tern", true, "the unit named"),
+            ("changes/git.example/jsama/tern/12", true, "one beneath it"),
+            ("changes/git.example/jsama", false, "one above it"),
+            ("changes/git.example/jsama/tern-2/4", false, "one beside it"),
+            ("changes/git.example/jsama/Tern/12", false, "one by case"),
+            (
+                "refs/git.example/jsama/tern/main",
+                false,
+                "another source's",
+            ),
+        ] {
+            assert_eq!(
+                open.opens(&unit(said), Kind::Strict),
+                opened,
+                "{what}: {said}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_unit_opened_to_the_less_fenced_is_shut_to_a_stricter_cell() {
+        let (open, why) = table(
+            r#"{"open": ["changes/git.example/jsama/tern"],
+                "fenced": ["changes/git.example/jsama/skiff"],
+                "unfenced": ["changes/git.example/jsama/kestrel"]}"#,
+        );
+        assert_eq!(why, None, "a table by fence is taken");
+        let told = |said: &str| {
+            [Kind::None, Kind::Fence, Kind::Strict].map(|fence| open.opens(&unit(said), fence))
+        };
+        assert_eq!(
+            told("changes/git.example/jsama/tern/12"),
+            [true, true, true],
+            "what is open is open to every cell, whatever its fence"
+        );
+        assert_eq!(
+            told("changes/git.example/jsama/skiff/3"),
+            [true, true, false],
+            "what is open to the fenced is shut to the strictly fenced"
+        );
+        assert_eq!(
+            told("changes/git.example/jsama/kestrel/1"),
+            [true, false, false],
+            "what is open to the unfenced is shut to every fenced cell"
+        );
+        assert_eq!(
+            told("changes/git.example/osprey/1"),
+            [false, false, false],
+            "and what no list names is shut to all"
+        );
+    }
+
+    #[test]
+    fn a_table_that_names_no_list_it_fills_opens_nothing() {
+        // Lists told apart by their place alone would hide which fence
+        // each unit is opened to from whoever reads the file.
+        for text in [
+            r#"[["changes/git.example/jsama/tern"], [], []]"#,
+            r#"[["changes/git.example/jsama/tern"]]"#,
+            r#"[[], [], ["changes/git.example/jsama/tern"]]"#,
+            "[]",
+        ] {
+            let (open, why) = table(text);
+            assert_eq!(open, Open::shut(), "{text} opens nothing");
+            assert!(
+                why.as_deref()
+                    .is_some_and(|why| why.contains("expected a map")),
+                "{text} says why: {why:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_table_that_cant_be_read_whole_opens_nothing_and_says_why() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let shut = |file: &Path, what: &str| {
+            let (open, why) = Open::read(Some(file), &declarers());
+            assert_eq!(open, Open::shut(), "{what} opens nothing");
+            why.unwrap_or_else(|| panic!("{what} says why"))
+        };
+        let absent = shut(
+            &folder.path().join("absent.json"),
+            "a file that isn't there",
+        );
+        assert!(absent.contains("absent.json isn't taken"), "{absent}");
+        let twice = sealed_in(
+            folder.path(),
+            r#"{"open": ["changes/git.example/jsama/tern"], "open": []}"#,
+        );
+        let twice = shut(&twice, "a list named twice");
+        assert!(twice.contains("duplicate field `open`"), "{twice}");
+        let file = sealed_in(folder.path(), TERN);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("opened");
+        shut(&file, "a file any account may write");
+        // Root reads whatever the mode says, so only another account
+        // shows a file that can't be read.
+        if !rustix::process::getuid().is_root() {
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).expect("shut");
+            shut(&file, "a file that can't be read");
+        }
+    }
+
+    #[test]
+    fn only_a_sealed_table_is_taken_and_an_unnamed_one_opens_nothing() {
+        let tern = unit("changes/git.example/jsama/tern/12");
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = sealed_in(folder.path(), TERN);
+        assert!(
+            Open::read(Some(&file), &declarers())
+                .0
+                .opens(&tern, Kind::None),
+            "a sealed table is taken"
+        );
+        assert_eq!(
+            Open::read(None, &declarers()),
+            (Open::shut(), None),
+            "no table named opens nothing, quietly"
+        );
+        let (refused, why) = Open::read(Some(&file), &[0, 65534]);
+        assert_eq!(refused, Open::shut(), "one another account owns isn't");
+        assert!(
+            why.is_some_and(|why| why.contains("isn't trusted")),
+            "and why is said"
+        );
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("opened");
+        assert_eq!(
+            Open::read(Some(&file), &declarers()).0,
+            Open::shut(),
+            "one any account may write isn't taken"
+        );
+    }
+
+    #[test]
+    fn a_table_holding_what_isnt_read_opens_nothing_and_says_why() {
+        let tern = unit("changes/git.example/jsama/tern/12");
+        assert!(
+            table(TERN).0.opens(&tern, Kind::None),
+            "a table of units is taken"
+        );
+        for (text, says) in [
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "shut": []}"#,
+                "shut",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern", "changes"]}"#,
+                "unit 2 of `open` is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern", "changes/*"]}"#,
+                "unit 2 of `open` is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "fenced": ["-x/y"]}"#,
+                "unit 1 of `fenced` is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "unfenced": [7]}"#,
+                "unfenced",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "strict": []}"#,
+                "strict",
+            ),
+            (r#"{"open": "changes/git.example/jsama/tern"}"#, "sequence"),
+            ("not json", "expected"),
+        ] {
+            let (open, why) = table(text);
+            assert_eq!(open, Open::shut(), "{text} opens nothing");
+            assert!(
+                why.as_deref().is_some_and(|why| why.contains(says)),
+                "{text} says why, naming {says}: {why:?}"
+            );
+        }
+        let (empty, why) = table("{}");
+        assert_eq!(
+            (empty, why),
+            (Open::shut(), None),
+            "one naming none is taken"
+        );
+    }
+}

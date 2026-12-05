@@ -1197,6 +1197,7 @@ pub(super) mod tests {
                 "--".to_owned(),
             ],
             accepts: std::collections::BTreeMap::new(),
+            holds_no_agent: false,
         };
         Declared {
             fence: Some(kinds.iter().map(|&kind| (kind, open.clone())).collect()),
