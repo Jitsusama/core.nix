@@ -2118,9 +2118,15 @@ in order and says each step:
    any other, and the node's log names each: so one opened and
    shared again after that is no worker's until it is given again.
    A mark that can't be taken away stands, and the log says whose
-   and why. An end no link's look has yet stopped takes nothing
-   back, nor does one of a quest a person had unshared before it
-   ended, nor did an end an older mycelium stopped. The session's
+   and why: so does one in a worker's folder that is a link, which
+   serving the worker follows and taking a gift away doesn't. It is
+   tried once, as the sharing stops, and never again, so the same
+   unshare, naming the worker, takes it once that is mended. An end
+   no link's look has yet stopped takes nothing back, nor does one
+   of a quest a person had unshared before it ended, nor one of a
+   quest shared only for those under it where it stops for having
+   none left there, nor did an end an older mycelium stopped. The
+   session's
    leaving the
    worker takes nothing back, since its end can't be told from a
    link that dropped, nor does a carry that

@@ -230,7 +230,11 @@ impl Places {
     /// whose gift of it couldn't be taken away, each with why, which
     /// stands. Only a folder under `given` named as a machine may be is
     /// a worker's, as [`Self::give`] makes no other; the rest is let be,
-    /// and none is taken where `id` isn't a quest's id.
+    /// and none is taken where `id` isn't a quest's id. A worker's
+    /// folder that is a link is followed by what serves the worker
+    /// ([`Self::given`]) and not here, so none leads out of `given`: a
+    /// gift it holds stands and is among those answered as left, as is
+    /// an entry of `given` that can't be read or told the kind of.
     #[must_use]
     pub fn take_back_from_all(&self, id: &str) -> (Vec<String>, Vec<String>) {
         let (mut taken, mut left) = (Vec::new(), Vec::new());
@@ -246,14 +250,34 @@ impl Places {
                 return (taken, left);
             }
         };
-        for worker in workers.flatten() {
+        for worker in workers {
+            let worker = match worker {
+                Ok(worker) => worker,
+                Err(error) => {
+                    left.push(format!("a worker ({}: {error})", given.display()));
+                    continue;
+                }
+            };
             let Some(name) = worker.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            // Read without following a link, so none leads out of `given`.
-            let folder = worker.file_type().is_ok_and(|kind| kind.is_dir());
-            if !folder || !may_be_machine(&name) {
+            if !may_be_machine(&name) {
                 continue;
+            }
+            // Read without following a link, so none leads out of `given`.
+            match worker.file_type() {
+                Ok(kind) if kind.is_dir() => {}
+                Ok(kind) if kind.is_symlink() && self.given(&name, id) => {
+                    left.push(format!(
+                        "{name} (its folder under given is a link, which isn't followed)"
+                    ));
+                    continue;
+                }
+                Ok(_) => continue,
+                Err(error) => {
+                    left.push(format!("{name} ({error})"));
+                    continue;
+                }
             }
             match fs::remove_file(worker.path().join(id)) {
                 Ok(()) => taken.push(name),
@@ -2580,8 +2604,8 @@ impl Exchange {
         if !left.is_empty() {
             said!(
                 "{id} has ended, but it couldn't be taken back from {}: each such \
-                 gift stands, for `mycelium unshare {id} --from` to take once that \
-                 is mended",
+                 gift stands and isn't tried again, for `mycelium unshare {id} \
+                 --from MACHINE`, naming the worker, to take once that is mended",
                 escaped(&left)
             );
         }
