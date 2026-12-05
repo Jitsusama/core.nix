@@ -474,8 +474,9 @@ enum Action {
     /// doubles from a minute to a day, and prints what it did as a JSON
     /// line a kind. It ends badly where a record can't be read, or its
     /// node refused a build or didn't answer, which says how this run
-    /// went and not where the machine stands. A timer runs it, started
-    /// as its node is.
+    /// went and not where the machine stands. A run that stops part-way
+    /// prints the lines it got to first. A timer runs it, started as
+    /// its node is.
     #[command(after_help = "Example:\n  mycelium follow --records /run/takes")]
     Follow {
         /// The folder the records are in.
@@ -2044,7 +2045,8 @@ impl mycelium::follow::Node for OwnNode<'_> {
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a
-/// line and ending badly where any failed.
+/// line and ending badly where any failed, or where the run stopped
+/// before the rest, the lines before it printed first.
 fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<ExitCode> {
     let state = place::state();
     // What the node's link names is what starts it; with no link, this
@@ -2060,16 +2062,34 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
         own: started_from.or_else(program),
         now: jiff::Timestamp::now(),
     };
-    let lines = mycelium::follow::follow(&given, &mut OwnNode(socket))?;
-    for line in &lines {
-        print_line(line)?;
+    let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
+    followed(ran, print_line)
+}
+
+/// Prints by `print` what a run did, a line a kind, and says how it
+/// ended, whoever reads the lines: a reader that left ends a run well
+/// only where the run itself went well.
+fn followed(
+    ran: mycelium::follow::Ran,
+    print: impl FnMut(&mycelium::follow::Line) -> io::Result<()>,
+) -> io::Result<ExitCode> {
+    let printed = ran.lines.iter().try_for_each(print);
+    // Said after what it did before, which a run that stops still did.
+    // A stop that is itself a broken pipe is its node hanging up, and
+    // is never read as the lines' reader having left.
+    if let Some(stopped) = ran.stopped {
+        return Err(match stopped.kind() {
+            io::ErrorKind::BrokenPipe => io::Error::other(stopped),
+            _ => stopped,
+        });
     }
-    let failed = lines.iter().any(mycelium::follow::Line::failed);
-    Ok(if failed {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
+    let failed = ran.lines.iter().any(mycelium::follow::Line::failed);
+    match printed {
+        // A run that failed ends badly though nobody reads its lines.
+        Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
+        _ if failed => Ok(ExitCode::FAILURE),
+        _ => Ok(ExitCode::SUCCESS),
+    }
 }
 
 /// Prints what the node at `socket`, its own or the worker socket a
@@ -6997,8 +7017,8 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
-        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining, held_through,
+        in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
         orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
         words_of, write_line,
     };
@@ -7680,6 +7700,24 @@ mod tests {
         assert!(
             !processes_here(false).is_unattended(),
             "without it the machine's processes are read as they are"
+        );
+    }
+
+    // A stop whose own error was a broken pipe, as a node hanging up
+    // part-way through an ask gives, was taken for the reader of the
+    // lines having left where it had: the run ended well and silent.
+    #[test]
+    fn a_stop_that_is_a_broken_pipe_is_not_its_reader_leaving() {
+        let (reader, gone) = io::pipe().expect("a pipe");
+        drop(reader);
+        let ran = mycelium::follow::Ran {
+            lines: Vec::new(),
+            stopped: Some(io::Error::from(io::ErrorKind::BrokenPipe)),
+        };
+        let stopped = followed(ran, |_| Ok(())).expect_err("a stop ends the run badly");
+        assert!(
+            !reader_left(&stopped, &gone),
+            "the node hung up, whoever reads the lines: {stopped}"
         );
     }
 

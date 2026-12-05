@@ -37,7 +37,9 @@ reader.
   keeping a refusal in mycelium's own folder and ending badly for it;
   following what the machine's `taken` fact says it took without
   asking; and asking no node where no record names a build, while a
-  record it can't read ends it badly
+  record it can't read ends it badly; printing what a run did before
+  its node went unanswered; and ending badly for a run that failed
+  though nobody reads its lines
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries

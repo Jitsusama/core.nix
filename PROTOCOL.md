@@ -6635,7 +6635,12 @@ kind, `{"kind", "did", "sha"?, "path"?, "asks"?, "ended"?, "why"?}`,
 `did` being `nothing`, `unread`, `settled` or `asked`, and ends 1
 where a record couldn't be read, or an ask was refused or not
 answered: how this run went, not where the machine stands, which
-what is kept says.
+what is kept says. A run that stops part-way, at a node that doesn't
+say which machine this is (2) or at something it can't keep, prints
+the line of each kind before, and of the kind it stopped on where
+its node was asked a take, answered or not, then says why it stopped
+and ends 1. A run that stopped or failed ends 1 whether or not
+anything still reads its lines.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
@@ -8999,7 +9004,16 @@ its source's `outside.<source>` network, beyond the machines.
 
 The file is `receptors/<source>.json` in the realm's state folder,
 written whole through a dot-file renamed into place, the folder `0700`
-and the file `0600`. `mycelium receptors say SOURCE --state STATE
+and the file `0600`. A name a write stopped part way left staged
+(`.<source>.<pid>`, or `.<source>.items.json.<pid>` for its items, the
+source lowercase letters and the rest a number, whether or not any
+build still reads that source) goes the next time a receptor's record
+or items are written there, once it was last written over ten minutes
+ago by that writer's clock: a file or a link, never a folder nor what
+a link names, and no other name. A writer still at work past ten
+minutes loses its staged name so and fails at its rename, and what
+stood before it stands. `mycelium
+receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
 and events under Feeding. It holds counts and times alone, never what was read:

@@ -24,7 +24,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -60,9 +60,6 @@ const LONGEST_NAME: usize = 100;
 /// characters with a recurring event's instance suffix, so this is room
 /// to spare and still a bound.
 const LONGEST_EVENT: usize = 1024;
-
-/// Mode of an items file: its owner's alone.
-const FILE_MODE: rustix::fs::RawMode = 0o600;
 
 /// Why a change is among a receptor's items.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -494,21 +491,7 @@ pub fn write(
         )));
     }
     let name = format!("{}{ITEMS}", source.name());
-    let staged = format!(".{name}.{}", std::process::id());
-    match rustix::fs::unlinkat(&opened, &staged, AtFlags::empty()) {
-        Err(rustix::io::Errno::NOENT) | Ok(()) => {}
-        Err(error) => return Err(error.into()),
-    }
-    let mut out = fs::File::from(rustix::fs::openat(
-        &opened,
-        &staged,
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(FILE_MODE),
-    )?);
-    out.write_all(&body)?;
-    out.sync_all()?;
-    drop(out);
-    rustix::fs::renameat(&opened, &staged, &opened, &name)?;
+    crate::receptor::placed(&opened, &format!(".{name}"), &name, &body)?;
     Ok(file(folder, source))
 }
 
@@ -1677,5 +1660,87 @@ mod tests {
             !text.contains(EVENT),
             "a feeding's record named its event: {text}"
         );
+    }
+
+    /// A file `name` planted in `folder`, last written `ago` before now.
+    fn planted(folder: &Path, name: &str, ago: std::time::Duration) -> PathBuf {
+        let path = folder.join(name);
+        fs::write(&path, "half").expect("planted");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(std::time::SystemTime::now() - ago))
+            .expect("aged");
+        path
+    }
+
+    #[test]
+    fn a_write_takes_the_names_writers_stopped_long_ago_staged_and_no_other() {
+        let state = tempfile::tempdir().expect("a folder");
+        let hour = std::time::Duration::from_secs(3600);
+        let me = std::process::id();
+        let staged = |source: &str, pid: u32| format!(".{source}.items.json.{pid}");
+        // Either side of the ten minutes a staged name stands for.
+        let stopped = planted(state.path(), &staged("github", me + 1), hour * 11 / 60);
+        let at_work = planted(state.path(), &staged("github", me + 2), hour * 9 / 60);
+        // Staged for a file this write isn't of, by either writer of
+        // the folder.
+        let anothers = planted(state.path(), &staged("slack", me + 1), hour);
+        let a_records = planted(state.path(), &format!(".calls.{}", me + 1), hour);
+        let kept = planted(state.path(), "slack.items.json", hour);
+        let unstaged = planted(state.path(), ".github.items.json.kept", hour);
+        write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect("written");
+        assert!(
+            !stopped.exists(),
+            "a name staged eleven minutes ago was left"
+        );
+        assert!(at_work.exists(), "a name staged nine minutes ago was taken");
+        assert!(
+            !anothers.exists(),
+            "a name staged long ago for another's items was left"
+        );
+        assert!(
+            !a_records.exists(),
+            "a name staged long ago for a record was left"
+        );
+        assert!(kept.exists(), "a kept file was taken");
+        assert!(unstaged.exists(), "a name no writer stages was taken");
+        assert_eq!(
+            read(state.path(), Source::Github, "work", at(NOW)),
+            Some(vec![item("jsama/tern", 12)])
+        );
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_no_staged_name() {
+        let state = tempfile::tempdir().expect("a folder");
+        // A folder that isn't empty stands where the items go, so no
+        // file can be renamed over it.
+        let held = file(state.path(), Source::Github);
+        fs::create_dir_all(&held).expect("made");
+        fs::write(held.join("kept"), "").expect("written");
+        let refused = write(
+            state.path(),
+            Source::Github,
+            "work",
+            &[asked("jsama/tern", 12)],
+            at(NOW),
+        )
+        .expect_err("written over a folder");
+        // The rename's own refusal, so the write got as far as staging.
+        assert_eq!(refused.kind(), io::ErrorKind::IsADirectory, "{refused}");
+        let left: Vec<_> = fs::read_dir(state.path())
+            .expect("listed")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        assert_eq!(left, ["github.items.json"], "a staged name was left");
     }
 }
