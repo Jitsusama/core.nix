@@ -13,6 +13,7 @@ use crate::sense::{Refused, Wanted};
 use crate::store::memory::Memory;
 
 mod rest;
+mod sources;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 

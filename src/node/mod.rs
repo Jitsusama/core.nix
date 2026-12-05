@@ -761,6 +761,29 @@ fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unrea
     }
 }
 
+/// A carry this node is asking another machine's node to make, as it
+/// is told ([`Shared::tell_asking`]). Dropped, its line is out of
+/// what is told from the next telling on, so an ask dropped as it
+/// waits, or whose task unwinds, leaves none told past the minute.
+/// No closing socket drops one: the daemon runs a carry in a task of
+/// its own.
+struct AskingCarry {
+    /// The carries this node is asking for, this one among them.
+    asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The line told of this one.
+    line: serde_json::Value,
+}
+
+impl Drop for AskingCarry {
+    fn drop(&mut self) {
+        let asking = self.asking.lock();
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(this) = asking.iter().position(|one| *one == self.line) {
+            asking.remove(this);
+        }
+    }
+}
+
 /// The lines [`said_lapsed`] says of `lapsed`, in order.
 fn lapsed_lines(
     lapsed: &[chain::Lapsed],
@@ -3952,6 +3975,10 @@ struct Shared<S> {
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
+    /// The carries this node is asking other machines' nodes to make
+    /// and has no answer to yet, each as it is told
+    /// ([`Self::tell_asking`]).
+    carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// Where it says what each sprout's seed left out: its stderr, where
@@ -4270,6 +4297,7 @@ impl<S: Clone> Clone for Shared<S> {
             scratch: self.scratch.clone(),
             hostname: Arc::clone(&self.hostname),
             unreadable: Arc::clone(&self.unreadable),
+            carries_asking: Arc::clone(&self.carries_asking),
             reads: Arc::clone(&self.reads),
             log: Arc::clone(&self.log),
             runs: self.runs.clone(),
@@ -6112,6 +6140,7 @@ impl<S: Store> Shared<S> {
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
             hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
+            carries_asking: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             starts,
@@ -7101,8 +7130,10 @@ impl<S: Store> Shared<S> {
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
-    /// went; and lets go of those another machine told of once no link
-    /// has carried it for a day.
+    /// went, and those it is asking them to make now
+    /// ([`Self::tell_asking`]), none of them left or asked over a day
+    /// ago; and lets go of those
+    /// another machine told of once no link has carried it for a day.
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -7120,8 +7151,16 @@ impl<S: Store> Shared<S> {
         let asked = asked
             .iter()
             .map(|carry| (carry.at, kept::told(carry, None, true)));
+        let asking = self.carries_asking.lock();
+        let asking = asking
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let asking = asking.into_iter().filter_map(|line| {
+            let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
+            (at >= since).then_some((at, line))
+        });
         // The newest first, as each is read, whichever file kept it.
-        let mut told: Vec<_> = here.chain(asked).collect();
+        let mut told: Vec<_> = here.chain(asked).chain(asking).collect();
         told.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
         let told = kept::bounded(told.into_iter().map(|(_, told)| told).collect());
         let heard = self.store.told_carries();
@@ -8641,9 +8680,12 @@ impl<S: Store> Shared<S> {
             } else {
                 std::collections::BTreeSet::new()
             };
+            // An ask of where naming cores, a run's need alone, asks
+            // where a run would go, so it is weighed as that run is.
+            let run = counts == Counts::Run || (counts == Counts::Never && names_cores(work));
             // The most sessions a machine holds guards its workers' homes,
             // which a run takes none of; its load still weighs it.
-            if counts != Counts::Run {
+            if !run {
                 refused.extend(placement::full_keeping(
                     &machines,
                     &holding(&sessions),
@@ -8654,7 +8696,7 @@ impl<S: Store> Shared<S> {
             }
             let unkept = inner.kits.hear(&machines, now);
             // A run is no start kept, so it fills no room.
-            let decide = if counts == Counts::Run {
+            let decide = if run {
                 placement::decide_run
             } else {
                 placement::decide_newest
@@ -9019,11 +9061,13 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            let asking = self.tell_asking((quest, &from, to));
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
+            self.asking_over(asking);
             return carried;
         }
         let shares = self
@@ -9038,6 +9082,46 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// Tells, with this node's carries, of the carry of `quest` from
+    /// the machine `from` to `to` that it is about to ask `from`'s node
+    /// to make, until that ask is over ([`Self::asking_over`]): timed
+    /// now, as the person's, naming no session, since which go is that
+    /// node's to answer, and not left. What is given back takes the
+    /// line out of what is told as it is dropped, so an ask dropped as
+    /// it waits is told no more from the next telling, and one never
+    /// answered is told for a day at most.
+    /// It is in the store before the ask is sent, so each link that
+    /// tells this node's carries has it to say while that node
+    /// carries, which is before that node answers; nothing orders the
+    /// two on a wire. It is kept in neither file of this node's
+    /// carries: a node stopped as it waits has no answer to keep
+    /// either, and what it last told stands in the store only until
+    /// its first telling once it starts again.
+    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> AskingCarry {
+        let line = serde_json::json!({
+            "at": jiff::Timestamp::now().to_string(), "by": "person",
+            "quest": quest, "from": from, "to": to, "left": false,
+        });
+        let asking = self.carries_asking.lock();
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        asking.push(line.clone());
+        drop(asking);
+        self.tell_carries();
+        AskingCarry {
+            asking: Arc::clone(&self.carries_asking),
+            line,
+        }
+    }
+
+    /// Tells no more of the carry this node was `asking`
+    /// ([`Self::tell_asking`]), as the node it asked has answered or
+    /// the link to it has ended, whatever the answer kept: the lines
+    /// of what left, where it kept any, are told from before this.
+    fn asking_over(&self, asking: AskingCarry) {
+        drop(asking);
+        self.tell_carries();
     }
 
     /// Where this node keeps the carries it asked other machines' nodes
@@ -16651,14 +16735,20 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
         })
 }
 
+/// Whether `work` names cores, needed or preferred: a run's need alone,
+/// so work naming them is a run's.
+fn names_cores(work: &Work) -> bool {
+    let mut named = work.needs.iter().chain(&work.prefers);
+    named.any(|need| matches!(need, Need::Cores(_)))
+}
+
 /// The refusal of `work` that starts a session and names cores, needed
 /// or preferred, at every door that places one: asked, placed for an
 /// asker that starts it itself, relayed, or weighed ahead. Cores are
 /// read of the runs a queue says it has in hand, a record a session
 /// writes, which may move a run and never where a session starts.
 fn start_names_cores(work: &Work) -> Option<String> {
-    let mut named = work.needs.iter().chain(&work.prefers);
-    named.any(|need| matches!(need, Need::Cores(_))).then(|| {
+    names_cores(work).then(|| {
         "cores are a run's need, read of what a machine's queue says it has in hand: a \
              start names none"
             .to_owned()
@@ -16800,6 +16890,9 @@ enum Handed {
 
 /// Hands a lend asked here to the link reaching the machine this one
 /// borrows from, and writes what it answers a line each until it ends.
+/// What that machine handed this one is lent from here first, while it
+/// stands, which it does past its time while no link reaches that
+/// machine, as this node's links say ([`crate::lend::lender::Lender::sees`]).
 /// A node borrowing from none refuses it. One whose lender no link
 /// reaches, or whose link ends before anything of the lend is said,
 /// asks it again, as long as [`LENDER_AWAITED_MOST`], before refusing
@@ -16820,6 +16913,10 @@ async fn hand_on_lend<S: Store>(
         let _ = write(&mut writing, &refused(403, why.to_owned())).await;
         return;
     };
+    let (asks, from) = (shared.asks.clone(), lender.clone());
+    shared
+        .handed
+        .sees(&lender, move || asks.there(&from).is_some());
     if shared.handed.lends() {
         let answers =
             crate::lend::lender::answer_handed(&shared.handed, &shared.machine, lend.clone());
@@ -17092,7 +17189,9 @@ mod tests {
     use crate::store::memory::Memory;
 
     // Kept apart, so the tests of machines made from demand don't grow
-    // this file further, nor do those of what a link is handed.
+    // this file further, nor do those of what a link is handed, nor
+    // those of a lend handed here that no link reaches its lender for.
+    mod apart;
     mod carried;
     mod from_demand;
     // Kept apart for the same reason: a line that reached nobody.
@@ -27214,6 +27313,76 @@ esac
         );
     }
 
+    // KP0L6A's a74e5f48, 5 December 2026: a node kept and told its
+    // line of a carry it asked of another machine's node only once that
+    // node answered, which is after that machine asked the arrival on
+    // the machine the carry goes to; so nothing this node told could
+    // say there, in time, that it had ordered the carry.
+    #[tokio::test]
+    async fn a_carry_asked_of_another_machines_node_is_told_from_when_it_is_asked() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut tern = PlayedTern::linked_to(&store, &socket).await;
+        let skiffs = || store.told_carries().remove("skiff").unwrap_or_default();
+        let before = jiff::Timestamp::now();
+        let ask = tern.asked_to_carry(2).await;
+        let told = skiffs();
+        let [asking] = &told[..] else {
+            panic!("skiff tells of the carry by when tern is asked it: {told:?}");
+        };
+        let at = asking["at"].as_str().and_then(|at| at.parse().ok());
+        assert!(
+            at.is_some_and(|at: jiff::Timestamp| before <= at && at <= jiff::Timestamp::now()),
+            "timed by skiff's clock as it asked: {asking}"
+        );
+        let whole = json!({"at": asking["at"], "by": "person", "quest": QUEST,
+                           "from": "tern", "to": "wren", "left": false});
+        assert_eq!(
+            *asking, whole,
+            "as the person's, from where it runs to where the person asked, naming no \
+             session and not left"
+        );
+        assert!(
+            kept::heard(asking).is_none(),
+            "and an end that reads carries by their sessions passes it over"
+        );
+        // Answered by a carry of nothing skiff saw there, which keeps no
+        // line, it is told no longer.
+        let answered = tern.carried(ask, &["GHOST1"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        assert_eq!(
+            skiffs(),
+            Vec::<Value>::new(),
+            "told of no more once answered"
+        );
+        // Answered, what left is told in its place.
+        let ask = tern.asked_to_carry(3).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        let told = skiffs();
+        let [left] = &told[..] else {
+            panic!("only what tern answered went is told once it answers: {told:?}");
+        };
+        assert_eq!(
+            (&left["session"], &left["left"]),
+            (&json!("s-harbour"), &json!(true))
+        );
+        // And one tern refuses is told no longer.
+        let ask = tern.asked_to_carry(4).await;
+        assert_eq!(skiffs().len(), 2, "asked again, it is told again");
+        let reply = Err("tern carries nothing now".to_owned());
+        says(&mut tern.writing, &[link::Frame::Started { ask, reply }]).await;
+        let answered = tern.client.next().await;
+        assert!(!answered["error"].is_null(), "the carry fails: {answered}");
+        assert_eq!(
+            skiffs(),
+            vec![left.clone()],
+            "a carry refused is told no more"
+        );
+    }
+
     // #955's follow-up (259FDF08 ab702082): the file of the carries
     // asked only grew, though no line of it is told past a day.
     #[tokio::test]
@@ -27259,6 +27428,121 @@ esac
         assert!(
             answered["error"].is_null() && said_so,
             "a carry whose line can't be kept answers, the log saying so: {answered} {said:?}"
+        );
+    }
+
+    // KP0L6A's 01899948, 5 December 2026: a carry's asking line left
+    // what is told only where the wait on its ask came back, so an ask
+    // dropped as it waited would be told on, as would one a day old
+    // that was never answered.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_or_a_day_old_is_told_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.path().join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let told = || {
+            shared.tell_carries();
+            let mut told = shared.store.told_carries();
+            told.remove("skiff").unwrap_or_default()
+        };
+        let carry = ("QEST-20261115-HARBOR", "tern", "wren");
+        let asking = shared.tell_asking(carry);
+        assert_eq!(told().len(), 1, "told as it is asked");
+        drop(asking);
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "one dropped as it waited is told no more from the next telling"
+        );
+        let _asking = shared.tell_asking(carry);
+        let day = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(25);
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = json!(day.to_string());
+        }
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "nor is one asked over a day ago, answered or not"
+        );
+    }
+
+    /// A node of skiff's that reaches no machine and keeps its carries
+    /// under `dir`.
+    fn skiff_alone_keeping(dir: &Path) -> Shared<Memory> {
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        Shared::of(Memory::default(), hello, given, to_dial).0
+    }
+
+    /// The quests of the carries `shared` tells of at a telling now.
+    fn quests_told(shared: &Shared<Memory>) -> Vec<String> {
+        shared.tell_carries();
+        let mut told = shared.store.told_carries();
+        let told = told.remove("skiff").unwrap_or_default();
+        told.iter()
+            .map(|carry| carry["quest"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    }
+
+    // Council 20261205T213149211-000009, 5 December 2026: no test held
+    // two asks at once, so one dropped taking another's line out with
+    // its own would have passed.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_takes_out_its_own_line_and_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1", "QEST-20261115-HARBOR"],
+            "both are told as they are asked, the newest first"
+        );
+        drop(first);
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "the first dropped, the second is told on"
+        );
+        drop(second);
+        assert_eq!(quests_told(&shared), Vec::<String>::new());
+    }
+
+    // The same council: the day's bound was never seen red apart from
+    // the drop, and nothing said a line under a day old stays told.
+    #[tokio::test]
+    async fn a_carry_asked_is_told_for_a_day_and_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let _first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let _second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        let ago = |hours: i64| {
+            let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+            json!(at.to_string())
+        };
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = ago(25);
+            asking[1]["at"] = ago(23);
+        }
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "one asked 23 hours ago is told, and one asked 25 hours ago no more"
         );
     }
 
@@ -40372,6 +40656,65 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // KP0L6A c793b113: cores are a run's need alone, so an ask of where
+    // naming them asks where a run would go. It was weighed as a start
+    // is: refused a full machine the run reaches, and sent to fill the
+    // tightest room where the run goes to the one with the most.
+    #[tokio::test]
+    async fn an_ask_of_where_naming_cores_is_weighed_as_the_run_it_is() {
+        use placement::Because;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let wren = || vec![Need::Machine("wren".to_owned())];
+        let needed = work([wren(), vec![four.clone()]].concat());
+        let preferred = Work {
+            prefers: vec![four],
+            ..work(wren())
+        };
+        shared.lock().promised.insert("wren".to_owned(), 0);
+        // Whether it keeps to a room being filled, and whether wren is
+        // passed for holding all the sessions it holds.
+        let asked = |work: &Work, counts: Counts| {
+            let (decision, _) = shared.decided(work, counts, None, Screen::Ground, &person);
+            let misses = match decision.placement {
+                Placement::Placed { passed, .. } => passed,
+                Placement::Pending { misses } | Placement::Refused { misses } => misses,
+            };
+            let full = |miss: &Miss| {
+                let full = |because: &Because| matches!(because, Because::Full(_));
+                miss.machine == "wren" && miss.because.iter().any(full)
+            };
+            (decision.weights.keeps.is_some(), misses.iter().any(full))
+        };
+        assert_eq!(
+            asked(&work(wren()), Counts::Never),
+            (true, true),
+            "an ask of where a start would go fills the tightest room, and is refused a full one"
+        );
+        for (what, work) in [("needed", &needed), ("preferred", &preferred)] {
+            assert_eq!(
+                asked(work, Counts::Never),
+                (false, false),
+                "cores {what}: weighed to fill no room, and refused no machine for its sessions"
+            );
+            assert_eq!(
+                asked(work, Counts::Never),
+                asked(work, Counts::Run),
+                "cores {what}: as the run of that work is"
+            );
+            // Our council's round on this rule: every door refuses a
+            // start naming cores, and one that reached the weighing
+            // all the same is still weighed as the start it is.
+            assert_eq!(
+                asked(work, Counts::Always),
+                (true, true),
+                "cores {what}: only an ask of where is weighed as a run"
+            );
+        }
+    }
+
     // A machine holding all the sessions it says it holds still runs what
     // is asked of it, as a run through the node finds, so a filled room
     // still builds and tests. Followup 555: where work would go is asked
@@ -40402,6 +40745,20 @@ exec sleep 30 >/dev/null 2>&1
                 Placement::Refused { .. }
             ),
             "where work would go is refused a machine holding all it holds, as a spawn's start is"
+        );
+        // Our council's round on asks naming cores: the rule was shown
+        // of the weighing alone, never at the door an ask arrives by.
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let by_cores = Work {
+            prefers: vec![four],
+            ..run_of("skiff", "").work
+        };
+        assert!(
+            matches!(
+                placement_through(socket.clone(), Request::Place(by_cores)).await,
+                Placement::Placed { ref machine, .. } if machine == "skiff"
+            ),
+            "but one naming cores asks of a run, so it is told the machine the run reaches"
         );
         let came = run_through(socket.clone(), run_of("skiff", "echo ran"))
             .await

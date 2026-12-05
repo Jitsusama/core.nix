@@ -73,6 +73,7 @@ mod takeover;
 pub mod tally;
 mod usable;
 mod waiting;
+pub mod ways;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -108,7 +109,7 @@ use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
-use crate::share::exchange::{Exchange, Places, Say};
+use crate::share::exchange::{Exchange, Made, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Ran, Reply, Response, Run, Start, Started};
@@ -544,8 +545,22 @@ pub enum Ending {
 /// declare nothing, so it is never sent a quest above, and this node logs
 /// so unless the link is a worker's, which is never sent one whatever its
 /// node.
+///
+/// The end whose hello says its way in releases the other's machine,
+/// while the other's says no such thing, is taken for the one that made
+/// it, as [`Homed`] takes it: that end names with what it shares the
+/// other machines it gave each quest, and the machine made keeps them
+/// ([`Exchange::made`]). Where neither says so, or both do, neither
+/// made the other, and that word is said by neither and kept by none.
+/// Nor is it kept from an end that says so after another did: a
+/// machine keeps the first as the one that made it.
 fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> Exchange {
     let exchange = Exchange::new(places, here.machine.clone(), there.machine.clone());
+    let exchange = exchange.made(match (here.releases, there.releases) {
+        (true, false) => Made::ByThisEnd,
+        (false, true) => Made::ByTheOther,
+        _ => Made::Neither,
+    });
     let mut exchange = if worker {
         exchange.for_worker()
     } else {
@@ -1330,9 +1345,13 @@ async fn run_paced(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
-    store::reached(&store, &other.machine);
     let (handed_on, handed) = watch::channel(None);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
+    // Only once that wait is over, with nothing awaited from here to
+    // the end's making: a word it drops is owed a line by that end
+    // alone, so a run dropped while it waited on its node, as for a
+    // new build, has dropped none (round 000015).
+    let unsaid = store::reached(&store, &other.machine);
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
@@ -1376,6 +1395,7 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        unsaid,
         homed: Homed::new(
             shares.is_some(),
             Here::opening(starting.is_some(), other.releases),
@@ -1403,7 +1423,11 @@ async fn run_paced(
         runs,
         next_ask: 0,
         exchange: shares.map(|places| {
-            let exchange = exchange_with(places, &membership.hello(), &other, worker);
+            let here = Hello {
+                releases,
+                ..membership.hello()
+            };
+            let exchange = exchange_with(places, &here, &other, worker);
             if worker {
                 exchange.gating(gates.clone())
             } else {
@@ -1524,6 +1548,12 @@ async fn run_paced(
             io::ErrorKind::ConnectionAborted,
             format!("a newer link with {other_machine} took over"),
         )),
+        // Admitted no longer, as a machine held off since is, it leaves
+        // as any link that ends does, so its machine reads out of reach.
+        // Its look is kept apart, so the link's run is no larger for it.
+        why = Box::pin(membership::withdrawn(membership)) => {
+            Err(io::Error::new(io::ErrorKind::PermissionDenied, why))
+        }
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
@@ -3166,6 +3196,12 @@ struct End<S: Store> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// Whether the other machine's record was put back as ready with a
+    /// word of its node's dropped ([`store::reached`]), until the first
+    /// keep, which logs it where that node has said neither since, as
+    /// does the link's end where it comes first, left or dropped
+    /// ([`Drop`]), whether or not its node had the time to answer.
+    unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
     _claim: Claim,
@@ -3590,8 +3626,17 @@ impl Handover {
 /// be kept for its time, with nothing to let it go. A node drops its
 /// links on its own runtime, as it stops too, where the watch is
 /// started and ends with the runtime.
+///
+/// It says a node's silence too where the link ended, left or dropped,
+/// before its first keep ([`store::unsaid_still`]): the record keeps
+/// no word by then, so no later link finds one dropped, and it is said
+/// here or never. A link that leaves is dropped as it returns, so this
+/// is every end but a node killed outright, whose line is lost.
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
+        }
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -7210,6 +7255,11 @@ impl<S: Store> End<S> {
                 io::ErrorKind::TimedOut,
                 format!("{} has said nothing for {SILENT_AFTER:?}", self.other),
             ));
+        }
+        // A node that answered as the link opened has said its machine
+        // by now; one slow to answer then may be said a moment early.
+        if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
         }
         // A message is sent as the store's watch tells of it, and a watch
         // can miss one and say nothing: a Mac's messages stopped crossing
@@ -15266,6 +15316,10 @@ mod tests {
         let path = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let mut before = facts::measure("skiff", &facts::Sources::nowhere());
+        before.state = Readiness::Unreachable;
+        before.attended = facts::Attended::ByAPerson;
+        kestrel.put_machine(&before).expect("a record from before");
         let (near, far) = tokio::io::duplex(1 << 16);
         let _near_end = end(&skiff, "skiff", near);
         let starting = dialled_starting(dir.path(), path);
@@ -15298,6 +15352,21 @@ mod tests {
         assert!(
             kestrel.is_worker("skiff"),
             "skiff is marked a worker before kestrel's node can ask anything of it"
+        );
+        // Round 000015 (F1, F6, F12, F15): skiff's record is put back
+        // as ready, its node's words dropped, only once the wait on
+        // kestrel's node is over, so a link dropped while it waits has
+        // dropped no word that nothing is left to say unsaid.
+        let words: Vec<_> = kestrel
+            .machines()
+            .into_iter()
+            .filter(|one| one.name == "skiff")
+            .map(|one| (one.state, one.attended))
+            .collect();
+        assert_eq!(
+            words,
+            [(Readiness::Unreachable, facts::Attended::ByAPerson)],
+            "its record keeps its node's words while the link waits on the node"
         );
     }
 
@@ -16355,6 +16424,126 @@ mod tests {
             [(facts::Attended::Untold, facts::ArrivalFence::Strict)],
             "ready, it says neither word of its node's until that node says it again"
         );
+    }
+
+    // Round 000057 (F1, F2, F6): the line saying a machine back in
+    // reach has its node's words unsaid was logged as its link was let
+    // in, before its node could say anything, so every link made again
+    // with a current node said it, and no test read it.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_back_in_reach_is_logged_unsaid_only_where_its_node_stays_silent() {
+        use facts::{ArrivalFence, Attended};
+        const EACH: [&str; 7] = [
+            "kestrel", "tern", "heron", "plover", "osprey", "wren", "gull",
+        ];
+        let skiff = Memory::default();
+        // Osprey, a node too old to say either word, said neither
+        // before its link dropped; kestrel said only who works there,
+        // gull only that it keeps an arrival's fence, the others both.
+        for name in EACH {
+            let mut kept = facts::measure(name, &facts::Sources::nowhere());
+            kept.state = Readiness::Unreachable;
+            if !matches!(name, "osprey" | "gull") {
+                kept.attended = Attended::ByAPerson;
+            }
+            if !matches!(name, "osprey" | "kestrel") {
+                kept.arrival_fence = ArrivalFence::AsDeclared;
+            }
+            skiff.put_machine(&kept).expect("a record from before");
+        }
+        let unsaid = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("back in reach")).collect()
+        };
+        let words = |store: &Memory, name: &str| {
+            let all = store.machines().into_iter();
+            let one = all.filter(|one| one.name == name);
+            one.map(|one| (one.state, one.attended, one.arrival_fence))
+                .collect::<Vec<_>>()
+        };
+        // Each links again, as far as this end saying its machine.
+        let mut ends = Vec::new();
+        for name in EACH {
+            let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+            says(&mut far_writing, &opening(name)).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            ends.push((end, far_writing, lines));
+        }
+        assert_eq!(
+            unsaid(),
+            Vec::<String>::new(),
+            "whether a node stays silent isn't known as its link is let in"
+        );
+        let silent = |name: &str| {
+            format!(
+                "{name} is back in reach: who works there, and whether it keeps the fence an \
+                 arrival declares, go unsaid until its node says its machine again"
+            )
+        };
+        // Gull's link ends within its first minute, its node silent:
+        // its record keeps no word for a later link to find dropped,
+        // so the line is said as the link ends, or never (round
+        // 000013: F1, F7, F10, F13).
+        gone(ends.pop().expect("gull's end")).await;
+        assert_eq!(unsaid(), [silent("gull")], "said as its link ends");
+        // Wren's, silent too, is dropped where it stood, as a node that
+        // stops drops its links, and osprey's ends having never said a
+        // word (round 000014: F1, F2, F5, F8, F11, F13).
+        let (wren, _far_writing, _lines) = ends.pop().expect("wren's end");
+        wren.abort();
+        let _ = wren.await;
+        gone(ends.pop().expect("osprey's end")).await;
+        let ended = [silent("gull"), silent("wren")];
+        assert_eq!(unsaid(), ended, "said of a link dropped, never of no word");
+        // Tern's node says its machine again, both words with it, and
+        // they stand; heron's says only who works there and plover's
+        // only that it keeps an arrival's fence, and a node that says
+        // either speaks. Kestrel's stays silent, as one that has
+        // stopped measuring does.
+        for (at, attended, fence) in [
+            (1, Attended::ByNone, ArrivalFence::AsDeclared),
+            (2, Attended::ByAPerson, ArrivalFence::Strict),
+            (3, Attended::Untold, ArrivalFence::AsDeclared),
+        ] {
+            let mut said = facts::measure(EACH[at], &facts::Sources::nowhere());
+            said.attended = attended;
+            said.arrival_fence = fence;
+            says(&mut ends[at].1, &[Frame::Machine(Box::new(said))]).await;
+            let again = [(Readiness::Ready, attended, fence)];
+            until(&skiff, |store| words(store, EACH[at]) == again).await;
+        }
+        // Tern's link ends within its minute too, its node having
+        // spoken: nothing is said of a node that answered (F4).
+        gone(ends.remove(1)).await;
+        assert_eq!(unsaid(), ended, "no line of a node that answered");
+        // The line is said at the link's first keep, of the one whose
+        // node said a word before and has said none since, and once.
+        for minute in 1..=2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            for (_, _, lines) in &mut ends {
+                heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
+            }
+            assert_eq!(
+                unsaid(),
+                [silent("gull"), silent("wren"), silent("kestrel")],
+                "only a silent node that had said a word, and once (minute {minute})"
+            );
+        }
+        assert_eq!(
+            words(&skiff, "kestrel"),
+            [(Readiness::Ready, Attended::Untold, ArrivalFence::Strict)],
+            "and its words stay unsaid for as long as it is silent"
+        );
+        // Said at its keep, it isn't said again as its link ends.
+        gone(ends.remove(0)).await;
+        assert_eq!(unsaid().len(), 3, "once, at its keep or its end");
+    }
+
+    /// Ends a link as its far end goes, and waits until it has left.
+    async fn gone<T, W, L>((end, writing, lines): (tokio::task::JoinHandle<T>, W, L)) {
+        drop((writing, lines));
+        let _ = end.await;
     }
 
     #[tokio::test]
@@ -28056,6 +28245,7 @@ mod tests {
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
             above: BTreeSet::new(),
+            given: BTreeMap::new(),
         })
     }
 
@@ -28633,6 +28823,388 @@ mod tests {
             .await
         });
         taken
+    }
+
+    /// `machine`'s hello, saying that its way in `releases` the other
+    /// end's machine or doesn't, as the end that made a machine does.
+    fn hello_of(machine: &str, releases: bool) -> Hello {
+        Hello {
+            releases,
+            ..realm(machine).hello()
+        }
+    }
+
+    /// The most machines an end names as given one quest, and a room
+    /// keeps, as PROTOCOL.md says.
+    const MOST_NAMED_GIVEN: usize = 32;
+
+    /// Which machines `exchange` says were given each quest when it
+    /// next says what it shares, as that word crosses; none where it
+    /// says no shares in ten looks, within which it looks again at
+    /// who was given what.
+    fn given_said(exchange: &mut Exchange) -> Option<Value> {
+        for _ in 0..10 {
+            let says = exchange.look().expect("it looks");
+            if let Some(shares) = says.iter().find(|say| matches!(say, Say::Shares { .. })) {
+                let said = serde_json::to_value(shares).expect("what it shares is JSON");
+                return Some(said["Shares"]["given"].clone());
+            }
+        }
+        None
+    }
+
+    // KP0L6A 85c30594, toward a quest read on a room while the machine
+    // that made it sleeps: a room knew nothing of which of its siblings
+    // were given a quest it holds, so it could judge a sibling's ask
+    // only by that sibling's own word. The end that made it knows, and
+    // says so with what it shares.
+    #[test]
+    fn the_end_that_made_a_room_tells_it_which_other_machines_were_given_each_quest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(&dir.path().join("skiff"), Some("tern"));
+        home.give("osprey", CHILD).expect("given to osprey too");
+        let (skiff, tern) = (hello_of("skiff", true), hello_of("tern", false));
+        let mut made = exchange_with(home.clone(), &skiff, &tern, true);
+        assert_eq!(
+            given_said(&mut made),
+            Some(json!({CHILD: ["osprey"]})),
+            "the room is told who else was given the quest it is served, and never itself"
+        );
+        assert_eq!(given_said(&mut made), None, "and nothing while that stands");
+
+        // The set changes: one more is given it, and one has it taken back.
+        home.give("wren", CHILD).expect("given to wren");
+        home.take_back("osprey", CHILD).expect("taken back");
+        assert_eq!(
+            given_said(&mut made),
+            Some(json!({CHILD: ["wren"]})),
+            "what it shares is said again as a quest's set changes, whole"
+        );
+        // A quest the room is newly served is said with its set, in
+        // the look that first says the quest (our council 000055, F44).
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        home.give("osprey", TOP).expect("and given to osprey");
+        let says = made.look().expect("it looks");
+        let newly = says.iter().find(|say| matches!(say, Say::Shares { .. }));
+        let newly = serde_json::to_value(newly.expect("a quest newly served is said"));
+        assert_eq!(
+            newly.expect("what it shares is JSON")["Shares"]["given"],
+            json!({CHILD: ["wren"], TOP: ["osprey"]}),
+            "with the machines given it, and no ten looks later"
+        );
+        home.take_back("osprey", TOP).expect("taken back");
+        assert_eq!(given_said(&mut made), Some(json!({CHILD: ["wren"]})));
+        let before = crate::lines::said().len();
+        // More than the most a quest are given it: the first by name.
+        for room in 0..MOST_NAMED_GIVEN + 2 {
+            (home.give(&format!("room-{room:02}"), CHILD)).expect("given to a room");
+        }
+        let said = given_said(&mut made).expect("said again");
+        let names = said[CHILD].as_array().expect("the quest's names");
+        assert!(
+            names.len() == MOST_NAMED_GIVEN
+                && names[0] == "room-00"
+                && !names.contains(&json!("wren")),
+            "no more than the most a quest are named, the first by name: {names:?}"
+        );
+        // The cut is said once a link, however often it is looked at.
+        assert_eq!(given_said(&mut made), None, "the same set, looked at again");
+        let cut: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("is told the first 32 by name"))
+            .cloned()
+            .collect();
+        assert!(
+            cut.len() == 1 && cut[0].contains(CHILD) && cut[0].contains("35 machines beside tern"),
+            "the log says once that not every machine was named: {cut:?}"
+        );
+
+        // An end whose way in releases no machine made none, and a
+        // machine given no other's quest is told of none.
+        let mut unmade = exchange_with(home.clone(), &hello_of("skiff", false), &tern, true);
+        assert_eq!(
+            given_said(&mut unmade),
+            Some(Value::Null),
+            "an end that didn't make the machine says its shares with no such word"
+        );
+        let alone = top_and_child(&dir.path().join("alone"), Some("tern"));
+        let mut made = exchange_with(alone, &skiff, &tern, true);
+        assert_eq!(
+            given_said(&mut made),
+            Some(Value::Null),
+            "nor one given alone"
+        );
+        // A machine made for the person is served every quest, and is
+        // no worker: it is named none (our council 000055, F41).
+        let mut person = exchange_with(home, &skiff, &tern, false);
+        assert_eq!(
+            given_said(&mut person),
+            Some(Value::Null),
+            "a machine made that is no worker is named no other"
+        );
+    }
+
+    /// What an end says it shares, the child alone, naming `given` as
+    /// the machines given each quest, as it crosses.
+    fn shares_naming(given: &Value) -> Say {
+        let said = json!({"Shares": {"quests": [CHILD], "given": given}});
+        serde_json::from_value(said).expect("what an end shares")
+    }
+
+    /// Where `room` keeps that its maker said `machine` was given
+    /// `quest`.
+    fn sibling_mark(room: &Places, machine: &str, quest: &str) -> PathBuf {
+        let siblings = room.state.join("siblings");
+        siblings.join(machine).join(quest).join("given")
+    }
+
+    // KP0L6A 85c30594: the room keeps that word on its disk, so it
+    // stands while the machine that made it sleeps, whole as its maker
+    // last said it.
+    #[test]
+    fn a_room_keeps_which_siblings_its_maker_says_were_given_a_quest() {
+        const OTHER: &str = "QEST-20261115-0THER1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
+        let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["osprey", "wren"]})));
+        heard.expect("heard");
+        assert!(
+            kept("osprey") && kept("wren"),
+            "each sibling its maker names is kept, on its disk"
+        );
+        // Another's word kept in a pair's folder is let be throughout.
+        let carry = sibling_mark(&room, "osprey", CHILD).with_file_name("carry");
+        std::fs::write(&carry, "").expect("another word of the pair");
+        // The set said again is whole: a name left out is taken out.
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["kestrel", "wren"]})));
+        heard.expect("heard");
+        assert!(
+            kept("kestrel") && kept("wren") && !kept("osprey") && carry.exists(),
+            "a name its maker leaves out is taken out, and no word but this one"
+        );
+
+        // What is no machine's mesh name, the room itself, the end
+        // that says so, a quest its maker doesn't say it shares, and
+        // names past the most a quest; said twice over.
+        let before = crate::lines::said().len();
+        let mut many: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
+            .map(|room| format!("room-{room:02}"))
+            .collect();
+        many.extend(["../wren", "os.prey", "-wren", "", "tern", "skiff"].map(str::to_owned));
+        for _ in 0..2 {
+            let heard = maker.hear(shares_naming(&json!({CHILD: many, OTHER: ["wren"]})));
+            heard.expect("heard");
+        }
+        let rooms = std::fs::read_dir(room.state.join("siblings")).expect("the siblings kept");
+        let rooms: Vec<String> = rooms
+            .map(|room| room.expect("a sibling").file_name())
+            .map(|name| name.into_string().expect("a name"))
+            .filter(|name| name != "osprey")
+            .collect();
+        assert!(
+            rooms.len() == MOST_NAMED_GIVEN
+                && rooms.iter().all(|name| name.starts_with("room-"))
+                && !kept("room-32")
+                && !kept("skiff")
+                && !sibling_mark(&room, "wren", OTHER).exists()
+                && !room.state.join("wren").exists(),
+            "only machines' mesh names are kept, the most a quest, of quests it shares: {rooms:?}"
+        );
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("isn't kept"))
+            .cloned()
+            .collect();
+        assert!(
+            said.len() == 1
+                && said[0].contains("skiff")
+                && said[0].contains(CHILD)
+                && said[0].contains("isn't kept whole: 6 are no")
+                && said[0].contains("and 2 are past the 32 a quest"),
+            "and the log says once a link what wasn't kept: {said:?}"
+        );
+
+        // Its maker says its shares with no such word, as one too old
+        // to say it does: the room then keeps no sibling.
+        maker.hear(shares_naming(&json!({}))).expect("heard");
+        assert!(
+            !kept("room-00") && !kept("wren") && carry.exists(),
+            "a maker that names none leaves none kept"
+        );
+
+        // A quest named as no quest is, in what it shares and in who
+        // was given it alike, is a folder nowhere (council 000055, F43).
+        let stray = json!({"quests": [CHILD, "../../stray"], "given": {"../../stray": ["wren"]}});
+        let stray = serde_json::from_value(json!({ "Shares": stray }));
+        maker
+            .hear(stray.expect("what an end shares"))
+            .expect("heard");
+        assert!(
+            !room.state.join("stray").exists() && !room.state.join("siblings/wren").exists(),
+            "a name that is no quest's id is kept nowhere"
+        );
+    }
+
+    // Our council 000055 (F38, F46): one mark that couldn't be taken
+    // out ended the keeping there, so every name after it that the
+    // maker had left out stood, and no new one was written; and the
+    // walk that takes marks out followed a link out of the folder.
+    #[test]
+    fn a_sibling_mark_that_cant_be_taken_out_stops_no_other_and_no_link_is_followed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
+        let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let first = ["kestrel", "osprey", "room-01", "room-02", "room-03", "wren"];
+        maker
+            .hear(shares_naming(&json!({CHILD: first})))
+            .expect("heard");
+        assert!(first.iter().all(|name| kept(name)), "each is kept");
+        // Osprey's mark is no file now, so it can't be taken out, and
+        // a link among the machines leads to a folder laid out alike.
+        let stuck = sibling_mark(&room, "osprey", CHILD);
+        std::fs::remove_file(&stuck).expect("the mark taken away");
+        std::fs::create_dir_all(stuck.join("stuck")).expect("a folder that holds one put there");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(outside.join(CHILD)).expect("a folder elsewhere");
+        std::fs::write(outside.join(CHILD).join("given"), "").expect("a file named as a mark is");
+        let link = room.state.join("siblings").join("linked");
+        std::os::unix::fs::symlink(&outside, link).expect("a link among the machines");
+
+        let before = crate::lines::said().len();
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["room-04"]})));
+        heard.expect("heard");
+        let left: Vec<&str> = first.iter().copied().filter(|name| kept(name)).collect();
+        assert_eq!(
+            left,
+            ["osprey"],
+            "every mark that can be taken out is, whichever couldn't"
+        );
+        assert!(kept("room-04"), "and a name newly said is written still");
+        assert!(
+            outside.join(CHILD).join("given").exists(),
+            "nothing a link leads to is taken away"
+        );
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("couldn't be kept as said"))
+            .cloned()
+            .collect();
+        assert!(
+            said.len() == 1 && said[0].contains("skiff"),
+            "and the log says that what is kept isn't as said: {said:?}"
+        );
+    }
+
+    // Our council 000055 (F40): the tests above hand the exchange its
+    // two hellos, so nothing held that a link as it runs tells the
+    // exchange which end made the other: with that undone no end named
+    // a sibling to any room, and every test passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_running_link_names_siblings_to_a_room_its_end_made_and_to_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Skiff gave the child to osprey as well, in each.
+        let places = |name: &str| {
+            let places = dir.path().join(name);
+            let given = places.join("skiff/state/given/osprey");
+            std::fs::create_dir_all(&given).expect("osprey's marks");
+            std::fs::write(given.join(CHILD), "").expect("the child given to osprey");
+            places
+        };
+        let siblings = |places: &std::path::Path| places.join("kestrel/state/siblings");
+        let (made, unmade) = (places("made"), places("unmade"));
+        let taken = [
+            skiff_linked_as(&made, None, true, MadeFor::AnAgent),
+            skiff_linked_as(&unmade, Some(&declares(false)), true, MadeFor::NoOne),
+        ];
+        let told = siblings(&made).join("osprey").join(CHILD).join("given");
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while !(taken.iter().all(|readme| readme.exists()) && told.exists()) {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "a room skiff made takes the child and keeps that osprey was given it ({}), as \
+             each of the others takes it: {:?}",
+            told.exists(),
+            taken
+                .iter()
+                .map(|readme| readme.exists())
+                .collect::<Vec<_>>()
+        );
+        // The links began together and look as often.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !siblings(&unmade).exists(),
+            "an end that made no machine names none, and none is kept"
+        );
+    }
+
+    // HBZALA 8d55ded4: a room judges a sibling by the record of the
+    // end that made it and never by the sibling's own word, so that
+    // word, said by an end that didn't make the room, is no record.
+    #[test]
+    fn a_siblings_own_word_of_who_was_given_a_quest_is_refused_and_said_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
+        let tern = hello_of("tern", false);
+        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false);
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["osprey"]})));
+        heard.expect("heard");
+
+        let before = crate::lines::said().len();
+        // Wren's way in releases nothing, and kestrel's hello says it
+        // does while this end's says so too: neither made the room.
+        // Heron's hello says it does, as skiff's did before it (our
+        // council 000055, F35): the room was made once, by the first
+        // end that said so, and keeps that machine's word alone.
+        let wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
+        let both = (hello_of("tern", true), hello_of("kestrel", true));
+        let kestrel = exchange_with(room.clone(), &both.0, &both.1, false);
+        let heron = exchange_with(room.clone(), &tern, &hello_of("heron", true), false);
+        for mut sibling in [wren, kestrel, heron] {
+            for _ in 0..2 {
+                let named = json!({CHILD: ["wren", "kestrel", "heron"]});
+                sibling.hear(shares_naming(&named)).expect("heard");
+            }
+        }
+        assert!(
+            kept("osprey") && !kept("wren") && !kept("kestrel") && !kept("heron"),
+            "what its maker said stands, and a sibling's word adds and takes nothing"
+        );
+        // The end that made it is believed again when it links again.
+        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false);
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["wren"]})));
+        heard.expect("heard");
+        assert!(kept("wren") && !kept("osprey"), "its maker's word, anew");
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("didn't make"))
+            .cloned()
+            .collect();
+        assert!(
+            said.len() == 3
+                && said[0].contains("wren")
+                && said[1].contains("kestrel")
+                && said[2].contains("heron"),
+            "and it is said once a link: {said:?}"
+        );
+        let another: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("says it made this machine"))
+            .cloned()
+            .collect();
+        assert!(
+            another.len() == 1 && another[0].contains("heron") && another[0].contains("skiff"),
+            "and the log says whose word the room keeps, as the link opens: {another:?}"
+        );
     }
 
     // Two ends as they run, neither played by hand: rooms share nothing

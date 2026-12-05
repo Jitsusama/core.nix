@@ -39,7 +39,12 @@ reader.
   asking; and asking no node where no record names a build, while a
   record it can't read ends it badly; printing what a run did before
   its node went unanswered; and ending badly for a run that failed
-  though nobody reads its lines
+  though nobody reads its lines. And `mycelium records` against a
+  remote the test makes: laying a record its branch holds where
+  `follow` reads it, so the node is asked to take the path laid;
+  refusing a record of mycelium that names a commit off the builds'
+  line, ending badly with what is laid left; and ending badly with
+  nothing laid where its branch isn't fetched
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries
