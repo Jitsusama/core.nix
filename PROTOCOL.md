@@ -6514,8 +6514,8 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `unanswered:<id>`, `said:<id>`, `event:<session>:<at>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
-`ended:<session>`, `hub:<subject>`, `woven:<name>` or
-`wanted:<unit>`), `kind`,
+`ended:<session>`, `hub:<subject>`, `woven:<name>`,
+`wanted:<unit>` or `hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -6949,6 +6949,10 @@ The `forage` kind holds each forage of this machine's cells, keyed by
 the cell's address, as [Forages](#forages) says; its live fields are
 `purpose`, `status`, `documents`, `waits` and `lineage`.
 
+The `hypha` kind holds each quest this machine's quest store holds,
+keyed by the quest's id, as [Hyphae](#hyphae) says; its live fields
+are `title`, `status`, `priority`, `parent`, `documents` and `more`.
+
 A team's `glyph` is the shape every view draws it by: `square`,
 `triangle`, `plus`, `hexagon`, `circle`, `down-triangle` or `star`.
 Its first choice is its `orchestration.<address>` name hashed as the map
@@ -7064,9 +7068,9 @@ minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
 `message`, `team`, `network`, `formed`, `cell`, `unanswered`, `said`,
-`event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`
-or `wanted`, can't be served, and a node told to serve one doesn't
-start.
+`event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
+`wanted` or `hypha`, can't be served, and a node told to serve one
+doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the
@@ -7677,9 +7681,10 @@ the tray is served by the daemon interface or crosses a link.
 A forage is a cell's own purpose, with the research, plans and reports
 it keeps for it. The node serves one for each cell of this machine that
 works on a quest, keyed by the cell's address and gone with the cell,
-read from the machine's quest store. A quest is never a record of its
-own, and nothing of a forage crosses a link: each node serves its own
-cells', and a reader gathers them as `mycelium forage` does.
+read from the machine's quest store. A quest's own record is its hypha
+([Hyphae](#hyphae)), and nothing of a forage crosses a link: each node
+serves its own cells', and a reader gathers them as `mycelium forage`
+does.
 
 | Field | What it is |
 | --- | --- |
@@ -7775,6 +7780,84 @@ the gap is known, since each record carries its quest's documents,
 about 5 KB a cell, made for each ask and never held. It closes by noon
 on 18 November 2026, once the records are written as raw bytes, as the
 cells' are.
+
+### Hyphae
+
+A hypha is a quest itself, there while its folder is, whether or not
+any cell works on it. The node serves one for each quest this
+machine's quest store holds, as the kind `hypha`, keyed by the quest's
+id, `hypha:<id>`: an index of what there is to ask for, which holds
+and says no body of any document. A node with no quest store holds
+none.
+
+| Field | What it is |
+| --- | --- |
+| `id` | the quest's id, the name of its folder |
+| `title` | its README's first heading, a line opening with `#` and a space outside any fenced block, drawn on one line as a share's `for` is and cut to its first 120 characters, or null |
+| `status`, `priority` | as its README's front matter says each, such as `active` and `driving`, or null |
+| `parent` | the quest it sits under, by id, or null |
+| `documents` | each of its documents, by name: its `name`, the path from the quest's folder, and its `size` in bytes |
+| `more` | only when there are any, how many documents aren't named: those past the first 128 by name |
+
+A quest is a folder of the store whose name is a plain one, of at
+most 64 letters, digits, `-` and `_`, and whose `README.md` is a
+regular file. Its documents are that `README.md`, its `JOURNEY.md`,
+and each regular file in `plans/`, `research/`, `briefs/` and
+`reports/` named as plainly and ending `.md`, such as
+`plans/PLAN-20261116-KESTRL.md`. Nothing else is a document:
+attachments, scratch, sessions and memory are never named. Nothing is
+read through a link, so a quest's folder, a README, a documents'
+folder or a document that is one is passed over: each is looked at
+and opened from the folder that holds it, never by a path, so one
+swapped for a link while the store is looked at leads nowhere. A
+document is measured and never opened.
+
+Every word a record says is the README's own writing, so each is
+bounded. A `status`, a `priority` or a `parent` that isn't one plain
+word, as a quest's id is, says nothing, as does one left as YAML's
+null. The front matter and the heading are looked for in the README's
+first 1 MiB; a README is read again only once its length or time
+changes. A heading is a line opening with `#` and a space, after at
+most three spaces, so a comment in a fenced block, which is the
+README's body, is none.
+A record is heard when the newest of its documents last changed, and
+never later than now.
+
+Whoever writes the store decides how much there is to walk, so what
+a look costs is bounded too. The node holds the first 16,384 quests
+by id, walking no more than 65,536 entries of the store, and says in
+its log, once while it stays so, how many quests a store holds past
+them and whether it holds more entries than it walked. Of one quest's
+documents' folders it walks 4,096 entries: a quest past that names
+its README and journey alone and says `more` as 4,096, since which
+are first by name can't be known without walking them all. The whole
+index names 65,536 documents, the first by their quests' ids, and a
+quest past them names fewer or none and counts the rest in `more`.
+One look reads 64 MiB of READMEs: one changed past that says what
+was last read of it, and one never read is in no list, until the next
+look.
+
+The store is looked at only as it is asked for: before a get or a
+list of the kind takes its turn, where it wasn't looked at within the
+second before, so a reader is answered from the store as it stood
+within that second; as a watch of the kind begins, or once the look
+before it is a second old; and every five seconds while any watch of
+it stands. A watch's first answer is what
+the node last held, which is nothing on a node not asked before, and
+what the look then finds follows as a change. A node nobody asks
+reads no quest. Each look measures every quest's README and
+documents and reads only the READMEs that changed, on a thread of its
+own. One look is made at a time, and a reader asking while the store
+is being looked at is answered with what the look before it found,
+so no reader waits on a slow store; only the first look at a store,
+before which there is nothing to answer with, is waited for, and no
+longer than five seconds. A store that is there and can't be read,
+as one whose disk fails, leaves the index as it stood and is said in
+the log once while it stays so: only a store that isn't there holds
+no quest.
+
+The kind is the node's own socket's. The worker socket lists it to
+nobody, and no link carries it: each node indexes its own store.
 
 ## A Held Session
 
