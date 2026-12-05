@@ -6793,9 +6793,10 @@ The ask's `groups` narrows them. `recent` counts the latest of
 those the watch may hear, after `since` and `groups` have narrowed
 them, a thousand when `since` is given and none otherwise, so a
 word sent the session while it kept no watch is among them however
-many went to others since. What ends a hold is sent beside them
-where the session hears it, and is not counted among them; `since`
-keeps those after it, by time
+many went to others since. An end of a hold the session hears
+only by the hold it ends, as one sent to another by address, is
+sent beside them and not counted; one that reaches the session
+itself counts as any word. `since` keeps those after it, by time
 then id, so one the node doesn't hold starts from its time. A
 marker newer than a word the session never heard still leaves that
 word out, so a client keeps as its marker the newest it heard
