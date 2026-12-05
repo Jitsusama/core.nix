@@ -9233,7 +9233,9 @@ impl<S: Store> Shared<S> {
     /// A session held as `held` that came between the looks, or stands
     /// at the later otherwise than at the earlier ([`idle::turned`]),
     /// bars the end as at work, to be asked again: what it took up
-    /// meanwhile the jobs' read may have missed. So a turn the node
+    /// meanwhile the jobs' read may have missed. A presence that says
+    /// when it last `changed` is told by that, held to this node's
+    /// clock, and not by a beat of it. So a turn the node
     /// judged while the jobs were read bars it, and one the store was
     /// told of that no judgement had taken up; one the store's watch
     /// hasn't told it of by the later look may still be missed. A

@@ -421,45 +421,60 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
 /// stand as it stood among `before`, looked at earlier, if there is
 /// one: one that came, ran a turn or changed its state between the two
 /// looks, and so may have taken up work that a read made between them
-/// missed.
+/// missed. `at` is the node's clock, which what a presence says of
+/// when it changed is held to ([`turn_marks`]).
 pub(super) fn turned<'a>(
     before: &[Session],
     now: &'a [Session],
     (held, machine): (&str, &str),
-    _at: jiff::Timestamp,
+    at: jiff::Timestamp,
 ) -> Option<&'a Session> {
     now.iter().find(|session| {
         session.machine == machine
             && session.held.as_deref() == Some(held)
-            && !before.iter().any(|was| stood(was, session))
+            && !before.iter().any(|was| stood(was, session, at))
     })
 }
 
 /// Whether `session` stands as `was` stood: by its id on its machine,
 /// held as it is, in the state it is in, with the marks a turn moves
-/// ([`turn_marks`]) as they were.
-fn stood(was: &Session, session: &Session) -> bool {
+/// ([`turn_marks`]) as they were, read at `at`.
+fn stood(was: &Session, session: &Session, at: jiff::Timestamp) -> bool {
     was.id == session.id
         && was.machine == session.machine
         && was.held == session.held
         && was.state == session.state
-        && turn_marks(was) == turn_marks(session)
+        && turn_marks(was, at) == turn_marks(session, at)
 }
 
-/// What of `session` a turn moves: since when it stands as it does and
-/// when its last turn ended, as its presence says them. When the
-/// presence was written is no mark where either reads as a time, since
-/// a beat writes it again with nothing done; where neither does it is
-/// the one mark left, as its idleness is counted from it
-/// ([`idle_since`]).
-fn turn_marks(session: &Session) -> (Option<&str>, &Value, Option<&str>) {
+/// What of `session` a turn moves, as its presence says them: since
+/// when it stands as it does, when its last turn ended, and when it
+/// last `changed`, which its harness writes as it first writes the
+/// presence and as its session goes from idle to a run or back, and at
+/// no beat. That last is a mark only where it reads as a time no later
+/// than `at`, the node's clock, since no change the node has seen can
+/// be ahead of it. When the presence was written is no mark where any
+/// of the three reads as a time, since a beat writes it again with
+/// nothing done; where none does it is the one mark left, as its
+/// idleness is counted from it ([`idle_since`]). A harness says the
+/// first only while a run is under way and the second only once a
+/// model call has ended, so a lane idle since it started says neither.
+type Marks<'a> = (Option<&'a str>, &'a Value, Option<&'a str>, Option<&'a str>);
+
+/// The [`Marks`] of `session`, read at `at`.
+fn turn_marks(session: &Session, at: jiff::Timestamp) -> Marks<'_> {
     let last = &session.presence["usage"]["turns"]["last"]["at"];
-    let timed =
-        |said: Option<&str>| said.is_some_and(|said| said.parse::<jiff::Timestamp>().is_ok());
-    let unmarked = !timed(session.since.as_deref()) && !timed(last.as_str());
+    let timed = |said: &str| said.parse::<jiff::Timestamp>().ok();
+    let changed = session.presence["changed"]
+        .as_str()
+        .filter(|said| timed(said).is_some_and(|changed| changed <= at));
+    let unmarked = changed.is_none()
+        && session.since.as_deref().and_then(timed).is_none()
+        && last.as_str().and_then(timed).is_none();
     (
         session.since.as_deref(),
         last,
+        changed,
         unmarked.then_some(session.at.as_str()),
     )
 }

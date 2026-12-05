@@ -10728,13 +10728,23 @@ the node last judged them before the read, the later of a judgement
 begun once the jobs were read. A session in the hold that came
 between the two, or whose state, since when it stands so, or last
 turn's end changed between them, bars the end, since the jobs' read
-may have missed what it took up meanwhile; one whose presence says
-neither of the last two as a time bars it where that presence was
-written again. A change the store's watch hasn't told it of by the
-later look may still be missed. Where the sessions aren't judged again
-within ten seconds of the jobs' read the end is refused too, sooner
-than a node relaying the end stops waiting for its answer where the
-jobs' read itself was short. Either is to be asked again.
+may have missed what it took up meanwhile. A presence may say
+`changed`, a time its harness writes as it first writes the presence
+and again each time its session goes from idle to a run or from a run
+to idle, and at no beat; where it reads as a time no later than the
+node's clock, a change in it bars the end too. A session whose
+presence says none of those three as a time bars it where that
+presence was written again, so a beat of it between the looks does: a
+harness says since when only while a run is under way and a turn's end
+only once a model call has ended, so a lane idle since it started says
+neither, and is told by `changed` where its harness writes it. One
+that is absent, no time, or ahead of the node's clock says nothing,
+and is read as if it weren't there. A change the store's watch hasn't
+told it of by the later look may still be missed. Where the sessions
+aren't judged again within ten seconds of the jobs' read the end is
+refused too, sooner than a node relaying the end stops waiting for its
+answer where the jobs' read itself was short. Either is to be asked
+again.
 Each refusal opens with its word, as a link's answer is
 plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 (for one at work or waiting on its job, or one that came or changed
