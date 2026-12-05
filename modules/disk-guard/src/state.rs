@@ -72,12 +72,13 @@ pub struct Memory {
     /// afresh.
     #[serde(skip)]
     pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
-    /// The frozen writers whose thaw systemd last refused though it called
-    /// them frozen still, by unit, with the monotonic time and why: each is
-    /// tried again a minute on, not at every step. Never saved, as a guard
+    /// The frozen writers whose thaw systemd refused while calling them
+    /// frozen still, by unit, with the monotonic time of the last refusal
+    /// and how many there have been: one refused twice or more is tried
+    /// again a minute on, not at every step. Never saved, as a guard
     /// started tries afresh.
     #[serde(skip)]
-    pub thaws_refused: std::collections::BTreeMap<String, (f64, String)>,
+    pub thaws_refused: std::collections::BTreeMap<String, (f64, u32)>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
