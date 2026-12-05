@@ -9285,6 +9285,70 @@ mod tests {
         assert!(notes.exists(), "and its scratch here is kept");
     }
 
+    /// What a machine says of `body`, a file it changed once.
+    fn said_once(by: &str, body: &[u8]) -> State {
+        State {
+            hash: Some(content(body).hash),
+            version: Version::default().changed_on(by),
+        }
+    }
+
+    // 763AEF5F on #877 (5 December), from our council's third cut: a
+    // file of a worker's taken as another link stopped the share held
+    // a ledger that was gone, so it kept a new one and the quest was
+    // shared again with nothing of whose end it was, its README still
+    // saying it ended: the next look swept the scratch as a person's
+    // end, at the worker's word after all. A worker sizes that window,
+    // a file of its being hashed twice before the ledger is held.
+    #[test]
+    fn a_workers_file_taken_once_the_share_stopped_shares_nothing_again() {
+        let (skiff, tern, notes) = written_by_tern();
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        tern.write("README.md", &shared_readme("concluded"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(!skiff.places.ledgers().shares(QUEST), "its end stopped it");
+
+        // One sent before the stop, taken after it.
+        let late = b"late\n";
+        let key = "record/attachments/late.md";
+        near.take_file(QUEST, key, &said_once("tern", late), Some(late), None)
+            .expect("the worker's file is heard");
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "a file taken after the stop shares the quest with nobody again"
+        );
+        assert_eq!(skiff.read("attachments/late.md"), None, "nor is written");
+        for _ in 0..2 {
+            near.look().expect("it looks");
+        }
+        assert!(notes.exists(), "so this machine's scratch is kept still");
+    }
+
+    /// A person's machine's file taken after the share stopped here is
+    /// let be as a worker's is: only taking the quest up shares it.
+    #[test]
+    fn a_file_taken_once_a_share_stopped_is_let_be() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", &shared_readme("active"));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        assert!(kestrel.places.ledgers().shares(QUEST), "taken up");
+        kestrel.places.ledgers().stop(QUEST).expect("stopped here");
+
+        let late = b"late\n";
+        let key = "record/attachments/late.md";
+        near.take_file(QUEST, key, &said_once("skiff", late), Some(late), None)
+            .expect("the file is heard");
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "a file taken after the stop shares nothing again"
+        );
+        assert_eq!(kestrel.read("attachments/late.md"), None, "nor is written");
+    }
+
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
     // machine moved aside beside themselves, its own work, and takes the
     // rest away as concluding does.
