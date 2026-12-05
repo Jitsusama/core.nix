@@ -485,7 +485,7 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        let batched = |met_out: bool| {
+        let offered_with = |met_out: bool| {
             let mut roots = roots.clone();
             roots.extend(self.alive_held(now, met_out).into_iter().cloned());
             let held = listing.held_back(&roots);
@@ -505,13 +505,13 @@ impl Guard {
             let alive = self.alive_goes_last(listing, &mut batches);
             (batches, alive)
         };
-        let (mut batches, mut alive) = batched(true);
+        let (mut batches, mut alive) = offered_with(true);
         // What a give-up met stays out only while there's a rest of the
         // batch to offer without it: with none, as when a root holds what
         // it never tried, they go as their own holds allow rather than
         // waiting on a path that can't be offered, for a listing.
         if !alive && self.alive_met_out(now) {
-            (batches, alive) = batched(false);
+            (batches, alive) = offered_with(false);
         }
         (batches, running.links, alive)
     }

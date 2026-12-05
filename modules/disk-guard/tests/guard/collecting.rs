@@ -2286,11 +2286,10 @@ fn gave_up_at_the_fourth(store: &Store) -> GaveUpAtTheFourth {
 fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
     // The fifth, never tried, isn't held with the four as though Nix had
     // refused it: dead since, it goes a first hold on without them, not
-    // twice that. A process ending after sets their holds back to the
-    // first, so only their names keep the four out of that try.
+    // twice that. A process ending would set their holds back to the
+    // first, but nearly full it lists the store again too, which forgets
+    // them, so the names alone are pinned where the hold is worked out.
     let store = Store::new();
-    let process = store.root.join("temproots/4242");
-    fs::write(&process, "").unwrap();
     let GaveUpAtTheFourth {
         mut guard,
         lingers,
@@ -2299,18 +2298,16 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     } = gave_up_at_the_fourth(&store);
     fs::remove_file(untried.with_extension("alive")).unwrap();
     let untried_goes = format!("delete {}", untried.display());
-    fs::remove_file(&process).unwrap();
     // Within a first hold of the give-up none of them is offered, so the
-    // batch costs four looks for roots a hold at most, though the process
-    // ending lets them go.
+    // batch costs four looks for roots a hold at most.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 5.0), || false);
     let within = offered(&store, before);
     let rested = !within.contains(&untried_goes);
     assert!(rested, "offered within: {within:?}");
-    // Past the first hold, and their own set back to it, the four stay out
-    // by name while the fifth, never tried, goes without them.
+    // Past the first hold the four stay out while the fifth, never tried,
+    // goes without them.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
     ask_after(&store, &mut guard, (theirs, 1000.0), || !untried.exists());

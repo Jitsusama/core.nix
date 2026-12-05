@@ -666,7 +666,7 @@ mod tests {
         let mark = GaveUp::again(None, (100.0, 110.0), &met);
         let held = |revived: &BTreeMap<String, (f64, u32)>, now: f64, met_out: bool| {
             let held = held_at(revived, Some(&mark), now, met_out).into_iter();
-            held.map(String::clone).collect::<Vec<_>>()
+            held.cloned().collect::<Vec<_>>()
         };
         // Four met in a give-up's step from 100 s to 110 s, their holds set
         // back to the first by a root leaving, beside one it never tried,
