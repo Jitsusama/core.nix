@@ -2733,7 +2733,8 @@ fn split(
         }
         // A tree that has ended, or one run as another account, has no
         // environment to read, and then names no quest or session: it
-        // goes in the slice for no quest and its line says it was unread.
+        // goes in the slice for no quest and its line says it was unread,
+        // or empty for one that has ended but isn't yet reaped.
         let environ = fs::read(format!("/proc/{}/environ", piece.root)).ok();
         let placed = by_quest
             .as_deref()
@@ -2748,7 +2749,13 @@ fn split(
             .or(unlisted.as_deref())
             .unwrap_or(slice);
         let name = format!("work-{}-{}.scope", piece.root, piece.start);
-        let description = format!("{} ({}), work from {unit}", piece.comm, piece.root);
+        // systemd says the description in the journal as the scope starts,
+        // so the program's name, which the work chose, is escaped there too.
+        let description = format!(
+            "{} ({}), work from {unit}",
+            piece.comm.escape_debug(),
+            piece.root
+        );
         // Read before the scope is asked for, so a parent that ends while
         // the call waits on systemd is still said as it was.
         let line = scoped_line(&piece, &name, into, unit, environ.as_deref(), manager);

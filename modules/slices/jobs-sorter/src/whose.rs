@@ -45,9 +45,10 @@ fn value_of<'a>(environ: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
 
 /// A program's name as `/proc/<pid>/comm` gives it, which the kernel keeps
 /// as bytes: any that aren't UTF-8 are replaced, since the process is
-/// there whatever its name, and the line ending is dropped.
+/// there whatever its name, and the line ending the kernel adds is dropped.
 pub fn program(comm: &[u8]) -> String {
-    String::from_utf8_lossy(comm).trim_end().to_owned()
+    let comm = comm.strip_suffix(b"\n").unwrap_or(comm);
+    String::from_utf8_lossy(comm).into_owned()
 }
 
 /// A scope made for a tree of work.
@@ -179,6 +180,7 @@ mod tests {
     fn a_programs_name_not_utf8_is_kept_with_its_stray_bytes_replaced() {
         assert_eq!(program(b"nix-store\n"), "nix-store");
         assert_eq!(program(b"a\xffb\n"), "a\u{fffd}b");
+        assert_eq!(program(b"sh \n"), "sh ");
     }
 
     #[test]
@@ -237,22 +239,43 @@ mod tests {
 
     #[test]
     fn a_name_cannot_forge_a_field_or_break_the_line() {
+        // Each name carries a quote, a lookalike, a backslash and a
+        // control character, so none can go back to a weaker escape.
         let made = scope(
-            "a\"; its environment names session x\\",
+            "a\"; its environment names session x\\\u{201c}\t",
             3,
             "work-3-1.scope",
             "j.slice",
         );
         let parent = Parent {
             pid: 2,
-            comm: Some("p\ni\u{201d}"),
-            cgroup: Some("/x\u{7}\", session y"),
+            comm: Some("p\\\ni\u{201d}\""),
+            cgroup: Some("/x\u{7}\\\", session y\u{201d}"),
         };
         assert_eq!(
             said(&made, &parent, Some(b"HOME=/h\0".as_slice())),
-            "Gave \"a\\\"; its environment names session x\\\\\" (3) work-3-1.scope in j.slice, \
-             from jobs.service, started by \"p\\ni\\u{201d}\" (2) in \"/x\\u{7}\\\", session y\"; \
-             its environment names no session, no quest."
+            "Gave \"a\\\"; its environment names session x\\\\\\u{201c}\\t\" (3) work-3-1.scope \
+             in j.slice, from jobs.service, started by \"p\\\\\\ni\\u{201d}\\\"\" (2) in \
+             \"/x\\u{7}\\\\\\\", session y\\u{201d}\"; its environment names no session, no quest."
+        );
+    }
+
+    #[test]
+    fn a_long_cgroup_is_cut_before_it_is_escaped() {
+        let made = scope("sh", 10, "work-10-1.scope", "j.slice");
+        let cgroup = format!("/{}/mycelium-pi-12.scope", "\u{e9}".repeat(200));
+        let parent = Parent {
+            pid: 9,
+            comm: Some("pi"),
+            cgroup: Some(&cgroup),
+        };
+        assert_eq!(
+            said(&made, &parent, None),
+            format!(
+                "Gave \"sh\" (10) work-10-1.scope in j.slice, from jobs.service, started by \"pi\" \
+                 (9) in \"...{}/mycelium-pi-12.scope\"; its environment was unread.",
+                "\\u{e9}".repeat(117)
+            )
         );
     }
 
