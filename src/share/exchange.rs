@@ -7893,8 +7893,12 @@ mod tests {
     }
 
     /// The first piece of `big` skiff sends kestrel as `near` looks and
-    /// `far` asks for what it says.
+    /// `far` asks for what it says. The look walks every file, so it
+    /// finds what the test wrote just before whether or not the watcher
+    /// has heard of it yet: under load it often hadn't, and the look
+    /// then said nothing of the file.
     fn first_piece(near: &mut Exchange, far: &mut Exchange, big: &str) -> Say {
+        near.watch.hear_anything();
         let mut wants = Vec::new();
         for say in near.look().expect("skiff looks") {
             wants.extend(far.hear(say).expect("kestrel hears"));
@@ -7921,7 +7925,6 @@ mod tests {
         );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-        near.watch.hear_anything();
         let first = first_piece(&mut near, &mut far, big);
         let Say::Piece {
             file: key, state, ..
