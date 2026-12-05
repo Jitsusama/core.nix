@@ -4149,10 +4149,11 @@ machines, so only the memory's word stands over a link's: a record a
 session may write is never read back as the node's own leaving, and a
 node started again has only the record's word, until a link puts it
 anew; the earliest such leaving stands, a machine that declared
-nothing reads out of reach instead, and a make's end says it once of
-a machine listed that no link reaches, whatever that said of its own
-leaving, but says none where a make of the same name was booked
-since); from ten minutes
+nothing reads out of reach instead, and a make of the node's realm
+found ended ten minutes on, no link reaching its machine, has that
+said left where it is listed, once a run of the node and whatever it
+said of its own leaving, but not where a make of the same name was
+booked since); from ten minutes
 before then, its node puts a steer into the inbox of each session
 running there, once, saying when it leaves and to commit and push, to
 put what can't be pushed and a note of what's next where its work is

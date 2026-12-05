@@ -41117,8 +41117,8 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     // The council on this change (-000060): the node books a machine
-    // made again under a name before its line is in the book, and may
-    // never get it there, so only its bookings say the name is held.
+    // made again under a name though its line couldn't be written to
+    // the book, so only its bookings say the name is held.
     #[tokio::test]
     async fn each_minute_says_no_leaving_of_a_name_the_node_books_elsewhere() {
         let dir = tempfile::tempdir().expect("a temporary folder");
