@@ -8616,7 +8616,8 @@ impl<S: Store> Shared<S> {
         if from != self.machine {
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
-                self.keep_asked_carry(&sessions, answer, (quest, &from, to));
+                let carry = (quest, &from[..], to);
+                self.keep_asked_carry(&sessions, answer, carry).await;
             }
             return carried;
         }
@@ -8668,12 +8669,14 @@ impl<S: Store> Shared<S> {
     /// Keeps a line of each session `answer`, what `from`'s node
     /// answered to the carry of `quest` to `to` this node asked of it,
     /// says went, as [`kept::asked`] takes it from `sessions`, those
-    /// this node saw as it asked; and tells of them with its own
-    /// carries, as left. The node of the machine a session ran on is
+    /// this node saw as it asked, letting go of those kept over a day
+    /// ago ([`kept::keep_asked`]), which waits on a lock and the disk
+    /// and so is made off the node's loop; and tells of them with its
+    /// own carries, as left. The node of the machine a session ran on is
     /// the only one to keep its carry otherwise, and a worker's link
     /// tells none, so without this nothing this node tells of says a
     /// session it had a room carry has moved.
-    fn keep_asked_carry(
+    async fn keep_asked_carry(
         &self,
         sessions: &[Session],
         answer: &serde_json::Value,
@@ -8687,9 +8690,10 @@ impl<S: Store> Shared<S> {
             // Counted, never named: the answer is that machine's word.
             said!(
                 "{} of the {named} sessions {from} answered it carried of {quest} keep no \
-                 line of their own here: one is kept only of a session this node saw \
-                 living there as it asked, alone under its address and held under the id \
-                 its presence names, and of the first {} an answer names",
+                 line of their own here: one is kept, once however often it is named, \
+                 only of a session named by its address that this node saw living there \
+                 in that quest as it asked, alone under that address and held under an \
+                 id, the one its presence names, and of the first {} an answer names",
                 named - lines.len(),
                 kept::ASKED_EACH
             );
@@ -8698,7 +8702,11 @@ impl<S: Store> Shared<S> {
             return;
         }
         let file = self.asked_carries();
-        if let Err(error) = lines.iter().try_for_each(|line| ordered::keep(&file, line)) {
+        let kept = tokio::task::spawn_blocking(move || {
+            kept::keep_asked(&file, &lines, shown_since()).map_err(|error| error.to_string())
+        });
+        let kept = kept.await.map_err(|error| error.to_string());
+        if let Err(error) = kept.and_then(|kept| kept) {
             said!(
                 "the carry of {quest} asked of {from} can't be kept, so its sessions aren't \
                  known to have moved: {error}"

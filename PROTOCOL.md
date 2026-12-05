@@ -3104,10 +3104,21 @@ quest itself as it asked: `at` when the answer came, `by` `person`,
 `session` the id it holds that session under, never one the answer
 gives, its `address`, `quest`, `from` that machine, and `to` the
 machine the ask named, whatever the answer names. An address two
-sessions went by there keeps no line, nor does a session whose
-presence doesn't name the id it is held under, nor any past the first
-sixteen an answer names; the log counts those the answer named that
-kept none. A carry that failed or was refused
+sessions went by there keeps no line, nor does a session held under
+no id or whose presence doesn't name the one it is held under, nor
+any past the first sixteen an answer names, nor one it names by no
+address or names again; the log counts those the answer named that
+kept none. Once its lines are added, each in one write, the file lets
+go of those kept over a day ago, of any that is no line with a time,
+and of all but its two hundred newest, since none older is told, nor
+more at once. A node keeps one carry's lines at a time under a lock
+on `carries-asked.jsonl.lock`, which holds too between two nodes
+given one state folder; where any line is to go it writes the file
+aside, syncs it and moves it into place, so a reader sees the old
+lines or the new and a stop part way leaves those it held. Where the
+file can't be written again the lines added stand; where the lock
+can't be had they are added without it and none is let go. The log
+says either. A carry that failed or was refused
 keeps no line, nor does one whose answer never came, as where the
 link dropped while it waited, though its session may have gone all
 the same. These lines are told with the node's own carries, each by

@@ -16,8 +16,8 @@
 //! judges each as it did before.
 
 use std::collections::{BTreeSet, HashMap};
-use std::fs;
-use std::io;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write as _};
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -175,7 +175,7 @@ pub fn lines_of(bytes: &[u8]) -> impl Iterator<Item = &str> {
 /// # Errors
 ///
 /// When the file can't be read.
-pub fn cut_short(file: &mut fs::File) -> io::Result<bool> {
+pub fn cut_short(file: &mut File) -> io::Result<bool> {
     use std::io::{Read, Seek, SeekFrom};
     if file.metadata()?.len() == 0 {
         return Ok(false);
@@ -410,11 +410,10 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
 }
 
 /// The most lines one answer keeps ([`asked`]), of the sessions it
-/// names first: more than a quest usually runs on one machine, and few
-/// enough
-/// that no machine's answer, which is its own word of sessions it
-/// says itself, crowds this node's own carries out of what it tells
-/// ([`MOST_TOLD`]).
+/// names first: more than a quest usually runs on one machine, and
+/// few enough that no machine's answer, which is its own word of
+/// sessions it says itself, crowds this node's own carries out of
+/// what it tells ([`MOST_TOLD`]).
 pub const ASKED_EACH: usize = 16;
 
 /// The lines a node keeps of a carry it asked another machine's node
@@ -470,15 +469,106 @@ pub fn asked(
 }
 
 /// Keeps `lines`, those of a carry asked ([`asked`]), in `file` after
-/// those it holds.
+/// those it holds, each added in one write as a carry ordered is, and
+/// then lets go of each line it holds that is timed before `since` or
+/// is no line with a time, and of all but the newest [`MOST_TOLD`]:
+/// none older is told, nor more at once, so the file grows no further
+/// than a day's telling reads. The lines are added first, so one that
+/// was kept before any was let go is kept still where none can be,
+/// which the log says. One keeping is made at a time, under a lock on
+/// a file of its own that holds between two nodes given one folder
+/// too; it waits on that lock and on the disk, so a node keeps off
+/// its loop. Where the lock can't be had the lines are added without
+/// it, as they were before any was let go, and none is let go: only
+/// a keeping that holds the lock and is writing the file again at
+/// that moment could then write over one. The log says they went
+/// without the lock, naming its file.
 ///
 /// # Errors
 ///
-/// When the file can't be written.
-pub fn keep_asked(file: &Path, lines: &[Value], _since: jiff::Timestamp) -> io::Result<()> {
-    lines
-        .iter()
-        .try_for_each(|line| super::ordered::keep(file, line))
+/// When a line can't be added to the file.
+pub fn keep_asked(file: &Path, lines: &[Value], since: jiff::Timestamp) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    // A file of its own, since letting go replaces the lines'.
+    let lock = file.with_extension("jsonl.lock");
+    let locked = |keeping: File| loop {
+        match keeping.lock() {
+            // The wait was only broken in on, so it is taken up again.
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            held => break held.map(|()| keeping),
+        }
+    };
+    let keeping = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock)
+        .and_then(locked);
+    for line in lines {
+        super::ordered::keep(file, line)?;
+    }
+    let shown = file.display();
+    match keeping {
+        Ok(_keeping) => {
+            if let Err(error) = let_go_asked(file, since) {
+                said!(
+                    "the carries asked in {shown} are kept, but those no longer told \
+                     couldn't be let go: {error}"
+                );
+            }
+        }
+        // Unlocked, another's keeping might be written over, so none
+        // is let go.
+        Err(error) => said!(
+            "the carries asked in {shown} are added without their lock {}, so none no \
+             longer told is let go: {error}",
+            lock.display()
+        ),
+    }
+    Ok(())
+}
+
+/// Writes `file`, the carries asked, again without the lines timed
+/// before `since` or that are no line with a time, and with only its
+/// newest [`MOST_TOLD`], where any is to go. It is written whole
+/// beside itself, synced and put in its place, as the settles are
+/// (`carry::settle`), so a node or a machine stopped part way leaves
+/// the lines it held or the new, never half.
+fn let_go_asked(file: &Path, since: jiff::Timestamp) -> io::Result<()> {
+    let held = fs::read(file)?;
+    let fresh = |line: &&str| {
+        let line: Option<Value> = serde_json::from_str(line).ok();
+        let at = line.as_ref().and_then(|line| line.get("at")?.as_str());
+        let at = at.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        at.is_some_and(|at| at >= since)
+    };
+    let kept: Vec<&str> = lines_of(&held).filter(fresh).collect();
+    let past = kept.len().saturating_sub(MOST_TOLD);
+    let mut whole = kept[past..].join("\n");
+    if !whole.is_empty() {
+        whole.push('\n');
+    }
+    if whole.as_bytes() == held {
+        return Ok(());
+    }
+    let aside = file.with_extension("jsonl.new");
+    let written = File::create(&aside).and_then(|mut aside| {
+        aside.write_all(whole.as_bytes())?;
+        aside.sync_all()
+    });
+    if let Err(error) = written.and_then(|()| fs::rename(&aside, file)) {
+        // What was set aside is half the lines at most; the old stand.
+        let _ = fs::remove_file(&aside);
+        return Err(error);
+    }
+    if let Some(folder) = file.parent() {
+        // The lines are in place; a folder that won't sync only leaves
+        // the rename to the system's own time.
+        let _ = File::open(folder).and_then(|folder| folder.sync_all());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
