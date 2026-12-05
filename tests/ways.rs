@@ -252,18 +252,32 @@ impl Far {
         }
     }
 
-    /// Says what the end said its machine is back to it as this end's
-    /// own, so both declare the same.
+    /// Says what the end said its machine declares back to it as this
+    /// end's own, so both declare the same: what its node answered,
+    /// never what an end says while its node is slow to.
     fn declares_as_it_does(&mut self, far: &str) {
         let by = Instant::now() + PATIENCE;
         let mut theirs = loop {
             let frame = self.next(by);
-            if frame["Machine"].is_object() {
+            if frame["Machine"]["declared"].is_object() {
                 break frame;
             }
         };
         theirs["Machine"]["name"] = json!(far);
         self.say(&theirs);
+    }
+
+    /// Waits until the end says what its node answered its machine
+    /// declares, nothing or not, so what is said after is heard by an
+    /// end that knows what it is.
+    fn knows_what_it_is(&self) {
+        let by = Instant::now() + PATIENCE;
+        loop {
+            let said = &self.next(by)["Machine"];
+            if said["declared"].is_object() || said["declares_nothing"] == json!(true) {
+                return;
+            }
+        }
     }
 
     /// What the end's log said, once the far end hung up and it ended.
@@ -385,23 +399,24 @@ fn a_worker(home: &Path) {
 fn a_link_keeps_the_ways_the_machine_that_made_its_own_says() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
+    a_worker(home);
     let (_node, ways) = kestrel(home);
-    let mut far = linked(home, "optimus", true);
+    let mut far = linked(home, "skiff", true);
 
     let minute = SignedDuration::from_mins(1);
     far.say(&saying(&[
-        (way("optimus", "10.0.0.1"), minute),
+        (way("skiff", "10.0.0.1"), minute),
         (way("osprey", "10.0.0.8"), minute),
     ]));
 
     assert_eq!(
         kept(home, &ways.join("osprey")),
-        ("optimus".to_owned(), way("osprey", "10.0.0.8")),
+        ("skiff".to_owned(), way("osprey", "10.0.0.8")),
         "a way its maker passed on is kept as heard from it"
     );
     assert_eq!(
-        kept(home, &ways.join("optimus")),
-        ("optimus".to_owned(), way("optimus", "10.0.0.1")),
+        kept(home, &ways.join("skiff")),
+        ("skiff".to_owned(), way("skiff", "10.0.0.1")),
         "its maker's own way is kept as its own word"
     );
 }
@@ -413,20 +428,15 @@ fn a_link_keeps_the_ways_the_machine_that_made_its_own_says() {
 fn a_link_says_the_ways_its_machine_holds_its_own_first() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
+    a_worker(home);
     let hour = SignedDuration::from_hours(1);
     let ways = kept_in(home);
     heard(&ways, "osprey", &way("osprey", "10.0.0.8"), "osprey", hour);
-    heard(&ways, "heron", &way("heron", "10.0.0.9"), "optimus", hour);
-    heard(
-        &ways,
-        "optimus",
-        &way("optimus", "10.0.0.1"),
-        "optimus",
-        hour,
-    );
+    heard(&ways, "heron", &way("heron", "10.0.0.9"), "skiff", hour);
+    heard(&ways, "skiff", &way("skiff", "10.0.0.1"), "skiff", hour);
     let (_node, _) = kestrel(home);
 
-    let far = linked(home, "optimus", true);
+    let far = linked(home, "skiff", true);
 
     assert_eq!(
         far.ways(),
@@ -442,11 +452,12 @@ fn a_link_says_the_ways_its_machine_holds_its_own_first() {
 fn a_link_keeps_no_way_passed_on_over_one_it_holds() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
+    a_worker(home);
     let hour = SignedDuration::from_hours(1);
     let ways = kept_in(home);
     heard(&ways, "osprey", &way("osprey", "10.0.0.8"), "osprey", hour);
     let (_node, _) = kestrel(home);
-    let mut far = linked(home, "optimus", true);
+    let mut far = linked(home, "skiff", true);
 
     let minute = SignedDuration::from_mins(1);
     far.say(&saying(&[
@@ -461,7 +472,7 @@ fn a_link_keeps_no_way_passed_on_over_one_it_holds() {
     // Kept in the order said, so the rest were judged before it.
     assert_eq!(
         kept(home, &ways.join("tern")),
-        ("optimus".to_owned(), way("tern", "10.0.0.10")),
+        ("skiff".to_owned(), way("tern", "10.0.0.10")),
         "the last way said is kept"
     );
     assert_eq!(
@@ -519,6 +530,38 @@ fn a_sibling_passes_on_ways_once_it_has_said_its_own() {
         far.ways().contains(&way("kestrel", "10.0.0.7")),
         "it says its own way to a sibling"
     );
+}
+
+// Any end can say in its hello that it made this machine, and one
+// nobody made keeps the first that does as its maker. Every machine
+// made is a worker, so a maker's word of ways counts only on one, and
+// a lasting machine keeps none from an end that says it made it (our
+// council, 5 December 2026).
+#[test]
+fn a_machine_that_is_no_worker_keeps_no_way_from_one_that_says_it_made_it() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let (_node, ways) = kestrel(home);
+    let mut far = linked(home, "skiff", true);
+    far.knows_what_it_is();
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+    ]));
+    let log = far.ended();
+
+    assert!(
+        log.contains("said ways it holds, which are let go"),
+        "its log says nothing of ways let go: {log}"
+    );
+    for unkept in ["skiff", "osprey"] {
+        assert!(
+            !ways.join(unkept).exists(),
+            "a way to {unkept} is kept on a machine nobody made, from one that says it did"
+        );
+    }
 }
 
 // A person's lasting machines keep their links by what the person
