@@ -71,14 +71,12 @@ pub struct Memory {
     /// reason. Never saved, as a guard started asks afresh.
     #[serde(skip)]
     pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
-    /// The frozen writers put off since they were frozen, as two asks
-    /// before them went unanswered, by unit, with the monotonic time half
-    /// a minute before the last, while that put-off is still to be asked
-    /// after: each is asked half a minute on, whatever else goes
-    /// unanswered then, and told of only once. Never saved, as a guard
-    /// started asks afresh.
+    /// The frozen writers put off while the manager is away, as two asks
+    /// before them went unanswered, by unit: each is owed its ask half a
+    /// minute on, and told of only once while the manager stays away.
+    /// Never saved, as a guard started asks afresh.
     #[serde(skip)]
-    pub put_off: std::collections::BTreeMap<String, Option<f64>>,
+    pub put_off: std::collections::BTreeMap<String, PutOff>,
     /// The frozen writers whose thaw systemd refused while calling them
     /// frozen still, by unit, with the monotonic time of the last refusal
     /// and how many there have been: one refused twice or more is tried
@@ -202,6 +200,16 @@ impl Memory {
         }
         serde_json::from_value(kept.get("band")?.clone()).ok()
     }
+}
+
+/// Where a frozen writer put off while the manager is away stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PutOff {
+    /// Owed its ask, whatever else goes unanswered, a minute after this
+    /// monotonic time, set half a minute before it was put off.
+    Owed(f64),
+    /// Asked since, and told of already.
+    Told,
 }
 
 /// What has ended, as the guard last saw it: the boot it ran in, the guard

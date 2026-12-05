@@ -3967,7 +3967,7 @@ struct Manager {
     thaw_fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// How many questions of whether a unit is frozen it leaves unanswered.
     unanswering: std::sync::Arc<std::sync::atomic::AtomicU32>,
-    /// The units it never says are frozen or not.
+    /// The units it never says are frozen or not, nor thaws.
     silent: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The units it was asked whether frozen, in order.
     asked: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -4021,6 +4021,9 @@ impl disk_guard::freezer::Freeze for Manager {
         self.calls.lock().unwrap().push(format!("thaw {unit}"));
         if self.thaw_fails.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(format!("Unit {unit} not loaded."));
+        }
+        if self.silent.lock().unwrap().contains(unit) {
+            return Err("Connection reset by peer".to_owned());
         }
         self.held.lock().unwrap().remove(unit);
         Ok(())
@@ -4811,7 +4814,7 @@ fn two_unanswered_asks_in_a_step_spare_the_writers_after_them_the_wait() {
 fn writers_never_answered_hold_none_after_them_for_good() {
     // An error that stays with one unit isn't the manager's, so it holds
     // no other writer frozen on a disk with room; two such put the rest
-    // off half a minute, and no longer.
+    // off half a minute, and a step come late puts them off no longer.
     for silent in [1, 2] {
         let home = Home::new();
         let manager = Manager::default();
@@ -4827,7 +4830,7 @@ fn writers_never_answered_hold_none_after_them_for_good() {
         let due = if silent == 1 { &units[..] } else { &units[..2] };
         assert_eq!(asked, due, "asked past the silence, or short of it");
         refusing.store(false, relaxed);
-        guard.step(&resting(70.0), &CALM).unwrap();
+        guard.step(&resting(100.0), &CALM).unwrap();
         let frozen = &home.status()["frozen"];
         let writers = frozen.as_array().unwrap();
         let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
@@ -4837,10 +4840,11 @@ fn writers_never_answered_hold_none_after_them_for_good() {
 }
 
 #[test]
-fn a_writer_put_off_is_asked_at_its_next_turn_however_many_never_answer() {
+fn a_writer_put_off_is_reached_however_many_never_answer() {
     // Four units that never answer make two silent pairs, half a minute
     // apart, and a writer after them put off by each in turn would never
-    // be asked, and so never thawed, room or not.
+    // be asked, and so never thawed, room or not. Owed its ask, it waits
+    // only for the two owed before it.
     for critically_full in [true, false] {
         let home = Home::new();
         let manager = Manager::default();
@@ -4848,22 +4852,53 @@ fn a_writer_put_off_is_asked_at_its_next_turn_however_many_never_answer() {
         let never_answering = &manager.silent;
         let quiet = units[..4].iter().cloned();
         never_answering.lock().unwrap().extend(quiet);
+        let (asked, thaw) = (&manager.asked, format!("thaw {}", units[4]));
+        // With room the fifth is thawed at once, and on a full disk asked
+        // whether it's frozen still.
+        let mut reached_by = |seconds: f64| {
+            guard.step(&resting(seconds), &CALM).unwrap();
+            let thaws = manager.calls().iter().filter(|call| **call == thaw).count();
+            let fifth = |unit: &&String| **unit == units[4];
+            thaws + asked.lock().unwrap().iter().filter(fifth).count()
+        };
+        assert_eq!(reached_by(40.0), 0, "asked past the silence");
+        assert_eq!(reached_by(70.0), 0, "asked past two owed asks unanswered");
+        assert_eq!(reached_by(100.0), 1, "not asked at its turn after");
+        if critically_full {
+            // Asked, it may be put off again, and is owed the turn after.
+            assert_eq!(reached_by(130.0), 1, "asked past the silence again");
+            assert_eq!(reached_by(160.0), 2, "not asked at its turn after again");
+        } else {
+            let frozen = &home.status()["frozen"];
+            let writers = frozen.as_array().unwrap();
+            let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
+            let held = [700, 800, 900, 1000];
+            assert_eq!(pids, held, "not thawed with room: {frozen}");
+        }
+    }
+}
+
+#[test]
+fn a_step_waits_out_four_asks_at_most_however_many_writers_are_put_off() {
+    // Every writer put off in a step is owed its ask at the same later
+    // step, and a manager that's away would hold that step for each of
+    // them: once two owed asks go unanswered, the rest are put off again.
+    for critically_full in [true, false] {
+        let home = Home::new();
+        let manager = Manager::default();
+        let (mut guard, _) = frozen_writers(&home, &manager, critically_full, 6);
         let relaxed = std::sync::atomic::Ordering::Relaxed;
         manager.thaw_fails.store(true, relaxed);
+        manager.unanswering.store(1000, relaxed);
         let asked = &manager.asked;
-        let mut asks_by = |seconds: f64| {
+        let mut asks_at = |seconds: f64| {
+            let before = asked.lock().unwrap().len();
             guard.step(&resting(seconds), &CALM).unwrap();
-            let fifth = |unit: &&String| **unit == units[4];
-            asked.lock().unwrap().iter().filter(fifth).count()
+            asked.lock().unwrap().len() - before
         };
-        assert_eq!(asks_by(40.0), 0, "asked past the silence");
-        assert_eq!(asks_by(70.0), 1, "not asked at its next turn");
-        // Asked, it may be put off again, and is asked at the turn after.
-        assert_eq!(asks_by(100.0), 1, "asked past the silence again");
-        assert_eq!(asks_by(130.0), 2, "not asked at its next turn again");
-        let asks = asked.lock().unwrap();
-        let last = &asks[asks.len() - 3..];
-        assert_eq!(last, &units[2..], "asked other than after the second pair");
+        let asks = [40.0, 70.0, 100.0, 130.0, 160.0, 190.0].map(asks_at);
+        let most = [2, 2, 4, 2, 2, 4];
+        assert_eq!(asks, most, "asked past two, and two owed, in a step");
     }
 }
 
