@@ -8483,10 +8483,16 @@ fn speaks_for(body: &Value, worker: &str) -> bool {
 /// Its text opens with where it was said, and `worker` names the machine.
 ///
 /// Whatever it says of where it was heard ([`HEARD_FROM`]) is struck:
-/// kept as a worker's word, it is known to have come over a link.
+/// kept as a worker's word, it is known to have come over a link. An
+/// `omni` said as null is struck too, as the worker's own node sends
+/// none where its session said one so ([`mesh::omni`]), so what a
+/// reader finds under the name doesn't hang on which node wrote it.
 fn said_on_worker(body: Value, worker: &str) -> Value {
     let mut body = unmarked(body);
     if let Some(said) = body.as_object_mut() {
+        if said.get("omni").is_some_and(Value::is_null) {
+            said.remove("omni");
+        }
         if let Some(Value::String(text)) = said.get_mut("text") {
             *text = format!("[said on {worker}, a worker machine] {text}");
         }
@@ -18175,9 +18181,9 @@ mod tests {
         );
         let [listed, deep, long, sound, plain] =
             [1, 2, 3, 4, 5].map(|count| recent(0, "SAK9FZ", count));
-        let message = |id: &str, omni: Option<Value>| {
+        let from = |from: &str, id: &str, omni: Option<Value>| {
             let mut body =
-                json!({"id": id, "from": "SAK9FZ", "to": ["#repo/mycelium"], "text": "done"});
+                json!({"id": id, "from": from, "to": ["#repo/mycelium"], "text": "done"});
             if let Some(omni) = omni {
                 body["omni"] = omni;
             }
@@ -18186,6 +18192,7 @@ mod tests {
                 body,
             }
         };
+        let message = |id: &str, omni: Option<Value>| from("SAK9FZ", id, omni);
         // Nine deep, itself counted, beside a word at each level; and
         // a byte past 8 KiB as it is written, `{"pad":""}` being ten.
         let nine = (1..9).fold(
@@ -18193,6 +18200,11 @@ mod tests {
             |within, _| json!({"a": "leaf", "nested": within}),
         );
         let past = json!({"pad": "x".repeat(8 * 1024 + 1 - 10)});
+        // One past a bound from a session the worker holds no presence
+        // for, which is let go as it comes, where one within them
+        // waits for its sender's presence (round 000026 on #1066,
+        // S19): what waits is held, and said again over the next link.
+        let unheld = recent(0, "QQ7NNN", 6);
         let ask = json!({
             "ask": {"choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]},
             "intent": "hold",
@@ -18207,6 +18219,7 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 present("sak9fz"),
+                from("QQ7NNN", &unheld, Some(past.clone())),
                 message(&listed, Some(json!(["an ask in a list"]))),
                 message(&deep, Some(nine)),
                 message(&long, Some(past)),
@@ -18218,15 +18231,19 @@ mod tests {
         until(&skiff, |store| store.message(&plain).is_some()).await;
         assert!(
             skiff.message(&listed).is_none(),
-            "one whose omni is a list is taken"
+            "one whose omni is a list isn't taken"
         );
         assert!(
             skiff.message(&deep).is_none(),
-            "one whose omni nests nine deep is taken"
+            "one whose omni nests nine deep isn't taken"
         );
         assert!(
             skiff.message(&long).is_none(),
-            "one whose omni is a byte past the bound is taken"
+            "one whose omni is a byte past the bound isn't taken"
+        );
+        assert!(
+            skiff.message(&unheld).is_none(),
+            "nor one past a bound whose sender has no presence"
         );
         let kept = skiff
             .message(&sound)
@@ -18249,14 +18266,78 @@ mod tests {
                     "its omni nests 9 deep, and a worker says one at most 8 deep"
                 ),
                 told(&long, "its omni is 8193 bytes as the node writes it"),
+                told(&unheld, "its omni is 8193 bytes as the node writes it"),
             ],
-            [1, 1, 1],
-            "and the log says why of each, once"
+            [1, 1, 1, 1],
+            "and the log says why of each, once, as it comes"
         );
         assert_eq!(
             told(&long, "xxxx") + told(&deep, "leaf") + told(&listed, "an ask"),
             0,
             "and nothing of what any held"
+        );
+    }
+
+    // Round 000026 on #1066 (S1, S6, S10): a worker's own node sends
+    // no `omni` where its session said one as null, and the home end
+    // of its link kept the null as sent, so what a reader found under
+    // the name hung on which node had written the message.
+    #[tokio::test]
+    async fn a_workers_omni_said_as_null_is_kept_as_none_by_the_home_end() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let [null, after] = [1, 2].map(|count| recent(0, "SAK9FZ", count));
+        let message = |id: &str, omni: Option<Value>| {
+            let mut body =
+                json!({"id": id, "from": "SAK9FZ", "to": ["#repo/mycelium"], "text": "done"});
+            if let Some(omni) = omni {
+                body["omni"] = omni;
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&null, Some(Value::Null)),
+                // Said again, as a link's catch-up says it: the same
+                // words as what is held, so nothing is said of it.
+                message(&null, Some(Value::Null)),
+                message(&after, None),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let kept = skiff
+            .message(&null)
+            .expect("one whose omni is null is kept");
+        assert_eq!(
+            (kept.get("omni"), kept.get("worker")),
+            (None, Some(&json!("tern"))),
+            "with no omni, as its own node would have sent it"
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            (said.iter())
+                .filter(|line| line.contains(null.as_str()) && line.contains("again"))
+                .count(),
+            0,
+            "and said again it is the one held, so nothing is refused"
         );
     }
 
