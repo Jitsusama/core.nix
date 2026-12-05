@@ -74,18 +74,19 @@
 //! bounded by that file, and what it can hold by the grammar.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use super::sensed::Tray;
 use super::{Shared, asker};
 use crate::daemon;
 use crate::declared::Kind;
 use crate::record::{Session, State};
-use crate::sense::{self, Asked, Open, Refused, Unit, Wanted};
+use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
 use crate::store::{self, Store};
 
 /// The kind of record that is one unit of the cover: what a receptor of
@@ -286,7 +287,9 @@ pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Sessi
 
 /// What the cell at `address`, judged by `fence`, is taken to sense of
 /// what it `asked`: each sense whose unit `open` opens to a cell so
-/// fenced. A sense of any other unit is refused by its id, saying so.
+/// fenced. A sense of any other unit is refused by its id, saying so,
+/// as is one of a change that its source can never answer
+/// ([`changes::answers`]), so no cell waits on it.
 pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
     let mut cell = Cell {
         address: address.to_owned(),
@@ -296,7 +299,10 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
         if open.opens(unit, fence.kind()) {
-            cell.taken.push(wanted);
+            match unanswered(&wanted) {
+                None => cell.taken.push(wanted),
+                Some(why) => cell.refused.push(Refused { id: wanted.id, why }),
+            }
             continue;
         }
         let why = match fence {
@@ -310,6 +316,15 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         cell.refused.push(Refused { id: wanted.id, why });
     }
     cell
+}
+
+/// Why the source of what `wanted` senses can never answer it, where
+/// it is a source this node knows the fields of.
+fn unanswered(wanted: &Wanted) -> Option<String> {
+    let sense = &wanted.sense;
+    (sense.unit().source() == changes::SOURCE)
+        .then(|| changes::answers(sense).err())
+        .flatten()
 }
 
 /// What each cell among `sessions` running on `here` is taken to sense,
@@ -368,6 +383,11 @@ pub(super) struct Sensing {
     began: Arc<asker::Began>,
     /// How much senses may say.
     pace: Pace,
+    /// What each cell is told of what it senses.
+    pub(super) tray: Tray,
+    /// Why what the tray rested as wasn't taken up again, where it
+    /// wasn't, said as gathering starts.
+    unrested: Option<String>,
 }
 
 #[derive(Default)]
@@ -454,7 +474,16 @@ impl Sensing {
             told: watch::Sender::new(0),
             began: Arc::default(),
             pace: Pace::default(),
+            tray: Tray::at(None).0,
+            unrested: None,
         }
+    }
+
+    /// As it is, its tray taken up as it rested in `folder`, the
+    /// receptors' folder, and resting there from now on.
+    pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
+        (self.tray, self.unrested) = Tray::at(folder);
+        self
     }
 
     /// As [`Self::at`], its senses saying as much as `pace` allows.
@@ -516,6 +545,7 @@ impl Sensing {
             return Vec::new();
         }
         held.cells.clear();
+        self.tray.stand(&held.cells, now);
         let covered = !held.cover.is_empty();
         held.cover.clear();
         drop(held);
@@ -650,6 +680,7 @@ impl Sensing {
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
+        self.tray.stand(was, now);
         drop(held);
         if changed {
             self.told.send_modify(|said| *said += 1);
@@ -810,6 +841,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if let Some(why) = why {
             said!("mycelium: {why}");
         }
+        self.sensing.tray.opened(&open);
+        if let Some(why) = &self.sensing.unrested {
+            said!("mycelium: {why}");
+        }
         let mut told = self.said.sessions.subscribe();
         loop {
             let gathered = tokio::time::Instant::now();
@@ -847,6 +882,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         for line in lines {
             said!("{line}");
         }
+        self.rest_tray().await;
     }
 
     /// What each cell of this machine is taken to sense, by its session,
@@ -908,7 +944,7 @@ mod tests {
 
     /// A table opening tern to every cell and skiff to the unfenced, in
     /// a file under `folder` this account alone can write.
-    fn table_in(folder: &std::path::Path) -> PathBuf {
+    fn table_in(folder: &Path) -> PathBuf {
         let file = folder.join("senses.json");
         let text = json!({"open": [TERN], "unfenced": [SKIFF]}).to_string();
         fs::write(&file, text).expect("written");
@@ -993,7 +1029,7 @@ mod tests {
     /// there looks at, that the pi `owner`, by its id and when it
     /// started, began in the environment `environ` and holds the log of
     /// `session` open: all a look needs to prove it owns that session.
-    fn runs_pi(dir: &std::path::Path, owner: (i32, u64), session: &str, environ: &str) {
+    fn runs_pi(dir: &Path, owner: (i32, u64), session: &str, environ: &str) {
         let (pid, ticks) = owner;
         let process = dir.join("proc").join(pid.to_string());
         fs::create_dir_all(process.join("fd")).expect("its folder is made");
@@ -1023,7 +1059,7 @@ mod tests {
     /// A node on skiff reading its table of open units from `dir`, and
     /// looking at the processes and pi's logs that [`runs_pi`] writes
     /// there: none, until it does.
-    fn sensing_node(dir: &std::path::Path) -> Shared<Memory> {
+    fn sensing_node(dir: &Path) -> Shared<Memory> {
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
         given.senses = Some(table_in(dir));
         given.runs.declarers = declarers();
@@ -1712,7 +1748,7 @@ mod tests {
         assert_eq!(sensing.keep(each(0..50), 1).len(), 50);
         assert_eq!(counted(), 50, "a count for each session that said a line");
         // One of them says a sense more, which waits and is told.
-        let more = [format!("{TERN}/0"), format!("{TERN}/more")];
+        let more = [format!("{TERN}/0"), format!("{TERN}/50")];
         let told = sensing.keep(one("cell0000", &more), 2);
         assert_eq!(told.len(), 2, "49 lowered in one line, one told: {told:?}");
         assert_eq!(
@@ -1770,11 +1806,14 @@ mod tests {
         };
         let sensing = Sensing::paced(None, pace);
         let cells = |sessions: &[(&str, usize)]| -> BTreeMap<String, Cell> {
+            // Each sense is of a change by a number of its own: the
+            // place of its session, then its own.
             sessions
                 .iter()
-                .flat_map(|(session, senses)| {
+                .enumerate()
+                .flat_map(|(at, (session, senses))| {
                     let said: Vec<String> = (0..*senses)
-                        .map(|sense| format!("{TERN}/{session}{sense}"))
+                        .map(|sense| format!("{TERN}/{}{sense}", at + 1))
                         .collect();
                     one(session, &said)
                 })
@@ -1804,10 +1843,10 @@ mod tests {
         assert_eq!(
             lines,
             [
-                format!("mycelium: ZZZZ senses {TERN}/zzzz0 (sense@0)"),
-                format!("mycelium: ZZZZ senses {TERN}/zzzz1 (sense@1)"),
-                format!("mycelium: ZZZZ senses {TERN}/zzzz2 (sense@2)"),
-                format!("mycelium: AAA5 senses {TERN}/aaa50 (sense@0)"),
+                format!("mycelium: ZZZZ senses {TERN}/50 (sense@0)"),
+                format!("mycelium: ZZZZ senses {TERN}/51 (sense@1)"),
+                format!("mycelium: ZZZZ senses {TERN}/52 (sense@2)"),
+                format!("mycelium: AAA5 senses {TERN}/60 (sense@0)"),
             ],
             "with room for both, the longest waiting is taken first"
         );
@@ -1876,6 +1915,90 @@ mod tests {
             "the next gathering finds every sense as it was, and says nothing"
         );
         assert!(!sensing.behind(), "after which nothing waits");
+    }
+
+    #[test]
+    fn a_sense_its_source_can_never_answer_is_refused_so_no_cell_waits_on_it() {
+        let said = [
+            &format!("{TERN}/12 on=checks")[..],
+            &format!("{TERN}/12 title=words"),
+            &format!("{TERN}/more"),
+            &format!("{TERN}/12 checks=green"),
+            &format!("{TERN} review=asked"),
+        ];
+        let cell = taken("AAAAAA", &said, Kind::None);
+        assert_eq!(
+            units(&cell),
+            [format!("{TERN}/12"), TERN.to_owned()],
+            "a sense of a change, or of all a repository's, that names its fields is taken"
+        );
+        let refused: Vec<(&str, &str)> = cell
+            .refused
+            .iter()
+            .map(|refused| (&refused.id[..], &refused.why[..]))
+            .collect();
+        assert_eq!(
+            refused,
+            [
+                ("sense@1", "changes has no field title"),
+                (
+                    "sense@2",
+                    "a change of changes goes by a number, changes/HOST/OWNER/NAME/NUMBER"
+                ),
+                (
+                    "sense@3",
+                    "the field checks holds one of none, pending, passing, failing, and its \
+                     term names none it could"
+                ),
+            ],
+            "one naming a field or a value the source has none of, or a change by no number, \
+             is refused by its id, saying why"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cell_reads_what_it_is_told_and_no_other_session_does() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let (one, other) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
+        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&skiff]), true);
+        shared.gather_senses_once(&open).await;
+        // The pi that owns AAAAAA's session asks.
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("the session that is the cell reads its senses: {read:?}");
+        };
+        let said: Vec<&Value> = records.iter().map(|record| &record["said"]).collect();
+        assert_eq!(said, [&json!(tern)], "its own, and no other cell's");
+        let after = records[0]["seq"].as_u64().expect("a count");
+        assert_eq!(
+            shared.sensed("AAAAAA".to_owned(), after).await,
+            Ok(Response::Sensed(Vec::new())),
+            "and nothing that hasn't moved since the count it read"
+        );
+        let unheld = |read: crate::wire::Reply| match read {
+            Ok(Response::Unheld(why)) => why,
+            other => panic!("told it holds none: {other:?}"),
+        };
+        assert_eq!(
+            unheld(shared.sensed("BBBBBB".to_owned(), 0).await),
+            "the session that asks isn't the cell it names",
+            "an address is no secret, so naming another's reads nothing of it"
+        );
+        (shared.client, shared.client_started) = (Some(4), None);
+        let stranger = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+        assert!(stranger.contains("no session"), "{stranger}");
+        (shared.client, shared.client_started) = (None, None);
+        unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
     }
 
     #[tokio::test]
