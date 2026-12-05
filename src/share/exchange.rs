@@ -9548,6 +9548,95 @@ mod tests {
         );
     }
 
+    // Our council on the copy that begins the other, 5 December: the
+    // settler took the other's longer copy at the version joining both,
+    // and the other end, holding those bytes already, kept its own
+    // version. A wait on the settler for the quest to reach it then read
+    // the file behind for good, and the other end's next change that was
+    // no append read as written apart, though the settler wrote nothing
+    // since: undone on the end that made it and told as a clash.
+    #[test]
+    fn a_copy_the_settler_took_is_held_at_one_version_on_both_ends() {
+        const DAY: &str = "attachments/journey/2026-12-05-from-skiff.md";
+        let key = format!("record/{DAY}");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write(DAY, "one\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        kestrel.write(DAY, "one\ntwo\n");
+        skiff.write(DAY, "one\ntwo\nthree\n");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+
+        let ledger = |machine: &Machine| machine.places.ledgers().hold(QUEST).expect("held").ledger;
+        let (ours, theirs) = (ledger(&kestrel), ledger(&skiff));
+        assert_eq!(
+            ours.files[&key].state(),
+            theirs.files[&key].state(),
+            "the end whose copy was taken holds it at the version it was taken at"
+        );
+        assert_eq!(
+            ours.theirs["skiff"].get(&key),
+            Some(&ours.files[&key].state()),
+            "and says so, so a wait for the quest to reach it reads the file held"
+        );
+
+        // So a change there that is no append is a change to one copy.
+        skiff.write(DAY, "one\nTWO\nthree\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        let held = |machine: &Machine| machine.read(DAY);
+        assert_eq!(
+            (held(&kestrel).as_deref(), held(&skiff).as_deref()),
+            (Some("one\nTWO\nthree\n"), Some("one\nTWO\nthree\n")),
+            "what the other end then mends within is taken, not undone"
+        );
+        assert!(
+            none_beside(&kestrel, DAY, "skiff") && none_beside(&skiff, DAY, "kestrel"),
+            "with no copy put beside on either end"
+        );
+        let told = (far.findings(), near.findings());
+        assert_eq!(told, (Vec::new(), Vec::new()), "and nothing told");
+    }
+
+    // A README merges only where its sessions and trees alone differ, so
+    // one a node added a line to went beside the settler's earlier copy,
+    // told as written apart, as no other file whose one copy begins the
+    // other does.
+    #[test]
+    fn a_nodes_readme_that_only_goes_on_from_the_settlers_is_taken() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        kestrel.write("README.md", "# Shared\n\nA note.\n");
+        skiff.write("README.md", "# Shared\n\nA note.\n\nAnd one more.\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+
+        let longer = Some("# Shared\n\nA note.\n\nAnd one more.\n");
+        let held = |machine: &Machine| machine.read("README.md");
+        assert_eq!(
+            (held(&kestrel).as_deref(), held(&skiff).as_deref()),
+            (longer, longer),
+            "the longer README is taken by the end that settles"
+        );
+        assert!(
+            none_beside(&kestrel, "README.md", "skiff"),
+            "with no copy put beside it"
+        );
+        let told = (far.findings(), near.findings());
+        assert_eq!(told, (Vec::new(), Vec::new()), "and nothing told");
+    }
+
     #[test]
     fn a_document_kept_beside_is_told_of_escaped() {
         let skiff = Machine::new("skiff");
