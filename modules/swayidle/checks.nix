@@ -120,9 +120,9 @@
   # unit of the session's own takes the mark down as the session stops,
   # once swayidle-away has, and a switch leaves that unit be: stopping it
   # would take the mark from under Joel's hands. The desktop's VM test
-  # ends a session whose watcher died; this holds the shape that makes
-  # the order, on both units: each stops with the session, and the mark's
-  # after the watcher.
+  # ends a session whose watcher is killed as it stops; this holds the
+  # shape that makes the order, on both units: each stops with the
+  # session, and the mark's after the watcher.
   the-mark-goes-with-the-session =
     let
       units = (account graphical).systemd.user.services;

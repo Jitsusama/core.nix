@@ -39,7 +39,8 @@ finds=$stand_ins/bin:${touch%/*}
 # Runs the script with the mark up or down before it and the watcher ended
 # as systemd names it, or `unsaid` for nothing saying how, and checks the
 # mark is then up or down as expected, and that it said how the watcher
-# ended only where it put the mark up.
+# ended only where it put the mark up, in one line and no more: a program
+# it couldn't find would say so beside it and the script carry on.
 expect() {
   local want=$1 before=$2 result=$3
   rm -f "$mark" "$said" "$told"
@@ -58,11 +59,15 @@ expect() {
   [[ ! -e $said ]] || fails "asked systemd something $when: $(< "$said")"
   if [[ $result == success ]]; then
     [[ ! -s $told ]] || fails "said something $when: $(< "$told")"
+    return
   elif [[ $result == unsaid ]]; then
     grep -q 'nothing saying how' "$told" || fails "didn't say why the mark is up $when"
   else
     grep -q -- "ended as $result" "$told" || fails "didn't say why the mark is up $when"
   fi
+  local lines
+  lines=$(wc -l < "$told")
+  [[ $lines == 1 ]] || fails "said more than why the mark is up $when: $(< "$told")"
 }
 
 # A switch restarts the watcher cleanly while the session carries on, and

@@ -220,9 +220,18 @@ def test_a_restart_of_swayidle_away_marks_nobody_at_the_machine(desktop: Desktop
         desktop.as_account(f"rm -f {HERE}")
 
 
-# Where the account's journal stood before a watcher was killed, so what it is read for was
-# said since.
-KILLED_FROM = "$XDG_RUNTIME_DIR/watcher-killed-from"
+def journal_now(desktop: Desktop) -> str:
+    """Mark the point the account's whole journal has reached, as Desktop.mark does the shell's."""
+    said = desktop.as_account("journalctl --user --lines=1 --show-cursor --output=cat")
+    return said.rsplit("-- cursor: ", 1)[1].strip()
+
+
+def watcher_said_it_died(desktop: Desktop, since: str) -> str:
+    """Give a command that holds once the journal past a point says a watcher was killed."""
+    return desktop.in_session(
+        f"journalctl --user --after-cursor={shlex.quote(since)}"
+        " | grep -q 'swayidle-away ended as signal'"
+    )
 
 
 def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> None:
@@ -238,20 +247,13 @@ def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> No
     desktop.as_account(f"rm -f {HERE}")
     try:
         desktop.as_account("systemctl --user start swayidle-away")
-        desktop.as_account(
-            f"journalctl --user -n 0 --show-cursor | sed -n 's/^-- cursor: //p' > {KILLED_FROM}"
-        )
-        desktop.as_account(f"test -s {KILLED_FROM}")
+        since = journal_now(desktop)
         desktop.as_account("systemctl --user kill --signal=KILL swayidle-away")
         machine.wait_until_succeeds(
             desktop.in_session(f"test -e {HERE}"), timeout=timedelta(seconds=30)
         )
         machine.wait_until_succeeds(
-            desktop.in_session(
-                f'journalctl --user --after-cursor="$(cat {KILLED_FROM})"'
-                " | grep -q 'swayidle-away ended as signal'"
-            ),
-            timeout=timedelta(seconds=30),
+            watcher_said_it_died(desktop, since), timeout=timedelta(seconds=30)
         )
         machine.wait_until_succeeds(
             desktop.in_session("systemctl --user is-active swayidle-away"),
@@ -259,52 +261,6 @@ def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> No
         )
     finally:
         desktop.as_account("systemctl --user stop swayidle-away || true")
-        desktop.as_account(f"rm -f {HERE} {KILLED_FROM}")
-
-
-def test_the_mark_goes_with_a_session_whose_swayidle_away_died(desktop: Desktop) -> None:
-    """Ending the session takes the mark down, though its watcher died just before.
-
-    A watcher that dies as the compositor goes puts the mark up, which would stand for a
-    session that is over. The session's own unit takes the mark down once swayidle-away has
-    stopped, and no watcher is left starting for a session that ended. The session's systemd
-    side here is graphical-session.target, which the stand-in compositor starts and other
-    units go on needing once that has stopped, so the target itself is stopped, as it is
-    when a session ends; starting the compositor and the shell again gives the areas after
-    this one their session back.
-    """
-    machine = desktop.machine
-    try:
-        # The session wanted the mark's unit as it started: nothing here starts it.
-        desktop.as_account("systemctl --user is-active mark-goes-with-the-session")
-        desktop.as_account("systemctl --user start swayidle-away")
-        desktop.as_account("systemctl --user kill --signal=KILL swayidle-away")
-        machine.wait_until_succeeds(
-            desktop.in_session(f"test -e {HERE}"), timeout=timedelta(seconds=30)
-        )
-        desktop.as_account("systemctl --user stop graphical-session.target")
-        machine.wait_until_fails(
-            desktop.in_session("systemctl --user is-active graphical-session.target"),
-            timeout=timedelta(seconds=30),
-        )
-        # Neither is running, starting or waiting to start again.
-        machine.wait_until_fails(
-            desktop.in_session(
-                "systemctl --user show -p ActiveState --value"
-                " swayidle-away mark-goes-with-the-session"
-                " | grep -Eqx 'active|activating|deactivating|reloading'"
-            ),
-            timeout=timedelta(seconds=30),
-        )
-        desktop.as_account(f"test ! -e {HERE}")
-    finally:
-        desktop.as_account("systemctl --user stop swayidle-away || true")
-        desktop.as_account(f"rm -f {HERE}")
-        desktop.as_account("systemctl --user start compositor")
-        desktop.as_account("systemctl --user start quickshell")
-        machine.wait_until_succeeds(
-            desktop.in_session("qs ipc show | grep -q launcher"), timeout=timedelta(seconds=120)
-        )
         desktop.as_account(f"rm -f {HERE}")
 
 
@@ -600,6 +556,106 @@ def test_the_lock_holds_when_the_shell_restarts_and_only_for_its_niri(desktop: D
     desktop.as_account(f"echo $XDG_RUNTIME_DIR/niri.wayland-1.1.sock > {holder}")
     desktop.as_account(f"echo locked > {LOCKED}")
     started_unlocked()
+
+
+# Where a unit's settings are kept for this boot alone. One here has systemd stop
+# swayidle-away by a kill, as a compositor that went leaves it dying, not ended cleanly, and
+# holds what the unit runs after it for a second.
+STOPPED_BY_A_KILL = "$XDG_RUNTIME_DIR/systemd/user/swayidle-away.service.d"
+
+
+def state_is(unit: str, states: str) -> str:
+    """Give a command that holds while systemd says the unit's state is one of these."""
+    return f"systemctl --user show -p ActiveState --value {unit} | grep -Eqx '{states}'"
+
+
+def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
+    desktop: Desktop,
+) -> None:
+    """Ending the session takes the mark down, though its watcher dies as the session goes.
+
+    A watcher that dies as the compositor goes puts the mark up, which would stand for a
+    session that is over. The session's own unit takes the mark down once swayidle-away has
+    stopped, and no watcher is left starting for a session that ended. The watcher here is
+    stopped by a kill, so the stop itself is the end that puts the mark up: the mark is
+    down before it, the journal says the watcher died inside it, and only the mark's unit
+    stopping after the watcher leaves it down. What the watcher's unit runs once it has
+    ended waits a second first, so a mark's unit stopped beside the watcher, not after it,
+    would have taken the mark down before it was put up. The two are first stopped by name,
+    since a session ending stops its target between them, which orders them by itself: by
+    name only the mark's unit saying it starts before the watcher does. The watcher is named
+    first, so its stop is under way as the mark's is asked. The session's systemd side is
+    graphical-session.target, which the stand-in compositor starts and other units go on
+    needing once that has stopped, so the target itself is stopped, as it is when a session
+    ends. It is the one test that takes the whole session down, so it comes last but for the
+    read of the shell's journal. Starting the compositor and the shell again gives that read
+    its session back, the shell being the one unit here that the session doesn't start: the
+    watcher stays down, since this desktop has no session start it (desktop.nix).
+    """
+    machine = desktop.machine
+    down = " && ".join(
+        [
+            state_is("graphical-session.target", "inactive"),
+            state_is("mark-goes-with-the-session", "inactive"),
+            # A watcher killed as it was stopped ends as failed, and none starts after it.
+            state_is("swayidle-away", "failed|inactive"),
+        ]
+    )
+    units = "swayidle-away mark-goes-with-the-session graphical-session.target"
+
+    def a_watcher_dies_as_these_stop(stopped: str) -> None:
+        """Stop these with the mark down and a watcher running, which dies inside the stop."""
+        desktop.as_account(f"rm -f {HERE}")
+        desktop.as_account("systemctl --user start swayidle-away")
+        since = journal_now(desktop)
+        desktop.as_account(f"test ! -e {HERE}")
+        desktop.as_account(f"systemctl --user stop {stopped}")
+        machine.wait_until_succeeds(
+            watcher_said_it_died(desktop, since), timeout=timedelta(seconds=30)
+        )
+
+    try:
+        # The session wanted the mark's unit as it started: nothing here starts it.
+        desktop.as_account("systemctl --user is-active mark-goes-with-the-session")
+        # The unit's own line for what it runs once it has ended goes back in after the wait.
+        settings = (
+            "[Service]\\nKillSignal=SIGKILL\\n"
+            "ExecStopPost=\\nExecStopPost=%s 1\\nExecStopPost=%s\\n"
+        )
+        kept = f"{STOPPED_BY_A_KILL}/kill.conf"
+        desktop.as_account(
+            "post=$(systemctl --user cat swayidle-away | sed -n 's/^ExecStopPost=//p')"
+            f' && test -n "$post" && mkdir -p {STOPPED_BY_A_KILL}'
+            f' && printf \'{settings}\' "$(command -v sleep)" "$post" > {kept}'
+            " && systemctl --user daemon-reload"
+            " && systemctl --user show -p ExecStopPost swayidle-away | grep -q sleep"
+        )
+        a_watcher_dies_as_these_stop("swayidle-away mark-goes-with-the-session")
+        desktop.as_account(f"test ! -e {HERE}")
+        desktop.as_account("systemctl --user start mark-goes-with-the-session")
+        a_watcher_dies_as_these_stop("graphical-session.target")
+        try:
+            machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
+        except Exception:
+            # Which of the three stayed up is the whole of why, and the wait can't say.
+            print(desktop.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
+            raise
+        desktop.as_account(f"test ! -e {HERE}")
+    finally:
+        desktop.as_account(
+            f"rm -rf {STOPPED_BY_A_KILL}; systemctl --user daemon-reload;"
+            " systemctl --user reset-failed swayidle-away; true"
+        )
+        desktop.as_account(f"rm -f {HERE}")
+        desktop.as_account("systemctl --user start compositor")
+        desktop.as_account("systemctl --user start quickshell")
+        machine.wait_until_succeeds(
+            desktop.in_session("qs ipc show | grep -q launcher"), timeout=STARTING
+        )
+        # The session is back, not the shell alone, which is started by hand above.
+        desktop.as_account(
+            "systemctl --user is-active graphical-session.target mark-goes-with-the-session"
+        )
 
 
 def test_quickshell_warned_of_nothing_it_drew_all_along(desktop: Desktop) -> None:
