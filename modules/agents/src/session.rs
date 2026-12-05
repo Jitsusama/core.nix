@@ -342,8 +342,9 @@ impl JoelCan {
 }
 
 /// The kind of want a secret ask is, as the harness says it and mycelium's
-/// node reads it (its `src/node/secret_asks.rs` at the commit this flake
-/// pins): a miss here falls to the kinds that are Joel's.
+/// node reads it. A miss here falls to the kinds that are Joel's, so a check
+/// holds this line, the shell's and the node core locks to one spelling
+/// (checks.nix).
 const SECRET_ASK: &str = "secret-ask";
 
 /// Whether a session's want is truly on Joel (Waiting.asksJoel). A yes it
@@ -352,10 +353,14 @@ const SECRET_ASK: &str = "secret-ask";
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not. A question from a session another orchestrates is put
 /// to its orchestrator, who brings Joel what's his. A secret a session
-/// asks for is never his here: its own harness, or the node at home for a
-/// session on another machine (mycelium's `--secret-asks-with`), shows him
-/// the ask and takes his yes, and nothing he presses here would answer it,
-/// so listing it would ask him twice for one thing. The harness keeps that
+/// asks for is never his as a want: the ask itself is put to him where his
+/// yes releases it, a session here's as one of For You's things to do
+/// (modules/secret-asks' Asks.qml) and one on another machine's by a node
+/// given a command for it (mycelium's `--secret-asks-with`, which this
+/// tree passes to no node yet), so its want beside that would ask him
+/// twice, with no answer here that releases anything. Where neither is
+/// set up the ask is shown nowhere on this machine, and the session's
+/// drawer alone says what it waits for. The harness keeps that
 /// kind out of the one want a presence leads with, so a session asking for
 /// a secret still leads with what else it asks him; were one to lead with
 /// it, the rest would wait unseen behind it until the secret is settled.

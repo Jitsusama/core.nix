@@ -656,11 +656,8 @@ mod tests {
 
     #[test]
     fn a_session_asking_for_a_secret_has_no_want_record() {
-        // One offering answers, as no secret ask does: served, Joel's Return here would be
-        // steered at it as a yes, away from the dialog that shows him what is asked.
         let secret = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
-            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
-            "ask": {"choices": [{"value": "yes"}]}});
+            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh"});
         let wants = served(&[
             asking("ROOM", "running", &secret),
             asking("MOORED", "parked", &secret),
@@ -671,11 +668,6 @@ mod tests {
             served,
             [&json!("SKIFF")],
             "Needs You lists the yes alone, a secret asked for running or parked left out"
-        );
-        let answer = json!({"ask": "answer", "address": "ROOM", "value": "yes"});
-        assert!(
-            matches!(answer_of(&answer, &wants, 0), Some(Err(_))),
-            "and an answer to it from here is refused"
         );
     }
 
