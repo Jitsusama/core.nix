@@ -5032,6 +5032,9 @@ onLinux {
         "share Want"
         "share Piece"
         "share File"
+        # Another machine asking by name for a file of a quest's scratch
+        # withheld for its size, which this node then offers it.
+        "share Name"
       ];
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;

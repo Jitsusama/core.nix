@@ -41,8 +41,10 @@ const WAITS_AT_MOST: Duration = Duration::from_hours(1);
 /// How long after the last refusal a stretch of them ends, so the next
 /// starts its count again: a refused follower asks again within a minute,
 /// or at heads the machine already runs at its usual every, at most twenty
-/// minutes on (`follow`),
-/// so a longer gap means another check refused first, or the machine slept.
+/// minutes on (`follow`), or for a system built elsewhere once its hold
+/// and its door command have run (`follow::REFUSED_AGAIN`, asserted
+/// under this), so a longer gap means another check refused first, or the
+/// machine slept.
 pub(crate) const A_STRETCH_ENDS_AFTER: u64 = 30 * 60;
 
 /// What the machine is busy with, when any of its busy commands says so,

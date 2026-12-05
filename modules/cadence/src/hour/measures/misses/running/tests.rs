@@ -1,4 +1,4 @@
-use super::hosts::{host_unit, listed_host, runtime, shown_host, unit_runtime};
+use super::hosts::{host_named, host_unit, listed_host, runtime, shown_host, unit_runtime};
 use super::*;
 
 mod harness;
@@ -251,6 +251,19 @@ fn a_runtime_build_that_only_lists_the_patches_changed_is_left_to_them() {
     assert!(
         !only_lists(other, &files),
         "a line listing a patch the merge didn't change was taken for its own"
+    );
+}
+
+#[test]
+fn a_host_is_named_as_its_roster_names_it() {
+    assert_eq!(
+        [
+            host_named("pi-host-work-background.service"),
+            host_named("pi-host-down@pi-host-work-attended.service"),
+            host_named("pi-host-work.service"),
+        ],
+        [Some("work-background"), None, None],
+        "a host wasn't named by its unit's realm and kind, or a unit not a host's was named"
     );
 }
 
