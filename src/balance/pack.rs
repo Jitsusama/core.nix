@@ -334,6 +334,21 @@ mod tests {
         machine
     }
 
+    /// `machine` with `cores` and as many GiB of memory, `used` of them.
+    fn sized(mut machine: Machine, cores: u32, used: u64) -> Machine {
+        let memory = u64::from(cores) * GIB;
+        machine.cpu.cores = Some(cores);
+        machine.memory = Some(memory);
+        machine.room.as_mut().expect("a room").memory_available = memory - used * GIB;
+        machine
+    }
+
+    /// `machine` under pressure, so over a limit and with no room.
+    fn pressed(mut machine: Machine) -> Machine {
+        machine.room.as_mut().expect("a room").pressure.cpu = 80.0;
+        machine
+    }
+
     fn pack(machines: &[Machine]) -> Value {
         let no_sessions: [Session; 0] = [];
         serde_json::to_value(read(machines, &no_sessions, now())).expect("a reading")["pack"]
@@ -470,7 +485,12 @@ mod tests {
             json!({
                 "machines": 5, "roomy": 4,
                 "overhead_cores": 96, "overhead_by": "largest",
-                "unsaid": ["skiff", "tern", "wren", "kestrel"],
+                "unsaid": [
+                    {"machine": "skiff", "lacks": ["busy_share"]},
+                    {"machine": "tern", "lacks": ["runs_in_hand"]},
+                    {"machine": "wren", "lacks": ["fresh_facts"]},
+                    {"machine": "kestrel", "lacks": ["memory"]},
+                ],
                 "cores": null, "cores_taken": null,
                 "memory": null, "memory_used": null,
                 "emptiest": null, "verdict": null,
@@ -537,6 +557,267 @@ mod tests {
             line["pack"]["emptiest"],
             json!({"machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0}),
             "a machine holds the more of what its node counts and the mesh knows there"
+        );
+    }
+
+    // The council's round on the first reading: what follows pins what
+    // it found untried or wrong.
+    #[test]
+    fn the_verdict_turns_exactly_where_the_overhead_is_met() {
+        let two = |taken| {
+            [
+                machine("osprey", taken, 0.0, 40, 2),
+                machine("skiff", 1, 0.0, 40, 1),
+            ]
+        };
+        assert_eq!(
+            (verdict(&two(95)), verdict(&two(96))),
+            (json!("as_is"), json!("one_more")),
+            "ninety-six free of two machines is the overhead kept, and one fewer is not"
+        );
+        let three = |taken| {
+            [
+                machine("osprey", taken, 0.0, 40, 2),
+                machine("skiff", 0, 0.0, 40, 1),
+                machine("tern", 1, 0.0, 40, 2),
+            ]
+        };
+        assert_eq!(
+            (verdict(&three(95)), verdict(&three(96))),
+            (json!("one_fewer"), json!("as_is")),
+            "ninety-six taken and ninety-six kept fill the two left, and one more doesn't fit"
+        );
+        // The emptiest by sessions has the work: it still counts.
+        let its_own = [
+            machine("osprey", 1, 0.0, 40, 2),
+            machine("skiff", 96, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 2),
+        ];
+        assert_eq!(
+            (
+                verdict(&its_own),
+                pack(&its_own)["emptiest"]["machine"].clone()
+            ),
+            (json!("as_is"), json!("skiff")),
+            "the work of the one that would go moves to the rest, so it is counted"
+        );
+        assert_eq!(
+            verdict(&[machine("osprey", 0, 0.02, 40, 1)]),
+            json!("one_more"),
+            "one machine alone wants another once a whole core of it is busy, run or none"
+        );
+    }
+
+    #[test]
+    fn machines_of_unlike_size_keep_the_largest_of_those_left() {
+        let small = |name, taken| sized(machine(name, taken, 0.0, 0, 1), 8, 2);
+        let large = machine("osprey", 0, 0.0, 0, 0);
+        let fits = [large.clone(), small("skiff", 4), small("tern", 4)];
+        assert_eq!(
+            pack(&fits),
+            json!({
+                "machines": 3, "roomy": 3,
+                "overhead_cores": 96, "overhead_by": "largest",
+                "cores": 112, "cores_taken": 8.0,
+                "memory": 400 * GIB, "memory_used": 4 * GIB,
+                "emptiest": {
+                    "machine": "osprey", "sessions": 0, "cores": 96, "cores_taken": 0.0,
+                },
+                "verdict": "one_fewer",
+            }),
+            "the largest gone, eight taken and the eight the rest would keep fit in sixteen"
+        );
+        let tight = [large, small("skiff", 5), small("tern", 4)];
+        assert_eq!(
+            verdict(&tight),
+            json!("as_is"),
+            "nine taken and eight kept don't fit in sixteen"
+        );
+    }
+
+    #[test]
+    fn no_machine_with_room_wants_one_more_whatever_fits() {
+        let none = [
+            pressed(machine("osprey", 0, 0.0, 40, 2)),
+            pressed(machine("skiff", 0, 0.0, 40, 1)),
+            pressed(machine("tern", 0, 0.0, 40, 2)),
+        ];
+        // One that costs nothing has room, and is none of theirs.
+        let mut free = machine("wren", 0, 0.0, 40, 0);
+        free.declared = None;
+        let mut with_free = none.to_vec();
+        with_free.push(free);
+        assert_eq!(
+            (verdict(&with_free), pack(&with_free)["roomy"].clone()),
+            (json!("one_more"), json!(0)),
+            "idle cores that would fit on two, and none of the three has room"
+        );
+    }
+
+    #[test]
+    fn the_only_machine_with_room_is_not_the_one_to_go() {
+        let machines = [
+            pressed(machine("osprey", 20, 0.0, 40, 3)),
+            machine("skiff", 0, 0.0, 40, 0),
+            pressed(machine("tern", 20, 0.0, 40, 3)),
+        ];
+        assert_eq!(
+            (
+                verdict(&machines),
+                pack(&machines)["roomy"].clone(),
+                pack(&machines)["emptiest"]["machine"].clone()
+            ),
+            (json!("as_is"), json!(1), json!("skiff")),
+            "forty taken and ninety-six kept fit in the two left, and neither has room"
+        );
+        let mut roomier = machines.clone();
+        roomier[0].room.as_mut().expect("a room").pressure.cpu = 0.0;
+        assert_eq!(
+            verdict(&roomier),
+            json!("one_fewer"),
+            "one of those left with room, the emptiest may go"
+        );
+    }
+
+    #[test]
+    fn a_share_no_machine_could_have_is_weighed_within_its_cores() {
+        let line = |machines: &[Machine]| {
+            let line = serde_json::to_string(&read(machines, &[], now())).expect("a line");
+            let kept: Reading = serde_json::from_str(&line).expect("a line kept reads back");
+            serde_json::to_value(kept.pack.expect("with its pack")).expect("a part")
+        };
+        let absurd = machine("skiff", 0, 1e308, 40, 0);
+        let over = line(&[machine("osprey", 0, 0.0, 40, 1), absurd]);
+        assert_eq!(
+            (
+                over["cores_taken"].clone(),
+                over["emptiest"]["cores_taken"].clone()
+            ),
+            (json!(96.0), json!(96.0)),
+            "more than all its cores busy is all of them, and its line still reads"
+        );
+        let mut below = machine("skiff", 0, -10.0, 40, 9);
+        let room = below.room.as_mut().expect("a room");
+        room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+        let under = line(&[
+            machine("osprey", 90, 0.0, 40, 1),
+            below,
+            machine("tern", 90, 0.0, 40, 2),
+        ]);
+        assert_eq!(
+            (under["cores_taken"].clone(), under["verdict"].clone()),
+            (json!(180.0), json!("as_is")),
+            "fewer than none busy takes nothing back from what the others have taken"
+        );
+    }
+
+    #[test]
+    fn a_pack_this_build_cant_read_leaves_the_rest_of_its_line() {
+        let machines = [machine("osprey", 0, 0.0, 40, 1)];
+        let mut line = serde_json::to_value(read(&machines, &[], now())).expect("a reading");
+        line["pack"]["overhead_by"] = json!("declared");
+        let kept: Reading = serde_json::from_value(line.clone()).expect("the line still reads");
+        assert_eq!(
+            (kept.pack, kept.machines.len(), kept.paid.is_some()),
+            (None, 1, true),
+            "a word of a later build spoils its part alone, never the loads beside it"
+        );
+        line["pack"] = json!("packed");
+        let kept: Reading = serde_json::from_value(line).expect("the line still reads");
+        assert_eq!(kept.pack, None, "as does a part in another shape");
+    }
+
+    #[test]
+    fn a_machine_within_another_is_weighed_as_its_host_alone() {
+        let mut guest = machine("skiff", 0, 0.0, 40, 1);
+        guest.declared.as_mut().expect("what it declares").within = Some(
+            serde_json::from_value(json!({"machine": "osprey", "file": "/run/host"}))
+                .expect("within"),
+        );
+        // As its node says it: its host's room, and no runs in hand.
+        guest.room.as_mut().expect("a room").in_hand = None;
+        let machines = [machine("osprey", 0, 0.0, 40, 1), guest];
+        assert_eq!(
+            pack(&machines),
+            json!({
+                "machines": 1, "roomy": 1,
+                "overhead_cores": 96, "overhead_by": "largest",
+                "cores": 96, "cores_taken": 0.0,
+                "memory": 384 * GIB, "memory_used": 40 * GIB,
+                "emptiest": null,
+                "verdict": "as_is",
+            }),
+            "its cores and memory are its host's, so it adds none and keeps no verdict back"
+        );
+    }
+
+    #[test]
+    fn each_figure_a_machine_doesnt_say_is_named_beside_it() {
+        let beside = |silent: Machine| {
+            let pack = pack(&[machine("osprey", 0, 0.0, 40, 1), silent]);
+            (pack["unsaid"].clone(), pack["verdict"].clone())
+        };
+        let lacks = |words: &[&str]| (json!([{"machine": "skiff", "lacks": words}]), Value::Null);
+        let skiff = || machine("skiff", 0, 0.0, 40, 1);
+        let mut ahead = skiff();
+        ahead.measured_at = "2026-11-15T23:42:00Z".to_owned();
+        assert_eq!(
+            beside(ahead),
+            lacks(&["fresh_facts"]),
+            "facts dated ahead are no newer"
+        );
+        let mut undated = skiff();
+        undated.measured_at = "lately".to_owned();
+        assert_eq!(
+            beside(undated),
+            lacks(&["fresh_facts"]),
+            "nor facts at no time it says"
+        );
+        let mut roomless = skiff();
+        roomless.room = None;
+        assert_eq!(
+            beside(roomless),
+            lacks(&["runs_in_hand", "room"]),
+            "no room says neither its runs in hand nor its memory in use"
+        );
+        let mut waiting = skiff();
+        let in_hand = waiting.room.as_mut().expect("a room").in_hand.as_mut();
+        let in_hand = in_hand.expect("runs in hand");
+        in_hand.waiting = 1;
+        in_hand.waiting_cores = Some(Cores { said: 0, unsaid: 1 });
+        assert_eq!(
+            beside(waiting),
+            lacks(&["runs_in_hand"]),
+            "a run waiting that said no cores"
+        );
+        let mut shared = skiff();
+        shared.declared.as_mut().expect("what it declares").cores = Some(8);
+        let in_hand = shared.room.as_mut().expect("a room").in_hand.as_mut();
+        in_hand.expect("runs in hand").cores.unsaid = 1;
+        assert_eq!(
+            beside(shared),
+            lacks(&["runs_in_hand"]),
+            "a run running that said none, on a machine that counts no cores busy"
+        );
+        let mut several = skiff();
+        several.measured_at = "2026-11-15T23:36:00Z".to_owned();
+        several.cpu.busy = Some(f64::NAN);
+        several.memory = Some(0);
+        assert_eq!(
+            beside(several),
+            lacks(&["fresh_facts", "busy_share", "memory"]),
+            "each thing lacking is said, in the one order"
+        );
+        let mut coreless = skiff();
+        coreless.cpu.cores = None;
+        let pack = pack(&[machine("osprey", 0, 0.0, 40, 1), coreless]);
+        assert_eq!(
+            (pack["unsaid"].clone(), pack["overhead_cores"].clone()),
+            (
+                json!([{"machine": "skiff", "lacks": ["cores"]}]),
+                Value::Null
+            ),
+            "one that shows no cores may be the largest, so the overhead is unknown"
         );
     }
 }
