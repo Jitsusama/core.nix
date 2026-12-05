@@ -12291,6 +12291,75 @@ mod tests {
         );
     }
 
+    // The seat that owns mycelium, 5 December: a worker's file is no
+    // larger than sixteen mebibytes and no more than eight are asked of
+    // it at once, but nothing bounded what it wrote of a quest in all,
+    // so a worker that kept naming new files filled this machine's disk
+    // sixteen mebibytes at a time.
+    #[test]
+    fn a_worker_writes_no_more_of_a_quest_than_its_bound_in_all() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        // What the worker wrote before, a mebibyte under its bound: a
+        // file of that length with nothing written, and the ledger's
+        // count of it.
+        let wrote = (1_u64 << 30) - (1 << 20);
+        let big = skiff.places.quests.join(QUEST).join("attachments/big.bin");
+        fs::create_dir_all(big.parent().expect("a file has a folder")).expect("made");
+        let sized = fs::File::create(big).and_then(|file| file.set_len(wrote));
+        sized.expect("a file of that length");
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{QUEST}.json"));
+        let read = fs::read(&ledger).expect("the quest's ledger");
+        let mut held: serde_json::Value = serde_json::from_slice(&read).expect("read");
+        held["written"] = serde_json::json!({"tern": {"attachments/big.bin": wrote}});
+        fs::write(&ledger, held.to_string()).expect("written");
+        let before = crate::lines::said().len();
+        let mut takes = |name: &str, text: &str| {
+            let key = format!("record/attachments/{name}");
+            let (said, body) = (terns(text, 1), Some(text.as_bytes()));
+            near.take_file(QUEST, &key, &said, body, None)
+                .expect("the worker's file is heard");
+        };
+        let past = "p".repeat(1 << 20);
+
+        takes("small.txt", "small\n");
+        takes("past.txt", &past);
+        takes("more.txt", &past);
+
+        assert_eq!(
+            skiff.read("attachments/small.txt").as_deref(),
+            Some("small\n"),
+            "a file that leaves the worker within its bound is taken"
+        );
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/past.txt"),
+                length("attachments/more.txt")
+            ),
+            (None, None),
+            "one that would take it past isn't, nor any after"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(QUEST) && line.contains("the most a worker may"))
+            .count();
+        assert_eq!(said, 1, "which the log says once a link");
+        let told = near.findings();
+        let told: Vec<&str> = told.iter().map(|draft| draft.text.as_str()).collect();
+        assert_eq!(
+            told.len(),
+            1,
+            "and the quest's sessions are told once: {told:?}"
+        );
+        let named = BTreeMap::from([("record/attachments/next.txt".to_owned(), terns("n", 1))]);
+        assert_eq!(
+            near.written_by_worker(QUEST, &named),
+            Vec::new(),
+            "and nothing more of the quest is asked of the worker on this link"
+        );
+    }
+
     // F18 too: a README's sessions are joined each against every other,
     // so a worker's README of many thousands held the quest's ledger for
     // as long as the worker cared to make it. Where either copy is past
