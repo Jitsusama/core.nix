@@ -61,8 +61,28 @@ impl Drop for Held {
     }
 }
 
+/// A claim a store gave out, named among those it and its copies hold
+/// ([`Store::claimed_here`]) from once it is taken until just before
+/// it is let go, so no machine is named whose claim another may hold.
+struct Claimed {
+    machine: String,
+    among: Arc<Mutex<BTreeSet<String>>>,
+    _held: Held,
+}
+
+impl Drop for Claimed {
+    fn drop(&mut self) {
+        (self.among.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
+    }
+}
+
 /// How what another machine says it is ends, beside its claim.
 const SAID: &str = ".machine";
+
+/// The file, beside the claims, that says until when a link apart from
+/// this machine's node last stood ([`Store::mark_apart`]). No machine's
+/// mark is named so, as each opens with its machine's name.
+const APART: &str = ".apart";
 
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
@@ -183,6 +203,10 @@ pub struct Folders {
     /// Each worker's messages that waited for their sender's presence
     /// as its link ended, until its next link takes them up.
     waited: super::waited::Kept,
+    /// Which far ends have each message a link lately spoke of.
+    far: super::far::Noted,
+    /// The machines whose claim this store and its copies hold now.
+    claimed: Arc<Mutex<BTreeSet<String>>>,
     /// What each worker's links left to be watched once they ended,
     /// until the machine's one watch takes it up.
     watched: super::left::Watched,
@@ -450,6 +474,8 @@ impl Folders {
             left: Arc::default(),
             own: Arc::default(),
             waited: super::waited::Kept::default(),
+            far: super::far::Noted::default(),
+            claimed: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
@@ -1171,7 +1197,20 @@ impl Store for Folders {
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
-        Ok(self.held(machine)?.map(|held| Box::new(held) as Claim))
+        let Some(held) = self.held(machine)? else {
+            return Ok(None);
+        };
+        let among = Arc::clone(&self.claimed);
+        (among.lock().unwrap_or_else(PoisonError::into_inner)).insert(machine.to_owned());
+        Ok(Some(Box::new(Claimed {
+            machine: machine.to_owned(),
+            among,
+            _held: held,
+        })))
+    }
+
+    fn claimed_here(&self) -> BTreeSet<String> {
+        (self.claimed.lock().unwrap_or_else(PoisonError::into_inner)).clone()
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
@@ -1228,6 +1267,14 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
+    fn apart_until(&self) -> Option<i64> {
+        mark_in(&self.claims.join(APART))
+    }
+
+    fn mark_apart(&self, at: i64) -> io::Result<()> {
+        write_whole(&self.claims, APART, &Value::from(at))
+    }
+
     fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String> {
         let Ok(name) = safe(machine) else {
             return BTreeSet::new();
@@ -1258,6 +1305,14 @@ impl Store for Folders {
 
     fn take_waited(&self, machine: &str, at_least: Option<Duration>) -> Vec<super::Waited> {
         self.waited.take(machine, at_least)
+    }
+
+    fn note_far_has(&self, machine: &str, id: &str, sent: bool) {
+        self.far.note(machine, id, sent);
+    }
+
+    fn far_has(&self, id: &str) -> Option<super::FarEnds> {
+        self.far.has(id)
     }
 
     fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {

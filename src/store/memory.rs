@@ -20,9 +20,21 @@ use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
-/// A store in memory, shared by its clones as the folders are.
+/// A store in memory, shared by its clones as the folders are, with
+/// what the folders keep in memory alone for the process that opened
+/// them.
 #[derive(Clone, Default)]
-pub struct Memory(Arc<Mutex<Held>>);
+pub struct Memory(Arc<Mutex<Held>>, Opened);
+
+/// What a store keeps only as it was opened, shared by its clones and
+/// by no store opened apart over what it holds ([`Memory::apart`]).
+#[derive(Clone, Default)]
+struct Opened {
+    /// Which far ends have each message a link lately spoke of.
+    far: super::far::Noted,
+    /// The machines whose claim it holds now.
+    claimed: Arc<Mutex<BTreeSet<String>>>,
+}
 
 #[derive(Default)]
 struct Held {
@@ -60,6 +72,9 @@ struct Held {
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
+    /// Until when a link apart from this machine's node last stood,
+    /// held as the folders hold it, for every store over them.
+    apart_until: Option<i64>,
     /// The messages held back from each machine, kept for its next link.
     kept_back: BTreeMap<String, BTreeSet<String>>,
     /// Each worker's messages that waited as its link ended, kept for
@@ -166,11 +181,23 @@ struct Claimed {
 
 impl Drop for Claimed {
     fn drop(&mut self) {
+        let opened = &self.store.1.claimed;
+        (opened.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
         self.store.held().claimed.remove(&self.machine);
     }
 }
 
 impl Memory {
+    /// This store opened apart, as a link another machine dialled opens
+    /// the mesh's folders in a process of its own, beside its machine's
+    /// node: it holds what the folders hold, as a clone does, and
+    /// nothing of what this one keeps in memory alone, the far ends its
+    /// links noted and the claims it holds.
+    #[must_use]
+    pub fn apart(&self) -> Self {
+        Self(Arc::clone(&self.0), Opened::default())
+    }
+
     /// Starts a session of this machine's, living or ended.
     pub fn start_here(&self, session: &str, body: Value, lives: bool) {
         self.miss_start(session, body, lives);
@@ -614,10 +641,17 @@ impl Store for Memory {
             return Ok(None);
         }
         drop(held);
+        let opened = &self.1.claimed;
+        (opened.lock().unwrap_or_else(PoisonError::into_inner)).insert(machine.to_owned());
         Ok(Some(Box::new(Claimed {
             store: self.clone(),
             machine: machine.to_owned(),
         })))
+    }
+
+    fn claimed_here(&self) -> BTreeSet<String> {
+        let claimed = self.1.claimed.lock();
+        claimed.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
@@ -679,6 +713,14 @@ impl Store for Memory {
         self.held().waited.take(machine, at_least)
     }
 
+    fn note_far_has(&self, machine: &str, id: &str, sent: bool) {
+        self.1.far.note(machine, id, sent);
+    }
+
+    fn far_has(&self, id: &str) -> Option<super::FarEnds> {
+        self.1.far.has(id)
+    }
+
     fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
         self.held().watched.hand(machine, leavings)
     }
@@ -689,6 +731,15 @@ impl Store for Memory {
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
         self.held().admitted.insert(machine.to_owned(), at);
+        Ok(())
+    }
+
+    fn apart_until(&self) -> Option<i64> {
+        self.held().apart_until
+    }
+
+    fn mark_apart(&self, at: i64) -> io::Result<()> {
+        self.held().apart_until = Some(at);
         Ok(())
     }
 

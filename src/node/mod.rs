@@ -90,6 +90,7 @@ pub use hub::{
 };
 mod link_end;
 mod network;
+mod nowhere;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
 mod secret_asks;
@@ -2110,6 +2111,7 @@ where
     );
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
+    let telling = tokio::spawn(shared.clone().tell_nowhere());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
@@ -2259,6 +2261,7 @@ where
     taking.shutdown().await;
     seeing_fences.abort();
     signalling.abort();
+    telling.abort();
     feeding.abort();
     sensing.abort();
     indexing.abort();
@@ -3990,6 +3993,9 @@ struct Shared<S> {
     /// ask that weighs who may reopen what waits for one begun after it
     /// ([`Shared::judged_since_asked`]).
     judgements: Arc<Judgements>,
+    /// The lines kept whose senders are told if they reach nobody
+    /// ([`nowhere`]).
+    nowhere: Arc<Mutex<nowhere::Watched>>,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -4177,6 +4183,7 @@ impl<S: Clone> Clone for Shared<S> {
             idling: Arc::clone(&self.idling),
             judged: self.judged.clone(),
             judgements: Arc::clone(&self.judgements),
+            nowhere: Arc::clone(&self.nowhere),
         }
     }
 }
@@ -5989,6 +5996,7 @@ impl<S: Store> Shared<S> {
             idling: Arc::default(),
             judged,
             judgements: Arc::default(),
+            nowhere: Arc::default(),
         };
         let kept = Kept {
             sharing,
@@ -7387,7 +7395,10 @@ impl<S: Store> Shared<S> {
 
     /// Reads a message that landed and sends it to those who hear it.
     fn read_message(&self, id: &str) {
-        let Some(message) = self.store.message(id).as_ref().and_then(mesh::message) else {
+        let Some(body) = self.store.message(id) else {
+            return;
+        };
+        let Some(message) = mesh::message(&body) else {
             return;
         };
         if !self.takes(&message) {
@@ -7401,6 +7412,9 @@ impl<S: Store> Shared<S> {
         if let Some(message) = inner.state.add_message(message) {
             inner.send_message(message);
             self.said.messages_moved();
+            drop(inner);
+            // Its sender is told if it reaches nobody in a minute.
+            self.watch_line(id, &body);
         }
     }
 
@@ -16277,6 +16291,8 @@ mod tests {
     // Kept apart, so the tests of machines made from demand don't grow
     // this file further.
     mod from_demand;
+    // Kept apart for the same reason: a line that reached nobody.
+    mod nowhere;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
