@@ -102,10 +102,11 @@ pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<U
 
 /// The units of `source` in the cover the node behind the worker
 /// socket at `socket` holds, in the order units sort by, giving up on
-/// any read or write taking longer than `within`. None is no error: no
-/// cell there senses that source. Its answer is read no further than
-/// [`LONGEST_COVER`], so whatever answers there can't make the asker
-/// hold a line without end.
+/// an ask not written whole, and an answer not read whole, `within`
+/// of when each began. None is no error: no cell there senses that
+/// source. Its answer is read no further than [`LONGEST_COVER`], so
+/// whatever answers there can't make the asker hold a line without
+/// end, nor wait on one.
 ///
 /// # Errors
 ///
@@ -117,50 +118,51 @@ pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<U
 /// ask; or when its answer holds no list of units, or a unit that is
 /// none.
 pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
-    use std::io::{BufRead as _, Read as _, Write as _};
+    use crate::client::{line_within, written_within};
     let source =
         self::source(source).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
     let stream = UnixStream::connect(socket).map_err(|error| {
         let nowhere = format!("no node answers at {}: {error}", socket.display());
         io::Error::new(error.kind(), nowhere)
     })?;
-    stream.set_read_timeout(Some(within))?;
-    stream.set_write_timeout(Some(within))?;
-    let mut line = Vec::new();
-    (&stream)
-        .write_all(b"{\"Wanted\":{}}\n")
-        .and_then(|()| {
-            // One byte past the bound is read, to tell a line that
-            // long from one longer.
-            io::BufReader::new((&stream).take(LONGEST_COVER + 1)).read_until(b'\n', &mut line)
-        })
-        .map_err(|error| {
-            // A read that ran out of time says only what the system
-            // calls it, which names neither the node nor the wait.
-            if matches!(
-                error.kind(),
-                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-            ) {
-                let waited = format!(
-                    "the node at {} didn't answer within {within:?}",
-                    socket.display()
-                );
-                return io::Error::new(error.kind(), waited);
-            }
-            // The node's socket failing is never this command's
-            // output failing, so it keeps no kind that reads as that.
-            io::Error::other(format!(
-                "the node at {} wasn't asked or didn't answer: {error}",
+    let mut reading = io::BufReader::new(&stream);
+    let mut answered = || line_within(&stream, &mut reading, LONGEST_COVER, within);
+    let line = match written_within(&stream, b"{\"Wanted\":{}}\n", within) {
+        Ok(()) => answered(),
+        // A node that refused the ask unread and hung up left its
+        // refusal to read behind the write that broke.
+        Err(broke) => match answered() {
+            Ok(left) if !left.is_empty() => Ok(left),
+            _ => Err(broke),
+        },
+    };
+    let line = line.map_err(|error| {
+        if error.kind() == io::ErrorKind::InvalidData {
+            return io::Error::other(format!(
+                "the node at {} said more than {LONGEST_COVER} bytes in one line, which is \
+                     more than any cover of a room's runs to, so it was read no further",
                 socket.display()
-            ))
-        })?;
-    if !line.ends_with(b"\n") && u64::try_from(line.len()).is_ok_and(|read| read > LONGEST_COVER) {
-        return Err(io::Error::other(format!(
-            "the node at {} said more than {LONGEST_COVER} bytes in one line, which is more \
-             than any cover of a room's runs to, so it was read no further",
+            ));
+        }
+        // A read that ran out of time says only what the system
+        // calls it, which names neither the node nor the wait.
+        if matches!(
+            error.kind(),
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+        ) {
+            let waited = format!(
+                "the node at {} didn't answer within {within:?}",
+                socket.display()
+            );
+            return io::Error::new(error.kind(), waited);
+        }
+        // The node's socket failing is never this command's
+        // output failing, so it keeps no kind that reads as that.
+        io::Error::other(format!(
+            "the node at {} wasn't asked or didn't answer: {error}",
             socket.display()
-        )));
-    }
+        ))
+    })?;
     let line = String::from_utf8_lossy(&line);
     // A node that went before its answer ended said nothing whole,
     // which is no answer to read and no sign of its build.
