@@ -81,6 +81,12 @@ let
   stimulatingNode =
     toString
       (linux (links // { stimuli = [ "github" ]; })).systemd.user.services.mycelium.Service.ExecStart;
+  # A machine opening a unit to its cells' senses: its home realm's node,
+  # and the reader that makes its rounds for it.
+  sensingUnits =
+    (linux (links // { senses.open = [ "changes/git.example/jsama" ]; })).systemd.user.services;
+  sensingNode = toString sensingUnits.mycelium.Service.ExecStart;
+  sensingReader = toString sensingUnits.sense-reader-changes.Service.ExecStart;
   # A key program in the store, named with a dot as a versioned package is,
   # and never built, since only its path is read.
   modelsKey = pkgs.writeShellScript "models-key-1.0" "echo 'Bearer stand-in'";
@@ -1503,6 +1509,7 @@ onLinux {
           linuxNode
           otherNode
           stimulatingNode
+          sensingNode
           lendingNode
           sleepingNode
           carryingNode
@@ -3459,7 +3466,7 @@ onLinux {
   # round is never a moment early for one.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, or a machine opening no change, or a Mac, has a reader."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -3513,6 +3520,9 @@ onLinux {
           unread = settings: (linux settings).systemd.user;
           hasReader =
             user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+          # What the switch says of the hosts an account opens and nothing
+          # reads.
+          warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -3540,13 +3550,31 @@ onLinux {
         && service.Slice == "background.slice"
         # Two realms' nodes to ask and tell, and three programs to run.
         && service.TimeoutStartSec == "315s"
+        # The first round a minute after the account's units start, which
+        # nothing else would begin, and each after from the last one's end.
+        && timers.sense-reader-changes.Timer.OnStartupSec == "1min"
         && timers.sense-reader-changes.Timer.OnUnitInactiveSec == "120s"
+        && timers.sense-reader-changes.Timer.AccuracySec == "1s"
         && timers.sense-reader-changes.Install.WantedBy == [ "timers.target" ]
         && !(services.sense-reader-changes ? Install)
         # Nothing of `changes` open, or another source's units alone.
         && !hasReader (unread both)
         && !hasReader (unread (both // { senses.unfenced = [ "mail/inbox" ]; }))
         && hasReader (unread (both // { senses.fenced = [ "changes/forge" ]; }))
+        # A machine with no node has nobody to ask what its cells sense.
+        && !hasReader (unread {
+          inherit (sensing) senses readers;
+        })
+        # git.example is opened and named with no program, so the switch
+        # says it is unread, and says nothing of a host a program reads, of
+        # a machine with no node, or of a Mac, where no reader runs.
+        && map (lib.hasInfix "changes of git.example to") (warnedOf home) == [ true ]
+        && warnedOf (linux (both // { senses.open = [ "changes/github.com/jsama/tern" ]; })) == [ ]
+        &&
+          warnedOf (linux {
+            inherit (sensing) senses readers;
+          }) == [ ]
+        && warnedOf (mac sensing) == [ ]
         # A Mac runs no reader, so GitHub's program isn't named on one.
         && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
         && !((mac sensing).launchd.agents ? sense-reader-changes)
@@ -4855,6 +4883,82 @@ onLinux {
       touch $out
     '';
 
+  # The changes reader asks each realm's node what its cells want read and
+  # hands it what was found, in mycelium's words and not its own: its unit
+  # gives the source and the realms, and sense-reader's round.rs the words
+  # between them. So the locked mycelium is run on both for every realm,
+  # with no node to answer: words it takes end 1 saying no node answers,
+  # and words it doesn't end as a usage error. Every error of mycelium's
+  # ends 1, so what it said is held too: a source or a realm it won't
+  # take would end 1 as well. A reader ahead of the mycelium that hears
+  # it fails here then, not as rounds that each say nothing was read. It
+  # proves the words parse, not what a node does with them. The words
+  # between the realm and the source are written here as round.rs writes
+  # them, and sense-reader's own rounds hold round.rs to the same ones
+  # (its tests/round.rs), so one that changes there is changed here.
+  mycelium-takes-the-changes-reader-s-words =
+    let
+      mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+      words = lib.filter (word: word != "") (
+        lib.splitString " " (builtins.unsafeDiscardStringContext sensingReader)
+      );
+      source = lib.elemAt words 1;
+      realms = lib.concatLists (
+        lib.imap0 (at: word: lib.optional (word == "--realm") (lib.elemAt words (at + 1))) words
+      );
+      asks = lib.concatMapStrings (
+        realm:
+        lib.concatMapStrings
+          (act: ''
+            ask ${
+              lib.escapeShellArgs [
+                "--realm"
+                realm
+                "receptors"
+                act
+                source
+              ]
+            }
+          '')
+          [
+            "wants"
+            "found"
+          ]
+      ) realms;
+    in
+    assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
+    # Kept in Nix because the locked mycelium and the reader's words come
+    # from this evaluation, and a script of its own would only be handed
+    # them back as words.
+    pkgs.runCommandLocal "mycelium-takes-the-changes-reader-s-words" { } ''
+      # One of the reader's asks, in a home, state and runtime folder of its
+      # own, where no node listens.
+      ask() {
+        rm -rf home state runtime
+        mkdir -p home state runtime
+        ended=0
+        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+        case $ended in
+          1)
+            grep -q 'no node answers' told || {
+              echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
+              cat told
+              exit 1
+            }
+            ;;
+          0) echo "mycelium found a node where none runs:" "$@"; cat said told; exit 1 ;;
+          # timeout ends 124 on its TERM, and 137 once it kills a run that
+          # ignored that.
+          124 | 137) echo "mycelium hung, or was killed, on the reader's words:" "$@"; cat told; exit 1 ;;
+          *) echo "mycelium ended $ended on the reader's words:" "$@"; cat told; exit 1 ;;
+        esac
+      }
+      ${asks}
+      touch $out
+    '';
+
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each
   # kind of word of a quest shared over it, as the locked mycelium's
@@ -4928,6 +5032,9 @@ onLinux {
         "share Want"
         "share Piece"
         "share File"
+        # Another machine asking by name for a file of a quest's scratch
+        # withheld for its size, which this node then offers it.
+        "share Name"
       ];
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;

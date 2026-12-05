@@ -5,9 +5,12 @@
 //! A realm's node that doesn't answer says nothing of what is wanted, so
 //! its realm is left out of the round rather than read as wanting
 //! nothing; the others are still served. The hosts are read once for
-//! every realm together, over the cover of what they all want, so two
-//! realms sensing one change cost its host one read, and each node is
-//! handed only what its own cover holds.
+//! every realm together, so two realms sensing one change cost its host
+//! one read, and each node is handed only what its own cells want. A
+//! host's programs are handed every unit any realm wants of it, each
+//! once and none left out for a wider one beside it: only a program
+//! knows whether what it reads of a repository answers for a change in
+//! it, as a listing of the open ones doesn't for one that has ended.
 //!
 //! A program's output counts only where it ended 0, having read every
 //! unit, or 1, having read some: a program that ended otherwise, or was
@@ -15,7 +18,7 @@
 //! every program read none is said unread, and so ends the round failed,
 //! once the rest is done.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 use std::fs::DirBuilder;
 use std::io::Write;
@@ -28,7 +31,7 @@ use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
 use crate::run::{Ran, run};
-use crate::unit::{Unit, cover};
+use crate::unit::Unit;
 
 /// The most of what mycelium said that is said on, in bytes.
 const MOST_SAID_ON: usize = 200;
@@ -121,12 +124,12 @@ impl Round<'_> {
     pub fn make(&self, notes: &mut dyn Write) -> Outcome {
         let mut notes = Notes(notes);
         let mut outcome = Outcome::default();
-        let mut covers: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
+        let mut wants: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
         for realm in self.realms {
             match self.wants(realm) {
                 Ok(units) => {
                     outcome.answered.push(realm.clone());
-                    covers.insert(realm, units);
+                    wants.insert(realm, units);
                 }
                 Err(why) => {
                     notes.say(format_args!(
@@ -136,9 +139,9 @@ impl Round<'_> {
                 }
             }
         }
-        let found = self.read(&covers, &mut outcome, &mut notes);
-        for (realm, cover) in &covers {
-            let lines = found.found(cover);
+        let found = self.read(&wants, &mut outcome, &mut notes);
+        for (realm, wanted) in &wants {
+            let lines = found.found(wanted);
             if lines.is_empty() {
                 continue;
             }
@@ -161,17 +164,17 @@ impl Round<'_> {
         outcome
     }
 
-    /// What each host due a read says of the cover of every realm's
-    /// wants, the hosts read and unread said in `outcome`.
+    /// What each host due a read says of what every realm wants, each
+    /// unit once, the hosts read and unread said in `outcome`.
     fn read(
         &self,
-        covers: &BTreeMap<&str, Vec<Unit>>,
+        wants: &BTreeMap<&str, Vec<Unit>>,
         outcome: &mut Outcome,
         notes: &mut Notes,
     ) -> Read {
-        let wanted = cover(covers.values().flatten().cloned());
+        let wanted: BTreeSet<&Unit> = wants.values().flatten().collect();
         let mut by_host: BTreeMap<&str, Vec<Unit>> = BTreeMap::new();
-        for unit in &wanted {
+        for unit in wanted {
             by_host.entry(unit.host()).or_default().push(unit.clone());
         }
         let kept = marks::file(self.state);
@@ -215,7 +218,8 @@ impl Round<'_> {
         found
     }
 
-    /// The cover `realm`'s node holds of the source, or why it said none.
+    /// What `realm`'s node says its cells want of the source, or why it
+    /// said nothing.
     fn wants(&self, realm: &str) -> Result<Vec<Unit>, String> {
         let ran = self.mycelium(realm, "wants", Vec::new(), self.patience.asking)?;
         if !ended_well(&ran) {
@@ -232,7 +236,8 @@ impl Round<'_> {
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,
-    /// `input` on its input.
+    /// `input` on its input. It holds no credential, so it is handed
+    /// none of the reader's, nor the folder they are in.
     fn mycelium(
         &self,
         realm: &str,
@@ -241,7 +246,10 @@ impl Round<'_> {
         within: Duration,
     ) -> Result<Ran, String> {
         let mut command = Command::new(self.mycelium);
-        command.args(["--realm", realm, "receptors", act, self.source]);
+        command
+            .args(["--realm", realm, "receptors", act, self.source])
+            .env_remove("CREDENTIALS_DIRECTORY")
+            .env_remove("CREDENTIAL_FILE");
         run(&mut command, input, within, true)
             .map_err(|why| format!("{} couldn't be run: {why}", self.mycelium.display()))
     }

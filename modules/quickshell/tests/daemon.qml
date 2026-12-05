@@ -906,6 +906,40 @@ ShellRoot {
                 '{"changed":[{"key":"row:a","n":3}]}').map(span => span.name))}`
         },
         {
+            // Joel's Super+N stalled 61, 80 and 161 ms "hearing a line from
+            // notices" (2026-12-05), which four connections were, and no
+            // part of what the line's reader did was named under it.
+            what: "a connection watching a place notes its lines by the place too, and what"
+                + " a reader says it did with one, only while the launcher listens",
+            holds: () => {
+                const unfelt = unlinked.noting();
+                unlinked.watching = { place: "notices-desktop" };
+                const heard = root.notedOf(true, '{"changed":[{"key":"row:a","n":4}]}');
+                // Begun unfelt and ended felt, a part is no span: one from
+                // -1 would be given the whole of a stall nothing named.
+                Hearing.listen(true);
+                unlinked.noted("keeping", unfelt);
+                unlinked.noted("keeping", unlinked.noting());
+                const spans = Hearing.listen(false);
+                unlinked.watching = ({});
+                const by = "a line from noted-child for notices-desktop";
+                return unfelt === -1 && Hearing.notedAs("b", {}) === "b"
+                    && Hearing.notedAs("b", { place: "a\nb\u001b[c" }) === "b for ab[c"
+                    && unlinked.heardAs === "noted-child"
+                    && heard.map(span => span.name).join(", ")
+                        === `parsing ${by}, comparing ${by}, hearing ${by}`
+                    && spans.map(span => span.name).join(", ") === `keeping ${by}`;
+            },
+            shows: () => {
+                unlinked.watching = { place: "notices-desktop" };
+                const heard = root.notedOf(true, '{"changed":[{"key":"row:a","n":5}]}');
+                unlinked.watching = ({});
+                return `unfelt ${unlinked.noting()}, named ${Hearing.notedAs("b", {
+                    place: "a\nb"
+                })}, heard ${JSON.stringify(heard.map(span => span.name))}`;
+            }
+        },
+        {
             // A connection the shell let go itself, as OnSelection's does
             // once nothing needs it, was said as one gone wrong (#6287's
             // F31), so a journal read for a daemon's faults found ones

@@ -58,9 +58,11 @@ pub struct Memory {
     /// again while they live.
     #[serde(default)]
     pub spared: Vec<(u32, u64)>,
-    /// Writers a failed freeze left running in a scope of their own, by pid
-    /// and start, with the wall time of the last try: only these are ever
-    /// frozen where they stand, so one thawed stays thawed.
+    /// Writers a failed freeze left running in a scope of their own, or a
+    /// freeze was under way for as the guard stopped, by pid and start, with
+    /// the wall time of the last try: only these are ever frozen where they
+    /// stand, so one thawed stays thawed, and one its unit calls frozen is
+    /// taken as frozen.
     #[serde(default)]
     pub unfrozen: Vec<(u32, u64, f64)>,
     /// The owners the last look found ended, so one ending since makes
@@ -200,14 +202,22 @@ pub fn version() -> u32 {
 /// machine's guard's state folder to read its journal, and nothing else
 /// there is theirs to read.
 pub fn save<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
-    write(path, value, 0o600)
+    write(path, value, 0o600, true)
+}
+
+/// Writes `value` to `path` whole, as `save` does, but flushes nothing to
+/// disk: the rename outlasts the process that made it, though not the
+/// machine, so a record that need only outlive a guard stopped mid-step
+/// isn't put off behind the writes of whatever is filling the disk.
+pub fn save_unflushed<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    write(path, value, 0o600, false)
 }
 
 /// Writes `value` to `path` whole, as `save` does, for anyone to read: a
 /// status file, which the desktop and every account's `disk-guard status`
 /// read.
 pub fn share<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
-    write(path, value, 0o644)
+    write(path, value, 0o644, true)
 }
 
 /// Makes everything in the state folder `state` its owner's alone but the
@@ -238,7 +248,7 @@ pub fn private(state: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn write<T: Serialize>(path: &Path, value: &T, mode: u32) -> io::Result<()> {
+fn write<T: Serialize>(path: &Path, value: &T, mode: u32, flushed: bool) -> io::Result<()> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -261,10 +271,15 @@ fn write<T: Serialize>(path: &Path, value: &T, mode: u32) -> io::Result<()> {
         .mode(mode)
         .open(&beside)?;
     file.write_all(&text)?;
-    file.sync_all()?;
+    if flushed {
+        file.sync_all()?;
+    }
     drop(file);
     fs::rename(&beside, path)?;
-    fs::File::open(dir)?.sync_all()
+    if flushed {
+        fs::File::open(dir)?.sync_all()?;
+    }
+    Ok(())
 }
 
 /// Reads what `path` holds, or nothing when there's no file. A file that

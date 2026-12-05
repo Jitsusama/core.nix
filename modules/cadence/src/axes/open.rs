@@ -38,8 +38,9 @@ pub fn attach(axes: &mut [Axis], all: &[Entry], now: i64, sep: &str) {
 }
 
 /// Whether `entry` is past an outside time at `now`: said so by the day,
-/// or a must whose outside time has gone by since, as the security count
-/// beside it reads it, so the two agree before the day's next run.
+/// or a must whose outside time has gone by since, read by the clock as
+/// the security count reads a must it counts (holes aside), so the two
+/// agree on it before the day's next run.
 fn past(entry: &Entry, now: i64) -> bool {
     entry.said_past == Some(entry.due) || (beats_an_outside_time(entry) && entry.due < now)
 }

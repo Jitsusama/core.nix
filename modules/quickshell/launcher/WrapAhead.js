@@ -1,0 +1,179 @@
+// Which of Agents' rows a frame wraps ahead of the key that would pay for
+// them, a few a frame, and how the run of frames is said once it ends.
+// Wrapped all in the one frame after home was drawn, the rows that moved
+// while the launcher was shut held 20 to 86 ms of eight of Joel's openings
+// (his journal, 2026-12-03 and 04). Agents.qml gives the ways a run asks
+// the launcher and makes a row; nothing here makes one or reads a clock, so
+// a case steps the frames itself and holds counts.
+.pragma library
+
+// How many rows a frame wraps: the tree's took 0.12 to 0.30 ms each and the
+// top level's 0.20 to 0.39 with 170 sessions laid, on a machine Joel's is
+// about three and a half times slower than (2026-12-05), so eight keep a
+// frame's share near what ReadyRows makes ahead a turn.
+const EACH = 8;
+
+// The tree's keys still to wrap, all but those `done`, which are wrapped or
+// can't be yet: a session's before any fold's, since a fold wraps the
+// members it holds that aren't yet, which would be a frame's whole count
+// and more.
+function owed(keys, done, fold) {
+    const rows = keys.filter(key => !done(key));
+    return rows.filter(key => !fold(key)).concat(rows.filter(key => fold(key)));
+}
+
+// A list owed, worked out where it's given as what works it out.
+function listed(list) {
+    return typeof list === "function" ? list() : list;
+}
+
+// One frame's share of what's owed: at most `most` taken from the lists in
+// their order, each list's own in `now`, and whether any is left. Asked
+// again each frame of what's owed then, so a row a placing let go since is
+// taken once more and none wrapped is taken twice. A list given as what
+// works it out is worked out only once the lists before it left none, so a
+// frame the tree's rows more than fill reads nothing of the lists after.
+// No count, or one under a row, still takes a row, so a run always ends.
+function sliced(lists, most) {
+    let room = Math.max(1, most || 1);
+    let more = false;
+    const now = lists.map(list => {
+        if (more) {
+            return [];
+        }
+        const all = listed(list);
+        const took = all.slice(0, room);
+        room -= took.length;
+        more = all.length > took.length;
+        return took;
+    });
+    return { now, more };
+}
+
+// A run of frames not begun: whether its next frame is asked, who asked for
+// it, how many rows it owed as its first frame began, none yet, and how
+// many each frame wrapped and where each ran, a frame's number or "timer".
+function none() {
+    return { asked: false, shown: false, typing: false, owed: -1, counts: [], at: [] };
+}
+
+// What a frame of `run` still wraps, asked as it begins: the tree's rows
+// and the closed orchestrators' while Agents is shown or home is, and the
+// top level's (`home`) only at home, where typing finds them; null once
+// neither who asked still stands, the launcher shut or gone elsewhere.
+function still(run, shown, home) {
+    const typing = run.typing && home;
+    return typing || (run.shown && shown) ? { home: typing } : null;
+}
+
+// Asks a run for `way`, "shown" as a placing does while Agents is shown or
+// "typing" as an opening at home does. One run serves both: asked while
+// its next frame waits, it only notes who asked, so a placing or an opening
+// mid-run begins no second and nothing again from the top. A run begun is
+// begun anew, so one a throwing row ended leaves nothing behind it.
+function ask(run, way, ways) {
+    if (!run.asked) {
+        Object.assign(run, none());
+    }
+    run[way] = true;
+    if (run.asked) {
+        return;
+    }
+    run.asked = true;
+    ways.soon();
+}
+
+// A run's frames asked for and run, none yet: each ask is a turn of its
+// own.
+function turns() {
+    return { asked: 0, ran: 0 };
+}
+
+// The turn a frame newly asked for is.
+function turned(taken) {
+    taken.asked += 1;
+    return taken.asked;
+}
+
+// Whether `turn` is still to run, noting that it now is: the last asked
+// and not run, so a frame and the fallback beside it run a turn once
+// between them, and a frame come after the fallback ran its turn, or after
+// a later one was asked, runs nothing.
+function due(taken, turn) {
+    if (turn !== taken.asked || turn === taken.ran) {
+        return false;
+    }
+    taken.ran = turn;
+    return true;
+}
+
+// One frame of a run, run `at` a frame's number or "timer", with the
+// launcher's `ways`: `shown()` and `home()` say whether who asked still
+// stands, `owed(home)` gives the lists owed now, `wrap(now)` wraps a frame's
+// share of each, `soon()` asks the next frame and `ended(said, run, left)`
+// hears the run's end. The run ends with the rest left once nobody who
+// asked stands, and whole with the frame that takes the last row owed. Its
+// next frame is no longer asked before anything here can throw, and asked
+// again before `soon`, which may run that frame at once.
+function frame(run, ways, most, at) {
+    run.asked = false;
+    const wraps = still(run, ways.shown(), ways.home());
+    if (wraps === null) {
+        ways.ended(said(run, most, true), run, true);
+        return;
+    }
+    let lists = ways.owed(wraps.home);
+    if (run.owed < 0) {
+        lists = lists.map(listed);
+        run.owed = lists.reduce((sum, list) => sum + list.length, 0);
+    }
+    const slice = sliced(lists, most);
+    ways.wrap(slice.now);
+    const rows = slice.now.reduce((sum, each) => sum + each.length, 0);
+    if (rows > 0) {
+        run.counts.push(rows);
+        run.at.push(at ?? "?");
+    }
+    if (!slice.more) {
+        ways.ended(said(run, most, false), run, false);
+        return;
+    }
+    run.asked = true;
+    ways.soon();
+}
+
+// The rows a run wrapped, in words: of how many owed where it wrapped
+// fewer, as when a key read the rest first.
+function rowsSaid(rows, owedAtFirst) {
+    if (rows < owedAtFirst) {
+        return `${rows} of ${owedAtFirst} rows owed`;
+    }
+    return rows === 1 ? "1 row" : `${rows} rows`;
+}
+
+// How a run is said in the journal, null where it wrapped nothing: the rows
+// and frames it took, and with `left` true that it stopped as the launcher
+// shut or left what asked for it, the rest left to the key.
+function said(run, most, left) {
+    const rows = run.counts.reduce((sum, count) => sum + count, 0);
+    if (rows === 0) {
+        return null;
+    }
+    const frames = run.counts.length === 1 ? "1 frame" : `${run.counts.length} frames`;
+    return `agents wrapped ${rowsSaid(rows, run.owed)} ahead in ${frames}, at most ${most} a frame`
+        + (left ? ", the rest left as the launcher moved on" : "");
+}
+
+// Whether a run that ended is written in the journal: one an opening
+// asked, or of more than a frame. A placing's one frame while Agents is
+// shown isn't, a row turning every few seconds being no opening's.
+function written(run) {
+    return run.typing || run.counts.length > 1;
+}
+
+// How a run is said to a case: each frame's count at where it ran, how
+// many were owed and how many a frame takes.
+function reported(run, most, left) {
+    const frames = run.counts.map((count, nth) => `${count}@${run.at[nth]}`).join(" ");
+    return `${frames} of ${run.owed} at most ${most}${left ? " and left" : ""}`;
+}

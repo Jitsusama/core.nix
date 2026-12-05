@@ -22,7 +22,9 @@
   # the agents daemon's, made from the realm's own node's sessions, as a
   # workstation's are (modules/quickshell/tests/agents-on-niri-test.py). The
   # clipboard's history serves what Super+S's line attaches by Ctrl+R * and
-  # Ctrl+R +.
+  # Ctrl+R +. Its last case holds the shell to wrapping the rows that moved
+  # while it was shut a few a frame, each share in a frame of its own, by
+  # the counts and frames it says.
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
@@ -181,6 +183,30 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drafts.qml
+      touch $out
+    '';
+
+  # The rows of Agents that moved while the launcher was shut are wrapped a
+  # few a frame once home is drawn, each frame asked of what's owed then, so
+  # a placing between frames wraps no row twice and begins nothing again, a
+  # run the launcher shut or left home on wraps nothing more, and one a row
+  # threw in or whose frame ran at once leaves the next ask a run, as
+  # modules/quickshell/tests/wrap-ahead.qml holds launcher/WrapAhead.js to it
+  # in Qt's own engine, stepping each frame itself, by counts alone. That
+  # the shell's frames run so is
+  # an-agents-return-does-its-harmless-act-on-niri's to show.
+  agents-wraps-a-few-rows-a-frame-ahead =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "agents-wraps-a-few-rows-a-frame-ahead" { } ''
+      cp ${../tests/wrap-ahead.qml} wrap-ahead.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [ "launcher/WrapAhead.js" ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wrap-ahead.qml
       touch $out
     '';
 

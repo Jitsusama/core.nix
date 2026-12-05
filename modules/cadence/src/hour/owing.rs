@@ -1842,6 +1842,9 @@ mod tests {
                 && filed[0]
                     .text
                     .contains("stays yours while your session takes turns")
+                && filed[0]
+                    .text
+                    .contains("half a day with none tells the orchestrator")
                 && !filed[0].text.contains("Which check"),
             "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
@@ -1890,6 +1893,9 @@ mod tests {
                 && told[1]
                     .1
                     .contains("stays yours while your session takes turns")
+                && told[1]
+                    .1
+                    .contains("half a day with none tells the orchestrator")
                 && !told[1].1.contains("its date"),
             "asked in Joel's terms: {}",
             told[1].1
@@ -3837,6 +3843,9 @@ mod tests {
                 && told[0]
                     .1
                     .contains("stays yours while your session takes turns")
+                && told[0]
+                    .1
+                    .contains("half a day with none tells the orchestrator")
                 && !told[0].1.contains("cause and fix"),
             "a finding whose fix waits on a switch asked its owner for a fix again: {told:?}"
         );
