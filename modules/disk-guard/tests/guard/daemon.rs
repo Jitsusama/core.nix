@@ -4841,38 +4841,35 @@ fn writers_never_answered_hold_none_after_them_for_good() {
 
 #[test]
 fn a_writer_put_off_is_reached_however_many_never_answer() {
-    // Four units that never answer make two silent pairs, half a minute
-    // apart, and a writer after them put off by each in turn would never
-    // be asked, and so never thawed, room or not. Owed its ask, it waits
-    // only for the two owed before it.
+    // Ten units that never answer make five silent pairs, and a writer
+    // after them put off by each in turn would never be asked, and so
+    // never thawed, room or not; nor would one served behind the owed
+    // walked before it, who are owed again a minute and a half after
+    // each ask. Owed its ask, it waits only for those owed longer.
     for critically_full in [true, false] {
         let home = Home::new();
         let manager = Manager::default();
-        let (mut guard, units) = frozen_writers(&home, &manager, critically_full, 5);
+        let (mut guard, units) = frozen_writers(&home, &manager, critically_full, 11);
         let never_answering = &manager.silent;
-        let quiet = units[..4].iter().cloned();
+        let quiet = units[..10].iter().cloned();
         never_answering.lock().unwrap().extend(quiet);
-        let (asked, thaw) = (&manager.asked, format!("thaw {}", units[4]));
-        // With room the fifth is thawed at once, and on a full disk asked
+        let (asked, thaw) = (&manager.asked, format!("thaw {}", units[10]));
+        // With room the last is thawed at once, and on a full disk asked
         // whether it's frozen still.
-        let mut reached_by = |seconds: f64| {
+        let reached_by = |seconds: f64| {
             guard.step(&resting(seconds), &CALM).unwrap();
             let thaws = manager.calls().iter().filter(|call| **call == thaw).count();
-            let fifth = |unit: &&String| **unit == units[4];
-            thaws + asked.lock().unwrap().iter().filter(fifth).count()
+            let last = |unit: &&String| **unit == units[10];
+            thaws + asked.lock().unwrap().iter().filter(last).count()
         };
-        assert_eq!(reached_by(40.0), 0, "asked past the silence");
-        assert_eq!(reached_by(70.0), 0, "asked past two owed asks unanswered");
-        assert_eq!(reached_by(100.0), 1, "not asked at its turn after");
-        if critically_full {
-            // Asked, it may be put off again, and is owed the turn after.
-            assert_eq!(reached_by(130.0), 1, "asked past the silence again");
-            assert_eq!(reached_by(160.0), 2, "not asked at its turn after again");
-        } else {
+        let reached = [40.0, 70.0, 100.0, 130.0, 160.0, 190.0].map(reached_by);
+        let in_turn = [0, 0, 0, 0, 0, 1];
+        assert_eq!(reached, in_turn, "not asked in turn behind ten silent");
+        if !critically_full {
             let frozen = &home.status()["frozen"];
             let writers = frozen.as_array().unwrap();
             let pids: Vec<_> = writers.iter().map(|writer| &writer["pid"]).collect();
-            let held = [700, 800, 900, 1000];
+            let held: Vec<u32> = (0..10).map(|nth| 700 + 100 * nth).collect();
             assert_eq!(pids, held, "not thawed with room: {frozen}");
         }
     }
@@ -4886,11 +4883,13 @@ fn a_step_waits_out_four_asks_at_most_however_many_writers_are_put_off() {
     for critically_full in [true, false] {
         let home = Home::new();
         let manager = Manager::default();
-        let (mut guard, _) = frozen_writers(&home, &manager, critically_full, 6);
+        let (mut guard, units) = frozen_writers(&home, &manager, critically_full, 6);
         let relaxed = std::sync::atomic::Ordering::Relaxed;
         manager.thaw_fails.store(true, relaxed);
         manager.unanswering.store(1000, relaxed);
+        manager.calls.lock().unwrap().clear();
         let asked = &manager.asked;
+        asked.lock().unwrap().clear();
         let asks_at = |seconds: f64| {
             let before = asked.lock().unwrap().len();
             guard.step(&resting(seconds), &CALM).unwrap();
@@ -4899,6 +4898,17 @@ fn a_step_waits_out_four_asks_at_most_however_many_writers_are_put_off() {
         let asks = [40.0, 70.0, 100.0, 130.0, 160.0, 190.0].map(asks_at);
         let most = [2, 2, 4, 2, 2, 4];
         assert_eq!(asks, most, "asked past two, and two owed, in a step");
+        let all_asked = asked.lock().unwrap().clone();
+        let never = |unit: &&String| !all_asked.contains(unit);
+        let unasked: Vec<_> = units.iter().filter(never).collect();
+        assert!(unasked.is_empty(), "never asked: {unasked:?}");
+        // With room each ask follows a thaw it refused, and none is tried
+        // ahead of its turn.
+        let calls = manager.calls();
+        let thawing = |call: &&String| call.starts_with("thaw ");
+        let thaws = calls.iter().filter(thawing).count();
+        let tried = if critically_full { 0 } else { 16 };
+        assert_eq!(thaws, tried, "thawed out of turn: {calls:?}");
     }
 }
 

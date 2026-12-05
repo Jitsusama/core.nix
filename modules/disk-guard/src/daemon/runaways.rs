@@ -66,7 +66,7 @@ pub(super) fn thaw(
             .map(|watched| watched.band)
     };
     let mut still = Vec::new();
-    let mut silences = Silences::default();
+    let mut silences = Silences::new(memory, tick);
     let paced = |at: Option<f64>| at.is_some_and(|since| tick.monotonic - since < REFREEZE_AFTER);
     // A line the full disk refuses ends nothing early: the list is taken
     // whole, so returning mid-way would forget every writer still frozen,
@@ -80,7 +80,7 @@ pub(super) fn thaw(
         // thaw refused again of a writer still frozen is tried a minute on
         // too, as each try costs three calls and a journal line; the first
         // is tried a step on, as a scope still freezing refuses briefly.
-        // One put off is asked half a minute on.
+        // One put off is owed its ask half a minute on.
         let asked = memory.unanswered.get(&frozen.unit).map(|(at, _)| *at);
         let put = owed_since(memory, &frozen.unit);
         let refusal = memory.thaws_refused.get(&frozen.unit);
@@ -108,7 +108,7 @@ pub(super) fn thaw(
                     let answer = freeze.frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
                     if answer.is_err() {
-                        silences.missed(&frozen.unit, turn);
+                        silences.missed(&frozen.unit);
                     }
                     if answer == Ok(false) {
                         // The refusal is the only sign a thaw was tried, if
@@ -129,7 +129,7 @@ pub(super) fn thaw(
             let answer = freeze.frozen(&frozen.unit);
             answered(memory, &frozen.unit, &answer, tick);
             if answer.is_err() {
-                silences.missed(&frozen.unit, turn);
+                silences.missed(&frozen.unit);
             }
             match answer {
                 Ok(false) => {

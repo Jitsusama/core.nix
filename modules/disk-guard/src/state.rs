@@ -205,8 +205,9 @@ impl Memory {
 /// Where a frozen writer put off while the manager is away stands.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PutOff {
-    /// Owed its ask, whatever else goes unanswered, a minute after this
-    /// monotonic time, set half a minute before it was put off.
+    /// Owed its ask a minute after this monotonic time, set half a minute
+    /// before it was first put off, and asked once it's among the two
+    /// owed longest, whatever else goes unanswered.
     Owed(f64),
     /// Asked since, and told of already.
     Told,
