@@ -4687,6 +4687,72 @@ fn a_refused_thaw_keeps_a_writer_still_frozen_and_lets_one_gone_go() {
 }
 
 #[test]
+fn a_thaw_refused_of_a_writer_still_frozen_is_tried_a_minute_on() {
+    // systemd may go on refusing to thaw a scope it calls frozen, as one
+    // still freezing, and each try costs three calls and a journal line:
+    // at every step, about 17,000 lines a day would push out the history.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let refusing = &manager.thaw_fails;
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    refusing.store(true, relaxed);
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    let mut tries_by = |stepped: Tick| {
+        roomy.step(&stepped, &CALM).unwrap();
+        let calls = manager.calls();
+        calls.iter().filter(|call| call.starts_with("thaw")).count()
+    };
+    assert_eq!(tries_by(resting(40.0)), 1, "never tried");
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "let go though frozen: {frozen}");
+    let ahead = Tick {
+        wall: wall() + 140.0,
+        monotonic: 3685.0,
+        ..tick()
+    };
+    assert_eq!(tries_by(resting(45.0)), 1, "tried again too soon");
+    assert_eq!(tries_by(ahead), 1, "tried again as the wall clock moved");
+    refusing.store(false, relaxed);
+    assert_eq!(tries_by(resting(100.0)), 2, "not tried a minute on");
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "kept once thawed: {frozen}");
+}
+
+#[test]
+fn one_unanswered_ask_in_a_step_spares_the_writers_after_it_the_wait() {
+    // Each ask of a manager that's away waits out its patience, so on a
+    // full disk each frozen writer would hold the step that much longer.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let second = "disk-guard-freeze-800.scope";
+    memory_rewritten(&home, |saved| {
+        let mut writer = saved["frozen"][0].clone();
+        writer["pid"] = 800.into();
+        writer["unit"] = second.into();
+        saved["frozen"].as_array_mut().unwrap().push(writer);
+    });
+    manager.held.lock().unwrap().insert(second.to_owned());
+    manager
+        .unanswering
+        .store(1, std::sync::atomic::Ordering::Relaxed);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    let asked = &manager.asked;
+    let mut asks_by = |seconds: f64| {
+        guard.step(&resting(seconds), &CALM).unwrap();
+        asked.lock().unwrap().len()
+    };
+    assert_eq!(asks_by(40.0), 1, "asked past the silence");
+    assert_eq!(asks_by(99.0), 1, "asked again within the minute");
+    assert_eq!(asks_by(100.0), 3, "not both asked a minute on");
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[1]["pid"], 800, "let go though unanswered: {frozen}");
+}
+
+#[test]
 fn a_freeze_the_journal_refuses_is_saved_and_told_at_once() {
     // The freeze's journal line comes after it's recorded, and a full disk
     // may refuse it where the step's save still lands: the line is told

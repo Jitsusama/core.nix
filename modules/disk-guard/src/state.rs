@@ -72,6 +72,12 @@ pub struct Memory {
     /// afresh.
     #[serde(skip)]
     pub unanswered: std::collections::BTreeMap<String, (f64, String)>,
+    /// The frozen writers whose thaw systemd last refused though it called
+    /// them frozen still, by unit, with the monotonic time and why: each is
+    /// tried again a minute on, not at every step. Never saved, as a guard
+    /// started tries afresh.
+    #[serde(skip)]
+    pub thaws_refused: std::collections::BTreeMap<String, (f64, String)>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
@@ -148,6 +154,7 @@ impl Default for Memory {
             spared: Vec::new(),
             unfrozen: Vec::new(),
             unanswered: std::collections::BTreeMap::new(),
+            thaws_refused: std::collections::BTreeMap::new(),
             owners: None,
             emptied: std::collections::BTreeMap::new(),
             emptied_for: std::collections::BTreeMap::new(),

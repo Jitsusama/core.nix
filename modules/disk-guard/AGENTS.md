@@ -479,11 +479,14 @@ or launchd, and [`home.nix`][2] the account's.
   thaw` that ends it, and one running is left alone. A look stops at
   its first unanswered ask, since every ask would wait out the
   manager's patience, taking the silence as the manager's: a unit
-  gone answers as not frozen. A writer systemd won't say is frozen or not stays
-  frozen, room or not, told of once for each reason and asked again a
-  minute on, as letting it go might leave it frozen for good; one
-  systemd no longer has, or calls running, is let go, though its thaw
-  was refused.
+  gone answers as not frozen. A writer systemd won't say is frozen or
+  not stays frozen, room or not, told of once for each reason and
+  asked again a minute on, as letting it go might leave it frozen for
+  good, and once one goes unanswered in a step, each writer after it
+  is asked a minute on without waiting it out again. One whose thaw
+  is refused while systemd calls it frozen is tried a minute on too,
+  not at every step; one systemd no longer has, or calls running, is
+  let go, though its thaw was refused.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk

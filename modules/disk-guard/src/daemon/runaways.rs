@@ -65,6 +65,10 @@ pub(super) fn thaw(
             .map(|watched| watched.band)
     };
     let mut still = Vec::new();
+    let mut silence: Option<String> = None;
+    let paced = |stamp: Option<&(f64, String)>| {
+        stamp.is_some_and(|(at, _)| tick.monotonic - at < REFREEZE_AFTER)
+    };
     // A line the full disk refuses ends nothing early: the list is taken
     // whole, so returning mid-way would forget every writer still frozen,
     // and the record saved next would leave them frozen for good.
@@ -73,9 +77,19 @@ pub(super) fn thaw(
         // A question left unanswered is asked again a minute on, as a
         // failing freeze is, rather than at every five-second step, room
         // or not: each call to a manager that's away waits out its
-        // patience, and a thaw it can't answer wouldn't land either.
-        let asked = memory.unanswered.get(&frozen.unit);
-        if asked.is_some_and(|(at, _)| tick.monotonic - at < REFREEZE_AFTER) {
+        // patience, and a thaw it can't answer wouldn't land either. A
+        // thaw refused of a writer still frozen is tried a minute on too,
+        // as each try costs three calls and a journal line.
+        let refusal = memory.thaws_refused.get(&frozen.unit);
+        if paced(memory.unanswered.get(&frozen.unit)) || (roomy && paced(refusal)) {
+            still.push(frozen);
+            continue;
+        }
+        // One silence in a step speaks for the manager, so each writer
+        // after it is asked a minute on without waiting it out again.
+        if let Some(why) = &silence {
+            let asked = (tick.monotonic, why.clone());
+            memory.unanswered.insert(frozen.unit.clone(), asked);
             still.push(frozen);
             continue;
         }
@@ -91,12 +105,15 @@ pub(super) fn thaw(
                 Err(why) => {
                     let answer = freeze.frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
+                    silence = silence.or_else(|| answer.clone().err());
                     if answer == Ok(false) {
                         // The refusal is the only sign a thaw was tried, if
                         // systemd's word proves wrong.
                         let refused = format!("not frozen, though its thaw was refused: {why}");
                         (false, Outcome::Kept(refused))
                     } else {
+                        let tried = (tick.monotonic, why.clone());
+                        memory.thaws_refused.insert(frozen.unit.clone(), tried);
                         (true, Outcome::Failed(why))
                     }
                 }
@@ -104,6 +121,7 @@ pub(super) fn thaw(
         } else {
             let answer = freeze.frozen(&frozen.unit);
             answered(memory, &frozen.unit, &answer, tick);
+            silence = silence.or_else(|| answer.clone().err());
             match answer {
                 Ok(false) => {
                     // Thawed by somebody else, or gone: theirs to decide.
@@ -133,6 +151,7 @@ pub(super) fn thaw(
     let still_frozen =
         |unit: &String, _: &mut (f64, String)| still.iter().any(|frozen| &frozen.unit == unit);
     memory.unanswered.retain(still_frozen);
+    memory.thaws_refused.retain(still_frozen);
     memory.frozen = still;
 }
 
