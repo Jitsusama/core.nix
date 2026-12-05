@@ -38134,7 +38134,10 @@ esac
 
     /// Declares at `declared` an agent fence beside the strict one, its
     /// launcher's stand-in saying so, opening what `opening` adds.
-    fn declares_agent_fence(declared: &Path, opening: impl FnOnce(&mut crate::declared::Doors)) {
+    pub(super) fn declares_agent_fence(
+        declared: &Path,
+        opening: impl FnOnce(&mut crate::declared::Doors),
+    ) {
         let mut said = crate::declared::read(declared).expect("it declares");
         let fences = said.fence.get_or_insert_with(BTreeMap::new);
         let strict = fences
@@ -38174,7 +38177,7 @@ esac
             "a sprout over a proven link, in the agent fence"
         );
         assert_eq!(
-            fenced_as(&link, &given, false, sprout).await,
+            fenced_as(&link, &given, false, sprout.clone()).await,
             Some("FENCED=strict"),
             "over one no key proved, strict"
         );
@@ -38189,6 +38192,40 @@ esac
             Some("FENCED=fence"),
             "a held spawn over a proven link, in the agent fence"
         );
+        // ISXEG8 ca987a4d, for R-room-bare-pi-told: the fence is kept
+        // only for a link's end. A bare pi told `PI_SANDBOX=fence` and
+        // declaring the agent fence is kept in it over a proven link,
+        // and the same start asked by one of the room's own sessions,
+        // saying its relay was proven, starts strict, as its sprout
+        // does: the fence's mark on its process tells it from a link's
+        // end, so no lane on a room leaves strict by a bare pi.
+        let told_its_fence = |words: &[&str]| Start {
+            command: words.iter().map(|&word| word.to_owned()).collect(),
+            ..sprout.clone()
+        };
+        let bare = told_its_fence(&["env", "PI_SANDBOX=fence", "pi"]);
+        assert_eq!(
+            fenced_as(&link, &given, true, bare.clone()).await,
+            Some("FENCED=fence"),
+            "a bare pi told its fence, over a proven link, in the agent fence"
+        );
+        let mut session = link.clone();
+        session.client = Some(50);
+        session.client_started = Some(500);
+        for (asked, what) in [
+            (bare, "a bare pi told its fence"),
+            (
+                told_its_fence(&["env", "PI_SANDBOX=fence", "sh", "-c", "pi"]),
+                "a held spawn told its fence",
+            ),
+            (sprout, "a sprout"),
+        ] {
+            assert_eq!(
+                fenced_as(&session, &given, true, asked).await,
+                Some("FENCED=strict"),
+                "{what}, asked by a room's own session, strict"
+            );
+        }
     }
 
     // ISXEG8's ruling of 27 November [4b97ff55], (c): a room whose agent
