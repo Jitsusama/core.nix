@@ -1361,23 +1361,44 @@ impl Store for Folders {
         }
     }
 
-    fn named_over(&self, way: &str) -> Option<String> {
-        let name: String = read(&self.claims.join(way_file(way)))?;
-        safe(&name).is_ok().then_some(name)
+    fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
+        ways_names(&self.claims.join(way_file(way)))
     }
 
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
-        write_whole(&self.claims, &way_file(way), &Value::from(safe(machine)?))
+        let (file, machine) = (way_file(way), safe(machine)?);
+        // Read and written with nothing awaited between, by the links
+        // that have a way, which all run on the node's one thread, so
+        // no keep comes between another's read and its write. A file
+        // that can't be read now is left as it is, the name unkept,
+        // rather than written over with this name alone.
+        let kept = ways_names(&self.claims.join(&file))?;
+        let mut names = super::said_last(kept, machine);
+        // One name is written as a build that kept one reads it, so a
+        // node taken back to that build still knows it; a list reads
+        // there as nothing kept.
+        let body = if names.len() == 1 {
+            Value::from(names.remove(0))
+        } else {
+            Value::from(names)
+        };
+        write_whole(&self.claims, &file, &body)
     }
 
     fn way_keeps(&self, machine: &str) -> bool {
-        let Ok(kept) = fs::read_dir(self.claims.as_path()) else {
-            return false;
-        };
-        kept.flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.extension().is_some_and(|kind| kind == "way"))
-            .any(|path| read::<String>(&path).as_deref() == Some(machine))
+        self.way_kept(machine).unwrap_or(false)
+    }
+
+    fn way_kept(&self, machine: &str) -> io::Result<bool> {
+        let mut unread = None;
+        for names in ways(&self.claims)? {
+            match names {
+                Ok(names) if names.iter().any(|kept| kept == machine) => return Ok(true),
+                Ok(_) => {}
+                Err(error) => unread = unread.or(Some(error)),
+            }
+        }
+        unread.map_or(Ok(false), Err)
     }
 
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
@@ -2305,6 +2326,65 @@ fn now() -> i64 {
 /// as its words hold spaces and any character a program's name may.
 fn way_file(way: &str) -> String {
     format!("{}.way", blake3::hash(way.as_bytes()).to_hex())
+}
+
+/// The names the way in whose file is at `path` keeps, the one said
+/// last coming last: a list, or one name, as a way that keeps one is
+/// written and a build that kept one wrote. What no machine can be
+/// named by is left out, then only as many as a way keeps are read,
+/// the last. No file, or one that holds neither, reads as none kept;
+/// one that can't be read is an error that names the file, which a
+/// hand mending it can't tell from the way's words.
+fn ways_names(path: &Path) -> io::Result<Vec<String>> {
+    let names = match read_plain(path) {
+        Ok(body) => match serde_json::from_slice(&body) {
+            Ok(Value::String(name)) => vec![Value::String(name)],
+            Ok(Value::Array(names)) => names,
+            _ => Vec::new(),
+        },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            let at = path.display().to_string();
+            let named = error.to_string().contains(&at);
+            return Err(if named {
+                error
+            } else {
+                io::Error::new(error.kind(), format!("{at}: {error}"))
+            });
+        }
+    };
+    let mut names: Vec<String> = names
+        .into_iter()
+        .filter_map(|name| match name {
+            Value::String(name) if safe(&name).is_ok() => Some(name),
+            _ => None,
+        })
+        .collect();
+    let over = names.len().saturating_sub(super::WAY_KEEPS_MOST);
+    Ok(names.split_off(over))
+}
+
+/// The names each way in keeps, or why its file can't be read,
+/// which says the file; none where no claim was ever kept, and
+/// why where the claims can't be listed, or their listing fails
+/// part-way, which says the folder.
+fn ways(claims: &Path) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
+    let at = claims.to_path_buf();
+    let unlisted =
+        move |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", at.display()));
+    let kept = match fs::read_dir(claims) {
+        Ok(kept) => Some(kept),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(unlisted(error)),
+    };
+    Ok(kept
+        .into_iter()
+        .flatten()
+        .map(move |entry| entry.map(|entry| entry.path()).map_err(&unlisted))
+        .filter(|path| {
+            (path.as_ref()).map_or(true, |path| path.extension().is_some_and(|it| it == "way"))
+        })
+        .map(|path| ways_names(&path?)))
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write
@@ -5284,6 +5364,156 @@ mod tests {
             again.named_over(way).as_deref(),
             Some("kestrel"),
             "and leaves the one kept"
+        );
+    }
+
+    // A way in kept one name, so a place that reached a second machine
+    // forgot the first, whose name was then no way's (the owner's
+    // ruling on row 30 (c)'s follow-up, 5 December 2026).
+    #[test]
+    fn a_way_in_keeps_each_name_said_over_it() {
+        let (dir, store) = store();
+        let open = || {
+            Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the store opens again")
+        };
+        let way = "lent-link room-1";
+        let written = |way: &str| -> Value {
+            read(&dir.path().join("claims").join(way_file(way))).expect("the way's file reads")
+        };
+        store
+            .keep_named_over(way, "tern")
+            .expect("the name is kept");
+        // One name is written as a build that kept one reads it, so a
+        // node taken back to that build still knows it.
+        assert_eq!(written(way), json!("tern"), "one name, as ever");
+        store
+            .keep_named_over(way, "skiff")
+            .expect("the name is kept");
+        let again = open();
+        assert!(
+            again.way_keeps("tern"),
+            "the first name said over the way was forgotten for the second"
+        );
+        assert!(again.way_keeps("skiff"), "the second wasn't kept");
+        assert_eq!(
+            again.named_over(way).as_deref(),
+            Some("skiff"),
+            "the one said last names the way"
+        );
+        // One said again is the last said, and is kept the once.
+        again.keep_named_over(way, "tern").expect("kept again");
+        assert_eq!(again.named_over(way).as_deref(), Some("tern"), "said last");
+        assert_eq!(
+            written(way),
+            json!(["skiff", "tern"]),
+            "each kept the once, the one said last last"
+        );
+        // The file of a build that kept one name reads as that name,
+        // and keeps it as another is said.
+        let old = "lent-link room-2";
+        fs::write(dir.path().join("claims").join(way_file(old)), "\"heron\"")
+            .expect("the older file is written");
+        assert_eq!(again.named_over(old).as_deref(), Some("heron"), "read");
+        assert!(again.way_keeps("heron"), "the one name is kept");
+        again
+            .keep_named_over(old, "gull")
+            .expect("the name is kept");
+        assert!(again.way_keeps("heron"), "heron went as gull was said");
+        // A way keeps the eight said last, so its file is bounded.
+        let many = "lent-link room-3";
+        for count in 0..9 {
+            again
+                .keep_named_over(many, &format!("made-{count}"))
+                .expect("the name is kept");
+        }
+        let last = open();
+        assert!(!last.way_keeps("made-0"), "a ninth name kept the first");
+        assert!(last.way_keeps("made-1"), "the second of nine went too");
+        assert_eq!(
+            last.named_over(many).as_deref(),
+            Some("made-8"),
+            "said last"
+        );
+    }
+
+    // The names a way keeps let a known machine in, and its file is one
+    // a hand, or a build since, may have written.
+    #[test]
+    fn a_ways_file_the_node_didnt_write_is_read_by_the_same_rule() {
+        let (dir, store) = store();
+        let write = |way: &str, body: Value| {
+            fs::write(
+                dir.path().join("claims").join(way_file(way)),
+                body.to_string(),
+            )
+            .expect("the file is written");
+        };
+        // What no machine can be named by is left out, then the eight
+        // said last are read.
+        let way = "lent-link room-4";
+        write(
+            way,
+            json!([
+                "h0", "h1", "h2", "h3", "h4", "h5", "h6", "../h7", 8, "h9", "h10"
+            ]),
+        );
+        assert!(store.way_keeps("h1"), "what was left out counted as a name");
+        assert!(
+            !store.way_keeps("h0"),
+            "a ninth name by hand kept the first"
+        );
+        assert!(!store.way_keeps("../h7"), "a name no machine has is kept");
+        assert_eq!(store.named_over(way).as_deref(), Some("h10"), "said last");
+        // What is no list of names reads as none, and is written over.
+        write(way, json!({"name": "h0"}));
+        assert_eq!(store.named_over(way), None, "no list of names read as one");
+        assert!(!store.way_keeps("h0"), "nor keeps one");
+        store
+            .keep_named_over(way, "h11")
+            .expect("what read as none is written over");
+        assert_eq!(store.named_over(way).as_deref(), Some("h11"), "kept");
+    }
+
+    // The names a way keeps are what a keep must not lose: over a file
+    // that couldn't be read it wrote the one name said, so every other
+    // the file held was then no way's.
+    #[test]
+    fn a_ways_file_that_cant_be_read_is_left_and_keeps_no_name() {
+        let (_dir, store) = store();
+        let way = "lent-link room-5";
+        let file = store.claims.join(way_file(way));
+        let made = std::process::Command::new("mkfifo")
+            .arg(&file)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the FIFO is made");
+        let kept = store.keep_named_over(way, "tern");
+        assert!(kept.is_err(), "a name was kept over what couldn't be read");
+        let left = fs::symlink_metadata(&file).expect("the file stands");
+        assert!(
+            std::os::unix::fs::FileTypeExt::is_fifo(&left.file_type()),
+            "the file was written over"
+        );
+        assert_eq!(store.named_over(way), None, "it names no machine");
+        assert!(!store.way_keeps("tern"), "nor keeps one");
+        // Another way's names are read all the same.
+        store
+            .keep_named_over("lent-link room-6", "skiff")
+            .expect("the name is kept");
+        assert!(store.way_keeps("skiff"), "one file unread hid another's");
+        // A hand mends it by its file, which is named by a hash of the
+        // way's words, so what can't be read says which file it is: a
+        // link that loops on itself fails with the bare error.
+        let way = "lent-link room-7";
+        let file = store.claims.join(way_file(way));
+        std::os::unix::fs::symlink(&file, &file).expect("a link to itself");
+        let unread = store
+            .keep_named_over(way, "tern")
+            .expect_err("a name was kept over a link that loops");
+        assert!(
+            unread.to_string().contains(&way_file(way)),
+            "it names the file to mend: {unread}"
         );
     }
 

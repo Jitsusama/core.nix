@@ -319,6 +319,25 @@ pub struct Changes {
 /// store changing without pause still lets its reader do its other work.
 const GATHERED_AT_MOST: usize = 1024;
 
+/// How many names a way in keeps ([`Store::keep_named_over`]): each is
+/// a machine it reached, and a place reaches few, so more than these
+/// are a place given out again and again, whose oldest names are no
+/// longer its machines'. The one that goes is the one said longest
+/// ago, which a link that has stood since says no more: where eight
+/// others were said over its way meanwhile, a machine still linked
+/// is the one forgotten.
+pub const WAY_KEEPS_MOST: usize = 8;
+
+/// The names `kept` under a way in once `machine` is said over it:
+/// `machine` last and once, and no more than [`WAY_KEEPS_MOST`], the
+/// ones said longest ago going first.
+pub(crate) fn said_last(mut kept: Vec<String>, machine: &str) -> Vec<String> {
+    kept.retain(|name| name != machine);
+    kept.push(machine.to_owned());
+    let over = kept.len().saturating_sub(WAY_KEEPS_MOST);
+    kept.split_off(over)
+}
+
 impl Changes {
     /// The next change and every other already waiting behind it, each
     /// once, in the order each was first seen; `None` once the store stops
@@ -533,19 +552,45 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
 
-    /// The machine the way in `way` reaches, by the name first said over
-    /// it, as [`Store::keep_named_over`] kept it past the node that heard
-    /// it; none where none was.
-    fn named_over(&self, way: &str) -> Option<String>;
+    /// The machines the way in `way` reached, each by the name it said
+    /// first over it, the one said last coming last, as
+    /// [`Store::keep_named_over`] kept them past the node that heard
+    /// them; none where none was. A link is let say a name its store
+    /// knows by this, so it decides who is let in, not only what a
+    /// stopped way is called, and what was kept that can't be read is
+    /// an error rather than none, for the link to refuse by.
+    fn reached_over(&self, way: &str) -> io::Result<Vec<String>>;
 
-    /// Keeps `machine` as the name first said over the way in `way`, in
-    /// the way's own words, so a node started again knows which machine
-    /// it means before any link over it says.
+    /// The name said last first over the way in `way`
+    /// ([`Store::reached_over`]); none where none was. Where two of a
+    /// node's ways share those words and reach two machines, it is
+    /// whichever said hello last, not the one a given dial reaches.
+    /// What can't be read names none.
+    fn named_over(&self, way: &str) -> Option<String> {
+        self.reached_over(way).ok()?.pop()
+    }
+
+    /// Keeps `machine` as the name said last first over the way in
+    /// `way`, in the way's own words and once among those it keeps, so
+    /// a node started again knows which machine it means before any
+    /// link over it says, and which it reached before. A way keeps the
+    /// [`WAY_KEEPS_MOST`] said last; the one said longest ago goes.
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
 
-    /// Whether any way in keeps `machine` as the name first said over
-    /// it ([`Store::keep_named_over`]).
+    /// Whether any way in keeps `machine` among the names said first
+    /// over it ([`Store::keep_named_over`]), by the ways whose names
+    /// can be read ([`Store::way_kept`]).
     fn way_keeps(&self, machine: &str) -> bool;
+
+    /// Whether any way in keeps `machine`, by one reading of them
+    /// all, or why that can't be said: a way read to keep it says so
+    /// whatever else can't be read, and where none is, a way whose
+    /// names can't be read may keep it, so that is no answer of none.
+    /// A store that keeps them where they always read answers as
+    /// [`Store::way_keeps`] does.
+    fn way_kept(&self, machine: &str) -> io::Result<bool> {
+        Ok(self.way_keeps(machine))
+    }
 
     /// Keeps what the link with `machine` has sent since it began, over
     /// what the last link kept.

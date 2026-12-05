@@ -2287,13 +2287,21 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// its machine by name before any link over it comes up.
 ///
 /// A first name `store` already knows ([`known_as`]) and another way
-/// keeps is pinned over no such `way` but the one that reached the
-/// machine before, as the name kept under it says: one new to its way
+/// keeps is pinned over no such `way` but one that reached the
+/// machine before, as the names kept under it say: one new to its way
 /// in that says the name of a machine known here would be let in as
 /// that machine, to speak for its sessions and, as a worker, to take
 /// the place of a home node's stubs of them. It is refused with nothing
 /// pinned and nothing kept under that name, which is another machine's,
-/// as is a known name said over a way that keeps another. A way named
+/// as is a known name said over a way that keeps others and not it. A
+/// way keeps each name it reached ([`Store::reached_over`]), so two
+/// programs of one file name at one place, or a place given out
+/// again, say each of their machines' names again once the node has
+/// started again, and a name one way reached is no other's while
+/// that way keeps it. The names are kept by the way's words, so any
+/// of the node's ways by those words says any of them: of two such
+/// programs, each far end may say the other's machine's name. A way
+/// named
 /// ahead keeps its name under `way` as well, so another of the node's
 /// ways by the same program and place, as a links file's line for a
 /// machine its provider made, reaches that machine too and gives way.
@@ -2303,7 +2311,14 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// build that kept no names, or one reached only by a way that keeps
 /// none, would else be refused at every dial until a hand mended the
 /// store. The first way to say such a name is so taken for its
-/// machine's, and it is no other way's from then on.
+/// machine's, and it is no other way's from then on. Nothing takes a
+/// kept name away but its being the ninth said longest ago, so what a
+/// place reaches later may say a name kept under it. A way whose kept
+/// names can't be read is refused a known name, since it may keep
+/// that very one or eight others: it is no way that keeps nothing.
+/// And while any way's can't be read, a known name no way is read to
+/// keep is refused over each way that doesn't keep it, since the
+/// unread one may: let in, it would be that way's from then on.
 ///
 /// A way that pins a first name and is kept by none, as a line of the
 /// SSH file is, pins whatever it first hears: its far end is proven by
@@ -2318,17 +2333,27 @@ fn pinned(
     let Some(named) = named else {
         return Ok(());
     };
-    let kept = way.and_then(|way| store.named_over(way));
+    let (reached, unreadable) = match way.map(|way| store.reached_over(way)).transpose() {
+        Ok(reached) => (reached.unwrap_or_default(), None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
     if let Some(way) = way
         && named.get().is_none()
-        && kept.as_deref() != Some(said)
+        && !reached.iter().any(|kept| kept == said)
         && let Some(known) = known_as(store, said)
     {
         let first = format!(
             "a machine first reached over {way} said hello as {said}, which this node knows \
              as {known}"
         );
-        match anothers(store, kept.as_deref(), said) {
+        // What the way reached may be this very name, so it is taken
+        // for no way that keeps nothing.
+        if let Some(error) = unreadable {
+            let why = format!("{first} and what that way reached can't be read ({error})");
+            said!("{why}, so it is refused");
+            return Err(refusal(why));
+        }
+        match anothers(store, &reached, said) {
             Some(anothers) => {
                 let why = format!("{first} and {anothers}");
                 said!("{why}, so it is refused");
@@ -2340,7 +2365,7 @@ fn pinned(
     let pinned = named.get_or_init(|| said.to_owned());
     if pinned == said {
         if let Some(way) = way
-            && kept.as_deref() != Some(said)
+            && reached.last().map(String::as_str) != Some(said)
             && let Err(error) = store.keep_named_over(way, said)
         {
             said!("{said} isn't kept as the machine {way} reaches: {error}");
@@ -2355,14 +2380,28 @@ fn pinned(
 }
 
 /// Why the known name `said` is another machine's to a way in that
-/// keeps `kept`, where it is: another way keeps it, or this one keeps
-/// another name.
-fn anothers(store: &impl Store, kept: Option<&str>, said: &str) -> Option<String> {
-    match kept {
-        _ if store.way_keeps(said) => Some("another way in reaches".to_owned()),
-        Some(kept) => Some(format!("isn't {kept}, which that way reached before")),
-        None => None,
+/// `reached` others and not it, where it is: another way keeps it, or
+/// this one keeps other names.
+fn anothers(store: &impl Store, reached: &[String], said: &str) -> Option<String> {
+    // Asked the once, so nothing that fails for a moment reads as
+    // none kept by one reading and as nothing unread by the next. A
+    // way whose names can't be read may keep this one, and its own
+    // link, refused meanwhile, can't write them anew to say so.
+    match store.way_kept(said) {
+        Ok(true) => return Some("another way in reaches".to_owned()),
+        Ok(false) => {}
+        Err(error) => {
+            return Some(format!(
+                "a way in whose names can't be read may reach ({error})"
+            ));
+        }
     }
+    (!reached.is_empty()).then(|| {
+        format!(
+            "isn't {}, which that way reached before",
+            reached.join(" or ")
+        )
+    })
 }
 
 /// What `store` knows the name `said` as, where it knows it: a machine
@@ -23290,6 +23329,141 @@ mod tests {
         assert_eq!(again.named_over(second), None, "tern was kept under it");
         pinned(&again, Some(&OnceLock::new()), Some(first), "tern")
             .expect("the way that kept tern says its name again");
+    }
+
+    // The owner's ruling on row 30 (c)'s follow-up, 5 December 2026: a
+    // way in kept one name, so a place that reached a second machine,
+    // as two programs of one file name at one place do or a place
+    // given out again does, forgot the first. The node started again,
+    // the way's own first machine was refused at each dial as one it
+    // never reached, or, where the second's name was let go since, its
+    // name was the first way's to say that was new to it.
+    #[test]
+    fn a_way_in_says_again_each_name_it_reached() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folders =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        each_name_a_way_reached_is_said_again(&Memory::default());
+        each_name_a_way_reached_is_said_again(&folders);
+    }
+
+    /// Has one way in reach tern and skiff over `store`, then say each
+    /// again as a node started again would hear it, and no other say
+    /// either.
+    fn each_name_a_way_reached_is_said_again(store: &impl Store) {
+        let way = "lent-link room-1";
+        let known = |name: &str| {
+            store
+                .put_machine(&facts::measure(name, &facts::Sources::nowhere()))
+                .expect("it said what it is");
+        };
+        for name in ["tern", "skiff"] {
+            pinned(store, Some(&OnceLock::new()), Some(way), name)
+                .expect("a name new to the store is pinned");
+            known(name);
+        }
+        // The node started again knows both from its store, and the
+        // way that reached each says its name again, whichever it said
+        // last.
+        for name in ["tern", "skiff"] {
+            pinned(store, Some(&OnceLock::new()), Some(way), name)
+                .expect("the way that reached it says its name again");
+            assert_eq!(
+                store.named_over(way).as_deref(),
+                Some(name),
+                "the name said last names the way"
+            );
+        }
+        // Each is that way's alone: another is new to both.
+        for name in ["tern", "skiff"] {
+            let named = OnceLock::new();
+            let refused = pinned(store, Some(&named), Some("lent-link room-2"), name)
+                .expect_err("another way in is new to it");
+            assert!(
+                refused.to_string().contains("another way in reaches"),
+                "it says why: {refused}"
+            );
+            assert_eq!(named.get(), None, "{name} was pinned to a way new to it");
+        }
+        // A known name no way keeps still isn't a way's that keeps
+        // others, and the refusal says which it reached.
+        known("heron");
+        let refused = pinned(store, Some(&OnceLock::new()), Some(way), "heron")
+            .expect_err("the way that reached tern and skiff is new to heron");
+        assert!(
+            refused
+                .to_string()
+                .contains("isn't tern or skiff, which that way reached before"),
+            "it says which the way reached: {refused}"
+        );
+        assert!(!store.way_keeps("heron"), "heron was kept under it");
+    }
+
+    // A way's file that couldn't be read read as a way that kept
+    // nothing, so a known name no other way kept was let in over it
+    // at each start of the node, and its file written over with that
+    // name alone.
+    #[test]
+    fn a_known_name_is_refused_a_way_whose_names_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let claims = dir.path().join("claims");
+        let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+            .expect("the folders open");
+        let way = "lent-link room-1";
+        pinned(&folders, Some(&OnceLock::new()), Some(way), "tern")
+            .expect("a name new to the store is pinned");
+        folders
+            .put_machine(&facts::measure("tern", &facts::Sources::nowhere()))
+            .expect("it said what it is");
+        // The file that keep made, with what is no plain file in its
+        // place.
+        let file = std::fs::read_dir(&claims)
+            .expect("the claims are listed")
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ends| ends == "way"))
+            .expect("the way's file");
+        std::fs::remove_file(&file).expect("it is taken away");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&file)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the FIFO is made");
+        let named = OnceLock::new();
+        let refused = pinned(&folders, Some(&named), Some(way), "tern")
+            .expect_err("what its way reached can't be read");
+        assert!(
+            refused.to_string().contains("can't be read"),
+            "it says why: {refused}"
+        );
+        assert_eq!(named.get(), None, "tern was pinned all the same");
+        let left = std::fs::symlink_metadata(&file).expect("the file stands");
+        assert!(
+            std::os::unix::fs::FileTypeExt::is_fifo(&left.file_type()),
+            "the file was written over"
+        );
+        // Nor is the name another way's meanwhile: one that keeps none
+        // would else be let in as tern, whose own way can't then write
+        // its file anew to take the name back.
+        let (other, named) = ("lent-link room-2", OnceLock::new());
+        let refused = pinned(&folders, Some(&named), Some(other), "tern")
+            .expect_err("a way's names can't be read, and tern may be among them");
+        assert!(
+            (refused.to_string()).contains(&*file.to_string_lossy()),
+            "it says which file a hand is to mend: {refused}"
+        );
+        assert_eq!(named.get(), None, "tern was pinned over another way");
+        assert_eq!(folders.named_over(other), None, "and kept under it");
+        // A name new to the store is no way's to lose, and known since
+        // it is still its own way's, which reads, to say again.
+        pinned(&folders, Some(&OnceLock::new()), Some(other), "gull")
+            .expect("a name the store doesn't know is pinned");
+        folders
+            .put_machine(&facts::measure("gull", &facts::Sources::nowhere()))
+            .expect("it said what it is");
+        pinned(&folders, Some(&OnceLock::new()), Some(other), "gull")
+            .expect("a name its own way is read to keep is let in over it");
     }
 
     // The name a given way in pinned lived in memory alone, so a node
