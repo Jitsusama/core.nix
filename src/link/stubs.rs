@@ -581,6 +581,70 @@ mod tests {
         );
     }
 
+    // A fence says what ground a lane runs on, and a worker was told
+    // it of every lane living through another link: a room so learnt
+    // which of a laptop's lanes, and of another room's, ran unfenced
+    // (R-stub-tells-worker-other-lanes-fence).
+    #[test]
+    fn a_worker_is_told_no_fence_of_another_links_session() {
+        let fenced = |session: &str, machine: &str, fence: &str| {
+            let mut lane = lane(session, machine, &[]);
+            Arc::make_mut(&mut lane.body)["fence"] = json!(fence);
+            lane
+        };
+        let lanes = [
+            fenced("fence-t1", "tern", "none"),
+            fenced("fence-w1", "wren", "strict"),
+            lane("fence-w2", "wren", &[]),
+        ];
+
+        let to_kestrel = told(&lanes, "kestrel", true, workers, |_| false);
+        let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+        assert_eq!(
+            to_tern.stubs["fence-w1"]["fence"], "strict",
+            "a machine that is no worker is told a worker's lane's fence"
+        );
+        for session in ["fence-t1", "fence-w1"] {
+            let stub = &to_kestrel.stubs[session];
+            assert!(
+                stub.get("fence").is_none(),
+                "a worker was told the fence of another link's session: {stub}"
+            );
+        }
+        let mut bare = (*to_tern.stubs["fence-w1"]).clone();
+        bare.as_object_mut().expect("a stub").remove("fence");
+        assert_eq!(
+            *to_kestrel.stubs["fence-w1"], bare,
+            "a worker's stub says all the rest as any other's does"
+        );
+        // A lane that says no fence is one stub, whoever is told it.
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w2"], &to_tern.stubs["fence-w2"]),
+            "a stub with no fence was made twice"
+        );
+        // And a worker's is made once, as every stub is.
+        let again = told(&lanes, "kestrel", true, workers, |_| true);
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w1"], &again.stubs["fence-w1"]),
+            "a worker's stub said again as it was was made anew"
+        );
+        // Its fence alone moved, a worker's stub says what it said,
+        // so it is the one made before; the other kind says the new.
+        let mut moved = lanes.clone();
+        Arc::make_mut(&mut moved[1].body)["fence"] = json!("none");
+        let after = told(&moved, "kestrel", true, workers, |_| true);
+        assert!(
+            Arc::ptr_eq(&to_kestrel.stubs["fence-w1"], &after.stubs["fence-w1"]),
+            "a fence that moved made a worker's stub anew"
+        );
+        let to_tern = told(&moved, "tern", false, workers, |_| true);
+        assert_eq!(
+            to_tern.stubs["fence-w1"]["fence"], "none",
+            "a machine that is no worker is told the fence that moved"
+        );
+    }
+
     #[test]
     fn a_stub_said_again_as_it_was_is_the_one_made_before() {
         // Proves a stub made again of a session that says what it said
