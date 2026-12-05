@@ -47,7 +47,8 @@ fn nodes(text: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
         .cloned()
 }
 
-/// The nodes of the lock of `text` that the root's inputs `after` name, as
+/// The nodes of the lock of `text` that the root's inputs `after` name,
+/// each beside the input naming it, as
 /// the root's own `inputs` resolves each, so a node keyed apart from its
 /// input's name is still found, and an input that follows another names
 /// none. Refused, saying why, when it doesn't read, or when anything else
@@ -55,7 +56,7 @@ fn nodes(text: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
 /// other than those, since moving it would move what that node builds, or
 /// another of the root's own inputs, which would move with it unexamined.
 /// An input written in neither form counts as reading one.
-fn let_through(text: &str, after: &[String]) -> Result<Vec<String>, String> {
+fn let_through(text: &str, after: &[String]) -> Result<Vec<(String, String)>, String> {
     let unread = || "it doesn't read as a lock".to_owned();
     let nodes = nodes(text).ok_or_else(unread)?;
     let lock: serde_json::Value = serde_json::from_str(text).map_err(|_| unread())?;
@@ -68,12 +69,13 @@ fn let_through(text: &str, after: &[String]) -> Result<Vec<String>, String> {
         .and_then(|node| node.get("inputs"))
         .and_then(serde_json::Value::as_object)
         .ok_or_else(unread)?;
-    let keys: Vec<String> = after
+    let named_by: Vec<(String, String)> = after
         .iter()
-        .filter_map(|name| inputs.get(name)?.as_str().map(str::to_owned))
+        .filter_map(|name| Some((name.clone(), inputs.get(name)?.as_str()?.to_owned())))
         .collect();
+    let keys: Vec<&String> = named_by.iter().map(|(_, key)| key).collect();
     let reads_one = |input: &serde_json::Value| match input {
-        serde_json::Value::String(key) => keys.contains(key),
+        serde_json::Value::String(key) => keys.contains(&key),
         serde_json::Value::Array(path) => path
             .first()
             .and_then(serde_json::Value::as_str)
@@ -99,13 +101,18 @@ fn let_through(text: &str, after: &[String]) -> Result<Vec<String>, String> {
     if let Some((name, _)) = follower {
         return Err(format!("the root's input {name} reads {named}"));
     }
-    Ok(keys)
+    Ok(named_by)
 }
 
 /// Whether a lock moving from `base` to `head` may run its VM tests after
-/// the merge: the nodes it moves, when it moves at least one, only those
+/// the merge: the inputs whose nodes it moves, by the names the root
+/// gives them, when it moves at least one, only those
 /// of inputs `after` names on both sides, and keeps its version, which
-/// says how Nix reads every node. Otherwise why not: a lock that doesn't
+/// says how Nix reads every node. An input is named as `lock-after.txt`
+/// and must-run.txt's `lock:` areas name it, never by its node's key,
+/// which Nix numbers apart (`mycelium_2`) once another node reads a
+/// mycelium of its own: named by that key, a let-through lock touched no
+/// area, and merged with no VM test named for it. Otherwise why not: a lock that doesn't
 /// read, moves any other node (the root's own list of inputs among them),
 /// or has anything else reading one of those, on either side, runs them
 /// first.
@@ -121,13 +128,20 @@ pub fn lock_judged(base: &str, head: &str, after: &[String]) -> Result<Vec<Strin
     }
     let before = let_through(base, after).map_err(|why| format!("at the merge base, {why}"))?;
     let now = let_through(head, after)?;
+    let keyed = |side: &[(String, String)], node: &String| side.iter().any(|(_, key)| key == node);
     let others: Vec<&str> = moved
         .iter()
-        .filter(|name| !(before.contains(name) && now.contains(name)))
+        .filter(|node| !(keyed(&before, node) && keyed(&now, node)))
         .map(String::as_str)
         .collect();
     if others.is_empty() {
-        Ok(moved)
+        let mut inputs: Vec<String> = now
+            .into_iter()
+            .filter(|(_, key)| moved.contains(key))
+            .map(|(name, _)| name)
+            .collect();
+        inputs.sort();
+        Ok(inputs)
     } else {
         Err(format!(
             "it moves {}, which isn't the node of a root input lock-after.txt names; only \
@@ -277,6 +291,14 @@ mod tests {
         assert!(
             lock_runs_after(&base, &head, &after),
             "a node keyed apart from its input's name should still be let through"
+        );
+        // #8100's council, F27, F34, F42 and F48: named by its node's
+        // key, such a lock stood as `lock:mycelium_2`, which no area of
+        // must-run.txt names, so the window test wasn't asked of it.
+        assert_eq!(
+            lock_judged(&base, &head, &after),
+            Ok(words("mycelium")),
+            "a lock let through didn't name its input as the root names it"
         );
         let keyed = serde_json::json!({ "mycelium": "nixpkgs", "nixpkgs": "mycelium" });
         let base = shaped(&keyed, &[("mycelium", at("a")), ("nixpkgs", at("n"))]);
