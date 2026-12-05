@@ -195,6 +195,26 @@ fn said_late(entry: &Entry) -> Late {
     }
 }
 
+/// Says each open must in `ledger` past its outside time at `now` that
+/// hasn't been said so, as [`put_late`] says it, judging no one's work:
+/// the one time the day reads by the clock, so it's said on a day nobody
+/// is at work too, and nothing else is.
+pub fn past_outside_alone(ledger: &mut [Entry], now: i64) -> Vec<Late> {
+    let mut lines = Vec::new();
+    for entry in ledger.iter_mut().filter(|e| {
+        e.open
+            && past_outside(e, now)
+            && e.said_past != Some(e.due)
+            && e.back.is_none()
+            && !e.shown.awaits_switch(now)
+    }) {
+        entry.late = true;
+        entry.said_past = Some(entry.due);
+        lines.push(said_late(entry));
+    }
+    lines
+}
+
 /// When `entry`'s owner was to have answered by: its window, or for a
 /// must with an outside time, a day from its filing, should that come
 /// first, so an owner not on it is said before the time it must beat.
@@ -477,6 +497,45 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// On a day nobody is at work, a must past its outside time is still
+    /// said, once, and nothing else is said or moved: no late mark is
+    /// cleared or set on what no one's work was judged for.
+    #[test]
+    fn with_no_one_judged_only_a_must_past_its_outside_time_is_said() {
+        let mut ledger = ledger("crashes:chrome");
+        ledger.extend(self::ledger("crashes:tec"));
+        ledger.extend(self::ledger("crashes:nix"));
+        ledger.extend(self::ledger("crashes:biome"));
+        must(&mut ledger[0], true, DAY, 9 * DAY);
+        must(&mut ledger[1], true, DAY, 20 * DAY);
+        must(&mut ledger[2], false, DAY, DAY);
+        ledger[3].late = true;
+        let now = 10 * DAY;
+        let first = past_outside_alone(&mut ledger, now);
+        let again = past_outside_alone(&mut ledger, now + 1);
+        let marks: Vec<(bool, Option<i64>)> =
+            ledger.iter().map(|e| (e.late, e.said_past)).collect();
+        assert_eq!(
+            (first.len(), again.len(), marks),
+            (
+                1,
+                0,
+                vec![
+                    (true, Some(9 * DAY)),
+                    (false, None),
+                    (false, None),
+                    (true, None),
+                ],
+            ),
+            "a must past its outside time wasn't said once, or another was said or its \
+             mark moved: {first:?}"
+        );
+        assert!(
+            first[0].text.starts_with("Past its outside time: "),
+            "it wasn't said as past its outside time: {first:?}"
+        );
     }
 
     /// A must past its outside time is said as that, not as its owner not
