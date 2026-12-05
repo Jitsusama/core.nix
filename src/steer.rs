@@ -525,20 +525,15 @@ pub fn append(path: &Path, from: u64, lines: &str) -> io::Result<()> {
     file.write_all(&lines.as_bytes()[skip..])
 }
 
-/// Whether `lines` hold a stage that ends the talk.
+/// Whether `lines` hold a stage that ends the talk: a line that is one
+/// event and nothing more, the last stage it names an end. An event is
+/// read as [`Ending`] reads one, here and wherever a talk's end is
+/// looked for, so one line has one answer.
 #[must_use]
 pub fn ends(lines: &str) -> bool {
-    lines.lines().any(|line| {
-        serde_json::from_str::<Value>(line)
-            .ok()
-            .and_then(|event| {
-                event
-                    .get("stage")?
-                    .as_str()
-                    .map(|stage| ENDED.contains(&stage))
-            })
-            .unwrap_or(false)
-    })
+    lines
+        .lines()
+        .any(|line| serde_json::from_str(line).is_ok_and(|Ending(ends)| ends))
 }
 
 /// Whether `lines`, read from byte `from` of the talk's file at `path`,
@@ -599,10 +594,10 @@ fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
 /// Whether a line of the talk's file at `path` names a stage that ends
 /// the talk, as [`ends`] takes a line: an event alone on it, the last
 /// stage it names an end. Each line is read as it goes by, as
-/// [`Ending`] reads an event, so the file is never held whole, and a
-/// line that is no event, or no text, ends nothing and hides no line
-/// after it. A file that can't be read holds no end, so its talk stays
-/// asked for.
+/// [`Ending`] reads an event, so the file is never held whole, nor a
+/// line of it but for a key or a stage as long as one. A line that is
+/// no event ends nothing and hides no line after it. A file that can't
+/// be read holds no end, so its talk stays asked for.
 fn ended_in(path: &Path) -> bool {
     let Ok(file) = fs::File::open(path) else {
         return false;
@@ -613,11 +608,12 @@ fn ended_in(path: &Path) -> bool {
             of: &mut file,
             over: false,
         };
-        let event = io::BufReader::new(&mut line);
-        let mut events = serde_json::Deserializer::from_reader(event).into_iter::<Ending>();
+        // Read a byte at a time out of what `file` holds, so nothing
+        // is held a second time.
+        let mut events = serde_json::Deserializer::from_reader(&mut line).into_iter::<Ending>();
         let ends = matches!(events.next(), Some(Ok(Ending(true)))) && events.next().is_none();
         // What of the line the event left unread is passed over.
-        if io::copy(&mut line, &mut io::sink()).is_err() {
+        if !line.over && io::copy(&mut line, &mut io::sink()).is_err() {
             return false;
         }
         if ends {
@@ -654,7 +650,10 @@ impl<R: BufRead> Read for Line<'_, R> {
 
 /// Whether one of a talk's events names a stage that ends the talk, read
 /// as it goes by: its other fields are passed over unkept, and of its
-/// keys and its stage only the one being read is held.
+/// keys and its stage only the one being read is held. What is passed
+/// over is read for its shape alone, so a number no value keeps, half
+/// a pair of escapes and nesting of any depth are passed like any
+/// other.
 struct Ending(bool);
 
 impl<'de> serde::Deserialize<'de> for Ending {
@@ -765,7 +764,7 @@ pub struct Talk {
 /// [`FOLLOWED_FOR`], with how much of it is here, for a link to ask the
 /// other end to carry on with. A link asks this as it opens, so a talk
 /// written longer ago isn't read at all, and one read is read as it
-/// goes by ([`ended_in`]), whatever its size.
+/// goes by ([`ended_in`]), whatever the size of its file.
 #[must_use]
 pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
     let mut talks = Vec::new();
