@@ -6897,11 +6897,14 @@ the secrets, so it asks for one as a standing want of kind
 as `asked`. A node given `--secret-asks-with JSON`, the words of a
 command as a JSON list with the program first, sees such a want in a
 presence a link carries from a session running on another machine in
-reach, and runs the command once for it. It runs none for a session it
-holds only as a stub another node relayed, `relayedFrom` set: a stub
-says nothing of what its session wants, so it lowers no ask either,
-and the node whose link carries the session's own presence is the one
-to ask. Two nodes whose
+reach, and runs the command once for it. A stub another node relayed,
+`relayedFrom` set, is no session to an ask: a stub says no `at`, and a
+node lists a presence saying none among no machine's sessions. So it
+runs none for a stub, a stub lowers no ask and says nothing of where
+its session is, and the node whose link carries the session's own
+presence is the one to ask. A session of the node's own machine is
+there to an ask, whatever its presence says of `relayedFrom`. Two
+nodes whose
 own links both carry a session each run their command once, the
 person is asked twice, and the session takes the first answer, so the
 command is given to one node of a realm, the one at the login that
@@ -6975,9 +6978,8 @@ a want is that its session raises as it lowers its last, waits until
 that has gone and is put then. A session is known by its id,
 which it keeps where it is carried, whatever address it lands under,
 and one saying no id is taken for no other. A node holds one presence
-of a session, so it sees it on one machine at a time, and a stub's
-session is on the machine its `relayedFrom` names, never the node
-that relayed it nor this one. Any machine can say a session of some
+of a session, so it sees it on one machine at a time. Any machine can
+say a session of some
 id, so one said on another machine than it asked from, the node's own
 among them, has moved there only where a carry took it: the newest
 carry of it that this node told of, or the node of the machine it
@@ -6999,8 +7001,11 @@ nothing of this is seen until that goes. The node's log says once
 which machine it left and which it is said to be on now. The want, if
 it still stands, is asked for from where its session runs now, its
 command told that machine as `--from`, where a link of this node's
-carries it there; behind another node it isn't asked for from here,
-and the log says that too. An answer on its way once its session is
+carries it there. Carried behind another node, no link of this
+node's carries its own presence, only a stub of it, so its ask is
+taken back as one whose session ended is: the log says the ask was
+lowered and names no machine, and it isn't asked for from here. An
+answer on its way once its session is
 seen on another machine is refused, as any for a session no longer
 where it asked from, never sent to the address it landed under, and
 so is one where another session, by its id, has come to go by the

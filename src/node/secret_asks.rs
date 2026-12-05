@@ -18,10 +18,14 @@
 //!
 //! Only a session on another machine is asked for, since a session here
 //! asks the person itself, and only one whose machine is in reach, since
-//! its answer couldn't be carried to it otherwise. Nor is one this node
-//! holds only as a stub another node relayed: a stub says nothing of
-//! what its session wants, so the node whose link carries the session's
-//! own presence is the one to ask. A run goes on while its session is
+//! its answer couldn't be carried to it otherwise. A stub another node
+//! relayed is no session to an ask: it says no time, and a presence
+//! saying none is listed among no machine's sessions
+//! ([`crate::mesh::session`]), so nothing is asked for one, it lowers
+//! nothing and it says nothing of where its session is. The node whose
+//! link carries the session's own presence is the one to ask. A session
+//! of this machine's own is here, whatever its presence says relayed
+//! it. A run goes on while its session is
 //! out of reach or parked where it asked from, since its want is lowered
 //! only by the session's own word: a presence saying it no longer
 //! stands, or the session's end. Each want is run once for the node's
@@ -87,11 +91,6 @@ use crate::record::{Session, State};
 
 /// The kind of want a secret ask is, as the harness says it.
 pub(super) const KIND: &str = "secret-ask";
-
-/// The field of a presence naming the machine its session lives on,
-/// which only a stub a home node relayed holds (PROTOCOL.md's stubs,
-/// `link::stubs`, which keeps its own copy of the name).
-const RELAYED_FROM: &str = "relayedFrom";
 
 /// The most an ask, or the line answering it, may hold: the command
 /// refuses a longer ask, and its answer carries its output cut to less.
@@ -163,10 +162,10 @@ pub(super) struct Asked {
     /// Every session said at all by its own machine, each by its
     /// address, in capitals, and that machine.
     pub present: HashSet<(String, String)>,
-    /// Where the one presence held of each session is, by its id where
-    /// it says one, whatever it says of its state: this machine among
-    /// them.
-    pub on: HashMap<String, Seen>,
+    /// The machine the one presence held of each session is on, by its
+    /// id where it says one, whatever it says of its state: this
+    /// machine among them.
+    pub on: HashMap<String, String>,
     /// The machines a link reaches now: none in what [`asked`] says,
     /// until they are read for it ([`Asking::reached`]). A link carries
     /// no session of another machine once it has ended, so one of these
@@ -238,7 +237,7 @@ impl Asked {
         if let Some(now) = self.left_for(&ran.session, &ran.machine) {
             let took = |teller: &String| {
                 let told = carried.get(teller).and_then(|told| told.get(&ran.session));
-                told.is_some_and(|carry| carry.took(ran, &now.machine))
+                told.is_some_and(|carry| carry.took(ran, now))
             };
             if took(&self.here) || took(&ran.machine) {
                 return Some(Stopped::Moved(now.clone()));
@@ -259,8 +258,8 @@ impl Asked {
 
     /// Where the session `session` is said to be now, if not on
     /// `machine`, as one carried from there is.
-    fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
-        self.on.get(session).filter(|on| on.machine != machine)
+    fn left_for(&self, session: &str, machine: &str) -> Option<&String> {
+        self.on.get(session).filter(|on| *on != machine)
     }
 }
 
@@ -269,28 +268,10 @@ impl Asked {
 pub(super) enum Stopped {
     /// Its session lowered its want, or ended.
     Lowered,
-    /// Its session's presence is on another machine.
-    Moved(Seen),
+    /// Its session's presence is on another machine, the one named.
+    Moved(String),
     /// The machine it asked from was let go since it began.
     LetGo,
-}
-
-/// Where a session's presence is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Seen {
-    /// The machine it lives on: for a stub, the one its `relayedFrom`
-    /// names, never the node that relayed it.
-    pub machine: String,
-    /// Whether it is known here only by a stub another node relayed, so
-    /// this node asks for nothing it wants.
-    pub relayed: bool,
-}
-
-/// The machine a stub another node relayed says its session lives on,
-/// read as a link reads one, by the field; none for a presence that is
-/// its machine's own.
-fn relayed_from(session: &Session) -> Option<&Value> {
-    session.presence.get(RELAYED_FROM)
 }
 
 /// What a session is heard and said by: its address, in capitals, and
@@ -325,7 +306,6 @@ pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
     let asker = |session: &&Session| {
         let known = !session.id.is_empty() && !ask.session.is_empty();
         session.machine == ask.machine
-            && relayed_from(session).is_none()
             && session.address.eq_ignore_ascii_case(&ask.address)
             && (!known || session.id == ask.session)
     };
@@ -358,8 +338,8 @@ pub(super) fn unwritten(error: &str) -> bool {
 
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
-/// reach whose presence is its machine's own, not a stub another node
-/// relayed, which says nothing of what its session wants. A word that
+/// reach. Each is a session by its machine's own presence: a stub
+/// another node relayed is read as none, so none comes here. A word that
 /// could be read as one of the command's own flags is never passed to
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
@@ -369,31 +349,12 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
         ..Asked::default()
     };
     for session in sessions {
-        // A stub tells only where its session runs, and one naming no
-        // machine not even that.
-        let relayed = relayed_from(session);
-        let lives_on = match relayed {
-            None => {
-                said.present.insert(place(session));
-                Some(&session.machine[..])
-            }
-            // A session living here, or on the node that relays it, is
-            // no stub, so such a name places it no more than none does.
-            Some(machine) => {
-                let named = machine.as_str().filter(|named| !named.is_empty());
-                named.filter(|named| *named != session.machine && *named != here)
-            }
-        };
-        if let Some(machine) = lives_on.filter(|_| !session.id.is_empty()) {
-            let on = Seen {
-                machine: machine.to_owned(),
-                relayed: relayed.is_some(),
-            };
-            said.on.insert(session.id.clone(), on);
+        said.present.insert(place(session));
+        if !session.id.is_empty() {
+            said.on.insert(session.id.clone(), session.machine.clone());
         }
     }
-    let own = |session: &&Session| session.machine != here && relayed_from(session).is_none();
-    for session in sessions.iter().filter(own) {
+    for session in sessions.iter().filter(|session| session.machine != here) {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
         if running || (session.state == State::Ended && !parked) {
@@ -1150,16 +1111,6 @@ mod tests {
         .unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
     }
 
-    /// `session` as the stub the home node kestrel relays of it, where
-    /// it lives on `machine`: kept under kestrel's name, `relayedFrom`
-    /// naming where it lives, and nothing of what it wants.
-    fn stub_of(session: &Session, machine: &str) -> Session {
-        let mut stub = session.clone();
-        stub.machine = "kestrel".to_owned();
-        stub.presence = json!({"relayedFrom": machine, "state": "idle"}).into();
-        stub
-    }
-
     /// A carry of `session` from `from` to `to`, ordered after the want
     /// [`wanting`] gives it was raised, as a node tells of one that left
     /// ([`crate::carry::kept::told`]).
@@ -1406,7 +1357,6 @@ mod tests {
         // Tern's node told of each carry made below, but for the last.
         let to_wren = [
             ("tern", carry("aaaaaa", "tern", "wren")),
-            ("tern", carry("bbbbbb", "tern", "wren")),
             ("tern", carry("eeeeee", "tern", "wren")),
         ];
         asking.told(&carries(&to_wren));
@@ -1425,13 +1375,6 @@ mod tests {
         asking.told(&carries(&told));
         let home = carried(&landed, "HOME22", "skiff");
         assert!(run(&home).is_empty(), "none is run for it");
-        assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
-
-        // Carried behind another node, it is known only by a stub.
-        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
-        let (_, mut stopped) = run(&on_tern).pop().expect("one");
-        let relayed = stub_of(&on_tern, "wren");
-        assert!(run(&relayed).is_empty(), "a stub asks for nothing");
         assert_eq!(stopped.try_recv(), Ok(()), "and the ask it left goes too");
 
         // Parked where it landed, it has left where it asked from too.
@@ -1493,10 +1436,7 @@ mod tests {
         asking.told(&carries(&[("tern", taken())]));
         assert!(look(claims).is_empty(), "nothing more is asked for");
         assert_eq!(stopped.try_recv(), Ok(()), "carried, the ask it left goes");
-        let on_wren = Seen {
-            machine: "wren".to_owned(),
-            relayed: false,
-        };
+        let on_wren = "wren".to_owned();
         assert_eq!(asking.taken_back(&ask), Stopped::Moved(on_wren));
     }
 
@@ -1521,49 +1461,6 @@ mod tests {
         // Said on tern no more, the twin doesn't stand in for it.
         assert!(look(&[twin]).is_empty());
         assert!(asking.unsettled(), "only tern says whether it ended");
-    }
-
-    // 259FDF08 (38ccd3bc): a home node tells its other links of a
-    // worker's sessions as stubs, so a second node given the command
-    // would ask the person again for a session its own link never
-    // carried, should a stub come to say what its session wants.
-    #[test]
-    fn a_stub_another_node_relayed_neither_asks_nor_lowers() {
-        let on_wren = wanting("AAAAAA", "wren", KIND, Some("{}"));
-        let mut wants = stub_of(&on_wren, "wren");
-        let mut presence = (*wants.presence).clone();
-        presence["wanting"] = on_wren.presence["wanting"].clone();
-        wants.presence = presence.into();
-        assert!(asks(&[wants]).is_empty(), "a stub's want isn't asked for");
-        // As a home node relays one today, it says nothing of what is
-        // wanted, so one of the machine an ask came from lowers nothing.
-        let asking = Asking::new(shell("true")).expect("a command");
-        let on_tern = wanting("BBBBBB", "tern", KIND, Some("{}"));
-        let (_, mut stopped) = asking
-            .moved(&asked(std::slice::from_ref(&on_tern), "skiff"))
-            .pop()
-            .expect("one");
-        let relayed = asked(&[stub_of(&on_tern, "tern")], "skiff");
-        assert!(asking.moved(&relayed).is_empty(), "a stub asks for nothing");
-        assert!(
-            stopped.try_recv().is_err(),
-            "held only as a stub where it asked from, its ask goes on"
-        );
-        // Nor does one naming no machine, the node that relayed it or
-        // this one say where its session is.
-        for unnamed in [json!(true), json!(""), json!("kestrel"), json!("skiff")] {
-            let mut nowhere = stub_of(&on_tern, "tern");
-            nowhere.presence = json!({"relayedFrom": unnamed, "state": "idle"}).into();
-            let unplaced = asked(&[nowhere], "skiff");
-            assert!(asking.moved(&unplaced).is_empty(), "it asks for nothing");
-            assert!(stopped.try_recv().is_err(), "and the ask goes on");
-        }
-        // Gone from a machine a link reaches, a session has ended,
-        // whatever stub of it another node still relays.
-        let mut gone = asked(&[stub_of(&on_tern, "tern")], "skiff");
-        gone.linked.insert("tern".to_owned());
-        assert!(asking.moved(&gone).is_empty(), "nothing is asked for");
-        assert_eq!(stopped.try_recv(), Ok(()), "and its ask is taken back");
     }
 
     // The council on this change (round -000051 F2, F8, F9, F13): a
@@ -1702,19 +1599,19 @@ mod tests {
             .filter(|line| line.contains(" is put to the person"));
         assert_eq!(put.count(), 2, "each was put once: {said:?}");
 
-        // Carried behind another node, nothing here asks for it.
+        // Carried where only this node told of its carry, the ask it
+        // left is taken back too, and parked there it asks nothing.
         let asker = wanting("BBBBBB", "tern", KIND, Some("{}"));
         shared.lock().state.set_sessions(vec![asker.clone()]);
         shared.ask_secrets();
         line_saying("from BBBBBB on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
-        let relayed = stub_of(&asker, "wren");
-        shared.lock().state.set_sessions(vec![relayed]);
+        let resting = parked(&carried(&asker, "RESTED", "wren"));
+        shared.lock().state.set_sessions(vec![resting]);
         shared.ask_secrets();
         assert_eq!(
-            line_saying("behind another node").await,
+            line_saying("from BBBBBB on tern was taken back").await,
             "the secret ask from BBBBBB on tern was taken back, \
-             its session said to be on wren now, behind another node, \
-             so it isn't asked for from here"
+             its session said to be on wren now"
         );
 
         // Said on wren by no carry but the one wren's own node tells
@@ -2135,9 +2032,6 @@ mod tests {
         let lowered = wanting("AAAAAA", "tern", "question", None);
         assert!(!stands(lowered), "wanting it no more");
         assert!(!stands(carried(&asker, "AAAAAA", "wren")), "said elsewhere");
-        let mut stub = stub_of(&asker, "wren");
-        stub.machine = "tern".to_owned();
-        assert!(!stands(stub), "a stub there is not its session");
         let mut other = asker.clone();
         other.id = "another".to_owned();
         assert!(!stands(other), "another goes by its address there");
