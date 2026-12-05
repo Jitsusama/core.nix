@@ -329,16 +329,25 @@ impl Hands for Through {
                         io::Error::new(
                             error.kind(),
                             format!(
-                                "{quest} is shared with this machine's links, but it \
-                                 couldn't be given to {to} to write, so the session \
-                                 carried there isn't served it: {error}"
+                                "{quest} is shared with this machine's links, but the \
+                                 mark giving it to {to} to write couldn't be written, \
+                                 so what a session there wrote of it wouldn't come \
+                                 back; its sessions wait in the handover here, so \
+                                 carry again once it can be, or take back what of \
+                                 it was given with `mycelium unshare {quest} --from \
+                                 {to}`: {error}"
                             ),
                         )
                     })?;
                     Ok(said)
                 });
+                // Said with how it is taken back, since it stands whether
+                // the carry's later steps start a session there or not.
                 if given.is_ok() {
-                    said!("mycelium: {quest} given to {to}, {what}, to write, for a carry");
+                    said!(
+                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; it \
+                         stays so until `mycelium unshare {quest} --from {to}`"
+                    );
                 }
                 given
             }

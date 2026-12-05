@@ -1432,14 +1432,20 @@ in order and says each step:
    --scratch handover` does; to a worker, as `--to` with `--write`
    does, giving it the quest alone, none above it, to write as well
    as read, since the session arriving there writes the quest it came
-   with: its journal, what it attaches. It stays given so until a
-   person takes it back (`mycelium unshare QEST-... --from MACHINE`);
-   the session's leaving the worker takes nothing back, and a carry
-   made again leaves it given to write throughout. Of what the
-   session writes there, the quest's record comes back as any
-   worker's writing does (Sharing a Quest); its scratch doesn't, so
-   the handover's mark that it started stays on the worker. It is
-   given once no file in the whole handover, links passed
+   with: its journal, what it attaches. The rule is that it stays
+   given so until a person takes it back (`mycelium unshare QEST-...
+   --from MACHINE`, which the carry names as it gives): a lane on a
+   room writes its own quest's record. The quest's end stops its
+   sharing and leaves the mark, so one shared again after it ended
+   is that worker's to write again. The session's leaving the
+   worker takes nothing back, since its end can't be told from a
+   link that dropped, nor does a carry that
+   fails at a later step, and a carry made again leaves it given to
+   write throughout. Of what the session writes there, the quest's
+   record comes back as any worker's writing does (A Shared Quest);
+   its scratch doesn't, but for the gates', lends' and outbox's
+   files a worker sends, so nothing else it writes into the handover
+   there is seen here. It is given once no file in the whole handover, links passed
    over unfollowed, is named as a secret is: `auth.json`, `.netrc`, a
    private ssh key, one ending `.pem`, `.key`, `.p12`, `.pfx` or
    `.tpm`, or one with the word `credentials` or `token` in its name
