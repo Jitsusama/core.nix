@@ -58,15 +58,19 @@
 # login. On a kernel with no stall readings it so warns every run and judges
 # free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
-# open the gate more cheaply by the stamp. A folder may be
+# open the gate more cheaply by the stamp, and, given a rest, shut it
+# by dating the stamp afresh. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
 # one, any reading it can't make lets the sweep start, as before.
 # Given a REST, it skips a run at once, room or not, while the last
 # sweep ended less than that long ago, since a run judges for its whole
 # 80 minutes while trees wait, and back to back on 5 December the sweep
 # ran at every minute of the day. It rests only while the next quarter
-# hour's run will find the stamp young enough to wait its whole wait,
-# so the run after a rest always reads the machine first. The rest is
+# hour's run, a minute late, will find the stamp young enough to wait
+# its whole wait, so the run after a rest reads the machine first; at
+# the unit's numbers that ends a timer's rest at about 86 to 101
+# minutes, whatever the REST past that, which then bounds only a run
+# started by hand late in a quarter. The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
 # or ahead of the clock starts the sweep and never rests it.
 # Its help takes the shape every command of ours does (docs/commands.md),
@@ -100,14 +104,13 @@ pi-sweep-room  wait for room before the tree sweep
   every APART seconds, and ends once the machine has
   room. While the last sweep, by its STAMP, ended less
   than REST seconds ago, if given, it skips this run at
-  once when the next quarter hour's run can still wait
-  its whole WAIT. After WAIT seconds without room it
-  skips this run when the next quarter hour's can still
-  start before the hosts sweep, and else lets the sweep
-  start. It ends at once when the last sweep, by its
-  STAMP, ended
-  too long ago to wait, and on a reading it can't make
-  where one folder is given; given several, it judges
+  once when the next quarter hour's run, a minute late,
+  can still wait its whole WAIT. After WAIT seconds
+  without room it skips this run when the next quarter
+  hour's can still start before the hosts sweep, and
+  else lets the sweep start. It ends at once when the
+  last sweep, by its STAMP, ended too long ago to wait,
+  and on a reading it can't make where one folder is given; given several, it judges
   the readings it can make, naming the folders it can't.
   The sweep's unit runs it before each sweep, with the
   arguments this shows:
@@ -147,11 +150,11 @@ meminfo=$2
 most=$3
 apart=$4
 stamp=$5
-rest=${6:-0}
-# Judged by `[`, which takes nothing but a whole number, rather than in
-# arithmetic, where bash would run a command an array's index holds.
+rest=${6-0}
+# Only digits with no leading zero pass, so arithmetic reads it as the
+# decimal `[` does, and runs no command an array's index might hold.
 case $rest in
-'' | *[!0-9]*)
+'' | *[!0-9]* | 0?*)
   printf '%s\n' "pi-sweep-room takes REST in whole seconds, not $rest" \
     "  try  pi-sweep-room --help" >&2
   exit 64
@@ -275,9 +278,12 @@ fi
 # the day, up to 6 GB of memory. So a sweep rests REST seconds after the
 # last one ended, but only while the next quarter hour's run, as old as
 # it finds the stamp, can still wait its whole wait: a rest that ended
-# past that would start the sweep on a stalled machine unread.
+# past that would start the sweep on a stalled machine unread. A minute
+# spare covers a timer firing late within systemd's default accuracy,
+# and a second ticking between the readings of the clock.
 left=$(to_the_quarter)
-if [ "$ago" -lt "$rest" ] && [ $((ago + left)) -le $((latest - most)) ]; then
+spare=60
+if [ "$ago" -lt "$rest" ] && [ $((ago + left + spare)) -le $((latest - most)) ]; then
   echo "pi-sweep rests: the last sweep ended $((ago / 60)) minutes ago," \
     "within its rest of $((rest / 60))"
   skipping=true

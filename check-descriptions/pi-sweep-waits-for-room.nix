@@ -15,10 +15,11 @@
   after its last sleep; one whose last sweep ended too long ago for a wait to end before
   the hosts take over, or that left no stamp or one ahead of the clock, lets it start at
   once, a rest given or not; given a rest, it skips at once while the last sweep ended less
-  than that long ago, only while the next quarter hour's run could still wait its whole
-  wait, at the unit's own numbers too, and a rest that isn't a whole number is asked
-  wrongly; one that fails itself, by a command or by bash, lets it start, and one asked wrongly
-  ends 64, or under a unit says so and lets it start, rather than skip every run unheard;
+  than that long ago, only while the next quarter hour's run, a minute late, could still
+  wait its whole wait, at the unit's own numbers and on the quarter hour too, and that run
+  then waits; a rest that isn't a whole number, is empty or starts with a zero is asked
+  wrongly, saying so; one that fails itself, by a command or by bash, lets it start, and
+  one asked wrongly ends 64, or under a unit says so and lets it start, rather than skip every run unheard;
   one that can't read the machine, or the one folder it is given, or reads a value that
   isn't a number, lets it start at once, naming what it couldn't read, and runs nothing it
   read

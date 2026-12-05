@@ -197,7 +197,7 @@ onLinux {
       ];
     in
     holds "pi-sweeps-work-trees-in-a-unit-of-its-own"
-      "pi's tree sweep doesn't run only each quarter hour by the wall clock, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest 90 minutes after the last sweep ended, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or reaches a Mac."
+      "pi's tree sweep doesn't run only each quarter hour by the wall clock, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest after the last sweep ended, at most 90 minutes, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or reaches a Mac."
       (
         lib.elem "timers.target" timer.Install.WantedBy
         &&
@@ -265,9 +265,11 @@ onLinux {
   # the journal's own stream, but no folder not there whose parent is,
   # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
   # ahead of the clock, a stamp aging in the last sleep, a rest within
-  # and past its length, ended early so the next run can wait, at the
-  # unit's own numbers too, beside no stamp or one ahead of the clock, or
-  # given as no number, a wait that fails itself, and readings it can't
+  # and past its length, ended early so the next run, a minute late, can
+  # wait, at the unit's own numbers and the timer's own phase too, the
+  # run after it waiting, beside no stamp or one ahead of the clock
+  # unsaid, or given as no number, empty or with a leading zero, by hand
+  # and under a unit, a wait that fails itself, and readings it can't
   # make or that aren't numbers.
   pi-sweep-waits-for-room =
     let

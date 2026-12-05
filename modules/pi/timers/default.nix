@@ -213,15 +213,18 @@ in
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
-        # sweep's beside them. It rests 90 minutes after the last sweep
-        # ended, skipping each quarter hour's run until then, as a run
-        # judges for its whole 80 minutes while trees wait, and on 5
-        # December twelve ran back to back, a sweep at every minute of the
-        # day. Not two hours, which would hand sweeping to the hosts. The
-        # room ends a rest early where the next quarter hour's run would
-        # find the stamp past 6150 s, too old to wait on, so that run
-        # always reads the machine and waits up to its 15 minutes, though
-        # a wait it runs out of then starts the sweep rather than skip.
+        # sweep's beside them. It rests after the last sweep ended,
+        # skipping each quarter hour's run, as a run judges for its whole
+        # 80 minutes while trees wait, and on 5 December twelve ran back to
+        # back, a sweep at every minute of the day. The rest lasts while
+        # the next quarter hour's run, even a minute late, as systemd's
+        # default accuracy lets the timer fire, would still find the stamp
+        # under 6150 s old, young enough to wait on. So the timer's runs
+        # rest until it is about 86 minutes old, and the first to read the
+        # machine finds it 86 to 101 minutes old: the wait and the readings
+        # apart set that length, and the 90 minutes given bound only a run
+        # started by hand late in a quarter. That run waits up to its 15
+        # minutes, though a wait it runs out of then starts the sweep.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
