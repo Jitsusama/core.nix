@@ -30,6 +30,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::usable::group_written;
 use crate::store::Reading;
 
 /// The fields only the person's launcher reads, which go to no worker.
@@ -149,10 +150,11 @@ fn strings(list: &Value) -> impl Iterator<Item = &str> {
         .filter_map(Value::as_str)
 }
 
-/// The quest groups `body` says its session is in.
+/// The quest groups `body` says its session is in, each as a link
+/// matches a group ([`group_written`]), however it is spelled.
 fn quest_groups(body: &Value) -> impl Iterator<Item = String> + '_ {
     strings(&body["groups"])
-        .map(str::to_ascii_lowercase)
+        .map(group_written)
         .filter(|group| group.starts_with("#quest/"))
 }
 
@@ -284,6 +286,30 @@ mod tests {
             !interest.wants(&elsewhere),
             "another worker's quest, and groups no quest's, aren't the worker's"
         );
+    }
+
+    // Our round on #850 (F33): a link matched a listed group as the
+    // mesh reads it, yet read a session's quest groups by their
+    // letters to cut its stub, so a quest spelled with dots was one
+    // group to the first and none to the second, and its session
+    // went to the worker cut.
+    #[test]
+    fn a_quest_group_is_read_as_the_mesh_reads_it_however_it_is_spelled() {
+        let dotted = Reading::new(vec![presence(
+            "lane",
+            Some("tern"),
+            json!({"groups": ["#Quest.a.b"]}),
+        )]);
+        let interest = Interest::of(&dotted, "tern");
+        let hub = json!({"groups": ["#quest/a"]});
+        let below = json!({"groups": ["#QUEST.a.b.d"]});
+        let named_alike = json!({"groups": ["#quest.a.bc"]});
+        assert!(interest.wants(&hub), "the quest above the lane's");
+        assert!(interest.wants(&below), "a quest under the lane's");
+        assert!(!interest.wants(&named_alike), "another quest");
+
+        let slashed = Interest::of(&reading(), "tern");
+        assert!(slashed.wants(&below), "a dotted quest under a slashed");
     }
 
     /// A body holding a field of each kind: one a stub keeps, one only
