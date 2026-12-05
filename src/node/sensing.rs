@@ -2180,11 +2180,11 @@ mod tests {
     /// skiff, open to the unfenced alone, after `fenced` wrote what
     /// else its stand-in for /proc tells.
     async fn gathered_of_one(
-        dir: &std::path::Path,
+        dir: &Path,
         address: &str,
         owner: (i32, u64),
         environ: &str,
-        fenced: impl FnOnce(&std::path::Path),
+        fenced: impl FnOnce(&Path),
     ) -> Shared<Memory> {
         let shared = sensing_node(dir);
         let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
@@ -2233,7 +2233,7 @@ mod tests {
         // below it, and no session above it to say which fence it is.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let owner = (82, 820);
-        let fenced = |procs: &std::path::Path| {
+        let fenced = |procs: &Path| {
             let said = |pid: i32, holds: &str| {
                 let process = procs.join(pid.to_string());
                 fs::create_dir_all(&process).expect("its folder is made");
@@ -2255,7 +2255,7 @@ mod tests {
         // every lane there shares, so it is told no more for a looser one.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let owner = (90, 900);
-        let fenced = |procs: &std::path::Path| {
+        let fenced = |procs: &Path| {
             for (process, mounts) in [("self", "mnt:[4026531832]"), ("90", "mnt:[4026532895]")] {
                 let ns = procs.join(process).join("ns");
                 fs::create_dir_all(&ns).expect("its folder is made");
