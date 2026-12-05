@@ -724,6 +724,28 @@ fn a_command_gives_up_on_a_dial_held_past_its_patiences() {
     drop(still);
 }
 
+/// A thaw's five patiences of two seconds, which a busy host only adds to.
+const THAW_PATIENCES: Duration = Duration::from_secs(10);
+
+#[test]
+fn a_thaw_gives_up_on_a_dial_held_past_its_five_patiences() {
+    let (still, stays) = mpsc::channel();
+    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
+    let timed = Timed::start().short_of(HELD_AT_MOST);
+    let Err(why) = thaw_by(held) else {
+        panic!("a thaw over a held dial thawed");
+    };
+    let said = "the session bus didn't connect within 5 patiences of 2 s";
+    assert_eq!(why, said, "not given up on after five patiences");
+    let waited = timed.elapsed();
+    assert!(waited >= THAW_PATIENCES, "given up early: {waited:?}");
+    let room = THAW_PATIENCES + HELD_CALL;
+    assert!(timed.within(room), "given up late: {}", timed.said(room));
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a dial under way dialled again");
+    drop(still);
+}
+
 #[test]
 fn a_connect_forgets_the_failure_before_it() {
     let (still, stays) = mpsc::channel();

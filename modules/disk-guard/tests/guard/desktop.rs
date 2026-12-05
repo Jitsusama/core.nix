@@ -223,6 +223,21 @@ fn a_system_bus_that_stops_answering_is_dialled_afresh() {
     assert_eq!(dials, 1, "a bus that said no daemon dialled afresh");
 }
 
+#[test]
+fn a_mute_system_bus_is_dialled_afresh_only_once_its_read_is_stale() {
+    // A read that got no reply is trusted as long as any, so a bus gone
+    // mute is dialled again once a trusted while, never every step.
+    let silent = peer(|builder| builder);
+    let (system, dialled) = answering(vec![Ok(silent), Ok(upower("power-saver"))]);
+    let (session, _) = answering(vec![]);
+    let mut desk = Buses::by(false, system, session);
+    assert!(!desk.saving(), "a bus that never answered read as saving");
+    let saving = desk.saving();
+    assert!(!saving, "a read with no reply not trusted its while");
+    let dials = dialled.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a mute bus dialled afresh within its trust");
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Heard {
     Notify {

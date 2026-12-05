@@ -6,7 +6,7 @@
 //! share the one `Machine` they run on.
 
 use disk_guard::band::Band;
-use disk_guard::cli::{Command, Env, help, parse, run};
+use disk_guard::cli::{Command, Env, help, parse, run, thaw_over};
 use disk_guard::units::{Size, Span};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -88,6 +88,30 @@ fn the_commands_that_answer_read_their_options() {
             config: None
         }
     );
+}
+
+#[test]
+fn a_thaw_says_its_wait_on_stderr_but_for_json() {
+    // The launcher's Thaw It reads the whole of stderr as one JSON error,
+    // so a wait said ahead of it would cost the guard's words for why.
+    let gone = || -> zbus::Result<zbus::blocking::Connection> {
+        Err(zbus::Error::Failure("the bus went".to_owned()))
+    };
+    for (line, waits) in [("thaw", true), ("--json thaw", false)] {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
+        let ended = thaw_over(gone, &context, &mut out, &mut err);
+        let failure = ended.expect_err("a thaw over a bus gone ended well");
+        let what = "the service manager couldn't be asked";
+        assert_eq!(failure.what, what, "{line}: not said as unasked");
+        let said = String::from_utf8(err).unwrap();
+        let waited = said.contains("asking the service manager to thaw");
+        assert_eq!(waited, waits, "{line}: its wait said wrongly: {said:?}");
+        let ended = said.contains("nothing was thawed");
+        assert_eq!(ended, waits, "{line}: its end said wrongly: {said:?}");
+        let twice = said.contains(what);
+        assert!(!twice, "{line}: the failure said twice: {said:?}");
+    }
 }
 
 #[test]
