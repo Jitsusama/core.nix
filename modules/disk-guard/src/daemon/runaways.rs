@@ -212,6 +212,8 @@ const RELIST_LONGEST: f64 = 600.0;
 /// a scope couldn't be listed or asked after, to be looked at again: at
 /// the first unanswered ask, as each would wait out the manager's
 /// patience, and what's taken up by then is skipped by the next look.
+/// That takes a silence as the manager's, never one unit's: a unit gone
+/// answers as not frozen, and no other error is known to stay with one.
 fn adopt_the_unrecorded(
     freeze: &mut dyn crate::freeze::Freeze,
     memory: &mut Memory,

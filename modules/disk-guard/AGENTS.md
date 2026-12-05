@@ -474,11 +474,12 @@ or launchd, and [`home.nix`][2] the account's.
   scopes systemd calls frozen that nothing remembers, by the writer in
   it, and looks again a minute on when systemd doesn't answer, each
   wait twice the last up to ten minutes, telling of a failure once
-  until its reason changes and once when a look lands after. A look
-  stops at its first unanswered ask, as each would wait out the
-  manager's patience. One with no writer of its own is told of
-  with the `systemctl --user thaw` that ends it, and one running is
-  left alone. A writer systemd won't say is frozen or not stays
+  until its reason changes and once when a look lands after. A scope
+  with no writer of its own is told of with the `systemctl --user
+  thaw` that ends it, and one running is left alone. A look stops at
+  its first unanswered ask, since every ask would wait out the
+  manager's patience, taking the silence as the manager's: a unit
+  gone answers as not frozen. A writer systemd won't say is frozen or not stays
   frozen, room or not, told of once for each reason and asked again a
   minute on, as letting it go might leave it frozen for good; one
   systemd no longer has, or calls running, is let go, though its thaw

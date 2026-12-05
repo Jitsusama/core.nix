@@ -3967,6 +3967,10 @@ struct Manager {
     thaw_fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// How many questions of whether a unit is frozen it leaves unanswered.
     unanswering: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    /// The units it never says are frozen or not.
+    silent: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
+    /// The units it was asked whether frozen, in order.
+    asked: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// Whether it fails to list the guard's scopes.
     unlisting: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// How many times it was asked to list them.
@@ -4023,10 +4027,11 @@ impl disk_guard::freezer::Freeze for Manager {
     }
 
     fn frozen(&mut self, unit: &str) -> Result<bool, String> {
+        self.asked.lock().unwrap().push(unit.to_owned());
         let relaxed = std::sync::atomic::Ordering::Relaxed;
         let unanswering = &self.unanswering;
         let unanswered = unanswering.try_update(relaxed, relaxed, |left| left.checked_sub(1));
-        if unanswered.is_ok() {
+        if unanswered.is_ok() || self.silent.lock().unwrap().contains(unit) {
             return Err("Connection reset by peer".to_owned());
         }
         let thawed = self.thawed.load(std::sync::atomic::Ordering::Relaxed);
@@ -4454,19 +4459,34 @@ fn a_failed_look_at_the_guards_own_scopes_is_tried_again_a_minute_on_then_longer
         let looked = looks_by(resting(seconds));
         assert_eq!(looked, expected, "looks at {seconds} s");
     }
-    // Listed, but the first scope unanswered, so the look ends there
-    // rather than wait out the manager's patience for each.
-    let first = "disk-guard-freeze-600.scope".to_owned();
-    manager.held.lock().unwrap().insert(first);
+    // Listed, a writer's scope taken ahead of one unanswered, where the
+    // look ends rather than wait out the manager's patience for each.
+    let scope = |pid: &str| its_scope().replace("700", pid);
+    home.writer(500, &scope("500"), 2 * GIB);
+    let ahead_of_it = ["disk-guard-freeze-500.scope", "disk-guard-freeze-600.scope"];
+    let mut held = manager.held.lock().unwrap();
+    held.extend(ahead_of_it.map(str::to_owned));
+    drop(held);
+    let silent = &manager.silent;
+    silent.lock().unwrap().insert(ahead_of_it[1].to_owned());
     manager.unlisting.store(false, relaxed);
-    manager.unanswering.store(1, relaxed);
-    let taken = |home: &Home| home.status()["frozen"][0]["unit"].clone();
+    manager.asked.lock().unwrap().clear();
+    let pids = |home: &Home| {
+        let memory = home.memory();
+        let frozen = memory["frozen"].as_array().unwrap();
+        let its_pid = |writer: &serde_json::Value| writer["pid"].clone();
+        frozen.iter().map(its_pid).collect::<Vec<_>>()
+    };
     assert_eq!(looks_by(resting(1500.0)), 6, "not looked at ten minutes");
-    assert!(taken(&home).is_null(), "taken though unanswered");
+    let asked = manager.asked.lock().unwrap().clone();
+    assert_eq!(asked, ahead_of_it, "asked past the silence");
+    assert_eq!(pids(&home), [500], "not kept as the look ended");
     assert_eq!(looks_by(resting(2099.0)), 6, "looked again too soon");
+    silent.lock().unwrap().clear();
     assert_eq!(looks_by(resting(2100.0)), 7, "never looked again");
-    let unit = taken(&home);
-    assert_eq!(unit, "disk-guard-freeze-700.scope", "not taken");
+    assert_eq!(pids(&home), [500, 700], "not taken once, at once");
+    // A look that lands isn't made again.
+    assert_eq!(looks_by(resting(2700.0)), 7, "looked again once landed");
 }
 
 #[test]
