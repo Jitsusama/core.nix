@@ -307,7 +307,8 @@ fn noted(line: &str) -> bool {
 /// whose last line isn't one nix-offload notes is strange: what it says
 /// of its use since can't be told.
 fn used(text: &str, now: i64) -> Used {
-    let last = text.lines().rfind(|line| !line.trim().is_empty());
+    // REDMUT
+    let last = text.lines().find(|line| !line.trim().is_empty());
     let mut read = Used {
         left: None,
         away: None,
