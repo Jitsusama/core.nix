@@ -23,8 +23,15 @@ saying=300
 
 qs -p "$shell" > "$said" 2>&1 &
 drawing=$!
-# shellcheck disable=SC2064 # The shell's pid is known now, and is what's ended.
-trap "kill $drawing 2> /dev/null || true" EXIT
+# Ends the shell, and where a step failed says which of the notices' sets each
+# line from the daemon set, since two cases below wait on exactly those.
+# shellcheck disable=SC2329 # Run by the trap below, which shellcheck can't follow.
+ended() {
+  local failed=$?
+  kill "$drawing" 2> /dev/null || true
+  [ "$failed" -eq 0 ] || grep -F "report[notices set" "$said" >&2 || true
+}
+trap ended EXIT
 
 says "Configuration Loaded"
 # Waits until the line shows what's given, "notice" or "playing", or nothing
@@ -71,6 +78,16 @@ notify-send --app-name=Check --expire-time=1500 "A second notice" "Sent while th
 says "report[shows card A second notice]"
 says "report[rests A notice]"
 says "report[rests A second notice]"
+# A card resting moves which rest and which is in front, and nothing the history
+# holds of it, so the history isn't set again and none of its readers run.
+says "report[notices set resting front]"
+# Seen, as Super+N's step onto them asks, with both resting and nothing's time
+# running, the open notices change only in the history: no card reads whether
+# one was seen, so neither those open nor those resting are set again, which ran
+# every reader of the cards under Joel's keys.
+seen=$(grep -c -F "report[notices set kept]" "$said" || true)
+qs -p "$shell" ipc call notices seen
+says_again "report[notices set kept]" "$seen"
 
 notify-send --app-name="Google Drive" --hint=string:x-answers:save \
   "Saved to Google Drive" "Notes.txt, in My Drive"
@@ -95,13 +112,6 @@ if [ "$held_apart" != true ]; then
   echo "The history doesn't keep the answer unmissed and the failure missed: $kept" >&2
   exit 1
 fi
-
-# Seen, as Super+N's step onto them asks, the open notices change only in the
-# history: no card reads whether one was seen, so neither those open nor those
-# resting are set again, which ran every reader of the cards under Joel's keys.
-seen=$(grep -c -F "report[notices set kept]" "$said" || true)
-qs -p "$shell" ipc call notices seen
-says_again "report[notices set kept]" "$seen"
 
 notify-send --urgency=critical Standup "in five minutes"
 says "report[shows card Standup]"

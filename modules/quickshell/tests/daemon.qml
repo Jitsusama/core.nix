@@ -913,15 +913,22 @@ ShellRoot {
                 + " a reader says it did with one, only while the launcher listens",
             holds: () => {
                 const unfelt = unlinked.noting();
-                unlinked.noted("keeping", unfelt);
                 unlinked.watching = { place: "notices-desktop" };
+                const heard = root.notedOf(true, '{"changed":[{"key":"row:a","n":4}]}');
+                // Begun unfelt and ended felt, a part is no span: one from
+                // -1 would be given the whole of a stall nothing named.
                 Hearing.listen(true);
+                unlinked.noted("keeping", unfelt);
                 unlinked.noted("keeping", unlinked.noting());
                 const spans = Hearing.listen(false);
                 unlinked.watching = ({});
+                const by = "a line from noted-child for notices-desktop";
                 return unfelt === -1 && Hearing.notedAs("b", {}) === "b"
-                    && spans.map(span => span.name).join(", ")
-                        === "keeping a line from noted-child for notices-desktop";
+                    && Hearing.notedAs("b", { place: "a\nb\u001b[c" }) === "b for ab[c"
+                    && unlinked.heardAs === "noted-child"
+                    && heard.map(span => span.name).join(", ")
+                        === `parsing ${by}, comparing ${by}, hearing ${by}`
+                    && spans.map(span => span.name).join(", ") === `keeping ${by}`;
             },
             shows: () => `named ${Hearing.notedAs("b", { place: "p" })}`
         },

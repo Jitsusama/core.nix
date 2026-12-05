@@ -17,6 +17,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
+import "Hearing.js" as Hearing
 import "launcher" as Launcher
 
 ShellRoot {
@@ -164,6 +165,18 @@ ShellRoot {
             const thingless = theEmoji.made({ kind: "emoji", acts: [] }, "emoji:x");
             Expect.expect("and one with no thing is keyed by its key",
                 thingless?.key === "emoji:x", String(thingless?.key));
+
+            // Joel's Super+N stalled 61 to 161 ms hearing a line from the
+            // notices (2026-12-05), and nothing under it said whether a
+            // place's rows were being placed or their readers told.
+            Hearing.listen(true);
+            link.said(JSON.stringify({ changed: [{ key: "row:emoji:noted", kind: "row",
+                        row: { order: 1 } }] }));
+            const by = "a line from clipboard-history for emoji";
+            const noted = Hearing.listen(false).map(span => span.name).join(", ");
+            Expect.expect("a line's rows placed and its readers told are noted in its hearing",
+                noted === `parsing ${by}, comparing ${by}, placing ${by}, telling ${by},`
+                    + ` hearing ${by}`, noted);
         });
     }
 }

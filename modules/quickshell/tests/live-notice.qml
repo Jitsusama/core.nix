@@ -79,6 +79,19 @@ QtObject {
                 [LiveNotice.kept(slack, again) === slack,
                     LiveNotice.kept(slack, reworded) === reworded,
                     LiveNotice.kept(undefined, again) === again], [true, true, true]);
+            // Each a card or an act reads: an action's id under the same
+            // words, a hint a card is found by, a reply, how it stands.
+            const moved = [
+                [{ actions: [{ id: "open", text: "Open" }, record.actions[1]] }, card],
+                [{ hints: { "x-waiting": "todo:2" } }, card], [{ reply: "Answer Ana" }, card],
+                [{ urgency: "normal" }, card], [{ picture: "file:///bo.png" }, card],
+                [{}, Object.assign({}, card, { said: "answered" })],
+                [{}, Object.assign({}, card, { words: { plain: "hi", styled: "hi", links: [] } })]
+            ].map(([fields, shown]) => LiveNotice.of(Object.assign({}, record, fields), ask,
+                given("tok"), shown));
+            Expect.same("one differing in anything a card or an act reads is the new",
+                moved.map(now => LiveNotice.kept(slack, now) === now),
+                moved.map(() => true));
             Expect.same("sets and lists are the same only with the same under each place",
                 [LiveNotice.same({ 7: slack }, { 7: slack }),
                     LiveNotice.same({ 7: slack }, { 7: again }),

@@ -163,6 +163,9 @@ Singleton {
     // put in order once, newest first. One first heard open after the
     // daemon's first whole answer came while the shell was hearing.
     function took(changed, gone) {
+        // Its four parts are noted inside the line's hearing, so they add
+        // up to it: making each changed notice, showing, keeping, saying.
+        const making = daemon.noting();
         const arriving = daemon.answered;
         const nowLive = Object.assign({}, live);
         const nowResting = Object.assign({}, resting);
@@ -233,6 +236,7 @@ Singleton {
         // on it changes neither, and one resting leaves the history be, and
         // set all the same each ran every reader it has. Which were set is
         // reported, for the case that holds a notice seen to its history.
+        daemon.noted("making", making);
         const set = [];
         const showing = daemon.noting();
         if (!LiveNotice.same(live, nowLive)) {
@@ -244,7 +248,10 @@ Singleton {
             set.push("resting");
         }
         // After them, so the one it names is open by the time the line looks.
-        front = nowFront;
+        if (front !== nowFront) {
+            front = nowFront;
+            set.push("front");
+        }
         daemon.noted("showing", showing);
         const keeping = daemon.noting();
         // One its sender marks transient asks not to be kept, as niri's
@@ -259,6 +266,7 @@ Singleton {
         daemon.noted("keeping", keeping);
         if (set.length > 0)
             Report.say(`notices set ${set.join(" ")}`);
+        const saying = daemon.noting();
         // Last, so the stack that brings it back reads its new words and how it stands now.
         // The daemon can send a notice's new words and its raise in one batch, and a raise
         // said before them read its old words.
@@ -268,6 +276,7 @@ Singleton {
         for (const id of arrivals)
             came(live[id], made[id]);
         chime(chimes, alarms);
+        daemon.noted("saying", saying);
     }
 
     // A message to Joel himself, which the daemon says chimes as its card

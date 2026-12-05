@@ -13,6 +13,9 @@
 .pragma library
 
 const hearing = { at: 0, by: "" };
+// What a place's name may not say in the journal: anything but ASCII's
+// printable characters, so none ends a line or hides one.
+const NOT_PLAIN = /[^ -~]/gu;
 
 // A line read at `at`, on KeyTimes' monotonic clock, the one a key and
 // niri's presentation are timed on, so a change is timed from its line
@@ -145,9 +148,11 @@ function counted(by, length) {
 // one, since each place a daemon serves the launcher holds a connection
 // of its own, as four do to the notices daemon, and a stall named only
 // by the daemon couldn't say which spoke ("notices for notices-desktop").
+// A place can be a daemon's own word, as the day the agents' rows are
+// watched by is, and the name goes to the journal, so it's said plain.
 function notedAs(by, watching) {
-    const place = watching?.place;
-    return typeof place === "string" && place !== "" ? `${by} for ${place}` : by;
+    const place = typeof watching?.place === "string" ? watching.place.replace(NOT_PLAIN, "") : "";
+    return place === "" ? by : `${by} for ${place}`;
 }
 
 // The name a daemon's lines are heard and counted under, one for each
