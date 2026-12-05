@@ -1111,12 +1111,36 @@ The lines are:
     is pulled when asked and never pushed. `by` is who asked the
     asking end's node, in its words, which the answering end's log
     says and nothing weighs.
-    The other end answers only where this end is its worker, or a
-    machine its node made which its way in releases, as for a lend;
-    any other end is refused. A machine that declares itself a worker
-    refuses it too, as it does whatever else is asked, of an end that
-    didn't make it and has yet to say what its machine declares.
-    And it answers only for a quest this end reaches by the answering
+    The other end answers where this end is its worker, or a
+    machine its node made which its way in releases, as for a lend.
+    A machine that declares itself a worker refuses it, as it does
+    whatever else is asked, of an end that didn't make it and has
+    yet to say what its machine declares.
+    Where both machines declare themselves workers and neither made
+    the other, as two rooms that link each other, the other end
+    answers this one as a machine beside it: only for a quest it
+    shares still in its own right which the machine that made it
+    said this end was given too
+    ([A Shared Quest](#a-shared-quest), `given`), by that record on
+    its own disk and never by this end's word. The record is read
+    under this end's name, so the name must be more than its
+    hello's: its link came in by a key pinned to it. A link the
+    answering machine dialled proves an address and no name, so of
+    two rooms the one that dialled answers the other none yet, and
+    says so: between two rooms the larger name dials, so a room
+    with the smaller name is refused by one with a larger, until a
+    dialled line its maker told a room is taken for proof too.
+    Nothing under or above such a quest is reached through
+    it, a record the answering machine can't look at, or last kept
+    with a fault, is no yes, and any other quest is refused in one
+    line, the same whether it is held there or not. Until the
+    answering machine's own node has said what it declares, it
+    refuses a machine beside it as one to `ask again`. So a room
+    reads a quest it was given from a room beside it while the
+    machine that made them both can't be reached, once a room's
+    node asks one. Any other end is refused.
+    A worker, or a machine made, is answered only for a quest it
+    reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
     it was given that is shared still in its own right, and one under
     such a quest that no worker began, as the READMEs there name each
@@ -2694,7 +2718,15 @@ in that proved it: where each machine is let in by a key pinned to its
 name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
-link. No ask is answered by it yet.
+link. By that record alone a room answers a room beside it for a quest
+both were given ([A Link](#a-link), `Hypha`), so it is as fresh as the
+maker's last word: a machine taken out of a quest's set while no link
+to the maker stands is answered until the maker says the set again.
+A record kept with a fault leaves a file `siblings-unkept` beside it
+until one is next kept with none, and no ask is answered by the record
+while that file is there, nor while `made-by` can't be read or names
+no machine; a folder of the record that is a link is no record. Where
+the disk takes no file at all, the record stands as it was.
 
 Nothing is kept of what the other end says of a quest while none is
 shared with it. A link ends, and is dialled again, where its ends
