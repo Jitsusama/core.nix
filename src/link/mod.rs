@@ -99,6 +99,7 @@ use crate::handover;
 use crate::hold;
 use crate::lend::lender::{self, Lender};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
+use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
@@ -1088,6 +1089,7 @@ async fn run_paced(
         held_back,
         routes: HashMap::new(),
         spoken: HashMap::new(),
+        uncounted: listed::Said::default(),
         sent: BTreeMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
@@ -1431,6 +1433,10 @@ const SKIPS_SAID: usize = 8;
 /// How much of the other end's word, a kind or its machine's name, a
 /// skip says and keeps.
 const WORD_SHOWN: usize = 40;
+
+/// How many of the groups a worker's presence lists that don't count
+/// a line names ([`End::counted`]).
+const UNCOUNTED_SHOWN: usize = 3;
 
 /// The kinds of frame a link has skipped, each cut to [`WORD_SHOWN`], and
 /// whether it has said that there are more than it keeps.
@@ -2201,6 +2207,10 @@ struct End<S> {
     /// worker whose session says that address, whatever was kept of its
     /// presence. No more than [`MOST_SPOKEN`] sessions' are held.
     spoken: HashMap<String, usable::Reached>,
+    /// The worker's sessions whose presence was last said to list
+    /// groups that don't count, so a node that keeps listing them
+    /// fills no log ([`Self::counted`]).
+    uncounted: listed::Said,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// Each living session's presence as last heard, so a patch the other
@@ -2786,6 +2796,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
+        let frame = self.counted(frame);
         let spoke = self.worker && self.spoke(&frame);
         self.take_as_judged(frame, writing).await?;
         // What a worker's session says it is reached by stands however
@@ -4407,6 +4418,57 @@ impl<S: Store> End<S> {
         if self.refusals.first(session, &put) {
             self.kept(session, put);
         }
+    }
+
+    /// `frame` listing, where it is a presence a worker sent, only the
+    /// groups that count ([`crate::listed`]): what the worker's own
+    /// node holds its sessions to as each says its presence, held
+    /// again here before anything is judged or kept of it, since that
+    /// node may be older than the rule or not what it says it is. A
+    /// link carries a session a group's words by the groups its
+    /// presence lists, so one listing a peer's own group would be
+    /// carried what is said to that peer, and a list of any length
+    /// would be read at every message. Groups that are no list are
+    /// read as none. How many don't count is said, with the first
+    /// [`UNCOUNTED_SHOWN`] and why, as the worker's own node says it
+    /// of a session: when that is more than was last said of the
+    /// session and nothing was said of it in the last minute
+    /// ([`listed::Said::rose`]).
+    fn counted(&mut self, mut frame: Frame) -> Frame {
+        if !self.worker {
+            return frame;
+        }
+        let Frame::Presence { session, body, .. } = &mut frame else {
+            return frame;
+        };
+        let Some(listed) = body.get("groups").filter(|listed| !listed.is_null()) else {
+            return frame;
+        };
+        let (mut dropped, mut shown) = (0, Vec::new());
+        let mut uncounted = |said: &Value, why: Why| {
+            dropped += 1;
+            if shown.len() < UNCOUNTED_SHOWN {
+                // As JSON writes it, so what kind of word it was
+                // shows; the log itself keeps it to one line.
+                shown.push(format!("{} ({})", cut(&said.to_string()), why.said()));
+            }
+        };
+        let groups = if let Some(listed) = listed.as_array() {
+            listed::counted(listed, |_, said, why| uncounted(said, why))
+        } else {
+            uncounted(listed, Why::NoList);
+            Vec::new()
+        };
+        body["groups"] = Value::from(groups);
+        if self.uncounted.rose(session, dropped) {
+            said!(
+                "{} listed {dropped} groups for {session} that a worker's session can't \
+                 list, so they aren't kept: {}",
+                self.other,
+                shown.join(", ")
+            );
+        }
+        frame
     }
 
     /// `body`, a presence the other end sent, with the held id and the

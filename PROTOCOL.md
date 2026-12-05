@@ -868,7 +868,19 @@ Three seams shape a link:
   is kept listing only the addresses judged of it (the first 64 spelled
   as addresses, ASCII alone), less each such a session answers to, so
   a second lane of one quest on another room is kept and reached by its
-  id. Nor is a reply to an ask it wasn't
+  id. It is kept listing only the groups a worker's session may
+  list, too, as the worker's own node counts them of what its
+  session says (the worker socket, below): the first 64 of the
+  mesh's shape, each of at most 128 bytes and none a peer's own or
+  one under it, each as the mesh writes it and once; groups that
+  are no list are kept as none. That node cuts them so already, and
+  this end cuts them again, since a worker's node may be older than
+  the rule or not what it says it is, and a link carries a session
+  a group's words by the groups its presence lists. The log says
+  how many it left out, with the first three, each cut to 40
+  characters and with why, when that is more than it last said of
+  the session and it said nothing of it in the last minute.
+  Nor is a reply to an ask it wasn't
   sent, nor what it tells of carries. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, and nothing it says
