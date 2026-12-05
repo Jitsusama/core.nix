@@ -79,6 +79,12 @@ enum Carried {
         by: crate::hold::end::Asker,
     },
     Lend(Lend),
+    Hypha {
+        quest: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+        by: String,
+    },
 }
 
 impl Carried {
@@ -96,6 +102,15 @@ impl Carried {
             Asked::Update => Self::Update,
             Asked::Carry { quest, to, checked } => Self::Carry { quest, to, checked },
             Asked::End { held, by } => Self::End { held, by },
+            Asked::Hypha {
+                quest,
+                document,
+                by,
+            } => Self::Hypha {
+                quest,
+                document,
+                by,
+            },
             Asked::Lend(lend, answers) => return Ok((Self::Lend(lend), Some(answers))),
             Asked::Run(..) => {
                 return Err("it dialled this machine, and a run goes only where this \
@@ -131,6 +146,15 @@ impl Carried {
             Self::Update => Asked::Update,
             Self::Carry { quest, to, checked } => Asked::Carry { quest, to, checked },
             Self::End { held, by } => Asked::End { held, by },
+            Self::Hypha {
+                quest,
+                document,
+                by,
+            } => Asked::Hypha {
+                quest,
+                document,
+                by,
+            },
             Self::Lend(lend) => {
                 let (sending, answers) = mpsc::channel(BACKLOG);
                 return (Asked::Lend(lend, sending), Some(answers));
@@ -538,6 +562,7 @@ mod tests {
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};
 
+    use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
 
     use super::*;
@@ -948,6 +973,107 @@ mod tests {
         tokio::time::timeout(PATIENCE, lent.closed())
             .await
             .expect("the lend is let go in time");
+        linking.abort();
+    }
+
+    /// A quest's ask as a node hands it to a link, and its answer.
+    fn quest_handed() -> (Value, Reply) {
+        let quest = "QEST-20261124-SKIFF1";
+        let asked = json!({"quest": quest, "document": "README.md", "by": "5e551011"});
+        let answer = Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": quest}),
+            document: Some(crate::wire::Document::Said("what it says".to_owned())),
+        }));
+        (json!({"ask": 0, "asked": {"Hypha": asked}}), Ok(answer))
+    }
+
+    // Hyphae step 2 (BRIF-20261201-KW38WA): a room's link is one the
+    // machine that made it dialled, so a quest the room's node asks of
+    // that machine crosses the node's socket to the link, as each ask
+    // it carries does (KP0L6A 7e3b5c03).
+    #[tokio::test]
+    async fn a_quest_a_node_asks_crosses_to_a_dialled_link_and_its_answer_comes_back() {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let (handed, answer) = quest_handed();
+        let (quest, document) = ("QEST-20261124-SKIFF1", Some("README.md"));
+        let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert_eq!(
+            serde_json::from_str::<Value>(&crossed).ok(),
+            Some(handed),
+            "the quest, the document and who it is for cross as they were asked"
+        );
+        let reply = answer.clone();
+        link.say(&FromLink::Answered(Answered { ask: 0, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(answer),
+            "what the link answers is the node's answer"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_dialled_link_asks_the_other_machine_the_quest_its_node_hands_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = listener.accept().await.expect("the link asks its node");
+        let (reading, mut writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = node.next_line().await.expect("it asks").expect("a line");
+        assert!(first.contains("Carry"), "the link asks to carry: {first}");
+        write(&mut writing, &Reply::Ok(Response::Carrying))
+            .await
+            .expect("the node answers");
+        let (handed, answer) = quest_handed();
+        write(&mut writing, &handed)
+            .await
+            .expect("the node hands it");
+        let Some(Ask { asked, answer: to }) = tokio::time::timeout(PATIENCE, asked.recv())
+            .await
+            .expect("the link is asked in time")
+        else {
+            panic!("the link couldn't read a quest's ask");
+        };
+        // What the link is asked, said again as it crossed: the quest,
+        // the document and who it is for, each where it was handed.
+        let asked = Carried::of(asked).map(|(asked, _)| serde_json::to_value(asked).ok());
+        assert_eq!(
+            asked,
+            Ok(Some(handed["asked"].clone())),
+            "the link is asked what its node handed it, field for field"
+        );
+        to.send(answer.clone()).expect("the link answers");
+        let line = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says it in time")
+            .expect("its connection holds")
+            .expect("a line");
+        assert!(
+            matches!(
+                serde_json::from_str::<FromLink>(&line),
+                Ok(FromLink::Answered(Answered { ask: 0, reply })) if reply == answer
+            ),
+            "the node hears what the other machine answered: {line}"
+        );
         linking.abort();
     }
 

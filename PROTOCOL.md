@@ -1042,8 +1042,27 @@ same code, each line a JSON value:
     `{"Kept": "Long"}` with its record, and a record past it alone
     is refused. The answering end waits 25 seconds on its node, and
     an ask the node holds past that keeps its turn until the node
-    lets go. It is sent only to an end saying `hyphae`, so an end too
-    old to know that word is never sent the frame.
+    lets go.
+    An end asks it for its own node, and only of an end saying
+    `hyphae`: one too old to know that word is never sent the frame,
+    and the node's asker is told that machine's mycelium is too old
+    to answer a quest asked of it. The asking end waits 90 seconds
+    for the answer, from when its node asks: the 25 the answering
+    end gives its node, and twice the crossing of the two longest
+    lines that end may hold to write, some 13 seconds each over a
+    slow link, since it hears no ask while it writes one and so may
+    write two before it hears an ask and two before that ask's
+    answer has crossed. Then it tells its asker the machine didn't
+    answer, and an answer that crosses later is dropped; an ask kept
+    behind a start or a carry this end still sends waits on the same
+    90 seconds. It takes a refusal, or an answer whose record is the
+    quest asked, with a document where one was asked and only there,
+    and tells its asker of any other that it is another quest or
+    document than was asked, or that no quest is answered so. How
+    long the answer is, the answering end bounds, and the asking end
+    takes it as bounded. The ask needs no file to be there, so it
+    goes ahead of the shares this end has yet to send, as a steer
+    does.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -1068,8 +1087,8 @@ that skip.
 
 Only one link joins two machines, and whichever dialled first holds it,
 so each end carries what its own node asks of the other machine: starts,
-steers, updates, carries, ends and lends, and runs and takes from the
-dialling end only. The
+steers, updates, carries, ends, lends and quests, and runs and takes
+from the dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
 connection to its node's socket (see The Socket), asked again every
@@ -2308,11 +2327,11 @@ hearing the other end is said at the next look:
   after. A `Carry` sends only its own quest's shares so, with any
   `Shares`, and goes ahead of the other quests'. Whatever else it asks,
   a `Run` or a `Lend` and the `Unrun` or `Unlend` that stops one, a
-  `Steer`, an `Update`, a `Take`, an `End` or a `Hands`, needs no file
-  to be there: it goes ahead of the shares not yet gone and sends none
-  with it, behind only an ask kept before it, and but for a `Run` the
-  end that hears it takes it ahead of the shares it has still to take
-  (see `Machine`). An `Update` and a `Take` are among these
+  `Steer`, an `Update`, a `Take`, an `End`, a `Hypha` or a `Hands`,
+  needs no file to be there: it goes ahead of the shares not yet gone
+  and sends none with it, behind only an ask kept before it, and but
+  for a `Run` the end that hears it takes it ahead of the shares it has
+  still to take (see `Machine`). An `Update` and a `Take` are among these
   because the other end serves each from what its own store fetches,
   so nothing said before one on this link is needed for it. A `Run`
   naming a quest needs that quest's `Holds` heard, since the other end
@@ -3956,8 +3975,9 @@ refuses.
 A `Carry` connection is how the end of a link another machine dialled
 carries what its node asks of that machine. The node writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
-start}`, `{"Steer": {"address", "steer", "checked"}}` or `"Update"`,
-and the link writes back `{"ask", "reply"}` with the other end's reply.
+start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
+{"quest", "document", "by"}}` for a quest asked of that machine, or
+`"Update"`, and the link writes back `{"ask", "reply"}` with the other end's reply.
 The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
 the node takes as `Hands` from that machine (Borrowing a Lend); a

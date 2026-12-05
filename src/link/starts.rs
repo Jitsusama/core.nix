@@ -7,6 +7,9 @@
 //! Mac keeps the model token. A steer, which is only a file written into
 //! a session's inbox, the far end writes itself, and an end of a session
 //! held there, which only signals its holder, it does itself too.
+//!
+//! Long because it holds both halves of an ask, what this machine's node
+//! asks and what the other end's is answered, beside the tests of each.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -28,6 +31,18 @@ use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started};
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long a quest asked of another machine has to be answered, from
+/// when this machine's node asks: the 25 seconds the answering end
+/// gives its node, and the crossing of the two answers it may hold to
+/// write at once, each one line of up to 320 KiB that takes as long as
+/// 13 seconds over the slowest link (20JEF4 22906402), counted twice.
+/// That end hears no ask while it writes a line, so an ask may wait
+/// out two before its node's time begins, and two more, its own the
+/// last, before its answer has crossed: 76 seconds. The answering
+/// half's tests hold it to those bounds. An ask kept here behind a
+/// start's files waits on the same clock, as a steer does.
+const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
 
 /// How long a start asked of another machine has to be answered: its
 /// holder has ten seconds to hold, and the link carries the rest. On
@@ -144,6 +159,13 @@ pub(super) enum Asked {
     /// End the session held there as `held` for good, as `by` asks, who
     /// this machine's node judged.
     End { held: String, by: Asker },
+    /// Answer the quest `quest` that machine's node holds, its record
+    /// and its `document` where one is named, for `by`, in its words.
+    Hypha {
+        quest: String,
+        document: Option<String>,
+        by: String,
+    },
 }
 
 /// Something asked of another machine, and where its answer goes.
@@ -371,6 +393,42 @@ impl Asks {
                 "{why}; it went to the link, so it may still end there"
             )),
             Err(unsent) => Err(unsent.into()),
+        }
+    }
+
+    /// Asks `machine` for the quest `quest` its node holds, its record
+    /// alone or with its `document`, for `by`, through the link reaching
+    /// it, answering as that end does, or why no answer came. Only an
+    /// answer for the quest asked is taken, with a document where one
+    /// was asked and only there: the other end chooses what it says,
+    /// and the node's asker reads it as the quest it named. How long
+    /// the answer is, that end bounds.
+    pub async fn hypha(
+        &self,
+        machine: &str,
+        quest: &str,
+        document: Option<&str>,
+        by: &str,
+    ) -> Reply {
+        let asked = Asked::Hypha {
+            quest: quest.to_owned(),
+            document: document.map(str::to_owned),
+            by: by.to_owned(),
+        };
+        let within = Some(QUEST_ANSWERED_WITHIN);
+        match self.send(machine, asked, within).await?? {
+            Response::Hypha(answer) => {
+                let named = answer.record.get("id").and_then(|id| id.as_str());
+                if named != Some(quest) || document.is_some() != answer.document.is_some() {
+                    return Err(format!(
+                        "{machine} answered another quest or document than was asked"
+                    ));
+                }
+                Ok(Response::Hypha(answer))
+            }
+            _ => Err(format!(
+                "{machine} answered a quest's ask as no quest is answered"
+            )),
         }
     }
 
@@ -782,6 +840,43 @@ mod tests {
         assert!(
             why.ends_with("; it went to the link, so it may still end there"),
             "the person is told it may still end, not that it failed: {why}"
+        );
+    }
+
+    // 20JEF4 (22906402): a quest's answer is one line of up to 320 KiB
+    // that takes up to 13 seconds to cross the slowest link, after the
+    // 25 seconds the answering end gives its node, and it may follow
+    // another such line, its ask unheard while two more were written.
+    // So the half minute a steer is waited on would give up on an
+    // answer still crossing; what the wait must cover is proved beside
+    // the answering end's own bounds.
+    #[tokio::test(start_paused = true)]
+    async fn a_quest_asked_is_waited_on_past_its_node_and_its_crossing_and_no_longer() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, _reaching) = asks.reach("kestrel", there);
+        let asked_at = tokio::time::Instant::now();
+        let quest = "QEST-20261116-KESTRL";
+        let mut asking = std::pin::pin!(asks.hypha("kestrel", quest, None, "5e551011"));
+        // Kestrel takes the ask and says nothing, as one whose node is
+        // slow.
+        let kept = tokio::select! {
+            biased;
+            kept = asked.recv() => kept,
+            answered = &mut asking => panic!("kestrel was asked nothing: {answered:?}"),
+        };
+        let answered = asking.await;
+        let waited = asked_at.elapsed();
+        assert!(kept.is_some(), "kestrel is asked");
+        let within = Duration::from_secs(90);
+        assert!(
+            waited >= within && waited < within + Duration::from_secs(1),
+            "a quest's answer is waited on 90 seconds, and no longer: {waited:?}"
+        );
+        assert_eq!(
+            answered,
+            Err("kestrel didn't answer within 90s".to_owned()),
+            "and its asker is told so"
         );
     }
 }
