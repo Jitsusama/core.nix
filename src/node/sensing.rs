@@ -1210,7 +1210,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cover_of_what_cells_sense_is_held_naming_no_cell() {
+    fn the_cover_of_what_cells_sense_holds_each_unit_once_naming_no_cell() {
         let sensing = Sensing::at(None);
         let told = sensing.told();
         let cells = BTreeMap::from([
@@ -1222,13 +1222,23 @@ mod tests {
                 "bbbbbb".to_owned(),
                 taken("BBBBBB", &[TERN, &format!("{SKIFF}/3")], Kind::None),
             ),
+            (
+                "cccccc".to_owned(),
+                taken("CCCCCC", &[&format!("{TERN}/12 on=checks")], Kind::None),
+            ),
         ]);
         sensing.keep(cells.clone(), 7);
         let records = sensing.records();
         assert_eq!(
             records.keys().collect::<Vec<_>>(),
-            [&format!("wanted:{SKIFF}/3"), &format!("wanted:{TERN}")],
-            "a unit another holds is read with it"
+            [
+                &format!("wanted:{SKIFF}/3"),
+                &format!("wanted:{TERN}"),
+                &format!("wanted:{TERN}/12"),
+            ],
+            "a unit two cells want is read once, and a change wanted by its number is \
+             read by it though its repository is wanted whole: that is read as its open \
+             changes, so it says nothing of one that ended"
         );
         assert_eq!(
             records[&format!("wanted:{TERN}")],
@@ -2077,6 +2087,134 @@ mod tests {
         assert!(stranger.contains("no session"), "{stranger}");
         (shared.client, shared.client_started) = (None, None);
         unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+    }
+
+    /// Writes under `dir`, in the stand-in for /proc a [`sensing_node`]
+    /// there looks at, that process `pid` is no pi and was started by
+    /// the machine itself in `unit` of the person's account.
+    fn runs_in(dir: &Path, pid: i32, unit: &str) {
+        let process = dir.join("proc").join(pid.to_string());
+        fs::create_dir_all(&process).expect("its folder is made");
+        fs::write(process.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
+        let group = format!("0::/user.slice/user-1000.slice/user@1000.service/{unit}\n");
+        fs::write(process.join("cgroup"), group).expect("its group");
+    }
+
+    /// A unit a terminal of the person's own login runs in.
+    const TERMINAL: &str = "app.slice/terminal.scope";
+
+    #[tokio::test]
+    async fn the_persons_own_login_reads_any_cells_tray_and_no_agent_does() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let (one, other) = ((58, 500), (62, 900));
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_pi(dir.path(), other, "bbbbbb", "HOME=/home/jsama\0");
+        let (tern, skiff) = (format!("{TERN}/12"), format!("{SKIFF}/3"));
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&skiff]), true);
+        shared.gather_senses_once(&open).await;
+        let said = |read: crate::wire::Reply| -> Vec<Value> {
+            let Ok(Response::Sensed(records)) = read else {
+                panic!("the person's own login reads a cell's tray: {read:?}");
+            };
+            records
+                .iter()
+                .map(|record| record["said"].clone())
+                .collect()
+        };
+        // A terminal of the person's, which is no session of any cell.
+        runs_in(dir.path(), 70, TERMINAL);
+        (shared.client, shared.client_started) = (Some(70), None);
+        assert_eq!(
+            said(shared.sensed("AAAAAA".to_owned(), 0).await),
+            [json!(tern)],
+            "the person looks at what a cell of this machine is told"
+        );
+        assert_eq!(
+            said(shared.sensed("BBBBBB".to_owned(), 0).await),
+            [json!(skiff)],
+            "each cell's by its address, of a unit open to some fences only too"
+        );
+        let read = shared.sensing.tray.seq();
+        assert_eq!(
+            said(shared.sensed("BBBBBB".to_owned(), read).await),
+            [json!(null); 0],
+            "after a count, as a cell reads its own"
+        );
+        assert_eq!(
+            said(shared.sensed("CCCCCC".to_owned(), 0).await),
+            [json!(null); 0],
+            "and an address no cell here senses by holds nothing"
+        );
+        let unheld = |read: crate::wire::Reply| match read {
+            Ok(Response::Unheld(why)) => why,
+            other => panic!("told it holds none: {other:?}"),
+        };
+        // A unit an agent started lands among the agents' own.
+        runs_in(dir.path(), 71, "jobs.slice/jobs-work.slice/look.service");
+        (shared.client, shared.client_started) = (Some(71), None);
+        let agent = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+        assert!(agent.contains("no session"), "{agent}");
+        // On a machine no person works on, every asker is an agent's.
+        shared.processes = Arc::new((*shared.processes).clone().unattended());
+        (shared.client, shared.client_started) = (Some(70), None);
+        let unattended = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
+        assert!(unattended.contains("no session"), "{unattended}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_persons_waits_on_a_cells_tray_are_counted_apart_from_the_cells_own() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        runs_in(dir.path(), 70, TERMINAL);
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        let read = shared.sensing.tray.seq();
+        let wait = |shared: &Shared<Memory>| {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), read, 30).await })
+        };
+        let mut person = shared.clone();
+        (person.client, person.client_started) = (Some(70), None);
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let mut waits: Vec<_> = (0..4).map(|_| wait(&person)).collect();
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "the person's look waits for the cell's record to move, as the cell's own does"
+        );
+        let fifth = tokio::time::timeout(Duration::from_secs(1), wait(&person)).await;
+        let Ok(Ok(Err(why))) = fifth else {
+            panic!("one ask more than the person may wait by on a cell is refused: {fifth:?}");
+        };
+        assert!(why.contains("wait already"), "{why}");
+        waits.push(wait(&shared));
+        settled().await;
+        assert!(
+            waits.iter().all(|waiting| !waiting.is_finished()),
+            "and the person's waits take none of the places the cell waits by"
+        );
+        let line = json!({"unit": mine, "fields": {"draft": "no"}});
+        let found = shared.sensing.tray.found("changes", &[line], 2_000);
+        assert_eq!(found.map(|found| found.moved), Ok(1));
+        for waiting in waits {
+            let answered = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+            let Ok(Ok(Ok(Response::Sensed(moved)))) = answered else {
+                panic!("each wait is answered as the record moves: {answered:?}");
+            };
+            assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
+        }
     }
 
     #[tokio::test(start_paused = true)]

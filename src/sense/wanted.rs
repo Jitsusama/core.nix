@@ -250,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_node_says_is_cut_to_its_cover_in_the_order_units_sort_by() {
+    fn what_a_node_says_is_handed_on_each_unit_once_in_the_order_units_sort_by() {
         // Units sort by their parts: as text, `tern-2/4` would come
         // before `tern/4`.
         let records = [
@@ -264,10 +264,12 @@ mod tests {
             written(&of_source(&records, "changes").expect("each is a unit")),
             [
                 "changes/git.example/jsama/skiff",
+                "changes/git.example/jsama/skiff/9",
                 "changes/git.example/jsama/tern/4",
                 "changes/git.example/jsama/tern-2/4",
             ],
-            "each unit once, none that another holds, whatever the node said"
+            "each unit once, a change beside the repository that holds it, whatever the \
+             node said twice"
         );
     }
 

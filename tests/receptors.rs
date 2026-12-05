@@ -655,6 +655,32 @@ fn a_receptor_is_told_the_cover_of_its_source_a_unit_a_line() {
 }
 
 #[test]
+fn a_receptor_is_told_a_change_by_its_number_beside_the_repository_that_holds_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let record = |unit: &str| serde_json::json!({"kind": "wanted", "heard": 7, "unit": unit});
+    let socket = node_holding(
+        dir.path(),
+        serde_json::json!([
+            record("changes/git.example/jsama/tern/4"),
+            record("changes/git.example/jsama/tern"),
+            record("changes/git.example/jsama/tern/4"),
+        ]),
+    );
+    let told = wants(dir.path(), &socket, &["changes"]);
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&told.stdout),
+        "changes/git.example/jsama/tern\nchanges/git.example/jsama/tern/4\n",
+        "each unit once: a repository is read as its open changes, so one wanted by its \
+         number is read by it too"
+    );
+}
+
+#[test]
 fn a_receptor_told_no_cover_prints_nothing_and_ends_by_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let nowhere = dir.path().join("none.sock");
