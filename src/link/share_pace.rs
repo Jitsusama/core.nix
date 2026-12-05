@@ -1967,20 +1967,97 @@ mod tests {
 
     // The same round (F7): the wait only ever doubled, so a file
     // written again long after it was last said waited as one written
-    // over and over does.
+    // over and over does. Round judge-20261205T055912355-000057 (F1,
+    // F5): it then came down after twice the wait, which a file
+    // written every dozen reads met each time, and no test read one
+    // read short of where it comes down.
     #[test]
-    fn a_refused_pace_file_written_again_after_a_quiet_spell_waits_as_at_first() {
+    fn a_refused_pace_file_waits_as_at_first_only_once_over_an_hour_has_gone_unsaid() {
+        let written_until_seven_and_at = |twice: [u32; 2], reads: u32| {
+            let (_dir, file, mut followed) = others_may_write();
+            refused_at(&mut followed, reads, |read| {
+                if read <= 7 || twice.contains(&read) {
+                    written_at(&file, u64::from(read));
+                }
+            })
+        };
+        assert_eq!(
+            written_until_seven_and_at([1808, 1809], 1815),
+            [2, 7, 1808, 1813],
+            "1801 reads after the one said, the wait is five reads again"
+        );
+        assert_eq!(
+            written_until_seven_and_at([1807, 1808], 1830),
+            [2, 7, 1807, 1827],
+            "1800 reads after it, an hour and no more, the wait doubles as ever"
+        );
+    }
+
+    // The same round (F1): a file written every dozen reads was said
+    // at every writing for good, each found the file left alone for
+    // twice the wait.
+    #[test]
+    fn a_refused_pace_file_written_every_dozen_reads_is_said_ever_less_often() {
         let (_dir, file, mut followed) = others_may_write();
-        let said = refused_at(&mut followed, 50, |read| {
-            if read <= 7 || [40, 41].contains(&read) {
+        let said = refused_at(&mut followed, 200, |read| {
+            if read % 12 == 0 {
                 written_at(&file, u64::from(read));
             }
         });
         assert_eq!(
             said,
-            [2, 7, 40, 45],
-            "after a spell twice its wait, the wait is five reads again: {:?}",
+            [2, 12, 24, 44, 84, 164],
+            "each waits twice the reads of the one before: {:?}",
             refusals()
+        );
+    }
+
+    // The same round (F2): a take leaves the wait as it was, so a file
+    // refused for something new just after one waits out what was left
+    // unsaid, which nothing told whoever read that it was taken again.
+    #[test]
+    fn a_pace_file_refused_anew_just_after_a_take_waits_out_what_the_take_said_was_left() {
+        let (_dir, file, mut followed) = others_may_write();
+        let said = refused_at(&mut followed, 80, |read| match read {
+            ..=37 => written_at(&file, u64::from(read)),
+            38 => pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o644),
+            // Half written from here on, which no mode refused before.
+            39 => pace_file(&file, r#"{"bytesPerMinute": 60"#, 0o644),
+            _ => {}
+        });
+        assert_eq!(said, [2, 7, 17, 37, 77], "{:?}", crate::lines::said());
+        let taken: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("is taken as this node's pace again"))
+            .collect();
+        assert_eq!(taken.len(), 1, "{taken:?}");
+        // Forty reads were to follow the refusal said at the 37th, and
+        // the take was the first of them: 39 are left, two seconds each.
+        assert!(
+            taken[0].contains("a refusal of it in the next 78 seconds is said only once"),
+            "{taken:?}"
+        );
+    }
+
+    // The same round (F4): a folder where the file was is no plain
+    // file too, and only the pipe had a test.
+    #[test]
+    fn a_pace_file_become_a_folder_is_refused_as_no_plain_file() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        pace_file(&file, r#"{"bytesPerMinute": 6000}"#, 0o644);
+        let mut followed = Followed::of(&file, Settings::read(&file).expect("settings"));
+        fs::remove_file(&file).expect("the file is taken away");
+        fs::create_dir(&file).expect("a folder in its place");
+        assert_eq!(refused_at(&mut followed, 3, |_| {}), [2]);
+        let refusals = refusals();
+        assert!(
+            refusals[0].contains("doesn't start with a folder: it isn't a plain file"),
+            "{refusals:?}"
+        );
+        assert!(
+            Settings::read(&file).is_err(),
+            "a node starting takes no folder for its settings"
         );
     }
 
