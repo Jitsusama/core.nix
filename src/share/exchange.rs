@@ -461,6 +461,22 @@ const WORKER_IN_ALL: u64 = 1 << 30;
 /// empty ones ([`counted`]).
 const WRITTEN_AT_LEAST: u64 = 4 << 10;
 
+/// The longest name, in bytes, a file or a folder may have in a path a
+/// worker writes, and [`WORKER_PATH`] the longest such path in all:
+/// short of what a disk takes with room for the names files are staged
+/// and put beside under, so a write never fails for its path's length
+/// once the folders it names are made, which nothing would then count.
+const WORKER_NAME: usize = 128;
+
+/// The longest path, in bytes, a worker may write under a record.
+const WORKER_PATH: usize = 1024;
+
+/// Whether `path` is longer than a worker may write: in all, past
+/// [`WORKER_PATH`], or in any one name, past [`WORKER_NAME`].
+fn too_long(path: &str) -> bool {
+    path.len() > WORKER_PATH || path.split('/').any(|name| name.len() > WORKER_NAME)
+}
+
 /// What a file a worker wrote at `path` of a record, `len` bytes on
 /// this disk, counts for toward [`WORKER_IN_ALL`]: its length, or
 /// [`WRITTEN_AT_LEAST`] if more, and as much again for each folder its
@@ -686,8 +702,11 @@ pub struct Exchange {
     stands_over: BTreeMap<(String, String), (Option<String>, Option<String>)>,
     /// The quests this link's worker has written all it may of
     /// ([`WORKER_IN_ALL`]), so each is said once and nothing more of it
-    /// is asked of the worker while the link stands.
-    full: BTreeSet<String>,
+    /// is asked of the worker while the link stands; each with the file
+    /// refused as it filled, which the worker alone holds, so it is
+    /// waited on ([`Self::waited_on`]) and the worker never let go
+    /// holding it.
+    full: BTreeMap<String, String>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -967,7 +986,7 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             stands_over: BTreeMap::new(),
-            full: BTreeSet::new(),
+            full: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
@@ -1185,7 +1204,7 @@ impl Exchange {
                 continue;
             }
             // One that has written all it may is asked nothing more.
-            if self.full.contains(id) {
+            if self.full.contains_key(id) {
                 continue;
             }
             wants.extend(self.ask_of_worker(file, theirs));
@@ -1810,6 +1829,9 @@ impl Exchange {
                 if self.refused.contains(quest) {
                     said.push("refused here and waiting on its retry".to_owned());
                 }
+                if self.full.contains_key(quest) {
+                    said.push("past what a worker may write here".to_owned());
+                }
                 format!("{quest} ({})", said.join(", "))
             })
             .collect();
@@ -1827,6 +1849,11 @@ impl Exchange {
         for (quest, queued) in &self.to_want {
             files.extend(queued.iter().map(|file| (quest.as_str(), file.as_str())));
         }
+        // A quest its worker has written all it may of counts the file
+        // refused as it filled: nothing more of it is asked, yet the
+        // worker holds what this end doesn't.
+        let full = self.full.iter();
+        files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
         for (quest, kept) in self.refused_holds.iter().chain(&self.held_back) {
@@ -3328,7 +3355,7 @@ impl Exchange {
         // once it wrote all it may: once the writing is taken back or
         // the bound reached, what it would send is refused as it comes,
         // so none of it is asked or waited on any longer.
-        if self.worker && (!self.writes(id) || self.full.contains(id)) {
+        if self.worker && (!self.writes(id) || self.full.contains_key(id)) {
             self.to_want.remove(id);
             self.wanted.retain(|(quest, _), _| quest != id);
             self.unanswered.retain(|(quest, _)| quest != id);
@@ -3973,7 +4000,7 @@ impl Exchange {
         let quest = self.quest(id, &held.ledger);
         let Some(shared) = shared_of(key)
             .filter(|shared| quest.carries(shared) && self.may_write(id, shared, body))
-            .filter(|shared| self.has_room(id, (&quest, shared), &mut held, body))
+            .filter(|shared| self.has_room((id, key), (&quest, shared), &mut held, body))
         else {
             return Ok(Vec::new());
         };
@@ -4154,11 +4181,12 @@ impl Exchange {
     /// link, the sessions never in the worker's words; from then
     /// nothing of the quest is taken from the worker on that link,
     /// whatever room there is, and nothing more of it is asked in its
-    /// turn ([`Self::ask_more`]). An end that is no worker always has
-    /// room.
+    /// turn ([`Self::ask_more`]), but the file `key` that found it full
+    /// is waited on, so a worker leaving isn't let go with what this
+    /// end refused. An end that is no worker always has room.
     fn has_room(
         &mut self,
-        id: &str,
+        (id, key): (&str, &str),
         (quest, shared): (&Quest, &Shared),
         held: &mut Held,
         body: Option<&[u8]>,
@@ -4166,7 +4194,7 @@ impl Exchange {
         if !self.worker {
             return true;
         }
-        if self.full.contains(id) {
+        if self.full.contains_key(id) {
             return false;
         }
         let len = u64::try_from(body.map_or(0, <[u8]>::len)).unwrap_or(u64::MAX);
@@ -4187,7 +4215,7 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
-        self.full.insert(id.to_owned());
+        self.full.insert(id.to_owned(), key.to_owned());
         let other = self.other.clone();
         said!(
             "{other}, a worker, would have written more than {WORKER_IN_ALL} bytes of \
@@ -4263,11 +4291,18 @@ impl Exchange {
     /// the record of a quest it was given to write, never its harness
     /// log, which this machine's programs read, and never a deletion.
     fn may_write(&self, id: &str, shared: &Shared, body: Option<&[u8]>) -> bool {
-        if !self.worker || (self.writes(id) && worker_writes(shared) && body.is_some()) {
+        if !self.worker {
             return true;
         }
+        let why = if !(self.writes(id) && worker_writes(shared) && body.is_some()) {
+            "which it may not write"
+        } else if too_long(&shared.path) {
+            "at a path longer than a worker may write"
+        } else {
+            return true;
+        };
         said!(
-            "{}, a worker, sent {} of {}, which it may not write, so it isn't taken",
+            "{}, a worker, sent {} of {}, {why}, so it isn't taken",
             self.other,
             crate::declared::controls_escaped(&shared.path),
             crate::declared::controls_escaped(id),

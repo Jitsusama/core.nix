@@ -1100,7 +1100,14 @@ the ledger kept so. The node's log says so once a link with the
 file, and the quest's sessions are told once a link without its
 name, which is the worker's word; from then nothing of the quest is
 taken from that worker, whatever room there is, nor asked of it in
-its turn, until the link is made again. A file is judged by the
+its turn, until the link is made again. The file refused as the quest
+filled is waited on all the while, so a worker leaving is held, its
+handover saying the quest is past what a worker may write here,
+rather than let go with files only it holds. A worker's file at a
+path longer than 1,024 bytes, or with a name in it longer than 128,
+isn't taken either, which the log says, so no write fails for its
+path's length with its folders made and nothing counted. A file is
+judged by the
 bytes that crossed and counted by what is written, so the count may
 pass the bound by one file. The count goes with the ledger as the
 share stops, and a gate's, a lend's and an outbox's files aren't
