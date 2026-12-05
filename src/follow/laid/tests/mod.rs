@@ -7,6 +7,8 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use serde_json::json;
 
@@ -515,7 +517,7 @@ fn a_branch_fetched_holds_its_tips_plain_files_and_knows_the_builds_line() {
     let on_line = [
         (&remote.first, true, "a commit of the line"),
         (&remote.beside, false, "a commit the fetch never brought"),
-        (&tip, false, "a commit fetched that the line doesn't hold"),
+        (&tip, false, "the records' own tip, which is no line's"),
     ];
     for (sha, on, what) in on_line {
         assert_eq!(branch.on_line(sha), Ok(on), "{what}");
@@ -586,6 +588,72 @@ fn a_run_keeps_the_tip_alone_and_holds_its_stores_alone() {
     fs::write(tip.join("left"), b"by a run before").expect("written");
     remote.fetched(None);
     assert!(!tip.join("left").exists(), "the tip's store is made anew");
+    // Council 000055: git runs what a store's own settings name, so
+    // one another account could have put there is never fetched into.
+    let open = fs::Permissions::from_mode(0o777);
+    fs::set_permissions(remote.own(), open).expect("set");
+    let said = Branch::fetched(&remote.own(), &remote.url(), "records", None).expect_err("open");
+    assert!(said.contains("no store of this account's alone"), "{said}");
+}
+
+// Council 000055: only the refusal after the wait was proved, so a
+// run that refused at once passed.
+#[test]
+fn a_second_run_waits_for_the_first_to_let_the_stores_go() {
+    let remote = Remote::new();
+    fs::write(remote.at().join("harness.json"), b"{}").expect("written");
+    remote.publishes();
+    let first = remote.fetched(None);
+    let (own, url) = (remote.own(), remote.url());
+    let (tell, told) = mpsc::channel();
+    let second = std::thread::spawn(move || {
+        tell.send(()).expect("told");
+        Branch::fetched(&own, &url, "records", None)
+    });
+    told.recv().expect("the second run is starting");
+    // Held a moment into the second's wait. Were the second slow to
+    // start it would find the stores free, which passes all the same:
+    // this never fails a run that waits.
+    std::thread::sleep(Duration::from_millis(300));
+    drop(first);
+    let mut second = second
+        .join()
+        .expect("it ran")
+        .expect("it has the stores once they are let go");
+    assert_eq!(second.held("harness.json"), Ok(Held::File(b"{}".to_vec())));
+}
+
+// Council 000055: a store that doesn't answer was proved a fault only
+// of a stand-in, so the real one could have said a word on the record.
+#[test]
+fn a_store_that_doesnt_answer_is_a_fault_and_says_which_store() {
+    let remote = Remote::new();
+    let held = record(Kind::Mycelium, &remote.first, MYCELIUM);
+    fs::write(remote.at().join("mycelium.json"), held).expect("written");
+    remote.publishes();
+    let mut branch = remote.fetched(Some("main"));
+    let (tip, line) = (remote.own().join("tip"), remote.own().join("line"));
+    fs::remove_file(line.join("HEAD")).expect("the line's store is broken");
+    let said = branch.on_line(&remote.first).expect_err("a fault");
+    let named = line.display().to_string();
+    assert!(
+        said.contains(&named) && said.contains("doesn't say"),
+        "{said}"
+    );
+    fs::remove_dir_all(&tip).expect("the tip's store is gone");
+    let said = branch.held("mycelium.json").expect_err("a fault");
+    let named = tip.display().to_string();
+    assert!(
+        said.contains(&named) && said.contains("mycelium.json"),
+        "{said}"
+    );
+    let room = Room::new();
+    let did = lay(&room.given(), &mut branch);
+    assert!(
+        did.iter().all(Result::is_err),
+        "so no line is printed of either kind: {did:?}"
+    );
+    assert_eq!(room.laid(Kind::Mycelium), None, "and nothing is laid");
 }
 
 // Council 000054: a git that was killed left its lock in the store, and
@@ -627,6 +695,8 @@ fn a_fetch_of_the_line_that_fails_leaves_no_store_to_fail_the_next() {
         &at,
         &["branch", "--quiet", "--force", "main", &remote.first],
     );
+    // The line's store still holds `third`: this is where a commit
+    // it holds is said to be off the line.
     let mut branch = remote.fetched(Some("main"));
     assert_eq!(
         (branch.on_line(&remote.first), branch.on_line(&third)),
@@ -709,6 +779,14 @@ fn a_branch_that_isnt_there_or_a_name_git_would_read_as_a_word_isnt_fetched() {
     let said = Branch::fetched(&store, &url, "records", Some("main")).expect_err("gone");
     assert!(
         said.contains("records") && said.contains("isn't fetched"),
+        "{said}"
+    );
+    // Council 000055: the name and password a URL carries went to the
+    // journal with every fetch that failed.
+    let keyed = "https://reader:hunter2@127.0.0.1:1/mycelium.git";
+    let said = Branch::fetched(&store, keyed, "records", None).expect_err("unreached");
+    assert!(
+        said.contains("of https://127.0.0.1:1/mycelium.git isn't") && !said.contains("hunter2"),
         "{said}"
     );
 }

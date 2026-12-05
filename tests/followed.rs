@@ -581,7 +581,7 @@ fn a_record_of_mycelium_off_its_line_ends_the_command_badly_and_leaves_what_is_l
         String::from_utf8_lossy(&ran.stderr)
     );
     let was = std::fs::read(home.join("records/mycelium.json")).expect("laid");
-    // A commit of the records' own branch is fetched, and on no line.
+    // A commit of the records' own branch, which is on no line.
     let off = publishes(home, "harness", "0123abcd", HARNESS);
     publishes(
         home,

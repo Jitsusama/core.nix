@@ -97,6 +97,17 @@ fn a_program_that_ends_says_how_and_what_it_printed() {
     advises.args(["-c", &format!("{said}; exit 128")]);
     let said = ended(advises, Duration::from_secs(30)).expect("it ends");
     assert_eq!(why(&said), "fatal: the cause");
+    // Council 000055: what git runs to reach a remote says the cause
+    // on the line before git's own, which said only that it failed.
+    let mut reaches = Command::new("sh");
+    let said = "echo 'warning: w' >&2; echo 'No key for the host.' >&2; \
+                echo 'fatal: the remote is unread' >&2; echo 'and advice.' >&2";
+    reaches.args(["-c", &format!("{said}; exit 128")]);
+    let said = ended(reaches, Duration::from_secs(30)).expect("it ends");
+    assert_eq!(
+        why(&said),
+        "No key for the host. fatal: the remote is unread"
+    );
     let mut plain = Command::new("sh");
     plain.args(["-c", "echo 'first' >&2; echo 'last' >&2; echo >&2; exit 1"]);
     let said = ended(plain, Duration::from_secs(30)).expect("it ends");
