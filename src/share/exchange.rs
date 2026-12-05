@@ -8789,12 +8789,20 @@ mod tests {
 
         // A worker naming without end, of a quest it wasn't given too,
         // fills no log.
-        let ungiven = serde_json::json!({"Name": {"quest": "QEST-20261013-NOTGVN", "file": "x"}});
-        let ungiven = serde_json::from_value(ungiven).expect("an ask by name is read");
-        near.hear(ungiven).expect("heard");
+        let ungiven = || -> Say {
+            let said = serde_json::json!({"Name": {"quest": "QEST-20261013-NOTGVN", "file": "x"}});
+            serde_json::from_value(said).expect("an ask by name is read")
+        };
+        near.hear(ungiven()).expect("heard");
         for at in 0..2 * KEPT {
             near.hear(asks_by_name(&format!("scratch/unshared/{at}.tar")))
                 .expect("heard");
+        }
+        // Our council on the second cut: named once, it was said once
+        // on the arm that says a line each time as well. Named on, past
+        // the lines a link says, it is said no more.
+        for _ in 0..2 * KEPT {
+            near.hear(ungiven()).expect("heard");
         }
         let refused = crate::lines::said()[before..]
             .iter()
@@ -8809,6 +8817,54 @@ mod tests {
             .filter(|line| line.contains("QEST-20261013-NOTGVN"))
             .count();
         assert_eq!(ungiven, 1, "the quest it wasn't given among them");
+    }
+
+    // Our council on the second cut, 5 December: what kept a named file
+    // from being read whole was the link's memory of its name. A worker
+    // told its hash as it was named said it back, so the next link, which
+    // withholds no file the worker holds as this end does and never heard
+    // it named, read it whole for an ask naming no place in it. What is
+    // sent says how it crosses, not how it came to be sent.
+    #[test]
+    fn a_worker_is_sent_a_large_file_in_pieces_on_a_link_that_never_heard_it_named() {
+        const CORPUS: &str = "scratch/notes/corpus.tar";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let notes = skiff.places.scratch.join(QUEST).join("notes");
+        fs::create_dir_all(&notes).expect("made");
+        fs::File::create(notes.join("corpus.tar"))
+            .expect("made")
+            .set_len(WORKER_LARGEST + 1)
+            .expect("sized");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.hear(asks_by_name(CORPUS)).expect("heard");
+        let said = near.look().expect("it looks");
+        let told = said.into_iter().find_map(|say| match say {
+            Say::Holds { quest, mut files } if quest == QUEST => files.remove(CORPUS),
+            _ => None,
+        });
+        let told = told.expect("one named is said, its hash with it");
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(CORPUS.to_owned(), told)]),
+        })
+        .expect("skiff hears the worker hold it");
+
+        let mut again = skiff.exchange(&tern).for_worker();
+        let whole = again
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: CORPUS.to_owned(),
+                at: None,
+            })
+            .expect("skiff hears it asked");
+        assert!(
+            matches!(whole.as_slice(), [Say::Piece { at: 0, .. }]),
+            "one over the largest a worker is sent whole crosses from its first piece"
+        );
     }
 
     // What a carry names is read from its done file as the harness writes
