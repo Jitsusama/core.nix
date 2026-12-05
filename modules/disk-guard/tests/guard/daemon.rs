@@ -4814,11 +4814,13 @@ fn two_unanswered_asks_in_a_step_spare_the_writers_after_them_the_wait() {
 fn writers_never_answered_hold_none_after_them_for_good() {
     // An error that stays with one unit isn't the manager's, so it holds
     // no other writer frozen on a disk with room; two such put the rest
-    // off half a minute, and a step come late puts them off no longer.
+    // off half a minute, and a step come late puts them off no longer,
+    // nor behind the two owed longest once those answer, as an answer
+    // costs no wait.
     for silent in [1, 2] {
         let home = Home::new();
         let manager = Manager::default();
-        let (mut guard, units) = frozen_writers(&home, &manager, false, 3);
+        let (mut guard, units) = frozen_writers(&home, &manager, false, 5);
         let never_answering = &manager.silent;
         let quiet = units[..silent].iter().cloned();
         never_answering.lock().unwrap().extend(quiet);

@@ -90,7 +90,7 @@ pub(super) fn thaw(
             still.push(frozen);
             continue;
         }
-        let turn = turn_for(memory, &frozen.unit, &silences, tick);
+        let turn = turn_for(memory, &frozen.unit, &mut silences, tick);
         if let Turn::PutOff { .. } = turn {
             still.push(frozen);
             continue;
