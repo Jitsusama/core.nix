@@ -424,9 +424,16 @@ same code, each line a JSON value:
    which it is: no presence anywhere in the realm names it; the
    session known by it here has ended; its session's machine isn't
    in reach; or its session's machine is in reach and no link has
-   sent it there. The line stays kept, and a link still sends it on
-   if a session where it leads comes to answer within the hour. A
-   sender is told at most once a minute, the next telling counting
+   sent it there. A line is judged by who stands at the minute, and
+   on one machine nothing marks it as read. So a node's look, each
+   five seconds, notes of a line it sees for the first time which
+   addresses a session standing here answers to. Where one stood
+   then and none does at the minute, the finding says the session
+   has ended since and may have read the line, and that no session
+   is left to answer it, never that it reached nobody. The line
+   stays kept, and a link still sends it on if a session where it
+   leads comes to answer within the hour. A sender is told at most
+   once a minute, the next telling counting
    the lines that went untold; a node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
    for fifteen minutes. A line that stays on its machine is never
