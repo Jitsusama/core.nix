@@ -38,7 +38,7 @@ fn unit_says(places: &harness::Places, word: &str) {
 
 /// Asks the unit to take `path`, as a node that found it signed does.
 fn asks(places: &harness::Places, path: &Path) {
-    harness::write(places, path).expect("the ask is written");
+    harness::write(places, path, "sha256-AAAA").expect("the ask is written");
 }
 
 /// What `future` has answered by now, polled once.
