@@ -19,6 +19,11 @@ pub struct Worker {
     pub socket: PathBuf,
     /// The account whose processes it answers; no other is.
     pub uid: u32,
+    /// Whether it says what this machine's cells want of outside
+    /// sources, the cover, to any process of that account, as a room's
+    /// reader asks it (`wanted`): the word of whoever started
+    /// the node, on its own start line, and of nothing said to it.
+    pub says_wanted: bool,
 }
 
 impl Worker {
