@@ -6185,23 +6185,7 @@ impl<S: Store> Shared<S> {
                 let line = match secret_asks::run(&words, &ask.asked, stopped).await {
                     Ok(Some(line)) => line,
                     Ok(None) => {
-                        asking.ended(&ask);
-                        let Some(now) = asking.moved_to(&ask) else {
-                            said!("the secret ask from {who} was lowered, so it was taken back");
-                            return;
-                        };
-                        // The person sees why one ask went, and whether
-                        // another comes from the machine this names.
-                        let behind = if now.relayed {
-                            ", behind another node, so it isn't asked for from here"
-                        } else {
-                            ""
-                        };
-                        said!(
-                            "the secret ask from {who} was taken back, \
-                             its session said to be on {} now{behind}",
-                            now.machine.escape_debug()
-                        );
+                        Self::say_taken_back(&who, asking.taken_back(&ask));
                         return;
                     }
                     Err(why) => {
@@ -6222,7 +6206,53 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Reads the machines a link reaches now, for the asks running whose
+    /// Says that the secret ask from `who` was taken back, and why.
+    fn say_taken_back(who: &str, why: secret_asks::Stopped) {
+        match why {
+            secret_asks::Stopped::Lowered => {
+                said!("the secret ask from {who} was lowered, so it was taken back");
+            }
+            secret_asks::Stopped::LetGo => {
+                said!("the secret ask from {who} was taken back, its room let go");
+            }
+            secret_asks::Stopped::Moved(now) => {
+                // The person sees why one ask went, and whether another
+                // comes from the machine this names.
+                let behind = if now.relayed {
+                    ", behind another node, so it isn't asked for from here"
+                } else {
+                    ""
+                };
+                said!(
+                    "the secret ask from {who} was taken back, \
+                     its session said to be on {} now{behind}",
+                    now.machine.escape_debug()
+                );
+            }
+        }
+    }
+
+    /// The machines this node made that its book shows let go, each by
+    /// when this node said it left ([`Store::left_at`]): it dials none
+    /// of them again. One the node hasn't said left since it started
+    /// isn't among them, since a session heard from it since is of a
+    /// room alive, nor is any where the book can't be read, so an ask
+    /// from one runs on as it did. The book is read only as the
+    /// sessions are judged, so a release booked is seen at the next
+    /// judgement, which each minute brings where nothing else does.
+    fn rooms_let_go(&self) -> HashMap<String, jiff::Timestamp> {
+        let Ok(standing) = self.book.standing() else {
+            return HashMap::new();
+        };
+        let left = |machine: String| {
+            let at = self.store.left_at(&machine)?;
+            Some((machine, at))
+        };
+        standing.let_go.into_iter().filter_map(left).collect()
+    }
+
+    /// Reads the machines a link reaches now, and those let go
+    /// ([`Self::rooms_let_go`]), for the asks running whose
     /// session is said no more ([`secret_asks::Asking::unsettled`]), apart
     /// from the node's one thread, since they are files. One read runs
     /// at a time, and any asked for while it does become one more after
@@ -6238,7 +6268,8 @@ impl<S: Store> Shared<S> {
                 let begun = asking.word();
                 let linked = shared.others().into_iter();
                 let linked = linked.filter(|one| one.state != Readiness::Unreachable);
-                asking.reached(linked.map(|one| one.name).collect(), begun);
+                let linked = linked.map(|one| one.name).collect();
+                asking.reached(linked, shared.rooms_let_go(), begun);
                 if !looking.0.again() {
                     break;
                 }
@@ -37237,7 +37268,7 @@ esac
         assert!(shared.leaves(&new, at), "the new make's own end leaves");
     }
 
-    fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
+    pub(super) fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
         Made {
             provider: provider.to_owned(),
             shape: "scratch".to_owned(),
