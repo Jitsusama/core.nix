@@ -276,18 +276,18 @@ impl Branch {
         if remote.is_empty() || remote.starts_with('-') {
             return Err(format!("{remote:?} is no remote to fetch from"));
         }
-        let unmade = |error: io::Error| format!("{} can't be made: {error}", own.display());
-        let held = alone(own).map_err(unmade)?;
+        let held = alone(own)?;
         let fetched = Self {
             tip: own.join("tip"),
             line: line.map(|_| own.join("line")),
             _held: held,
         };
-        let unfetched =
-            |what: &str, why: String| format!("{what} of {remote} isn't fetched: {why}");
+        let from = shown(remote);
+        let unfetched = |what: &str, why: String| format!("{what} of {from} isn't fetched: {why}");
         // What a branch any hand could push made a run before bring is
         // gone before this run brings its own.
-        remove(&fetched.tip).map_err(unmade)?;
+        remove(&fetched.tip)
+            .map_err(|error| format!("{} can't be removed: {error}", fetched.tip.display()))?;
         let tip = format!("refs/heads/{branch}:{TIP}");
         fetch(&fetched.tip, &["--depth", "1", remote, &tip])
             .map_err(|why| unfetched(branch, why))?;
@@ -304,18 +304,37 @@ impl Branch {
     }
 }
 
-/// The folder `own`, made where it isn't there as this account's
+/// `remote` as it may be said: without the name and password a URL
+/// carries before its host, which git leaves out of what it says too.
+fn shown(remote: &str) -> String {
+    let Some((scheme, rest)) = remote.split_once("://") else {
+        return remote.to_owned();
+    };
+    let host = rest.split('/').next().unwrap_or(rest);
+    match host.rsplit_once('@') {
+        Some((_, named)) => format!("{scheme}://{named}{}", &rest[host.len()..]),
+        None => remote.to_owned(),
+    }
+}
+
+/// The folder `dir`, made where it isn't there as this account's
 /// alone, held for this run alone by the lock the file answered is. A
 /// run that holds it is waited for two seconds: one just ended may
 /// still be letting go.
-fn alone(own: &Path) -> io::Result<File> {
-    DirBuilder::new().recursive(true).mode(0o700).create(own)?;
+fn alone(dir: &Path) -> Result<File, String> {
+    let unmade = |error: io::Error| format!("{} can't be made: {error}", dir.display());
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .map_err(unmade)?;
     let lock = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
         .mode(0o600)
-        .open(own.join("lock"))?;
+        .open(dir.join("lock"))
+        .map_err(unmade)?;
     let began = Instant::now();
     loop {
         match rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
@@ -324,9 +343,10 @@ fn alone(own: &Path) -> io::Result<File> {
                 std::thread::sleep(Duration::from_millis(20));
             }
             Err(rustix::io::Errno::WOULDBLOCK) => {
-                return Err(io::Error::other("another run of `records` holds it"));
+                let held = "is held by another run of `records`";
+                return Err(format!("{} {held}", dir.display()));
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(unmade(error.into())),
         }
     }
 }
@@ -341,13 +361,14 @@ fn remove(store: &Path) -> io::Result<()> {
 
 /// Fetches by `words` into the bare store at `store`, made where it
 /// isn't there, checking what comes as git checks what it is pushed.
+/// A store another account could have put there is refused: git runs
+/// what a store's own settings name.
 fn fetch(store: &Path, words: &[&str]) -> Result<(), String> {
+    own(store).map_err(|error| {
+        let alone = "is no store of this account's alone";
+        format!("{} {alone}: {error}", store.display())
+    })?;
     if !store.join("HEAD").exists() {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(store)
-            .map_err(|error| format!("{} can't be made: {error}", store.display()))?;
         git(store, &["init", "--quiet", "--bare"], ANSWERS_WITHIN)?;
     }
     let mut fetch = vec!["-c", "fetch.fsckObjects=true", "fetch", "--quiet"];
@@ -368,17 +389,33 @@ fn git(store: &Path, words: &[&str], within: Duration) -> Result<Vec<u8>, String
 }
 
 /// Why a git that ended badly says it did: the first line it calls
-/// fatal or an error, else its last, since what follows the cause is
-/// advice.
+/// fatal or an error, since what follows the cause is advice, after
+/// the line before it where that is no warning or hint, since what
+/// git runs to reach a remote says its cause there; else its last.
 fn why(said: &Output) -> String {
     let words = String::from_utf8_lossy(&said.stderr);
-    let mut lines = words.lines().filter(|line| !line.trim().is_empty());
+    let lines: Vec<&str> = words
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let aside = |line: &&str| line.starts_with("warning:") || line.starts_with("hint:");
     let cause = lines
-        .clone()
-        .find(|line| line.starts_with("fatal:") || line.starts_with("error:"));
-    cause
-        .or_else(|| lines.next_back())
-        .map_or_else(|| format!("git ended by {}", said.status), str::to_owned)
+        .iter()
+        .position(|line| line.starts_with("fatal:") || line.starts_with("error:"));
+    let Some(cause) = cause else {
+        return lines.last().map_or_else(
+            || format!("git ended by {}", said.status),
+            |last| (*last).to_owned(),
+        );
+    };
+    let before = cause.checked_sub(1).and_then(|before| lines.get(before));
+    let before = before.filter(|line| !aside(line));
+    before
+        .into_iter()
+        .chain(lines.get(cause))
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// How git ended when asked `words` of the store at `store`, and what
@@ -437,7 +474,10 @@ fn ended(mut program: Command, within: Duration) -> Result<Output, String> {
 
 impl Published for Branch {
     fn held(&mut self, name: &str) -> Result<Held, String> {
-        let listed = git(&self.tip, &["ls-tree", TIP, "--", name], ANSWERS_WITHIN)?;
+        let tip = self.tip.clone();
+        let unsaid = |why: String| format!("{} doesn't say what {name} is: {why}", tip.display());
+        let git = |words: &[&str]| git(&tip, words, ANSWERS_WITHIN).map_err(unsaid);
+        let listed = git(&["ls-tree", TIP, "--", name])?;
         let listed = String::from_utf8_lossy(&listed);
         let Some(entry) = listed.lines().next() else {
             return Ok(Held::Nothing);
@@ -450,14 +490,14 @@ impl Published for Branch {
             let why = format!("{name} at the branch's tip is no plain file");
             return Ok(Held::Other(why));
         };
-        let size = git(&self.tip, &["cat-file", "-s", object], ANSWERS_WITHIN)?;
+        let size = git(&["cat-file", "-s", object])?;
         let size = String::from_utf8_lossy(&size).trim().parse::<u64>().ok();
         if size.is_none_or(|size| size > AT_MOST) {
             let why =
                 format!("{name} at the branch's tip is past the {AT_MOST} bytes a record may be");
             return Ok(Held::Other(why));
         }
-        git(&self.tip, &["cat-file", "blob", object], ANSWERS_WITHIN).map(Held::File)
+        git(&["cat-file", "blob", object]).map(Held::File)
     }
 
     fn lined(&self) -> bool {

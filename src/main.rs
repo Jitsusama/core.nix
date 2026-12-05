@@ -505,8 +505,7 @@ enum Action {
         #[arg(long, value_name = "DIR")]
         kept: Option<PathBuf>,
     },
-    /// Lays the records of the builds this machine follows, from a
-    /// branch.
+    /// Lays the records this machine follows, from a branch.
     ///
     /// Fetches the tip of the branch named from the remote into a
     /// store of its own, and lays each record it holds, `mycelium.json`
@@ -522,6 +521,7 @@ enum Action {
     /// two seconds, then ends saying so. A timer runs it, beside the
     /// one that runs `follow`.
     #[command(
+        override_usage = "mycelium records [OPTIONS] --from <REMOTE>\n       --branch <NAME> --into <DIR>",
         after_help = "Example:\n  mycelium records --from https://example.org/mycelium.git --branch green-records --line main --into /run/takes"
     )]
     Records {

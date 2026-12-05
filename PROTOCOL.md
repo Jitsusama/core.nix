@@ -7061,15 +7061,18 @@ of a branch of its own on that remote, `mycelium.json` and
 `harness.json`, once the build a record names is signed and where
 machines fetch builds. A run fetches the branch's tip with git,
 without its history, into a store made anew each run under mycelium's
-own folder, so what a branch any hand could push makes a machine keep
+own folder, refused where another account could have put a store
+there, so what a branch any hand could push makes a machine keep
 is one commit's files until the next run; and, given `--line NAME`,
 that branch of the same remote into a store beside it, kept from run
 to run and removed where a fetch into it fails, so the next run makes
 it anew. Each fetch has two minutes and asks no password of a
 terminal; git is asked to end, then killed two seconds on. A branch
 that isn't fetched ends the run badly, saying what git called fatal
-or an error, else its last words, and nothing a run before fetched
-is read. One run at a time holds the stores: a second waits two
+or an error, after the line before it where that is no warning or
+hint, else its last words, and naming the remote without the name
+and password a URL carries; nothing a run before fetched is read.
+One run at a time holds the stores: a second waits two
 seconds for them, then ends 1, saying so. For each kind, mycelium
 before the harness, it does the first of these that holds:
 
