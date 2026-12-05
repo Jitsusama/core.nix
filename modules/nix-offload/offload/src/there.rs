@@ -396,9 +396,41 @@ impl Asked {
         self
     }
 
-    /// `nix build`'s arguments for this, wherever it runs.
+    /// `nix build`'s arguments for this, built here.
     fn build(&self) -> Vec<String> {
-        self.build_of(&self.flake, false)
+        self.build_of(&self.read_here(), false)
+    }
+
+    /// The flake as a build here names it. A function is applied to what
+    /// `builtins.getFlake` reads, which takes a bare folder as a `path:`
+    /// flake and copies all of it, `.git` and what git ignores too: on 5
+    /// December a room's checkout held a file monitor's socket there, and
+    /// no VM test's subtests built ("file '/fsmonitor--daemon.ipc' has an
+    /// unsupported type"). So a folder in a git tree is named as
+    /// `git+file`, which reads what git tracks there, as `nix build
+    /// FOLDER#x` does and as the commit its pass is kept at says. One
+    /// asked for as `path:`, or with a query of its own, stays as written.
+    fn read_here(&self) -> String {
+        let tracked = || {
+            let written = !self.flake.starts_with("path:") && !self.flake.contains('?');
+            let folder = fs::canonicalize(folder_of(&self.flake).filter(|_| written)?).ok()?;
+            let top = PathBuf::from(git(&folder, &["rev-parse", "--show-toplevel"], None)?);
+            let dir = folder.strip_prefix(&top).ok()?.to_string_lossy();
+            let dir = if dir.is_empty() {
+                String::new()
+            } else {
+                format!("?dir={}", url_escaped(&dir))
+            };
+            Some(format!(
+                "git+file://{}{dir}",
+                url_escaped(&top.to_string_lossy())
+            ))
+        };
+        let applied = self.apply.is_some() && !self.derivations;
+        applied
+            .then(tracked)
+            .flatten()
+            .unwrap_or_else(|| self.flake.clone())
     }
 
     /// `nix build`'s arguments for this from `flake`. An applied function
@@ -6261,6 +6293,20 @@ pub fn patterns(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// `text` as a URL's path or a query's value holds it: each byte but a
+/// letter, a digit, `-`, `.`, `_`, `~` and `/` as `%` and its two hex
+/// digits, so a folder's name can't end the path or start a query.
+fn url_escaped(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
+                char::from(byte).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
 /// The folder here a flake is, when it's one no other machine could fetch:
 /// `path:DIR`, or a path itself.
 fn folder_of(flake: &str) -> Option<PathBuf> {
@@ -10949,6 +10995,44 @@ mod tests {
             asked.command_of("github:o/r/abc"),
             "nix build --no-link --max-silent-time 3600 --expr '(c: c.extend {}) \
              (builtins.getFlake \"github:o/r/abc\").checks.x.a'"
+        );
+    }
+
+    #[test]
+    fn an_applied_function_reads_a_git_trees_folder_as_git_tracks_it_here() {
+        // On 5 December a room's checkout held a file monitor's socket in
+        // `.git`, and the copy getFlake makes of a bare folder refused it.
+        let folder = tempfile::tempdir().expect("a folder");
+        let top = fs::canonicalize(folder.path()).expect("the folder's real path");
+        git(&top, &["init", "-q"], None).expect("a git tree");
+        fs::create_dir(top.join("a part")).expect("a folder within");
+        let top = top.to_string_lossy().into_owned();
+        let last = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+            let built = asked(&words).expect("a build asked for").build();
+            built.last().cloned().expect("what the build names")
+        };
+        assert_eq!(
+            last(&["--apply", "f", &top, "checks.x.a"]),
+            format!("(f) (builtins.getFlake \"git+file://{top}\").checks.x.a"),
+            "a git tree's folder went to getFlake bare, which copies `.git` with it"
+        );
+        assert_eq!(
+            last(&["--apply", "f", &format!("{top}/a part"), "checks.x.a"]),
+            format!("(f) (builtins.getFlake \"git+file://{top}?dir=a%20part\").checks.x.a"),
+            "a folder within a git tree wasn't named as the tree and its folder"
+        );
+        // Asked for by `path:`, the copy is what's wanted; and with no
+        // function Nix reads the folder itself, as git tracks it.
+        assert_eq!(
+            last(&["--apply", "f", &format!("path:{top}"), "checks.x.a"]),
+            format!("(f) (builtins.getFlake \"path:{top}\").checks.x.a"),
+            "a flake asked for as a folder's copy was read another way"
+        );
+        assert_eq!(
+            last(&[&top, "checks.x.a"]),
+            format!("{top}#checks.x.a"),
+            "a build with no function no longer names the folder itself"
         );
     }
 
