@@ -225,6 +225,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
     next.catch(&misses, &measures);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
+    // REDMUT
+    next.heavy_through = Some(heavy_through);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,
     // so a run failing later, before the card is sent, still leaves it
@@ -276,9 +278,6 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
             return Err(err);
         }
     };
-    // Moved only now the ledger is read: an hour that files nothing asks
-    // of no run, so the next counts its runs again (#8245's round, F2).
-    next.heavy_through = Some(heavy_through);
     let before = ledger.clone();
     hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
