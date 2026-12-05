@@ -1563,6 +1563,15 @@ mod macos {
     }
 }
 
+/// Has every [`Sources::here`] made on this thread from now look for
+/// the queue's record another account keeps at `found`, as a node's
+/// data home would hold it. The crate's own tests otherwise look for
+/// none, since the data home they run in is whoever builds them's.
+#[cfg(test)]
+pub(crate) fn find_at(found: PathBuf) {
+    drop(found);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -26544,6 +26544,44 @@ mod tests {
         );
     }
 
+    // A link another machine dialled is told of no record, whatever its
+    // node is told of, so for the minute its node doesn't answer it
+    // says the room by the one found in its own data home. Nothing
+    // showed that it looks there, and a room said by its own login's
+    // for that minute would read as idle with a door's runs in hand.
+    #[tokio::test]
+    async fn an_end_whose_node_doesn_t_answer_says_its_room_by_the_record_found() {
+        if !std::path::Path::new("/proc/pressure/cpu").exists() {
+            // A machine whose kernel says no pressure says no room.
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let found = dir.path().join("queue.json");
+        let room = json!({"vms": 0, "builds": 44, "running": {"run": 4},
+            "waiting": 0, "runningCores": {"said": 52, "unsaid": 0}});
+        let heartbeat = jiff::Timestamp::now().as_second();
+        let kept = json!({"v": 1, "heartbeat": heartbeat, "room": room});
+        std::fs::write(&found, kept.to_string()).expect("its door keeps the record");
+        facts::find_at(found);
+        let unanswered = Starting {
+            sources: None,
+            ..starting_in(dir.path())
+        };
+        let (mut lines, mut far) = skiff_starting(unanswered, top_and_child(dir.path(), None));
+        says(&mut far, &tern_opening(None)).await;
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let Some(Frame::Machine(skiff)) = heard.last() else {
+            panic!("skiff never said its machine: {heard:?}");
+        };
+        let in_hand = skiff.room.as_ref().and_then(|room| room.in_hand.as_ref());
+        assert_eq!(
+            in_hand.map(|in_hand| in_hand.cores.said),
+            Some(52),
+            "its node silent, skiff says the runs the record found has in hand: {:?}",
+            skiff.room
+        );
+    }
+
     // A machine of the person's own whose node is slow as a link opens
     // says its machine with nothing declared. Served as a worker at once,
     // it was given nothing, nothing it said was taken, and the link ended
