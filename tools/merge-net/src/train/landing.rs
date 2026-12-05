@@ -79,15 +79,33 @@ pub(super) fn land(
             return Landing::Moved;
         };
         (going, base) = (head, main.clone());
-        if !whole || !still_passes(checkout, &going, &main) {
+        let spoke = whole.then(|| spoken_for(checkout, &going, &main)).flatten();
+        let Some(spoke) = spoke else {
             say!(
                 "merge-net: main moved beside the train at {}, so it runs again",
                 short(&main)
             );
             return Landing::Moved;
-        }
+        };
+        say!("merge-net: {}", cut_again_said(&main, &going, &spoke));
     }
     Landing::Moved
+}
+
+/// What the train says when the run at `spoke` still speaks for `going`,
+/// its candidate cut again on a `main` that moved beside that run, so it
+/// lands with no run again. On 5 December #8216 landed while the train
+/// ran #8211, the two changing different checks of one checks.nix: the
+/// train cut again, read them as apart and landed, and its log said
+/// nothing of it, so the landing read as one over a main no run had seen.
+fn cut_again_said(main: &str, going: &str, spoke: &str) -> String {
+    format!(
+        "main moved beside the train to {}, but none of what the run at {} checked, so the \
+         train lands {}, cut again on it, with no run again",
+        short(main),
+        short(spoke),
+        short(going)
+    )
 }
 
 /// Origin's main as it stands, fetched afresh, trying three times, as a
@@ -438,24 +456,19 @@ fn reverted(hub: &dyn Hub, made: &[(&Merging, String)], mut why: String) -> Land
     }
 }
 
-/// Whether the pass of an earlier candidate of the same changes speaks for
-/// `candidate` on `main`, as `ready` takes one for a rebased change. A red
-/// the train excused as main's or a flake's speaks as a pass would, from
-/// the record it kept beside `checkout` (`excused`).
-fn still_passes(checkout: &Path, candidate: &str, main: &str) -> bool {
+/// The earlier candidate of the same changes whose pass speaks for
+/// `candidate` on `main`, as `ready` takes one for a rebased change; none
+/// where no pass does. A red the train excused as main's or a flake's
+/// speaks as a pass would, from the record it kept beside `checkout`
+/// (`excused`).
+fn spoken_for(checkout: &Path, candidate: &str, main: &str) -> Option<String> {
     // The excused records are found beside the checkout, so its path is made
     // whole before the process moves into it: a relative one, as a relative
     // `MERGE_NET_STATE` gives, would then name a folder inside it.
-    let Ok(checkout) = std::path::absolute(checkout) else {
-        return false;
-    };
+    let checkout = std::path::absolute(checkout).ok()?;
     let checkout = checkout.as_path();
-    let Ok(here) = std::env::current_dir() else {
-        return false;
-    };
-    if std::env::set_current_dir(checkout).is_err() {
-        return false;
-    }
+    let here = std::env::current_dir().ok()?;
+    std::env::set_current_dir(checkout).ok()?;
     let on_main = |base: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", base, main])
@@ -474,7 +487,7 @@ fn still_passes(checkout: &Path, candidate: &str, main: &str) -> bool {
     };
     let judged = crate::earlier::judged_among(candidate, main, &on_main, &recent, &record);
     let _ = std::env::set_current_dir(here);
-    judged.is_ok_and(|judged| judged.before.speaks_for_the_head())
+    judged.ok()?.before.speaker().map(str::to_owned)
 }
 
 #[cfg(test)]

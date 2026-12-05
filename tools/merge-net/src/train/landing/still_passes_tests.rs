@@ -1,8 +1,8 @@
 //! Whether the record the train keeps of an excused red lets its
 //! candidate, cut again on a main that moved, land as a passed one's
-//! would (`still_passes`).
+//! would (`spoken_for`).
 //!
-//! `still_passes` moves the whole process into the train's checkout while
+//! `spoken_for` moves the whole process into the train's checkout while
 //! it asks git, as the train does nothing else meanwhile. Tests run beside
 //! one another in one process, and some read the process's folder, so the
 //! judging runs alone, in a run of this test binary of its own, even
@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::super::flaky::{Blame, Red};
 use super::super::tests::{based, change, git_in, merging, root};
 use super::super::{checkout_in, cut, excused};
-use super::still_passes;
+use super::spoken_for;
 
 /// What `alone` tells the run it starts, naming the test it runs alone.
 const ALONE: &str = "MERGE_NET_TEST_ALONE";
@@ -150,18 +150,23 @@ fn an_excused_reds_record_judged_alone() {
     }
     let place = root("still-passes");
     let cuts = cuts_under(&place);
-    assert!(
-        !still_passes(&cuts.checkout, &cuts.recut, &cuts.main),
+    assert_eq!(
+        spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
+        None,
         "a recut whose candidate's red has no record was taken as passed"
     );
     excuse(&place, &cuts, &cuts.another);
-    assert!(
-        !still_passes(&cuts.checkout, &cuts.recut, &cuts.main),
+    assert_eq!(
+        spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
+        None,
         "the record of another candidate's excused red spoke for this one's recut"
     );
     excuse(&place, &cuts, &cuts.candidate);
-    assert!(
-        still_passes(&cuts.checkout, &cuts.recut, &cuts.main),
+    // The candidate is named, not another whose red was excused too, as
+    // the train's log says whose run spoke for what it landed.
+    assert_eq!(
+        spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
+        Some(cuts.candidate.clone()),
         "an excused red's record didn't speak for its candidate cut again on a main that \
          moved none of its files"
     );
@@ -188,7 +193,7 @@ fn a_relative_checkout_judged_alone() {
         "{} isn't the checkout named from the state folder",
         relative.display()
     );
-    let passes = still_passes(&relative, &cuts.recut, &cuts.main);
+    let passes = spoken_for(&relative, &cuts.recut, &cuts.main).is_some();
     std::env::set_current_dir(here).unwrap();
     assert!(
         passes,
@@ -211,7 +216,7 @@ fn an_unreadable_record_judged_alone() {
     let cuts = cuts_under(&place);
     excuse(&place, &cuts, &cuts.candidate);
     assert!(
-        still_passes(&cuts.checkout, &cuts.recut, &cuts.main),
+        spoken_for(&cuts.checkout, &cuts.recut, &cuts.main).is_some(),
         "the candidate's readable record didn't speak for its recut, so this tests nothing"
     );
     // A folder where the record was is a record that exists but can't be
@@ -219,8 +224,9 @@ fn an_unreadable_record_judged_alone() {
     let record = excused::beside(&cuts.checkout).join(&cuts.candidate);
     fs::remove_file(&record).unwrap();
     fs::create_dir(&record).unwrap();
-    assert!(
-        !still_passes(&cuts.checkout, &cuts.recut, &cuts.main),
+    assert_eq!(
+        spoken_for(&cuts.checkout, &cuts.recut, &cuts.main),
+        None,
         "a record that couldn't be read spoke for the recut, so it wasn't built again"
     );
     fs::remove_dir_all(&place).unwrap();

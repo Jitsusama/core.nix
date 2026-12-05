@@ -1019,3 +1019,19 @@ fn gh_s_own_answers_split_refusals_from_doubt() {
         assert!(!states_refusal(doubt), "{doubt} read as a refusal");
     }
 }
+
+#[test]
+fn a_candidate_landed_cut_again_says_where_main_moved_and_whose_run_spoke() {
+    // 5 December: the train landed #8211 on a main that #8216 had moved
+    // during its run, and the log named only the first candidate.
+    let said = cut_again_said(
+        "1b76ffc7eb210c0a464593e4ca72d1d7d1cfa409",
+        "26912c0251d5b6c44340f7a65d9491df53e76f1c",
+        "a64145268a902938a7b0ed4daa4819e2061d3522",
+    );
+    assert_eq!(
+        said,
+        "main moved beside the train to 1b76ffc7eb21, but none of what the run at a64145268a90 \
+         checked, so the train lands 26912c0251d5, cut again on it, with no run again"
+    );
+}

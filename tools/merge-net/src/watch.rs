@@ -2474,6 +2474,20 @@ fn settle(
     revert_and_tell(world, state, &found, head)
 }
 
+/// What the net says as it writes the hold on `found` and begins its
+/// revert, failing at `head`. On 5 December a net stopped between a
+/// search's end and its revert's left a hold that no line of its log
+/// accounted for: the log went from the search to the next start.
+fn holds_said(found: &Bad, head: &str) -> String {
+    let pr = found.pr.map_or_else(String::new, |pr| format!(" (#{pr})"));
+    format!(
+        "holds switches for {}: {}{pr} broke it and it fails at {}, so its revert begins",
+        found.test,
+        short(&found.commit),
+        short(head)
+    )
+}
+
 /// Hold switching on `found`, revert it, and tell its owner, listing its
 /// test as quarantined when the revert won't apply.
 fn revert_and_tell(
@@ -2493,6 +2507,7 @@ fn revert_and_tell(
         "already_runs": already_runs, "reverting": true, "cuts": cuts,
     });
     state.set_hold(&hold)?;
+    state.say(&holds_said(found, head));
     if already_runs {
         state.say(&running::lets_through(commit, test));
     }
@@ -4622,6 +4637,31 @@ mod tests {
         assert!(
             world.waited_out.lock().unwrap().is_empty(),
             "the slow test was still running when its round reverted the merge"
+        );
+    }
+
+    #[test]
+    fn a_hold_is_said_in_the_log_as_it_is_written_before_its_revert_is() {
+        let state = state("hold-said");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        round(&world, &state, "s").unwrap();
+        assert_eq!(*world.reverted.lock().unwrap(), names("h"));
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        let held = log.find("holds switches for vm-a: h");
+        let reverted = log.find("reverted h for vm-a");
+        assert!(
+            held.is_some() && log.contains("broke it and it fails at h, so its revert begins"),
+            "the log didn't say the hold was written: {log}"
+        );
+        assert!(
+            reverted.is_some() && held < reverted,
+            "the hold wasn't said before its revert was: {log}"
         );
     }
 
