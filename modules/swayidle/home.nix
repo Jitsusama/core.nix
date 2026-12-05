@@ -186,16 +186,22 @@ in
       # and its few lines in the journal two seconds later and no more.
       # One gone for longer costs fewer as it stays gone: each start after
       # a watcher died waits longer than the last, from two seconds to ten
-      # by the fourth, where every two seconds was some forty thousand
-      # starts a day, each putting the mark up and saying so.
+      # by the fourth. Every two seconds was some forty thousand starts a
+      # day, each putting the mark up and saying so; every ten is under
+      # nine thousand, and the mark is up throughout either way.
       #
       # systemd counts those starts until the unit is next started by
-      # hand or by a switch, not until a watcher has run well. So one
-      # display gone a dozen seconds spends every step, and from then
-      # until Joel signs out each watcher that ends, cleanly or not,
-      # leaves the screen without its lock for ten seconds where the
-      # first left it two, a death leaving the mark up as much longer.
-      # `systemctl --user restart swayidle-away` starts the count anew.
+      # hand or by a switch that changes it, not until a watcher has run
+      # well. So a display gone six seconds spends every step, as do any
+      # three watchers that end in a session, cleanly or not, and from
+      # then until Joel signs out each one that ends leaves ten seconds
+      # with no watcher where the first left two, a death leaving the
+      # mark up as much longer. The watcher after it counts his idle
+      # minutes from its own start, so one that ends while he is away
+      # puts the lock off by its whole five minutes and the pause.
+      # `systemctl --user show -P RestartUSecNext swayidle-away` reads
+      # 10s once the steps are spent, and `systemctl --user restart
+      # swayidle-away` starts the count anew.
       # Ten is the most for that reason: at half a minute a death at
       # night read to rhythm as Joel awake every other time (above).
       RestartSec = 2;
