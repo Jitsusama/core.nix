@@ -4,17 +4,20 @@ What the theme module gives a website, on every machine:
 
 - `web.nix` writes the kit a site copies whole, to `~/.local/share/jitsusama/web/`:
   `theme.css`, generated from the theme; `base.css`, beside it, written by hand
-  and sent without its comments, which stay here, in this folder's copy; and
+  and sent without its comments, which stay here, in this folder's copy;
+  `parts.css`, sent the same way, the four parts a page to read is most often
+  built from (a pair of drawings, a count, the thread of pages, rows that
+  label), each read only under its own class; and
   the two faces, cut small by `fonts.py`, which renames the Monaspace cut
   Site Mono, since its licence reserves the name for the faces as released;
   `reserved-mono.nix` lists the six names it reserves, for the cut and its
   check alike.
 - `bare-sheet.sh` writes a sheet again without its comments, for `base.css`
-  here and for every live site's sheets (modules/local-sites), failing on a
+  and `parts.css` here and for every live site's sheets (modules/local-sites), failing on a
   sheet esbuild can't read or warns on, or one still holding a comment.
 - `skill/`: the web-design skill, installed for every agent beside the
   aesthetic skill. `SKILL.md` is short: how to think about a site and the
-  process for designing one, drawn from the four sites Joel is proud of,
+  process for designing one, drawn from the five sites Joel is proud of,
   with an index of the files beside it, each loaded when a step needs it:
   `examples/` (each loved site taken apart, and what went wrong on 15
   November), `language.md` (the design language), `rulings.md` (his
@@ -51,7 +54,11 @@ What the theme module gives a website, on every machine:
   theirs in the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
+- `parts-test.py` draws the markup `skill/sites.md` shows for the four parts
+  over the built kit and holds `parts.css` to what a reader would see, as
+  `the-kits-parts-draw-as-the-skill-shows` runs it.
 
-A rule every site would need goes in `base.css`; a value every site would
+A rule every site would need goes in `base.css`; a part many pages to read
+would draw alike goes in `parts.css`; a value every site would
 need goes in `theme.css` through `web.nix`; a verdict of his on a site goes in
 the skill, with his words and the date.
