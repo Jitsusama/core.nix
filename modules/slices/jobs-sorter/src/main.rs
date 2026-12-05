@@ -2733,7 +2733,7 @@ fn split(
         }
         // A tree that has ended, or one run as another account, has no
         // environment to read, and then names no quest or session: it
-        // goes in the slice for no quest and its line says none.
+        // goes in the slice for no quest and its line says it was unread.
         let environ = fs::read(format!("/proc/{}/environ", piece.root)).ok();
         let placed = by_quest
             .as_deref()
@@ -2800,12 +2800,15 @@ fn scoped_line(
     manager: &str,
 ) -> String {
     // A parent that has ended has no name to read, and the line then says
-    // it has gone, which is what the failed read means.
-    let comm = fs::read_to_string(format!("/proc/{}/comm", piece.ppid)).ok();
+    // so; a name that isn't UTF-8 is said with its stray bytes replaced,
+    // since the parent is there.
+    let comm = fs::read(format!("/proc/{}/comm", piece.ppid))
+        .ok()
+        .map(|comm| String::from_utf8_lossy(&comm).trim_end().to_owned());
     let cgroup = cgroup_of(piece.ppid, manager);
     let parent = whose::Parent {
         pid: piece.ppid,
-        comm: comm.as_deref().map(str::trim_end),
+        comm: comm.as_deref(),
         cgroup: cgroup.as_deref(),
     };
     let scope = whose::Scope {
@@ -7066,7 +7069,10 @@ mod tests {
     #[test]
     fn a_scopes_line_reads_its_parent_from_the_process_table() {
         // This test's own process stands in for a live parent, and a pid
-        // past the kernel's most for one that has gone.
+        // past the kernel's most for one that has gone. Its cgroup is
+        // whatever the runner gives it, none on a machine without the
+        // unified hierarchy, and a manager it isn't under stands for a
+        // parent outside the account.
         let pid = std::process::id();
         let piece = |ppid| Piece {
             root: 10,
@@ -7075,25 +7081,30 @@ mod tests {
             start: 1,
             pids: vec![10],
         };
-        let comm = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap();
-        let cgroup = cgroup_of(pid, "").unwrap();
-        let live = scoped_line(
-            &piece(pid),
-            "work-10-1.scope",
-            "j.slice",
-            "jobs.service",
-            Some(b"PI_SESSION_ID=s1\0PI_QUEST=QEST-1\0".as_slice()),
-            "",
-        );
-        assert_eq!(
-            live,
-            format!(
-                "Gave sh (10) work-10-1.scope in j.slice, from jobs.service, started by {} ({pid}) \
-                 in {}, session s1, quest QEST-1.",
-                comm.trim_end().escape_debug(),
-                cgroup.escape_debug()
+        let comm = fs::read(format!("/proc/{pid}/comm")).unwrap();
+        let comm = String::from_utf8_lossy(&comm);
+        let own = cgroup_of(pid, "");
+        let line = |manager| {
+            scoped_line(
+                &piece(pid),
+                "work-10-1.scope",
+                "j.slice",
+                "jobs.service",
+                Some(b"PI_SESSION_ID=s1\0PI_QUEST=QEST-1\0".as_slice()),
+                manager,
             )
+        };
+        let started = format!(
+            "Gave \"sh\" (10) work-10-1.scope in j.slice, from jobs.service, started by {:?} \
+             ({pid})",
+            comm.trim_end()
         );
+        let claims = "; its environment names session s1, quest QEST-1.";
+        let inside = own
+            .as_ref()
+            .map_or_else(String::new, |own| format!(" in {own:?}"));
+        assert_eq!(line(""), format!("{started}{inside}{claims}"));
+        assert_eq!(line("/no-manager-here"), format!("{started}{claims}"));
         let gone = scoped_line(
             &piece(u32::MAX),
             "work-10-1.scope",
@@ -7105,8 +7116,8 @@ mod tests {
         assert_eq!(
             gone,
             format!(
-                "Gave sh (10) work-10-1.scope in j.slice, from jobs.service, started by {}, since \
-                 gone, session unread, quest unread.",
+                "Gave \"sh\" (10) work-10-1.scope in j.slice, from jobs.service, started by {}, \
+                 since gone; its environment was unread.",
                 u32::MAX
             )
         );
