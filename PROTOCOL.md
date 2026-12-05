@@ -3752,8 +3752,8 @@ nobody keeps it: the record is a session's word, so its memory,
 pressure and limits are never read. Such a record is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
-either way. One that can't be read, is no record or is of another
-shape takes none too. A node told of such a record no longer reads its
+either way. One that isn't there, can't be read, is no record or is of
+another shape takes none too. A node told of such a record no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
 Untold, the room is `null` where its own login's record is of another
