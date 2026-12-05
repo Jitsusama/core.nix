@@ -24957,32 +24957,39 @@ mod tests {
         heard_until(&mut lines, again).await;
 
         // Each of as many as are counted fails to write three times
-        // running, so its next ask waits four looks; then one more
-        // fails once.
+        // running, so its next ask waits four looks, but for one that
+        // fails twice, whose wait is two and so up soonest; then one
+        // more fails once.
         let began = tokio::time::Instant::now();
+        let soonest = UNFOLLOWED_MOST / 2;
         let mut said = Vec::new();
-        for _ in 0..3 {
-            said.extend((1..=UNFOLLOWED_MOST).map(|n| replied(&named(n), 0, "{\"a\":1}\n")));
+        for round in 0..3 {
+            let failing = (1..=UNFOLLOWED_MOST).filter(|n| round < 2 || *n != soonest);
+            said.extend(failing.map(|n| replied(&named(n), 0, "{\"a\":1}\n")));
         }
         let last = named(UNFOLLOWED_MOST + 1);
         said.push(replied(&last, 0, "{\"a\":1}\n"));
         says(&mut writing, &said).await;
+        // The one more takes the place of the one whose wait is up
+        // soonest, which is so asked for a look early, beside it.
         let heard = heard_until(&mut lines, again).await;
         assert!(
-            talks_told(&heard) == [[last]] && began.elapsed() < 4 * LOOK_EVERY,
-            "only the one more is asked for while the others wait: {:?} in, {:?}",
+            talks_told(&heard) == [[named(soonest), last]] && began.elapsed() < 2 * LOOK_EVERY,
+            "the one more and the one up soonest are asked for while the others wait: \
+             {:?} in, {:?}",
             began.elapsed(),
             talks_told(&heard)
         );
         // The others are asked for as their wait is up, but for the
-        // one the one more took the place of, which waits for the
-        // next link.
+        // one kept longest, which the one more had this end let go of
+        // and the next link carries on with.
         let heard = heard_until(&mut lines, again).await;
         let told = talks_told(&heard);
         assert!(
             told.len() == 1
-                && told[0].len() == UNFOLLOWED_MOST - 1
+                && told[0].len() == UNFOLLOWED_MOST - 2
                 && !told[0].contains(&named(1))
+                && !told[0].contains(&named(soonest))
                 && began.elapsed() >= 4 * LOOK_EVERY,
             "the others are asked for once their own wait is up: {:?} in, {told:?}",
             began.elapsed()

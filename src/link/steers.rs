@@ -580,6 +580,39 @@ mod tests {
         assert_eq!(looked(&mut following), ["{\"n\":2}\n"], "it is open still");
     }
 
+    // The round on the mend of that (000013 F1, F10): what a talk's
+    // file held before where it was named from was read for a stage
+    // the once, so a read that failed left the talk followed as one
+    // no stage had ended.
+    #[test]
+    fn a_talk_named_from_past_its_stage_as_its_file_cant_be_read_is_judged_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        let whole = format!("{stage}{{\"n\":1}}\n");
+        let path = talk_of(dir.path(), whole.as_bytes());
+        let mut following = following_from(dir.path(), bytes(stage));
+        // A folder where the file was fails every read of it.
+        std::fs::remove_file(&path).expect("removed");
+        std::fs::create_dir(&path).expect("made");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a folder is no talk's file"
+        );
+        std::fs::remove_dir(&path).expect("removed");
+        std::fs::write(&path, whole.as_bytes()).expect("written");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "what the other end's copy lacks is carried once its file reads"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk whose file couldn't be read as it was named was followed past the stage"
+        );
+    }
+
     // The same finding's other half (000095 F8): a talk followed here
     // already, a stage carried having ended it, was taken as open
     // again by being named.
