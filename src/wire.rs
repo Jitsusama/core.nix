@@ -301,6 +301,10 @@ pub enum Request {
         /// reopenings can't read; a link that doesn't say carries none.
         #[serde(default)]
         reopens: bool,
+        /// Whether the link carries a quest's ask, which one older than
+        /// those can't read; a link that doesn't say is handed none.
+        #[serde(default)]
+        hyphae: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
