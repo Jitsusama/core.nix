@@ -6,7 +6,13 @@
 //! is asked where no record names a build, which build its node is
 //! started from, that a node which never answers holds no run, that
 //! a run its node stops still prints what it did before, and that a
-//! run which failed ends badly though nobody reads its lines.
+//! run which failed ends badly though nobody reads its lines. And
+//! `mycelium records` run as the command its timer runs, against a
+//! remote the test makes: only the command names the store it fetches
+//! into and chooses how it ends, so only this shows that what it lays
+//! is what `follow` asks its node to take, that a record off the
+//! builds' line ends it badly with what is laid left, and that a
+//! branch it can't fetch ends it badly with nothing laid.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -431,5 +437,247 @@ fn a_node_that_never_answers_holds_no_run() {
         ended.and_then(|status| status.code()),
         Some(1),
         "it gives up on a node that says nothing, and says so by how it ends"
+    );
+}
+
+/// Runs git in `folder` as a test's own author, and says what it
+/// printed.
+fn git(folder: &Path, words: &[&str]) -> String {
+    let ran = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["-c", "commit.gpgsign=false", "-C"])
+        .arg(folder)
+        .args(words)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("git runs");
+    assert!(
+        ran.status.success(),
+        "git {words:?}: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+}
+
+/// Makes under `home` a remote whose line `main` holds one commit,
+/// which it says, and whose branch `records` holds nothing yet.
+fn remote(home: &Path) -> String {
+    let at = home.join("remote");
+    std::fs::create_dir_all(&at).expect("a folder for the remote");
+    git(&at, &["init", "--quiet", "--initial-branch", "main"]);
+    let empty = ["commit", "--quiet", "--allow-empty", "--message"];
+    git(&at, &[&empty[..], &["built from"]].concat());
+    let on_line = git(&at, &["rev-parse", "HEAD"]);
+    git(&at, &["checkout", "--quiet", "--orphan", "records"]);
+    git(&at, &[&empty[..], &["none yet"]].concat());
+    on_line
+}
+
+/// Publishes at the tip of `home`'s remote's `records` a record of
+/// `kind` naming `sha` and `path`, and says the tip's commit.
+fn publishes(home: &Path, kind: &str, sha: &str, path: &str) -> String {
+    let at = home.join("remote");
+    let record = json!({"v": 1, "kind": kind, "sha": sha, "path": path});
+    std::fs::write(at.join(format!("{kind}.json")), record.to_string()).expect("a record");
+    git(&at, &["add", "--all"]);
+    git(&at, &["commit", "--quiet", "--message", "published"]);
+    git(&at, &["rev-parse", "HEAD"])
+}
+
+/// Runs `mycelium records` laying `branch` of `home`'s remote, held to
+/// its line `main`, in the folder `follow` reads there.
+fn records(home: &Path, branch: &str) -> Output {
+    records_of(home, branch).output().expect("mycelium runs")
+}
+
+/// The command [`records`] runs.
+fn records_of(home: &Path, branch: &str) -> Command {
+    let mut records = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    records
+        .args(["--realm", "work", "records", "--from"])
+        .arg(home.join("remote"))
+        .args(["--branch", branch, "--line", "main", "--into"])
+        .arg(home.join("records"))
+        .env("XDG_RUNTIME_DIR", home)
+        .env("XDG_STATE_HOME", home.join("state"));
+    records
+}
+
+/// What a run of `mycelium records` did, a kind, and how it ended.
+fn laid(ran: &Output) -> (Option<i32>, Vec<(Value, Value, Value)>) {
+    let line = |line: &Value| {
+        (
+            line["kind"].clone(),
+            line["did"].clone(),
+            line["sha"].clone(),
+        )
+    };
+    (ran.status.code(), lines(ran).iter().map(line).collect())
+}
+
+#[test]
+fn a_record_a_branch_holds_is_laid_and_follow_asks_its_node_to_take_it() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    remote(home);
+    publishes(home, "harness", "0123abcd", HARNESS);
+    let lacking = (json!("mycelium"), json!("nothing"), Value::Null);
+    let harness = |did: &str| (json!("harness"), json!(did), json!("0123abcd"));
+    let ran = records(home, "records");
+    assert_eq!(
+        laid(&ran),
+        (Some(0), vec![lacking.clone(), harness("laid")]),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(
+        laid(&records(home, "records")),
+        (Some(0), vec![lacking, harness("same")]),
+        "a second run lays nothing again"
+    );
+    for store in ["tip", "line"] {
+        let head = format!("state/mycelium/records/{store}/HEAD");
+        assert!(
+            home.join(&head).exists(),
+            "its store of the {store} is under mycelium's own folder"
+        );
+    }
+    let took = json!({"kind": "harness", "path": HARNESS, "ended": "took",
+        "at": "2026-12-05T10:00:02Z"});
+    let answers = vec![machine(&Value::Null), json!({"Ok": {"Taken": took}})];
+    let node = node(&home.join("node.sock"), answers);
+    let ran = follows(home);
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let asked = node.join().expect("the node ends");
+    assert!(
+        asked[1]["Take"].to_string().contains(HARNESS),
+        "the path laid is the one its node is asked to take: {asked:?}"
+    );
+}
+
+#[test]
+fn a_record_of_mycelium_off_its_line_ends_the_command_badly_and_leaves_what_is_laid() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    let on_line = remote(home);
+    publishes(home, "mycelium", &on_line, MYCELIUM);
+    let ran = records(home, "records");
+    let none = (json!("harness"), json!("nothing"), Value::Null);
+    assert_eq!(
+        laid(&ran),
+        (
+            Some(0),
+            vec![
+                (json!("mycelium"), json!("laid"), json!(on_line)),
+                none.clone()
+            ]
+        ),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let was = std::fs::read(home.join("records/mycelium.json")).expect("laid");
+    // A commit of the records' own branch, which is on no line.
+    let off = publishes(home, "harness", "0123abcd", HARNESS);
+    publishes(
+        home,
+        "mycelium",
+        &off,
+        "/nix/store/cccccccccccccccccccccccccccccccc-mycelium-0",
+    );
+    let ran = records(home, "records");
+    assert_eq!(
+        laid(&ran),
+        (
+            Some(1),
+            vec![
+                (json!("mycelium"), json!("refused"), json!(off)),
+                (json!("harness"), json!("laid"), json!("0123abcd")),
+            ]
+        ),
+        "a refusal fails the run, and the harness's record is still laid: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let why = lines(&ran)[0]["why"].to_string();
+    assert!(why.contains(&off) && why.contains("line"), "{why}");
+    assert_eq!(
+        std::fs::read(home.join("records/mycelium.json")).expect("laid"),
+        was,
+        "the record laid before is the one left"
+    );
+    // Council 000054: a refusal ended the command well where the
+    // reader of its lines had left, as `follow` once did.
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let unread = records_of(home, "records")
+        .stdout(writer)
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(
+        unread.status.code(),
+        Some(1),
+        "a refusal ends it badly with its lines unread: {}",
+        String::from_utf8_lossy(&unread.stderr)
+    );
+}
+
+#[test]
+fn a_branch_that_isnt_fetched_ends_the_command_badly_and_lays_nothing() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    let on_line = remote(home);
+    publishes(home, "mycelium", &on_line, MYCELIUM);
+    let remote = home.join("remote");
+    let remote = remote.to_str().expect("a utf-8 path");
+    // A name git would read as a word of its own is refused by the
+    // rule that names it, in the remote's place as in the branch's.
+    for (from, branch, why) in [
+        (remote, "nowhere", "nowhere of"),
+        (remote, "--upload-pack=true", "is no name for"),
+        ("--upload-pack=true", "records", "is no remote"),
+    ] {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(["--realm", "work", "records"])
+            .arg(format!("--from={from}"))
+            .arg(format!("--branch={branch}"))
+            .args(["--line", "main", "--into"])
+            .arg(home.join("records"))
+            .env("XDG_RUNTIME_DIR", home)
+            .env("XDG_STATE_HOME", home.join("state"))
+            .output()
+            .expect("mycelium runs");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains(why),
+            "{from} {branch} ends it badly, said with why: {:?} {said}",
+            ran.status.code()
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "it says of no kind what it didn't read"
+        );
+        assert!(!home.join("records").exists(), "and nothing is laid");
+    }
+    // Council 000054: a folder it can't lay in was printed as the
+    // record being unread; it is the machine's fault, said as one
+    // after the lines, by the folder's name.
+    std::fs::write(home.join("records"), b"").expect("a file where the folder would be");
+    let ran = records(home, "records");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let folder = home.join("records").display().to_string();
+    assert!(
+        ran.status.code() == Some(1) && said.contains(&folder) && said.contains(&on_line),
+        "a folder that can't be laid in ends it badly, named: {:?} {said}",
+        ran.status.code()
+    );
+    assert_eq!(
+        laid(&ran).1,
+        [(json!("harness"), json!("nothing"), Value::Null)],
+        "and the kind it could tell of is still told"
     );
 }
