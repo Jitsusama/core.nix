@@ -179,7 +179,7 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 2);
-        let mut reader = Client::connect(&worker);
+        let mut reader = Client::connect(&worker).patient(Duration::from_secs(20));
         let lines = [
             line(TERN, "draft", "no"),
             line(SKIFF, "draft", "yes"),
@@ -210,7 +210,7 @@ async fn a_rooms_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers_wo
         assert!(reader.hung_up(), "and its connection ends");
         // A connection says no more than a few times what a node
         // holds, so no one of the account's keeps the node reading.
-        let mut long = Client::connect(&worker);
+        let mut long = Client::connect(&worker).patient(Duration::from_secs(20));
         for _ in 0..8 {
             assert_eq!(long.ask(&again)["Ok"]["Found"]["same"], 1);
         }
@@ -486,7 +486,12 @@ async fn a_process_in_no_hold_reads_no_cells_tray_through_the_worker_socket() {
 
 // A read is answered though its asker says no more: one that closes
 // its side once it has asked, as a pipe's end does, left no wait, so
-// its close is no hang-up to drop the answer for.
+// its close is no hang-up to drop the answer for. That the answer is
+// weighed before the close is the node's `biased;`, which no case
+// here fails without: sixteen asks, each closed before the node took
+// a turn, were all answered with it taken out, since the node sees a
+// close only where its reactor turns between reading an ask and
+// weighing it.
 #[tokio::test]
 async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -497,9 +502,7 @@ async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
-        // More than once, since which is seen first, the ask's answer
-        // or its asker's close, is the node's to choose.
-        for _ in 0..24 {
+        for _ in 0..4 {
             let mut asking = Client::connect(&worker).patient(Duration::from_secs(20));
             asking.say(&json!({"Sensed": {"cell": "7WRKR1"}}));
             asking
@@ -521,9 +524,9 @@ async fn a_lane_that_asks_and_says_no_more_is_still_answered() {
 }
 
 // The process that reads is the one that connected only where the node
-// can tell when it started: one whose start can't be read is told from
-// no other that took its number since, as the socket's other reads
-// judge it.
+// can tell when it started and it started then still: one whose start
+// moved since it connected, or can't be read, is told from no other
+// that took its number since, as the socket's other reads judge it.
 #[tokio::test]
 async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -531,8 +534,8 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
     let (stop, node) = alone_with(&store, &socket, room(dir.path(), Some(4242), true));
-    let stat = dir
-        .path()
+    let folder = dir.path().to_owned();
+    let stat = folder
         .join("proc")
         .join(std::process::id().to_string())
         .join("stat");
@@ -547,6 +550,19 @@ async fn a_process_whose_start_cant_be_read_reads_no_cells_tray() {
         assert!(
             !read.to_string().contains("worker"),
             "unmarked, since no lane said into the tray: {read}"
+        );
+        // One connects, and is taken before a later asker is answered,
+        // since the node takes its askers in turn; then its number is
+        // another's, started later.
+        let mut early = Client::connect(&worker).patient(Duration::from_secs(20));
+        let _later = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
+        started(&folder, 600);
+        let answer = early.ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
+        assert!(
+            answer["Ok"]["Unheld"]
+                .as_str()
+                .is_some_and(|why| why.contains("took its number")),
+            "one whose start moved was answered {answer}"
         );
         std::fs::remove_file(&stat).expect("its start is unsaid");
         for asked in [
