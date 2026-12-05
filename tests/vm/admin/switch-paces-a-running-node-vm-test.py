@@ -7,7 +7,7 @@ the switch, as the same process it was before. Its third sets no pace, which tak
 away from under the node: it must say it can't take them and go on reading, which it shows by
 taking the rate of a fourth system switched to after, the same process still. Each test waits
 for the node to have started, and the second reads the journal from its own switches on, so
-either runs alone. The tests need no value from Nix.
+neither counts on what the other left said. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
     assert kept[1] == "root", f"the settings are {kept[1]}'s, not root's"
 
 
-def test_a_switch_to_no_pace_leaves_the_node_running(started: BaseMachine) -> None:
+def test_a_switch_to_no_pace_leaves_the_node_reading(started: BaseMachine) -> None:
     """The node says it can't take settings a switch took away, and reads on as it was."""
     machine = started
     first = node(machine, "MainPID")
@@ -125,7 +125,8 @@ def test_a_switch_to_no_pace_leaves_the_node_running(started: BaseMachine) -> No
     # still reading says it.
     since = journal_end(machine)
     switch_to(machine, "slowest")
+    # Asked before the line is waited for, as above: a node started again never says this one.
+    after = node(machine, "MainPID")
+    assert after == first, f"a switch started the node again: process {first}, then {after}"
     says(machine, AFTER_NONE_AT, TAKEN_WITHIN, since=since)
     assert node(machine, "ActiveState") == "active", "the node isn't running after the switches"
-    after = node(machine, "MainPID")
-    assert after == first, f"the switch started the node again: process {first}, then {after}"
