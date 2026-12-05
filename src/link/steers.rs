@@ -626,6 +626,36 @@ mod tests {
         );
     }
 
+    // The round on that mend (000015 F14, F17, F23): the case above
+    // fails the read that judges, so nothing held the other half, a
+    // talk judged ended whose next read fails being let go as ended
+    // with what the other end's copy lacks never carried.
+    #[test]
+    fn a_talk_judged_ended_as_what_it_is_owed_cant_be_read_is_carried_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        // What is before where it is named from reads, and holds the
+        // stage; what is after is no text, which no read carries.
+        let path = talk_of(dir.path(), &[stage.as_bytes(), b"\xff\n"].concat());
+        let mut following = following_from(dir.path(), bytes(stage));
+        assert!(
+            looked(&mut following).is_empty(),
+            "what is no text is carried"
+        );
+        std::fs::write(&path, format!("{stage}{{\"n\":1}}\n")).expect("written");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "a talk judged ended was let go before what its copy lacks was carried"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk a stage ended was followed past what its copy lacked"
+        );
+    }
+
     // The same finding's other half (000095 F8): a talk followed here
     // already, a stage carried having ended it, was taken as open
     // again by being named.
