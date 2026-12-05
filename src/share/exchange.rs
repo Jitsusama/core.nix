@@ -9059,6 +9059,11 @@ mod tests {
         );
         assert_eq!(skiff.read("README.md"), Some(shared_readme("concluded")));
         assert!(skiff.places.ledgers().shares(QUEST), "with no look yet");
+        // Read from the file, as a node started again reads it.
+        let ledger = skiff.places.state.join("shared");
+        let ledger = fs::read(ledger.join(format!("{QUEST}.json"))).expect("a ledger");
+        let kept: serde_json::Value = serde_json::from_slice(&ledger).expect("read");
+        assert_eq!(kept["ended_by"], "tern", "whose end it is is in its file");
 
         // Its first look comes before the worker says what it shares.
         let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
@@ -9152,6 +9157,69 @@ mod tests {
         a_workers_end_holds_past_a_restart();
         a_persons_end_after_a_workers_takes_the_scratch_away();
         a_persons_end_a_worker_wrote_over_takes_the_scratch_away();
+    }
+
+    // The council on the second cut (5 December): a worker's README that
+    // is no text reads as no end here, so whose end it was was let go,
+    // and a merge with the worker's next made text of it that says the
+    // quest ended with nothing asking whose end that is: the scratch was
+    // swept at the worker's word still.
+    #[test]
+    fn a_workers_end_a_merge_makes_keeps_this_machines_scratch() {
+        let ended = |sessions: &[String], tail: &[u8]| {
+            let readme = readme_of(sessions).replacen("updated:", "status: concluded\nupdated:", 1);
+            [readme.as_bytes(), tail].concat()
+        };
+        let said = |body: &[u8], changes: u32| State {
+            hash: Some(content(body).hash),
+            version: terns("", changes).version,
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, _tern, mut near, mut far) = lent(
+            "tern",
+            &readme_of(std::slice::from_ref(&old)),
+            &journey_of(&[]),
+        );
+        // Once more, so skiff has heard what the worker shares.
+        talk(&mut near, &mut far);
+        let notes = skiff.places.scratch.join(QUEST).join("notes/plan.md");
+        fs::create_dir_all(notes.parent().expect("a file has a folder")).expect("made");
+        fs::write(&notes, "notes\n").expect("written");
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+
+        // The worker's end, with a byte that is no text.
+        let untext = ended(std::slice::from_ref(&old), b"\xff\n");
+        near.take_file(QUEST, README, &said(&untext, 1), Some(&untext), None)
+            .expect("the worker's README is heard");
+        assert_eq!(fs::read(&readme).ok(), Some(untext), "taken as it is");
+        near.look().expect("it looks");
+        assert!(
+            skiff.places.ledgers().shares(QUEST),
+            "which reads as no end here"
+        );
+
+        // A session here writes it, and the worker's next is its text.
+        let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
+        fs::write(&readme, here).expect("written");
+        let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
+        near.take_file(QUEST, README, &said(&text, 2), Some(&text), None)
+            .expect("the worker's README is heard");
+        let merged = skiff.read("README.md").expect("text now");
+        assert!(
+            merged.contains("id: room") && merged.contains("id: here"),
+            "the two are merged: {merged}"
+        );
+        // The worker says the quest ended there, as its README says.
+        let theirs = near.theirs.as_mut().expect("the worker said its shares");
+        theirs.ended.insert(QUEST.to_owned());
+        for _ in 0..2 {
+            near.look().expect("it looks");
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest the merge ended is shared no longer"
+        );
+        assert!(notes.exists(), "and its scratch here is kept");
     }
 
     // #586 round 2 F34: the sweep of an ended quest keeps the copies this
