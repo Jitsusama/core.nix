@@ -29,7 +29,10 @@ const STARTING: Duration = Duration::from_secs(2);
 /// then heeds no freezer event it didn't start, it called the scope running
 /// from there on. Asked again it reads the kernel's state first, answering
 /// at once when frozen. Any other failure is final for the look, as asking
-/// again would only stall the guard's loop on a critically full disk.
+/// again would only stall the guard's loop on a critically full disk: a
+/// freeze still under way is refused, and systemd answers one only once
+/// the kernel has frozen the scope, which can take longer than the guard
+/// waits for a reply.
 const FREEZE_TRIES: u32 = 3;
 
 /// What systemd answers a freeze it cancelled with.
@@ -141,9 +144,12 @@ impl Freezer {
     }
 
     /// Freezes `unit` where it stands, asking again while systemd cancels.
-    /// Given up on, it's thawed: the kernel may finish a freeze systemd
-    /// called cancelled, which would stop the writer with nothing saying so
-    /// and nothing ever thawing it, where running it can be tried again.
+    /// Given up on, a unit systemd calls frozen or freezing counts as
+    /// frozen, as a freeze slower than the guard's patience still lands,
+    /// and thawing it would undo it every time. Any other is thawed: the
+    /// kernel may finish a freeze systemd called cancelled, which would
+    /// stop the writer with nothing saying so and nothing ever thawing it,
+    /// where running it can be tried again.
     pub fn freeze_in_place(&self, unit: &str) -> zbus::Result<()> {
         let mut tries = 1;
         loop {
@@ -154,6 +160,10 @@ impl Freezer {
                     std::thread::sleep(Duration::from_millis(100));
                 }
                 Err(error) => {
+                    if let Ok(true) = self.frozen(unit) {
+                        say!("disk-guard: freezing {unit} failed ({error}), but it's freezing");
+                        return Ok(());
+                    }
                     return match self.thaw(unit) {
                         Ok(()) => Err(error),
                         Err(thawing) => Err(zbus::Error::Failure(format!(

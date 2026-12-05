@@ -7,12 +7,14 @@ use zbus::blocking::connection::Builder;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 /// What the fake manager was asked, each unit's freezer state, and how
-/// many freezes it fails, then cancels, before one holds.
+/// many freezes it fails, then refuses as under way, then cancels, before
+/// one holds.
 #[derive(Clone, Default)]
 struct Told {
     calls: Arc<Mutex<Vec<String>>>,
     units: Arc<Mutex<BTreeMap<String, &'static str>>>,
     fails: Arc<Mutex<u32>>,
+    busy: Arc<Mutex<u32>>,
     cancels: Arc<Mutex<u32>>,
 }
 
@@ -26,6 +28,9 @@ enum Refused {
     FreezeCancelled(String),
     /// Any failure but a cancel, such as a unit gone.
     NoSuchUnit(String),
+    /// A freeze asked for while one is still under way, as when the
+    /// first outlasted the guard's patience.
+    UnitBusy(String),
 }
 
 /// Takes one from `count`, saying whether there was one to take.
@@ -96,6 +101,11 @@ impl Manager {
         self.0.calls.lock().unwrap().push(format!("freeze {name}"));
         if took(&self.0.fails) {
             return Err(Refused::NoSuchUnit(format!("Unit {name} not loaded.")));
+        }
+        if took(&self.0.busy) {
+            self.0.units.lock().unwrap().insert(name, "freezing");
+            let still = "Previously requested freezer operation for unit is still in progress";
+            return Err(Refused::UnitBusy(still.to_owned()));
         }
         if took(&self.0.cancels) {
             let aborted = "Freeze operation aborted".to_owned();
@@ -253,7 +263,7 @@ fn a_freeze_given_up_on_is_thawed_and_then_frozen_in_place() {
     assert_eq!(calls.last(), Some(&thaw), "not thawed once given up on");
     let asked = |call: &&String| call.starts_with("freeze");
     let tries = calls.iter().filter(asked).count();
-    assert!(tries > 1, "a cancel wasn't asked again: {calls:?}");
+    assert_eq!(tries, 3, "a cancel wasn't asked thrice: {calls:?}");
     assert!(!freezer.frozen(UNIT).unwrap(), "given up on, it's frozen");
     *told.cancels.lock().unwrap() = 0;
     freezer.freeze_in_place(UNIT).unwrap();
@@ -270,6 +280,17 @@ fn a_failure_but_a_cancel_is_not_asked_again_and_is_thawed() {
     let start = format!("start {UNIT} fail Some([10])");
     let calls = [start, format!("freeze {UNIT}"), format!("thaw {UNIT}")];
     assert_eq!(told.calls(), calls);
+}
+
+#[test]
+fn a_freeze_still_under_way_counts_as_frozen_and_is_not_thawed() {
+    let (freezer, told) = freezer(&[UNIT]);
+    *told.busy.lock().unwrap() = 1;
+    let under_way = freezer.freeze(UNIT, &[10], "dd, filling /");
+    under_way.expect("a freeze under way was called failed");
+    let start = format!("start {UNIT} fail Some([10])");
+    assert_eq!(told.calls(), [start, format!("freeze {UNIT}")]);
+    assert!(freezer.frozen(UNIT).unwrap(), "the freeze under way undone");
 }
 
 #[test]

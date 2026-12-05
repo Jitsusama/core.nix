@@ -4206,6 +4206,10 @@ fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() 
     guard.freeze_with(Box::new(manager.clone()));
     running_away(&home, &mut guard, &app(uid()));
     assert_eq!(home.status()["frozen"], serde_json::json!([]));
+    drop(guard);
+    // A guard restarted at once, as at a switch, still knows the writer.
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
     let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
     for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB)] {
         home.writer(700, &its_scope(), written);
