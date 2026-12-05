@@ -2844,6 +2844,22 @@ another machine may open beyond these for a session in that fence
 carried from here, or run or started there by an agent here, each
 allowed by the person; the machine there still declares every door it opens,
 so a gain is said, never hidden.
+With `holds_no_agent` true, it says that no session of the realm's
+agent starts in that fence there, though a command runs in it, as on
+a machine whose sessions have no sandbox so tight. Its node then
+refuses a held start of the agent in that fence, in one line and
+before anything begins, as `<machine> can't start this held session
+strictly fenced: it declares that no agent's session starts in that
+fence there, ...`: its launcher would refuse it only in the held
+window, which a start from another machine never reads. The agent is
+the program its `agents` names for the realm, or `pi`, named bare as
+the command's first word or the first word of the script `sh -c`
+runs, after at most `env` and the variables set before it, whatever
+its arguments; a sprout's command; and a carried session's arrival.
+Any other command held in that fence, and every run in it, starts as
+before, and a node from before the word reads none and starts the
+agent as it did. Placement elsewhere doesn't yet pass such a machine
+over, so the start is refused there rather than sent on.
 A node says a
 fence's `runs` in its `Machine` only where its own launcher takes them
 (below), and none where it refuses them, so another machine judges it

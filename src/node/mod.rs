@@ -166,6 +166,11 @@ const NO_HOME_TO_START: &str = " has no home to start it in";
 /// launcher it declares takes, after [`LAUNCHER_REFUSED`] and the fence.
 const NO_LAUNCHER_APART: &str = "its sessions run as an account of their own and it \
      declares no launcher for this fence, so it starts none as its node's own account";
+/// Why a machine refuses the agent's held start in a fence it declares
+/// holds none ([`crate::declared::Doors::holds_no_agent`]), after
+/// [`LAUNCHER_REFUSED`] and the fence.
+const NO_AGENT_HELD: &str = "it declares that no agent's session starts in that fence there, \
+     which runs commands alone, so start it on another machine or there in another fence";
 /// Why a machine whose sessions run apart refuses an unfenced start,
 /// after [`LAUNCHER_REFUSED`] and the word unfenced, before why its
 /// agent fence's launcher refused it.
@@ -5113,6 +5118,46 @@ fn fences_itself(command: &[String], agent: &str) -> bool {
         [sh, c, script] if sh == "sh" && c == "-c" => resumes(script, agent),
         _ => runs_pi(run, agent),
     }
+}
+
+/// Whether `command` starts a session of the realm's `agent` program, or
+/// of `pi`, as a machine's launcher tells a session from a command: a
+/// carried session's arrival, a sprout's own command, or that program
+/// named bare as its first word, or as the first word of the script
+/// `sh -c` runs, after at most `env` and the variables set before it,
+/// whatever its arguments. Wider than [`fences_itself`], which lets only
+/// some arguments by: a fence that holds no session of the agent's
+/// ([`crate::declared::Doors::holds_no_agent`]) holds none however it
+/// is told.
+fn starts_the_agent(command: &[String], agent: &str) -> bool {
+    if crate::carry::ordered_arrival(command).is_some()
+        || crate::carry::unordered_arrival(command).is_some()
+        || sprout::is_a_sprouts(command)
+    {
+        return true;
+    }
+    let sets = |word: &String| {
+        word.split_once('=').is_some_and(|(name, _)| {
+            !name.is_empty()
+                && !name.starts_with(|first: char| first.is_ascii_digit())
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        })
+    };
+    let run = match command {
+        [env, rest @ ..] if env == "env" => {
+            let set = rest.iter().take_while(|word| sets(word)).count();
+            &rest[set..]
+        }
+        _ => command,
+    };
+    let program = match run {
+        [sh, c, script, ..] if sh == "sh" && c == "-c" => script.split(' ').next(),
+        [program, ..] => Some(program.as_str()),
+        [] => None,
+    };
+    program.is_some_and(|program| program == agent || program == "pi")
 }
 
 /// Whether `script`, as a harness's held spawn gives `sh -c` it, is the
@@ -13111,6 +13156,20 @@ impl<S: Store> Shared<S> {
             .as_ref()
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
+        // A fence that holds no session of the agent's, as this machine
+        // declares, starts none: its launcher would refuse it only in
+        // the held window, which a start from another machine never
+        // reads, so it was answered as started (PUR3W9 40338bb0).
+        if let Some(kind) = fence
+            && declared
+                .as_ref()
+                .is_some_and(|declared| declared.holds_no_agent(kind))
+            && starts_the_agent(&asked.command, &agent)
+        {
+            return Err(format!(
+                "{machine}{LAUNCHER_REFUSED}{kind}: {NO_AGENT_HELD}"
+            ));
+        }
         // A Mac whose pi lays its own fence round each command it runs,
         // as its configuration says, leaves pi to fence itself as Linux
         // does, since pi can't reach its own state within the launcher.
@@ -18704,6 +18763,7 @@ esac
                 "--".to_owned(),
             ],
             accepts: BTreeMap::new(),
+            holds_no_agent: false,
         };
         facts::Machine {
             declared: Some(crate::declared::Declared {

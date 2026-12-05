@@ -653,6 +653,7 @@ mod tests {
             secrets: names(secrets),
             runs: Vec::new(),
             accepts: BTreeMap::new(),
+            holds_no_agent: false,
         }
     }
 
