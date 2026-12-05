@@ -12846,6 +12846,40 @@ mod tests {
         );
     }
 
+    // The Mac's round on the fourth cut, 5 December: a path's length was
+    // judged before whether the worker was only behind, so a worker
+    // holding the copy it last took of a long-named file of this end's,
+    // changed here since, was waited on for it and the sessions told the
+    // file was on the worker alone, of one that is here and newer.
+    #[test]
+    fn a_worker_only_behind_a_long_named_file_of_this_ends_is_held_for_nothing() {
+        let notes = format!("attachments/{}.md", "n".repeat(140));
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(&notes, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(&notes).as_deref(), Some("one\n"), "tern holds it");
+        skiff.write(&notes, "another\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        near.findings();
+        let named = BTreeMap::from([(format!("record/{notes}"), terns("one\n", 1))]);
+
+        let asked = near.written_by_worker(QUEST, &named);
+
+        assert!(
+            !asked.iter().any(|say| matches!(say, Say::Want { .. })),
+            "a copy only behind is never asked for: {asked:?}"
+        );
+        let told = near.findings();
+        assert_eq!(
+            (near.waiting_on().0, told.len()),
+            (0, 0),
+            "nor waited on, nor said to be on the worker alone: {told:?}"
+        );
+    }
+
     // The same council: the file a full quest waits on was waited on
     // whatever became of the writing, so taking the writing back, which
     // let a held worker go before, let it go no longer.
