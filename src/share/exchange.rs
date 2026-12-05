@@ -2406,9 +2406,12 @@ impl Exchange {
         // doesn't. Only while the worker may write the quest, so taking
         // the writing back lets a worker held so go, and only while it
         // is shared here: one another link's look stopped, which this
-        // link hears nothing of, is taken nothing of any longer.
+        // link hears nothing of, is taken nothing of any longer. A
+        // ledger that can't be told to be there or not counts as there,
+        // so a fault here holds a machine rather than letting it go.
         let ledgers = self.places.ledgers();
-        let written = |quest: &String| self.writes(quest) && ledgers.shares(quest);
+        let shared = |quest: &String| ledgers.shares(quest) || ledgers.look(quest).is_err();
+        let written = |quest: &String| self.writes(quest) && shared(quest);
         let full = self.full.iter().filter(|(quest, _)| written(quest));
         files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
         let long = self.long.iter().filter(|(quest, _)| written(quest));
