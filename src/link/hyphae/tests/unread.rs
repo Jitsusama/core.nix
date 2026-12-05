@@ -64,10 +64,7 @@ async fn a_reach_this_machine_cant_read_is_refused_alike_and_the_log_says_why() 
 
     let lines = told();
     let unread = format!("{GIVEN}'s ledger can't be read: ");
-    let mut expected = vec![
-        (cant_say(GIVEN), unread.clone()),
-        (cant_say(UNDER), unread),
-    ];
+    let mut expected = vec![(cant_say(GIVEN), unread.clone()), (cant_say(UNDER), unread)];
     if closed {
         let stopped = format!("{UNDER}'s README can't be opened: ");
         expected.insert(0, (cant_say(DEEPER), stopped));
