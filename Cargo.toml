@@ -168,3 +168,13 @@ must_use_candidate = "allow"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# What the gate's release tests are built in (nix/checks.nix, flake.nix):
+# optimised as release is, but in sixteen codegen units with no link-time
+# optimisation. In release itself the lib's tests are one unit, which one
+# rustc took 21 minutes to build; like this the whole of it takes under
+# four. The command a machine takes is still built as release.
+[profile.tested]
+inherits = "release"
+lto = "off"
+codegen-units = 16

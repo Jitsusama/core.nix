@@ -3,6 +3,10 @@
 The worker socket's tests past those in `../tests.rs`, one file to an
 area, each a module of `tests.rs` that shares its helpers:
 
+- `again.rs`: the program a worker's session names for the hold it
+  runs in. The node finds the hold by the kernel's word, writes the
+  command where its holder reads the program's own, and names none for
+  a process in no hold.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the

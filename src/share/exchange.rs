@@ -712,6 +712,49 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// keeps here by sending files a look can't find.
 const SENT_KEPT: usize = 64;
 
+/// The most a worker given a quest to write may write of its record in
+/// all, in bytes, each file counted as [`WRITTEN_AT_LEAST`] or more:
+/// the bound on one file bounds none of how many it writes, so without
+/// it a worker fills this machine's disk a file at a time.
+const WORKER_IN_ALL: u64 = 1 << 30;
+
+/// The least a file a worker wrote counts for toward [`WORKER_IN_ALL`],
+/// in bytes, and what each folder its path names counts for beside,
+/// so a worker writes no files or folders without number by writing
+/// empty ones ([`counted`]).
+const WRITTEN_AT_LEAST: u64 = 4 << 10;
+
+/// The longest name, in bytes, a file or a folder may have in a path a
+/// worker writes, and [`WORKER_PATH`] the longest such path in all:
+/// short of what a disk takes with room for the names files are staged
+/// and put beside under, so a write never fails for its path's length
+/// once the folders it names are made, which nothing would then count.
+const WORKER_NAME: usize = 128;
+
+/// The longest path, in bytes, a worker may write under a record: half
+/// the 1,024 a Mac takes of a whole path, the least of any disk a node
+/// runs on, which leaves the record's own path and a staged name the
+/// other half.
+const WORKER_PATH: usize = 512;
+
+/// Whether `path` is longer than a worker may write: in all, past
+/// [`WORKER_PATH`], or in any one name, past [`WORKER_NAME`].
+fn too_long(path: &str) -> bool {
+    path.len() > WORKER_PATH || path.split('/').any(|name| name.len() > WORKER_NAME)
+}
+
+/// What a file a worker wrote at `path` of a record, `len` bytes on
+/// this disk, counts for toward [`WORKER_IN_ALL`]: its length, or
+/// [`WRITTEN_AT_LEAST`] if more, and as much again for each folder its
+/// path names, which writing it may have made. A folder is counted with
+/// every file in it, so what is counted is never less than what the
+/// worker had this disk hold.
+fn counted(path: &str, len: u64) -> u64 {
+    let folders = u64::try_from(path.matches('/').count()).unwrap_or(u64::MAX);
+    len.max(WRITTEN_AT_LEAST)
+        .saturating_add(WRITTEN_AT_LEAST.saturating_mul(folders))
+}
+
 /// The most scratch files a worker asks for by name on one link
 /// ([`Say::Name`]) that are kept, each sent it whatever its size: a
 /// session there names the few it needs, and one past them is refused
@@ -966,6 +1009,19 @@ pub struct Exchange {
     /// its own newer for ever. Only while this end's copy is the one that
     /// stood and the worker hasn't held it since ([`Self::stands_yet`]).
     stands_over: BTreeMap<(String, String), (Option<String>, Option<String>)>,
+    /// The quests this link's worker has written all it may of
+    /// ([`WORKER_IN_ALL`]), so each is said once and nothing more of it
+    /// is asked of the worker while the link stands; each with the file
+    /// refused as it filled, which the worker alone holds, so it is
+    /// waited on ([`Self::waited_on`]) and the worker never let go
+    /// holding it.
+    full: BTreeMap<String, String>,
+    /// The files this link's worker says it holds of each quest's record
+    /// at a path longer than a worker may write ([`too_long`]): never
+    /// asked for, and waited on as a full quest's file is
+    /// ([`Self::refuses_long`]). A quest stays named once any was, so
+    /// its sessions are told once a link.
+    long: BTreeMap<String, BTreeSet<String>>,
     /// The version the other end, a worker, last said of each file whose
     /// copy this end then held alike or settled against its own, by
     /// quest and file: whatever this end says of the file to that worker
@@ -1300,6 +1356,8 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             stands_over: BTreeMap::new(),
+            full: BTreeMap::new(),
+            long: BTreeMap::new(),
             settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
@@ -1467,6 +1525,48 @@ impl Exchange {
         self.worker && self.places.given_to_write(&self.other, id)
     }
 
+    /// Whether file `key` of quest `id`'s record, which the worker says
+    /// it holds at `shared`, is at a path longer than a worker may write
+    /// ([`too_long`]): one never asked for, since it would be refused as
+    /// it came, and waited on ([`Self::waited_on`]), so a worker leaving
+    /// isn't let go with a file only it holds. The log names the first
+    /// of a quest on this link and the quest's sessions are told once a
+    /// link, never in the worker's words. No more than [`MOST_FILES`] of
+    /// a quest are kept to wait on.
+    fn refuses_long(&mut self, id: &str, key: &str, shared: &Shared) -> bool {
+        if !too_long(&shared.path) {
+            return false;
+        }
+        let first = !self.long.contains_key(id);
+        let kept = self.long.entry(id.to_owned()).or_default();
+        if kept.len() < usize::try_from(MOST_FILES).unwrap_or(usize::MAX) {
+            kept.insert(key.to_owned());
+        }
+        if !first {
+            return true;
+        }
+        let other = self.other.clone();
+        said!(
+            "{other}, a worker, holds {} of {} at a path longer than a worker may write, \
+             {WORKER_PATH} bytes in all and {WORKER_NAME} a name, so neither it nor any \
+             other so named is asked for on this link, and {other} is waited on for each",
+            crate::declared::controls_escaped(&shared.path),
+            crate::declared::controls_escaped(id),
+        );
+        self.tell(
+            id,
+            &format!(
+                "{other}, a worker given {id} to write, holds a file of its record at a \
+                 path longer than a worker may write, {WORKER_PATH} bytes in all and \
+                 {WORKER_NAME} a name, so it isn't taken on {here}, whose log names it. It \
+                 is on {other} alone, which is held at its leaving until the file is \
+                 renamed or removed there.",
+                here = self.machine,
+            ),
+        );
+        true
+    }
+
     /// The files of quest `id`'s record that the worker given it to write
     /// says it holds other than this end's copy, whatever version it
     /// says, asked for whole: each is taken or put beside this end's as it
@@ -1495,6 +1595,9 @@ impl Exchange {
             // whose ask lapsed waited on where nothing of it is to come.
             if let Some(queued) = self.to_want.get_mut(id) {
                 queued.remove(key);
+            }
+            if let Some(long) = self.long.get_mut(id) {
+                long.remove(key);
             }
             let lapsed = self.unanswered.remove(&file);
             // Only a file that crosses is asked, so no name a worker says
@@ -1529,6 +1632,11 @@ impl Exchange {
                 }
                 continue;
             }
+            // Judged once it is known to be the worker's own writing: a
+            // copy only behind is on this end too, and newer.
+            if self.refuses_long(id, key, &shared) {
+                continue;
+            }
             // A copy put beside and since taken away is asked again.
             let there = quest.copies_beside(&shared, &self.other);
             let put = self.beside_as.get(&file);
@@ -1549,6 +1657,10 @@ impl Exchange {
             let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
             if queued >= most && !self.wanted.contains_key(&file) {
                 past += 1;
+                continue;
+            }
+            // One that has written all it may is asked nothing more.
+            if self.full.contains_key(id) {
                 continue;
             }
             wants.extend(self.ask_of_worker(file, theirs));
@@ -2332,6 +2444,12 @@ impl Exchange {
                 if self.refused.contains(quest) {
                     said.push("refused here and waiting on its retry".to_owned());
                 }
+                if self.full.contains_key(quest) {
+                    said.push("past what a worker may write here".to_owned());
+                }
+                if self.long.get(quest).is_some_and(|long| !long.is_empty()) {
+                    said.push("at paths longer than a worker may write".to_owned());
+                }
                 format!("{quest} ({})", said.join(", "))
             })
             .collect();
@@ -2349,6 +2467,17 @@ impl Exchange {
         for (quest, queued) in &self.to_want {
             files.extend(queued.iter().map(|file| (quest.as_str(), file.as_str())));
         }
+        // A quest its worker has written all it may of counts the file
+        // refused as it filled, and each file at a path too long to
+        // write: none is asked for, yet the worker holds what this end
+        // doesn't. Only while the worker may write the quest, so taking
+        // the writing back lets a worker held so go.
+        let written = |quest: &String| self.writes(quest);
+        let full = self.full.iter().filter(|(quest, _)| written(quest));
+        files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
+        let long = self.long.iter().filter(|(quest, _)| written(quest));
+        let long = long.flat_map(|(quest, files)| files.iter().map(move |file| (quest, file)));
+        files.extend(long.map(|(quest, file)| (quest.as_str(), file.as_str())));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
         for (quest, kept) in self.refused_holds.iter().chain(&self.held_back) {
@@ -3471,6 +3600,8 @@ impl Exchange {
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
+        self.full.remove(id);
+        self.long.remove(id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
         self.watch.forget(id);
@@ -4408,12 +4539,16 @@ impl Exchange {
     /// lacks, as many as leave [`ASKED_AT_ONCE`] of them asked and not yet
     /// taken.
     fn ask_more(&mut self, id: &str) -> Vec<Say> {
-        // A worker is asked only what it was given to write: once the
-        // writing is taken back, what it would send is refused as it
-        // comes, so none of it is asked or waited on any longer. Nor is
-        // any of a quest shared here no longer, which another link's
-        // look may have stopped: its files are let be as they come.
-        if (self.worker && !self.writes(id)) || !self.places.ledgers().shares(id) {
+        // A worker is asked only what it was given to write, and nothing
+        // once it wrote all it may: once the writing is taken back or
+        // the bound reached, what it would send is refused as it comes,
+        // so none of it is asked any longer. What was refused as the
+        // quest filled is waited on still, while the worker may write it
+        // ([`Self::waited_on`]). Nor is any asked of a quest shared here
+        // no longer, which another link's look may have stopped: its
+        // files are let be as they come.
+        let spent = self.worker && (!self.writes(id) || self.full.contains_key(id));
+        if spent || !self.places.ledgers().shares(id) {
             self.asks_none(id);
             return Vec::new();
         }
@@ -5149,12 +5284,7 @@ impl Exchange {
         body: Option<&[u8]>,
         mode: Option<u32>,
     ) -> io::Result<Vec<Say>> {
-        if body.map(|body| content(body).hash) != theirs.hash {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{key} of {id} doesn't hold what its hash says"),
-            ));
-        }
+        true_to_hash(id, key, theirs, body)?;
         self.unkeep(id, key);
         // One of a quest stopped since it was sent, as another link's
         // look may stop it while this file is hashed, is let be: held
@@ -5165,6 +5295,7 @@ impl Exchange {
         let quest = self.quest(id, &held.ledger);
         let Some(shared) = shared_of(key)
             .filter(|shared| quest.carries(shared) && self.may_write(id, shared, body))
+            .filter(|shared| self.has_room((id, key), (&quest, shared), &mut held, body))
         else {
             return Ok(Vec::new());
         };
@@ -5204,6 +5335,7 @@ impl Exchange {
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
                 let written = quest.write(&shared, body, mode)?;
+                self.counts(&mut held.ledger, &quest, &shared.path);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
                     self.journey_taken(id, &mut held.ledger, theirs, text);
@@ -5220,6 +5352,7 @@ impl Exchange {
                 // Both ends' entries are kept, and so is this end's mode.
                 self.ends_by_worker((id, key), &mut held, Some(merged.as_bytes()))?;
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
+                self.counts(&mut held.ledger, &quest, &shared.path);
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
                 if merge == Merge::Journey && !self.worker {
@@ -5245,7 +5378,8 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) => match body {
                 None => None,
                 Some(body) => {
-                    self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
+                    let at = self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
+                    self.counts(&mut held.ledger, &quest, &at);
                     let newer = joined.changed_on(&self.machine);
                     Some(standing_at(&held.ledger, key, newer))
                 }
@@ -5295,6 +5429,7 @@ impl Exchange {
     /// beside this end's and tells of it, unless a copy already beside
     /// holds it, so a copy is told of once. A copy from an earlier clash
     /// stays as it is unless this one begins with it ([`Quest::put_beside`]).
+    /// Answers the path it is beside at.
     fn put_beside(
         &mut self,
         (id, key): (&str, &str),
@@ -5302,7 +5437,7 @@ impl Exchange {
         shared: &Shared,
         theirs: &State,
         (body, mode): (&[u8], Option<u32>),
-    ) -> io::Result<()> {
+    ) -> io::Result<String> {
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -5325,11 +5460,129 @@ impl Exchange {
         if !matches!(beside.put, Put::Held) {
             self.kept_beside(id, key, &beside.at.path);
         }
-        self.beside_as.insert(
-            (id.to_owned(), key.to_owned()),
-            (theirs.hash.clone(), beside.at.path),
+        let at = beside.at.path;
+        let file = (id.to_owned(), key.to_owned());
+        self.beside_as
+            .insert(file, (theirs.hash.clone(), at.clone()));
+        Ok(at)
+    }
+
+    /// Whether the worker at the other end has room to write `body` as
+    /// `shared` of quest `id`'s record: what it wrote of the quest in
+    /// all, by `ledger`'s count ([`Ledger::written`]), stays within
+    /// [`WORKER_IN_ALL`] with it, a file written again counted once
+    /// and each as [`counted`]. At the bound, what it wrote that is on
+    /// this machine no longer is forgotten first and the ledger kept
+    /// so, so files taken out of the record make room. The file to
+    /// come is judged by the bytes that crossed and counted, once
+    /// written, by what this disk then holds ([`Self::counts`]), so the
+    /// count may pass the bound by one file. One with no room isn't
+    /// taken, which the log and the quest's sessions are told once a
+    /// link, the sessions never in the worker's words; from then
+    /// nothing of the quest is taken from the worker on that link,
+    /// whatever room there is, and nothing more of it is asked in its
+    /// turn ([`Self::ask_more`]), but the file `key` that found it full
+    /// is waited on, so a worker leaving isn't let go with what this
+    /// end refused. An end that is no worker always has room.
+    fn has_room(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        held: &mut Held,
+        body: Option<&[u8]>,
+    ) -> bool {
+        if !self.worker {
+            return true;
+        }
+        if self.full.contains_key(id) {
+            return false;
+        }
+        let len = u64::try_from(body.map_or(0, <[u8]>::len)).unwrap_or(u64::MAX);
+        let within = |ledger: &Ledger| {
+            let written = ledger.written.get(&self.other).into_iter().flatten();
+            let others = written.filter(|(path, _)| **path != shared.path);
+            let all = others.fold(counted(&shared.path, len), |all, (_, len)| {
+                all.saturating_add(*len)
+            });
+            all <= WORKER_IN_ALL
+        };
+        if within(&held.ledger) {
+            return true;
+        }
+        if self.forgets_gone(id, quest, held) && within(&held.ledger) {
+            return true;
+        }
+        self.to_want.remove(id);
+        self.wanted.retain(|(quest, _), _| quest != id);
+        self.unanswered.retain(|(quest, _)| quest != id);
+        self.full.insert(id.to_owned(), key.to_owned());
+        let other = self.other.clone();
+        said!(
+            "{other}, a worker, would have written more than {WORKER_IN_ALL} bytes of \
+             {}'s record in all, the most a worker may, with {}, so it isn't taken, and \
+             nothing more of the quest is taken from it on this link",
+            crate::declared::controls_escaped(id),
+            crate::declared::controls_escaped(&shared.path),
         );
-        Ok(())
+        // The worker names the file, so its words never reach the
+        // sessions: the log alone names it.
+        self.tell(
+            id,
+            &format!(
+                "{other}, a worker given {id} to write, has written as much of its \
+                 record as a worker may, {WORKER_IN_ALL} bytes in all, so what it writes \
+                 now isn't taken on {here}, whose log names the file. Files it wrote \
+                 that are taken out of the record on {here} make room, once its link \
+                 is made again.",
+                here = self.machine,
+            ),
+        );
+        false
+    }
+
+    /// Forgets, in quest `id`'s ledger `held`, each file the worker at
+    /// the other end wrote of its record that is on this machine no
+    /// longer, keeping the ledger so, and answers whether any was. One
+    /// that can't be looked at stays counted, and a ledger that can't
+    /// be kept is said in the log, the count standing as it was kept
+    /// last.
+    fn forgets_gone(&self, id: &str, quest: &Quest, held: &mut Held) -> bool {
+        let Some(written) = held.ledger.written.get_mut(&self.other) else {
+            return false;
+        };
+        let before = written.len();
+        written.retain(|path, _| {
+            let (place, path) = (Place::Record, path.clone());
+            !matches!(quest.seen_of(&Shared { place, path }), Ok(None))
+        });
+        let forgot = written.len() < before;
+        if forgot && let Err(error) = held.keep() {
+            said!(
+                "what {}, a worker, wrote of {}'s record that is here no longer can't \
+                 be kept forgotten: {error}",
+                self.other,
+                crate::declared::controls_escaped(id),
+            );
+        }
+        forgot
+    }
+
+    /// Counts what the worker at the other end wrote at `path` of
+    /// `quest`'s record, in the quest's `ledger`, as what this disk now
+    /// holds there ([`counted`]): its places made this machine's, and
+    /// the whole of a copy beside that already held what came, so a
+    /// shorter body counts no file down that stands as long as it was.
+    /// One that can't be looked at keeps what it counted for, and what
+    /// an end that is no worker writes isn't counted.
+    fn counts(&self, ledger: &mut Ledger, quest: &Quest, path: &str) {
+        if !self.worker {
+            return;
+        }
+        let (place, at) = (Place::Record, path.to_owned());
+        if let Ok(Some(seen)) = quest.seen_of(&Shared { place, path: at }) {
+            let written = ledger.written.entry(self.other.clone()).or_default();
+            written.insert(path.to_owned(), counted(path, seen.len));
+        }
     }
 
     /// Whether a file of quest `id` the other end sent, `shared`, holding
@@ -5347,13 +5600,14 @@ impl Exchange {
         }
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let text = !readme || body.is_none_or(|body| std::str::from_utf8(body).is_ok());
-        if self.writes(id) && worker_writes(shared) && body.is_some() && text {
-            return true;
-        }
-        let why = if text {
-            "which it may not write"
-        } else {
+        let why = if !text {
             "which is no text, as a README is"
+        } else if !(self.writes(id) && worker_writes(shared) && body.is_some()) {
+            "which it may not write"
+        } else if too_long(&shared.path) {
+            "at a path longer than a worker may write"
+        } else {
+            return true;
         };
         said!(
             "{}, a worker, sent {} of {}, {why}, so it isn't taken",
@@ -5670,6 +5924,18 @@ enum Whole {
     /// A worker's copy holds nothing this end's lacks, so this end's
     /// stands as it is, said newer than the worker's, which takes it.
     Stands,
+}
+
+/// Refuses file `key` of quest `id` where `body`, what was sent of it,
+/// isn't what `theirs` says its hash is.
+fn true_to_hash(id: &str, key: &str, theirs: &State, body: Option<&[u8]>) -> io::Result<()> {
+    if body.map(|body| content(body).hash) == theirs.hash {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("{key} of {id} doesn't hold what its hash says"),
+    ))
 }
 
 /// This end's entry of file `key` as `ledger` holds it, at `version`: its
@@ -15828,6 +16094,390 @@ mod tests {
                 .map(|journey| journey.len()),
             Some(journey_of(&[&theirs]).len()),
             "and is kept beside"
+        );
+    }
+
+    // The seat that owns mycelium, 5 December: a worker's file is no
+    // larger than sixteen mebibytes and no more than eight are asked of
+    // it at once, but nothing bounded what it wrote of a quest in all,
+    // so a worker that kept naming new files filled this machine's disk
+    // sixteen mebibytes at a time.
+    #[test]
+    fn a_worker_writes_no_more_of_a_quest_than_its_bound_in_all() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        // What the worker wrote before, a mebibyte under its bound: a
+        // file of that length with nothing written, and the ledger's
+        // count of it.
+        let wrote = (1_u64 << 30) - (1 << 20);
+        let big = skiff.places.quests.join(QUEST).join("attachments/big.bin");
+        fs::create_dir_all(big.parent().expect("a file has a folder")).expect("made");
+        let sized = fs::File::create(big).and_then(|file| file.set_len(wrote));
+        sized.expect("a file of that length");
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{QUEST}.json"));
+        let read = fs::read(&ledger).expect("the quest's ledger");
+        let mut held: serde_json::Value = serde_json::from_slice(&read).expect("read");
+        held["written"] = serde_json::json!({"tern": {"attachments/big.bin": wrote}});
+        fs::write(&ledger, held.to_string()).expect("written");
+        let before = crate::lines::said().len();
+        let mut takes = |name: &str, text: &str| {
+            let key = format!("record/attachments/{name}");
+            let (said, body) = (terns(text, 1), Some(text.as_bytes()));
+            near.take_file(QUEST, &key, &said, body, None)
+                .expect("the worker's file is heard");
+        };
+        let past = "p".repeat(1 << 20);
+
+        takes("small.txt", "small\n");
+        takes("past.txt", &past);
+        takes("more.txt", &past);
+
+        assert_eq!(
+            skiff.read("attachments/small.txt").as_deref(),
+            Some("small\n"),
+            "a file that leaves the worker within its bound is taken"
+        );
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/past.txt"),
+                length("attachments/more.txt")
+            ),
+            (None, None),
+            "one that would take it past isn't, nor any after"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(QUEST) && line.contains("the most a worker may"))
+            .count();
+        assert_eq!(said, 1, "which the log says once a link");
+        let told = near.findings();
+        let told: Vec<&str> = told.iter().map(|draft| draft.text.as_str()).collect();
+        assert_eq!(
+            told.len(),
+            1,
+            "and the quest's sessions are told once: {told:?}"
+        );
+        let named = BTreeMap::from([("record/attachments/next.txt".to_owned(), terns("n", 1))]);
+        assert_eq!(
+            near.written_by_worker(QUEST, &named),
+            Vec::new(),
+            "and nothing more of the quest is asked of the worker on this link"
+        );
+    }
+
+    /// The quest's ledger on `skiff`, as the JSON it is kept as.
+    fn ledger_kept(skiff: &Machine) -> (PathBuf, serde_json::Value) {
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{QUEST}.json"));
+        let read = fs::read(&ledger).expect("the quest's ledger");
+        (ledger, serde_json::from_slice(&read).expect("read"))
+    }
+
+    /// Has `skiff`'s ledger of the quest count `written` as what tern
+    /// wrote of its record, by path, and its record hold a file of
+    /// `held` bytes, nothing written in it, as `attachments/big.bin`.
+    fn tern_wrote(skiff: &Machine, held: u64, written: &serde_json::Value) {
+        let big = skiff.places.quests.join(QUEST).join("attachments/big.bin");
+        fs::create_dir_all(big.parent().expect("a file has a folder")).expect("made");
+        let sized = fs::File::create(big).and_then(|file| file.set_len(held));
+        sized.expect("a file of that length");
+        let (ledger, mut kept) = ledger_kept(skiff);
+        kept["written"] = serde_json::json!({"tern": written});
+        fs::write(ledger, kept.to_string()).expect("written");
+    }
+
+    /// Has `near` take tern's file `name` of the quest's attachments,
+    /// holding `text`.
+    fn tern_sends(near: &mut Exchange, name: &str, text: &str) {
+        let key = format!("record/attachments/{name}");
+        let (said, body) = (terns(text, 1), Some(text.as_bytes()));
+        near.take_file(QUEST, &key, &said, body, None)
+            .expect("the worker's file is heard");
+    }
+
+    // Our council on the first cut, 5 December: nothing held that a
+    // file taken out of the record makes room, the only way back for an
+    // honest worker at its bound, and what was forgotten so was kept
+    // nowhere, so every file refused after walked all the worker wrote
+    // again.
+    #[test]
+    fn a_workers_file_taken_out_of_the_record_makes_room() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({
+            "attachments/big.bin": most - (1 << 20),
+            "attachments/gone.bin": most,
+        });
+        tern_wrote(&skiff, most - (1 << 20), &wrote);
+
+        tern_sends(&mut near, "fits.txt", &"f".repeat(1 << 19));
+        tern_sends(&mut near, "past.txt", &"p".repeat(1 << 20));
+
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/fits.txt"),
+                length("attachments/past.txt")
+            ),
+            (Some(1 << 19), None),
+            "one that fits once a file here no longer is forgotten is taken, one past isn't"
+        );
+        let (_, kept) = ledger_kept(&skiff);
+        let counted = &kept["written"]["tern"];
+        assert!(
+            counted.get("attachments/gone.bin").is_none()
+                && counted.get("attachments/fits.txt").is_some(),
+            "and the ledger is kept so: {counted}"
+        );
+    }
+
+    // Our council on the first cut too: a copy already beside that
+    // begins with what the worker sends holds it, so nothing is
+    // written, yet it was counted down to the shorter body's length. A
+    // worker sent a file's first byte to count sixteen mebibytes as four
+    // kibibytes, and so wrote past its bound many times over.
+    #[test]
+    fn a_copy_beside_counts_as_long_as_it_stands_whatever_the_worker_sends_after() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write("attachments/notes.txt", "this machine's own\n");
+        near.watch.hear_anything();
+        near.look().expect("looks");
+        let long = "b".repeat(1 << 16);
+
+        tern_sends(&mut near, "notes.txt", &long);
+        tern_sends(&mut near, "notes.txt", "b");
+
+        let beside = theirs_beside("attachments/notes.txt", "tern");
+        assert_eq!(
+            skiff.read(&beside).map(|text| text.len()),
+            Some(1 << 16),
+            "the worker's copy stands beside, as long as it was"
+        );
+        let (_, kept) = ledger_kept(&skiff);
+        let counted = kept["written"]["tern"][beside.as_str()].as_u64();
+        assert!(
+            counted.is_some_and(|counted| counted >= 1 << 16),
+            "and counts for as much, not for the shorter body: {counted:?}"
+        );
+    }
+
+    // Our council on the first cut too: a file counted four kibibytes
+    // at least, but the folders its path made counted nothing, so one
+    // empty file under a path a thousand folders deep cost a worker
+    // four kibibytes of its bound and this disk a thousand folders.
+    #[test]
+    fn each_folder_a_workers_path_names_counts_toward_its_bound() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let held = (1_u64 << 30) - (16 << 10);
+        let wrote = serde_json::json!({"attachments/big.bin": held});
+        tern_wrote(&skiff, held, &wrote);
+
+        tern_sends(&mut near, "flat.txt", "f");
+        tern_sends(&mut near, "a/b/c/deep.txt", "d");
+
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/flat.txt"),
+                length("attachments/a/b/c/deep.txt")
+            ),
+            (Some(1), None),
+            "a small file in a folder there is taken, one as small down three more isn't"
+        );
+        assert!(
+            !skiff
+                .places
+                .quests
+                .join(QUEST)
+                .join("attachments/a")
+                .exists(),
+            "and no folder of its path is made"
+        );
+    }
+
+    // Our council on the second cut, 5 December: a quest gone full
+    // dropped all that was asked of the worker, which is all a leaving
+    // worker is held by, so one at its bound was let go holding the
+    // files this machine refused, and they went with it.
+    #[test]
+    fn a_worker_at_its_bound_is_waited_on_for_what_was_refused() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+
+        tern_sends(&mut near, "past.txt", "p");
+
+        assert_eq!(
+            skiff.read("attachments/past.txt"),
+            None,
+            "one past the bound isn't taken"
+        );
+        let (files, quests) = near.waiting_on();
+        assert!(
+            files >= 1
+                && quests
+                    .iter()
+                    .any(|quest| quest.contains("past what a worker may write")),
+            "and the worker is waited on for it, never let go holding it: {quests:?}"
+        );
+        let told = near.findings();
+        assert!(
+            told.iter().all(|draft| !draft.text.contains("past.txt")),
+            "the quest's sessions are told nothing in the worker's words"
+        );
+        let ledgers = skiff.places.ledgers();
+        let stopped = near.stop(&ledgers, QUEST, "its share stops");
+        stopped.expect("stopped");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "and a quest shared no longer is waited on for nothing"
+        );
+    }
+
+    // The same council: a path this disk can't write made each folder
+    // it names before the write of its file failed, and a file never
+    // written is never counted, so a worker made folders without number
+    // at no cost to its bound.
+    #[test]
+    fn a_workers_path_too_long_to_write_makes_no_folder() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let record = skiff.places.quests.join(QUEST);
+
+        tern_sends(&mut near, &format!("d1/d2/{}", "x".repeat(250)), "x");
+        tern_sends(&mut near, &format!("{}f.txt", "e/".repeat(600)), "x");
+
+        assert!(
+            !record.join("attachments/d1").exists() && !record.join("attachments/e").exists(),
+            "neither a name nor a path longer than a worker may write makes a folder"
+        );
+    }
+
+    // Our council on the third cut, 5 December: a file refused for its
+    // path's length was asked for, crossed, and dropped with a line in
+    // the log, waited on by nothing, so a leaving worker was let go
+    // with a file only it held: the loss the cut before closed for a
+    // full quest.
+    #[test]
+    fn a_file_whose_path_is_too_long_is_waited_on_and_never_asked_for() {
+        let (_skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+
+        let asked = near.written_by_worker(QUEST, &named);
+
+        assert_eq!(
+            asked,
+            Vec::new(),
+            "what would be refused once it came is never asked for"
+        );
+        assert_eq!(
+            near.waiting_on().0,
+            1,
+            "and the worker is waited on for it, never let go holding it"
+        );
+        let told = near.findings();
+        assert_eq!(told.len(), 1, "the quest's sessions are told: {told:?}");
+        assert!(
+            told.iter().all(|draft| !draft.text.contains("xxxx")),
+            "never in the worker's words: {told:?}"
+        );
+        near.written_by_worker(QUEST, &named);
+        assert_eq!(
+            (near.findings().len(), near.waiting_on().0),
+            (0, 1),
+            "said again, it is waited on still, and the sessions told no more"
+        );
+    }
+
+    // The Mac's round on the fourth cut, 5 December: a path's length was
+    // judged before whether the worker was only behind, so a worker
+    // holding the copy it last took of a long-named file of this end's,
+    // changed here since, was waited on for it and the sessions told the
+    // file was on the worker alone, of one that is here and newer. What
+    // the worker then writes of it is its own, and waited on as any is.
+    #[test]
+    fn a_worker_is_held_for_a_long_named_file_only_once_it_writes_it() {
+        let notes = format!("attachments/{}.md", "n".repeat(140));
+        let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write(&notes, "one\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(tern.read(&notes).as_deref(), Some("one\n"), "tern holds it");
+        skiff.write(&notes, "another\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        near.findings();
+        let named = BTreeMap::from([(format!("record/{notes}"), terns("one\n", 1))]);
+
+        let asked = near.written_by_worker(QUEST, &named);
+
+        assert!(
+            !asked.iter().any(|say| matches!(say, Say::Want { .. })),
+            "a copy only behind is never asked for: {asked:?}"
+        );
+        let told = near.findings();
+        assert_eq!(
+            (near.waiting_on().0, told.len()),
+            (0, 0),
+            "nor waited on, nor said to be on the worker alone: {told:?}"
+        );
+
+        let named = BTreeMap::from([(format!("record/{notes}"), terns("tern's own\n", 2))]);
+        let asked = near.written_by_worker(QUEST, &named);
+        assert_eq!(
+            (asked, near.waiting_on().0, near.findings().len()),
+            (Vec::new(), 1, 1),
+            "what it writes of it since is waited on, never asked, and told"
+        );
+    }
+
+    // The same council: the file a full quest waits on was waited on
+    // whatever became of the writing, so taking the writing back, which
+    // let a held worker go before, let it go no longer.
+    #[test]
+    fn a_quest_whose_writing_is_taken_back_holds_its_worker_no_longer() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        assert!(
+            near.waiting_on().0 >= 1,
+            "a worker at its bound is waited on for what was refused"
+        );
+
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("given to read alone");
+
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "one that may write the quest no longer is waited on for nothing it wrote"
+        );
+    }
+
+    // The same council: a Mac takes 1,024 bytes of a whole path, the
+    // record's own included, so a path of that length under a record
+    // made its folders there before the write of its file failed.
+    #[test]
+    fn a_workers_path_is_short_of_what_any_disk_here_takes() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let record = skiff.places.quests.join(QUEST);
+
+        tern_sends(&mut near, &format!("{}f.txt", "e/".repeat(300)), "x");
+
+        assert!(
+            !record.join("attachments/e").exists(),
+            "a path of some six hundred bytes makes no folder"
         );
     }
 

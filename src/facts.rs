@@ -136,6 +136,56 @@ impl From<ArrivalFence> for bool {
     }
 }
 
+/// Whether a person works at a machine, as its node alone says it, by
+/// how it was started: nothing else a machine says tells it, not what
+/// it costs, when it leaves or who lent it. It crosses as `true` or
+/// `false`, and not at all where it can't be told.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Option<bool>", into = "Option<bool>")]
+pub enum Attended {
+    /// Not told: a node too old to say, or a machine only measured.
+    #[default]
+    Untold,
+    /// A person works there, whose link's end relays as theirs.
+    ByAPerson,
+    /// No person works there, as in a room: every asker is an agent.
+    ByNone,
+}
+
+impl Attended {
+    /// Whether it can't be told, as of a machine measured.
+    #[must_use]
+    pub fn is_untold(&self) -> bool {
+        *self == Self::Untold
+    }
+}
+
+impl From<bool> for Attended {
+    fn from(by_a_person: bool) -> Self {
+        if by_a_person {
+            Self::ByAPerson
+        } else {
+            Self::ByNone
+        }
+    }
+}
+
+impl From<Option<bool>> for Attended {
+    fn from(said: Option<bool>) -> Self {
+        said.map_or(Self::Untold, Self::from)
+    }
+}
+
+impl From<Attended> for Option<bool> {
+    fn from(attended: Attended) -> Self {
+        match attended {
+            Attended::Untold => None,
+            Attended::ByAPerson => Some(true),
+            Attended::ByNone => Some(false),
+        }
+    }
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -291,6 +341,12 @@ pub struct Machine {
         skip_serializing_if = "ArrivalFence::is_strict"
     )]
     pub arrival_fence: ArrivalFence,
+    /// Whether a person works there, as its node says by how it was
+    /// started, so a node carrying a session there can tell a machine
+    /// that starts an arrival as the person's from one that starts it as
+    /// an agent's. Measuring leaves it untold; the node says it.
+    #[serde(default, skip_serializing_if = "Attended::is_untold")]
+    pub attended: Attended,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -742,6 +798,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         fences_held: FENCES_HELD,
         // Only a node says it, of how it would start one.
         arrival_fence: ArrivalFence::Strict,
+        // Only a node says it, of how it was started.
+        attended: Attended::Untold,
         holds: None,
     }
 }
