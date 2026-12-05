@@ -2430,6 +2430,24 @@ pub(crate) fn sent_at(id: &str) -> Option<i64> {
     id.split('-').next()?.parse().ok()
 }
 
+/// The mesh's id `id` in its parts, where it is of the mesh's whole
+/// shape, `<millis>-<from>-<pid>-<tail>`: when it was sent, in digits
+/// alone, who by, which may hold a `-`, the number of its process,
+/// one a machine gives, and letters or digits after it. The one
+/// reading of that shape: the node keeps a worker's message only
+/// where its id is of it, and a tidy moves or lets go of no other.
+pub(crate) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
+    let (rest, tail) = id.rsplit_once('-')?;
+    let (rest, pid) = rest.rsplit_once('-')?;
+    let (millis, from) = rest.split_once('-')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    if !digits(millis) || !digits(pid) || from.is_empty() || !lettered {
+        return None;
+    }
+    Some((millis.parse().ok()?, from, pid.parse().ok()?))
+}
+
 /// Whether message `id` was sent at or after `since`, as its id says; one
 /// whose id says no time is taken as sent long ago.
 pub(crate) fn sent_since(id: &str, since: i64) -> bool {
