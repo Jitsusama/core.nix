@@ -91,6 +91,7 @@ mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
 mod secret_asks;
+mod sensing;
 mod signals;
 mod spares;
 pub use spares::Trees;
@@ -1778,6 +1779,9 @@ pub struct Given {
     /// The person's table of which receptors' climbs are said, as a
     /// sealed file (`stimuli`); unnamed, every source is silent.
     pub stimuli: Option<PathBuf>,
+    /// The person's table of which units of outside sources its cells
+    /// may sense, as a sealed file (`sense::Open`); unnamed, none is.
+    pub senses: Option<PathBuf>,
     /// The machines files naming the builders this machine sends Nix
     /// builds to, and how each is heard.
     pub builders: builders::Given,
@@ -1867,7 +1871,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 20] = [
+pub const HOLDS: [&str; 21] = [
     "session",
     "machine",
     "message",
@@ -1888,6 +1892,7 @@ pub const HOLDS: [&str; 20] = [
     feed::KIND,
     hub::KIND,
     woven::KIND,
+    sensing::KIND,
 ];
 
 /// The kind of record that is one thing a session did, as its presence's
@@ -2022,6 +2027,7 @@ where
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
     let feeding = tokio::spawn(shared.clone().feed_cells());
+    let sensing = tokio::spawn(shared.clone().gather_senses());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases)));
     let Kept {
         sharing,
@@ -2165,6 +2171,7 @@ where
     seeing_fences.abort();
     signalling.abort();
     feeding.abort();
+    sensing.abort();
     // Neither the easing nor the keeping of receptors outlives the node.
     for task in [&easing, &keeping_receptors].into_iter().flatten() {
         task.abort();
@@ -3732,6 +3739,8 @@ struct Shared<S> {
     /// The person's table of which receptors' climbs are said
     /// (`stimuli`), if one is named.
     stimuli: Option<PathBuf>,
+    /// What its cells are taken to sense of outside sources (`sensing`).
+    sensing: Arc<sensing::Sensing>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
     /// Where the tokens that machine feeds this one are written: nowhere,
@@ -3963,6 +3972,7 @@ impl<S: Clone> Clone for Shared<S> {
             built: self.built.clone(),
             receptors: self.receptors.clone(),
             stimuli: self.stimuli.clone(),
+            sensing: Arc::clone(&self.sensing),
             lends_from: self.lends_from.clone(),
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
@@ -4019,6 +4029,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             fed,
             hubs,
             woven,
+            wanted,
         ] = HOLDS.map(str::to_owned);
         BTreeMap::from([
             (
@@ -4088,6 +4099,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (fed, vec!["at", "kind"]),
             (hubs, hub::LIVE.to_vec()),
             (woven, woven::LIVE.to_vec()),
+            // A unit wanted says nothing more until it isn't, when it is
+            // gone.
+            (wanted, Vec::new()),
         ])
         .into_iter()
         .chain(served)
@@ -4188,6 +4202,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
+            sensing::KIND => Some(self.sensing.records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
             _ => self.served.shown(kind),
@@ -4249,6 +4264,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A cell is fed, or a feeding leaves its ten minutes, as the
             // node's feeding pass says.
             feed::KIND => Some(self.said.fed.subscribe()),
+            // A unit is wanted, or no longer, as a gathering of the
+            // cells' senses says.
+            sensing::KIND => Some(self.sensing.told()),
             _ => self.served.told(kind),
         }
     }
@@ -5606,6 +5624,7 @@ impl<S: Store> Shared<S> {
             declared,
             receptors,
             stimuli,
+            senses,
             builders,
             placements,
             health,
@@ -5716,6 +5735,7 @@ impl<S: Store> Shared<S> {
             built: Arc::default(),
             receptors: held,
             stimuli,
+            sensing: Arc::new(sensing::Sensing::at(senses)),
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,
@@ -15462,6 +15482,7 @@ mod tests {
             declared: "/nowhere/declared.json".into(),
             receptors: None,
             stimuli: None,
+            senses: None,
             builders: builders::Given::default(),
             placements: None,
             health: None,
@@ -15890,6 +15911,7 @@ mod tests {
             declared,
             receptors,
             stimuli,
+            senses: None,
             builders,
             placements: None,
             health: None,

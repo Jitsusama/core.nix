@@ -1000,6 +1000,13 @@ struct Node {
     /// every source is silent. PROTOCOL.md says its shape.
     #[arg(long)]
     stimuli: Option<PathBuf>,
+    /// The person's table of which units of outside sources its cells
+    /// may sense, by the fence a cell runs in, as a file only root or
+    /// the Nix store holds; one any other account could write is
+    /// refused. Unnamed, or refused, no unit is open and no cell senses
+    /// anything. PROTOCOL.md says its shape.
+    #[arg(long)]
+    senses: Option<PathBuf>,
     /// The realm's kit: a folder whose `bin` holds the tools every
     /// machine in it is to have, such as a Nix profile built for the
     /// realm. Each session and run this node starts finds them first on
@@ -3095,7 +3102,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
     let demand = node.demand()?;
-    let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
     let builders = builders::Given {
@@ -3135,7 +3141,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         awake: Awake::here(),
         updater: place::updater(),
         serves,
-        providers,
+        providers: node.providers,
         book,
         demand,
         flows,
@@ -3153,6 +3159,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         declared: declared.clone(),
         receptors: Some(mycelium::receptor::folder(&state)),
         stimuli: node.stimuli,
+        senses: node.senses,
         builders,
         placements: Some(mycelium::placements::Log::at(state.join("placements"))),
         health: node.health_socket,

@@ -5993,7 +5993,8 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `unanswered:<id>`, `said:<id>`, `event:<session>:<at>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
-`ended:<session>`, `hub:<subject>` or `woven:<name>`), `kind`,
+`ended:<session>`, `hub:<subject>`, `woven:<name>` or
+`wanted:<unit>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -6542,8 +6543,9 @@ minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
 `message`, `team`, `network`, `formed`, `cell`, `unanswered`, `said`,
-`event`, `receptor`, `builder`, `carry`, `forage`, `murmur` or
-`woven`, can't be served, and a node told to serve one doesn't start.
+`event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`
+or `wanted`, can't be served, and a node told to serve one doesn't
+start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the
@@ -6857,8 +6859,55 @@ holding units under those three names, each once: the table only
 opens, and has no way to say what is shut. It is read once, as the
 node starts, so a change to it holds from the node's next start.
 
-No node answers a sense yet; its shape is fixed here so that a harness
-and a node can each be built to it.
+The node is named the table's file as `mycelium node --senses FILE`.
+It gathers what the cells of its own machine sense, a cell being a
+session there that is busy or idle: one elsewhere is its own node's to
+gather, and one that ended or parked holds no sense. It gathers as
+presences change and at most once a second, and reads no source and
+holds no credential in doing so. The node runs on one thread, which a
+gathering holds only to copy the sessions that say a want and to keep
+what it gathered: their senses are read and judged, and their
+processes looked at, on a thread apart.
+
+Each sense it reads is taken where its unit is open to its cell's
+fence and otherwise refused by its id, saying the unit isn't open to a
+cell so fenced. For that fence the node looks at its cells' processes
+at every gathering and keeps nothing of the look, so a presence saying
+another's session is never judged by a look made of that one. A cell
+is judged by the strictest of what the look shows of it, what the node
+kept of fences seen, and the fence its presence names, which can so
+only raise it. Where one of the three can't be told, the cell is
+judged as strictly fenced and a refusal says its fence can't be told:
+so it is for a cell the look leaves out, for every cell while two
+presences claim one session, and for every cell of a machine that
+can't say when a process started, as a Mac.
+
+The cover of what is taken is held under the kind `wanted`, a record a
+unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
+`heard` being when the unit first stood in the cover. A record names
+no cell, and goes once no taken sense needs its unit read. The kind is
+the node's own socket's alone: the worker socket doesn't list it, so no
+agent in a fence and no room lane reads what the machine's cells want.
+Each sense taken, lowered or refused is said once in the node's log
+with its cell's address and its id. The address is the cell's own
+word, so it is said escaped and cut to 16 bytes. One cell's senses add
+at most 96 such lines to the log in a minute: a change that would say
+more isn't taken, its going among them, and stands as it was until the
+minute turns, which is said once, so nothing is taken that isn't said.
+
+A build before this one refuses `--senses` and holds no `wanted`, so
+the flag is given only to a node of this build or a later one, and a
+node put back to an earlier build is started without it.
+
+What a cell can cost a gathering is bounded by its presence, a file
+read to at most 8 MiB and parsed once each time it changes: its
+`wanting` list is walked whole, and only the first 32 wants of the
+kind are read.
+
+No node answers a sense yet. When one does, a receptor says each field
+of its source by a name a term's key can be, 1 to 16 lowercase letters,
+so a source whose own names hold a digit or an underscore is given
+names of letters by its receptor.
 
 ### Forages
 
