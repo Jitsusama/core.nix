@@ -3,6 +3,10 @@
 The worker socket's tests past those in `../tests.rs`, one file to an
 area, each a module of `tests.rs` that shares its helpers:
 
+- `again.rs`: the program a worker's session names for the hold it
+  runs in. The node finds the hold by the kernel's word, writes the
+  command where its holder reads the program's own, and names none for
+  a process in no hold.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -10,6 +14,10 @@ area, each a module of `tests.rs` that shares its helpers:
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
   connection's next presence is judged as a first one.
+- `leases.rs`: the leases a worker's session says it holds. The node
+  writes its holding as this machine's own, within bounds and a pace,
+  and lets it go wherever it lets the session's presence go, while it
+  stands as the node wrote it.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend

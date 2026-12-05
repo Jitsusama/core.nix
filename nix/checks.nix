@@ -97,24 +97,76 @@ let
     # a Mac whose sandbox is on refuses it by name rather than failing 80
     # tests; the lent Mac builds with no sandbox. The assertions keep the
     # split: the package runs no tests, and this runs them all. Its
-    # tests run in a release build, the one tests/cells.rs and
-    # tests/ties.rs hold to their absolute time bars; a debug build is held
-    # by growth alone, so a check built for debug would hold no bar. The
-    # gate leaves it for main, once a change has landed (scripts/merge-gate.sh).
+    # tests run optimised as a release build is, the one tests/cells.rs
+    # and tests/ties.rs hold to their absolute time bars; a debug build is
+    # held by growth alone, so a check built for debug would hold no bar.
+    # They are built in Cargo.toml's `tested` profile, release in sixteen
+    # codegen units with no link-time optimisation: in release itself
+    # the lib's tests are one unit, which one rustc took 21 minutes to
+    # build on 5 December 2026, and in `tested` the whole of it took
+    # under four. The profile is held to exactly that as this is
+    # evaluated, so one loosened, as by debug assertions, which would
+    # turn the bars off, or folded back into one unit, builds nothing.
+    # On Linux it builds no command to ship, which `mycelium-as-shipped`
+    # does as release, only what the tests ask for, under a name of its
+    # own, and fails unless cargo left its tests in the tested folder
+    # and none in release. On a Mac it is the one check a gate asks
+    # for, so there it builds the command as release too, as it always
+    # did, and "a Mac built it" stays so. The tests' own runs of the
+    # command are of one built as `tested`, so no test here drives the
+    # command as shipped: `mycelium-needs-no-libraries` runs that once.
+    # The gate leaves this for main, once a change has landed
+    # (scripts/merge-gate.sh).
     mycelium =
       let
-        tested = package.override { gateTests = true; };
         mac = pkgs.stdenv.hostPlatform.isDarwin;
+        profile = (builtins.fromTOML (builtins.readFile ../Cargo.toml)).profile.tested;
+        left = ''
+          quick=0
+          for built in target/*/tested/deps/mycelium-*; do
+            if [ -e "$built" ]; then quick=1; fi
+          done
+          if [ "$quick" = 0 ]; then
+            echo "no test of mycelium's was left in a tested folder"
+            exit 1
+          fi
+        '';
+        tested = (package.override { gateTests = true; }).overrideAttrs (
+          {
+            cargoCheckType = "tested";
+            postCheck = left;
+          }
+          // pkgs.lib.optionalAttrs (!mac) {
+            pname = "mycelium-tests-pass-optimised";
+            dontBuild = true;
+            postCheck = left + ''
+              for built in target/*/release/deps/mycelium-*; do
+                if [ -e "$built" ]; then
+                  echo "the tests were built for release, in one unit, which takes 21 minutes"
+                  exit 1
+                fi
+              done
+            '';
+            installPhase = ''
+              touch $out
+            '';
+          }
+        );
       in
       assert tested.doCheck;
-      assert tested.cargoCheckType == "release";
       assert !package.doCheck;
+      assert
+        profile == {
+          inherits = "release";
+          lto = "off";
+          codegen-units = 16;
+        };
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build, the one check of them a merge waits
-    # for. On 5 December 2026 the release check above took 32 minutes, 21
-    # of them rustc building the tests in release, and the tests themselves
-    # two; a debug build ran them all in under seven. So a join that breaks
+    # for. On 5 December 2026 the check above, then built for release,
+    # took 32 minutes, 21 of them rustc building the tests, and the tests
+    # themselves two; a debug build ran them all in under seven. So a join that breaks
     # a test is found before main moves, and the bars tests/cells.rs and
     # tests/ties.rs keep for a release build alone are left for main. It
     # builds no command to ship, only what the tests ask for, and fails
@@ -137,7 +189,7 @@ let
             fi
             for built in target/*/release/deps/mycelium-*; do
               if [ -e "$built" ]; then
-                echo "the tests were built for release, which the mycelium check does"
+                echo "the tests were built for release, which no check asks for"
                 exit 1
               fi
             done
@@ -260,7 +312,9 @@ let
     # The command linked in whole needs no library, so it runs where no Nix
     # is. Its tests pass as it builds (flake.nix), as the `mycelium` check's
     # do: it is the only build their musl branches get, so the gate fails
-    # to evaluate when it runs none.
+    # to evaluate when it runs none. Those tests drive a command built as
+    # `tested`, so the one shipped, built as release, is run here once and
+    # must name its acts: the one run any check gives a command as shipped.
     mycelium-needs-no-libraries =
       assert static.doCheck;
       pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; } ''
@@ -268,6 +322,11 @@ let
         case $said in
           *"static-pie linked"* | *"statically linked"*) ;;
           *) echo "the static mycelium is linked to libraries: $said"; exit 1 ;;
+        esac
+        acts=$(${static}/bin/mycelium ssh --acts)
+        case $acts in
+          *"frame Take"*) ;;
+          *) echo "the static mycelium, run, names no take among its acts: $acts"; exit 1 ;;
         esac
         touch $out
       '';

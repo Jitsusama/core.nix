@@ -42,7 +42,7 @@ fn started(dir: &Path, ticks: u64) {
 
 /// [`room`], with this process below `program`: 4242 is the program of
 /// 5e551011, 4343 of b0b0d1ce, and none is in no hold.
-fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
+pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
     let store = Memory::default();
     let mut own = presence("01a1", "4UHC5Q");
     own[mesh::HELD_AS] = json!("5e551011");
@@ -85,7 +85,7 @@ fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Me
 
 /// A client of `room`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
-fn client_of(room: &Shared<Memory>) -> Client {
+pub(super) fn client_of(room: &Shared<Memory>) -> Client {
     let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(super::super::serve(
         theirs,

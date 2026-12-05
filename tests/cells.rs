@@ -13,11 +13,12 @@ mod realm;
 /// is first taken where both are: work growing with the cells takes twice
 /// as long, and with their square four times.
 ///
-/// The second is a release build's, which the package's own check tests,
-/// as nix/checks.nix asserts. A debug build, as plain `cargo test` makes,
-/// is held by its growth alone: its unoptimised code took 1.5 s for the
-/// same records on a cloud builder on 25 November 2026, on main as on
-/// every branch. tests/ties.rs holds its bar the same way.
+/// The second is an optimised build's: the `mycelium` check builds these
+/// tests in Cargo.toml's `tested` profile, release in sixteen units with
+/// no link-time optimisation, which nix/checks.nix holds it to. A debug
+/// build, as plain `cargo test` makes, is held by its growth alone: its
+/// unoptimised code took 1.5 s for the same records on a cloud builder
+/// on 25 November 2026, on main as on every branch. tests/ties.rs holds its bar the same way.
 #[cfg(not(target_env = "musl"))]
 const GROWTH: realm::Growth = realm::Growth {
     from: realm::CELLS / 2,

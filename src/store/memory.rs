@@ -995,6 +995,50 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
+        let mut held = self.held();
+        let mine = i64::from(std::process::id());
+        let owned = held.presences.get(session).is_some_and(|was| {
+            was.elsewhere.is_none()
+                && was.body.pointer("/owner/pid").and_then(Value::as_i64) == Some(mine)
+        });
+        if !owned {
+            return Err(super::not_the_nodes(session));
+        }
+        let standing = held.holdings.get(session);
+        if leases.is_empty() {
+            if standing.is_some_and(|standing| super::own_holding(session, standing)) {
+                held.holdings.remove(session);
+                held.tell(&Change::Presence);
+            }
+            return Ok(());
+        }
+        if let Some(anothers) =
+            standing.and_then(|standing| super::anothers_holding(session, standing))
+        {
+            return Err(anothers);
+        }
+        held.holdings.insert(
+            session.to_owned(),
+            serde_json::json!({"session": session, "leases": leases}),
+        );
+        held.tell(&Change::Presence);
+        Ok(())
+    }
+
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()> {
+        let mut held = self.held();
+        let stands = held.holdings.get(session).is_some_and(|standing| {
+            super::own_holding(session, standing)
+                && standing.get("leases").and_then(Value::as_array) == Some(&wrote.to_vec())
+        });
+        if stands {
+            held.holdings.remove(session);
+            held.tell(&Change::Presence);
+        }
+        Ok(())
+    }
+
     fn machines(&self) -> Vec<Machine> {
         let gate = self.held().machines_gate.clone();
         Gate::pass(gate);
