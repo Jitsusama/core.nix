@@ -4462,7 +4462,9 @@ they asked, left out by a harness that turned none away, which
 leaves it unwritten. It is the harness's count
 said as written, for whatever sends a heavy run to the machine with
 cores free, and nothing that places a session or eases a machine
-reads it: the machine's own queue takes such a run or turns it away
+reads it: a run that names `cores` is placed by it (`Place`, below),
+and no start may name them. The machine's own queue takes
+such a run or turns it away
 whatever is said here, so a count too low costs its reader a try, and
 one too high sends a run elsewhere for as long as the record says so.
 It is left out where the record's `running`,
@@ -4810,14 +4812,17 @@ what it is.
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
-`{"accelerator": "gpu"}`, `{"tool": name}`, `"cloud"` or `"trees"`,
+`{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
+`"cloud"` or `"trees"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
 declares in `reach`, or one it probes while its probe last answered,
 and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
-hasn't said one where it says no kit, nor has a machine not yet made); the
+hasn't said one where it says no kit, nor has a machine not yet made;
+it has `cores`, a count of one or more, where that many of its cores
+are free, as below); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -4842,6 +4847,63 @@ the fence it declares (see The Socket). The person's work is judged as
 before, and
 each start keeps what it declared in its line in the book, as
 `declared`. A node older than the field ignores it, judging as before.
+
+Work naming `{"cores": count}` is placed by the heavy runs each
+machine's queue has in hand (its room's `in_hand`, above). A machine's
+cores are those it declares work may use (`declared.cores`), else
+those it shows. Taken on it are the greater of two figures, never
+their sum: the cores its runs in hand said, running and waiting, and
+its cores busy now, the share `cpu.busy` of those it shows, counted
+whole, so a run in hand isn't counted twice while work nobody said
+still counts, and part of a busy core takes none. Where a run running
+said no cores the two are summed instead, since the cores busy may all
+be its own. A machine that declares its cores counts none busy: its
+share is of the processors its host lists, a count it doesn't say. The
+machine has the cores where those taken and the count asked are no
+more than its cores. That is the rule by which a machine's own queue
+turns a run away, reading the cores busy where the queue reads its
+load, and the queue's word is still the last: a run placed by this may
+be turned away there, and one placed without it is no more likely to
+be taken.
+
+A machine hasn't said where it says no cores; where its room says no
+runs in hand, or wasn't said in the last three minutes; where a run
+running said no cores and the machine counts no cores busy, as one
+does that declares its cores, says no share, or says one measured more
+than three minutes from now or at no time it says; or where a run
+waiting said none, or its harness doesn't say what those waiting said.
+Needed, the work is kept off a machine that hasn't said; preferred, it
+goes first to a machine known to have the cores, and otherwise where
+it would with none named, a machine known to lack them ranking with
+one that hasn't said. A machine out of reach or stopped is passed for
+that alone, whatever its room last said of its cores, so work that may
+wait still waits for it, unless no return gives it them: it lacks a
+count past all its cores, and hasn't said where it says no cores or
+its room last said no runs in hand. No machine is made for cores: an
+offer hasn't said, since the machine made of it says no runs in hand.
+A count of none, or one that is no whole number, is refused as it is
+read by the node, and `--need cores=` refuses one written in anything
+but digits. The need is met where the work is placed and never asked
+of the machine chosen, whose node may be too old to read it. Cores are
+a run's need alone: work that starts a session and names them, needed
+or preferred, is refused as its node reads it, saying so, at each door
+that places one, a `Start`, one relayed, one weighed ahead by `Takes`
+and a `PlaceToStart`, since the runs in hand are a record a session
+writes, which may move a run and never where a session starts. `Place`
+still answers work naming them, weighed in all else as a start is
+(below), so it may pass a machine full of sessions that a run would be
+sent to.
+
+The runs in hand are a record's word: as old as its harness's last
+write and the link that carried it, and for a record a node is told
+of, as old as its heartbeat whatever the room's `said_at`. Nothing
+holds the cores between the placing and the run, and nothing counts a
+run just placed against its machine: every run placed until the
+machine's room next says its runs in hand reads the same cores free.
+Several placed together may so all be sent to the last cores of one
+machine, whose queue takes what fits and turns the rest away, and one
+asked again at once may be sent there again.
+
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
 its queue's memory limit), `cpu-pressure` (past its queue's processor

@@ -12112,6 +12112,9 @@ impl<S: Store> Shared<S> {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = start_names_cores(&asked.work) {
+            return Err(why);
+        }
         let asked = self.brought_back_declaring(asked);
         let (by, _, charged) = self.judged_declaring(asked.work.fence).await?;
         self.counted((by, charged), asked, waits, Whither::Placed, None)
@@ -12947,6 +12950,9 @@ impl<S: Store> Shared<S> {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
+        if let Some(why) = start_names_cores(&asked.work) {
+            return Err(why);
+        }
         // An asking node lets a reopening through without its asker's
         // fence, and which of those it relays were an agent's can't be
         // told here, so each is held to a session that ended here, and
@@ -13467,6 +13473,10 @@ impl<S: Store> Shared<S> {
         }
         if asked.starts.iter().any(|one| one.command.is_empty()) {
             return Err("nothing to start: name a program".to_owned());
+        }
+        let mut works = asked.starts.iter().map(|one| &one.work);
+        if let Some(why) = works.find_map(start_names_cores) {
+            return Err(why);
         }
         if let Some(why) = self.arrives_where_lent(&asked.starts) {
             return Err(why);
@@ -15358,6 +15368,11 @@ impl<S: Store> Shared<S> {
     /// start, since it says the fence a session started for it runs in;
     /// a run is judged without it, so neither is its placement.
     async fn place_asked(&self, work: &Work, counts: Counts) -> Reply {
+        if counts == Counts::Here
+            && let Some(why) = start_names_cores(work)
+        {
+            return Err(why);
+        }
         let (declaring, judged, _) = self.judged_declaring(work.fence).await?;
         let by = if counts == Counts::Never {
             judged
@@ -16145,6 +16160,20 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
 /// it goes, each line written before the next is taken, so a client that
 /// reads slowly slows the run. A client that hangs up, or says anything
 /// more, stops it.
+/// The refusal of `work` that starts a session and names cores, needed
+/// or preferred, at every door that places one: asked, placed for an
+/// asker that starts it itself, relayed, or weighed ahead. Cores are
+/// read of the runs a queue says it has in hand, a record a session
+/// writes, which may move a run and never where a session starts.
+fn start_names_cores(work: &Work) -> Option<String> {
+    let mut named = work.needs.iter().chain(&work.prefers);
+    named.any(|need| matches!(need, Need::Cores(_))).then(|| {
+        "cores are a run's need, read of what a machine's queue says it has in hand: a \
+             start names none"
+            .to_owned()
+    })
+}
+
 async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,
@@ -44252,6 +44281,98 @@ exec sleep 30 >/dev/null 2>&1
         link.started(asked, 0)
             .await
             .expect("once the relay lets go, it starts here");
+    }
+
+    // Cores are a run's need alone: a start naming one, needed or
+    // preferred, is refused as it is read, before anything is counted or
+    // kept, so no record a session writes moves where a session starts.
+    #[tokio::test]
+    async fn a_start_naming_cores_is_refused_as_a_runs_need() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        link.client = Some(1);
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let needed = work(vec![four.clone()]);
+        let preferred = Work {
+            prefers: vec![four],
+            ..work(Vec::new())
+        };
+        for naming in [needed, preferred] {
+            let asked = Start {
+                title: None,
+                owner: None,
+                work: naming,
+                folder: Some(dir.path().to_owned()),
+                strict: false,
+                command: vec!["true".to_owned()],
+                may_cost: false,
+                carries: false,
+                once: None,
+                zone: None,
+            };
+            let refused = link.started(asked, 0).await.expect_err("it is refused");
+            assert!(
+                refused.starts_with("cores are a run's need") && refused.ends_with("names none"),
+                "{refused}"
+            );
+        }
+        assert!(
+            link.starts.newest(1).is_empty(),
+            "a start refused as it is read is kept nowhere and counts toward no limit"
+        );
+    }
+
+    // Second round of our council on the need of cores (5 December):
+    // the refusal stood at one door, and three others still placed a
+    // session by cores.
+    #[tokio::test]
+    async fn no_door_places_a_session_by_cores() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        link.client = Some(1);
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let preferred = Work {
+            prefers: vec![four.clone()],
+            ..work(Vec::new())
+        };
+        for naming in [work(vec![four]), preferred] {
+            let asked = Start {
+                title: None,
+                owner: None,
+                work: naming.clone(),
+                folder: Some(dir.path().to_owned()),
+                strict: false,
+                command: vec!["true".to_owned()],
+                may_cost: false,
+                carries: false,
+                once: None,
+                zone: None,
+            };
+            let taking = Taking {
+                starts: vec![asked.clone()],
+                ordered: false,
+            };
+            for (door, refused) in [
+                (
+                    "placed to start",
+                    link.place_asked(&naming, Counts::Here).await,
+                ),
+                ("weighed ahead", link.would_take(&taking).await),
+                ("relayed", link.relayed_over("tern", asked, true).await),
+            ] {
+                let refused = refused.expect_err("it is refused");
+                assert!(
+                    refused.starts_with("cores are a run's need"),
+                    "{door}: {refused}"
+                );
+            }
+        }
+        assert!(
+            link.starts.newest(1).is_empty(),
+            "none is counted as a start placed here"
+        );
     }
 
     // Our council's round 13 on the reopen rule (2026-11-20): a name a
