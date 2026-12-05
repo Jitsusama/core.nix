@@ -561,6 +561,11 @@ impl Asking {
             .collect()
     }
 
+    /// The asks refused since last asked, each with why. None yet.
+    pub(super) fn refused(&self) -> Vec<(Ask, String)> {
+        Vec::new()
+    }
+
     /// Lets go of what stops `ask`, once it has ended, so it is never run
     /// again nor stopped.
     pub(super) fn ended(&self, ask: &Ask) {
@@ -979,6 +984,27 @@ mod tests {
         .expect("a session")
     }
 
+    /// `session`, wanting a secret ask more, raised at `since`.
+    fn wanting_more(session: &Session, since: &str) -> Session {
+        let mut wants = session.presence["wanting"].clone();
+        let mut more = wants[0].clone();
+        more["id"] = format!("{KIND}@{since}").into();
+        more["since"] = since.into();
+        wants.as_array_mut().expect("its wants").push(more);
+        let mut wanting = session.clone();
+        wanting.presence = json!({"questInfo": {"title": "A quest"}, "wanting": wants}).into();
+        wanting
+    }
+
+    /// `session`, wanting one secret ask alone, raised at `since`.
+    fn only_wanting(session: &Session, since: &str) -> Session {
+        let mut wanting = wanting_more(session, since);
+        let wants = wanting.presence["wanting"].as_array();
+        let last = wants.and_then(|wants| wants.last()).cloned();
+        wanting.presence = json!({"questInfo": {"title": "A quest"}, "wanting": [last]}).into();
+        wanting
+    }
+
     /// The asks `sessions` say stand, seen from skiff.
     fn asks(sessions: &[Session]) -> Vec<Ask> {
         asked(sessions, "skiff").asks
@@ -1369,6 +1395,114 @@ mod tests {
         read_through(&shared).await;
         let asking = shared.secret_asks.clone().expect("it asks for secrets");
         assert!(asking.unsettled(), "the ask from tern stands");
+    }
+
+    // The machine-security read of #720 (27471493 B) and its round
+    // -000098 (F8, F12): a room could stand any number of asks before
+    // the person, each a prompt of its own.
+    #[test]
+    fn an_ask_past_its_sessions_or_its_machines_bound_is_refused() {
+        let asking = Asking::new(shell("true")).expect("a command");
+        let look = |sessions: &[Session]| asking.moved(&asked(sessions, "skiff"));
+        let on_tern = |address: &str| wanting(address, "tern", KIND, Some("{}"));
+        // A session stands one ask before the person at a time.
+        let twice = wanting_more(&on_tern("AAAAAA"), "2026-12-02T19:01:00Z");
+        let mut runs = look(std::slice::from_ref(&twice));
+        assert_eq!(runs.len(), 1, "one of its two wants is asked for");
+        let (first, _stopped) = runs.pop().expect("one");
+        let refused = asking.refused();
+        let [(ask, why)] = &refused[..] else {
+            panic!("the other is refused: {refused:?}");
+        };
+        assert_eq!(ask.want, "secret-ask@2026-12-02T19:01:00Z");
+        assert_eq!(why, "its session has an ask before the person already");
+        assert!(look(std::slice::from_ref(&twice)).is_empty(), "none more");
+        assert!(asking.refused().is_empty(), "and it is refused once");
+        // A machine stands four: a fifth session's isn't put.
+        let mut all = vec![twice.clone()];
+        all.extend(["BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE"].map(on_tern));
+        let more = look(&all);
+        let put: Vec<&str> = more.iter().map(|(ask, _)| &ask.address[..]).collect();
+        assert_eq!(put, ["BBBBBB", "CCCCCC", "DDDDDD"], "three more are");
+        let refused = asking.refused();
+        let [(ask, why)] = &refused[..] else {
+            panic!("the fifth is refused: {refused:?}");
+        };
+        assert_eq!(ask.address, "EEEEEE");
+        assert_eq!(why, "tern has 4 asks before the person already");
+        // Another machine's asks are counted apart.
+        all.push(wanting("FFFFFF", "wren", KIND, Some("{}")));
+        assert_eq!(look(&all).len(), 1, "wren's is put");
+        assert!(asking.refused().is_empty(), "and none is refused");
+        // One refused isn't asked for once there is room, since its
+        // session was told so; a want raised since is.
+        asking.ended(&first);
+        assert!(look(&all).is_empty(), "the want refused stays refused");
+        all[0] = wanting_more(&twice, "2026-12-02T19:02:00Z");
+        let mut runs = look(&all);
+        let (next, _stopped) = runs.pop().expect("its next want is put");
+        assert_eq!(next.want, "secret-ask@2026-12-02T19:02:00Z");
+        assert!(runs.is_empty() && asking.refused().is_empty());
+        // A run told to stop has its place until its command has gone,
+        // since the person has its prompt until then, and a want only
+        // such a run keeps out waits for it, refused nothing.
+        all[1] = wanting("BBBBBB", "tern", "question", None);
+        all.push(on_tern("GGGGGG"));
+        assert!(look(&all).is_empty(), "told to stop, it has its place yet");
+        assert!(asking.refused().is_empty(), "and a fifth waits on it");
+        assert_eq!(asking.taken_back(&more[0].0), Stopped::Lowered);
+        let waited = look(&all);
+        let [(ask, _)] = &waited[..] else {
+            panic!("gone, the fifth is put: {waited:?}");
+        };
+        assert_eq!(ask.address, "GGGGGG");
+        // So does a want its session raises as it lowers its last.
+        all[0] = only_wanting(&twice, "2026-12-02T19:03:00Z");
+        assert!(look(&all).is_empty() && asking.refused().is_empty());
+        assert_eq!(asking.taken_back(&next), Stopped::Lowered);
+        assert_eq!(look(&all).len(), 1, "its last gone, its next is put");
+    }
+
+    #[tokio::test]
+    async fn an_ask_refused_is_said_once_and_its_session_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = asking_node(dir.path(), r#"{"state":"ran"}"#);
+        let asker = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let twice = wanting_more(&asker, "2026-12-02T19:01:00Z");
+        shared.lock().state.set_sessions(vec![twice.clone()]);
+        shared.ask_secrets();
+        line_saying("from AAAAAA on tern (secret-ask@2026-12-02T18:59:00Z) is put").await;
+        assert_eq!(
+            line_saying("wasn't put").await,
+            "the secret ask from AAAAAA on tern (secret-ask@2026-12-02T19:01:00Z) \
+             wasn't put: its session has an ask before the person already"
+        );
+        // Its session is sent that, were tern in reach, while the ask
+        // before the person waits on.
+        assert_eq!(
+            line_saying("can't be told").await,
+            "the session of the secret ask from AAAAAA on tern \
+             (secret-ask@2026-12-02T19:01:00Z) can't be told it wasn't put: \
+             no link reaches tern now"
+        );
+        // Looked at again, and until another's ask is seen put, by
+        // when anything that look began has been said.
+        shared.ask_secrets();
+        let other = wanting("BBBBBB", "tern", KIND, Some("{}"));
+        shared.lock().state.set_sessions(vec![twice, other]);
+        shared.ask_secrets();
+        line_saying("from BBBBBB on tern (").await;
+        let said = crate::lines::said();
+        let count = |part: &str| said.iter().filter(|line| line.contains(part)).count();
+        assert_eq!(count(" is put to the person"), 2, "each put once: {said:?}");
+        assert_eq!(count(") wasn't put: "), 1, "one refused once: {said:?}");
+        assert_eq!(count("can't be told"), 1, "and told of once: {said:?}");
+        // Lowering its ask and raising another in one word, its next is
+        // put once the first has gone, with no look more.
+        let next = only_wanting(&asker, "2026-12-02T19:03:00Z");
+        shared.lock().state.set_sessions(vec![next]);
+        shared.ask_secrets();
+        line_saying("from AAAAAA on tern (secret-ask@2026-12-02T19:03:00Z) is put").await;
     }
 
     #[test]
