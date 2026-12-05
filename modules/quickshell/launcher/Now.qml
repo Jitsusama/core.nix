@@ -2670,7 +2670,12 @@ Provider {
     // alone lifts one, a deadline coming within the day (liftedAt), so the
     // counts say it then; For You's rows are banded again as it's stepped
     // into a minute on too, for their order.
-    readonly property var forYouBands: bandsAt(Math.max(liftedAt, Date.now()))
+    readonly property var forYouBands: {
+        const from = Hearing.reading();
+        const bands = bandsAt(Math.max(liftedAt, Date.now()));
+        Hearing.read(() => "Now's banding after", from);
+        return bands;
+    }
 
     // When time alone last lifted a row into what needs Joel now, and when it
     // next will (ForYou.js's liftsAt), with one timer set for then rather
@@ -2739,11 +2744,19 @@ Provider {
     // same, or a notice said anew bands nothing again. A row is made from
     // the notice as it is then.
     readonly property var cellNoticesKept: ({ held: [] })
+    // Run as the notices' history is set while an opening listens, it says
+    // what the join took and over how many (Hearing.js's telling,
+    // ForYouCells.js's joiningSaid), as the banding and the saying they
+    // moved below do, so a stall keeping a line from notices names who.
     readonly property var cellNotices: {
-        const joined = provider.source("notices") ? Cells.joining(latelyNotices,
-            [].concat(Sessions.running ?? [], Sessions.parked ?? []), wantingHeard,
+        const from = Hearing.reading();
+        const held = provider.source("notices")
+            ? [].concat(Sessions.running ?? [], Sessions.parked ?? []) : null;
+        const joined = held === null ? [] : Cells.joining(latelyNotices, held, wantingHeard,
             { putOff: Sessions.putOff, reachable: Sessions.reachable
-                ? session => Sessions.reachable(session) : undefined }) : [];
+                ? session => Sessions.reachable(session) : undefined });
+        if (held !== null)
+            Hearing.read(() => Cells.joiningSaid(latelyNotices, held), from);
         cellNoticesKept.held = Cells.alike(cellNoticesKept.held, joined);
         return cellNoticesKept.held;
     }
@@ -3108,7 +3121,9 @@ Provider {
         target: Notices
 
         function onHistoryChanged() {
+            const from = Hearing.reading();
             provider.noticesMoved("the notices' history");
+            Hearing.read(() => "Now's saying they moved after", from);
         }
     }
     // History lists a notice past the notices place's page from the rows

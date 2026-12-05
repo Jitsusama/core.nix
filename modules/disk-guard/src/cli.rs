@@ -183,7 +183,8 @@ pub fn help() -> Help {
     .subcommand(
         Help::new("thaw", "let every writer the guard froze carry on")
             .example("disk-guard thaw", "every frozen writer runs again")
-            .exit(Exit::Unavailable, "no guard is running to ask"),
+            .exit(Exit::Failed, "a scope stays frozen")
+            .exit(Exit::Unavailable, "the service manager isn't answering"),
     )
     .subcommand(
         Help::new("check-config", "whether a file is a config the guard reads")
