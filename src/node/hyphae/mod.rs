@@ -43,10 +43,13 @@
 //! goes on, and the log says so once while looks stay so slow; one
 //! under way [`STALLED_WAITS`] such waits reads as a store that can't
 //! be read until it ends. A store that can't be read leaves the
-//! index as it stood. The kind is the node's own socket's: the worker socket lists
+//! index as it stood. A fault of the disk under one quest leaves
+//! that quest's folder out and the look goes on, as far as a most of
+//! them; any other fault met at a quest stops the look, the two
+//! lists named where a fault is sorted (`walk::of_one_quest`). The kind is the node's own socket's: the worker socket lists
 //! no kind of it, and answers a session that reads the realm by an ask
 //! of its own ([`super::worker`]), a page of records at a time
-//! ([`Hyphae::after`]) or one ([`Hyphae::record`]).
+//! ([`Hyphae::after`]) or one ([`Hyphae::holding`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -166,11 +169,26 @@ fn stands(found: &io::Result<Indexed>, most: &Most) -> Option<String> {
             found.unwalked, most.walked_in_all
         )
     });
+    // Last, since it ends in the folders' names.
+    let left_out = (!found.left_out.is_empty()).then(|| {
+        let named: Vec<String> = found
+            .left_out
+            .iter()
+            .map(|(id, fault)| format!("{id} ({})", io::Error::from(*fault)))
+            .collect();
+        format!(
+            "holds {} folders a look left out for a fault of the disk under each, so none is \
+             in a list until a look reads it: {}",
+            named.len(),
+            named.join(", ")
+        )
+    });
     let said: Vec<String> = cut
         .into_iter()
         .chain(past)
         .chain(unread)
         .chain(unwalked)
+        .chain(left_out)
         .collect();
     (!said.is_empty()).then(|| format!("mycelium: the quest store {}", said.join(", and ")))
 }
@@ -210,6 +228,17 @@ pub(super) enum Reading {
     Cant = 2,
 }
 
+/// How a quest stands in the index, as last looked at.
+pub(super) enum Holding {
+    /// Its record.
+    Held(daemon::Record),
+    /// The index holds none of it.
+    Unheld,
+    /// The last look left its folder out for a fault of the disk
+    /// under it, so nothing says whether the store holds it.
+    LeftOut,
+}
+
 /// What a look reads and leaves, which the node shares with the
 /// thread that makes one.
 struct Kept {
@@ -228,6 +257,11 @@ struct Kept {
     ended: Condvar,
     /// The record of each quest, by its key.
     held: Mutex<BTreeMap<String, daemon::Record>>,
+    /// The id of each folder the last look that read the store left
+    /// out, let go by the first that reads its folder again. Written
+    /// and read only while `held` is held shut, so both are of the
+    /// one look.
+    left_out: Mutex<BTreeSet<String>>,
     /// Told as what is held changes.
     told: watch::Sender<u64>,
     /// How the last look stood to the store, as a [`Reading`].
@@ -307,6 +341,7 @@ impl Hyphae {
                 looking: Mutex::default(),
                 ended: Condvar::new(),
                 held: Mutex::default(),
+                left_out: Mutex::default(),
                 told: watch::Sender::new(0),
                 read: AtomicU8::new(Reading::NotYet as u8),
             }),
@@ -331,10 +366,20 @@ impl Hyphae {
         self.held().clone()
     }
 
-    /// The record of the quest `id`, as last looked at, and no other
-    /// copied for it.
-    pub(super) fn record(&self, id: &str) -> Option<daemon::Record> {
-        self.held().get(&daemon::key(KIND, id)).cloned()
+    /// How the quest `id` stands in the index, as last looked at: its
+    /// record, and no other copied for it, or whether a look left it
+    /// out where it holds none.
+    pub(super) fn holding(&self, id: &str) -> Holding {
+        let held = self.held();
+        if let Some(record) = held.get(&daemon::key(KIND, id)) {
+            return Holding::Held(record.clone());
+        }
+        let left_out = self.kept.left_out();
+        if left_out.contains(id) {
+            Holding::LeftOut
+        } else {
+            Holding::Unheld
+        }
     }
 
     /// The records after the quest `after` by id, or from the first:
@@ -512,6 +557,10 @@ impl Kept {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn left_out(&self) -> MutexGuard<'_, BTreeSet<String>> {
+        self.left_out.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Begins a look at `store` for a reader that asked at `asked`, on
     /// a thread of its own.
     ///
@@ -589,6 +638,7 @@ impl Kept {
                 // Said while what is held is held shut, so a reader
                 // told it has read finds what this look found.
                 self.read.store(Reading::Read as u8, Ordering::Relaxed);
+                *self.left_out() = found.left_out.into_iter().map(|(id, _)| id).collect();
                 if *held != found.records {
                     *held = found.records;
                     drop(held);

@@ -41,11 +41,10 @@ use std::time::Instant;
 use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::hyphae::{Hyphae, KIND, Reading};
+use super::super::hyphae::{Holding, Hyphae, KIND, Reading};
 use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
-use crate::daemon;
 use crate::forage;
 use crate::share::ledger;
 use crate::store::Store;
@@ -147,8 +146,9 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
 ///
 /// # Errors
 ///
-/// When the last look couldn't read the store, which then can't say
-/// whether it holds the quest.
+/// When the last look couldn't read the store, or left the quest's
+/// folder out for a fault of the disk under it: nothing then says
+/// whether this node holds the quest, so no machine is asked for it.
 async fn lender_of<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Arc<str>>, String> {
     let Some(lender) = shared.lends_from.clone() else {
         return Ok(None);
@@ -160,7 +160,11 @@ async fn lender_of<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<A
         return Ok(None);
     }
     looked(&shared.hyphae).await?;
-    Ok(shared.hyphae.record(quest).is_none().then_some(lender))
+    match shared.hyphae.holding(quest) {
+        Holding::Held(_) => Ok(None),
+        Holding::Unheld => Ok(Some(lender)),
+        Holding::LeftOut => Err(CANT_READ.to_owned()),
+    }
 }
 
 /// Whether `name` is a plain one shaped like no token, as an index
@@ -275,17 +279,19 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
 }
 
 /// The record of the quest `quest`, where this node's index holds it.
+/// One a look left out for a fault of the disk under it is refused
+/// as a store that can't be read is, never as a quest there is none
+/// of.
 async fn one<S: Store>(shared: &Shared<S>, held: &str, quest: &str) -> Reply {
     if !forage::is_quest_id(quest) {
         return Err(NO_QUEST.to_owned());
     }
     looked(&shared.hyphae).await?;
-    let record = shared
-        .hyphae
-        .record(quest)
-        .as_ref()
-        .map(daemon::Record::value)
-        .ok_or_else(|| NO_QUEST.to_owned())?;
+    let record = match shared.hyphae.holding(quest) {
+        Holding::Held(record) => record.value(),
+        Holding::Unheld => return Err(NO_QUEST.to_owned()),
+        Holding::LeftOut => return Err(CANT_READ.to_owned()),
+    };
     let read = format!("read the record of {quest}");
     shared.hyphae.told_of(&session_in(held), &read);
     Ok(Said::Hypha {

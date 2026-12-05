@@ -7892,6 +7892,9 @@ last look couldn't read it, as
 `this node can't read its quest store now; ask again`, whatever an
 earlier look found: never answered as a store that holds none, nor
 with what it held before. Why it can't goes to the node's log alone.
+A quest whose folder the last look left out for a fault of the disk
+under it ([Hyphae](#hyphae)) is refused in those last words too,
+since nothing then says whether the store holds it.
 
 A node that hangs from a machine (`--lends-from`), as a room's does,
 holds the quests its room was given and no others. A quest its index
@@ -7903,7 +7906,8 @@ this room for is that machine's to say, by its own record of what it
 gave the room, and no word of the room's. Only a record under the
 quest's own key is taken. A hold is judged first, as above, so a
 strict hold asks no machine anything, and a node that can't read its
-own store asks none either. Only what that machine could answer is
+own store asks none either, nor does one for a quest whose folder
+its last look left out. Only what that machine could answer is
 asked for: a quest by an id shaped as one (`QEST-`, a date and six
 letters or digits), and a document as `README.md`, `JOURNEY.md` or a
 plainly named `.md` file in a folder of documents; any other name
@@ -10168,7 +10172,7 @@ a fence closes only on a line of its own letter, at least as long,
 with nothing after it. A mark of byte order opening the file is none
 of its words. A line that is no text ends what is read of a README,
 as its end does; a read that fails part way says nothing of it, and
-stops the look as a store that can't be read does. A record is heard
+is a fault met at its quest, sorted as any is below. A record is heard
 when the newest of the documents it names last changed. One dated
 ahead of the node's clock, read once the quest's documents were
 measured, isn't counted until the clock reaches it, so a record
@@ -10197,15 +10201,38 @@ that says what was last read of it, and one never read is in no
 list, until a later look. The node's log
 says, once while it stays so, whether a store holds more entries
 than were walked, how many quests it holds past those held, how many
-a look left unread, and how many it left unwalked.
+a look left unread, how many it left unwalked, and which folders it
+left out for a fault of the disk under each, with the fault.
 
 A documents' folder that opens and can't be listed is passed over as
 one that isn't there, so one quest's folder stops no look at the
-rest. Anything else that fails on one quest says nothing of what the
-store holds and stops the look, the log naming the quest. The
-store's own path is the node's to say and is followed as any path
-the node is given, and a file with two names is the file itself:
-whoever can make a link to one in the store can read what it names.
+rest. Anything else that fails as one quest is read, at its folder,
+its README or its documents, is a fault, in one of two lists, so the
+next fault met is put in one on purpose. A fault of the disk under
+the quest leaves its folder out of the look, and the look goes on:
+`EIO`, what it holds can't be read, and `ESTALE`, it is no longer
+what the file system that served it holds. The quest is then in no
+list, and watchers are told it went where it was in one before,
+until a look reads its folder again, which lists it by what was last
+read of its README. A fault of the node's own says the node can't
+read now and nothing of that quest, so it stops the look, the log
+naming the quest, and the index stands as it was: `EMFILE`, `ENFILE`
+and `ENOMEM`, and any fault not yet named in either list, as
+`EUCLEAN` and `EBADMSG` are not. A read of a README that fails and
+names no fault of the system's is taken as `EIO`.
+
+One look leaves out 8 folders. A ninth such fault is the store's own
+and stops the look: a disk that fails under every quest, while the
+store's own folder still lists, says nothing of which quests there
+are, and each fault may be one the disk was slow to say, so a look
+waits on nine at most. What a look reads and walks of a quest it
+then leaves out is charged to no most above, and the 8 bound that
+too: 8 MiB of READMEs and 32,768 entries past them.
+
+The store's own path is the node's to say and is followed as any
+path the node is given, and a file with two names is the file
+itself: whoever can make a link to one in the store can read what it
+names.
 
 The store is looked at only as it is asked for: before a get or a
 list of the kind takes its turn, where it wasn't looked at within the
@@ -10230,8 +10257,9 @@ are, with what the look before it found, which is nothing where
 there was none. A look under way a minute is a store that stopped
 answering: until it ends, what is held reads as a store that can't
 be read. A look that stops short is one too, and the next is made.
-A store that is there and can't be read, as one whose disk
-fails, leaves the index as it stood and is said in the log once
+A store that is there and can't be read, as one whose own folder
+can't be listed or whose disk fails under more folders than a look
+leaves out, leaves the index as it stood and is said in the log once
 while it stays so: only a store that isn't there holds no quest.
 
 The kind is the node's own socket's. The worker socket lists it to
