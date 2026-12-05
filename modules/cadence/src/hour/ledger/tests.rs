@@ -2,9 +2,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-use super::super::measures::{self, Class, Measure};
-use super::{FROM_ASKS, SHORT_LASTS, Seen, unless_whole, whole};
-use crate::tracking::Tracking;
+use super::{SHORT_LASTS, Seen, whole};
 
 const NOW: i64 = 1_794_700_000;
 
@@ -23,20 +21,6 @@ fn read_at(folder: &Path, text: &str, seen: &mut Seen, at: i64) -> (String, Opti
     let path = folder.join("asks.jsonl");
     fs::write(&path, text).expect("the asks list is written");
     whole(&path, seen, at)
-}
-
-/// A measure under `key` that read two slipped asks against a target of
-/// none slipped.
-fn read_two(key: &str) -> Measure {
-    Measure {
-        key: key.to_owned(),
-        class: Class::Slip,
-        says: format!("{key}, as read"),
-        now: 2.0,
-        target: Some(0.0),
-        owner: "J7XHQN".to_owned(),
-        behind: vec!["an ask · J7XHQN".to_owned()],
-    }
 }
 
 #[test]
@@ -340,86 +324,4 @@ fn a_list_that_grows_is_read_and_one_a_record_short_is_not() {
         "a list one record short wasn't said unread, with why"
     );
     assert_eq!(seen.most, 12, "a shorter read lowered the most asks seen");
-}
-
-#[test]
-fn every_measure_the_asks_list_feeds_is_one_it_says_unread() {
-    let fed = [
-        measures::slips("", NOW, Tracking::His),
-        measures::slips("", NOW, Tracking::Derived),
-        measures::parked("", Tracking::His),
-        measures::parked("", Tracking::Derived),
-        measures::to_first_slice("", NOW, Tracking::His),
-        measures::to_first_slice("", NOW, Tracking::Derived),
-        measures::holds::holds(&[], "", NOW),
-        measures::told_late("", NOW, Tracking::His),
-        measures::told_late("", NOW, Tracking::Derived),
-        measures::at_risk::at_risk("", NOW, Tracking::His, &|_| Ok(Vec::new()), &|_| {
-            Ok(Vec::new())
-        }),
-        measures::at_risk::at_risk("", NOW, Tracking::Derived, &|_| Ok(Vec::new()), &|_| {
-            Ok(Vec::new())
-        }),
-        measures::unproven::unproven("", Ok(""), Ok(""), &|_, _, _| None, NOW),
-    ];
-    let unread = measures::unproven::records_unread(
-        &measures::unproven::unproven("", Ok(""), Ok(""), &|_, _, _| None, NOW),
-        "",
-        NOW,
-    );
-    for measure in fed.iter().chain(&unread) {
-        let key = measure.key.strip_suffix("-derived").unwrap_or(&measure.key);
-        assert!(
-            FROM_ASKS.contains(&key),
-            "{} reads the asks list but isn't said unread with it",
-            measure.key
-        );
-    }
-}
-
-#[test]
-fn only_the_measures_read_from_the_asks_list_are_said_unread() {
-    let keys = [
-        "slips",
-        "slips-derived",
-        "slips-parked",
-        "ask-to-first-slice-derived",
-        "holds-undated",
-        "quarantine-undated",
-        "reverts",
-    ];
-    let mut all = keys.map(read_two);
-    unless_whole(&mut all, Some("it holds 3 asks"));
-    for measure in &all[..5] {
-        assert_eq!(measure.target, None, "{} kept its judgement", measure.key);
-        assert_eq!(
-            measure.says,
-            format!(
-                "{}, as read (the asks list unread: it holds 3 asks)",
-                measure.key
-            ),
-            "{} didn't say why it went unjudged",
-            measure.key
-        );
-        assert_eq!(measure.behind.len(), 1, "{} lost its lines", measure.key);
-    }
-    for measure in &all[5..] {
-        assert_eq!(
-            measure,
-            &read_two(&measure.key),
-            "{}, read from elsewhere, was changed",
-            measure.key
-        );
-    }
-}
-
-#[test]
-fn a_whole_list_leaves_every_measure_as_read() {
-    let mut all = [read_two("slips"), read_two("holds-undated")];
-    unless_whole(&mut all, None);
-    assert_eq!(
-        all,
-        [read_two("slips"), read_two("holds-undated")],
-        "a whole list changed a measure"
-    );
 }

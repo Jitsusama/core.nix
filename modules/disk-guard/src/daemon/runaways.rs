@@ -1,6 +1,7 @@
 //! Writers that run away with a disk: measuring who holds it, freezing
 //! a runaway and thawing it once there is room.
 
+use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
 use super::{Guard, WRITING_WINDOW, Watched};
@@ -27,7 +28,7 @@ pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
 /// How long after a failed freeze the writer it left in its scope is tried
 /// again, in seconds: a freeze that keeps failing costs a journal line and
 /// a call to systemd a minute, rather than one at every five-second look.
-const REFREEZE_AFTER: f64 = 60.0;
+pub(super) const REFREEZE_AFTER: f64 = 60.0;
 
 /// Whether process `pid` has a file open on the filesystem `device`.
 pub(super) fn writes_on(processes: &Path, pid: u32, device: u64) -> bool {
@@ -65,7 +66,7 @@ pub(super) fn thaw(
             .map(|watched| watched.band)
     };
     let mut still = Vec::new();
-    let mut missed = 0;
+    let mut silences = Silences::new(memory, tick);
     let paced = |at: Option<f64>| at.is_some_and(|since| tick.monotonic - since < REFREEZE_AFTER);
     // A line the full disk refuses ends nothing early: the list is taken
     // whole, so returning mid-way would forget every writer still frozen,
@@ -79,9 +80,9 @@ pub(super) fn thaw(
         // thaw refused again of a writer still frozen is tried a minute on
         // too, as each try costs three calls and a journal line; the first
         // is tried a step on, as a scope still freezing refuses briefly.
-        // One put off is asked half a minute on.
+        // One put off is owed its ask half a minute on.
         let asked = memory.unanswered.get(&frozen.unit).map(|(at, _)| *at);
-        let put = memory.put_off.get(&frozen.unit).copied().flatten();
+        let put = owed_since(memory, &frozen.unit);
         let refusal = memory.thaws_refused.get(&frozen.unit);
         let again = refusal.filter(|(_, count)| *count > 1);
         let refused = again.map(|(at, _)| *at);
@@ -89,7 +90,8 @@ pub(super) fn thaw(
             still.push(frozen);
             continue;
         }
-        if put_off(memory, &frozen.unit, missed, tick).is_some() {
+        let turn = turn_for(memory, &frozen.unit, &silences, tick);
+        if let Turn::PutOff { .. } = turn {
             still.push(frozen);
             continue;
         }
@@ -106,7 +108,7 @@ pub(super) fn thaw(
                     let answer = freeze.frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
                     if answer.is_err() {
-                        missed += 1;
+                        silences.missed(&frozen.unit);
                     }
                     if answer == Ok(false) {
                         // The refusal is the only sign a thaw was tried, if
@@ -127,7 +129,7 @@ pub(super) fn thaw(
             let answer = freeze.frozen(&frozen.unit);
             answered(memory, &frozen.unit, &answer, tick);
             if answer.is_err() {
-                missed += 1;
+                silences.missed(&frozen.unit);
             }
             match answer {
                 Ok(false) => {
@@ -158,34 +160,8 @@ pub(super) fn thaw(
     let still_frozen = |unit: &String| still.iter().any(|frozen| &frozen.unit == unit);
     memory.unanswered.retain(|unit, _| still_frozen(unit));
     memory.thaws_refused.retain(|unit, _| still_frozen(unit));
-    memory.put_off.retain(|unit, _| still_frozen(unit));
+    forget(memory, &still);
     memory.frozen = still;
-}
-
-/// Puts off asking after `unit` once `missed`, the asks gone unanswered
-/// in this step, reach two: they speak for the manager, so it isn't waited
-/// out again. One alone may be a connection gone stale, which the next
-/// call makes afresh, or an error of its own unit's, so it holds back no
-/// other. One put off at its last turn is asked whatever else went
-/// unanswered, so no count of units that never answer, nor a step come
-/// late, holds it for good; and it's asked half a minute on, apart from
-/// the two that put it off. Says whether it was put off, and if so
-/// whether it was told of, as it is only the first time while frozen.
-pub(super) fn put_off(memory: &mut Memory, unit: &str, missed: usize, tick: &Tick) -> Option<bool> {
-    let last = memory.put_off.get(unit).copied();
-    if missed < 2 || last.flatten().is_some() {
-        if let Some(at) = memory.put_off.get_mut(unit) {
-            *at = None;
-        }
-        return None;
-    }
-    let at = tick.monotonic - REFREEZE_AFTER / 2.0;
-    memory.put_off.insert(unit.to_owned(), Some(at));
-    let told = last.is_none();
-    if told {
-        say!("disk-guard: {unit} is put off, as two asks went unanswered; asked half a minute on");
-    }
-    Some(told)
 }
 
 /// Notes systemd's `answer` to whether `unit` is frozen: one unanswered

@@ -230,15 +230,15 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
 /// under it each opening `  - `.
 pub(super) const THREE_DAYS: &str = "Out of spec three days running, each with its owner:";
 
-/// The most owners a run's line names before counting the rest: a slips
-/// measure out three days running can hold every owner on the asks list,
-/// and one line naming them all is too long to read, as the card's claims
+/// The most owners a run's line names before counting the rest: a cell
+/// measure out three days running can hold every owner of a cell, and
+/// one line naming them all is too long to read, as the card's claims
 /// were (lines.rs; #7532's whole round, F77, F89).
 const OWNERS_NAMED: usize = 3;
 
 /// Who owns `m`, as its drag would be filed: each miss or finding by its
-/// own owner, the lines of a clean or cell measure, the slips and the
-/// holds by the owners `owing::by_owner` reads from them, at most
+/// own owner, the lines of a clean or cell measure by the owners
+/// `owing::by_owner` reads from them, at most
 /// `OWNERS_NAMED` named and the rest counted, and any other by the
 /// measure's owner.
 fn whose(m: &Measure) -> String {

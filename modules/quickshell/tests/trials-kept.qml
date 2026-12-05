@@ -159,7 +159,8 @@ ShellRoot {
                 // What its move spent comes where a search's parts would
                 // (launcher/Arrowed.js).
                 root.made.timed(2, 45, null, "down", { heardLate: 37, pressed: 63,
-                    moved: " (1 placing its ground; 0 rows built, 0 made)" }, "", true);
+                    moved: " (1 placing its ground, 120 showing its row, 4 following it, 28 in"
+                        + " what reads the selection; 12 rows built, 0 made)" }, "", true);
                 root.made.timed(2, 900, null, "Harbour House", null, "");
                 root.made.timed(2, 900, null, "\u2192 Harbour House", null,
                     "\u2192 Harbour House");
@@ -176,6 +177,13 @@ ShellRoot {
                 const presses = root.made.trial.timed.felt.map(key => key.pressed);
                 if (JSON.stringify(presses) !== "[63,-1,-1,-1]")
                     return Expect.fail(`felt keys kept as pressed at ${JSON.stringify(presses)}`);
+                // A letter drawn in a stalled arrow's frame keeps its own
+                // line, its search's parts first, then the arrow's move as
+                // launcher/Arrowed.js's framed words an earlier key's.
+                root.made.timed(3, 170, { lists: 1, rows: 0, answers: 2 }, "Harbour", {
+                    moved: " (a key before it in its frame moved in 153 ms: 0 placing its"
+                        + " ground, 150 showing its row, 0 following it, 3 in what reads the"
+                        + " selection; 0 rows built, 0 made; its frame drew 2 keys)" }, "");
                 root.stage = "done";
                 console.info("every case holds");
                 Qt.callLater(() => Qt.exit(0));

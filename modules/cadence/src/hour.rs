@@ -25,8 +25,8 @@
 mod card;
 mod falling;
 mod good;
-// The axes read the asks list whole, and judge each of its lines a record,
-// by the hour's rule.
+// The day's axes read the asks list whole, and judge each of its lines a
+// record, by this rule; the hour reads it only to keep what it holds.
 pub(crate) mod ledger;
 mod lines;
 // The axes read an ask's dates as the hour's measures do.
@@ -35,7 +35,6 @@ mod met;
 mod moved;
 mod net;
 mod owing;
-mod parted;
 pub(crate) mod put;
 mod quarantine;
 mod records;
@@ -56,7 +55,6 @@ use terminal_kit::Failure;
 use crate::findings;
 use crate::mesh::{Mesh, Message, Presence, Rosters, running};
 use crate::paused::Pause;
-use crate::tracking::Tracking;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
 // names an ask's owner and reads its dates as the hour does
@@ -468,15 +466,15 @@ fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
 }
 
 /// Whether the hour asks senders about their claims of his rule, and whom
-/// it asks of Joel's misses and of dates, each switch read once.
+/// it asks of Joel's misses and of cites, each switch read once.
 fn switches(home: &Path, measures: &mut [Measure]) -> (bool, measures::spared::Asking) {
     (rulings_asked(home, measures), owners_asked(home, measures))
 }
 
-/// Whom the hour asks of Joel's misses and of slipped dates and dates at
-/// risk, as the account's config folder under `home` says, read as the
-/// rulings' switch is; each count among `measures` no one is asked of
-/// says so.
+/// Whom the hour asks of Joel's misses and of the cites for the times
+/// told him, as the account's config folder under `home` says, read as
+/// the rulings' switch is; each count among `measures` no one is asked
+/// of says so.
 fn owners_asked(home: &Path, measures: &mut [Measure]) -> measures::spared::Asking {
     let asking =
         measures::spared::Asking::read(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
@@ -520,7 +518,7 @@ fn keep_with_claims(
 /// or not. One failed send stops no other, since each is filed already
 /// and none would be sent again. The hour is kept whatever failed, since
 /// the card has gone: unkept, the next hour would tell its "fixed" lines
-/// again and lose what it saw of his asks list.
+/// again.
 fn send_claims_and_keep(
     mesh: &Mesh,
     claims: io::Result<Vec<(String, String)>>,
@@ -867,8 +865,8 @@ fn merge_to_on(
     measured
 }
 
-/// Reads every measure from the machine: the orchestrator's misses and
-/// asks, the work system's findings on the mesh, the net's quarantine,
+/// Reads every measure from the machine: the orchestrator's misses, the
+/// work system's findings on the mesh, the net's quarantine,
 /// reverts and results, the tick's card, the three mains, code health's
 /// hourly read, and the realm's balance.
 fn gather(
@@ -885,10 +883,11 @@ fn gather(
     let quarantine = quarantine(&core);
     let card_text = fresh_card(folder, now);
     let [core_log, harness_log, machine_log] = axes::repository::mains(folder, now);
-    // Read even when what the last hour kept of it is lost, so the next
-    // hour has this one's count to read against.
-    let (asks, asks_unread) = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
-    let asks_unread = kept.unread.clone().or(asks_unread);
+    // Read for what it holds alone, even when what the last hour kept of
+    // it is lost: the hour makes no measure of the asks list, yet Asked
+    // For reads the list against what this keeps of it, which no other
+    // run writes.
+    let _ = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
     let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
@@ -903,14 +902,6 @@ fn gather(
     let mut all = vec![
         checked,
         measures::untested(misses, folder, checkouts, &switches),
-        measures::slips(&asks, now, Tracking::His),
-        measures::parked(&asks, Tracking::His),
-        measures::told_late(&asks, now, Tracking::His),
-        measures::to_first_slice(&asks, now, Tracking::His),
-        measures::slips(&asks, now, Tracking::Derived),
-        measures::parked(&asks, Tracking::Derived),
-        measures::told_late(&asks, now, Tracking::Derived),
-        measures::to_first_slice(&asks, now, Tracking::Derived),
         measures::undated(quarantine.as_deref(), &today(now), NET_RULES),
         landed(&core_log, &harness_log, &machine_log, now),
     ];
@@ -925,20 +916,11 @@ fn gather(
         &today(now),
         orchestrator,
     ));
-    all.extend(measures::from_mesh(state_home, &asks, now));
+    all.push(measures::ruled::read(state_home, now));
     // Only the hour that files keeps what it read of the mesh; a look by
     // hand names no orchestrator, and keeps nothing.
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
-    all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
-    all.extend(measures::unproven::read_with_unread(
-        state_home,
-        folder,
-        checkouts,
-        &asks,
-        now,
-        Path::new("/"),
-    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
@@ -982,7 +964,6 @@ fn gather(
         },
         now,
     ));
-    ledger::unless_whole(&mut all, asks_unread.as_deref());
     Ok(all)
 }
 

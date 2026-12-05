@@ -28,6 +28,19 @@ let
     "${./src/main.rs}"
   ];
   runs = import ../home-manager/timed.nix { inherit lib; };
+  # cadence's options, read from its module evaluated alone, since a
+  # home-manager user's options are those of the shared modules only, and
+  # cadence is imported per machine. Only their declarations are read, so
+  # what the module sets for options declared elsewhere goes unchecked.
+  alone = lib.evalModules {
+    modules = [
+      (import ./home.nix { quickshell = { }; })
+      {
+        _module.check = false;
+        _module.args = { inherit pkgs; };
+      }
+    ];
+  };
 in
 # cadence reads Linux's pressure files and systemd's journal, and builds
 # only there.
@@ -134,7 +147,7 @@ onLinux {
         && ((files off).${name}.force or false)
         && !((files exampleLaptop) ? "${name}")
       );
-  # The misses' and the dates' owners are spared by default, so the example
+  # The misses' owners, and the orchestrator its cites, are spared by default, so the example
   # laptop, which leaves `askMisses` and `askDates` unset, writes each file
   # spared.rs reads, forced, and each option set true writes its own none:
   # a name the two didn't share, or a default left on, would ask the owners
@@ -781,19 +794,6 @@ onLinux {
   # whatever was sampled instead.
   cadence-site-takes-only-a-feed-it-opens =
     let
-      # The option is read from cadence's module evaluated alone, since a
-      # home-manager user's options are those of the shared modules only,
-      # and cadence is imported per machine. Only its declaration is read,
-      # so what it sets for options declared elsewhere goes unchecked.
-      alone = lib.evalModules {
-        modules = [
-          (import ./home.nix { quickshell = { }; })
-          {
-            _module.check = false;
-            _module.args = { inherit pkgs; };
-          }
-        ];
-      };
       inherit (alone.options.jitsusama.cadence.site) type;
       taken = [
         null
@@ -834,6 +834,83 @@ onLinux {
         && namesItsFeed exampleLaptop
         && unsampled.config.home-manager.users.joel.jitsusama.cadence.site == null
         && namesItsFeed unsampled
+      );
+  # Joel's order reaches the day as the option took it. What the day would
+  # read as no rank, or systemd as its own in a unit's command line, is
+  # refused where it's set, read from the types of a rank's name and of
+  # each cover, so a pattern that stopped refusing, or refused too much,
+  # fails. The order is set in one place, so two lists are never joined.
+  # And each rank is a `--rank` and its word in the day's unit, as the
+  # shell would quote them, in the order given, which isn't the order of
+  # their names, its covers joined by commas, read off the example laptop
+  # given an orchestrator and an order.
+  cadence-order-takes-only-ranks-the-day-reads =
+    let
+      rank = alone.options.jitsusama.cadence.order.type.getSubOptions [ ];
+      names = rank.name.type.check;
+      covers = rank.covers.type.check;
+      cover = rank.covers.type.nestedTypes.elemType.check;
+      # Each as a name and as a cover: blank, of blanks alone, or holding
+      # what systemd reads or a line break.
+      refused = [
+        ""
+        " "
+        "\t"
+        "%h"
+        "$HOME"
+        "a%b"
+        "a$b"
+        "a\\b"
+        "a\rb"
+        "a\nb"
+      ];
+      given = [
+        {
+          name = "receptors";
+          covers = [ "RECEPT" ];
+        }
+        {
+          name = "keep what he's typing in working";
+          covers = [
+            "switch."
+            "launcher."
+          ];
+        }
+      ];
+      ranked = exampleLaptop.extendModules {
+        modules = [
+          {
+            home-manager.users.joel.jitsusama.cadence = {
+              orchestrator = "O";
+              order = given;
+            };
+          }
+        ];
+      };
+      services = ranked.config.home-manager.users.joel.systemd.user.services;
+      # The unit keeps its command as a list of one line.
+      day = builtins.unsafeDiscardStringContext (
+        lib.concatStringsSep "\n" (lib.toList services.cadence-day.Service.ExecStart)
+      );
+      words = lib.escapeShellArgs [
+        "--rank"
+        "receptors=RECEPT"
+        "--rank"
+        "keep what he's typing in working=switch.,launcher."
+      ];
+    in
+    holds "cadence-order-takes-only-ranks-the-day-reads"
+      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the order may be set in two places and joined; or the day's unit doesn't name each rank, as the shell would quote it, in the order given."
+      (
+        alone.options.jitsusama.cadence.order.type.name == "unique"
+        && !lib.any names refused
+        && !lib.any cover refused
+        && !names "a=b"
+        && !cover "a,b"
+        && !covers [ ]
+        && lib.all names (map (r: r.name) given ++ [ "a,b" ])
+        && lib.all cover (lib.concatMap (r: r.covers) given ++ [ "a=b" ])
+        && lib.hasInfix words day
       );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }
