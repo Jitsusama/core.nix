@@ -16215,6 +16215,44 @@ mod tests {
         );
     }
 
+    // Council 000071: whether a ledger is there was asked in a way that
+    // answers no for any fault, so a state folder that couldn't be read
+    // as a worker left let it go holding the files refused of it.
+    #[test]
+    fn a_full_quest_whose_ledger_cant_be_told_holds_its_worker_still() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        let waited = near.waiting_on().0;
+        assert!(waited >= 2, "waited on for what was refused");
+
+        // Nothing in a folder locked so can be told to be there or not.
+        let shared = skiff.places.state.join("shared");
+        let lock = |mode: u32| {
+            fs::set_permissions(&shared, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o000);
+        if fs::read_dir(&shared).is_ok() {
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o000 is read here, as it is by root");
+            return;
+        }
+        let unsure = near.waiting_on().0;
+        lock(0o755);
+
+        assert_eq!(
+            unsure, waited,
+            "a ledger that can't be told is not read as a quest shared no longer"
+        );
+    }
+
     // The same council: a Mac takes 1,024 bytes of a whole path, the
     // record's own included, so a path of that length under a record
     // made its folders there before the write of its file failed.
