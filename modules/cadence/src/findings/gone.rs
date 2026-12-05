@@ -42,10 +42,21 @@ pub fn owners(
         .collect()
 }
 
+/// Whether `address` has a session to answer it at `now`, so the day can
+/// read whether its owner is on a finding: not [`silent`].
+pub fn answers(
+    address: &str,
+    presences: &[Presence],
+    running: &impl Fn(&Presence) -> bool,
+    now: i64,
+) -> bool {
+    !silent(address, presences, running, now)
+}
+
 /// Whether `address` has no session to answer it at `now`, as [`owners`]
 /// reads it: by its newest presence, none at all, or one quiet past
 /// `QUIET_AT_MOST` that is parked or isn't `running`.
-pub fn silent(
+fn silent(
     address: &str,
     presences: &[Presence],
     running: &impl Fn(&Presence) -> bool,
@@ -237,6 +248,16 @@ mod tests {
             gone.iter().map(String::as_str).collect::<Vec<_>>(),
             ["DEAD01", "GONE01", "PARKED", "UNIT01"],
             "an owner that can't answer was kept, or one that can was taken"
+        );
+        // Whether an owner is on a finding reads the same sessions.
+        let answering: BTreeSet<String> = named()
+            .into_values()
+            .filter(|a| answers(a, &presences, &running, now))
+            .collect();
+        assert_eq!(
+            answering.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["CRASHD", "LIVE01", "RESTED"],
+            "a session that can't answer was read as on its findings, or one that can wasn't"
         );
     }
 

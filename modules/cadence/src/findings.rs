@@ -116,6 +116,11 @@ pub struct Entry {
     /// again, at most once a day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved: Option<i64>,
+    /// When the owner it's with now took it from another, in seconds, by
+    /// a hub, the day's owners or the hour, so what the one before said
+    /// of it never reads as its new owner on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<i64>,
     /// What a line the hour holds to a fix shown has heard of its fix,
     /// and how the hour closed it.
     #[serde(default, skip_serializing_if = "shown::Shown::is_empty")]
@@ -380,6 +385,7 @@ pub fn update(
                 red: false,
                 closed: None,
                 moved: None,
+                taken: None,
                 shown: shown::Shown::default(),
             });
         }
@@ -394,6 +400,7 @@ pub fn update(
     {
         let owner = holder(&entry.key, owners, known);
         if owner.is_some() && owner != entry.owner {
+            entry.taken = Some(day.to);
             entry.owner = owner;
             entry.due = day.to + DAY;
             entry.told = None;

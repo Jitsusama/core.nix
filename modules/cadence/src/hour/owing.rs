@@ -748,7 +748,7 @@ fn miss_named(line: &str) -> String {
 
 /// The worst queue's ask, in Joel's terms for a queue (20 November): what
 /// it protects, whether the work could go without it, and a change weighed
-/// against others, with its date.
+/// against others, with whether its owner is on it, never a date.
 fn queue_asked(m: &Measure, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
@@ -759,9 +759,8 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
              order of importance and never by a date, with what it protects, whether the work \
              could go without it, and the change that keeps the protection without the wait, \
              weighed against at least two designs beside the obvious one, and whether you're \
-             on it now. It closes by itself once its p90 is back \
-             in, and goes late to the orchestrator only after a week, as its change takes its \
-             time."
+             on it now. It closes by itself once its p90 is back in, and goes to the \
+             orchestrator only if, a week on, you aren't on it, as its change takes its time."
         ),
         says,
     }
@@ -1547,6 +1546,7 @@ pub fn file_asking(
             // holders.
             if owner_moved {
                 e.moved = Some(now);
+                e.taken = Some(now);
                 e.hub = None;
                 e.put_to.clear();
             }

@@ -211,7 +211,7 @@ fn put_late(
     // An owner answers while it isn't silent as gone reads it, a must's
     // quest as much as a finding's owner.
     let presences = mesh.all();
-    let answers = |a: &str| !gone::silent(a, &presences, &running, now);
+    let answers = |a: &str| gone::answers(a, &presences, &running, now);
     let (put, late) = hubs::put_late(ledger, &hubs, |a| live.contains(a), answers, now);
     (late, put)
 }

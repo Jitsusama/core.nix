@@ -633,7 +633,7 @@ mod tests {
     #[test]
     fn a_drag_unmoved_two_hours_asks_the_orchestrator_to_steer_it() {
         let measures = [measure("slips", Class::Slip, 3.0, Some(0.0))];
-        let (card, next) = compose("19:10", &measures, &held("slips", 3.0, 1), &none(), "");
+        let (card, next) = compose("19:10", &measures, &held("slips", 3.0, 1), &none());
         assert!(card.contains("hasn't moved in 2 hours"), "{card}");
         assert!(card.contains("Orchestrator: please steer it."), "{card}");
         assert_eq!(next.drag.map(|d| d.unmoved), Some(2), "it counts on");
@@ -642,7 +642,7 @@ mod tests {
     #[test]
     fn a_drag_that_grew_says_so_and_counts_as_unmoved() {
         let grew = [measure("slips", Class::Slip, 5.0, Some(0.0))];
-        let (card, next) = compose("01:10", &grew, &held("slips", 3.0, 0), &none(), "");
+        let (card, next) = compose("01:10", &grew, &held("slips", 3.0, 0), &none());
         assert!(
             card.contains("Last hour's drag, slips said, grew from 3 to 5, with OWNER."),
             "a drag that got worse was said to hold still: {card}"
@@ -657,7 +657,7 @@ mod tests {
     #[test]
     fn a_drag_that_moved_or_came_back_in_starts_over() {
         let moved = [measure("slips", Class::Slip, 2.0, Some(0.0))];
-        let (card, next) = compose("19:10", &moved, &held("slips", 3.0, 1), &none(), "");
+        let (card, next) = compose("19:10", &moved, &held("slips", 3.0, 1), &none());
         assert!(card.contains("moved from 3 to 2"), "{card}");
         assert_eq!(
             next.drag.map(|d| d.unmoved),
@@ -665,11 +665,11 @@ mod tests {
             "moving starts it over"
         );
         let back = [measure("slips", Class::Slip, 0.0, Some(0.0))];
-        let (card, next) = compose("20:10", &back, &held("slips", 2.0, 0), &none(), "");
+        let (card, next) = compose("20:10", &back, &held("slips", 2.0, 0), &none());
         assert!(card.contains("is back in"), "{card}");
         assert_eq!(next.drag, None, "nothing past its target is no drag");
         let unread = [measure("slips", Class::Slip, 0.0, None)];
-        let (card, _) = compose("21:10", &unread, &held("slips", 2.0, 0), &none(), "");
+        let (card, _) = compose("21:10", &unread, &held("slips", 2.0, 0), &none());
         assert!(
             card.contains("Last hour's drag, slips said, wasn't read this hour."),
             "a drag its hour couldn't read was said to be back in: {card}"
@@ -680,9 +680,9 @@ mod tests {
     fn a_cells_drag_goes_to_each_cells_owner() {
         let mut idle = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
         idle.behind = vec!["AAAAAA idle 30 min: write it · ORCH".to_owned()];
-        let (card, _) = compose("02:10", &[idle], &Kept::default(), &none(), "x");
+        let (card, _) = compose("02:10", &[idle], &Kept::default(), &none());
         assert!(
-            card.contains("to each cell's owner by x"),
+            card.contains("to each cell's owner."),
             "a cells drag was said to go to files' owners: {card}"
         );
     }
@@ -703,7 +703,7 @@ mod tests {
             "History · Reader paused".to_owned(),
             "what you ran into on 16 Nov at 13:38, \"history stopped\"".to_owned(),
         )]);
-        let (card, next) = compose("19:10", &[open.clone()], &kept, &said, "");
+        let (card, next) = compose("19:10", &[open.clone()], &kept, &said);
         assert!(
             card.contains(
                 "For Joel: what you ran into on 16 Nov at 13:38, \"history stopped\", is fixed, \
@@ -711,7 +711,7 @@ mod tests {
             ),
             "a closed miss wasn't said in Joel's own words and when: {card}"
         );
-        let (unsaid, _) = compose("19:10", &[open], &kept, &none(), "");
+        let (unsaid, _) = compose("19:10", &[open], &kept, &none());
         assert!(
             unsaid.contains(
                 "For Joel: something you ran into, History · Reader paused, is fixed, and a \
@@ -754,7 +754,7 @@ mod tests {
             ..Kept::default()
         };
         super::super::measures::forget_unfixed(ledger, &mut kept.open);
-        let (card, _) = compose("21:10", &[open], &kept, &none(), "");
+        let (card, _) = compose("21:10", &[open], &kept, &none());
         assert!(
             !card.contains("process path stuck, is fixed"),
             "a miss carried into the asks was told fixed: {card}"
@@ -779,13 +779,13 @@ mod tests {
             "the map drew cells alone".to_owned(),
             "what you ran into".to_owned(),
         )]);
-        let (first, next) = compose("03:10", std::slice::from_ref(&open), &kept, &said, "");
+        let (first, next) = compose("03:10", std::slice::from_ref(&open), &kept, &said);
         assert!(first.contains("For Joel"), "{first}");
         let again = Kept {
             open: kept.open.clone(),
             ..next
         };
-        let (second, after) = compose("05:10", &[open], &again, &said, "");
+        let (second, after) = compose("05:10", &[open], &again, &said);
         assert!(
             !second.contains("For Joel"),
             "a miss already told fixed was told again: {second}"
@@ -815,7 +815,6 @@ mod tests {
             std::slice::from_ref(&none),
             &kept,
             &BTreeMap::new(),
-            "",
         );
         assert_eq!(
             (first.matches("For Joel").count(), next.told.len()),
@@ -824,13 +823,12 @@ mod tests {
         );
         let mut reopened = measure("misses", Class::Miss, 1.0, Some(0.0));
         reopened.behind = vec!["the map drew cells alone · WCJQSG".to_owned()];
-        let (_, open) = compose("04:10", &[reopened], &next, &BTreeMap::new(), "");
+        let (_, open) = compose("04:10", &[reopened], &next, &BTreeMap::new());
         let (third, _) = compose(
             "05:10",
             std::slice::from_ref(&none),
             &open,
             &BTreeMap::new(),
-            "",
         );
         assert!(
             third.contains("For Joel"),
@@ -841,13 +839,12 @@ mod tests {
         holding.behind = vec![format!(
             "the map drew cells alone · WCJQSG{HELD}map-cells wasn't read this hour"
         )];
-        let (_, through) = compose("04:10", &[holding], &next, &BTreeMap::new(), "");
+        let (_, through) = compose("04:10", &[holding], &next, &BTreeMap::new());
         let (fourth, _) = compose(
             "05:10",
             std::slice::from_ref(&none),
             &through,
             &BTreeMap::new(),
-            "",
         );
         assert!(
             !fourth.contains("For Joel"),
@@ -860,8 +857,8 @@ mod tests {
             "the map drew cells alone · WCJQSG{HELD}core #5800{UNRUN}the last switch \
              doesn't carry it"
         )];
-        let (_, waiting) = compose("04:10", &[unrun], &next, &BTreeMap::new(), "");
-        let (fifth, _) = compose("05:10", &[none], &waiting, &BTreeMap::new(), "");
+        let (_, waiting) = compose("04:10", &[unrun], &next, &BTreeMap::new());
+        let (fifth, _) = compose("05:10", &[none], &waiting, &BTreeMap::new());
         assert!(
             fifth.contains("For Joel"),
             "a miss told fixed before it ran wasn't told again once it ran: {fifth}"
@@ -880,7 +877,7 @@ mod tests {
             told: vec!["History paused".to_owned()],
             ..Kept::default()
         };
-        let (card, next) = compose("06:10", &[unread], &kept, &BTreeMap::new(), "");
+        let (card, next) = compose("06:10", &[unread], &kept, &BTreeMap::new());
         assert!(
             !card.contains("For Joel") && next.told == kept.told,
             "an unread ledger told a miss fixed: {card} {next:?}"
@@ -906,7 +903,7 @@ mod tests {
             told: vec!["the launcher hid in a share".to_owned()],
             ..Kept::default()
         };
-        let (_, next) = compose("06:10", &[unread], &kept, &BTreeMap::new(), "");
+        let (_, next) = compose("06:10", &[unread], &kept, &BTreeMap::new());
         assert!(
             next.told.is_empty(),
             "a miss open again kept its telling, so its next fix goes untold: {next:?}"
@@ -930,7 +927,7 @@ mod tests {
             ],
             ..Kept::default()
         };
-        let (card, _) = compose("12:10", &[open], &kept, &none(), "");
+        let (card, _) = compose("12:10", &[open], &kept, &none());
         assert!(
             !card.contains("For Joel"),
             "a miss handed to a new owner, or noted as unread, was told fixed: {card}"
@@ -946,7 +943,7 @@ mod tests {
             Some(10.0),
         );
         suppressions.behind = vec!["net/a.rs · PN2VZC".to_owned()];
-        let (card, _) = compose("03:10", &[suppressions], &Kept::default(), &none(), "");
+        let (card, _) = compose("03:10", &[suppressions], &Kept::default(), &none());
         assert!(
             card.contains("to each file's owner by"),
             "a clean drag whose files have owners named one owner: {card}"
@@ -962,7 +959,7 @@ mod tests {
             "merge the fix · PN2VZC".to_owned(),
             "land the guard · Y2YBTS".to_owned(),
         ];
-        let (card, _) = compose("03:10", &[slips], &Kept::default(), &none(), "");
+        let (card, _) = compose("03:10", &[slips], &Kept::default(), &none());
         assert!(
             card.contains("to each one's owner by"),
             "a slip drag whose dates have owners named them as files' or one owner: {card}"
@@ -989,7 +986,7 @@ mod tests {
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
-        let (_, next) = compose("06:10", &[none_open], &kept, &none(), "");
+        let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
             (&next.asks, &next.core_held),
             (&kept.asks, &kept.core_held),

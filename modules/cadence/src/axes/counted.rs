@@ -332,10 +332,11 @@ mod tests {
 
     #[test]
     fn musts_are_the_filed_security_musts_not_on_it_or_past_an_outside_time() {
-        let outside = |mut f: Entry| {
-            f.evidence = "filed by ISXEG8 with `cadence owe`, to beat an outside time".into();
+        let filed = |mut f: Entry, said: &str| {
+            f.evidence = format!("filed by ISXEG8 with `cadence owe`{said}");
             f
         };
+        let outside = |f: Entry| filed(f, "");
         let mut said_late = on("security:sudo", "security", 300, r#""must""#);
         said_late.late = true;
         let s = Sources {
@@ -343,6 +344,10 @@ mod tests {
                 outside(on("security:polkit", "security", 100, r#""must""#)),
                 outside(on("security:asks", "security", 300, r#""must""#)),
                 on("security:keys", "security", 100, r#""must""#),
+                filed(
+                    on("security:sshd", "security", 100, r#""must""#),
+                    ", with no outside time",
+                ),
                 said_late,
                 on("security:fence", "security", 100, r#""hole""#),
                 on("health.asks.again", "security", 100, "null"),

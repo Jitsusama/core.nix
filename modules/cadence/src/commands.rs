@@ -160,7 +160,7 @@ fn owe() -> Help {
     )
     .example(
         "cadence owe K --axis safety --owner A --says WORDS",
-        "files K, A's while A's session runs",
+        "files K as A on it; filing it again within two days keeps saying so",
     )
     .example(
         "cadence owe K --axis safety --owner A --due 2026-11-20T18:00 --says WORDS",
