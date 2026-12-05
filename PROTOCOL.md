@@ -3527,7 +3527,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares"}}`, the folders the node was started with |
-| `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, one document of a quest this node's store holds, whole or kept and why ([Hyphae](#hyphae)) |
+| `{"Hypha": {"quest", "document"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -9062,9 +9062,18 @@ an ask, and never sent unasked. On the node's own socket
 "plans/PLAN-20261116-HOVERS.md"}}` asks for one by its quest's id and
 the `name` the quest's hypha lists it under, and is answered
 `{"Ok": {"Hypha": {"record", "document"}}}`: the quest's hypha as
-the kind holds it, and the document, one of those below. A room's
-session asks the same of the worker socket, as `Hyphae` with a quest
-and a document, and is answered the same.
+the kind holds it, and the document, one of those below. An ask that
+names no document, `{"Hypha": {"quest": "QEST-20261116-KESTRL"}}`,
+is answered by the quest's record alone, `{"Ok": {"Hypha":
+{"record"}}}`, and is refused, given its turn and said in the log as
+one that names a document is. A `document` said as null names none,
+and nor does one under a key the socket doesn't know, which is
+skipped as in every ask: an answer holds a `document` only where one
+was asked for, so its asker tells which it was answered. A node from
+before 5 December 2026 refuses an ask that names none, as one it
+can't read. A room's session asks for a document
+of the worker socket, as `Hyphae` with a quest and a document, and
+is answered the same.
 
 | `document` | What it says |
 | --- | --- |
@@ -9099,8 +9108,9 @@ one is asked for:
   was looked at leads nowhere. A document past the 128 a hypha names
   can't be asked for.
 - A quest whose README's front matter says `documents: home` keeps
-  its documents home: whatever is asked of it, a document it names or
-  not, is answered `{"Kept": "Home"}` with its record alone. The
+  its documents home: whatever document is asked of it, one it names
+  or not, is answered `{"Kept": "Home"}` with its record, and its
+  record asked alone is answered as any quest's is. The
   front matter is found where the index finds it, and the mark is
   looked for in each of its lines as written, through no reader of
   YAML, which would pass over a key written another way than it
