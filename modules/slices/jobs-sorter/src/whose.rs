@@ -9,8 +9,19 @@
 //! carry a token and the journal is kept for weeks; its program and its
 //! cgroup, a session's own scope or service, name the session as well.
 
+use crate::quests;
+
 /// The variable pi sets to its session's id in what it runs.
 const SESSION_ENV: &[u8] = b"PI_SESSION_ID=";
+
+/// The longest session or quest id said as it is. Both are short ids of
+/// letters, digits and dashes; anything longer or stranger is said as
+/// unsayable, so no command's environment can write a long line, split it
+/// at the journal's line limit or forge the line's own fields.
+const ID_MOST: usize = 64;
+
+/// The longest cgroup said, in bytes, for the same reason.
+const CGROUP_MOST: usize = 256;
 
 /// The session `environ` names, a process's environment as the kernel
 /// keeps it, or none when it names none.
@@ -45,32 +56,62 @@ pub struct Parent<'a> {
 }
 
 /// The journal's line for `scope`, its tree started from `parent`, with
-/// the session and quest its environment names.
-pub fn said(scope: &Scope, parent: &Parent, session: Option<&str>, quest: Option<&str>) -> String {
+/// the session and quest its environment, `environ`, names: none when it
+/// names neither, unread when it couldn't be read.
+pub fn said(scope: &Scope, parent: &Parent, environ: Option<&[u8]>) -> String {
     let started = match (parent.comm, parent.cgroup) {
-        (Some(comm), Some(cgroup)) => {
-            format!("{} ({}) in {cgroup}", comm.escape_debug(), parent.pid)
-        }
+        (Some(comm), Some(cgroup)) => format!(
+            "{} ({}) in {}",
+            comm.escape_debug(),
+            parent.pid,
+            shortened(cgroup).escape_debug()
+        ),
         (Some(comm), None) => format!("{} ({})", comm.escape_debug(), parent.pid),
         (None, _) => format!("{}, since gone", parent.pid),
     };
-    let named =
-        |value: Option<&str>| value.map_or("none".into(), |value| value.escape_debug().to_string());
+    let (session, quest) = environ.map_or(("unread", "unread"), |environ| {
+        (id(session_in(environ)), id(quests::quest_in(environ)))
+    });
     format!(
-        "Gave {} ({}) {} in {}, from {}, started by {started}, session {}, quest {}.",
+        "Gave {} ({}) {} in {}, from {}, started by {started}, session {session}, quest {quest}.",
         scope.comm.escape_debug(),
         scope.root,
         scope.name,
         scope.into,
         scope.unit,
-        named(session),
-        named(quest),
     )
+}
+
+/// A session or quest id as the line says it.
+fn id(value: Option<&str>) -> &str {
+    match value {
+        None => "none",
+        Some(value)
+            if value.len() <= ID_MOST
+                && value
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) =>
+        {
+            value
+        }
+        Some(_) => "unsayable",
+    }
+}
+
+/// `cgroup` cut to at most `CGROUP_MOST` bytes, on a character's edge.
+fn shortened(cgroup: &str) -> &str {
+    let mut end = cgroup.len().min(CGROUP_MOST);
+    while !cgroup.is_char_boundary(end) {
+        end -= 1;
+    }
+    &cgroup[..end]
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Parent, Scope, said, session_in};
+
+    const NAMED: &[u8] = b"HOME=/h\0PI_SESSION_ID=01a1f737\0PI_QUEST=QEST-1\0";
 
     fn scope<'a>(comm: &'a str, root: u32, name: &'a str, into: &'a str) -> Scope<'a> {
         Scope {
@@ -84,8 +125,7 @@ mod tests {
 
     #[test]
     fn a_session_is_read_from_the_environment_and_only_when_it_names_one() {
-        let environ = b"HOME=/h\0PI_SESSION_ID=01a1f737\0PI_QUEST=QEST-1\0";
-        assert_eq!(session_in(environ), Some("01a1f737"));
+        assert_eq!(session_in(NAMED), Some("01a1f737"));
         assert_eq!(session_in(b"PI_SESSION_ID=\0HOME=/h\0"), None);
         assert_eq!(session_in(b"HOME=/h\0"), None);
         assert_eq!(session_in(b""), None);
@@ -105,7 +145,7 @@ mod tests {
             "jobs-work-qest1.slice",
         );
         assert_eq!(
-            said(&made, &parent, Some("01a1f737"), Some("QEST-1")),
+            said(&made, &parent, Some(NAMED)),
             "Gave nix-store (1107948) work-1107948-42.scope in jobs-work-qest1.slice, from \
              jobs.service, started by pi (1104223) in /agents.slice/mycelium-pi-3638098c.scope, \
              session 01a1f737, quest QEST-1."
@@ -113,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parent_gone_or_outside_and_no_session_are_said_as_such() {
+    fn a_parent_gone_or_outside_and_an_environment_naming_none_are_said_as_such() {
         let made = scope("sh", 10, "work-10-1.scope", "jobs-work.slice");
         let gone = Parent {
             pid: 9,
@@ -121,7 +161,7 @@ mod tests {
             cgroup: None,
         };
         assert_eq!(
-            said(&made, &gone, None, None),
+            said(&made, &gone, Some(b"HOME=/h\0".as_slice())),
             "Gave sh (10) work-10-1.scope in jobs-work.slice, from jobs.service, started by 9, \
              since gone, session none, quest none."
         );
@@ -131,7 +171,7 @@ mod tests {
             cgroup: None,
         };
         assert_eq!(
-            said(&made, &outside, None, None),
+            said(&made, &outside, Some(b"".as_slice())),
             "Gave sh (10) work-10-1.scope in jobs-work.slice, from jobs.service, started by \
              systemd (1), session none, quest none."
         );
@@ -146,9 +186,70 @@ mod tests {
             cgroup: None,
         };
         assert_eq!(
-            said(&made, &parent, Some("s\ns"), None),
+            said(&made, &parent, Some(b"".as_slice())),
             "Gave a\\nb (3) work-3-1.scope in j.slice, from jobs.service, started by p\\ni (2), \
-             session s\\ns, quest none."
+             session none, quest none."
         );
+    }
+
+    #[test]
+    fn an_environment_that_couldnt_be_read_is_said_apart_from_one_naming_none() {
+        let made = scope("sh", 10, "work-10-1.scope", "j.slice");
+        let parent = Parent {
+            pid: 9,
+            comm: None,
+            cgroup: None,
+        };
+        assert_eq!(
+            said(&made, &parent, None),
+            "Gave sh (10) work-10-1.scope in j.slice, from jobs.service, started by 9, since \
+             gone, session unread, quest unread."
+        );
+    }
+
+    #[test]
+    fn an_id_too_long_or_holding_more_than_an_id_holds_is_not_said() {
+        let made = scope("sh", 10, "work-10-1.scope", "j.slice");
+        let parent = Parent {
+            pid: 9,
+            comm: None,
+            cgroup: None,
+        };
+        let long = format!(
+            "PI_SESSION_ID={}\0PI_QUEST=Q, session forged\0",
+            "a".repeat(65)
+        );
+        assert_eq!(
+            said(&made, &parent, Some(long.as_bytes())),
+            "Gave sh (10) work-10-1.scope in j.slice, from jobs.service, started by 9, since \
+             gone, session unsayable, quest unsayable."
+        );
+        let longest = format!("PI_SESSION_ID={}\0", "a".repeat(64));
+        assert_eq!(
+            said(&made, &parent, Some(longest.as_bytes()))
+                .matches(&"a".repeat(64))
+                .count(),
+            1,
+            "a 64-letter session id is said whole"
+        );
+    }
+
+    #[test]
+    fn a_long_cgroup_is_cut_and_its_control_characters_escaped() {
+        let made = scope("sh", 10, "work-10-1.scope", "j.slice");
+        let cgroup = format!("/a\n{}", "é".repeat(200));
+        let parent = Parent {
+            pid: 9,
+            comm: Some("pi"),
+            cgroup: Some(&cgroup),
+        };
+        let line = said(&made, &parent, Some(b"".as_slice()));
+        let shown = line
+            .split_once(" in /")
+            .and_then(|(_, rest)| rest.split_once(", session"))
+            .map(|(cgroup, _)| cgroup);
+        // Three bytes before the first é, and 126 of its two-byte letters
+        // fit in 256 bytes; the 127th would cross the edge.
+        assert_eq!(shown, Some(format!("a\\n{}", "é".repeat(126)).as_str()));
     }
 }
