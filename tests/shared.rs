@@ -329,7 +329,10 @@ fn a_share_gives_no_attachments_to_a_name_that_is_no_machines() {
     );
 
     // A mark's words beside the gifts' folder, where `../tern` leads,
-    // are read for no share, and written by none.
+    // are read for no share, and written by none. The gifts' folder
+    // stands, as it does once any machine is given a quest, or the
+    // name would lead nowhere.
+    fs::create_dir_all(home.join("s/mycelium/given")).expect("the gifts' folder");
     let beside = home.join("s/mycelium/tern");
     fs::create_dir_all(&beside).expect("a folder beside");
     fs::write(beside.join(QUEST), "attachments\n").expect("a file there");
