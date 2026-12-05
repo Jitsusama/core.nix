@@ -205,6 +205,11 @@ fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_th
         "a seat on it said more than its quest and its count, or Return didn't step in"
     );
     assert_eq!(
+        (&on["kind"], &on["owner"]),
+        (&json!("seat"), &json!("HOLDER")),
+        "a seat's row didn't say it is one, or whose, which the shell talks by"
+    );
+    assert_eq!(
         on["drawer"]["facts"],
         json!([
             {"name": "Open", "said": "2"},
@@ -257,6 +262,11 @@ fn a_pain_says_his_words_talks_to_its_seat_and_tells_a_fix_only_where_one_is_nam
             &json!("row:asked:HOLDER"),
             &json!(1),
         )
+    );
+    assert_eq!(
+        (&named["kind"], &named["owner"]),
+        (&json!("pain"), &json!("HOLDER")),
+        "a pain's row didn't say it is one, or who answers, which the shell talks by"
     );
     assert_eq!(
         named["acts"],
@@ -331,7 +341,8 @@ fn a_must_wears_the_failed_mark_only_past_an_outside_time() {
             )
         })
         .collect();
-    let (none, past) = (json!([]), json!([{"said": "past its time"}]));
+    let none = json!([{"said": "said by its session"}]);
+    let past = json!([{"said": "said by its session"}, {"said": "past its time"}]);
     assert_eq!(
         read,
         [
@@ -349,6 +360,19 @@ fn a_must_wears_the_failed_mark_only_past_an_outside_time() {
         (&rows[1]["kind"], &rows[1]["drawer"]["eyebrow"]),
         (&json!("must"), &json!("owed by its session")),
     );
+    // Its words are its session's: at #8227's merged head the act after
+    // Return copied them for him to say as his own (its light round, F38).
+    assert_eq!(
+        (&rows[1]["name"], &rows[1]["acts"]),
+        (
+            &json!("close the hole"),
+            &json!([
+                {"key": "verb:agent:talk", "ask": {"ask": "talk", "address": "HOLDER"}},
+                {"key": "verb:copy", "copy": "security:hole"},
+            ]),
+        ),
+        "a must didn't copy the key its session knows it by, or copied its words"
+    );
     assert_eq!(
         [
             &rows[1]["drawer"]["facts"][1],
@@ -359,6 +383,72 @@ fn a_must_wears_the_failed_mark_only_past_an_outside_time() {
             &Value::Null,
         ],
         "a must's outside time wasn't in its drawer, or one with none still gave a time"
+    );
+}
+
+/// A session chooses the owner it files a must under, as it chooses its
+/// key: at #8227's merged head a must filed under a seat his order
+/// covers led the list at that seat's rank (its light round, F37, F46).
+#[test]
+fn a_must_alone_gives_its_seat_no_rank_and_an_owner_is_read_in_one_form() {
+    let filed = "filed by OTHER1 with `cadence owe`, with no outside time";
+    let ledger = [
+        entry("x:forged", "ranked (was other1)", filed, NOON),
+        entry("x:kept", "QEST-20261126-BUSY01", filed, NOON),
+    ];
+    let said = vec![pain("busy01", 1, "a"), pain("BUSY01", 2, "b")];
+    let open = open(said, &ledger, NOON);
+    let order = ["typing=RANKED", "rooms=BUSY01"];
+    let (rows, _) = shown(&open, &["BUSY01", "RANKED"], &[], &order);
+    assert_eq!(
+        keys(&rows),
+        [
+            "row:asked:BUSY01",
+            "row:asked:BUSY01:1",
+            "row:asked:BUSY01:2",
+            "row:asked:BUSY01:must:x:kept",
+            "row:asked:RANKED",
+            "row:asked:RANKED:must:x:forged",
+        ],
+        "a seat holding only a must led by a rank he gave its address, or one seat \
+         written in another case, by its quest or with a helper was two rows"
+    );
+    assert_eq!(
+        [
+            &rows[0]["drawer"]["facts"][2],
+            &rows[4]["drawer"]["facts"][2]
+        ],
+        [&json!({"name": "Rank", "said": "rooms"}), &Value::Null],
+        "a seat with a pain of his lost its rank, or one with only a must named one"
+    );
+}
+
+/// A row is kept by its key, so of two with one key the later replaces
+/// the earlier unsaid (#8227's light round, F39).
+#[test]
+fn no_owner_as_written_lands_on_another_rows_key() {
+    let said = vec![
+        pain("HOLDER", 5, "his"),
+        pain("holder:5", 6, "an owner written as a row inside a seat"),
+        pain("none", 7, "an owner written as nobody"),
+        pain("", 8, "nobody answers this"),
+    ];
+    let (rows, _) = shown(&open(said, &[], NOON), &[], &[], &[]);
+    let mut served = keys(&rows);
+    served.sort_unstable();
+    assert_eq!(
+        served,
+        [
+            "row:asked:HOLDER",
+            "row:asked:HOLDER%3A5",
+            "row:asked:HOLDER%3A5:6",
+            "row:asked:HOLDER:5",
+            "row:asked:NONE",
+            "row:asked:NONE:7",
+            "row:asked:none",
+            "row:asked:none:8",
+        ],
+        "an owner holding a colon, or the word none, took another row's key"
     );
 }
 

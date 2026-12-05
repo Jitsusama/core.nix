@@ -476,6 +476,42 @@ fn a_torn_ledger_leaves_the_misses_unjudged_and_carried() {
     );
 }
 
+/// A miss whose check had merged and ran here before any hour listed it
+/// open leaves no open misses, so no hour tells it fixed: the hour keeps
+/// it caught, by which Asked For drops it, and none it still lists open.
+#[test]
+fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
+    let account = account();
+    let kept = account.path().join("state/cadence");
+    fs::create_dir_all(&kept).expect("cadence's folder");
+    let ran_already = MISS.replace("world #2450001", "core #4481").replace(
+        "the backup notice stayed up after later runs succeeded",
+        "the talk line hid",
+    );
+    fs::write(
+        account.path().join("state/mission/misses.jsonl"),
+        format!("{ran_already}\n{MISS}\n"),
+    )
+    .expect("the misses");
+    // As the hour keeps a change it found merged, and one it saw running.
+    let change = r#"[{"repo": "core", "number": 4481}]"#;
+    for file in ["merged.json", "ran.json"] {
+        fs::write(kept.join(file), change).expect("a change kept");
+    }
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+    let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
+    assert_eq!(
+        (&carried["caught"], carried["open"].as_array().map(Vec::len)),
+        (&serde_json::json!(["the talk line hid"]), Some(1)),
+        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
+         can't see was: {carried}"
+    );
+}
+
 /// A last hour kept that's there but won't read is said, torn or not text
 /// alike.
 #[test]

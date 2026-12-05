@@ -8,9 +8,11 @@
 //! that it's fixed, never on its not being listed, since one named a fix
 //! or moved to another owner since the hour last kept, or any while the
 //! hour is paused, is listed nowhere yet (#8227's round, F1, F9, F16,
-//! F21).
+//! F21). The hour's word is of two kinds: the misses it told him are
+//! fixed as each left its open ones, and those it holds [`caught`], whose
+//! checks ran before any hour listed them open, so it never told them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use serde_json::Value;
@@ -36,25 +38,52 @@ pub struct Pain {
 }
 
 /// What the hour last kept of his misses: those `open`, as its card lines
-/// them, and those it `told` him are fixed, by their words.
+/// them, those it `told` him are fixed, by their words, and those it
+/// holds `caught` by a check that runs here, as [`caught`] names them.
 #[derive(Debug, Clone, Copy)]
 pub struct Seen<'a> {
     pub open: &'a [String],
     pub told: &'a [String],
+    pub caught: &'a [String],
+}
+
+/// The misses in `text` that an hour which judged them holds caught: each
+/// names a check and isn't among `open`, the open misses that hour listed
+/// from the same text, so its check has merged and runs here. Each is
+/// named as the hour names a miss, once. The card tells a miss fixed only
+/// as it leaves the open misses, so one whose check ran before any hour
+/// listed it open was never told, and Asked For showed it open for good:
+/// on 5 December the ledger held 55 pains with a check named and the hour
+/// had told 12 (#8227's light round, F26, F45).
+#[must_use]
+pub fn caught(text: &str, open: &[String]) -> Vec<String> {
+    let listed: BTreeSet<&str> = open
+        .iter()
+        .map(|line| {
+            line.rsplit_once(" · ")
+                .map_or(line.as_str(), |(what, _)| what)
+        })
+        .collect();
+    let caught: BTreeSet<String> = lines(text)
+        .filter(|miss| !left_unfixed(miss) && !closed(miss))
+        .filter(|miss| said(&miss["check"]).is_some())
+        .map(|miss| named_as(&miss).to_owned())
+        .filter(|what| !listed.contains(what.as_str()))
+        .collect();
+    caught.into_iter().collect()
 }
 
 /// The pains in `text`, the misses ledger, still open, as the ledger has
 /// them. `seen` is what the hour last kept, or none where it kept nothing
 /// that reads. A pain with no fix named is open by the ledger alone. One
-/// with a fix named leaves only once the hour has told him it's fixed,
-/// which it does when that fix has merged and runs here, and doesn't list
-/// it open again: one the hour has neither listed nor told is one it
-/// hasn't judged yet, and stays. A pain is the hour's by its words under
-/// any owner, as the hour's card tells one fixed, so one moved to another
-/// owner is still found. With nothing kept to read, every such pain
-/// stays, as nothing says its fix runs. The hour keeps the newest few
-/// hundred it told, so one fixed before those shows again, fix named,
-/// rather than any unfixed one going unseen.
+/// with a fix named leaves only once the hour has told him it's fixed or
+/// holds it caught, which it does when that fix has merged and runs here,
+/// and doesn't list it open again: one the hour has neither listed, told
+/// nor caught is one it hasn't judged yet, and stays. A pain is the
+/// hour's by its words under any owner, as the hour's card tells one
+/// fixed, so one moved to another owner is still found. With nothing kept
+/// to read, every such pain stays, as nothing says its fix runs, until
+/// the next hour that judges keeps those caught anew.
 #[must_use]
 pub fn asked(text: &str, seen: Option<Seen<'_>>) -> Vec<Pain> {
     let listed = seen.map(|seen| notes(seen.open));
@@ -73,9 +102,11 @@ pub fn asked(text: &str, seen: Option<Seen<'_>>) -> Vec<Pain> {
                     .find(|(by, _)| *by == owner)
                     .or_else(|| its.first())
             });
-            let told = seen
-                .is_some_and(|seen| seen.told.iter().any(|told| names.contains(&told.as_str())));
-            if fix.is_some() && line.is_none() && told {
+            let fixed = seen.is_some_and(|seen| {
+                let mut gone = seen.told.iter().chain(seen.caught);
+                gone.any(|what| names.contains(&what.as_str()))
+            });
+            if fix.is_some() && line.is_none() && fixed {
                 return None;
             }
             let what = said(&miss["what"]).unwrap_or_default();
@@ -138,9 +169,14 @@ mod tests {
         lines.iter().map(|line| (*line).to_owned()).collect()
     }
 
-    /// What the hour kept: those `open` and those `told` fixed.
+    /// What the hour kept: those `open` and those `told` fixed, with none
+    /// caught.
     fn seen<'a>(open: &'a [String], told: &'a [String]) -> Seen<'a> {
-        Seen { open, told }
+        Seen {
+            open,
+            told,
+            caught: &[],
+        }
     }
 
     #[test]
@@ -251,6 +287,61 @@ mod tests {
             asked(&text, None).len(),
             8,
             "with nothing kept by the hour, a pain with a fix named was taken as fixed"
+        );
+    }
+
+    /// A pain whose check ran before any hour listed it open is never
+    /// told fixed, so it leaves on the hour holding it caught. At #8227's
+    /// merged head such a pain stayed open for good (its light round,
+    /// F26, F45).
+    #[test]
+    fn a_pain_whose_check_ran_before_any_hour_listed_it_leaves_once_the_hour_holds_it_caught() {
+        let named = |what: &str, check: &str| {
+            serde_json::json!({"at": AT, "words": format!("said of {what}"), "what": what,
+                "owner": "ABC123", "check": check})
+        };
+        let text = ledger(&[
+            named("ran before any hour", "core #1"),
+            named("still to merge", "core #2"),
+            named("ran before any hour", "core #3"),
+            // Its check names nothing, which is no check.
+            named("names no check", "  "),
+            // Said none, and closed on its fix, are no misses of the hour's.
+            serde_json::json!({"at": AT, "what": "said none", "owner": "ABC123",
+                "check": "core #4", "none": "a kindness", "none_at_ms": 1}),
+            serde_json::json!({"at": AT, "what": "closed here", "owner": "ABC123",
+                "check": "core #5", "heard_by": "pain-points", "closed_by": "255494bb414c"}),
+            // Named by his words where its owner said nothing of it.
+            serde_json::json!({"at": AT, "words": "his words alone", "owner": "ABC123",
+                "check": "core #6"}),
+        ]);
+        let listed = open(&["still to merge · ABC123", "names no check · ABC123"]);
+        let held = caught(&text, &listed);
+        assert_eq!(
+            held,
+            ["his words alone", "ran before any hour"],
+            "a miss with a check named that the hour doesn't list open wasn't held caught \
+             once, or one listed open, naming no check, said none or closed was"
+        );
+        let whats = |seen: Seen<'_>| -> Vec<String> {
+            asked(&text, Some(seen))
+                .into_iter()
+                .map(|pain| pain.what)
+                .collect()
+        };
+        assert_eq!(
+            whats(Seen {
+                open: &listed,
+                told: &[],
+                caught: &held,
+            }),
+            ["still to merge", "names no check"],
+            "a pain the hour holds caught stayed open, or one it lists open left"
+        );
+        assert_eq!(
+            whats(seen(&listed, &[])).len(),
+            5,
+            "a pain with a check named left though the hour holds none caught"
         );
     }
 }
