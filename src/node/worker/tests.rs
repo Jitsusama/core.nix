@@ -497,7 +497,7 @@ async fn the_worker_socket_answers_its_own_account_and_asks_alone() {
 fn a_watch_from_a_marker_hears_what_came_after_it() {
     let watch = Watch {
         holding: holding(),
-        pid: 1,
+        client: (1, None),
         groups: None,
         since: Some("20-7WRKR1-1-b".to_owned()),
     };

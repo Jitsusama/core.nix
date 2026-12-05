@@ -244,6 +244,8 @@ struct Held {
 /// A connection holding a presence, from the process the kernel names.
 struct Connection {
     pid: i32,
+    /// When its process started, as read when it connected.
+    started: Option<u64>,
     holding: Option<Holding>,
     /// What it has said of the leases its session holds ([`leases`]).
     leased: leases::Leased,
@@ -259,13 +261,14 @@ impl Holdings {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A new connection from `pid`, holding nothing yet.
-    fn open(&self, pid: i32) -> u64 {
+    /// A new connection from the process `client`, holding nothing yet.
+    fn open(&self, (pid, started): (i32, Option<u64>)) -> u64 {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
         let connection = Connection {
             pid,
+            started,
             holding: None,
             leased: leases::Leased::default(),
             wake: None,
@@ -344,15 +347,16 @@ impl Holdings {
         self.lock().connections.remove(&id)?.holding
     }
 
-    /// What `session` holds through a living connection of process
-    /// `pid`'s.
-    fn held_by(&self, pid: i32, session: &str) -> Option<Holding> {
+    /// What `session` holds through a living connection of the process
+    /// `client`'s: one of its number that started when it did, so none
+    /// of a process that took the number since.
+    fn held_by(&self, client: (i32, Option<u64>), session: &str) -> Option<Holding> {
         // Found before it is copied: a watch asks at each event, with
         // every connection waiting on this lock.
         self.lock()
             .connections
             .values()
-            .filter(|connection| connection.pid == pid && !connection.stands)
+            .filter(|one| (one.pid, one.started) == client && !one.stands)
             .filter_map(|connection| connection.holding.as_ref())
             .find(|holding| holding.session == session)
             .cloned()
@@ -394,7 +398,7 @@ pub(super) async fn serve<S: Store>(
             let present = Present {
                 shared: &shared,
                 holdings: &holdings,
-                id: holdings.open(pid),
+                id: holdings.open(client),
                 pid,
                 started: client.1,
             };
@@ -406,7 +410,7 @@ pub(super) async fn serve<S: Store>(
             since,
             recent,
         }) => {
-            let Some(holding) = holdings.held_by(pid, &session) else {
+            let Some(holding) = holdings.held_by(client, &session) else {
                 let refused: Reply = Err(format!(
                     "{session} isn't present through this process, so it watches nothing"
                 ));
@@ -415,7 +419,7 @@ pub(super) async fn serve<S: Store>(
             };
             let watch = Watch {
                 holding,
-                pid,
+                client,
                 groups,
                 since,
             };
@@ -427,7 +431,7 @@ pub(super) async fn serve<S: Store>(
             watch.keep(&shared, &holdings, recent, lines, writing).await;
         }
         Ok(Asked::EndOwn {}) => {
-            let (reply, its) = own::ending(&shared.held, pid, &shared.processes);
+            let (reply, its) = own::ending(&shared.held, client, &shared.processes);
             if write(&mut writing, &reply).await.is_ok()
                 && let Some(held) = its
             {
@@ -517,7 +521,8 @@ impl<S: Store> Present<'_, S> {
                         owned.map(|()| Said::Ending)
                     }
                     Ok(Asked::EndOwn {}) => {
-                        let its = own::hold_of(&self.shared.held, self.pid, &self.shared.processes);
+                        let (client, shared) = ((self.pid, self.started), self.shared);
+                        let its = own::asker_hold(&shared.held, client, &shared.processes);
                         its.map(|held| {
                             ending = Some(held);
                             Said::Ending
@@ -682,14 +687,18 @@ impl<S: Store> Present<'_, S> {
     /// Refuses an end of `held` unless this connection holds a presence
     /// and its process runs in that hold's program here, so a worker's
     /// session ends only the hold it runs in, never another's: what its
-    /// presence says proves nothing, since the session writes it.
+    /// presence says proves nothing, since the session writes it. And
+    /// only while that process is the one that connected
+    /// ([`own::still_the_asker`]).
     fn own_hold(&self, held: &str) -> Result<(), String> {
         let holding = self
             .holdings
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let holds = crate::hold::held(&self.shared.held);
-        super::runs_in(&holds, held, self.pid, &self.shared.processes)
+        let processes = &self.shared.processes;
+        super::runs_in(&holds, held, self.pid, processes)
+            .and_then(|()| own::still_the_asker((self.pid, self.started), processes))
             .map_err(|why| format!("{} can't end {held}: {why}", holding.session))
     }
 

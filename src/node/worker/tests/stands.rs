@@ -54,7 +54,7 @@ fn connects<'a>(
     Present {
         shared,
         holdings,
-        id: holdings.open(pid),
+        id: holdings.open((pid, started)),
         pid,
         started,
     }
@@ -474,6 +474,9 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
             stands(&kept, "01b2") && held_for(&kept, "01b2").is_some(),
             "and it stands on, its leases with it"
         );
+        // Started as the connection's process did once more, so the
+        // watch that waits on its hang-up is that process's.
+        super::reads::started(&folder, 100);
         drop(other);
         left(&worker, "03d4");
 

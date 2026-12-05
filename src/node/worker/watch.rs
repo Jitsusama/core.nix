@@ -123,7 +123,8 @@ fn say_left(holdings: &Holdings, session: &str, seconds: u64) {
 #[derive(Clone)]
 pub(super) struct Watch {
     pub(super) holding: Holding,
-    pub(super) pid: i32,
+    /// Its process's number, and when that process started.
+    pub(super) client: (i32, Option<u64>),
     pub(super) groups: Option<Pattern>,
     pub(super) since: Option<String>,
 }
@@ -201,7 +202,7 @@ impl Watch {
                     let Some(event) = event else { break };
                     // Judged by what the session holds now, so a group it
                     // joined since the watch began is heard.
-                    let Some(holding) = holdings.held_by(self.pid, &self.holding.session) else {
+                    let Some(holding) = holdings.held_by(self.client, &self.holding.session) else {
                         break;
                     };
                     self.holding = holding;
