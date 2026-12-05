@@ -16177,6 +16177,41 @@ mod tests {
         );
     }
 
+    // Stated as #890's limit: only the link whose own look stopped a
+    // share forgot what a full quest waits on, so one another link
+    // stopped, a person's unshare among them, held its worker still,
+    // for files this machine takes of it no longer.
+    #[test]
+    fn a_full_quest_another_link_stops_holds_its_worker_no_longer() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+        tern_sends(&mut near, "past.txt", "p");
+        let long = format!("record/attachments/{}.txt", "x".repeat(250));
+        let named = BTreeMap::from([(long, terns("x", 1))]);
+        near.written_by_worker(QUEST, &named);
+        assert!(
+            near.waiting_on().0 >= 2,
+            "a worker at its bound is waited on for what was refused"
+        );
+
+        // As another link's look stops it: the ledger goes, and this
+        // link hears nothing of it.
+        let ledgers = skiff.places.ledgers();
+        ledgers.end(QUEST).expect("stopped by another link");
+        assert!(
+            skiff.places.given_to_write("tern", QUEST),
+            "the worker may write it still"
+        );
+
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "a quest shared here no longer is waited on for nothing of it"
+        );
+    }
+
     // The same council: a Mac takes 1,024 bytes of a whole path, the
     // record's own included, so a path of that length under a record
     // made its folders there before the write of its file failed.
