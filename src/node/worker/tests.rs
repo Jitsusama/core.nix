@@ -127,6 +127,9 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
         (message(NOW, &many, "fyi"), "at most 64 groups and peers"),
         (message(NOW, &["#peer"], "fyi"), "every group of its kind"),
         (message(NOW, &["#peer/p9r1ki"], "fyi"), "no group"),
+        // Our second round on the answer to a presence (F22): nor one
+        // under a peer's own, spelled from its address.
+        (message(NOW, &["@p9r1ki.under"], "fyi"), "no group"),
         (message(NOW, &["quest/wcjqsg"], "fyi"), "no group"),
         (message(NOW, &["#"], "fyi"), "no group"),
         (message(NOW, &["#quest/a b"], "fyi"), "no group"),

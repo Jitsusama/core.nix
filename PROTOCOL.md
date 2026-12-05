@@ -5495,7 +5495,9 @@ away, since no socket there would answer them.
 
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
-"Present"}` or `{"Err": "why"}`, which closes it. The node keeps the
+"Present"}`, or `{"Ok": {"Present": {"uncounted"}}}` where it
+lists groups that don't count (see the watch below), or `{"Err":
+"why"}`, which closes it. The node keeps the
 presence as its own, owned by its own process, without `owner`,
 `machine`, `unreachableSince`, `heldAs`, `startedByAs` or `wake`, and
 with `wake` naming the wake file of the one hold the kernel shows the
@@ -5688,14 +5690,41 @@ lists those, each as the mesh writes it, and no others, so a link
 carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
 machine's own names apart, with the first three, each cut to 40
-characters, when that is more than it last said of the session and
-it said nothing of it in the last minute; the session itself is
-answered `Present` either way. Each message is judged
-by the presence
-as it stands when the watch reads the message, so a pivot its
-orchestrator sends its orchestration is heard, and a client that
-changes its groups asks its watch again with `since` for what came
-meanwhile. A group first listed brings what was sent to it within
+characters and with why, when that is more than it last said of the
+session and it said nothing of it in the last minute. The session
+is told at each presence that lists any: its answer is then `{"Ok":
+{"Present": {"uncounted": [{"at"?, "group", "why"}], "more"?}}}`,
+the first 64 that don't count, in the order listed, and how many
+`more` there are where there are more. `at` is where the group
+stands in `groups` as the presence said it, counted from nought,
+and is what a client finds it by, since two it listed can be told
+in the same letters. `group` is the session's own word, for a
+person to read: its first 40 characters, or what was listed as
+JSON writes it, cut likewise, where that was no word. Nothing has
+judged it, so each control and format character in it comes
+escaped, as a line of the node's log has them, and a client shows
+it quoted, as it would any word of the session's. `why` is one of
+`past the first 64`, `longer than 128 bytes`, `a peer's own, which
+only its address reaches`, `of no shape the mesh reads` and `not a
+word`, for a person to read too; a client matches none of it.
+`groups` that are neither a list nor nothing are read as none
+listed and told as one entry with no `at`, its `why` `not a list`.
+A group told so isn't in the list the session hears by; what is
+said to it is still heard where the session hears it another way,
+as its own quest or a group above one that counts. The answer
+says the whole of it at every presence, whatever was answered
+before, so a client tells its session when what it is told
+differs from what it last told. A presence whose groups all
+count is answered `"Present"` alone, as
+it always was, so a client reads `uncounted` as none where the
+answer holds none. A node from before this answers `"Present"`
+alone whatever is listed, so that word says every group counts
+only from a node the client knows tells of those that don't. Each
+message is judged by the presence as it stands when the watch
+reads the message, so a pivot its orchestrator sends its
+orchestration is heard, and a client that changes its groups asks
+its watch again with `since` for what came meanwhile. A group
+first listed brings what was sent to it within
 the hour and held back from this machine, each as a `Message`, an
 old hold or pivot among them, which a client judges by its time.
 The ask's `groups` narrows them. `recent` counts the latest of all
