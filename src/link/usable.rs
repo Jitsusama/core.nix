@@ -404,7 +404,11 @@ mod tests {
     // stopped; and the mesh and a worker's socket fold by Unicode,
     // which the link refused. It is one rule for every word. In each
     // row osprey lists what makes the group known, so a miss at
-    // kestrel is held back and no row passes as known nowhere.
+    // kestrel is held back and no row passes as known nowhere. Our
+    // second round (F56, F57): a target read wrongly is known nowhere
+    // and goes everywhere, so each odd spelling is sent to in a row
+    // that must be held back; and nothing held the `.` being read
+    // before the case is lowered.
     #[test]
     fn every_word_is_matched_by_the_one_rule_a_group_to_the_mesh_or_not() {
         let none = |_: &str| None;
@@ -415,7 +419,9 @@ mod tests {
             // No group to the mesh: by its letters, lower case.
             ("#Odd Word", "#odd word", "#odd word", true),
             ("#harness", "#Odd Word", "#odd word", false),
-            ("#odd word", "#odd word", "#ODD Word", true),
+            ("#harness", "#odd word", "#ODD Word", false),
+            // A group to the mesh, sent to in capitals and dotted.
+            ("#harness", "#repo/mycelium", "#REPO.MYCELIUM", false),
             // Nor is its `.` told from its `/`.
             ("#Odd Word.x", "#odd word/x", "#odd word/x", true),
             // One under a group, itself no group to the mesh, is under
@@ -433,8 +439,17 @@ mod tests {
             // Case folds as the mesh folds it, by Unicode: the Kelvin
             // sign is a `k` there, in a presence and in a target.
             ("#\u{212a}in", "#kin", "#kin", true),
-            ("#kin", "#kin", "#\u{212a}in", true),
+            ("#harness", "#kin", "#\u{212a}in", false),
             ("#harness", "#\u{212a}in", "#kin", false),
+            // A capital sigma is lowered by what follows it, a `.` read
+            // past and a `/` not: the `.` is read first, so the word
+            // spelled both ways is one.
+            (
+                "#\u{391}\u{3a3}.x",
+                "#\u{391}\u{3a3}/x",
+                "#\u{391}\u{3a3}/x",
+                true,
+            ),
         ];
         for (kestrels, ospreys, sent, used) in rows {
             let lives = listing(kestrels, ospreys);
