@@ -788,8 +788,13 @@ fn session_cell(session: &Value) -> Option<Cell> {
         leads: Vec::new(),
         machine: text("machine"),
         // A record cut for a lane reading another's says when it began
-        // in place of its id (`node::worker::cells`).
-        since: session["id"].as_str().and_then(begun).or_else(|| text("since")),
+        // in place of its id (`node::worker::cells`); a record with an
+        // id says its start by it alone, as `since` on a whole record
+        // moves with every change of state.
+        since: match session["id"].as_str() {
+            Some(id) => begun(id),
+            None => text("since"),
+        },
         quest: text("quest"),
         started_by_from: started_by.as_ref().map(|(_, from)| *from),
         started_by: started_by.map(|(by, _)| by),
