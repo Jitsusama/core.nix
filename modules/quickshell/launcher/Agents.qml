@@ -65,6 +65,7 @@ import "TalkAnswers.js" as TalkAnswers
 import "TalkTo.js" as TalkTo
 import "Wheres.js" as Wheres
 import "Wanted.js" as Wanted
+import "WrapAhead.js" as WrapAhead
 
 Provider {
     id: provider
@@ -606,19 +607,9 @@ Provider {
     // changed meanwhile, as a row moved only in order keeps its wrap: it
     // once made 176 to 185 of them, 11 to 17 ms of letters that took 56 to
     // 81 (RCTRF8, 2026-11-12).
-    property bool wrapAsked: false
     function wrapAhead() {
-        const launcher = provider.launcher;
-        if (wrapAsked || !provider.wanted || !launcher?.open
-            || typeof launcher.afterFrame !== "function")
-            return;
-        wrapAsked = true;
-        // Felt as it runs, a frame on, where an opening's stall can hold it.
-        launcher.afterFrame(() => provider.felt("wrapping", () => {
-            provider.wrapAsked = false;
-            if (provider.opened() && provider.wanted)
-                provider.laidOut();
-        }));
+        if (provider.wanted && provider.launcher?.open)
+            wrapSoon("shown");
     }
 
     // As the launcher opens at home, what typing will find is wrapped the
@@ -629,18 +620,79 @@ Provider {
     // this makes only those. Opened into a place, typing searches that
     // place alone, so nothing is.
     function wrapForTyping() {
+        if (atHome())
+            wrapSoon("typing");
+    }
+    function atHome() {
         const launcher = provider.launcher;
-        const home = () => !!launcher?.open && (launcher.held?.length ?? 0) === 0
-            && !launcher.entering;
-        if (!home() || typeof launcher.afterFrame !== "function")
+        return !!launcher?.open && (launcher.held?.length ?? 0) === 0 && !launcher.entering;
+    }
+
+    // Either wraps a few rows each frame (WrapAhead.js), never all in the
+    // one after it was asked: the rows that moved while the launcher was
+    // shut held 20 to 86 ms of eight of Joel's openings so, the tree's and
+    // the top level's about evenly (his journal, 2026-12-03 and 04; the
+    // keys lab, 2026-12-05). One run of frames serves both, so a placing or
+    // an opening asking while it runs starts no second: each frame takes
+    // what is owed then, which a row told again since is and one wrapped
+    // isn't. The run is kept plain, notifying nothing.
+    readonly property var wrapping: WrapAhead.none()
+    function wrapSoon(way) {
+        if (typeof provider.launcher?.afterFrame === "function")
+            WrapAhead.ask(wrapping, way, wrapWays);
+    }
+
+    // What a run asks of the launcher and of Agents' rows (WrapAhead.js's
+    // frame). Each frame asks again what its run was asked for: the tree's
+    // rows while Agents is shown, and at home the tree's, the closed
+    // orchestrators' and the top level's, which typing finds. The launcher
+    // shut, or gone from both, the run ends and the rest is left to whoever
+    // reads them next, as all of it was before. Each frame is felt as it
+    // runs, where an opening's stall can hold it.
+    readonly property var wrapWays: ({
+        shown: () => provider.opened() && provider.wanted,
+        home: () => provider.atHome(),
+        owed: home => provider.wrapOwed(home),
+        wrap: now => provider.wrapNow(now),
+        soon: () => provider.launcher.afterFrame(() => provider.felt("wrapping",
+            () => WrapAhead.frame(provider.wrapping, provider.wrapWays, WrapAhead.EACH))),
+        ended: (said, counts, left) => provider.wrapEnded(said, counts, left)
+    })
+
+    // The rows owed a wrap now, in the order a frame takes them: the
+    // tree's, each not wrapped whose session Sessions holds, and with `home`
+    // the closed orchestrators whose record moved and the top level's rows
+    // not made.
+    function wrapOwed(home) {
+        const held = rowsKind?.held ?? {};
+        const orchestrators = source("orchestrators");
+        return [WrapAhead.owed(placing.keys,
+            key => key in wrapped || !wrappable(held[key]?.row),
+            key => held[key]?.row?.kind === "fold"),
+            home && orchestrators ? shutOrchestrators.filter(one =>
+                wrappedFrom[`shut:${one.address}`] !== closedSign(one, orchestrators)) : [],
+            home && topServed ? top.keys.filter(key =>
+                !(key in top.made) && !top.served(key)?.parent) : []];
+    }
+    function wrapNow(now) {
+        const held = rowsKind?.held ?? {};
+        const orchestrators = source("orchestrators");
+        for (const key of now[0])
+            rowOf(key, held);
+        for (const one of now[1])
+            closedKept(one, orchestrators);
+        for (const key of now[2])
+            top.rowAt(key);
+    }
+
+    // The run's end, said where it wrapped any: in the journal beside the
+    // opening's lines, so a stall of Joel's naming "agents wrapping" says
+    // how many rows its frames shared, and to a case as each frame's count.
+    function wrapEnded(said, counts, left) {
+        if (said === null)
             return;
-        launcher.afterFrame(() => provider.felt("wrapping", () => {
-            if (!home())
-                return;
-            provider.laidOut();
-            if (provider.topServed)
-                top.rows();
-        }));
+        console.info(`launcher: ${said}`);
+        Report.say(`agents wrapped ahead: ${counts.join(" ")}` + (left ? " and left" : ""));
     }
 
     // Every row at the tree's top, in the daemon's order, a fold holding
@@ -661,13 +713,16 @@ Provider {
     // daemon's record of it is told as moved whenever any closed one is.
     function closedKept(one, orchestrators) {
         const key = `shut:${one.address}`;
-        const gone = orchestrators.goneFrom(one);
-        const sign = JSON.stringify([one, gone?.side ?? null, !!gone?.afresh]);
+        const sign = closedSign(one, orchestrators);
         if (wrappedFrom[key] !== sign) {
             wrapped[key] = closedRow(one, orchestrators);
             wrappedFrom[key] = sign;
         }
         return wrapped[key];
+    }
+    function closedSign(one, orchestrators) {
+        const gone = orchestrators.goneFrom(one);
+        return JSON.stringify([one, gone?.side ?? null, !!gone?.afresh]);
     }
 
     // The closed orchestrators, as the daemon serves them (closed.rs): each
@@ -690,7 +745,14 @@ Provider {
     // A row of the daemon's, wrapped with what doing it needs: a fold's
     // Return steps in to its members, each wrapped as it changed; a
     // session's acts and drawer are read from its session as they're
-    // shown. None for a session Sessions doesn't hold yet.
+    // shown. None for a session Sessions doesn't hold yet, which
+    // `wrappable` says of a row served without making any.
+    function wrappable(served) {
+        return !!served && (served.kind === "fold" || sessionServed(served) !== null);
+    }
+    function sessionServed(served) {
+        return sessionAt(String(served.row).replace(/^agent:/, ""));
+    }
     function rowOf(key, held) {
         const served = held[key]?.row;
         if (!served)
@@ -718,7 +780,7 @@ Provider {
             return row;
         }
         if (!(key in wrapped)) {
-            const session = sessionAt(String(served.row).replace(/^agent:/, ""));
+            const session = sessionServed(served);
             if (session === null)
                 return null;
             wrapped[key] = sessionRow(session, served);
