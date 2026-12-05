@@ -490,10 +490,13 @@ or launchd, and [`home.nix`][2] the account's.
   rest owed while the owed asks spent and those two still to ask come
   to fewer than two, as an answer, a thaw and a refusal cost no wait.
   An owed ask is spent when it goes unanswered or its thaw fails short
-  of the manager's reply, as by running out its patience, since such
-  a thaw may be answered after whether the writer is frozen; owed asks
-  spent before the two silences count too. It puts the rest owed off
-  again, keeping when each was first put off, so past the first two
+  of a reply on the bus, as by running out its patience, since such a
+  thaw may be answered after whether the writer is frozen; owed asks
+  spent before the two silences count too. A reply, the manager's
+  refusal or the bus's word for a manager gone, comes within the
+  patience though not always at once, and keeps the connection, which
+  any other failure drops for the next call to make afresh. A step
+  puts the rest owed off again, keeping when each was first put off, so past the first two
   silences a step makes two spent asks at most, and no count of units
   that never answer, nor a step come late, can hold a writer for good:
   each put off since is served after it. One owed walked ahead of the

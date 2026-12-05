@@ -85,8 +85,8 @@
     {
       "id": "asked:rank",
       "in": "asked:drawer",
-      "name": "In Your Order",
-      "term": "Agents/order"
+      "name": "Rank",
+      "term": "Agents/rank"
     }
   ]
 }

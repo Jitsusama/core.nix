@@ -209,7 +209,7 @@ fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_th
         json!([
             {"name": "Open", "said": "2"},
             {"name": "On It", "said": "yes"},
-            {"name": "In Your Order", "said": "typing"},
+            {"name": "Rank", "said": "typing"},
         ])
     );
     assert_eq!(
