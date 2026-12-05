@@ -194,10 +194,10 @@ const WEEKDAYS: [&[&str]; 7] = [
 const BESIDE: usize = 4;
 
 /// The words of saying that may stand between his name and when he said
-/// it, as "Joel said on 22 Nov", "his words of 10:05", "Joel told me at
-/// 10:05" or "Joel said yesterday at 15:49", lower case: whom he said it
-/// to and which day, named beside the hour, still say when he said it.
-const SAYING: [&str; 29] = [
+/// it, as "Joel said on 22 Nov", "his own words of 10:05", "Joel told me
+/// at 10:05" or "Joel said yesterday at 15:49", lower case: whom he said
+/// it to and which day, named beside the hour, still say when he said it.
+const SAYING: [&str; 30] = [
     "said",
     "says",
     "wrote",
@@ -210,6 +210,7 @@ const SAYING: [&str; 29] = [
     "of",
     "from",
     "his",
+    "own",
     "words",
     "message",
     "verbatim",
@@ -248,6 +249,21 @@ const DENIALS: [&str; 10] = [
 /// The words making him who something goes to when just before his name,
 /// lower case: in "the note to Joel says it" the note says it, not he.
 const TO_WHOM: [&str; 2] = ["to", "for"];
+
+/// The claims of [`CLAIMS`] a note can make of itself, as "the note to
+/// Joel says" or "the message to Joel asked for": any other, as "Joel
+/// wants", is his alone.
+const NOTE_SAYS: [&str; 5] = [
+    "joel says",
+    "joel said",
+    "joel has said",
+    "joel asks for",
+    "joel asked for",
+];
+
+/// The marks [`unquoted`] leaves on both sides of three dots for a quoted
+/// name, as "`a.md`" is read: a curly quote closes on its right-hand mark.
+const QUOTES_CLOSED: [char; 3] = ['"', '`', '\u{201d}'];
 
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
@@ -1047,20 +1063,38 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
     })
 }
 
-/// Whether a claim naming him as who says or rules, as "Joel says",
-/// follows a word of [`TO_WHOM`], as "the note to Joel says whether it's
-/// live": he is who the note goes to, and the note says it. The word
-/// must follow another with no stop or comma between, as "note" there: a
-/// "for" set off by one opens a clause of his saying, as "I held it, for
-/// Joel wants it green", and claims it. A claim by his possessive, as "we
-/// keep to Joel's rule", still claims his rule.
+/// Whether a claim of his saying, one of [`NOTE_SAYS`], follows a word of
+/// [`TO_WHOM`], as "the note to Joel says whether it's live": he is who
+/// the note goes to, and the note says it. The word must follow another
+/// ending in a letter or a digit, as "note", or a named one: a word in
+/// brackets, as "(T6E7X6)", or one quoted whole, as "`a.md`", nothing
+/// glued to its quotes. A "for" set off by any other mark, a stop, comma,
+/// dash or stray quote, a quote glued to another mark, as "shut,`ok`", a
+/// bracket closing more than one word, or a mark not thought of, opens a
+/// clause of his saying, as "I held it, for Joel said so", and claims
+/// it. A "for" set off by nothing, as "I held it for Joel said so", reads
+/// as a note's, its words those of "the draft for Joel said", and is
+/// missed, as is one after any quoted word, read as three dots whatever
+/// it holds. A note says or asks; it doesn't want or rule, so "the fix I
+/// asked for Joel wants merged" still claims, as does his possessive, as
+/// "we keep to Joel's rule".
 fn addressed(before: &str, phrase: &str) -> bool {
     let mut last = before.split_whitespace().rev();
     let to_whom = last.next().is_some_and(|word| TO_WHOM.contains(&word));
-    let follows = last
-        .next()
-        .is_some_and(|word| word.ends_with(char::is_alphanumeric));
-    phrase.starts_with("joel ") && to_whom && follows
+    let follows = last.next().is_some_and(|word| {
+        let named = match word.strip_suffix([')', ']']) {
+            Some(inner) => inner.strip_prefix(['(', '[']),
+            None => Some(word),
+        };
+        let quoted = |mark: &char| {
+            word.strip_prefix(*mark)
+                .and_then(|word| word.strip_suffix(*mark))
+                == Some("...")
+        };
+        named.is_some_and(|word| word.ends_with(char::is_alphanumeric))
+            || QUOTES_CLOSED.iter().any(quoted)
+    });
+    NOTE_SAYS.contains(&phrase) && to_whom && follows
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
