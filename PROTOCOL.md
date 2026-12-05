@@ -6386,7 +6386,10 @@ the hold's session runs in. With
 too, so its program's next exit as parked starts it again at once;
 that wake stands until then, whatever is named after. It is a
 connection's first and only ask, refused after a presence, its
-naming said on the node's log.
+naming said on the node's log. `mycelium holds self again --
+<program> <argument>...` asks it of the worker socket its shell was
+told, with `--at-once` for `at_once`, and prints the answer; told no
+worker socket it names nothing and says to use `holds <id> again`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
