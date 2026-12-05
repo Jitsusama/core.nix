@@ -101,6 +101,14 @@ pub trait Holds: Send + Sync + 'static {
     /// one of the [`MAKING_AT_ONCE`] turns: those waiting on it then hold
     /// no turn, which a get or a list of any other kind takes meanwhile.
     fn ready(&self, _kind: &str) {}
+    /// Every record of `kind` it holds, as a get or a list reads it in
+    /// its turn once [`Holds::ready`] has made ready what they share: of
+    /// what was made ready while that stands, so a get or a list makes
+    /// nothing anew in its turn where a watch's records would. A watch
+    /// reads [`records`](Holds::records), which this is unless it says.
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        self.records(kind)
+    }
 }
 
 /// `records` in the order `kind`'s are listed: by key, or newest first
@@ -287,7 +295,7 @@ fn list_answer(
     (kind, limit, fields): (String, Option<usize>, Option<&[String]>),
     begun: std::time::Instant,
 ) -> String {
-    let Some(records) = holds.records(&kind) else {
+    let Some(records) = holds.read_records(&kind) else {
         let mut refusal = refused(id, &Refusal::UnknownKind(kind));
         if let Some(fields) = refusal.as_object_mut() {
             fields.insert("took".to_owned(), took(begun));
@@ -523,7 +531,7 @@ fn got(holds: &impl Holds, keys: &[String]) -> Vec<Value> {
         .filter_map(|key| {
             let (kind, _) = key.split_once(':')?;
             if !by_kind.contains_key(kind) {
-                by_kind.insert(kind, holds.records(kind)?);
+                by_kind.insert(kind, holds.read_records(kind)?);
             }
             by_kind.get(kind)?.get(key).map(Record::value)
         })

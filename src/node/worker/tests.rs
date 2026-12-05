@@ -9,8 +9,10 @@ use serde_json::{Value, json};
 use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
+mod groups;
 mod hold;
 mod lend;
+mod own;
 mod reads;
 use super::*;
 use crate::store::memory::Memory;
@@ -86,11 +88,52 @@ fn a_fenced_lanes_message_names_the_process_the_kernel_knows_it_by() {
 
 #[test]
 fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
+    let long = format!("#repo/{}", "r".repeat(123));
+    let long_peer = format!("@{}", "P".repeat(128));
+    let many: Vec<String> = (0..65).map(|n| format!("#repo/r{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
     for (said, why) in [
         (message(NOW, &["@P9R1KI"], "hold"), "hold"),
         (message(NOW, &["@P9R1KI"], "pivot"), "pivot"),
-        (message(NOW, &["#machine"], "fyi"), "beyond"),
-        (message(NOW, &["#quest/wcjqsg"], "fyi"), "beyond"),
+        (message(NOW, &["#quest/wcjqsg"], "hold"), "hold"),
+        (message(NOW, &["#orchestration/wcjqsg"], "pivot"), "pivot"),
+        (message(NOW, &["#machine"], "fyi"), "whole machine's"),
+        (message(NOW, &["#MACHINE"], "fyi"), "whole machine's"),
+        (message(NOW, &["#global"], "fyi"), "whole machine's"),
+        (
+            message(NOW, &["#repo/mycelium", "#All"], "fyi"),
+            "whole machine's",
+        ),
+        // Every group of a kind at once reaches wider than the machine's.
+        (message(NOW, &["#quest"], "fyi"), "every group of its kind"),
+        (message(NOW, &["#Repo"], "fyi"), "every group of its kind"),
+        (
+            message(NOW, &["#orchestration"], "question"),
+            "every group of its kind",
+        ),
+        // Our round on #802 (F35): the receptors' network is as wide
+        // as a kind, and a hearer weighs a word there as a fact.
+        (message(NOW, &["#outside"], "fyi"), "receptors' network"),
+        (
+            message(NOW, &["#Outside/github"], "fyi"),
+            "receptors' network",
+        ),
+        // F42: a group of the mesh's shape that is too long says so,
+        // naming the bound.
+        (message(NOW, &[long.as_str()], "fyi"), "at most 128"),
+        // Our round on #819 (F40, F49): an address is bounded as a
+        // group is, a message goes to so many at most, and every
+        // peer's own group at once is a whole kind too.
+        (message(NOW, &[long_peer.as_str()], "fyi"), "at most 128"),
+        (message(NOW, &many, "fyi"), "at most 64 groups and peers"),
+        (message(NOW, &["#peer"], "fyi"), "every group of its kind"),
+        (message(NOW, &["#peer/p9r1ki"], "fyi"), "no group"),
+        // Our second round on the answer to a presence (F22): nor one
+        // under a peer's own, spelled from its address.
+        (message(NOW, &["@p9r1ki.under"], "fyi"), "no group"),
+        (message(NOW, &["quest/wcjqsg"], "fyi"), "no group"),
+        (message(NOW, &["#"], "fyi"), "no group"),
+        (message(NOW, &["#quest/a b"], "fyi"), "no group"),
         (message(NOW, &[], "fyi"), "list of groups"),
     ] {
         let refused =
@@ -578,10 +621,14 @@ fn whole_for_its_own_alone(sessions: &[Value]) {
     fields.sort();
     assert_eq!(
         fields,
-        ["address", "cwd", "machine", "state", "title"],
+        ["address", "machine", "presence", "since", "state", "title"],
         "another lane's is who and where it is alone: {another}"
     );
-    assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
+    assert_eq!(
+        another.pointer("/presence"),
+        Some(&json!({"cwd": "/world/trees/other"})),
+        "and where it works"
+    );
 }
 
 #[tokio::test]

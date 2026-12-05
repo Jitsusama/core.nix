@@ -138,12 +138,65 @@ pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
-/// How long a home node holds a worker's word that a session ended
-/// before carrying it out, for the session's return ([`End::ending`]):
-/// well past the moment a worker's node takes to say its session again,
-/// and short enough that a session that truly ended reads as living
-/// hardly longer. No longer without a measure showing the moment is.
-const ENDS_AFTER: Duration = Duration::from_secs(5);
+/// How long a home node holds a worker's word that a session ended,
+/// or a Have of its that doesn't name one it had, before carrying it
+/// out, for the session's return ([`End::ending`]). Two measures size
+/// it, both of 4 December 2026. A worker's node that reads its own
+/// fenced session as ended says it again within a second: 170 returns
+/// in eleven minutes, the longest 670 ms. And a worker's node replaced
+/// as it runs has no session until each says its presence again, 12 to
+/// 14 s on: a session tries its socket again 1, 3, 7, 15 and 31 s
+/// after it went and every 30 s from then, and the socket was gone
+/// 6 s. So a node back within 15 s is covered however its word came:
+/// its sessions have said their presence again by 15 s after they
+/// went. One gone longer is covered only where its link dropped with
+/// it and it had said no end of the session before: the session is
+/// then first held by its next link's Have, the hold counts from
+/// there, and the sessions' next try is at most 16 s off for a node
+/// back within 31 s. An end the node said before its link dropped is
+/// counted from that word whatever links come, so it is covered for
+/// a node back within 15 s alone. Past those its sessions go at 20 s
+/// and come back at their next try, which the log says with the time
+/// where the link that carried the end out also hears the return
+/// ([`End::returned`]); an end carried out with no link standing is
+/// said as it goes ([`settle_left`]), and its return is a new
+/// session's presence to the next link. And a session that truly
+/// ended reads as living that much longer. It is the least an end is
+/// held: one is carried out at the first look after, up to
+/// [`LOOK_EVERY`] on.
+const ENDS_AFTER: Duration = Duration::from_secs(20);
+
+/// How long a worker's presence of a session that stands through
+/// another worker waits for that one's end, as a session carried from
+/// one to the other does ([`End::moving`]): as long as an end is
+/// held and as long again and a few looks more, counted from its
+/// first word, since this link can't see when the other worker's
+/// link began to hold that end. So a session that comes up on the
+/// second worker up to 24 s before the first says it ended is kept.
+/// Past it the one that stands is no end being held, and the presence
+/// is let go as it was before any waited.
+const MOVES_WITHIN: Duration = Duration::from_secs(45);
+
+/// The most sessions whose words wait so, or waited their time out,
+/// that a link remembers at once.
+const MOST_MOVING: usize = 64;
+
+/// How long this end remembers an end it held and carried out, to say
+/// how long after it the session returned ([`End::ended`]): a return
+/// past the hold is the measure that says the hold is too short. It
+/// is this link's memory alone, so a return over a later link isn't
+/// said so. It is also how long after its link ended an end that
+/// link left is given up ([`settle_left`]).
+const RETURN_WATCHED: Duration = Duration::from_secs(10 * 60);
+
+/// How many ends carried out are remembered so at once.
+const MOST_ENDED: usize = 64;
+
+/// The most sessions a link holds a worker's own word of what reaches
+/// them for ([`End::spoke`]): a worker says what it likes, and each is
+/// held for the life of the link or until it says the session ended. One
+/// past these is reached by what was kept of its presence alone.
+const MOST_SPOKEN: usize = 1024;
 
 /// How many readings a pass over a worker's unkept words makes, while
 /// presence moves as each is made, before it leaves them to the next.
@@ -380,7 +433,8 @@ pub enum Frame {
 /// How a link ended without failing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ending {
-    /// The other end left.
+    /// The other end left, or this end ended a link that must begin
+    /// again ([`Homed`]).
     Left,
     /// The other end's machine handed over, and this end holds all it
     /// said, so the machine may be released.
@@ -414,6 +468,463 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
         );
     }
     exchange
+}
+
+/// Whom an end carries quests with, by what each machine declares of
+/// itself, whichever end dialled. A machine that is a worker, as a room
+/// is, carries them only with an end that has declared itself none, as
+/// the machine it works for does: rooms link with one another, and each
+/// served the others every quest it held, so a quest given to one room
+/// spread to them all. A machine that is no worker carries them with
+/// every end, each given only what is shared with it: an end that
+/// declares itself a worker, or has yet to declare anything, is served
+/// as a worker is ([`Exchange::for_worker`]), so a room that dials its
+/// home takes no more through it than the home gave it.
+///
+/// The other end's word for what it is decides nothing else, since a
+/// worker is one by its way in alone. Here it is bounded: a link is let
+/// in by a key, and an end saying falsely that it is no worker is heard
+/// as the worker's home is, so it reads the quests that worker shares
+/// and writes into them.
+///
+/// Nothing is kept of what the other end says of quests while none is
+/// carried with it. A link that comes to carry them after that, or whose
+/// ends come to carry them otherwise than they began, ends instead, and
+/// is made again: each end then says all it shares anew, where an ask
+/// let go is never asked again and a file said once is said again only
+/// as it changes.
+///
+/// A lasting end waits on nothing where the link is a worker's by its
+/// way in ([`Connection::worker`]), as a maker's link to a room is: that
+/// end is served what it was given from the link's opening, as that way
+/// in served it before this rule, whatever it has yet to declare, and
+/// nothing it comes to declare moves that. A new room's node is often
+/// slow to answer as its first link opens, and the quests given to it
+/// would else wait a keep on it.
+///
+/// Two ends are known by more than what they declare. The end that said
+/// in its hello that it releases this machine made it, so a worker
+/// shares with it though it declares nothing, as a home with no
+/// declaration written does. And an end whose own node has yet to
+/// answer says nothing of a quest for its first keep ([`KEEP_EVERY`]),
+/// while a lasting end waits on it: a node that is only slow as the
+/// link opens answers at that keep, and both then begin as it says,
+/// with nothing let go and no link ended. Past that keep the end speaks
+/// of its quests undeclared, and is served as a worker from its first
+/// word of one. It waits no longer either once the other end speaks of
+/// a quest, as an end on a build before this rule does as the link
+/// opens: let go, that word ended the link at the keep, and again at
+/// each keep after while the node stayed silent.
+/// What the way this end reached the other by makes of that end.
+#[derive(Clone, Copy, Debug)]
+enum Reached {
+    /// Nothing: it is what it declares.
+    AsItDeclares,
+    /// A worker ([`Connection::worker`]), as a maker reaches a room.
+    AsAWorker,
+}
+
+impl Reached {
+    /// By a way in that makes the other end a `worker`, or doesn't.
+    const fn by(worker: bool) -> Self {
+        if worker {
+            Self::AsAWorker
+        } else {
+            Self::AsItDeclares
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Homed {
+    here: Here,
+    there: There,
+    course: Course,
+    /// Whether the other end said in its hello that it releases this
+    /// machine, as only the end that made it does.
+    made: bool,
+    /// What the way in makes of the other end.
+    reached: Reached,
+    /// What this end was when the log last heard why it carries nothing.
+    told: Option<Here>,
+    /// Whether the log has heard that this end keeps its handover back.
+    held_said: bool,
+    /// Whether the log has heard that the other end's handover proves
+    /// nothing here, which an older end says at every keep.
+    unheard_said: bool,
+}
+
+/// What this end's own machine is, as this end last said it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Here {
+    /// No node stands behind this end, as behind none a node or
+    /// `mycelium link` runs, only a test's: it isn't judged, and carries
+    /// what it was given with every end.
+    Unjudged,
+    /// Its node has yet to answer, no keep has gone by since the link
+    /// opened and the other end has said nothing of a quest: it says
+    /// nothing of one until either does.
+    Asking,
+    /// It has yet to say, as while its node is too slow to answer, and is
+    /// taken for a worker until it does.
+    Unsaid,
+    /// It declares itself a worker ([`crate::declared::Declared::is_worker`]),
+    /// or did when it last declared anything: a declaration that can't be
+    /// read makes no worker a lasting machine.
+    Worker,
+    /// It declares itself no worker, or has declared nothing at all.
+    Lasting,
+}
+
+impl Here {
+    /// What an end is as its link opens, with a node `behind` it or
+    /// not, linked with the end that `made` its machine or with
+    /// another. A made machine's end waits on no keep: it shares with a
+    /// maker that declares no worker, or nothing, whatever its own node
+    /// comes to say.
+    const fn opening(behind: bool, made: bool) -> Self {
+        match (behind, made) {
+            (false, _) => Self::Unjudged,
+            (true, true) => Self::Unsaid,
+            (true, false) => Self::Asking,
+        }
+    }
+
+    /// What the log calls it.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Unjudged => "not judged",
+            Self::Asking => "waiting on its node",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+        }
+    }
+}
+
+/// What the other end's machine is taken for, by its own word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum There {
+    /// It has yet to say its machine, which an end that takes facts does
+    /// as the link opens.
+    Unheard,
+    /// It said its machine and never what that declares, as an end whose
+    /// node is too slow to answer does, and nothing of a quest: it is
+    /// waited on.
+    Awaited,
+    /// It went on to speak of a quest, still declaring nothing, and is
+    /// served as a worker until it declares itself.
+    Unsaid,
+    /// It declared itself a worker when it last declared anything: a
+    /// declaration that reads as nothing after that makes it no more.
+    Worker,
+    /// It declares itself no worker, and that stands
+    /// ([`declared_heard::DeclaredHeard`]).
+    Lasting,
+    /// It declares nothing that stands and was no worker by its last
+    /// word: its node answered so, what it declared lapsed, or it takes
+    /// no facts and so can say nothing.
+    Nothing,
+}
+
+impl There {
+    /// What the other end is as the link opens: one that takes `facts`
+    /// has yet to say its machine, and one that takes none never will.
+    const fn opening(facts: bool) -> Self {
+        if facts { Self::Unheard } else { Self::Nothing }
+    }
+
+    /// What the log calls it.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Unheard => "unheard",
+            Self::Awaited => "waited on",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+            Self::Nothing => "declaring nothing",
+        }
+    }
+}
+
+/// How an end carries quests with the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Carrying {
+    /// As the link was made: every quest shared, or on a worker's link
+    /// only those given.
+    AsMade,
+    /// As with a worker, whatever the link's way in.
+    AsWorker,
+}
+
+/// Where a link stands in carrying quests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Course {
+    /// This end shares no quest at all.
+    Idle,
+    /// It carries none with the other end yet, and has `let_go` of
+    /// something that end said of one, or of nothing.
+    Waiting { let_go: bool },
+    /// It carries them.
+    Carrying(Carrying),
+    /// What it would carry moved, so the link ends.
+    Over,
+}
+
+/// What [`Homed::settle`] moved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rehomed {
+    /// The link began to carry quests.
+    Began(Carrying),
+    /// It would begin now, and let go of what it would have to hear.
+    Again,
+    /// It would carry them otherwise than as it began, which is given,
+    /// or no longer.
+    Moved(Carrying),
+}
+
+impl Homed {
+    /// An end that has said and heard nothing yet, which `shares` quests
+    /// or none, `here` and `there` as each end opens, with an other end
+    /// that `made` this machine by its hello or didn't, and that this
+    /// end `reached` as a worker by its way in or didn't.
+    fn new(shares: bool, here: Here, there: There, made: bool, reached: Reached) -> Self {
+        Self {
+            here,
+            there,
+            course: if shares {
+                Course::Waiting { let_go: false }
+            } else {
+                Course::Idle
+            },
+            made,
+            reached,
+            told: None,
+            held_said: false,
+            unheard_said: false,
+        }
+    }
+
+    /// Keeps what this end's `machine` is, as it is said: through its
+    /// node's silence, what it was before, and a worker through a
+    /// declaration that reads as nothing too, since one that can't be
+    /// read does.
+    fn said(&mut self, machine: &Machine) {
+        self.here = match (self.here, &machine.declared) {
+            (Here::Unjudged, _) => Here::Unjudged,
+            (_, Some(declared)) if declared.is_worker() => Here::Worker,
+            (_, Some(_)) => Here::Lasting,
+            (Here::Asking | Here::Unsaid, None) if machine.declares_nothing => Here::Lasting,
+            (here, None) => here,
+        };
+    }
+
+    /// Marks that a keep has gone by, or that the other end spoke of a
+    /// quest, so an end whose node has yet to answer waits on it no
+    /// longer, and says whether that moved it.
+    fn kept(&mut self) -> bool {
+        let waited = self.here == Here::Asking;
+        if waited {
+            self.here = Here::Unsaid;
+        }
+        waited
+    }
+
+    /// Marks that the other end spoke of a quest, so one waited on is
+    /// waited on no longer, nor is this end's own node, and says whether
+    /// that moved either.
+    fn spoke(&mut self) -> bool {
+        let waited = self.there == There::Awaited;
+        if waited {
+            self.there = There::Unsaid;
+        }
+        waited | self.kept()
+    }
+
+    /// Keeps what the other end is taken to `declare` now, which stands
+    /// through a short silence of its node's and goes after it, or at
+    /// once where its node answered that it declares `nothing`. A worker
+    /// stays one through either, as this end's own machine does
+    /// ([`Self::said`]): a room whose declaration reads as nothing for
+    /// one keep would otherwise be shared with as the person's own.
+    fn heard(&mut self, declared: Option<&crate::declared::Declared>, nothing: bool) {
+        self.there = match (declared, self.there) {
+            (Some(declared), _) if declared.is_worker() => There::Worker,
+            (Some(_), _) => There::Lasting,
+            (None, There::Worker) => There::Worker,
+            (None, _) if nothing => There::Nothing,
+            (None, There::Unheard) => There::Awaited,
+            (None, There::Lasting) => There::Nothing,
+            (None, there) => there,
+        };
+    }
+
+    /// How this end would carry quests with the other now, if it would.
+    const fn now(&self) -> Option<Carrying> {
+        match (self.here, self.there) {
+            (Here::Unjudged, _)
+            | (Here::Lasting, There::Lasting | There::Nothing)
+            | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
+            (Here::Lasting, _) if matches!(self.reached, Reached::AsAWorker) => {
+                Some(Carrying::AsMade)
+            }
+            (Here::Unsaid | Here::Worker, There::Nothing) if self.made => Some(Carrying::AsMade),
+            (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            (Here::Lasting, There::Unheard | There::Awaited)
+            | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
+        }
+    }
+
+    /// Moves the link's course to what either end last said, and says
+    /// what moved.
+    fn settle(&mut self) -> Option<Rehomed> {
+        let (course, settled) = match (self.course, self.now()) {
+            (Course::Waiting { let_go: false }, Some(carrying)) => {
+                (Course::Carrying(carrying), Rehomed::Began(carrying))
+            }
+            (Course::Waiting { let_go: true }, Some(_)) => (Course::Over, Rehomed::Again),
+            (Course::Carrying(began), now) if now != Some(began) => {
+                (Course::Over, Rehomed::Moved(began))
+            }
+            _ => return None,
+        };
+        self.course = course;
+        Some(settled)
+    }
+
+    /// Whether this end shares quests and carries none with the other
+    /// now, so nothing is said or heard of one.
+    const fn apart(&self) -> bool {
+        matches!(self.course, Course::Waiting { .. } | Course::Over)
+    }
+
+    /// Marks that this end keeps its handover back, and says whether the
+    /// log has yet to hear so.
+    const fn keeps_back(&mut self) -> bool {
+        !std::mem::replace(&mut self.held_said, true)
+    }
+
+    /// Marks that the other end's handover went unheard, and says
+    /// whether the log has yet to hear so.
+    const fn unheard_said(&mut self) -> bool {
+        !std::mem::replace(&mut self.unheard_said, true)
+    }
+
+    /// Whether the link ends, to be made again.
+    const fn over(&self) -> bool {
+        matches!(self.course, Course::Over)
+    }
+
+    /// Marks that something the other end said of a quest was let go,
+    /// and says whether it is the first on this link.
+    fn lets_go(&mut self) -> bool {
+        let first = self.course == Course::Waiting { let_go: false };
+        if first {
+            self.course = Course::Waiting { let_go: true };
+        }
+        first
+    }
+
+    /// Why this end carries no quest with `other`, where the log hasn't
+    /// heard so since this end last said what it is. Nothing while the
+    /// other end has yet to say its machine, which is no time at all.
+    fn apart_said(&mut self, other: &str) -> Option<String> {
+        let waits = matches!(self.course, Course::Waiting { .. }) && self.there != There::Unheard;
+        if !waits || self.told == Some(self.here) {
+            return None;
+        }
+        self.told = Some(self.here);
+        Some(match self.here {
+            Here::Asking => format!(
+                "this machine's node has yet to say what it declares, so its end says nothing \
+                 of a quest to {other} until it does, {other} speaks of one, or a keep of {}s \
+                 has gone by",
+                KEEP_EVERY.as_secs()
+            ),
+            Here::Unsaid => format!(
+                "this machine's node has yet to say what it declares, so its end shares no \
+                 quest with {other}, which hasn't declared itself no worker, until it does"
+            ),
+            Here::Lasting => format!(
+                "{other} said its machine with nothing declared, as an end whose node has yet \
+                 to answer does, so no quest is shared with it until it declares itself or \
+                 speaks of one"
+            ),
+            _ => format!(
+                "this machine declares itself a worker, and {other} hasn't declared itself no \
+                 worker, so no quest is shared with it"
+            ),
+        })
+    }
+
+    /// What the log is told as the link ends for carrying quests with
+    /// `other` otherwise than it `began`: how it carried them, how it
+    /// would now, and what each end was last taken for, so a link that
+    /// keeps ending says why in one line.
+    fn moved_said(&self, began: Carrying, other: &str) -> String {
+        let carried = |carrying| match carrying {
+            Some(Carrying::AsMade) => "as the link was made",
+            Some(Carrying::AsWorker) => "as with a worker",
+            None => "with nobody",
+        };
+        format!(
+            "quests were shared with {other} {}, and would be shared {} now that this machine \
+             is {} and {other} is {}, so the link ends to begin again",
+            carried(Some(began)),
+            carried(self.now()),
+            self.here.word(),
+            self.there.word()
+        )
+    }
+
+    /// What the log is told as the link begins `carrying` quests with
+    /// `other`, where it is other than a lasting machine sharing as it
+    /// was made to.
+    fn began_said(&self, carrying: Carrying, other: &str) -> Option<String> {
+        let here = match self.here {
+            Here::Unsaid => "whose node has yet to say what this machine declares",
+            _ => "a worker's",
+        };
+        match (self.here, self.there, carrying) {
+            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
+                "{other} declares itself no worker, so this end, {here}, shares its quests \
+                 with it"
+            )),
+            (Here::Unsaid | Here::Worker, ..) => Some(format!(
+                "{other} declares nothing and said in its hello that it releases this \
+                 machine, as the end that made it does, so this end, {here}, shares its \
+                 quests with it"
+            )),
+            (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
+                "{other} spoke of a quest having said nothing of what its machine declares, \
+                 as an end whose node doesn't answer does, so until that node answers it is \
+                 shared only the quests given to it, and of what it says of one only what \
+                 it was given to write is taken, as with a worker, though no quest it names \
+                 is taken up as one it began"
+            )),
+            (_, _, Carrying::AsWorker) => Some(format!(
+                "{other} declares itself a worker, so it is shared only the quests given to \
+                 it, and of what it says of one only what it was given to write is taken, a \
+                 quest it began among them"
+            )),
+            (_, _, Carrying::AsMade) => None,
+        }
+    }
+}
+
+/// What the log is told of `say`, the first thing `other` said of a
+/// quest while this end carried none with it.
+fn unheard_share(other: &str, say: &Say) -> String {
+    let what = match say {
+        Say::Shares { .. } => "said which quests it shares",
+        Say::Holds { .. } => "said what it holds of a quest",
+        Say::Want { .. } => "asked for a file",
+        Say::Piece { .. } | Say::File { .. } => "sent a file",
+    };
+    format!(
+        "{other} {what}, which is let go with all it says of quests while none is shared \
+         with it; a link that comes to share them ends to begin again, so each is said anew"
+    )
 }
 
 /// Runs this end of a link until the other end leaves, then marks every
@@ -471,10 +982,13 @@ async fn run_paced(
         releases,
         hello_within,
     )
-    .await?;
-    pinned(&store, named.as_deref(), way.as_deref(), &other.machine)?;
+    .await
+    .map_err(turned_away)?;
+    pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
-    let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
+    let (claim, asked_before) = takeover::claimed(&store, &other.machine)
+        .await
+        .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
     // ago that link was: it kept what it held within the hour of its
@@ -499,6 +1013,14 @@ async fn run_paced(
     let (starters, mut learned) = started::Starters::new();
     let inboxes = starting.as_ref().map(|starting| starting.steers.clone());
     let gates = gates_of(starting.as_ref());
+    // A worker's alone: only its link lets a message wait, and what is
+    // taken is labelled by the link that takes it, so a link of the
+    // same name that is no worker's leaves what waited to lapse.
+    let taken_up = if worker {
+        waited_before(&store, &other.machine)
+    } else {
+        waiting::Waiting::default()
+    };
     let mut end = End {
         store,
         here: membership.hello().machine,
@@ -524,6 +1046,13 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        homed: Homed::new(
+            shares.is_some(),
+            Here::opening(starting.is_some(), other.releases),
+            There::opening(membership.hello().facts && other.facts),
+            other.releases,
+            Reached::by(worker),
+        ),
         lender: lends_to(starting.as_ref(), worker || releases),
         housed: if matches!(
             starting
@@ -558,18 +1087,25 @@ async fn run_paced(
         has: HashSet::new(),
         held_back,
         routes: HashMap::new(),
+        spoken: HashMap::new(),
         sent: BTreeMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
-        waiting: waiting::Waiting::default(),
+        waiting: taken_up,
         ending: BTreeMap::new(),
-        longest_return: Duration::ZERO,
+        lived: HashSet::new(),
+        unnamed: Unnamed::default(),
+        moving: BTreeMap::new(),
+        longest_return: None,
+        ended: VecDeque::new(),
         stripped: BTreeMap::new(),
         renamed: BTreeMap::new(),
         told_refused: HashSet::new(),
+        told_by_id: VecDeque::new(),
+        opened: now(),
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
@@ -579,10 +1115,15 @@ async fn run_paced(
         _claim: claim,
     };
 
-    // A link that fails as it opens leaves as one failing later does.
+    // A link that fails as it opens leaves as one failing later does,
+    // keeping again what it took up of what waited, which it hasn't
+    // judged and the store no longer keeps.
     if let Err(error) = end.open(&mut writing).await {
         end.keep_tally(&writing.tally);
-        return end.leave(Err(error));
+        let waited = end.leave_waiting();
+        let result = end.leave(Err(error));
+        end.watch_left(Vec::new(), waited);
+        return result;
     }
     let _handing = handing_through(&end.lender, &end.said).map(|lender| {
         hands::Handing::start(
@@ -632,6 +1173,9 @@ async fn run_paced(
             if end.handover.done {
                 break Ok(Ending::HandedOver);
             }
+            if end.homed.over() {
+                break Ok(Ending::Left);
+            }
         }
     };
     // Raced whole, so a link held in a write that never goes through
@@ -645,9 +1189,46 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
-    end.leave_waiting();
-    end.end_held(true);
-    end.leave(result)
+    let waited = end.leave_waiting();
+    let held = end.leave_held();
+    let result = end.leave(result);
+    end.watch_left(held, waited);
+    result
+}
+
+/// The messages of `machine`'s that waited for a presence as its last
+/// link ended, taken up to be judged by this one as its presences
+/// come and at each look, each by the time it first came, and said.
+/// A link takes them up holding the machine's claim, so one link
+/// judges each.
+fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
+    let mut waiting = waiting::Waiting::default();
+    // More than one link holds are kept only where a link ended with
+    // some still kept, which none does as links take turns today:
+    // the oldest then go, said, as when too many wait on one link.
+    let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
+        .filter_map(|(came, id, body)| waiting.hold(came, id, body))
+        .map(|id| cut(&id))
+        .collect();
+    let ids: Vec<String> = waiting.ids().iter().map(|id| cut(id)).collect();
+    if !ids.is_empty() {
+        said!(
+            "the link with {machine} takes up {} of its messages that waited for a presence \
+             as its last link ended: {}",
+            ids.len(),
+            ids.join(", ")
+        );
+    }
+    if !let_go.is_empty() {
+        said!(
+            "{} more of {machine}'s messages waited as its links ended than the {} a link \
+             holds, so the oldest aren't taken up: {}",
+            let_go.len(),
+            waiting::MOST,
+            let_go.join(", ")
+        );
+    }
+    waiting
 }
 
 /// When a link keeps what it said, a minute on since the start has just
@@ -884,9 +1465,52 @@ fn say_skipped(machine: &str, unread: &Unread, skipped: &mut Skipped) -> Option<
     Some(said)
 }
 
+/// The names what waits of a worker's is judged by before it is judged
+/// whole, each in lower case, as one reading of presence has them
+/// ([`End::named`]).
+#[derive(Default)]
+struct Named {
+    /// Every name a session of the worker's, or one standing
+    /// elsewhere, answers to: a message signed with none of them has
+    /// no presence to be judged by, so it waits on.
+    any: HashSet<String>,
+    /// Each name a session standing elsewhere answers to, with that
+    /// session and the machine it lives through, none where here.
+    elsewhere: HashMap<String, (String, Option<String>)>,
+    /// Each name a session of the worker's is kept without, as one
+    /// elsewhere holds it ([`End::stripped`]).
+    without: HashSet<String>,
+}
+
+impl Named {
+    /// Whether `name`, which one that waits is signed with, is a
+    /// session's elsewhere while none of the worker's is yet kept
+    /// without it. Refused now, its words would go no further and
+    /// nobody would be told, since only a session kept without the
+    /// name is ([`End::tell_refused`]); and which comes first, a look
+    /// or the worker's presence listing the name, is chance. So it
+    /// waits on for that presence as it would for its own, within its
+    /// time.
+    fn untold(&self, name: &str) -> bool {
+        self.elsewhere.contains_key(name) && !self.without.contains(name)
+    }
+}
+
 /// The first [`WORD_SHOWN`] characters of `word`.
 fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
+}
+
+/// A waiting message's `id` as a line says it: whole where the mesh
+/// could have written it ([`quoted`]), so a search finds each line of
+/// its story, and otherwise cut as any word another end says is, and
+/// said to be cut, so two that begin alike aren't read as one.
+fn id_said(id: &str) -> String {
+    if quoted(id) {
+        id.to_owned()
+    } else {
+        format!("{} (cut from {} bytes)", cut(id), id.len())
+    }
 }
 
 /// A frame this end can't read but the link can carry on past, by its
@@ -1393,6 +2017,30 @@ impl fmt::Display for Unanswered {
 
 impl std::error::Error for Unanswered {}
 
+/// The link was turned away as it began, before it stood: its hello was
+/// refused, said another machine than its way in reaches, or its claim
+/// to the machine wasn't had, in the words that say which.
+#[derive(Debug)]
+struct TurnedAway(String);
+
+impl fmt::Display for TurnedAway {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for TurnedAway {}
+
+/// `error`, which ended a link as it began, marked as ending it before
+/// it stood ([`never_stood`]); one that says no link came up at all
+/// ([`never_up`]) says so already and is left as it is.
+fn turned_away(error: io::Error) -> io::Error {
+    if never_up(&error) {
+        return error;
+    }
+    io::Error::new(error.kind(), TurnedAway(error.to_string()))
+}
+
 /// Our hello, written to an end that closed before it was taken, which
 /// is a way in that ended before any link came up, as a provider's that
 /// says its machine is gone and exits may.
@@ -1436,6 +2084,18 @@ pub fn never_up(error: &io::Error) -> bool {
         || error
             .get_ref()
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Unanswered>)
+}
+
+/// Whether a link ended in `error` before it stood: none came up
+/// ([`never_up`]), or the other end answered and the link was turned
+/// away as it began, its hello refused or its machine not the one its
+/// way in reaches. A link that stood and then failed isn't one.
+#[must_use]
+pub fn never_stood(error: &io::Error) -> bool {
+    never_up(error)
+        || error
+            .get_ref()
+            .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
 }
 
 /// A living session's presence as last sent, judged by what of it far
@@ -1535,6 +2195,12 @@ struct End<S> {
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
     routes: HashMap<String, Value>,
+    /// What each session of its own a worker sent says it is reached by
+    /// ([`usable::Reached`]), as it last said and before any of it was
+    /// judged, so a message for a peer no presence names goes to the
+    /// worker whose session says that address, whatever was kept of its
+    /// presence. No more than [`MOST_SPOKEN`] sessions' are held.
+    spoken: HashMap<String, usable::Reached>,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// Each living session's presence as last heard, so a patch the other
@@ -1549,6 +2215,11 @@ struct End<S> {
     /// The realm's folder of held sessions on this machine, if this end
     /// says which hold its sessions.
     held: Option<PathBuf>,
+    /// The sessions whose presence this link put in the store and no
+    /// end of theirs has taken out since: what this link remembers of
+    /// its own puts, not what the store keeps through the machine,
+    /// which an earlier link's puts are part of too
+    /// ([`Self::kept_through`]).
     carried: HashSet<String>,
     /// The presences the other end sent that the store refused, each
     /// with its leases, by session: one that still lives here, carried
@@ -1561,21 +2232,48 @@ struct End<S> {
     /// they came, each judged again as its presences come and at each
     /// look, and let go once it has waited long enough ([`waiting`]).
     waiting: waiting::Waiting,
-    /// The sessions a worker said ended that this end, a home node's,
-    /// hasn't yet let go, each with when its end first came. A worker's
-    /// node on an older build reads its own fenced session as ended for
-    /// a moment and says it again, and an end carried out at once had
-    /// every machine see the session go and come back. So each is held
-    /// [`ENDS_AFTER`], and dropped where the session's presence comes
-    /// first; it is carried out at the first look after, when a Have
-    /// comes, and as the link ends, so nothing a worker said had ended
-    /// outlives its link. Only a session held through this link is here,
-    /// so a worker can't fill it.
-    ending: BTreeMap<String, tokio::time::Instant>,
+    /// The sessions a worker said ended, or had and left out of a Have,
+    /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
+    /// worker's node on an older build reads its own fenced session as
+    /// ended for a moment and says it again, and one replaced as it
+    /// runs opens its link with no session to name until each says its
+    /// presence again; an end carried out at once had every machine
+    /// see the session go and come back. So each is held
+    /// [`ENDS_AFTER`], and dropped where the session returns first
+    /// ([`Self::returned`]); it is carried out at the first look after,
+    /// though not while a word of its session waits to be judged
+    /// ([`Self::unkept`]), which settles it. One that can't be carried
+    /// out is tried again, ever less often. Those held as the link
+    /// ends outlive it ([`Self::leave_held`]). Only a session the
+    /// store keeps through this machine's link is here
+    /// ([`Self::kept_through`]), so a worker can't fill it.
+    ending: BTreeMap<String, HeldEnd>,
+    /// The sessions the store kept through this machine as its Have
+    /// came, which the Have named as living: ones an earlier link
+    /// left, whose end is one to hold though this link has put no
+    /// presence of them yet ([`Self::kept_through`]). Every other the
+    /// store kept then has its end held from the Have.
+    lived: HashSet<String>,
+    /// How the sessions a Have left unnamed have fared since, said in
+    /// one line once the last of them is settled
+    /// ([`Self::unnamed_settled`]).
+    unnamed: Unnamed,
+    /// The sessions a worker spoke for while each stood through
+    /// another worker ([`Moving`]): its word waits among the unkept
+    /// for that one's end, no longer than [`MOVES_WITHIN`], and one
+    /// that waited its time out is remembered, so saying it again
+    /// starts no new wait. At most [`MOST_MOVING`].
+    moving: BTreeMap<String, Moving>,
     /// The longest a session a worker said had ended took to return,
     /// said as it grows, so the log holds the measure the hold is sized
     /// by without a line for every return.
-    longest_return: Duration,
+    longest_return: Option<Duration>,
+    /// The sessions whose held end this end carried out as its time
+    /// came, within [`RETURN_WATCHED`], the latest [`MOST_ENDED`] of
+    /// them, each with when its end first came: a presence of one kept
+    /// after says how long the session took to return, and how far
+    /// past the hold that was.
+    ended: VecDeque<(String, tokio::time::Instant)>,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -1587,8 +2285,16 @@ struct End<S> {
     /// changes, and an idle session doesn't.
     renamed: BTreeMap<String, Frame>,
     /// Each session told its words signed with a name went no further,
-    /// with that name, so it is told once for as long as the link stands.
+    /// with that name, so what it said before the link opened is told
+    /// once for as long as the link stands ([`Self::tell_refused`]).
     told_refused: HashSet<(String, String)>,
+    /// Each telling this link wrote by a word's id in the last minute,
+    /// with when: a word said again within it is told once, and no more
+    /// than [`TOLD_A_MINUTE`] are written so.
+    told_by_id: VecDeque<(i64, String)>,
+    /// When this link opened, in milliseconds of the wall clock, which
+    /// tells a worker's word said since from one its catch-up brings.
+    opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
     /// was told why, so it is said once for as long as the link stands;
     /// none where this end's node is another's worker, so tells no link
@@ -1632,6 +2338,8 @@ struct End<S> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// Whether this end carries quests with the other now.
+    homed: Homed,
     _claim: Claim,
 }
 
@@ -1866,7 +2574,7 @@ impl<S: Store> End<S> {
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended.
     fn leave(&self, result: io::Result<Ending>) -> io::Result<Ending> {
-        let left = now();
+        let left = left_now();
         // Had the link died outright, the last minute's mark would stand.
         let _ = self
             .store
@@ -2078,37 +2786,88 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
-        if let Frame::Presence { session, .. } = &frame {
-            self.returned(session);
+        let spoke = self.worker && self.spoke(&frame);
+        self.take_as_judged(frame, writing).await?;
+        // What a worker's session says it is reached by stands however
+        // its presence was taken, as said, without a name, or not at
+        // all, so what was held back for it goes now.
+        self.send_held_back(spoke, writing).await
+    }
+
+    /// Takes what the other end has: the `messages` it holds and the
+    /// sessions `living` there, where it names them. What an earlier
+    /// link to that machine left out of reach is settled now: those
+    /// still living come again as presences, and the rest have ended.
+    /// An end that names none can't say, so all go, and the living come
+    /// again. A worker's at its home node go only after a while, as one
+    /// it said had ended does, and what its living sessions said before
+    /// they were reached by still counts ([`Self::spoke_before`]).
+    async fn take_have(
+        &mut self,
+        messages: Vec<String>,
+        living: Option<Vec<String>>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let living: HashSet<String> = living.into_iter().flatten().collect();
+        if self.holds_ends() {
+            self.hold_unnamed(&living);
+        } else {
+            store::let_go(&self.store, &self.other, |session| living.contains(session));
         }
-        if self.worker
-            && let Some(refused) = self.refused_of_worker(&frame).await
-        {
+        if self.worker {
+            self.spoke_before(&living);
+        }
+        self.has.extend(messages);
+        self.catch_up(writing).await
+    }
+
+    /// Takes `frame` as this end judges it: a worker's is refused where
+    /// it may not say it, and any other is taken as said.
+    async fn take_as_judged(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let refused = if self.worker {
+            self.refused_of_worker(&frame).await
+        } else {
+            None
+        };
+        if let Some(refused) = refused {
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
             Frame::Hello(_) => return Err(refusal("the other end said hello twice".to_owned())),
-            Frame::Have { messages, living } => {
-                // What an earlier link to that machine left out of reach is
-                // settled now: those still living come again as presences,
-                // and the rest have ended. An end that names none can't
-                // say, so all go, and the living come again.
-                let living: HashSet<String> = living.into_iter().flatten().collect();
-                self.end_held(true);
-                store::let_go(&self.store, &self.other, |session| living.contains(session));
-                self.has.extend(messages);
-                self.catch_up(writing).await?;
-            }
+            Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // Made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
-            Frame::Ended { session } if self.holds_ends() && self.routes.contains_key(&session) => {
+            Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
+                // A word of it from before its end that couldn't be
+                // kept goes as the end is held, so no look puts it
+                // inside the hold.
+                self.unkept.remove(&session);
+                self.moving.remove(&session);
+                self.spoken.remove(&session);
+                // Nor does the presence it last said whole come back as
+                // a name it was kept without comes free
+                // ([`Self::names_back`]): that word is from before its
+                // end, and kept again it would read as its return.
+                self.renamed.remove(&session);
                 // Counted from the first, so saying it again holds it
                 // no longer.
-                (self.ending.entry(session)).or_insert_with(tokio::time::Instant::now);
+                (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
+            // What is said of a quest is let go while none is carried
+            // with the other end, an ask among it, so this arm stands
+            // ahead of the paced one.
+            Frame::Share(say) if self.apart_at_a_share() => {
+                if self.homed.lets_go() {
+                    said!("{}", unheard_share(&self.other, &say));
+                }
+            }
             // A paced end reads a file asked for in its turn, not as it
             // is asked ([`Self::read`]).
             Frame::Share(Say::Want { quest, file, at }) if self.outbox.paced() => {
@@ -2282,25 +3041,77 @@ impl<S: Store> End<S> {
 
     /// Tells each of the worker's sessions kept without `from`, a name a
     /// session elsewhere answers to, that words `id` signed with it went
-    /// no further, once for each name while the link stands. Any of them
-    /// may have said them, as a message names no session, so none is told
-    /// it did. Each still hears what is sent to its own address, so it
-    /// learns why nothing it signs so is answered, rather than its askers
-    /// and itself waiting on words that can't come.
-    fn tell_refused(&mut self, id: &str, from: &str, presences: &[store::Presence]) {
+    /// no further. Any of them may have said them, as a message names no
+    /// session, so none is told it did. Each still hears what is sent to
+    /// its own address, so it learns why nothing it signs so is answered,
+    /// rather than its askers and itself waiting on words that can't
+    /// come.
+    ///
+    /// Each word sent since the link opened is told, by the time its id
+    /// opens with: a send there reads as sent, so a lane told of the
+    /// first alone took every one after for heard. What it sent before
+    /// comes all at once as the link catches up, so that is told once for
+    /// each name while the link stands, which says all it signs so goes
+    /// nowhere. The time is the worker's clock against this machine's: a
+    /// worker's running behind tells it once for the name, as before, and
+    /// one running ahead tells each word its catch-up brings.
+    ///
+    /// A worker says what it likes, and each telling is a finding written
+    /// here, so they are bounded: sessions heard by one address are told
+    /// there once, a word said again within a minute is told by its id
+    /// once, one whose id isn't as the mesh writes ids is never told by
+    /// it, and a link writes no more than [`TOLD_A_MINUTE`] tellings by
+    /// id a minute, the oldest forgotten, as a worker's wakes are. Only a
+    /// telling the store kept counts, toward that and as told, so a word
+    /// nobody is told of spends nothing. Answers with how many tellings
+    /// were written, and why any weren't by the word's id, for the log.
+    fn tell_refused(
+        &mut self,
+        id: &str,
+        from: &str,
+        presences: &[store::Presence],
+    ) -> (usize, Option<&'static str>) {
+        let at = now();
+        while (self.told_by_id.front()).is_some_and(|(told, _)| at - told >= 60_000) {
+            self.told_by_id.pop_front();
+        }
+        let mut for_name = if !store::folders::sent_since(id, self.opened) {
+            Some("it was sent before this link opened")
+        } else if !quoted(id) {
+            Some("its id isn't one the mesh writes")
+        } else if self.told_by_id.iter().any(|(_, told)| told == id) {
+            Some("it was told by its id already")
+        } else {
+            None
+        };
+        let (mut reached, mut told) = (BTreeSet::new(), 0);
         for to in refused_to(&self.stripped, presences, &self.other, from) {
-            if !self
-                .told_refused
-                .insert((to.clone(), from.to_ascii_uppercase()))
-            {
+            if !reached.insert(to.to_ascii_uppercase()) {
+                continue;
+            }
+            let name = (to.clone(), from.to_ascii_uppercase());
+            let first = !self.told_refused.contains(&name);
+            if for_name.is_none() && self.told_by_id.len() >= TOLD_A_MINUTE {
+                for_name = Some("this link wrote all the tellings by id it may in a minute");
+            }
+            if !(first || for_name.is_none()) {
                 continue;
             }
             let Some(draft) = refusal_told(&self.here, &self.other, id, from, &to) else {
                 continue;
             };
-            let (told, said) = mesh::written(&draft, std::process::id());
-            self.kept(&told, self.store.put_message(&told, &said).map(drop));
+            let (finding, said) = mesh::written(&draft, std::process::id());
+            let put = self.store.put_message(&finding, &said).map(drop);
+            if put.is_ok() {
+                told += 1;
+                self.told_refused.insert(name);
+                if for_name.is_none() {
+                    self.told_by_id.push_back((at, id.to_owned()));
+                }
+            }
+            self.kept(&finding, put);
         }
+        (told, for_name)
     }
 
     /// The answer refusing a worker's `ask`: this machine `does` nothing
@@ -2320,7 +3131,10 @@ impl<S: Store> End<S> {
     /// what no session said. One from a session of the worker's own
     /// between its presences waits for the next ([`waiting`]), and is
     /// taken only once it stands; one signed with a name a session
-    /// elsewhere answers to, between its presences or not, never waits.
+    /// elsewhere answers to, between its presences or not, is refused
+    /// as it comes. One that waited already and is found so since may
+    /// wait on, to be refused here once somebody can be told
+    /// ([`Named::untold`]).
     fn message_refused(
         &mut self,
         id: &str,
@@ -2343,28 +3157,35 @@ impl<S: Store> End<S> {
                 "{other} said {id} from no session, which a worker can't"
             )));
         };
+        // What the worker's own node refuses its sessions, judged
+        // again here: that node may be older than the rule, or not
+        // what it says it is.
+        if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} to {}, {why}",
+                cut(&target)
+            )));
+        }
+        if mesh::withdraws_anothers(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
+                 which a worker can't"
+            )));
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
+            let (told, for_name) = self.tell_refused(id, from, presences);
+            let how = for_name.map_or_else(String::new, |why| {
+                format!(", each other only once for the name, since {why}")
+            });
             let why = format!(
-                "{other} said {id} as {from}, which a session living elsewhere answers to, \
-                 so a worker can't"
+                "{} said {id} as {from}, which a session living elsewhere answers to, so a \
+                 worker can't; {told} of its sessions' addresses were told of it{how}",
+                self.other
             );
-            self.tell_refused(id, from, presences);
             return Some(Untaken::Dropped(why));
         }
         (!its_own).then_some(Untaken::Waits)
-    }
-
-    /// Whether `from`, the name one that waits is signed with, is a
-    /// session's elsewhere by `presences` while none of the worker's is
-    /// yet kept without it. Refused now, its words would go no further
-    /// and nobody would be told, since only a session kept without the
-    /// name is ([`Self::tell_refused`]); and which comes first, a look or
-    /// the worker's presence listing the name, is chance. So it waits on
-    /// for that presence as it would for its own, within its time.
-    fn untold(&self, from: &str, presences: &[store::Presence]) -> bool {
-        self.speaks_as(from, presences).1
-            && refused_to(&self.stripped, presences, &self.other, from).is_empty()
     }
 
     /// Whether a session the worker holds a presence for now answers to
@@ -2386,33 +3207,69 @@ impl<S: Store> End<S> {
         (its_own, taken)
     }
 
-    /// Why a worker's message `id`, signed `from`, waits.
+    /// Why a worker's message `id`, signed `from`, waits, by no more
+    /// of its sender than is shown of any word another end says, and
+    /// by its id as [`id_said`] says one: a worker says what it likes,
+    /// and one that waits may be large.
     fn without_presence(&self, id: &str, from: &str) -> String {
         format!(
-            "{} said {id} as {from}, which holds no presence through it",
-            self.other
+            "{} said {} as {}, which holds no presence through it",
+            self.other,
+            id_said(id),
+            cut(from)
         )
     }
 
-    /// Says which of a worker's messages still wait as its link ends, so
-    /// what is read of the link tells one that waited and was taken from
-    /// one that wasn't. The store holds none of them, so the worker's
-    /// next link says again each within its reach, a minute before this
-    /// one was last heard ([`reach_start`]); one that waited longer is
-    /// lost, and named here.
-    fn leave_waiting(&mut self) {
-        let ids: Vec<String> = (self.waiting.take().into_iter())
-            .map(|(_, id, _)| id)
-            .collect();
-        if !ids.is_empty() {
-            said!(
-                "the link with {} ended with {} of its messages waiting for a presence, \
-                 which its next says again where it sent them in its last minute: {}",
-                self.other,
-                ids.len(),
-                ids.join(", ")
-            );
+    /// Why a worker's message `id`, signed `from`, that waited its
+    /// time out isn't taken, where `session`, living through `machine`
+    /// or here, answers to that name: it waited on for a session of
+    /// the worker's kept without the name, to tell, and none came.
+    /// Said so, since its sender's presence may well stand. It says
+    /// who holds the name as its time is found up, the first such the
+    /// reading lists, which isn't to say that one held it all along.
+    fn taken_since(&self, id: &str, from: &str, session: &str, machine: Option<&str>) -> String {
+        format!(
+            "{} said {} as {}, which {} {} answers to now, and no session of its was \
+             kept without that name within {} s of it",
+            self.other,
+            id_said(id),
+            cut(from),
+            cut(session),
+            machine.map_or_else(
+                || "here".to_owned(),
+                |machine| format!("through {}", cut(machine))
+            ),
+            waiting::WAITS_FOR.as_secs()
+        )
+    }
+
+    /// Keeps a worker's messages that still wait as its link ends for
+    /// its next link, and says which, so what is read of the link
+    /// tells one that waited and was taken from one that wasn't. The
+    /// worker's next link says again only what is within its reach, a
+    /// minute before this one was last heard ([`reach_start`]), so one
+    /// that waited longer would be lost with time still to wait. Each
+    /// keeps the time it came, and one no link comes for within its
+    /// own time is let go and said by the machine's watch
+    /// ([`settle_left`]), which is handed when each came, as given
+    /// here ([`Self::watch_left`]).
+    fn leave_waiting(&mut self) -> Vec<tokio::time::Instant> {
+        let waited = self.waiting.take();
+        if waited.is_empty() {
+            return Vec::new();
         }
+        let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        said!(
+            "the link with {} ended with {} of its messages waiting for a presence, which \
+             are kept for its next link until {} s from when each was said: {}",
+            self.other,
+            ids.len(),
+            waiting::WAITS_FOR.as_secs(),
+            ids.join(", ")
+        );
+        self.store.keep_waited(&self.other, waited);
+        came
     }
 
     /// Holds again a worker's message `id`, which came at `came` and
@@ -2445,15 +3302,19 @@ impl<S: Store> End<S> {
     /// sender's presence: one whose sender holds one now is taken as it
     /// would have been, and said, one refused for another reason is let
     /// go as that says, and one still without waits on, until
-    /// [`waiting::WAITS_FOR`] has passed since it came.
+    /// [`waiting::WAITS_FOR`] has passed since it came. One whose name
+    /// a session elsewhere has taken since waits on too, while nobody
+    /// could be told of its refusal ([`Named::untold`]); it is never
+    /// taken while the name is, only refused once somebody can be, or
+    /// let go at its time.
     ///
     /// It runs at each of the worker's presences and at each look, on
     /// the thread every link shares, and nearly every one judged still
-    /// waits. So one whose name no presence answers to is judged by that
-    /// alone, against the names gathered once a reading, which reads
-    /// nothing, and only one a presence names is judged whole, by what
-    /// a message just said is ([`Self::message_refused`]), which reads
-    /// the store.
+    /// waits. So one that waits on is judged by its name alone, against
+    /// the names gathered once a reading ([`Named`]), which reads
+    /// nothing, and only one a presence of the worker's names, and
+    /// that somebody can be told of, is judged whole, by what a message
+    /// just said is ([`Self::message_refused`]), which reads the store.
     ///
     /// Each stays among those waiting until it is judged, so a link cut
     /// short as one is taken still names the rest as it ends
@@ -2489,22 +3350,26 @@ impl<S: Store> End<S> {
                 continue;
             };
             let from = body.get("from").and_then(Value::as_str);
+            let name = from.map(str::to_ascii_lowercase);
             // Its time is up whoever stands now, so the bound holds
             // though a presence comes before the look that would let
             // it go.
             if !waiting::waits_on(came, now) {
-                let why = self.without_presence(&id, from.unwrap_or("no session"));
-                said!(
-                    "{}",
-                    refusal_said(
-                        &format!("{why} within {} s of it", waiting::WAITS_FOR.as_secs()),
-                        "so it isn't taken"
-                    )
-                );
+                let from = from.unwrap_or("no session");
+                let why = match name.as_ref().and_then(|name| named.elsewhere.get(name)) {
+                    Some((session, machine)) => {
+                        self.taken_since(&id, from, session, machine.as_deref())
+                    }
+                    None => format!(
+                        "{} within {} s of it",
+                        self.without_presence(&id, from),
+                        waiting::WAITS_FOR.as_secs()
+                    ),
+                };
+                said!("{}", refusal_said(&why, "so it isn't taken"));
                 continue;
             }
-            let unnamed = from.is_some_and(|from| !named.contains(&from.to_ascii_lowercase()));
-            if unnamed || from.is_some_and(|from| self.untold(from, &reading.presences)) {
+            if name.is_some_and(|name| !named.any.contains(&name) || named.untold(&name)) {
                 self.wait_on(came, id, body);
                 continue;
             }
@@ -2527,20 +3392,33 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Every name a session standing by `presences` answers to, the
-    /// worker's own and those elsewhere alike, in lower case: a message
-    /// signed with none of them has no presence to be judged by, so it
-    /// waits on. Gathered once a reading, so judging what waits costs a
-    /// lookup each rather than every presence's names each.
-    fn named(&self, presences: &[store::Presence]) -> HashSet<String> {
-        presences
-            .iter()
-            .filter(|presence| {
-                presence.elsewhere.as_deref() == Some(self.other.as_str()) || stands(presence)
-            })
-            .flat_map(|presence| names(&presence.session, &presence.body))
-            .map(|name| name.to_ascii_lowercase())
-            .collect()
+    /// The names one that waits is judged by, by `presences`
+    /// ([`Named`]). Gathered once a reading, so judging what waits
+    /// costs a lookup or two each rather than every presence's names
+    /// each.
+    fn named(&self, presences: &[store::Presence]) -> Named {
+        let mut named = Named::default();
+        for presence in presences {
+            let its = presence.elsewhere.as_deref() == Some(self.other.as_str());
+            if !its && !stands(presence) {
+                continue;
+            }
+            let answers = (names(&presence.session, &presence.body).into_iter())
+                .map(|name| name.to_ascii_lowercase());
+            if its {
+                let without = self.stripped.get(&presence.session);
+                (named.without)
+                    .extend((without.into_iter().flatten()).map(|name| name.to_ascii_lowercase()));
+                named.any.extend(answers);
+                continue;
+            }
+            for name in answers {
+                (named.elsewhere.entry(name.clone()))
+                    .or_insert_with(|| (presence.session.clone(), presence.elsewhere.clone()));
+                named.any.insert(name);
+            }
+        }
+        named
     }
 
     /// The names a worker's presence of `session`, saying `body`, shares
@@ -2589,10 +3467,68 @@ impl<S: Store> End<S> {
         Ok(taken)
     }
 
+    /// The other worker `session` stands through by `standing`, where
+    /// it does: a session carried from one worker to another stands
+    /// so until its end where it was is carried out, which a home node
+    /// holds a while ([`Self::ending`]). One standing through a
+    /// machine that is no worker is a peer's own, which no worker
+    /// speaks for, so it is none.
+    fn moving_from(&self, standing: &[store::Presence], session: &str) -> Option<String> {
+        standing.iter().find_map(|presence| {
+            let machine = presence.elsewhere.as_deref()?;
+            (stands(presence)
+                && presence.session == session
+                && machine != self.other
+                && self.store.is_worker(machine))
+            .then(|| machine.to_owned())
+        })
+    }
+
+    /// Whether `session`'s word, which the worker said while the
+    /// session stood through `machine`, another worker, still waits
+    /// for that one's end: it does for [`MOVES_WITHIN`] from the first
+    /// such word. Past that it is let go by the one asking, and
+    /// remembered as spent while the session stands so, so the worker
+    /// saying it again starts no new wait and no new line.
+    fn moves_still(&mut self, session: &str, machine: &str) -> Moves {
+        let stood = self.moving.get(session);
+        if stood.is_some_and(|moving| moving.machine != machine) {
+            // It stands through another worker now, which is a new move.
+            self.moving.remove(session);
+        }
+        if !self.moving.contains_key(session) && self.moving.len() >= MOST_MOVING {
+            // The oldest that waited its time out makes room, said so
+            // or not, and where every one still waits this one doesn't.
+            let spent = (self.moving.iter())
+                .filter(|(_, moving)| moving.spent || moving.came.elapsed() >= MOVES_WITHIN)
+                .min_by_key(|(_, moving)| moving.came)
+                .map(|(session, _)| session.clone());
+            let Some(spent) = spent else {
+                return Moves::Full;
+            };
+            self.moving.remove(&spent);
+        }
+        let moving = (self.moving.entry(session.to_owned())).or_insert_with(|| Moving {
+            came: tokio::time::Instant::now(),
+            machine: machine.to_owned(),
+            spent: false,
+        });
+        if moving.spent {
+            return Moves::Spent;
+        }
+        if moving.came.elapsed() < MOVES_WITHIN {
+            return Moves::Waits;
+        }
+        moving.spent = true;
+        Moves::Over
+    }
+
     /// Holds back `frame`, a worker's presence that can't be judged yet,
     /// among the unkept to judge again. An idle session says it once, so
-    /// looks put it again rather than waiting on a change.
-    fn hold_back(&mut self, frame: Frame) {
+    /// looks put it again rather than waiting on a change. One `unproven`
+    /// is put only once the carries told say this node carried its
+    /// session to the worker.
+    fn hold_back(&mut self, frame: Frame, unproven: bool) {
         let Frame::Presence {
             session,
             body,
@@ -2607,7 +3543,13 @@ impl<S: Store> End<S> {
         // over this ([`Self::names_back`]).
         self.renamed.remove(&session);
         let body = self.stamped(body, held, started_by);
-        self.unproven.insert(session.clone());
+        // One held back for another reason owes no proof an earlier
+        // word of its session did.
+        if unproven {
+            self.unproven.insert(session.clone());
+        } else {
+            self.unproven.remove(&session);
+        }
         self.unkept.insert(session, (body, leases));
         if self.unjudged == 0 {
             self.unjudged = 1;
@@ -2705,12 +3647,16 @@ impl<S: Store> End<S> {
     /// Says `frame` in its turn: at once, or, where a file said before it
     /// still waits on the pace, once that has gone, as the link's loop
     /// sends what its outbox keeps. What this end asks of the other goes
-    /// this way, since a carried session's start must find the shares
-    /// said before it written; until 4 December 2026 an ask went ahead of
-    /// a file waiting on its pace. The file goes with the ask then, not
-    /// after its pace, which is asked of its bytes as it goes
-    /// ([`outbox`]). What may go ahead of shares
-    /// ([`jumps_shares`]) is sent, not said.
+    /// this way. A start or a carry keeps its place, since a carried
+    /// session's start must find the shares said before it written;
+    /// until 4 December 2026 an ask went ahead of a file waiting on its
+    /// pace. The file goes with such an ask then, not after its pace,
+    /// which is asked of its bytes as it goes. Any other ask needs no
+    /// file, and goes ahead of the shares that wait, behind only the
+    /// asks said before it ([`outbox`]); a run follows the first word
+    /// of what this end holds of its quest, where that still waits.
+    /// What may go ahead of shares as it is heard ([`jumps_shares`])
+    /// is sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
@@ -2899,8 +3845,8 @@ impl<S: Store> End<S> {
             }
             RunSaid::Hands(handed) => Frame::Hands(handed),
         };
-        // What stops a run or a lend keeps its place behind the ask that
-        // began it, which may still wait behind a file.
+        // What stops a run or a lend follows the ask that began it,
+        // which may still wait behind a start or a carry.
         let sent = if jumps_shares(&frame) {
             send(writing, &frame).await
         } else {
@@ -2919,15 +3865,29 @@ impl<S: Store> End<S> {
     /// Lets go of `session`, which the other end said has ended there: its
     /// presence, any word of it held back to put again, and its refusal,
     /// so one said of it later is said again.
+    ///
+    /// The store is asked first, so an end it can't carry out leaves
+    /// what the link holds of the session as it was for the next try
+    /// ([`Self::end_one`]): its replies still followed, its presence
+    /// still kept fresh.
+    ///
+    /// A wait of its word for another worker's end ([`Self::moving`])
+    /// is remembered on: the end of a session this link never kept is
+    /// the worker's to say as often as it likes, and forgetting the
+    /// wait here would let it say an end and its presence again, turn
+    /// about, and wait on another worker's id for good.
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
+        self.store.remove_presence(session, &self.other)?;
         self.carried.remove(session);
+        self.lived.remove(session);
         self.routes.remove(session);
+        self.spoken.remove(session);
         self.unkept.remove(session);
         self.unproven.remove(session);
         self.stripped.remove(session);
         self.renamed.remove(session);
         self.refusals.forget(session);
-        self.store.remove_presence(session, &self.other)
+        Ok(())
     }
 
     /// Whether this end holds an end the other says before carrying it
@@ -2938,40 +3898,291 @@ impl<S: Store> End<S> {
         self.worker && self.unstubbed.is_some()
     }
 
-    /// Drops the end held for `session`, whose presence the other end
-    /// has said since, so it stands as if no end had been said, and says
-    /// how long it took where no return on this link took longer.
+    /// Whether the store keeps `session` through this machine's link,
+    /// so its end is one to hold: one this link put ([`Self::carried`]),
+    /// one whose end is held already, or one an earlier link to the
+    /// machine left that this link's Have named as living
+    /// ([`Self::lived`]). A session living here, carried to the
+    /// worker, is none of them.
+    ///
+    /// The store is read for none of it, since a worker says an end
+    /// as often as it likes and a read is of every presence, on the
+    /// thread all links share: what the store kept through the machine
+    /// as the link began is settled by its Have, which names it or has
+    /// its end held. A worker that sends no Have, as none does, has
+    /// the end of a session an earlier link left carried out as it
+    /// comes.
+    fn kept_through(&self, session: &str) -> bool {
+        self.carried.contains(session)
+            || self.ending.contains_key(session)
+            || self.lived.contains(session)
+    }
+
+    /// Takes a worker's Have at a home node: each session the store
+    /// keeps through its machine that the Have doesn't name as living
+    /// has its end held, where any other end lets it go at once, and a
+    /// held end of one it does name is taken back, where this link
+    /// holds it: an end an earlier link left to its watch
+    /// ([`Self::watch_left`]) is taken back only by the session's
+    /// presence, kept. A worker's node
+    /// replaced as it runs opens its link naming none, and its
+    /// sessions say their presence again seconds later. Each is held
+    /// from this Have, not from when its link dropped, so a node gone
+    /// a while still has its sessions' next try inside the hold.
+    fn hold_unnamed(&mut self, living: &HashSet<String>) {
+        let back: Vec<String> = (self.ending.keys())
+            .filter(|session| living.contains(*session))
+            .cloned()
+            .collect();
+        for session in back {
+            self.returned(&session);
+        }
+        for presence in self.store.presences() {
+            if presence.elsewhere.as_deref() != Some(self.other.as_str()) {
+                continue;
+            }
+            if living.contains(&presence.session) {
+                self.lived.insert(presence.session);
+            } else {
+                (self.ending.entry(presence.session)).or_insert_with(|| HeldEnd::now(true));
+            }
+        }
+    }
+
+    /// Says which ends are held as the link ends, and gives them, each
+    /// with when it is due, for a watch that outlives the link
+    /// ([`Self::watch_left`]). Carried out here, a worker's node
+    /// replaced as it runs would lose every session it had said ended
+    /// a moment before; forgotten here, a worker that never links
+    /// again would keep each for good.
+    fn leave_held(&mut self) -> Vec<(String, tokio::time::Instant)> {
+        let ending = std::mem::take(&mut self.ending);
+        // Those a Have left out that are still held go to the watch
+        // with the rest, so the one line of them says so here.
+        let handed = ending.values().filter(|held| held.unnamed).count();
+        let held: Vec<(String, tokio::time::Instant)> = (ending.into_iter())
+            .map(|(session, held)| (session, held.came + ENDS_AFTER))
+            .collect();
+        self.unnamed_settled(handed);
+        if held.is_empty() {
+            return held;
+        }
+        let sessions: Vec<&str> = held.iter().map(|(session, _)| session.as_str()).collect();
+        said!(
+            "the link with {} ended holding the end of {} of its sessions, each carried \
+             out as its time comes unless it has said its presence again or a link with \
+             {} stands then: {}",
+            self.other,
+            held.len(),
+            self.other,
+            crate::declared::controls_escaped(&sessions.join(", "))
+        );
+        held
+    }
+
+    /// Hands the ends `held` as the link ended, and when each message
+    /// it left `waited` came, to the one watch its machine has, which
+    /// outlives the link ([`settle_left`]), and starts that watch
+    /// where none runs. It is handed once the link has marked its
+    /// machine's sessions out of reach ([`Self::leave`]): each end goes
+    /// with the mark its session then reads, which stands until the
+    /// session's presence is kept again, so the watch can tell one
+    /// that returned over a later link, and went out of reach again
+    /// as that link dropped, from one that never did. One the store
+    /// couldn't mark reads as returned, and is left to the worker's
+    /// next Have. One a later link's Have named as living, whose
+    /// presence that link never kept, reads as one that never
+    /// returned.
+    fn watch_left(
+        &self,
+        held: Vec<(String, tokio::time::Instant)>,
+        waited: Vec<tokio::time::Instant>,
+    ) {
+        let mut ended = Vec::new();
+        if !held.is_empty() {
+            let link_ended = tokio::time::Instant::now();
+            let marks: HashMap<String, i64> = (self.store.presences().into_iter())
+                .filter(|presence| presence.elsewhere.as_deref() == Some(self.other.as_str()))
+                .filter_map(|presence| Some((presence.session, presence.unreachable_since?)))
+                .collect();
+            ended.extend(held.into_iter().filter_map(|(session, due)| {
+                let mark = *marks.get(&session)?;
+                Some(store::Ended {
+                    session,
+                    due,
+                    mark,
+                    link_ended,
+                })
+            }));
+        }
+        let leavings = store::Leavings { ended, waited };
+        if leavings.is_empty() || !self.store.hand_left(&self.other, leavings) {
+            return;
+        }
+        drop(tokio::spawn(settle_left(
+            self.store.clone(),
+            self.other.clone(),
+        )));
+    }
+
+    /// Drops the end held for `session`, which stands again: the store
+    /// kept a presence of it the other end said since
+    /// ([`Self::keep_presence`]), or a Have names it as living while
+    /// this link holds its end. It
+    /// stands as if no end had been said, and how long it took is said
+    /// where no return on this link took longer; one a Have left
+    /// unnamed is counted for the one line said of them all
+    /// ([`Self::unnamed_settled`]). A presence refused, or held back
+    /// to judge again, is no return until it is kept. Where the end
+    /// was carried out already as its time came, by this link, the
+    /// session went and came back for every machine told, and the log
+    /// says how long its return took and how far past the hold that
+    /// was: the measure the hold is sized by. One carried out with no
+    /// link standing is said as it goes ([`settle_left`]), and its
+    /// return reads to the next link as a new session's presence.
     fn returned(&mut self, session: &str) {
-        let Some(came) = self.ending.remove(session) else {
+        if let Some(held) = self.ending.remove(session) {
+            let took = held.came.elapsed();
+            if held.unnamed {
+                self.unnamed.back += 1;
+                self.unnamed.longest = self.unnamed.longest.max(took);
+                self.unnamed_settled(0);
+            } else if self.longest_return.is_none_or(|longest| took > longest) {
+                self.longest_return = Some(took);
+                said!(
+                    "{} said {} ended and said it again {} ms on, the longest it has \
+                     taken a session to return over this link, so it stands",
+                    self.other,
+                    crate::declared::controls_escaped(session),
+                    took.as_millis()
+                );
+            }
+            return;
+        }
+        let Some(at) = (self.ended.iter()).position(|(ended, _)| ended == session) else {
             return;
         };
-        let took = came.elapsed();
-        if took > self.longest_return {
-            self.longest_return = took;
+        if let Some((_, came)) = self.ended.remove(at)
+            && came.elapsed() < RETURN_WATCHED
+        {
+            let took = came.elapsed();
             said!(
-                "{} said {session} ended and said it again {} ms on, the longest \
-                 it has taken a session to return over this link, so it stands",
+                "{} said {} ended, or left it out of a Have, and said it again {} ms on, \
+                 after its end was carried out, so it went and came back: {} ms past the \
+                 {} s an end is held",
                 self.other,
-                took.as_millis()
+                crate::declared::controls_escaped(session),
+                took.as_millis(),
+                took.saturating_sub(ENDS_AFTER).as_millis(),
+                ENDS_AFTER.as_secs()
             );
         }
     }
 
-    /// Carries out each end held past [`ENDS_AFTER`], or every one where
-    /// `all`, as it would have been as it came. One that can't be is
-    /// said and let go: the next link's Have settles what this left.
-    fn end_held(&mut self, all: bool) {
+    /// Says how the sessions a Have left unnamed fared, in one line,
+    /// once the end of none is held still: a node replaced as it runs
+    /// leaves out every session it has, and a line for each return
+    /// would be one for each of them. As the link ends it is said of
+    /// those settled by then, with how many were `handed` on still
+    /// held ([`Self::leave_held`]).
+    fn unnamed_settled(&mut self, handed: usize) {
+        if self.ending.values().any(|held| held.unnamed) {
+            return;
+        }
+        let Unnamed {
+            back,
+            longest,
+            went,
+        } = std::mem::take(&mut self.unnamed);
+        if back + went == 0 {
+            // None settled on this link: the line of the ends held as
+            // it ends says all there is.
+            return;
+        }
+        let still = if handed > 0 {
+            format!(", and {handed} were still held as the link ended")
+        } else {
+            String::new()
+        };
+        said!(
+            "{}'s Have left out {} sessions it had: {back} said their presence again, \
+             the last {} ms on, so they stand, and {went} were let go{still}",
+            self.other,
+            back + went + handed,
+            longest.as_millis()
+        );
+    }
+
+    /// Carries out each end held past [`ENDS_AFTER`] whose next try is
+    /// due, as it would have been as it came. One whose session has a
+    /// word waiting to be judged is left: that word, kept, is its
+    /// return, and refused for good carries the end out
+    /// ([`Self::put_unkept`]).
+    fn end_held(&mut self) {
+        let now = tokio::time::Instant::now();
         let due: Vec<String> = (self.ending.iter())
-            .filter(|(_, came)| all || came.elapsed() >= ENDS_AFTER)
+            .filter(|(session, held)| {
+                held.came.elapsed() >= ENDS_AFTER
+                    && now >= held.next
+                    && !self.unkept.contains_key(*session)
+            })
             .map(|(session, _)| session.clone())
             .collect();
         for session in due {
-            self.ending.remove(&session);
-            if let Err(error) = self.hear_ended(&session) {
-                said!(
-                    "couldn't let go of {session}, which {} said ended: {error}",
-                    self.other
-                );
+            self.end_one(&session);
+        }
+    }
+
+    /// Carries out the end held for `session`, whose time has come,
+    /// and remembers it a while, for its session's return
+    /// ([`Self::ended`]). One that can't be carried out stays held and
+    /// is tried again ever less often, as the unkept are
+    /// ([`looks_after`]), since each try writes to the store; that is
+    /// said at the first, and once more when a later try carries it
+    /// out.
+    fn end_one(&mut self, session: &str) {
+        let Some(held) = self.ending.get(session).copied() else {
+            return;
+        };
+        match self.hear_ended(session) {
+            Ok(()) => {
+                self.ending.remove(session);
+                if held.tries > 0 {
+                    said!(
+                        "let go of {}, which {} said ended, at try {}",
+                        crate::declared::controls_escaped(session),
+                        self.other,
+                        held.tries + 1
+                    );
+                }
+                (self.ended)
+                    .retain(|(ended, at)| ended != session && at.elapsed() < RETURN_WATCHED);
+                if self.ended.len() >= MOST_ENDED {
+                    self.ended.pop_front();
+                }
+                self.ended.push_back((session.to_owned(), held.came));
+                if held.unnamed {
+                    self.unnamed.went += 1;
+                    self.unnamed_settled(0);
+                }
+            }
+            Err(error) => {
+                if held.tries == 0 {
+                    said!(
+                        "couldn't let go of {}, which {} said ended, so looks try again, \
+                         ever less often: {error}",
+                        crate::declared::controls_escaped(session),
+                        self.other
+                    );
+                }
+                let tries = held.tries.saturating_add(1);
+                let next = tokio::time::Instant::now() + LOOK_EVERY * looks_after(tries);
+                let again = HeldEnd {
+                    tries,
+                    next,
+                    ..held
+                };
+                self.ending.insert(session.to_owned(), again);
             }
         }
     }
@@ -2989,6 +4200,7 @@ impl<S: Store> End<S> {
                 said!("{}", refusal_said(&why, "so it isn't taken"));
                 Ok(())
             }
+            Refused::Unsaid => Ok(()),
             Refused::Renamed(presence, why) => {
                 self.keep_renamed(frame, &why);
                 self.take_presence(*presence, writing).await
@@ -2998,7 +4210,20 @@ impl<S: Store> End<S> {
                     "{}",
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
-                self.hold_back(frame);
+                // One of a session whose end is held is the worker's
+                // own already, so its return owes no proof that this
+                // node carried it there.
+                let own = matches!(&frame, Frame::Presence { session, .. }
+                    if self.ending.contains_key(session));
+                self.hold_back(frame, !own);
+                Ok(())
+            }
+            Refused::Moving(why) => {
+                said!(
+                    "{}",
+                    refusal_said(&why, "so it is held back until that one ends")
+                );
+                self.hold_back(frame, false);
                 Ok(())
             }
             Refused::Waits => {
@@ -3022,7 +4247,7 @@ impl<S: Store> End<S> {
                         self.let_go_said(let_go);
                     }
                     Err(unfit) => {
-                        let why = self.without_presence(&cut(&id), &cut(from));
+                        let why = self.without_presence(&id, from);
                         said!(
                             "{}",
                             refusal_said(&format!("{why}, and {unfit}"), "so it isn't taken")
@@ -3041,19 +4266,42 @@ impl<S: Store> End<S> {
         let Frame::Presence { session, body, .. } = frame else {
             return None;
         };
-        match self.taken_names(&reading.presences, session, body, |session| {
+        let taken = match self.taken_names(&reading.presences, session, body, |session| {
             self.carried_to_it(session)
         }) {
-            Ok(taken) => {
-                self.stripped.remove(session);
-                self.renamed.remove(session);
-                if !taken.is_empty() {
-                    self.stripped.insert(session.clone(), taken.clone());
-                }
-                kept_named(&self.other, frame, &taken)
+            Ok(taken) => taken,
+            Err(error) => return Some(unjudged(&self.other, session, &error)),
+        };
+        // Its id is taken by that very session, standing through
+        // another worker: dropped, it would never be seen, since an
+        // idle session says its presence once. It waits only so long,
+        // so a worker can't sit on another's id for good.
+        if taken.iter().any(|name| name.eq_ignore_ascii_case(session))
+            && let Some(machine) = self.moving_from(&reading.presences, session)
+        {
+            let why = format!(
+                "{} spoke for {session}, which stands through {machine}",
+                self.other
+            );
+            let moves = self.moves_still(session, &machine);
+            if matches!(moves, Moves::Waits) {
+                return Some(Refused::Moving(why));
             }
-            Err(error) => Some(unjudged(&self.other, session, &error)),
+            self.unkept.remove(session);
+            return Some(match moves.why_not() {
+                Some(why_not) => Refused::Dropped(format!("{why} {why_not}")),
+                None => Refused::Unsaid,
+            });
         }
+        // It stands through no other worker now, so no wait of its
+        // is remembered.
+        self.moving.remove(session);
+        self.stripped.remove(session);
+        self.renamed.remove(session);
+        if !taken.is_empty() {
+            self.stripped.insert(session.clone(), taken.clone());
+        }
+        kept_named(&self.other, frame, &taken)
     }
 
     /// Says `why` `frame`, a worker's presence, is kept by its id without
@@ -3234,6 +4482,9 @@ impl<S: Store> End<S> {
                 self.unkept.remove(session);
                 self.refusals.forget(session);
                 self.carried.insert(session.to_owned());
+                self.moving.remove(session);
+                // Kept, it stands again, so an end held for it is none.
+                self.returned(session);
                 if let Some(leases) = leases {
                     self.kept(
                         session,
@@ -3377,14 +4628,18 @@ impl<S: Store> End<S> {
                 format!(
                     "{} spoke for {} as {}, which a session parked here or living elsewhere \
                      answers to, so a worker can't",
-                    self.other,
+                    other,
                     crate::declared::controls_escaped(&session),
                     crate::declared::controls_escaped(&taken.join(", "))
                 )
             };
             let judged = standing.is_some().then_some(taken.as_slice());
             let Some(kept) = kept_again(&session, &body, judged) else {
-                said!("{}, and it isn't taken", why());
+                let from = (standing.as_ref())
+                    .and_then(|standing| self.moving_from(&standing.presences, &session));
+                if !self.waits_to_move(&session, (body, leases), from) {
+                    said!("{}, and it isn't taken", why());
+                }
                 continue;
             };
             let named = if taken.is_empty() {
@@ -3394,6 +4649,44 @@ impl<S: Store> End<S> {
             };
             self.keep_unkept(session, kept, leases, named);
         }
+        self.passed(unjudged);
+    }
+
+    /// Settles `session`'s unkept `word`, whose own id is taken, where
+    /// it stands through `from`, another worker, still: it waits on
+    /// for that one's end, only so long, and is then let go and said.
+    /// That is no pass failed, so none is counted. Where it stands
+    /// through none, nothing is done and the answer is false, for the
+    /// one asking to say why it isn't taken.
+    fn waits_to_move(
+        &mut self,
+        session: &str,
+        word: (Value, Option<Vec<Value>>),
+        from: Option<String>,
+    ) -> bool {
+        let Some(machine) = from else {
+            self.moving.remove(session);
+            return false;
+        };
+        let moves = self.moves_still(session, &machine);
+        if matches!(moves, Moves::Waits) {
+            self.unkept.insert(session.to_owned(), word);
+        } else if let Some(why_not) = moves.why_not() {
+            said!(
+                "{} spoke for {}, which stands through {machine} {why_not}, and it isn't \
+                 taken",
+                self.other,
+                crate::declared::controls_escaped(session)
+            );
+        }
+        true
+    }
+
+    /// Counts a pass over a worker's unkept words that left some as
+    /// they were for `unjudged`, saying so once a run and hourly after,
+    /// and sets when a look next puts them; a pass that left none
+    /// starts the count again.
+    fn passed(&mut self, unjudged: Option<io::Error>) {
         let Some(error) = unjudged else {
             self.unjudged = 0;
             return;
@@ -3483,12 +4776,16 @@ impl<S: Store> End<S> {
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         let now = tokio::time::Instant::now();
+        // A word that waits for another worker's end is put at each
+        // look, for the little while it waits.
+        (self.moving).retain(|session, moving| moving.spent || self.unkept.contains_key(session));
         if (self.unsettled > 0 && now >= self.unsettled_next)
             || (self.unjudged > 0 && now >= self.unjudged_next)
+            || self.moving.values().any(|moving| !moving.spent)
         {
             self.put_unkept().await;
         }
-        self.end_held(false);
+        self.end_held();
         self.take_waiting(writing).await?;
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
@@ -3941,6 +5238,12 @@ impl<S: Store> End<S> {
                 self.heard_declared.standing_in(),
             ));
         }
+        // An end that takes no facts says none either; one that said some
+        // all the same is taken for no more than it said it was.
+        if self.said.facts {
+            self.homed.heard(said.declared.as_ref(), said_nothing);
+            self.rehome();
+        }
         self.handover.other_leaves = said
             .declared
             .as_ref()
@@ -3948,16 +5251,61 @@ impl<S: Store> End<S> {
         self.kept(&said.name, self.store.put_machine(&said));
     }
 
+    /// Whether this end carries no quest with the other as it hears
+    /// something said of one: an end waited on for what it declares is
+    /// waited on no longer once it speaks of a quest, and is served as
+    /// a worker from that word on ([`Homed`]).
+    fn apart_at_a_share(&mut self) -> bool {
+        if self.homed.spoke() {
+            self.rehome();
+        }
+        self.homed.apart()
+    }
+
+    /// Settles whom this end carries quests with, once either end has
+    /// said what its machine is, and tells the log what moved: that it
+    /// begins, otherwise than a lasting machine does with its like; why
+    /// it carries none, once for each thing this end says it is; and
+    /// that the link ends to begin again ([`Homed`]).
+    fn rehome(&mut self) {
+        let said = match self.homed.settle() {
+            Some(Rehomed::Began(carrying)) => {
+                // Served as a worker in what is shared alone: the gates
+                // a worker's way in is given, and what a worker may not
+                // ask ([`Self::refused_of_worker`]), go by the way in.
+                // One that never said it is a worker begins no quest:
+                // that would mark for good what a slow node misled.
+                if carrying == Carrying::AsWorker {
+                    let served = if self.homed.there == There::Worker {
+                        Exchange::for_worker
+                    } else {
+                        Exchange::for_worker_undeclared
+                    };
+                    self.exchange = self.exchange.take().map(served);
+                }
+                self.homed.began_said(carrying, &self.other)
+            }
+            Some(Rehomed::Again) => Some(format!(
+                "{} may be shared quests with now, and what it said of them before was let \
+                 go, so the link ends to begin again and hear it",
+                self.other
+            )),
+            Some(Rehomed::Moved(began)) => Some(self.homed.moved_said(began, &self.other)),
+            None => self.homed.apart_said(&self.other),
+        };
+        if let Some(said) = said {
+            said!("{said}");
+        }
+    }
+
     /// Says what this end's machine is, measured now, to an end that hears
-    /// it. Measuring reads a few files, or runs `sysctl` on a Mac, so it
-    /// runs away from the link's own work.
+    /// it, and keeps whether it is a worker for an end that doesn't.
+    /// Measuring reads a few files, or runs `sysctl` on a Mac, so it runs
+    /// away from the link's own work.
     async fn send_machine(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if !self.said.facts {
-            return Ok(());
-        }
         let (here, realm) = (self.here.clone(), self.realm.clone());
         let sources = match &self.declared {
             Declaring::Sources(sources) => (**sources).clone(),
@@ -4000,12 +5348,18 @@ impl<S: Store> End<S> {
         self.say_machine(machine, writing).await
     }
 
-    /// Says `machine`, this end's own, with the health this end watches.
+    /// Says `machine`, this end's own, with the health this end watches,
+    /// to an end that takes facts.
     async fn say_machine(
         &mut self,
         mut machine: Machine,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.homed.said(&machine);
+        self.rehome();
+        if !self.said.facts {
+            return Ok(());
+        }
         machine.health = self
             .health
             .told
@@ -4045,6 +5399,10 @@ impl<S: Store> End<S> {
         let living = self.living().await?;
         self.ask_starters(&living);
         self.send_machine(writing).await?;
+        // A node that hasn't answered by this keep is waited on no more.
+        if self.homed.kept() {
+            self.rehome();
+        }
         self.hand_over(writing).await?;
         self.keep_tally(&writing.tally);
         Ok(())
@@ -4119,6 +5477,18 @@ impl<S: Store> End<S> {
         if !handover::handed_over(leaves, jiff::Timestamp::now(), ran, running) {
             return Ok(());
         }
+        // An end this one carries no quest with has been handed nothing,
+        // and would let the machine go on its word.
+        if self.homed.apart() {
+            if self.homed.keeps_back() {
+                said!(
+                    "{} isn't told this machine has handed over: no quest is shared with it, \
+                     so it has been handed nothing, and would let the machine go",
+                    self.other
+                );
+            }
+            return Ok(());
+        }
         self.share(Exchange::look, writing).await?;
         // Said only once every share before it has gone: while some still
         // wait on the pace, a later keep says it.
@@ -4153,6 +5523,19 @@ impl<S: Store> End<S> {
             return;
         };
         self.handover.kept_heard = 0;
+        // Frames cross in the order they are said only to an end that
+        // hears them: one that carries no quest with the other let go of
+        // all it said it holds, so its word proves nothing here.
+        if self.homed.apart() {
+            if self.homed.unheard_said() {
+                said!(
+                    "{} says it has handed over, but no quest is shared with it, so nothing it \
+                     holds was heard and it isn't let go",
+                    self.other
+                );
+            }
+            return;
+        }
         let (lacking, quests) = self
             .exchange
             .as_ref()
@@ -4182,12 +5565,16 @@ impl<S: Store> End<S> {
     /// Has the exchange act on the disk, away from the link's own work,
     /// and sends what it says. A quest that fails to share is told of and
     /// tried again at the next look, rather than ending the link, which
-    /// would only meet it again at every redial.
+    /// would only meet it again at every redial. An end that carries no
+    /// quest with the other now ([`Homed`]) neither looks nor hears.
     async fn share(
         &mut self,
         act: impl FnOnce(&mut Exchange) -> io::Result<Vec<Say>> + Send + 'static,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.homed.apart() {
+            return Ok(());
+        }
         let Some(mut exchange) = self.exchange.take() else {
             return Ok(());
         };
@@ -4216,6 +5603,9 @@ impl<S: Store> End<S> {
         }
         self.exchange = Some(exchange);
         match says {
+            // What this end says it is moved whom it shares with while
+            // it acted, so nothing more is said.
+            Ok(_) if self.homed.apart() => {}
             Ok(says) => {
                 // What the pace has wait, and what was said after it, is
                 // kept for the link's loop to send as the pace lets it,
@@ -4299,6 +5689,7 @@ impl<S: Store> End<S> {
             if judged {
                 let lives = lives.get_or_insert_with(|| {
                     usable::Lives::of(&self.store.presences(), &self.other, self.worker, now())
+                        .hearing(self.spoken.values())
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
                     self.held_back.changed |= self.held_back.ids.insert(id);
@@ -4347,6 +5738,52 @@ impl<S: Store> End<S> {
         }
         let held: Vec<String> = self.held_back.ids.iter().cloned().collect();
         self.send_messages(held, writing, true).await
+    }
+
+    /// Notes what `frame`, a presence a worker said of a session of its
+    /// own, says that session is reached by, and answers whether that
+    /// moved: its first, or one naming other addresses. It is noted as
+    /// said, before the presence is judged, since a session whose
+    /// presence is kept without a name, held back or not taken hears its
+    /// address on its machine all the same. Anything else, and a session
+    /// past [`MOST_SPOKEN`], is left alone.
+    fn spoke(&mut self, frame: &Frame) -> bool {
+        let Frame::Presence { session, body, .. } = frame else {
+            return false;
+        };
+        if body.get(stubs::RELAYED_FROM).is_some() || !speaks_for(body, &self.other) {
+            return false;
+        }
+        let said = usable::Reached::said(session, body);
+        match self.spoken.get(session) {
+            Some(before) if *before == said => return false,
+            None if self.spoken.len() >= MOST_SPOKEN => return false,
+            _ => {}
+        }
+        self.spoken.insert(session.clone(), said);
+        true
+    }
+
+    /// Counts as said, for each session the far end's Have says still
+    /// lives, what its presence kept here from an earlier link says it
+    /// is reached by. A worker out of reach ten minutes has its
+    /// presences counted as gone until each is said again, so what was
+    /// sent to its sessions meanwhile would wait for them, and one over
+    /// an hour old could be set aside at the minute's keep before they
+    /// came, never to be sent; counted so, it goes as the link catches
+    /// up. No more than [`MOST_SPOKEN`] are counted.
+    fn spoke_before(&mut self, living: &HashSet<String>) {
+        for presence in self.store.presences() {
+            if self.spoken.len() >= MOST_SPOKEN {
+                return;
+            }
+            if presence.elsewhere.as_deref() == Some(self.other.as_str())
+                && living.contains(&presence.session)
+            {
+                let said = usable::Reached::said(&presence.session, &presence.body);
+                self.spoken.entry(presence.session).or_insert(said);
+            }
+        }
     }
 
     /// Takes `presence`, a session's the other end sent, and sends the
@@ -4409,7 +5846,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (reading, mut living, holdings) = self.read_living(Store::holdings).await?;
+        let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -4448,7 +5885,7 @@ impl<S: Store> End<S> {
             let leases = if stub {
                 Vec::new()
             } else {
-                mesh::carried_leases(&holdings, &session)
+                carried.get(&session).cloned().unwrap_or_default()
             };
             let said = Sent::of(body, read, leases, held, started_by);
             // A session new, or whose leases, holder or starter moved,
@@ -4597,7 +6034,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<(Arc<Reading>, Living, T)> {
         // One reading of presence, and of holds, shared by every link told
         // of the same change, read away from the node's one thread, as is
-        // what `first` reads, such as the holdings, a folder of their own.
+        // what `first` reads, such as the leases held, a folder of their own.
         // Read first, a lease moved between the two reads is left for the
         // next pass, its own change's, which sends it at once with a body
         // as new as it. Read after, a lease went with a body older than
@@ -4808,7 +6245,8 @@ fn parked_in(body: &Value, boot: Option<&str>) -> bool {
 /// the link past every keep that judges silence: a cloud machine's end of
 /// a link went on holding its claim on a node restarted at 18:48 on 25
 /// November, so the node's new link was refused there for minutes.
-/// Each line written is counted by its frame's kind ([`tally`]).
+/// Each line written is counted by its frame's kind, and by whose it was
+/// and which quest's ([`tally`]).
 async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> io::Result<()> {
     let mut line = serde_json::to_vec(frame).map_err(io::Error::other)?;
     line.push(b'\n');
@@ -4824,7 +6262,7 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
                 format!("the other end took nothing for {SILENT_AFTER:?}"),
             ))
         })?;
-    writing.tally.count(tally::kind(frame), line.len());
+    writing.count(frame, line.len());
     Ok(())
 }
 
@@ -4970,9 +6408,16 @@ fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
     Some(Refused::Renamed(Box::new(frame), why))
 }
 
+/// The most tellings by a word's id one link writes a minute
+/// ([`End::tell_refused`]): as many as words may wait on a link at
+/// once. A lane told at its own address signs with the name no more, so
+/// only one that doesn't yield, or a worker saying what it likes,
+/// reaches it, and what it signs so past it is told once for the name.
+const TOLD_A_MINUTE: usize = waiting::MOST;
+
 /// The address of each session living through the worker `other` that
-/// was kept without `from` ([`End::stripped`]): the first it still lists,
-/// or its id.
+/// was kept without `from` ([`End::stripped`]): its session's own where
+/// it still lists it, else the first it still lists, or its id.
 fn refused_to(
     stripped: &BTreeMap<String, Vec<String>>,
     presences: &[store::Presence],
@@ -4987,8 +6432,26 @@ fn refused_to(
                 .get(&presence.session)
                 .is_some_and(|taken| taken.iter().any(|name| name.eq_ignore_ascii_case(from)))
         })
-        .filter_map(|presence| names(&presence.session, &presence.body).first().cloned())
+        .filter_map(|presence| {
+            let names = names(&presence.session, &presence.body);
+            let (id, listed) = names.split_last()?;
+            let own = sessions_own(id);
+            (listed.iter().find(|name| name.eq_ignore_ascii_case(&own)))
+                .or_else(|| listed.first())
+                .or(Some(id))
+                .cloned()
+        })
         .collect()
+}
+
+/// The address a session `session` always has, as its harness mints it:
+/// the last eight characters of its id, dashes aside, since an id begins
+/// with its start time. A lane gives up a name another session holds only on
+/// a word sent to this address alone, and its presence lists it last,
+/// after each quest it was on before.
+fn sessions_own(session: &str) -> String {
+    let plain: Vec<char> = session.chars().filter(|one| *one != '-').collect();
+    plain[plain.len().saturating_sub(8)..].iter().collect()
 }
 
 /// The finding `here`'s node tells `to`, a session living on the worker
@@ -4999,7 +6462,7 @@ fn refused_to(
 /// quoted only where it is shaped as the mesh writes ids.
 fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Option<Draft> {
     let group = Group::new(format!("peer.{}", to.to_ascii_lowercase())).ok()?;
-    let id = if id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    let id = if quoted(id) {
         id
     } else {
         "with an id the mesh doesn't write"
@@ -5026,6 +6489,13 @@ fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Opti
 /// The longest message id a refusal quotes: the mesh's own, its time,
 /// sender, process and tail, is under 64.
 const ID_MOST: usize = 96;
+
+/// Whether a refusal quotes the message id `id`, a worker's own word:
+/// only one shaped as the mesh writes ids, which alone is told by its
+/// id and kept as told.
+fn quoted(id: &str) -> bool {
+    id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
 
 /// What an unkept presence of `session`, saying `body`, is put again as:
 /// a worker's, judged with `taken` the names of its another session
@@ -5115,15 +6585,411 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
     )
 }
 
+/// Settles what the links with `machine`, a worker, left as they
+/// ended, one watch for them all ([`End::watch_left`]): the ends they
+/// held ([`End::leave_held`]), each carried out as its time comes,
+/// so an end outlives the link that held it, and the messages they
+/// kept for the next link ([`End::leave_waiting`]), each let go as
+/// its own time comes where no link took it up. What a link leaves
+/// while this runs is handed to it, taken up within a look, and it
+/// is over once it holds nothing and nothing was handed; so a machine
+/// has one of these however many of its links ended, where one a
+/// link each read the same store at every look.
+///
+/// An end whose session has said its presence again by its time, or
+/// that a link carried out, is settled already: the store keeps it
+/// without the mark it read as its link ended, or not at all. One
+/// handed again for a session held already is taken up as that end
+/// or in its place ([`Left::take_up`]). A link's
+/// claim on the machine is taken for the moment each is let go, which
+/// a link opening then waits out. While a link with the machine
+/// stands, the rest are left to it, since its Have holds again each
+/// session it doesn't name, and are looked at again each
+/// [`LOOK_EVERY`], reading nothing; so an end is carried out at the
+/// first moment past its time that no link with its machine stands,
+/// where no link held it its whole time. Those let go are said in
+/// one line as they go, since no link stands to remember them for
+/// their return ([`End::returned`]). One the store can't let go is
+/// tried again ever less often, as a link tries its own
+/// ([`End::end_one`]), and named the first time it is refused.
+/// Where the store refuses the machine's claim none is tried, the
+/// claim is asked for again a look on, and that is said at the
+/// first of a run of refusals.
+/// It runs with the node: one that stops leaves these as any session
+/// of a machine out of reach, for the worker's next Have.
+/// [`RETURN_WATCHED`] after its link ended it gives up on each end
+/// that still stands as that link left it, saying which: a link
+/// stood at each look since, or the store let none go.
+async fn settle_left<S: Store>(store: S, machine: String) {
+    let mut held: Vec<Left> = Vec::new();
+    // When each message that waited is let go, each time once.
+    let mut lapses: BTreeSet<tokio::time::Instant> = BTreeSet::new();
+    // No look at the ends before this, a look on from the last.
+    let mut looks_from = tokio::time::Instant::now();
+    let mut claim_refused = false;
+    loop {
+        let holds = !(held.is_empty() && lapses.is_empty());
+        let Some(handed) = store.left_to_watch(&machine, holds) else {
+            return;
+        };
+        for ended in handed.ended {
+            Left::take_up(&mut held, ended);
+        }
+        lapses.extend((handed.waited.into_iter()).map(|came| came + waiting::WAITS_FOR));
+        let now = tokio::time::Instant::now();
+        if lapses.first().is_some_and(|lapse| *lapse <= now) {
+            lapses.retain(|lapse| *lapse > now);
+            waiting::let_go_lapsed(&store, &machine);
+        }
+        // Every end whose time has come is looked at in the one look,
+        // and no look begins within a look of the last one's end, so
+        // the machine's claim is asked for once a look however far
+        // apart the ends fell due, and a store slower than a look is
+        // never asked back to back. An end is carried out within a
+        // look of its time, or of when its link handed it where that
+        // came later: nothing wakes this as a link hands it more.
+        if now >= looks_from && held.iter().any(|left| left.next() <= now) {
+            let (due, later): (Vec<_>, Vec<_>) =
+                (held.into_iter()).partition(|left| left.next() <= now);
+            let settled = look_at_left(&store, &machine, due, now).await;
+            claim_refused = settled.said(&machine, claim_refused);
+            held = later;
+            held.extend(settled.left);
+            looks_from = tokio::time::Instant::now() + LOOK_EVERY;
+        }
+        let now = tokio::time::Instant::now();
+        let next = (held.iter().map(|left| left.next().max(looks_from)))
+            .chain(lapses.first().copied())
+            .min();
+        // No later than a look on, so what a link hands meanwhile is
+        // taken up then; with nothing held, at once, to end or go on.
+        if let Some(next) = next {
+            tokio::time::sleep_until(next.min(now + LOOK_EVERY)).await;
+        }
+    }
+}
+
+/// Looks at `due`, the ends links with `machine` left whose time has
+/// come as of `now`, off the thread the links share
+/// ([`let_go_left`]).
+async fn look_at_left<S: Store>(
+    store: &S,
+    machine: &str,
+    due: Vec<Left>,
+    now: tokio::time::Instant,
+) -> Settled {
+    let tried = sessions_said(&due);
+    let (reading, of) = (store.clone(), machine.to_owned());
+    let settled = tokio::task::spawn_blocking(move || let_go_left(&reading, &of, due, now));
+    settled.await.unwrap_or_else(|error| {
+        said!(
+            "lost track of the sessions {machine} said ended before its link did, \
+             which its next link's Have settles: {error}: {tried}"
+        );
+        Settled::default()
+    })
+}
+
+/// The sessions of `left`, as a line names them.
+fn sessions_said(left: &[Left]) -> String {
+    let sessions: Vec<&str> = left.iter().map(|left| left.session.as_str()).collect();
+    crate::declared::controls_escaped(&sessions.join(", "))
+}
+
+/// An end a link held as it ended ([`End::watch_left`]).
+struct Left {
+    /// The session it is of.
+    session: String,
+    /// When it is carried out, or next tried.
+    due: tokio::time::Instant,
+    /// When its session went out of reach as the link ended, as the
+    /// store marks it until its presence is kept again.
+    mark: i64,
+    /// How many times the store has refused to let it go.
+    tries: u32,
+    /// When it is given up, [`RETURN_WATCHED`] after its link ended.
+    gives_up: tokio::time::Instant,
+}
+
+impl Left {
+    /// The end `ended`, as its link handed it, not yet tried.
+    fn of(ended: store::Ended) -> Self {
+        Self {
+            session: ended.session,
+            due: ended.due,
+            mark: ended.mark,
+            tries: 0,
+            gives_up: ended.link_ended + RETURN_WATCHED,
+        }
+    }
+
+    /// Takes up `ended` among `held`. One held already for its
+    /// session, with the mark it reads, is the same end, which a
+    /// later link held again from its Have: it stays due as it first
+    /// was, since an end is counted from the worker's word whatever
+    /// links come, and is given up by the later link's time. One
+    /// held with another mark is an end the session has returned
+    /// from since, so the newer takes its place.
+    fn take_up(held: &mut Vec<Self>, ended: store::Ended) {
+        let new = Self::of(ended);
+        match held.iter_mut().find(|left| left.session == new.session) {
+            Some(same) if same.mark == new.mark => {
+                same.due = same.due.min(new.due);
+                same.gives_up = same.gives_up.max(new.gives_up);
+            }
+            Some(older) => *older = new,
+            None => held.push(new),
+        }
+    }
+
+    /// When it is next looked at: as it is due, or as it is given up.
+    fn next(&self) -> tokio::time::Instant {
+        self.due.min(self.gives_up)
+    }
+}
+
+/// What a look at the ends links left came to ([`let_go_left`]).
+#[derive(Default)]
+struct Settled {
+    /// Those still to settle, each with when it is next looked at.
+    left: Vec<Left>,
+    /// The sessions let go.
+    gone: Vec<String>,
+    /// The sessions given up, which still stand as their link left
+    /// them.
+    given_up: Vec<String>,
+    /// The sessions the store refused to let go at this look that
+    /// it hadn't refused before.
+    refused: Vec<String>,
+    /// Why it refused the first of those.
+    why: String,
+    /// Why the store refused the machine's claim, where it did, so
+    /// none was tried.
+    claim_refused: Option<String>,
+}
+
+impl Settled {
+    /// Says what the look came to for `machine`'s sessions, and
+    /// whether the store refused the machine's claim, having
+    /// `refused` it at the look before. A refusal to let an end go is
+    /// said the first time that end meets one, since one watch holds
+    /// the ends of many links and one end's trouble is not
+    /// another's: those first refused at one look are named in one
+    /// line, with why the first was. A refusal of the claim is said
+    /// in its own words, at the first of a run of them, since the
+    /// claim is asked for again at each look and no end is tried.
+    fn said(&self, machine: &str, refused: bool) -> bool {
+        if !self.gone.is_empty() {
+            said!(
+                "let go of {} sessions {machine} said ended before its link did, as their \
+                 time came with no link with it standing: {}",
+                self.gone.len(),
+                crate::declared::controls_escaped(&self.gone.join(", "))
+            );
+        }
+        if !self.refused.is_empty() {
+            said!(
+                "couldn't let go of {}, which {machine} said ended before its link did, so \
+                 each is tried again, ever less often: {}",
+                crate::declared::controls_escaped(&self.refused.join(", ")),
+                self.why
+            );
+        }
+        if let Some(error) = self.claim_refused.as_ref().filter(|_| !refused) {
+            said!(
+                "couldn't take {machine}'s claim to let go of the sessions it said ended \
+                 before its link did, so none is tried and it is asked for again at each \
+                 look: {error}"
+            );
+        }
+        if !self.given_up.is_empty() {
+            said!(
+                "gave up letting go of {} sessions {machine} said ended before its \
+                 link did, with a link standing or the store refusing at each look \
+                 since, which its next link's Have settles: {}",
+                self.given_up.len(),
+                crate::declared::controls_escaped(&self.given_up.join(", "))
+            );
+        }
+        self.claim_refused.is_some()
+    }
+}
+
+/// When a link leaves, as [`now`] but never the same millisecond
+/// twice in one node, so the mark a session out of reach reads tells
+/// one link's leaving from the next ([`End::watch_left`]).
+fn left_now() -> i64 {
+    static LAST: std::sync::Mutex<i64> = std::sync::Mutex::new(i64::MIN);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *last = now().max(last.saturating_add(1));
+    *last
+}
+
+/// Lets go of each of `sessions` that still stands out of reach
+/// through `machine` as its link left it, where no link with it
+/// stands ([`settle_left`]), as of `now`. While one stands, or the
+/// store refuses the machine's claim, none is tried: nothing is
+/// read and each is looked at again a look on, unless one of them is
+/// given up at this look: which still stand so is then read, to say
+/// those given up and no other.
+fn let_go_left<S: Store>(
+    store: &S,
+    machine: &str,
+    sessions: Vec<Left>,
+    now: tokio::time::Instant,
+) -> Settled {
+    let again = |left: Left, looks: u32| Left {
+        due: now + LOOK_EVERY * looks,
+        ..left
+    };
+    let over = |left: &Left| left.gives_up <= now;
+    let mut settled = Settled::default();
+    // A link holds its machine's claim for as long as it runs.
+    let claim = store.claim(machine).unwrap_or_else(|error| {
+        settled.claim_refused = Some(error.to_string());
+        None
+    });
+    if claim.is_none() && !sessions.iter().any(over) {
+        settled.left = (sessions.into_iter()).map(|left| again(left, 1)).collect();
+        return settled;
+    }
+    let marks: HashMap<String, i64> = (store.presences().into_iter())
+        .filter(|presence| presence.elsewhere.as_deref() == Some(machine))
+        .filter_map(|presence| Some((presence.session, presence.unreachable_since?)))
+        .collect();
+    for left in sessions {
+        if marks.get(&left.session) != Some(&left.mark) {
+            continue;
+        }
+        let last = over(&left);
+        if claim.is_none() {
+            // A link stands, which holds it again from its Have, or
+            // the claim was refused.
+            if last {
+                settled.given_up.push(left.session);
+            } else {
+                settled.left.push(again(left, 1));
+            }
+            continue;
+        }
+        match store.remove_presence(&left.session, machine) {
+            Ok(()) => settled.gone.push(left.session),
+            Err(error) => {
+                if left.tries == 0 {
+                    if settled.refused.is_empty() {
+                        settled.why = error.to_string();
+                    }
+                    settled.refused.push(left.session.clone());
+                }
+                if last {
+                    settled.given_up.push(left.session);
+                } else {
+                    let tries = left.tries.saturating_add(1);
+                    (settled.left).push(again(Left { tries, ..left }, looks_after(tries)));
+                }
+            }
+        }
+    }
+    settled
+}
+
+/// An end a home node holds for a worker's session ([`End::ending`]).
+#[derive(Clone, Copy)]
+struct HeldEnd {
+    /// When it first came, which its hold is counted from.
+    came: tokio::time::Instant,
+    /// How many times carrying it out has failed.
+    tries: u32,
+    /// When it is next tried, once its hold is over.
+    next: tokio::time::Instant,
+    /// Whether the worker said no end of it: its Have left it unnamed.
+    unnamed: bool,
+}
+
+impl HeldEnd {
+    /// One that came now, the worker's own word, or its Have leaving
+    /// the session `unnamed`.
+    fn now(unnamed: bool) -> Self {
+        let came = tokio::time::Instant::now();
+        Self {
+            came,
+            tries: 0,
+            next: came,
+            unnamed,
+        }
+    }
+}
+
+/// How the sessions a worker's Have left unnamed fared ([`End::unnamed`]).
+#[derive(Default)]
+struct Unnamed {
+    /// How many said their presence again inside the hold.
+    back: usize,
+    /// The longest one of those took.
+    longest: Duration,
+    /// How many had their end carried out.
+    went: usize,
+}
+
+/// A worker's word of a session that stands through another worker
+/// ([`End::moving`]).
+struct Moving {
+    /// When the worker first spoke for it so.
+    came: tokio::time::Instant,
+    /// The worker it stood through then.
+    machine: String,
+    /// Whether it waited its time out and was let go.
+    spent: bool,
+}
+
+/// Whether a worker's word of a session that stands through another
+/// worker still waits for that one's end ([`End::moves_still`]).
+enum Moves {
+    /// It waits on.
+    Waits,
+    /// Its time is up as of now.
+    Over,
+    /// Its time was up before, and said then.
+    Spent,
+    /// As many wait as a link remembers, so it never waited.
+    Full,
+}
+
+impl Moves {
+    /// Why the word isn't taken, to say, where it is to be said.
+    fn why_not(&self) -> Option<String> {
+        match self {
+            Self::Waits | Self::Spent => None,
+            Self::Over => Some(format!(
+                "still, {} s after it first did",
+                MOVES_WITHIN.as_secs()
+            )),
+            Self::Full => Some(format!(
+                "while {MOST_MOVING} more of its words wait on sessions that do"
+            )),
+        }
+    }
+}
+
 /// Why a worker's frame isn't taken.
 enum Refused {
     /// An ask, answered with why.
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
+    /// A presence let go that was said to be as it first was, so
+    /// saying it again fills no log.
+    Unsaid,
     /// A presence that can't be judged yet, kept among the unkept to be
     /// judged again, and said here.
     HeldBack(String),
+    /// A presence of a session that stands through another machine's
+    /// link, as one carried between machines does until its end where
+    /// it was is carried out: kept among the unkept to be judged again,
+    /// and said here.
+    Moving(String),
     /// A message whose sender holds no presence through the worker now,
     /// kept to be judged again as one comes ([`waiting`]), and said here.
     Waits,
@@ -6167,6 +8033,146 @@ mod tests {
                 "a {kind} was sent and counted: {tally:?}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_running_link_keeps_what_it_passed_on_under_its_quest() {
+        // Proves the count reaches what a running link keeps: kestrel
+        // writes a quest's README, skiff takes it over one link and
+        // sends it on to tern over another, and what that link kept as
+        // it ended says a share passed on, under the quest, with what
+        // of the quest was passed on beside it.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261119-5TR2WN";
+        let written = places("kestrel");
+        std::fs::create_dir_all(written.quests.join(quest)).expect("the quest made");
+        std::fs::write(written.quests.join(quest).join("README.md"), "# Relayed\n")
+            .expect("its README written");
+        written
+            .ledgers()
+            .hold(quest)
+            .expect("its ledger held")
+            .keep()
+            .expect("the quest shared");
+        let reached = places("tern").quests.join(quest).join("README.md");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _writing = sharing_end(&kestrel, "kestrel", far, Some(written));
+        let _taking = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let passing = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let reaching = sharing_end(&tern, "tern", far, Some(places("tern")));
+        until_file(&reached, "# Relayed\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        let passed = |count: &Value| count["frames"].as_u64().is_some_and(|frames| frames > 0);
+        assert!(
+            passed(&tally["passed"]["Share"]),
+            "the link says it passed a share on: {tally}"
+        );
+        assert!(
+            passed(&tally["quests"][quest]["passed"]),
+            "and under which quest: {tally}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_running_link_sends_on_a_workers_file_as_this_machines_own() {
+        // Proves what the tally's words say of a worker's file on
+        // running links: kestrel, a worker given a quest to write,
+        // begins a file in its record, which skiff never wrote, skiff
+        // takes that home, putting a change of its own in its version,
+        // and sends it on to tern, and what that link kept counts the
+        // quest's shares and none of them as passed on.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261119-8WRK2N";
+        let shared = |machine: &str| {
+            places(machine)
+                .ledgers()
+                .hold(quest)
+                .expect("its ledger held")
+                .keep()
+                .expect("the quest shared");
+        };
+        let readme = |machine: &str| places(machine).quests.join(quest).join("README.md");
+        std::fs::create_dir_all(places("skiff").quests.join(quest)).expect("the quest made");
+        std::fs::write(readme("skiff"), "# Given\n").expect("its README written");
+        shared("skiff");
+        places("skiff")
+            .give_to_write("kestrel", quest)
+            .expect("the quest given to write");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let with_its_worker = || {
+            let (home, reading, writing) = skiff_over(
+                skiff.clone(),
+                |connection| Connection {
+                    worker: true,
+                    ..connection
+                },
+                Some(places("skiff")),
+            );
+            let far = reading.unsplit(writing);
+            (
+                home,
+                sharing_end(&kestrel, "kestrel", far, Some(places("kestrel"))),
+            )
+        };
+        let (giving, taking) = with_its_worker();
+        until_file(&readme("kestrel"), "# Given\n").await;
+        giving.abort();
+        taking.abort();
+        let _ = giving.await;
+        let _ = taking.await;
+        let notes = |machine: &str| readme(machine).with_file_name("attachments/notes.md");
+        std::fs::create_dir_all(notes("kestrel").parent().expect("a folder")).expect("made");
+        std::fs::write(notes("kestrel"), "begun on kestrel\n").expect("its notes begun");
+        shared("kestrel");
+
+        let _with_its_worker = with_its_worker();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let passing = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let reaching = sharing_end(&tern, "tern", far, Some(places("tern")));
+        until_file(&notes("tern"), "begun on kestrel\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        assert!(
+            tally["quests"][quest]["frames"]
+                .as_u64()
+                .is_some_and(|frames| frames > 0),
+            "the link counts what it shared of the quest: {tally}"
+        );
+        assert_eq!(
+            (
+                tally["passed"].get("Share"),
+                tally["quests"][quest].get("passed")
+            ),
+            (None, None),
+            "and none of it as passed on, though the worker wrote it: {tally}"
+        );
     }
 
     /// What the far end of a link reads, line by line.
@@ -11254,6 +13260,303 @@ mod tests {
         );
     }
 
+    /// A link from skiff to tern, a worker last heard a minute ago, that
+    /// has said its hello and an empty Have, and what skiff says over it
+    /// once skiff has said its machine.
+    async fn skiff_linked_to_a_worker(
+        skiff: &Memory,
+    ) -> (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        WriteHalf<DuplexStream>,
+        FarLines,
+    ) {
+        skiff
+            .mark_linked("tern", now() - 60_000)
+            .expect("a memory store marks");
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        // The link runs once its machine is said; what is said here
+        // before it takes tern's Have is within the minute it reaches
+        // back, so its catching up judges it as a change would.
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        (skiff_end, far_writing, lines)
+    }
+
+    /// A presence of `session` listing `addresses`, as a worker says it.
+    fn reached_by(session: &str, addresses: &[&str]) -> Frame {
+        Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_message_for_a_peer_unknown_waits_for_a_workers_session_to_say_its_name() {
+        // Proves a worker is sent no message for a peer no presence
+        // names until a session of its own says it is reached by that
+        // address, as one its presence lists or as its own id, and that
+        // one for a group no presence names goes at once. Sent to every
+        // worker at once, such a message was of use to none: on
+        // 5 December 2026 one room took 146 for one ended peer in a
+        // minute, and each link start sent a room some 880 again.
+        let skiff = Memory::default();
+        let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+        let (listed, by_id) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &listed, "@SAK9FZ");
+        said(&skiff, &by_id, "@LANE-2");
+        said(&skiff, &marker, "#nobody");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        assert!(
+            !early
+                .iter()
+                .any(|frame| message_of(frame, &listed) || message_of(frame, &by_id)),
+            "a message for a peer no presence names went to a worker: {early:?}"
+        );
+
+        says(&mut far_writing, &[reached_by("lane-1", &["SAK9FZ"])]).await;
+        let mut first = heard_until(&mut lines, |frame| message_of(frame, &listed)).await;
+        // Whatever went with it is ahead of one said after, as what was
+        // held is let go before the link takes the next change.
+        let after = recent(0, "16V6F4", 3);
+        said(&skiff, &after, "#nobody");
+        first.extend(heard_until(&mut lines, |frame| message_of(frame, &after)).await);
+        assert!(
+            !first.iter().any(|frame| message_of(frame, &by_id)),
+            "one for another peer unknown went with it: {first:?}"
+        );
+        says(&mut far_writing, &[reached_by("lane-2", &[])]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &by_id)).await;
+    }
+
+    #[tokio::test]
+    async fn a_worker_linking_again_is_sent_what_was_sent_to_a_session_it_says_lives() {
+        // Proves a worker out of reach two hours, linking again, is sent
+        // as the link catches up what was sent meanwhile to a session
+        // its Have says still lives, though that session's presence
+        // here counts as gone until it is said again; and that one for
+        // a peer unknown waits all the same. Held until the presence
+        // came, a message over an hour old could be set aside at the
+        // minute's keep first and never sent (our council, 5 December
+        // 2026).
+        let skiff = Memory::default();
+        let away = now() - 2 * 60 * 60 * 1000;
+        skiff
+            .put_presence(
+                "lane-1",
+                "tern",
+                &json!({"session": "lane-1", "addresses": ["SAK9FZ"]}),
+            )
+            .expect("a memory store puts");
+        store::out_of_reach(&skiff, "tern", away, None);
+        skiff
+            .mark_linked("tern", away)
+            .expect("a memory store marks");
+        let sent = 90 * 60 * 1000;
+        let (meant, stray) = (recent(sent, "16V6F4", 0), recent(sent, "16V6F4", 1));
+        said(&skiff, &meant, "@SAK9FZ");
+        said(&skiff, &stray, "@N0B0DY");
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(vec!["lane-1".to_owned()]),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut caught = heard_until(&mut lines, |frame| message_of(frame, &meant)).await;
+        let after = recent(0, "16V6F4", 2);
+        said(&skiff, &after, "#nobody");
+        caught.extend(heard_until(&mut lines, |frame| message_of(frame, &after)).await);
+        assert!(
+            !caught.iter().any(|frame| message_of(frame, &stray)),
+            "one for a peer no presence names went as the link caught up: {caught:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_whose_word_waits_still_frees_what_was_held_for_the_address_it_said() {
+        // Proves what a worker's session says it is reached by counts
+        // though its presence isn't taken: a session that stands
+        // through another worker still, as one carried between rooms
+        // does until its end there is carried out, has its word here
+        // wait, and a message for an address it said, which no presence
+        // names, goes to it at once and not before.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff
+            .mark_linked("wren", now() - 60_000)
+            .expect("a memory store marks");
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let (_wren_end, wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        let mut lines = BufReader::new(wren_reading).lines();
+        let (moved, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
+        said(&skiff, &moved, "@M0VER1");
+        said(&skiff, &marker, "#nobody");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &moved)),
+            "it went to a worker no session of which had said the address: {early:?}"
+        );
+
+        says(&mut wren_writing, &[lane_of("lane01", &["M0VER1"])]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &moved)).await;
+        assert!(
+            through(&skiff, "lane01", "tern"),
+            "its word through wren still waits"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_workers_session_kept_without_its_name_still_gets_what_is_sent_to_it() {
+        // Proves a message goes to a worker whose session says the
+        // address it is for though this end kept that session without
+        // the name: a seat's successor on a room, while the seat's last
+        // session still stands on a machine out of reach ten minutes,
+        // is kept without the seat's address and hears it on its room
+        // all the same; and that no other worker's session having said
+        // it, the message waits.
+        let skiff = Memory::default();
+        skiff
+            .put_presence(
+                "seat-old",
+                "osprey",
+                &json!({"session": "seat-old", "addresses": ["SEAT01"]}),
+            )
+            .expect("a memory store puts");
+        store::out_of_reach(
+            &skiff,
+            "osprey",
+            now() - usable::UNREACHED_STILL_COUNTS,
+            None,
+        );
+        let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+        let (seats, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
+        said(&skiff, &seats, "@SEAT01");
+        said(&skiff, &marker, "#nobody");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &seats)),
+            "it went to a worker no session of which had said the address: {early:?}"
+        );
+
+        says(&mut far_writing, &[reached_by("seat-new", &["SEAT01"])]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &seats)).await;
+        let kept = skiff.presences();
+        let successor = kept
+            .iter()
+            .find(|presence| presence.session == "seat-new")
+            .expect("the successor's presence is kept");
+        assert_eq!(
+            successor.body.get("addresses"),
+            Some(&json!([])),
+            "kept without the name the seat's last session still holds"
+        );
+    }
+
+    // Our round on #819 (F41): a worker's own node refuses its sessions
+    // every group of a kind at once, the receptors' network, and
+    // withdrawing what another said, and the home end of its link took
+    // each, so the rule held only against a node that kept it.
+    #[tokio::test]
+    async fn a_workers_message_beyond_a_worker_is_let_go_by_the_home_end_too() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (kind, outside) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let (anothers, own) = (recent(0, "SAK9FZ", 3), recent(0, "SAK9FZ", 4));
+        let plain = recent(0, "SAK9FZ", 5);
+        let message = |id: &str, to: &str, withdraws: Option<&str>| {
+            let mut body = json!({"id": id, "from": "SAK9FZ", "to": [to], "text": "done"});
+            if let Some(withdrawn) = withdraws {
+                body["supersedes"] = json!(withdrawn);
+            }
+            Frame::Message {
+                id: id.to_owned(),
+                body,
+            }
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                present("sak9fz"),
+                message(&kind, "#Quest", None),
+                message(&outside, "#outside/github", None),
+                message(&anothers, "#repo/mycelium", Some("17-WCJQSG-1-a")),
+                message(&own, "#repo/mycelium", Some("17-sak9fz-1-a")),
+                message(&plain, "#repo/mycelium", None),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&plain).is_some()).await;
+        assert!(
+            skiff.message(&kind).is_none(),
+            "one to every quest's group at once is taken"
+        );
+        assert!(
+            skiff.message(&outside).is_none(),
+            "one to the receptors' network is taken"
+        );
+        assert!(
+            skiff.message(&anothers).is_none(),
+            "one withdrawing what another said is taken"
+        );
+        assert!(
+            skiff.message(&own).is_some(),
+            "one withdrawing what its own sender said isn't taken"
+        );
+    }
+
     // The owner's fix-after on #789: what waits was bounded by count
     // alone, so a worker could have this end hold 64 messages of any
     // size for two minutes, where before it held one as it judged it.
@@ -11387,11 +13690,11 @@ mod tests {
         );
     }
 
-    // One that waits is held with the link alone: the store holds none
-    // of it until it is taken, so the next link's Have names none of it
-    // and the worker says it again, where one this end said it held
-    // would never come back. Said again before its sender's presence, it
-    // waits for that as the first did.
+    // One that waits is no message the store holds until it is taken,
+    // so the next link's Have names none of it and the worker may say
+    // it again, where one this end said it held would never come back.
+    // Said again before its sender's presence, it is the one that
+    // waits, kept from the link before, and is taken once.
     #[tokio::test]
     async fn a_workers_message_waiting_as_the_link_drops_is_said_again_and_taken() {
         let skiff = Memory::default();
@@ -11434,6 +13737,554 @@ mod tests {
         );
         says(&mut far_writing, &[message, present("sak9fz")]).await;
         until(&skiff, |store| store.message(&waits).is_some()).await;
+        // Our round on #830 (F27): taken once, as the one that waited,
+        // where one said again could have been held beside it.
+        let taken = crate::lines::said();
+        let taken =
+            (taken.iter()).filter(|line| line.contains(&format!("said {waits}, which waited")));
+        assert_eq!(taken.count(), 1, "it was taken once, as one that waited");
+    }
+
+    // A worker says a message once to a link, and its next link says
+    // again only what it sent in its last minute. So one that waited
+    // longer than that as its link dropped was lost with most of its
+    // two minutes left, though its sender's presence came at once over
+    // the next link. What waits is kept for the worker's next link,
+    // which takes it unsaid, by the time it first came; and one no
+    // link comes for in its time is let go and said, once, as its own
+    // time comes and no sooner.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waited_as_its_link_dropped_is_judged_by_the_next_unsaid() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let standing = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        let (waits, lost) = (recent(0, "SAK9FZ", 1), recent(0, "NOBODY", 2));
+        let (later, after) = (recent(0, "NOBODY", 3), recent(0, "NOBODY", 4));
+        let began = tokio::time::Instant::now();
+
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                message(&lost, "NOBODY"),
+                present("another"),
+            ],
+        )
+        .await;
+        until(&skiff, standing("another")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // Half a minute on the worker links again and says neither
+        // again: its sender's presence takes the one. Another comes
+        // from the session that never stands.
+        let at = |secs: u64| {
+            tokio::time::advance((began + Duration::from_secs(secs)) - tokio::time::Instant::now())
+        };
+        at(30).await;
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        // Our round on #830 (F27): the other is said again, which is
+        // the one that waits and gains no time by it.
+        says(
+            &mut far_writing,
+            &[
+                message(&lost, "NOBODY"),
+                present("sak9fz"),
+                message(&later, "NOBODY"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+        said_holding(&format!("said {later} as NOBODY")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // The first waited through both links and no link stands as its
+        // time comes, counted from when it first came: it is let go and
+        // said once, though two links ended with it waiting. The one
+        // that came half a minute on has that long left, and goes then.
+        let let_go = || {
+            let said = crate::lines::said();
+            let said = said.into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        at(waiting::WAITS_FOR.as_secs() + 5).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(
+            line.contains(&lost) && !line.contains(&waits) && !line.contains(&later),
+            "what was let go with no link: {line}"
+        );
+        at(waiting::WAITS_FOR.as_secs() + 35).await;
+        for _ in 0..100 {
+            if let_go().len() > 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let said = let_go();
+        assert!(
+            said.len() == 2 && said[1].contains(&later) && !said[1].contains(&lost),
+            "the later one goes as its own time comes: {said:?}"
+        );
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[present("nobody"), message(&after, "NOBODY")],
+        )
+        .await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&lost).is_none(),
+            "one whose time ran out between links is taken by a later one"
+        );
+        assert!(skiff.message(&later).is_none(), "and so is the later one");
+        assert_eq!(let_go().len(), 2, "one went twice: {:?}", let_go());
+        // Our round on #830 (F32): the two above hold whatever was kept,
+        // since a link lets go one whose time is up as it judges it.
+        // What says nothing was left kept is that the third link took
+        // none up: the second alone did.
+        let taken_up = crate::lines::said();
+        let taken_up = taken_up.iter().filter(|line| line.contains("takes up"));
+        assert_eq!(taken_up.count(), 1, "what a later link took up");
+    }
+
+    // Our round on #830 (F25): a link took up what waited before it
+    // opened, and one that failed as it opened dropped what it took,
+    // kept nowhere and said by no line: a worker's link that comes
+    // back and dies in its first writes is the very case this is for.
+    #[tokio::test]
+    async fn what_waited_outlives_a_link_that_fails_as_it_opens() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let (waits, settled) = (recent(0, "SAK9FZ", 1), recent(0, "another", 2));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(
+            &mut far_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                present("another"),
+                message(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        // The next link's far end hears skiff's hello and is gone, so
+        // skiff's end fails as it writes what it opens with.
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening[..1]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
+        drop((lines, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // Our round on #830 (F30): every test of what waited ran over the
+    // fake, so the store a node opens could keep none of it, or keep
+    // it for one copy of itself alone, and pass. A worker's link over
+    // the folders, and its next over another copy of them, as a node
+    // hands each link one.
+    #[tokio::test]
+    async fn what_waited_is_kept_by_the_folders_a_node_opens_for_each_copy_of_them() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let over = |store: store::folders::Folders| {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let skiff_end = tokio::spawn(async move {
+                let worker = Connection {
+                    worker: true,
+                    ..connection(reading, writing)
+                };
+                run(store, &realm("skiff"), worker, None, None).await
+            });
+            let (far_reading, far_writing) = tokio::io::split(far);
+            (skiff_end, far_reading, far_writing)
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, far_reading, mut far_writing) = over(skiff.clone());
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[message]).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let (_skiff_end, _far_reading, mut far_writing) = over(skiff.clone());
+        says(&mut far_writing, &opening).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        let taken = tokio::time::timeout(PATIENCE, async {
+            while skiff.message(&waits).is_none() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(
+            taken.is_ok(),
+            "what waited over the folders was never taken"
+        );
+    }
+
+    // KP0L6A's review of #830: what a link kept as it ended wrote
+    // over what was kept already, with no line. Our round on the
+    // fold (F30, F35): links take turns at a machine's claim, and
+    // each takes up all that is kept as it begins, so none is kept
+    // as a link ends today and the two here are kept by hand; the
+    // adding guards the order links end in. A link that finds more
+    // than it holds says what it took up, and which it didn't.
+    #[tokio::test]
+    async fn what_two_links_left_waiting_is_kept_together_for_the_next() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let came = tokio::time::Instant::now();
+        let ids: Vec<String> = (0..80).map(|n| recent(0, "SAK9FZ", n)).collect();
+        let left = |ids: &[String], came: tokio::time::Instant| -> Vec<store::Waited> {
+            let body = |id: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"]});
+            (ids.iter())
+                .map(|id| (came, id.clone(), body(id)))
+                .collect()
+        };
+        // Those kept second came first (our second round, F39), so
+        // which are taken up goes by when each came, not by which
+        // was kept last.
+        skiff.keep_waited("tern", left(&ids[..40], came + Duration::from_secs(1)));
+        skiff.keep_waited("tern", left(&ids[40..], came));
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        let line = said_holding("takes up").await;
+        assert!(
+            line.contains("takes up 64 of its messages")
+                && line.contains(&ids[0])
+                && line.contains(&ids[39])
+                && line.contains(&ids[56])
+                && line.contains(&ids[79])
+                && !line.contains(&ids[55]),
+            "what an earlier link left was written over, or more said than taken: {line}"
+        );
+        let line = said_holding("a link holds").await;
+        assert!(
+            line.contains("16 more of tern's messages") && line.contains(&ids[40]),
+            "which it doesn't take up, the oldest first: {line}"
+        );
+        assert!(!line.contains(&ids[56]), "{line}");
+    }
+
+    /// A Have of no messages naming `living` as the sessions that
+    /// live.
+    fn naming(living: &[String]) -> Frame {
+        Frame::Have {
+            messages: Vec::new(),
+            living: Some(living.to_vec()),
+        }
+    }
+
+    /// Five links with tern over `skiff` in turn, each ended holding
+    /// the end of one more of `lanes` and each naming every session
+    /// as living, so none holds an end another left. A fifth of a
+    /// look passes between them, so each end falls due at a time of
+    /// its own. Gives the sessions tern has living after.
+    async fn five_ended_holding(
+        skiff: &Memory,
+        dir: &std::path::Path,
+        lanes: [&str; 5],
+    ) -> Vec<String> {
+        let mut living: Vec<String> = Vec::new();
+        for (n, ending) in lanes.into_iter().enumerate() {
+            let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir);
+            let opening = [Frame::Hello(realm("tern").hello()), naming(&living)];
+            says(&mut writing, &opening).await;
+            if n == 0 {
+                let said: Vec<Frame> = (lanes.iter().enumerate())
+                    .map(|(n, lane)| lane_of(lane, &[&format!("SAK9G{n}")]))
+                    .collect();
+                says(&mut writing, &said).await;
+                living.extend(lanes.map(str::to_owned));
+            }
+            let seen = format!("seen{n}");
+            says(&mut writing, &[ends(ending), present(&seen)]).await;
+            until(skiff, |store| standing(store, &seen)).await;
+            living.push(seen);
+            drop((reading, writing));
+            let _ = tern_end.await;
+            tokio::time::sleep(LOOK_EVERY / 5).await;
+        }
+        living
+    }
+
+    // KP0L6A's ruling on #801 and #830: each link that ended holding
+    // an end started a watch of its own, and each that left messages
+    // waiting another, so a worker whose link came and went had as
+    // many reading the store at every look as it had links that
+    // ended. A machine has one, which every link hands what it
+    // leaves. Our round on the fold (F28, F29, F31, F32): the one
+    // watch asked as often still where the ends fell due out of
+    // step, each looked at a look on from its own time; the clock
+    // here runs itself, a look at a time, so each look is over
+    // before the next, and the asks are counted half a look off
+    // the looks' own beat, so none falls on the count's edge; and
+    // an end a session returned from, and one left once every
+    // other had gone, were never tried.
+    #[tokio::test(start_paused = true)]
+    async fn the_ends_links_left_are_looked_at_by_one_watch_a_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let lanes = ["lane01", "lane02", "lane03", "lane04", "lane05"];
+        let living = five_ended_holding(&skiff, dir.path(), lanes).await;
+
+        // A sixth stands past every end's time, so each is looked at
+        // again a look on, and none is let go.
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        let opening = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        says(&mut writing, &opening).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
+        let before = skiff.claims_tried();
+        tokio::time::sleep(LOOK_EVERY * 30).await;
+        let tried = skiff.claims_tried() - before;
+        assert_eq!(
+            tried, 30,
+            "how often tern's claim was asked for over 30 looks: once a look by one \
+             watch, five where each end is looked at by itself"
+        );
+        assert!(
+            lanes.iter().all(|lane| standing(&skiff, lane)),
+            "an end went with a link with its machine standing"
+        );
+
+        // One of them returns over the sixth and ends again, so the
+        // end the sixth leaves of it takes the place of the one the
+        // first left: it goes by its new time, the rest at once, as
+        // what each link handed is the one watch's to carry out once
+        // none stands.
+        let again = [
+            lane_of("lane01", &["SAK9G0"]),
+            ends("lane01"),
+            present("back"),
+        ];
+        says(&mut writing, &again).await;
+        until(&skiff, |store| standing(store, "back")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        for lane in &lanes[1..] {
+            until(&skiff, |store| !standing(store, lane)).await;
+        }
+        assert!(
+            standing(&skiff, "lane01"),
+            "one that returned was carried out by the end it returned from"
+        );
+        until(&skiff, |store| !standing(store, "lane01")).await;
+
+        // What a link leaves once every end has gone is carried out
+        // too: a watch that was over but still listed for its
+        // machine would be handed it and never look.
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening).await;
+        says(&mut writing, &[ends("seen0"), present("last")]).await;
+        until(&skiff, |store| standing(store, "last")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        until(&skiff, |store| !standing(store, "seen0")).await;
+    }
+
+    // Our round on #830 (F26): what a link left waiting was looked at
+    // once, as the last of it came to its time, so one older than that
+    // was kept past its own time, by as long as the last came after
+    // it, and then said to have gone at its time.
+    #[tokio::test(start_paused = true)]
+    async fn each_that_waited_is_let_go_at_its_own_time_where_no_link_comes() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (first, second) = (recent(0, "NOBODY", 1), recent(0, "NOBODY", 2));
+        let began = tokio::time::Instant::now();
+        let at = |secs: u64| {
+            tokio::time::advance((began + Duration::from_secs(secs)) - tokio::time::Instant::now())
+        };
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                message(&first),
+            ],
+        )
+        .await;
+        said_holding(&format!("said {first} as NOBODY")).await;
+        at(100).await;
+        says(&mut far_writing, &[message(&second)]).await;
+        said_holding(&format!("said {second} as NOBODY")).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+
+        let let_go = || {
+            let said = crate::lines::said();
+            let said = said.into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        at(waiting::WAITS_FOR.as_secs() + 5).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(
+            line.contains(&first) && !line.contains(&second),
+            "the first goes at its own time: {line}"
+        );
+        at(waiting::WAITS_FOR.as_secs() + 95).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(let_go().len(), 1, "the second went before its time");
+        at(waiting::WAITS_FOR.as_secs() + 105).await;
+        for _ in 0..100 {
+            if let_go().len() > 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let said = let_go();
+        assert!(
+            said.len() == 2 && said[1].contains(&second) && !said[1].contains(&first),
+            "the second goes at its own: {said:?}"
+        );
+    }
+
+    // Our round on #830 (F28, F29): each link here ended before the
+    // next began, so nothing showed a link that takes over taking up
+    // what waited with the one it replaced, which rests on the older
+    // keeping it before its claim goes. And a link of the worker's
+    // name that is no worker's took it up too, to keep it without the
+    // worker's label once a session of its answered to the name.
+    #[tokio::test(start_paused = true)]
+    async fn what_waited_is_taken_up_by_the_workers_link_that_takes_over_alone() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (waits, lost) = (recent(0, "SAK9FZ", 1), recent(0, "NOBODY", 2));
+        let settled = recent(0, "another", 3);
+        let (older, _older_reading, mut older_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut older_writing, &opening).await;
+        says(
+            &mut older_writing,
+            &[
+                message(&waits, "SAK9FZ"),
+                message(&lost, "NOBODY"),
+                present("another"),
+                message(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+
+        // A newer link of the worker's while the older stands.
+        let (newer, newer_reading, mut newer_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut newer_writing, &opening).await;
+        says(&mut newer_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+        let ended = older.await.expect("the older link's end runs to its end");
+        assert!(
+            ended.is_err_and(|why| why.to_string().contains("took over")),
+            "the older link was taken over"
+        );
+        drop((newer_reading, newer_writing));
+        let _ = newer.await;
+
+        // One of the same name that is no worker's takes none up, so
+        // the other is let go at its time, said as never taken.
+        let (peer, peer_reading, mut peer_writing) = skiff_over(skiff.clone(), |as_is| as_is, None);
+        says(&mut peer_writing, &opening).await;
+        says(&mut peer_writing, &[present("nobody")]).await;
+        let nobody = |store: &Memory| store.presences().iter().any(|one| one.session == "nobody");
+        until(&skiff, nobody).await;
+        drop((peer_reading, peer_writing));
+        let _ = peer.await;
+        tokio::time::advance(waiting::WAITS_FOR + Duration::from_secs(5)).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(line.contains(&lost), "what no worker's link took: {line}");
+        assert!(skiff.message(&lost).is_none(), "a peer's link took it");
+        let taken_up = crate::lines::said();
+        let taken_up = taken_up.iter().filter(|line| line.contains("takes up"));
+        assert_eq!(
+            taken_up.count(),
+            1,
+            "what a link that is no worker's took up"
+        );
     }
 
     // Our round on #789 (F28): nothing let a waiting message go, so the
@@ -11453,6 +14304,7 @@ mod tests {
         );
         let (looked, late) = (recent(0, "LOOKED", 1), recent(0, "SAK9FZ", 2));
         let (lost, after) = (recent(0, "NOBODY", 3), recent(0, "SAK9FZ", 4));
+        let settled = recent(0, "another", 5);
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
@@ -11470,11 +14322,14 @@ mod tests {
                 message(&late, "SAK9FZ"),
                 message(&lost, "NOBODY"),
                 present("another"),
+                message(&settled, "another"),
             ],
         )
         .await;
-        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
-        until(&skiff, another).await;
+        // Our round on #822 (F35): waited on by its presence alone,
+        // the pass that presence brought could still be judging what
+        // waits, and take the one below where a look was to.
+        until(&skiff, |store| store.message(&settled).is_some()).await;
 
         // A presence of the worker's that no frame of this link's put,
         // as one held back and put later is: only a look judges by it.
@@ -11640,8 +14495,9 @@ mod tests {
         let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
         until(&skiff, another).await;
 
-        // A session here takes the name, which no watch tells of, so the
-        // worker's presence listing it is what next judges what waits.
+        // A session here takes the name, which no watch tells of, so
+        // the worker's presence listing it, or a look before it,
+        // next judges what waits.
         let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
         skiff.miss_start("hub", hub, true);
         let lane = Frame::Presence {
@@ -11677,7 +14533,11 @@ mod tests {
     // name yet. The worker's session never learnt its words went
     // nowhere. Here a look is made to come first: it takes a second
     // message, whose sender's presence no frame of this link's put, in
-    // the pass that judges the first.
+    // the pass that judges the first. Our round on #807 (F26): the
+    // pass a presence brings waits on a reading, so the name could be
+    // taken while the one before was still at it, and that pass, no
+    // look, judge first. A message said after that presence is waited
+    // on, so its pass is over and only a look judges next.
     #[tokio::test(start_paused = true)]
     async fn one_that_waited_as_a_name_since_taken_is_told_though_a_look_judged_it_first() {
         let skiff = Memory::default();
@@ -11690,7 +14550,7 @@ mod tests {
             None,
         );
         let (waits, looked) = (recent(0, "QUEST1", 1), recent(0, "LOOKED", 2));
-        let after = recent(0, "C0FFEE12", 3);
+        let (after, settled) = (recent(0, "C0FFEE12", 3), recent(0, "another", 4));
         let message = |id: &str, from: &str| Frame::Message {
             id: id.to_owned(),
             body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
@@ -11706,11 +14566,11 @@ mod tests {
                 message(&waits, "QUEST1"),
                 message(&looked, "LOOKED"),
                 present("another"),
+                message(&settled, "another"),
             ],
         )
         .await;
-        let another = |store: &Memory| store.presences().iter().any(|one| one.session == "another");
-        until(&skiff, another).await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
 
         // A session here takes the name, and then what waits is judged
         // with no frame of the worker's: the other message is taken.
@@ -11747,6 +14607,336 @@ mod tests {
         );
     }
 
+    /// A link to skiff, a home node, whose far end has said, as the
+    /// worker tern: a message from QUEST1 and one from LOOKED, neither
+    /// a session of its, then the session `another` and a message of
+    /// that one's, which skiff has kept, so the two before it wait and
+    /// no pass a frame brought is still judging them. With it, the
+    /// ids of the two that wait.
+    async fn two_wait(skiff: &Memory) -> (WriteHalf<DuplexStream>, String, String) {
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        // Left to run for as long as the test does.
+        drop(tokio::spawn(async move {
+            let _kept = far_reading;
+            let _ = skiff_end.await;
+        }));
+        let (waits, looked) = (recent(0, "QUEST1", 1), recent(0, "LOOKED", 2));
+        let settled = recent(0, "another", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                signed(&waits, "QUEST1"),
+                signed(&looked, "LOOKED"),
+                present("another"),
+                signed(&settled, "another"),
+            ],
+        )
+        .await;
+        until(skiff, |store| store.message(&settled).is_some()).await;
+        (far_writing, waits, looked)
+    }
+
+    // The owner's row of 4 December 2026 (b7ebcd4f): a room's seat signed
+    // 66 messages with a name a session at home held. Home took none and
+    // told the seat of the first alone, at the first address it listed,
+    // a quest it was once on, so each send after read as sent and the
+    // seat waited on an answer that could never come. What a lane said
+    // before its link opened comes all at once as the link catches up,
+    // so that is told once for the name; each word it signs so after is
+    // told by its id, once however often it is said, at its session's
+    // own address, and once at an address two sessions share.
+    #[tokio::test]
+    async fn each_word_a_lane_signs_with_a_taken_name_once_linked_is_told_by_its_id() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub, true);
+        let before = [recent(60_000, "QUEST1", 1), recent(60_000, "QUEST1", 2)];
+        let (_skiff_end, _far_reading, mut far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let once_on = |session: &str, own: &[&str]| {
+            let addresses = [&["OLDER1", "QUEST1"], own].concat();
+            Frame::Presence {
+                session: session.to_owned(),
+                body: json!({"session": session, "addresses": addresses}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }
+        };
+        let lanes = [
+            once_on("lane-a5e1c97f", &["A5E1C97F"]),
+            once_on("lane-b", &[]),
+            once_on("lane-c", &[]),
+        ];
+        says(&mut far_writing, &lanes).await;
+        until(&skiff, |store| {
+            let kept = store.presences();
+            ["lane-a5e1c97f", "lane-b", "lane-c"]
+                .iter()
+                .all(|lane| kept.iter().any(|presence| presence.session == *lane))
+        })
+        .await;
+        let since = [recent(0, "QUEST1", 3), recent(0, "QUEST1", 4)];
+        let after = recent(0, "LANE01", 5);
+        let said: Vec<Frame> = (before.iter().chain(&since).chain(&since[..1]))
+            .map(|id| signed(id, "QUEST1"))
+            .chain([signed(&after, "LANE01")])
+            .collect();
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+
+        let mut told: Vec<(String, String)> = [&before[0], &since[0], &since[1]]
+            .into_iter()
+            .flat_map(|id| ["A5E1C97F", "LANE01", "OLDER1"].map(|to| (id.clone(), to.to_owned())))
+            .collect();
+        told.sort();
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST1"),
+            told,
+            "the first from before the link, then each word since, by its id: at each \
+             session's own address, and once at the one two lanes are heard by"
+        );
+        assert!(
+            (before.iter().chain(&since)).all(|id| skiff.message(id).is_none()),
+            "a word signed with a name a session here answers to is taken"
+        );
+    }
+
+    // A worker says what it likes, and each telling is a finding written
+    // at home, so a link writes no more tellings by id in a minute than
+    // words may wait on it at once. Only a telling written counts: a
+    // word nobody is told of, or whose id the mesh doesn't write, spends
+    // none. Past the bound a name is still told once.
+    #[tokio::test]
+    async fn a_link_writes_no_more_tellings_by_id_a_minute_than_its_bound() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1", "QUEST2", "QUEST3"]});
+        skiff.start_here("hub001", hub, true);
+        let (_skiff_end, _far_reading, mut far_writing) =
+            a_lane_saying(&skiff, &["QUEST1", "QUEST3"]).await;
+        let after = recent(0, "LANE01", 0);
+        // QUEST2 is a name lane01 never said, so nobody is told of these.
+        let untold = (1..=3).map(|n| signed(&recent(0, "QUEST2", n), "QUEST2"));
+        let unwritten = signed(&format!("{} not an id", recent(0, "QUEST1", 99)), "QUEST1");
+        let past = [recent(0, "QUEST3", 1), recent(0, "QUEST3", 2)];
+        let said: Vec<Frame> = untold
+            .chain([unwritten])
+            .chain((1..=waiting::MOST + 2).map(|n| signed(&recent(0, "QUEST1", n), "QUEST1")))
+            .chain(past.iter().map(|id| signed(id, "QUEST3")))
+            .chain([signed(&after, "LANE01")])
+            .collect();
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+
+        let told = told_signed_as(&skiff, "QUEST1");
+        assert_eq!(
+            told.len(),
+            waiting::MOST + 1,
+            "once for the name, of the word whose id the mesh doesn't write, then each \
+             word by its id up to the bound and none past it: {told:?}"
+        );
+        assert_eq!(
+            told.iter()
+                .filter(|(id, _)| id == "with an id the mesh doesn't write")
+                .count(),
+            1,
+            "the word with no id to quote is told once for the name, and keeps no place"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST3"),
+            [(past[0].clone(), "LANE01".to_owned())],
+            "past the bound a name is still told once, by the first word signed with it"
+        );
+        assert_eq!(
+            told_signed_as(&skiff, "QUEST2"),
+            [],
+            "and a word signed with a name no lane was kept without tells nobody"
+        );
+    }
+
+    /// A message `id` a worker's session says, signed `from`.
+    fn signed(id: &str, from: &str) -> Frame {
+        Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        }
+    }
+
+    /// What each message `store` holds says.
+    fn texts(store: &Memory) -> Vec<String> {
+        (store.message_ids(0).iter())
+            .filter_map(|id| store.message(id))
+            .filter_map(|body| body["text"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    // Our round on #807 (F23 to F25): one that waits on as a name
+    // taken since has two other ends, and neither was pinned. Its time
+    // bounds it as any that waits, and the log then said its sender
+    // held no presence, where the name's taking was why: it now names
+    // the session that holds the name. And where the name comes free
+    // first, it is taken as its sender's once that one lists it.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waited_as_a_name_taken_since_goes_at_its_time_saying_who_holds_it() {
+        let lane = || Frame::Presence {
+            session: "lane".to_owned(),
+            body: json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
+        let after = recent(0, "C0FFEE12", 4);
+
+        let skiff = Memory::default();
+        let (mut far_writing, waits, looked) = two_wait(&skiff).await;
+        skiff.miss_start("hub", hub.clone(), true);
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        says(&mut far_writing, &[lane(), signed(&after, "C0FFEE12")]).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let logged = said_holding("without that name within").await;
+        let why = format!("tern said {waits} as QUEST1, which hub here answers to now");
+        assert!(logged.contains(&why), "why it went at its time: {logged}");
+        // Our round on #822 (F28): the other that waited went in the
+        // same pass, signed with a name nobody holds, so a line that
+        // blamed hub for each whose time was up passed.
+        let other = said_holding("holds no presence through it within 120 s of it").await;
+        let whose = format!("tern said {looked} as LOOKED, which holds");
+        assert!(other.contains(&whose), "the other's own line: {other}");
+        assert!(!other.contains("answers to"), "nobody holds it: {other}");
+        assert!(
+            skiff.message(&waits).is_none(),
+            "one whose time was up is taken"
+        );
+        // F29: a look most likely let it go before the lane came, when
+        // there was nobody to tell, so this says only that nothing
+        // was written of it, not that the bound beat a presence.
+        let told = texts(&skiff);
+        assert!(
+            !told.iter().any(|text| text.contains(&waits)),
+            "a refusal was written of one let go at its time: {told:?}"
+        );
+
+        // The name comes free after a look has left it waiting: the
+        // look took the other message, whose sender's presence no
+        // frame put.
+        let skiff = Memory::default();
+        let (mut far_writing, waits, looked) = two_wait(&skiff).await;
+        skiff.miss_start("hub", hub.clone(), true);
+        skiff
+            .put_presence("looked", "tern", &json!({"session": "looked"}))
+            .expect("tern's session kept");
+        until(&skiff, |store| store.message(&looked).is_some()).await;
+        skiff.miss_start("hub", hub, false);
+        says(&mut far_writing, &[lane(), signed(&after, "C0FFEE12")]).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        // This half holds on main, so it rides in a test the other
+        // half makes red: `scripts/red-first.sh` refuses an added
+        // test that passes before the fix (our round on #822, F30).
+        assert!(
+            skiff.message(&waits).is_some(),
+            "one whose name came free isn't taken as its sender's"
+        );
+    }
+
+    // Our round on #822 (F26, F27): no test said a long word through
+    // the lines one that waits begins and ends in, so each cut could
+    // go and the suite pass; nor did any put the name's holder on
+    // another machine, so the line could say `here` of it. And an id
+    // was cut to 40 characters unmarked, where the mesh writes one
+    // longer than that for a sender with a long name: a search for
+    // the id missed those lines, and two that began alike read as one.
+    #[tokio::test(start_paused = true)]
+    async fn one_that_waits_is_said_by_its_whole_id_and_no_more_of_a_long_word() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        // Left to run for as long as the test does.
+        drop(tokio::spawn(async move {
+            let _kept = far_reading;
+            let _ = skiff_end.await;
+        }));
+        // An id as the mesh writes one for a sender with a long name,
+        // and one no mesh writes, signed with a name longer than a
+        // line.
+        let now = jiff::Timestamp::now().as_millisecond();
+        let whole = format!("{now}-{}-4242-0000ab12", "Q".repeat(30));
+        let odd = format!("{now}-{}", "a b".repeat(100));
+        let (name, shown) = ("N".repeat(2000), "N".repeat(40));
+        let settled = recent(0, "another", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                signed(&whole, "QUEST1"),
+                signed(&odd, &name),
+                present("another"),
+                signed(&settled, "another"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+        let cut_id = format!("(cut from {} bytes) as {shown}, which holds", odd.len());
+        let begins = said_holding("through it, so it waits for one").await;
+        assert!(
+            begins.contains(&whole),
+            "its id whole as it waits: {begins}"
+        );
+        let begins = said_holding(&format!("{cut_id} no presence through it, so it waits")).await;
+        assert!(begins.len() < 400, "no more than a line: {begins}");
+
+        // A session through another machine takes the name of the one
+        // that waits, which then waits on untold until its time is up.
+        let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
+        skiff.start_elsewhere("hub", "kestrel", hub);
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        let ends = said_holding("which hub through kestrel answers to now").await;
+        let said = format!("tern said {whole} as QUEST1, which hub");
+        assert!(ends.contains(&said), "its id whole as it goes: {ends}");
+        let ends = said_holding(&format!("{cut_id} no presence through it within 120 s")).await;
+        assert!(ends.len() < 400, "no more than a line: {ends}");
+        said_whole();
+    }
+
+    /// Each of tern's words `store` holds a telling of, that it was
+    /// signed as `name` and went no further, by its id and the address
+    /// told, in order.
+    fn told_signed_as(store: &Memory, name: &str) -> Vec<(String, String)> {
+        let signed = format!(" from tern were signed as {name},");
+        let mut told: Vec<(String, String)> = (store.message_ids(0).iter())
+            .filter_map(|id| store.message(id))
+            .filter_map(|body| {
+                let text = body["text"].as_str()?;
+                let (id, rest) = text.strip_prefix("Words ")?.split_once(&signed)?;
+                let (_, heard) = rest.split_once("you are still heard as ")?;
+                Some((id.to_owned(), heard.split_once(',')?.0.to_owned()))
+            })
+            .collect();
+        told.sort();
+        told
+    }
+
     /// A worker's lane, heard by the address SAK9FZ.
     fn lane() -> Frame {
         Frame::Presence {
@@ -11756,6 +14946,41 @@ mod tests {
             held: None,
             started_by: None,
         }
+    }
+
+    /// A worker's lane `session`, heard by `addresses`.
+    fn lane_of(session: &str, addresses: &[&str]) -> Frame {
+        Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// `frame`, a presence, saying `value` under `key` too.
+    fn with(mut frame: Frame, key: &str, value: Value) -> Frame {
+        if let Frame::Presence { body, .. } = &mut frame {
+            body[key] = value;
+        }
+        frame
+    }
+
+    /// A machine's word that `session` ended there.
+    fn ends(session: &str) -> Frame {
+        Frame::Ended {
+            session: session.to_owned(),
+        }
+    }
+
+    /// Whether `store` holds, living or gone, a presence of `session`
+    /// as `machine`'s.
+    fn ever_of(store: &Memory, session: &str, machine: &str) -> bool {
+        let its = |one: &store::Presence| {
+            one.session == session && one.elsewhere.as_deref() == Some(machine)
+        };
+        store.presences().iter().any(its) || store.gone().iter().any(its)
     }
 
     /// What `machine`'s end says as its link opens, holding nothing.
@@ -11772,6 +14997,35 @@ mod tests {
     /// Whether `store` holds a presence of `session`.
     fn standing(store: &Memory, session: &str) -> bool {
         store.presences().iter().any(|one| one.session == session)
+    }
+
+    /// Whether `store` holds a presence of `session` through `machine`.
+    fn through(store: &Memory, session: &str, machine: &str) -> bool {
+        (store.presences().iter())
+            .any(|one| one.session == session && one.elsewhere.as_deref() == Some(machine))
+    }
+
+    /// Moves the clock on by `long`, a look at a time as a running
+    /// clock brings them, since one jump of the whole time fires one
+    /// look; then waits until the link `writing` says to has taken
+    /// `sentinel`, a session said after, so what the time brought is
+    /// behind it. A look due as the sentinel comes may still run
+    /// after it: what must be over is waited on by its own effect.
+    async fn passes(
+        store: &Memory,
+        writing: &mut WriteHalf<DuplexStream>,
+        long: Duration,
+        sentinel: &str,
+    ) {
+        let mut left = long;
+        while !left.is_zero() {
+            let step = left.min(LOOK_EVERY);
+            tokio::time::advance(step).await;
+            tokio::task::yield_now().await;
+            left -= step;
+        }
+        says(writing, &[present(sentinel)]).await;
+        until(store, |store| standing(store, sentinel)).await;
     }
 
     // A worker's node on an older build reads its own fenced session as
@@ -11812,7 +15066,20 @@ mod tests {
         let mut tern = BufReader::new(tern_reading).lines();
         heard_until(&mut tern, |frame| message_of(frame, &sent)).await;
 
-        says(&mut tern_writing, &[lane()]).await;
+        // Our round on #794 (F38): said again as it was, the return
+        // left nothing to wait on, so the clock could move before the
+        // link had it and a look carry the end out first. It comes
+        // back changed, and the clock moves once that stands.
+        says(&mut tern_writing, &[with(lane(), "title", json!("back"))]).await;
+        until(&skiff, |store| {
+            (store.presences().iter())
+                .any(|one| one.session == "lane01" && one.body["title"] == "back")
+        })
+        .await;
+        // F34: the line the log is watched for, said of the first
+        // return however short it was.
+        let line = said_holding("so it stands").await;
+        assert!(line.contains("lane01"), "what returned: {line}");
         tokio::time::advance(Duration::from_secs(30)).await;
         says(&mut tern_writing, &[present("third")]).await;
         let heard = heard_until(&mut kestrel, |frame| presence_of(frame, "third")).await;
@@ -11833,8 +15100,13 @@ mod tests {
     // counted from the first its worker said of it, so a worker saying
     // it over and over keeps nothing standing; and its id is free for
     // another machine's session once the end is carried out.
+    //
+    // The owner's finding of 4 December 2026: a worker's node replaced
+    // as it ran had its sessions back 12.9 to 14.3 s after its socket
+    // went, and five seconds had let one go inside that. So the hold
+    // is twenty, pinned here by its length.
     #[tokio::test(start_paused = true)]
-    async fn a_workers_end_is_carried_out_five_seconds_after_it_first_came() {
+    async fn a_workers_end_is_carried_out_twenty_seconds_after_it_first_came() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (_tern_end, _tern_reading, mut tern_writing) =
@@ -11853,7 +15125,7 @@ mod tests {
             standing(&skiff, "lane01"),
             "a worker's end is carried out before its session could return"
         );
-        tokio::time::advance(Duration::from_secs(3)).await;
+        tokio::time::advance(Duration::from_secs(14)).await;
         says(&mut tern_writing, &[ended(), present("third")]).await;
         until(&skiff, |store| standing(store, "third")).await;
         assert!(standing(&skiff, "lane01"), "it is carried out early");
@@ -11861,7 +15133,7 @@ mod tests {
         until(&skiff, |store| !standing(store, "lane01")).await;
         let took = began.elapsed();
         assert!(
-            (Duration::from_secs(5)..Duration::from_secs(7)).contains(&took),
+            (Duration::from_secs(20)..Duration::from_secs(22)).contains(&took),
             "a worker's end was carried out {took:?} after it first came"
         );
         assert!(
@@ -11880,29 +15152,999 @@ mod tests {
         .await;
     }
 
-    // What a link holds goes with it: a worker that goes away leaves
-    // nothing living that it said had ended.
-    #[tokio::test]
-    async fn a_workers_end_held_as_its_link_drops_is_carried_out_at_once() {
+    // The owner's finding of 4 December 2026: a worker's node replaced
+    // as it runs says its sessions ended, drops its link, and opens
+    // the next naming none, its sessions saying their presence again
+    // seconds later. Ends held were carried out as the link dropped,
+    // and a Have let go at once of every session it didn't name, so
+    // the home node kept no record of a lane for those seconds and a
+    // sender there was told nobody ran under its address. An end held
+    // as its link drops outlives it, and the next link's Have holds
+    // each session it doesn't name as an end said is held. What is
+    // shown is the home node's record, which reads out of reach while
+    // no link stands: a peer's stub of the lane still goes with the
+    // link, as every stub does.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_sessions_stand_while_its_node_is_replaced_and_they_say_it_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
         says(&mut tern_writing, &opening("tern")).await;
-        let ended = Frame::Ended {
-            session: "lane01".to_owned(),
-        };
-        says(&mut tern_writing, &[lane(), ended, present("another")]).await;
+        let said = [lane(), lane_of("lane02", &["SAK9G2"]), ends("lane01")];
+        says(&mut tern_writing, &said).await;
+        says(&mut tern_writing, &[present("another")]).await;
         until(&skiff, |store| standing(store, "another")).await;
-        assert!(
-            standing(&skiff, "lane01"),
-            "a worker's end is carried out before its session could return"
-        );
         drop((tern_reading, tern_writing));
         let _ = tern_end.await;
         assert!(
-            !standing(&skiff, "lane01") && standing(&skiff, "another"),
-            "the end a link held isn't carried out as the link ends"
+            standing(&skiff, "lane01"),
+            "the end a link held is carried out as the link ends"
         );
+
+        // Its next link names none, and each stands on; one says its
+        // presence again 14 s on, changed so it can be waited on.
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        passes(&skiff, &mut tern_writing, Duration::from_secs(14), "third").await;
+        assert!(
+            standing(&skiff, "lane01") && standing(&skiff, "lane02") && standing(&skiff, "another"),
+            "a Have that names none lets its sessions go at once: {:?}",
+            skiff.gone()
+        );
+        says(&mut tern_writing, &[with(lane(), "title", json!("back"))]).await;
+        until(&skiff, |store| {
+            (store.presences().iter())
+                .any(|one| one.session == "lane01" && one.body["title"] == "back")
+        })
+        .await;
+
+        // Those that never say it again go once the hold is over.
+        until(&skiff, |store| !standing(store, "lane02")).await;
+        passes(&skiff, &mut tern_writing, ENDS_AFTER, "fourth").await;
+        let mut gone: Vec<String> = (skiff.gone().into_iter()).map(|one| one.session).collect();
+        gone.sort();
+        assert_eq!(gone, ["another", "lane02"], "what the Have left ended");
+        assert!(
+            standing(&skiff, "lane01"),
+            "the one that returned is let go"
+        );
+        // Our round on #801's second version (F85): one line says how
+        // they fared, and none says tern said any of them ended.
+        let line = said_holding("Have left out").await;
+        assert!(
+            line.contains("left out 3 sessions it had: 1 said their presence again")
+                && line.ends_with("and 2 were let go"),
+            "how those a Have left out fared: {line}"
+        );
+        let each = (crate::lines::said().iter())
+            .filter(|line| line.contains("ended and said it again"))
+            .count();
+        assert_eq!(
+            each, 0,
+            "a return after a Have is said as an end the worker said"
+        );
+    }
+
+    // Our round on #801's second version (F76): an end held as its
+    // link ended was left for the worker's next Have, so a worker that
+    // never linked again kept a session it had said ended for good,
+    // and one whose link came and went inside the hold had it held
+    // afresh each time. An end outlives its link: it is carried out
+    // at its time, counted from when it first came, where no link
+    // with the machine stands then.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_held_as_its_link_ends_is_carried_out_at_its_time_whatever_links_come() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [
+            lane(),
+            lane_of("lane02", &["SAK9G2"]),
+            lane_of("lane03", &["SAK9G3"]),
+            present("another"),
+        ];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        let began = tokio::time::Instant::now();
+        let said = [ends("lane01"), ends("lane03"), present("third")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        drop((tern_reading, tern_writing));
+        let _ = tern_end.await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "the end a link held is carried out as the link ends"
+        );
+
+        // A second link 5 s on leaves out lane02 too, hears lane03
+        // say its presence again, and drops 5 s after that; none
+        // comes again.
+        tokio::time::advance(Duration::from_secs(5)).await;
+        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["another".to_owned(), "third".to_owned()]),
+        };
+        let back = lane_of("lane03", &["SAK9G3"]);
+        let said = [
+            Frame::Hello(realm("tern").hello()),
+            have,
+            back,
+            present("fourth"),
+        ];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "fourth")).await;
+        let again = tokio::time::Instant::now();
+        tokio::time::advance(Duration::from_secs(5)).await;
+        drop((tern_reading, tern_writing));
+        let _ = tern_end.await;
+        // Our round on #801's third version (F128): the one line of
+        // those its Have left out is said as the link ends, with the
+        // two still held then.
+        let line = said_holding("Have left out").await;
+        assert!(
+            line.contains("left out 3 sessions it had: 1 said their presence again")
+                && line.ends_with("and 0 were let go, and 2 were still held as the link ended"),
+            "how those a Have left out fared as its link ended: {line}"
+        );
+
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let took = began.elapsed();
+        assert!(
+            (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
+            "an end said before two links dropped was carried out {took:?} on"
+        );
+        assert!(
+            standing(&skiff, "lane02"),
+            "one the second link's Have left out went before its own time"
+        );
+        until(&skiff, |store| !standing(store, "lane02")).await;
+        let took = again.elapsed();
+        assert!(
+            (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
+            "one a Have left out before its link dropped was let go {took:?} on"
+        );
+        assert!(
+            standing(&skiff, "another") && standing(&skiff, "third"),
+            "a session no end was said of, out of reach, was let go"
+        );
+        assert!(
+            standing(&skiff, "lane03") && !skiff.gone().iter().any(|one| one.session == "lane03"),
+            "one that returned over the second link was let go as the first link's end"
+        );
+        // F124: no link stood to remember them, so each is said as
+        // it goes, once, by the watch that let it go.
+        said_holding("with no link with it standing: lane02").await;
+        let said = crate::lines::said();
+        let gone: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("let go of 1 sessions tern said ended before its link"))
+            .collect();
+        assert!(
+            gone.len() == 2 && gone[0].ends_with(": lane01") && gone[1].ends_with(": lane02"),
+            "what the watches let go: {gone:?}"
+        );
+    }
+
+    // Our round on #801's third version (F127, F129): nothing showed
+    // an end a link left waiting for a link that stands at its time,
+    // whose Have holds the session afresh, so the watch could let one
+    // go under a standing link and pass. And the end of a session an
+    // earlier link left, which this link's Have named as living, was
+    // held only where the store was asked, once a look's time, so a
+    // second such end went as it came.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_link_left_waits_on_a_link_that_stands_and_one_a_have_named_is_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [lane(), lane_of("lane02", &["SAK9G2"]), present("another")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        drop((tern_reading, tern_writing));
+        let _ = tern_end.await;
+
+        // A link 5 s on names all but lane01 as living and stands. It
+        // says lane02 ended, behind the end of a session nobody kept,
+        // before any presence of it over this link.
+        tokio::time::advance(Duration::from_secs(5)).await;
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        let living = ["lane02", "another", "third"].map(str::to_owned);
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(living.to_vec()),
+        };
+        let said = [Frame::Hello(realm("tern").hello()), have];
+        says(&mut tern_writing, &said).await;
+        let again = tokio::time::Instant::now();
+        let said = [ends("nobody"), ends("lane02"), present("fourth")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "fourth")).await;
+
+        // Past the time of the end the first link left, the link that
+        // stands holds it from its Have, and lane02 from its end.
+        passes(&skiff, &mut tern_writing, Duration::from_secs(17), "fifth").await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "an end a link left was carried out under a link that stood"
+        );
+        assert!(
+            standing(&skiff, "lane02"),
+            "the end of a session its Have named as living went as it came"
+        );
+        until(&skiff, |store| {
+            !standing(store, "lane01") && !standing(store, "lane02")
+        })
+        .await;
+        let took = again.elapsed();
+        assert!(
+            (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
+            "what the link that stood held went {took:?} after its Have"
+        );
+        let watched = (crate::lines::said().iter())
+            .filter(|line| line.contains("before its link did"))
+            .count();
+        assert_eq!(watched, 0, "the watch let go what a link held");
+    }
+
+    // F127, F130: an end a link left that the store can't let go was
+    // tried at every look for ten minutes, each try a write, where a
+    // link backs off; and nothing showed its failing said, its
+    // clearing, or its giving up.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_link_left_that_cant_be_carried_out_is_tried_ever_less_often() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane(), present("another")]).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        let began = tokio::time::Instant::now();
+        says(&mut tern_writing, &[ends("lane01"), present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        skiff.fail_removes(true);
+        drop((tern_reading, tern_writing));
+        let _ = tern_end.await;
+
+        // It is tried at its time, and 2 and 4 looks after.
+        let failed = async |tries: usize| {
+            for _ in 0..600 {
+                if skiff.removes_failed() >= tries {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert_eq!(skiff.removes_failed(), tries, "how often it was tried");
+            began.elapsed()
+        };
+        let took = failed(3).await;
+        let third = ENDS_AFTER + LOOK_EVERY * 6;
+        assert!(
+            (third..third + LOOK_EVERY * 2).contains(&took),
+            "the third try came {took:?} on, where 2 and 4 looks after the first is {third:?}"
+        );
+        let said = crate::lines::said();
+        let couldnt = (said.iter())
+            .filter(|line| line.contains("couldn't let go of lane01, which tern said ended before"))
+            .count();
+        assert_eq!(couldnt, 1, "it is said once while it fails: {said:?}");
+
+        // Mended, it goes at the next try, 8 looks after the third,
+        // and is said.
+        skiff.fail_removes(false);
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let took = began.elapsed();
+        let fourth = third + LOOK_EVERY * 8;
+        assert!(
+            (fourth..fourth + LOOK_EVERY * 2).contains(&took),
+            "it went {took:?} on, where the fourth try is {fourth:?}"
+        );
+        let line = said_holding("let go of 1 sessions tern said ended before its link").await;
+        assert!(line.ends_with(": lane01"), "what went: {line}");
+    }
+
+    /// A link with tern over `skiff` that says `first`, then `ends`
+    /// the session named and says `seen` after it, and drops holding
+    /// that end. Gives when it ended.
+    async fn ended_holding(
+        skiff: &Memory,
+        dir: &std::path::Path,
+        first: &[Frame],
+        (ending, seen): (&str, &str),
+    ) -> tokio::time::Instant {
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir);
+        says(&mut writing, first).await;
+        says(&mut writing, &[ends(ending), present(seen)]).await;
+        until(skiff, |store| standing(store, seen)).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        tokio::time::Instant::now()
+    }
+
+    /// How many lines said hold `words`.
+    fn said_times(words: &str) -> usize {
+        let said = crate::lines::said();
+        said.iter().filter(|line| line.contains(words)).count()
+    }
+
+    // F127: and one the store never lets go is given up ten minutes
+    // on, said with its session, which stands for the worker's next
+    // Have to settle. Our round on the fold (F32, F33): the one
+    // watch holds the ends of links that ended minutes apart, so
+    // each is given up ten minutes from its own link's end, each
+    // one's refusal is said, and a claim the store refuses gives an
+    // end up as a removal it refuses does.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_link_left_is_given_up_ten_minutes_on_and_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        let first = [hello, have, lane(), lane_of("lane02", &["SAK9G2"])];
+        skiff.fail_removes(true);
+        let first_left = ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(Duration::from_secs(4 * 60)).await;
+        let living = ["lane01", "lane02", "third"].map(str::to_owned);
+        let second = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        let second_left = ended_holding(&skiff, dir.path(), &second, ("lane02", "fourth")).await;
+
+        // Each count is read half a look off the looks' own beat
+        // (our second round, F41), so no look is under way as it is.
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep_until(first_left + RETURN_WATCHED + off_beat).await;
+        let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
+        assert!(line.ends_with(": lane01"), "what was given up: {line}");
+        assert!(standing(&skiff, "lane01"), "one given up was let go");
+        assert_eq!(
+            said_times("gave up letting go of"),
+            1,
+            "the second's went too"
+        );
+        let tries = skiff.removes_failed();
+        assert!(
+            (95..135).contains(&tries),
+            "ten minutes of one and six of the other tried {tries} times, where every 8 \
+             looks is some 75 and 45"
+        );
+        assert_eq!(said_times("couldn't let go of lane01, which tern"), 1);
+        assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
+
+        // The second's is tried on, and where the store then refuses
+        // the claim, that is said once in its own words, none is
+        // tried, and it is given up at its own time. Removals fail
+        // still (F38), so one tried under no claim would be counted.
+        skiff.fail_claims(true);
+        tokio::time::sleep_until(second_left + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("couldn't let go of lane02, which tern"), 1);
+        assert_eq!(said_times("couldn't take tern's claim to let go"), 1);
+        assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
+        assert!(standing(&skiff, "lane02"), "one given up was let go");
+        // Nothing more is tried once each is given up.
+        let asked = skiff.claims_tried();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert_eq!(skiff.claims_tried(), asked, "it was tried on");
+        assert_eq!(
+            skiff.removes_failed(),
+            tries,
+            "none was tried under no claim"
+        );
+    }
+
+    // Our second round on the fold (F31): ends first refused at one
+    // look had one line between them, naming the first, and the
+    // rest were never named until given up; a link that drops
+    // holding several hands them with one time, the usual shape.
+    #[tokio::test(start_paused = true)]
+    async fn ends_first_refused_at_one_look_are_each_named() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        let lane02 = lane_of("lane02", &["SAK9G2"]);
+        let first = [hello, have, lane(), lane02, ends("lane02")];
+        skiff.fail_removes(true);
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2 + LOOK_EVERY / 2).await;
+        let line = said_holding("couldn't let go of").await;
+        assert!(
+            line.contains("lane01") && line.contains("lane02"),
+            "which were refused: {line}"
+        );
+        assert_eq!(said_times("couldn't let go of"), 1, "each was said apart");
+    }
+
+    // Our second round on the fold (F33, F35): no test ran the one
+    // watch holding a message's time and an end together, so nothing
+    // held the wake a look on that takes up what a link hands a
+    // watch asleep toward something far off; and none gave an end up
+    // under a link that stands, which is decided end by end.
+    #[tokio::test(start_paused = true)]
+    async fn one_watch_holds_what_waited_and_gives_up_each_end_under_a_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        // A message is left waiting, so the watch sleeps toward its
+        // time, two minutes on.
+        let waits = recent(0, "NOBODY", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "NOBODY", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (tern_end, reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &[hello.clone(), have.clone(), message]).await;
+        said_holding(&format!("said {waits} as NOBODY")).await;
+        drop((reading, writing));
+        let _ = tern_end.await;
+        tokio::time::sleep(LOOK_EVERY * 5).await;
+
+        // An end handed to it then goes by its own time.
+        let lanes = ["lane02", "lane03"].map(|lane| lane_of(lane, &[lane]));
+        let first = [vec![hello, have, lane()], lanes.to_vec()].concat();
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "seen1")).await;
+        tokio::time::sleep(ENDS_AFTER + LOOK_EVERY * 2).await;
+        assert!(
+            !standing(&skiff, "lane01"),
+            "an end handed to a watch asleep waited on what it slept toward"
+        );
+
+        // Two more links end ten looks apart, each holding an end,
+        // and a link stands over both from then on.
+        let mut living = ["lane02", "lane03", "seen1"].map(str::to_owned).to_vec();
+        let opens = |living: &[String]| [Frame::Hello(realm("tern").hello()), naming(living)];
+        let second = ended_holding(&skiff, dir.path(), &opens(&living), ("lane02", "seen2")).await;
+        living.push("seen2".to_owned());
+        tokio::time::sleep(LOOK_EVERY * 10).await;
+        let third = ended_holding(&skiff, dir.path(), &opens(&living), ("lane03", "seen3")).await;
+        living.push("seen3".to_owned());
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opens(&living)).await;
+        let off_beat = LOOK_EVERY * 2 + LOOK_EVERY / 2;
+        tokio::time::sleep(ENDS_AFTER + off_beat).await;
+        let before = skiff.claims_tried();
+        tokio::time::sleep(LOOK_EVERY * 30).await;
+        assert_eq!(
+            skiff.claims_tried() - before,
+            30,
+            "how often tern's claim was asked for over 30 looks"
+        );
+
+        // Each is given up ten minutes from its own link's end,
+        // standing still, and then nothing more is asked.
+        tokio::time::sleep_until(second + RETURN_WATCHED + off_beat).await;
+        let line = said_holding("gave up letting go of 1 sessions tern said ended").await;
+        assert!(line.ends_with(": lane02"), "what was given up: {line}");
+        assert_eq!(said_times("gave up letting go of"), 1, "the third's too");
+        tokio::time::sleep_until(third + RETURN_WATCHED + off_beat).await;
+        assert_eq!(said_times("gave up letting go of 1 sessions"), 2);
+        assert!(
+            standing(&skiff, "lane02") && standing(&skiff, "lane03"),
+            "one given up was let go"
+        );
+        let asked = skiff.claims_tried();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert_eq!(skiff.claims_tried(), asked, "it was looked at on");
+    }
+
+    // Our round on the fold (F32): an end a later link held again
+    // from its Have is the one end, handed twice, and is given up
+    // once, ten minutes from the later link's end. A watch a link
+    // said it given up ten minutes from the first, while the
+    // second's tried it on.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_later_link_held_again_is_given_up_once_by_that_links_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let [hello, have] = opening("tern");
+        skiff.fail_removes(true);
+        let first = [hello, have, lane()];
+        ended_holding(&skiff, dir.path(), &first, ("lane01", "third")).await;
+        tokio::time::sleep(Duration::from_secs(4 * 60)).await;
+        // Its Have names every session but that one, which it holds
+        // the end of again; it then ends another, to be told from.
+        let living = ["third"].map(str::to_owned);
+        let second = [Frame::Hello(realm("tern").hello()), naming(&living)];
+        let second_left = ended_holding(&skiff, dir.path(), &second, ("third", "fourth")).await;
+
+        tokio::time::sleep_until(second_left + RETURN_WATCHED - LOOK_EVERY * 2).await;
+        assert_eq!(
+            said_times("gave up letting go of"),
+            0,
+            "given up by its first link's time: {:?}",
+            crate::lines::said()
+        );
+        tokio::time::sleep(LOOK_EVERY * 4).await;
+        let line = said_holding("gave up letting go of 2 sessions tern said ended").await;
+        assert!(line.contains("lane01") && line.contains("third"), "{line}");
+        assert_eq!(
+            said_times("gave up letting go of"),
+            1,
+            "it was given up twice"
+        );
+        assert!(standing(&skiff, "lane01"), "one given up was let go");
+    }
+
+    // Our round on #794 (F35), and its owner's first fix-after: a Have
+    // settles what a worker holds, and it carried every held end out,
+    // that of a session it named as living too. One it doesn't name
+    // keeps its time (F36: on the clock, so what is asserted is after
+    // the hold and not before a look).
+    #[tokio::test(start_paused = true)]
+    async fn a_have_takes_back_the_held_end_of_a_session_it_names_as_living() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [
+            lane(),
+            lane_of("lane02", &["SAK9G2"]),
+            ends("lane01"),
+            ends("lane02"),
+            present("another"),
+        ];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        assert!(
+            standing(&skiff, "lane01") && standing(&skiff, "lane02"),
+            "a worker's end is carried out before its session could return"
+        );
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["lane01".to_owned(), "another".to_owned()]),
+        };
+        says(&mut tern_writing, &[have, present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        assert!(
+            standing(&skiff, "lane01") && standing(&skiff, "lane02"),
+            "a Have carries a held end out before its time: {:?}",
+            skiff.gone()
+        );
+        until(&skiff, |store| !standing(store, "lane02")).await;
+        passes(&skiff, &mut tern_writing, ENDS_AFTER, "fourth").await;
+        let gone: Vec<String> = (skiff.gone().into_iter()).map(|one| one.session).collect();
+        assert_eq!(gone, ["lane02"], "what a Have left of two held ends");
+        assert!(
+            standing(&skiff, "lane01"),
+            "the one it named as living is let go"
+        );
+    }
+
+    // F31: a held end whose carrying out failed at a look was said and
+    // forgotten, where one carried out as it came ends the link, so
+    // its session stood for as long as the link did. Our round on
+    // #801 (F31, F32): the try had already dropped what the link held
+    // of the session, so its end said again ended the link, and it
+    // came at every look, each writing to the store. It is tried ever
+    // less often, and said as it first fails and as it clears.
+    #[tokio::test(start_paused = true)]
+    async fn a_held_end_that_cant_be_carried_out_is_tried_again_ever_less_often() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [lane(), ends("lane01"), present("another")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        skiff.fail_removes(true);
+        // The hold passes and the end fails; said again, it is still
+        // an end held, and the link stands. Our round on #801's second
+        // version (F81): a minute of looks, each behind a word the
+        // link takes, so every one of them could have tried.
+        passes(&skiff, &mut tern_writing, ENDS_AFTER, "third").await;
+        // F88: and its session is still one the link speaks for, so
+        // what it says in a talk of it is no stranger's.
+        let replies = Frame::Replies(Replies {
+            address: "lane01".to_owned(),
+            id: "t1".to_owned(),
+            from: 0,
+            lines: "{\"done\":true}\n".to_owned(),
+        });
+        says(&mut tern_writing, &[ends("lane01"), replies]).await;
+        // Our round on #801's third version (F136): counted at the
+        // looks that tell 2, 4 and then 8 apart from any other pace,
+        // each a look clear of the try before and the try after.
+        let mut looks = 0;
+        while skiff.removes_failed() == 0 {
+            assert!(looks < 5, "no look tried the end once its hold was over");
+            passes(&skiff, &mut tern_writing, LOOK_EVERY, &format!("l{looks}")).await;
+            looks += 1;
+        }
+        for (more, tries) in [(4, 2), (6, 3), (8, 4), (42, 9)] {
+            for _ in 0..more {
+                passes(&skiff, &mut tern_writing, LOOK_EVERY, &format!("l{looks}")).await;
+                looks += 1;
+            }
+            assert_eq!(
+                skiff.removes_failed(),
+                tries,
+                "tries {more} looks on, where each is 2, 4 and then 8 looks after the last"
+            );
+        }
+        let said = crate::lines::said();
+        let failed = (said.iter())
+            .filter(|line| line.contains("couldn't let go of lane01"))
+            .count();
+        assert_eq!(failed, 1, "it is said once while it fails: {said:?}");
+        skiff.fail_removes(false);
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let line = said_holding("let go of lane01, which tern said ended, at try").await;
+        let tries: u32 = (line.rsplit(' ').next())
+            .and_then(|tries| tries.parse().ok())
+            .expect("the try that carried it out");
+        assert_eq!(
+            usize::try_from(tries).ok(),
+            Some(skiff.removes_failed() + 1),
+            "the try that carried it out is the one after those that failed"
+        );
+        let strangers = (crate::lines::said().iter())
+            .filter(|line| line.contains("which isn't a session of its own"))
+            .count();
+        assert_eq!(strangers, 0, "a try that failed dropped what the link held");
+    }
+
+    // F30 and F34: the hold was guarded by what the link routes to,
+    // which a worker's word this end couldn't keep is among. So the end
+    // of a session still living here, carried to the worker, was held,
+    // and when the session ended here inside the hold the worker's
+    // word of it was put as living and let go a moment later: the going
+    // and coming back the hold is there to stop. Only the end of a
+    // session this end keeps for a worker is held: a peer's, and a
+    // worker's at a node that is itself a worker's, go as they come.
+    #[tokio::test(start_paused = true)]
+    async fn only_the_end_of_a_session_a_home_node_keeps_for_a_worker_is_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let moved = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", moved.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [lane_of("moved", &["MOVED1"]), present("another")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        says(&mut tern_writing, &[ends("moved"), present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        // It ends here, its carry done, and the looks pass that would
+        // put tern's word of it and carry a held end out.
+        skiff.start_here("moved", moved, false);
+        passes(&skiff, &mut tern_writing, ENDS_AFTER * 2, "fourth").await;
+        assert!(
+            !ever_of(&skiff, "moved", "tern"),
+            "a session its worker said ended was put as living there"
+        );
+        // Our round on #801's third version (F133): its end was none
+        // to hold, which shows once tern says it again: a held end
+        // would be said as one it returned from.
+        says(&mut tern_writing, &[lane_of("moved", &["MOVED1"])]).await;
+        until(&skiff, |store| through(store, "moved", "tern")).await;
+        let held = (crate::lines::said().iter())
+            .filter(|line| line.contains("said moved ended"))
+            .count();
+        assert_eq!(held, 0, "the end of a session living here was held");
+
+        let (_kestrel_end, _kestrel_reading, mut kestrel_writing) =
+            home_over(skiff.clone(), false, dir.path());
+        says(&mut kestrel_writing, &opening("kestrel")).await;
+        says(&mut kestrel_writing, &[present("peers")]).await;
+        until(&skiff, |store| standing(store, "peers")).await;
+        let began = tokio::time::Instant::now();
+        says(&mut kestrel_writing, &[ends("peers")]).await;
+        until(&skiff, |store| !standing(store, "peers")).await;
+        assert!(began.elapsed() < ENDS_AFTER, "a peer's end is held");
+
+        let osprey = Memory::default();
+        let (_osprey_end, _wren_reading, mut wren_writing) = skiff_over(
+            osprey.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane()]).await;
+        until(&osprey, |store| standing(store, "lane01")).await;
+        let began = tokio::time::Instant::now();
+        says(&mut wren_writing, &[ends("lane01")]).await;
+        until(&osprey, |store| !standing(store, "lane01")).await;
+        assert!(
+            began.elapsed() < ENDS_AFTER,
+            "a worker's end is held at a node that is a worker's"
+        );
+    }
+
+    // F32: while a worker's end of a session is held its presence
+    // stands, so another worker's presence of that id, as a session
+    // carried from one to the other says, meets its id taken. It
+    // waits for that end. Our round on #801 (F28, F38): it waited for
+    // any machine's session, so a worker's one word sat on a peer's
+    // id; a peer's is let go as it always was. And the end of one
+    // kept from what waited is held as any is.
+    #[tokio::test(start_paused = true)]
+    async fn another_workers_presence_of_a_session_whose_end_is_held_is_kept_once_it_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [lane(), ends("lane01"), present("another")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        let (_kestrel_end, _kestrel_reading, mut kestrel_writing) =
+            home_over(skiff.clone(), false, dir.path());
+        says(&mut kestrel_writing, &opening("kestrel")).await;
+        says(&mut kestrel_writing, &[present("peers")]).await;
+        until(&skiff, |store| standing(store, "peers")).await;
+
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        let said = [lane(), lane_of("peers", &["PEERS1"]), present("wrens")];
+        says(&mut wren_writing, &said).await;
+        until(&skiff, |store| standing(store, "wrens")).await;
+        until(&skiff, |store| through(store, "lane01", "wren")).await;
+
+        says(&mut wren_writing, &[ends("lane01"), present("third")]).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        assert!(
+            through(&skiff, "lane01", "wren"),
+            "the end of a session kept from what waited isn't held"
+        );
+        // Our round on #801's second version (F82): the peer's session
+        // ends inside the time a word would wait, so one that waited
+        // is kept then, and one let go as it came isn't.
+        says(&mut kestrel_writing, &[ends("peers")]).await;
+        until(&skiff, |store| !standing(store, "peers")).await;
+        passes(&skiff, &mut wren_writing, LOOK_EVERY * 3, "fourth").await;
+        passes(&skiff, &mut wren_writing, LOOK_EVERY * 3, "fifth").await;
+        assert!(
+            !ever_of(&skiff, "peers", "wren"),
+            "a worker's word of a peer's session waited for it to end"
+        );
+    }
+
+    // Our round on #801's second version (F79): a word waited 25 s
+    // from when it was said, and the end it waits on is held 20 s from
+    // when the other worker says it, so a session that came up on the
+    // second worker more than a few seconds before the first said it
+    // ended was let go just before its id came free, and an idle
+    // session says its presence once.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_that_waits_is_kept_though_the_other_worker_says_its_end_seconds_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane(), present("wrens")]).await;
+        until(&skiff, |store| standing(store, "wrens")).await;
+        let began = tokio::time::Instant::now();
+
+        passes(
+            &skiff,
+            &mut tern_writing,
+            Duration::from_secs(15),
+            "another",
+        )
+        .await;
+        says(&mut tern_writing, &[ends("lane01")]).await;
+        until(&skiff, |store| through(store, "lane01", "wren")).await;
+        let took = began.elapsed();
+        let least = Duration::from_secs(15) + ENDS_AFTER;
+        assert!(
+            (least..least + LOOK_EVERY * 3).contains(&took),
+            "a word said 15 s before the other's end was kept {took:?} on"
+        );
+        assert!(
+            !skiff
+                .gone()
+                .iter()
+                .any(|one| one.elsewhere.as_deref() == Some("wren")),
+            "it went and came back"
+        );
+    }
+
+    // Our round on #801 (F29): a word that waited for another
+    // worker's session to end waited for good where that session
+    // never did, counted and said as a pass that failed all the
+    // while. It waits a little longer than an end is held, and is let
+    // go and said.
+    #[tokio::test(start_paused = true)]
+    async fn a_word_waiting_for_another_workers_session_to_end_is_let_go_in_a_while() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane(), present("wrens")]).await;
+        until(&skiff, |store| standing(store, "wrens")).await;
+
+        passes(&skiff, &mut wren_writing, Duration::from_secs(40), "waited").await;
+        let line = said_holding("s after it first did, and it isn't taken").await;
+        assert!(
+            line.contains("wren spoke for lane01, which stands through tern still"),
+            "what was let go: {line}"
+        );
+        // Our round on #801's second version (F80): said again, it
+        // waited its while afresh, so the bound held nothing against
+        // a worker that kept saying it. It is let go as it comes, and
+        // no line says so twice.
+        let again = with(lane(), "title", json!("again"));
+        says(&mut wren_writing, &[again, present("wrens2")]).await;
+        until(&skiff, |store| standing(store, "wrens2")).await;
+        passes(&skiff, &mut wren_writing, LOOK_EVERY * 3, "wrens3").await;
+        let said = (crate::lines::said().iter())
+            .filter(|line| line.contains("wren spoke for lane01"))
+            .count();
+        assert_eq!(said, 2, "that it waits, and that it was let go, once each");
+        // Our round on #801's third version (F126): an end of it said
+        // between forgot the wait, so an end and a presence, turn
+        // about, waited on tern's id for good.
+        let once_more = with(lane(), "title", json!("once more"));
+        let said = [ends("lane01"), once_more, present("wrens4")];
+        says(&mut wren_writing, &said).await;
+        until(&skiff, |store| standing(store, "wrens4")).await;
+        passes(&skiff, &mut wren_writing, LOOK_EVERY * 3, "wrens5").await;
+        let said = (crate::lines::said().iter())
+            .filter(|line| line.contains("wren spoke for lane01"))
+            .count();
+        assert_eq!(said, 2, "an end said between started the wait afresh");
+        // Tern's ends after, and wren's word of it is no longer there
+        // to be kept.
+        says(&mut tern_writing, &[ends("lane01")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        passes(&skiff, &mut wren_writing, ENDS_AFTER, "third").await;
+        assert!(
+            !ever_of(&skiff, "lane01", "wren"),
+            "a word let go was kept after"
+        );
+        let failed = (crate::lines::said().iter())
+            .filter(|line| line.contains("passes in a row"))
+            .count();
+        assert_eq!(failed, 0, "a word that waits its while is a pass failed");
+    }
+
+    // F36, and the owner's second fix-after: any presence of a session
+    // took its held end back, one refused outright too, which left
+    // the presence from before the end standing for as long as the
+    // link did. Our round on #801 (F33): and one the store went on
+    // to refuse, as a word naming another session is, was a return
+    // too. Only a presence the store keeps is the session's return,
+    // as one kept without a name another session holds is; one
+    // refused leaves the end to run its time.
+    #[tokio::test(start_paused = true)]
+    async fn a_presence_refused_outright_is_no_return_and_one_kept_without_a_name_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.start_here(
+            "local",
+            json!({"session": "local", "addresses": ["TAKEN1"]}),
+            true,
+        );
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let said = [
+            lane(),
+            lane_of("lane03", &["SAK9G3"]),
+            lane_of("lane05", &["SAK9G5", "TAKEN1"]),
+            lane_of("lane02", &["SAK9G2"]),
+        ];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+
+        let began = tokio::time::Instant::now();
+        let relayed = with(lane(), stubs::RELAYED_FROM, json!("kestrel"));
+        let anothers = Frame::Presence {
+            session: "lane03".to_owned(),
+            body: json!({"session": "lane04", "addresses": ["SAK9G3"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let said = [ends("lane01"), ends("lane03"), ends("lane05")];
+        says(&mut tern_writing, &said).await;
+        says(&mut tern_writing, &[relayed, anothers]).await;
+        let renamed = lane_of("lane02", &["SAK9G2", "TAKEN1"]);
+        let said = [ends("lane02"), renamed, present("another")];
+        says(&mut tern_writing, &said).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        // Our round on #801's second version (F78): the name lane05
+        // was kept without comes free inside its hold, and the
+        // presence it said before its end is no return of it.
+        skiff.start_here("local", json!({"session": "local"}), false);
+        until(&skiff, |store| {
+            let stands = |session| standing(store, session);
+            !stands("lane01") && !stands("lane03") && !stands("lane05")
+        })
+        .await;
+        let took = began.elapsed();
+        assert!(
+            (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 2).contains(&took),
+            "an end whose session's presence was refused was carried out {took:?} on"
+        );
+        passes(&skiff, &mut tern_writing, ENDS_AFTER, "third").await;
+        assert!(
+            standing(&skiff, "lane02"),
+            "a session that returned without a name is let go"
+        );
+        assert!(
+            !skiff.gone().iter().any(|one| one.session == "lane02"),
+            "a session that returned without a name went and came back"
+        );
+    }
+
+    // F33: the log said how long a session took to return only where
+    // its end was still held, so it could never show the hold too
+    // short: a return after the end was carried out read as a new
+    // session.
+    #[tokio::test(start_paused = true)]
+    async fn a_return_after_its_end_was_carried_out_is_said_with_how_long_it_took() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let began = tokio::time::Instant::now();
+        says(&mut tern_writing, &[ends("lane01")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        tokio::time::advance(Duration::from_secs(2)).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        let line = said_holding("after its end was carried out").await;
+        assert!(line.contains("lane01"), "what returned late: {line}");
+        // Our round on #801 (F30, F37): it says how long the return
+        // took and how far past the hold that was, and no more.
+        let numbers: Vec<u128> = (line.split(' '))
+            .filter_map(|word| word.parse().ok())
+            .collect();
+        let [took, past, held] = numbers[..] else {
+            panic!("the numbers of a late return: {line}");
+        };
+        let least = (ENDS_AFTER + Duration::from_secs(2)).as_millis();
+        assert!(
+            (least..=began.elapsed().as_millis()).contains(&took),
+            "it took {took} ms, the hold and two seconds at least: {line}"
+        );
+        assert_eq!(
+            (past, held),
+            (
+                took - ENDS_AFTER.as_millis(),
+                u128::from(ENDS_AFTER.as_secs())
+            ),
+            "how far past the hold: {line}"
+        );
+        // Our round on #801's second version (F89): a return past the
+        // ten minutes a carried-out end is remembered is a session
+        // beginning, and no line says it came back.
+        says(&mut tern_writing, &[ends("lane01")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        tokio::time::advance(Duration::from_secs(11 * 60)).await;
+        says(&mut tern_writing, &[lane(), present("another")]).await;
+        until(&skiff, |store| standing(store, "another")).await;
+        let late = (crate::lines::said().iter())
+            .filter(|line| line.contains("after its end was carried out"))
+            .count();
+        assert_eq!(late, 1, "a return eleven minutes on was said as one");
     }
 
     // Our round on #612 (F52): the carries told read as none where their
@@ -12721,6 +16963,62 @@ mod tests {
             told.text
                 .contains("signed as QUEST1, which a session on another machine answers to"),
             "in the words a lane's harness yields on"
+        );
+    }
+
+    // A lane's harness gives up a name only on a word sent to its
+    // session's own address alone, the last eight of its id, which its
+    // presence lists last, after each older quest's (the harness's
+    // `heldElsewhereIn`). Told at the first address it still listed, a
+    // lane once on another quest was told at that quest's, and went on
+    // signing with the name.
+    #[test]
+    fn a_lane_once_on_another_quest_is_told_at_its_sessions_own_address() {
+        let session = "01a242c5-7204-733d-811e-1e1ca5e1c97f";
+        let lane = |addresses: &[&str]| store::Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({"session": session, "addresses": addresses})),
+            elsewhere: Some("tern".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        };
+        let stripped: BTreeMap<String, Vec<String>> =
+            [(session.to_owned(), vec!["QUEST1".to_owned()])].into();
+        assert_eq!(
+            refused_to(
+                &stripped,
+                &[lane(&["OLDER1", "A5E1C97F"])],
+                "tern",
+                "QUEST1"
+            ),
+            ["A5E1C97F"],
+            "at its session's address, which its harness yields on"
+        );
+        assert_eq!(
+            refused_to(
+                &stripped,
+                &[lane(&["OLDER1", "a5e1c97f"])],
+                "tern",
+                "QUEST1"
+            ),
+            ["a5e1c97f"],
+            "as its presence spells it"
+        );
+        assert_eq!(
+            refused_to(&stripped, &[lane(&["OLDER1"])], "tern", "QUEST1"),
+            ["OLDER1"],
+            "one that doesn't list it is told at the first it does"
+        );
+        let dashed = store::Presence {
+            session: "lane-a5e1-c97f".to_owned(),
+            ..lane(&["OLDER1", "A5E1C97F"])
+        };
+        let stripped: BTreeMap<String, Vec<String>> =
+            [(dashed.session.clone(), vec!["QUEST1".to_owned()])].into();
+        assert_eq!(
+            refused_to(&stripped, &[dashed], "tern", "QUEST1"),
+            ["A5E1C97F"],
+            "its last eight, dashes aside"
         );
     }
 
@@ -14935,9 +19233,11 @@ mod tests {
     // Round judge-20261204T173654299-000004: with a file waiting on its
     // pace, what a paced end asked of the other went ahead of the shares
     // it had said before, though an ask keeps its place behind them so a
-    // carried start finds them written.
+    // carried start finds them written. And KP0L6A's ruling of that day:
+    // only an ask that must find them written does, so a steer sends no
+    // file ahead of its pace.
     #[tokio::test]
-    async fn an_ask_keeps_its_place_behind_a_file_waiting_on_its_pace() {
+    async fn a_carry_keeps_its_place_behind_a_file_waiting_on_its_pace_and_a_steer_goes_ahead() {
         tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (pace, mut asking, answer) = pace_asking_after();
@@ -14960,7 +19260,10 @@ mod tests {
             messages: Vec::new(),
             living: Some(Vec::new()),
         };
-        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        // And what its machine is, which skiff's, behind a node, waits on
+        // before it shares a quest.
+        let lasting = tern_declaring(Some(declares(false)));
+        says(&mut far_writing, &[Frame::Hello(tern), have, lasting]).await;
         says(&mut far_writing, &[want_readme(CHILD)]).await;
         tokio::time::timeout(PATIENCE, asking.recv())
             .await
@@ -14984,13 +19287,32 @@ mod tests {
         .await
         .expect("skiff answers the update itself");
         assert!(refused.is_err(), "tern is asked no update: {refused:?}");
-
-        answers_from_now(&answer);
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Steer { .. })).await;
         assert!(
-            heard.iter().any(|frame| carries_of(frame, CHILD)),
-            "the steer went ahead of the file said before it: {heard:?}"
+            !heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the steer sent the file ahead of its pace: {heard:?}"
         );
+
+        let mut carrying = std::pin::pin!(asks.carry("tern", CHILD, "dory", true));
+        let refused = within_patience(async {
+            tokio::select! {
+                biased;
+                reply = &mut carrying => panic!("tern answered no carry: {reply:?}"),
+                refused = asks.update("tern") => refused,
+            }
+        })
+        .await
+        .expect("skiff answers the update itself");
+        assert!(refused.is_err(), "tern is asked no update: {refused:?}");
+
+        // The person's answer is still held, so no pace has let the
+        // file go: it is the carry that sends it.
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Carry { .. })).await;
+        assert!(
+            heard.iter().any(|frame| carries_of(frame, CHILD)),
+            "the carry went ahead of the file said before it: {heard:?}"
+        );
+        answers_from_now(&answer);
     }
 
     // Round judge-20261204T173654299-000004: nothing failed if a machine
@@ -15030,9 +19352,14 @@ mod tests {
             messages: Vec::new(),
             living: Some(Vec::new()),
         };
+        // skiff leaves, so it is a worker, and hands over to an end that
+        // has declared itself none.
+        let mut lasting = tern_undeclared();
+        lasting.declared = Some(declares(false));
+        let lasting = Frame::Machine(Box::new(lasting));
         says(
             &mut far_writing,
-            &[Frame::Hello(tern), have, want_readme(CHILD)],
+            &[Frame::Hello(tern), have, lasting, want_readme(CHILD)],
         )
         .await;
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
@@ -15241,6 +19568,869 @@ mod tests {
             !sent.iter().any(of_the_parent),
             "tern takes no facts, so it can't say it is no worker, and hears nothing of \
              the parent: {sent:?}"
+        );
+    }
+
+    /// What the end of a node's own link is given on a machine that
+    /// declares what `declared` says, kept in `dir`.
+    fn starting_declaring(dir: &std::path::Path, declared: &crate::declared::Declared) -> Starting {
+        std::fs::create_dir_all(dir).expect("its folder");
+        let said = dir.join("declared.json");
+        std::fs::write(&said, serde_json::to_vec(declared).expect("a declaration"))
+            .expect("what it declares is written");
+        starting_in(dir)
+    }
+
+    /// What the end of a node's own link is given on a machine kept in
+    /// `dir`, which declares what the file there says, or nothing where
+    /// none was written, as a machine with no declaration does.
+    fn starting_in(dir: &std::path::Path) -> Starting {
+        std::fs::create_dir_all(dir).expect("its folder");
+        let said = dir.join("declared.json");
+        Starting {
+            node: dir.join("node.sock"),
+            held: dir.join("held"),
+            asking: None,
+            steers: dir.join("steer"),
+            parked: dir.join("parked"),
+            health: None,
+            sources: Some(facts::Sources::declaring(said)),
+            measure: None,
+            lender: None,
+            gates: None,
+            relays: false,
+        }
+    }
+
+    /// skiff's end of a link sharing `home`'s quests, carrying starts as
+    /// `starting` says, run over a pipe; what is given back is the other
+    /// end.
+    fn skiff_starting(
+        starting: Starting,
+        home: Places,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let (lines, far_writing, _skiff_end) = skiff_ending(starting, home);
+        (lines, far_writing)
+    }
+
+    /// The other end of a link skiff runs over a pipe, and how skiff's
+    /// end of it comes to its end.
+    type SkiffEnding = (
+        FarLines,
+        WriteHalf<DuplexStream>,
+        tokio::task::JoinHandle<io::Result<Ending>>,
+    );
+
+    /// skiff's end as [`skiff_starting`] runs it, given back with how it
+    /// comes to its end.
+    fn skiff_ending(starting: Starting, home: Places) -> SkiffEnding {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let skiff = connection(reading, writing);
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff,
+                Some(home),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (BufReader::new(far_reading).lines(), far_writing, skiff_end)
+    }
+
+    /// skiff's end as [`skiff_declaring`] runs it, never given the child,
+    /// with how it comes to its end.
+    fn skiff_declaring_to_its_end(
+        dir: &std::path::Path,
+        declared: &crate::declared::Declared,
+    ) -> SkiffEnding {
+        skiff_ending(starting_declaring(dir, declared), top_and_child(dir, None))
+    }
+
+    /// skiff's end as [`skiff_starting`] runs it, its node's own end on a
+    /// machine that declares what `declared` says in `dir`, sharing the
+    /// child kept there, which is given to tern when `given`.
+    fn skiff_declaring(
+        dir: &std::path::Path,
+        declared: &crate::declared::Declared,
+        given: bool,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let home = top_and_child(dir, given.then_some("tern"));
+        skiff_starting(starting_declaring(dir, declared), home)
+    }
+
+    /// The shares the other end says over `lines` once the far end has
+    /// said `said`, a look has gone by on the link's clock, which the
+    /// test holds, and the far end has asked for the child's README: all
+    /// it says up to its answer to a steer numbered `ask`, which is said
+    /// after that ask and keeps its place behind whatever answers it. The
+    /// answer shows the link stands, so nothing heard is nothing said.
+    async fn shares_once_said(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        shares_by(lines, far_writing, said, vec![want_readme(CHILD)], ask).await
+    }
+
+    /// The shares the other end says as [`shares_once_said`] gives them,
+    /// with nothing asked of a quest: what it says of quests unasked, to
+    /// an end that has said nothing of one.
+    async fn shares_unasked(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        shares_by(lines, far_writing, said, Vec::new(), ask).await
+    }
+
+    /// The shares the other end says as [`shares_once_said`] gives them,
+    /// the far end saying `asked` of a quest where that asks for the
+    /// child's README.
+    async fn shares_by(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        mut asked: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        says(far_writing, &said).await;
+        tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
+        let steer = Frame::Steer {
+            ask,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        asked.push(steer);
+        says(far_writing, &asked).await;
+        let answered =
+            |frame: &Frame| matches!(frame, Frame::Started { ask: of, .. } if *of == ask);
+        let heard = heard_until(lines, answered).await;
+        assert!(
+            heard.last().is_some_and(answered),
+            "the link stands, and answers a steer: {heard:?}"
+        );
+        let share = |frame: &Frame| matches!(frame, Frame::Share(_));
+        heard.into_iter().filter(share).collect()
+    }
+
+    /// Whether the other end ends the link over `lines` to begin again:
+    /// its end, `ended`, came to [`Ending::Left`], as one that failed or
+    /// panicked doesn't, though the pipe closes alike.
+    async fn link_ended(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        ended: tokio::task::JoinHandle<io::Result<Ending>>,
+    ) -> bool {
+        let reading = async { while let Ok(Some(_)) = lines.next_line().await {} };
+        let waited = within_patience(tokio::time::timeout(PATIENCE, reading)).await;
+        matches!(waited, Some(Ok(()))) && matches!(ended.await, Ok(Ok(Ending::Left)))
+    }
+
+    /// tern's machine as its node answers that it declares nothing.
+    fn tern_declaring_nothing() -> Frame {
+        let mut tern = tern_undeclared();
+        tern.declares_nothing = true;
+        Frame::Machine(Box::new(tern))
+    }
+
+    /// tern's machine declaring what `declared` says, or nothing through
+    /// a silence, as it says it.
+    fn tern_declaring(declared: Option<crate::declared::Declared>) -> Frame {
+        let mut tern = tern_undeclared();
+        tern.declared = declared;
+        Frame::Machine(Box::new(tern))
+    }
+
+    /// tern's opening words, short of what its machine is, from an end
+    /// that takes facts or doesn't.
+    fn tern_opens_taking(facts: bool) -> Vec<Frame> {
+        vec![
+            Frame::Hello(Hello {
+                facts,
+                ..realm("tern").hello()
+            }),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ]
+    }
+
+    /// tern's opening words, and its machine declaring what `declared`
+    /// says, or nothing through a silence.
+    fn tern_opening(declared: Option<crate::declared::Declared>) -> Vec<Frame> {
+        let mut opening = tern_opens_taking(true);
+        opening.push(tern_declaring(declared));
+        opening
+    }
+
+    /// Whether any of `shared` names the child as shared or carries a
+    /// file of it.
+    fn of_the_child(shared: &[Frame]) -> bool {
+        shared
+            .iter()
+            .any(|frame| names(frame, CHILD) || carries_of(frame, CHILD))
+    }
+
+    // A room dials other rooms, and each served the others every quest
+    // it held, so a quest given to one room spread to all of them. A
+    // room's home is the one end that says it is no worker.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_quests_only_with_an_end_that_declares_no_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (rooms, home) = (dir.path().join("rooms"), dir.path().join("home"));
+        let (mut lines, mut far) = skiff_declaring(&rooms, &declares(true), false);
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern declares a worker, as skiff does, so no quest crosses: {shared:?}"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&home, &declares(true), false);
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD))
+                && shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern declares itself no worker, as skiff's home does, so skiff shares with it \
+             and answers what it asks: {shared:?}"
+        );
+        let silent = vec![tern_declaring(None)];
+        let shared = shares_once_said(&mut lines, &mut far, silent, 2).await;
+        assert!(
+            shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern's node is silent a while, as one restarting is, and what it declared \
+             stands, so skiff still answers it: {shared:?}"
+        );
+    }
+
+    // A worker that went on with a link whose other end stopped being
+    // its home would leave asks unanswered on both ends, which are never
+    // asked again, so the link ends and is made again clean.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_a_link_with_an_end_that_no_longer_declares_itself_no_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (case, turned, why) in [
+            (
+                "worker",
+                tern_declaring(Some(declares(true))),
+                "tern says it is a worker now",
+            ),
+            (
+                "nothing",
+                tern_declaring_nothing(),
+                "tern's node answers that it declares nothing now",
+            ),
+        ] {
+            let (mut lines, mut far, ended) =
+                skiff_declaring_to_its_end(&dir.path().join(case), &declares(true));
+            says(&mut far, &tern_opening(Some(declares(false)))).await;
+            heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+            says(&mut far, &[turned]).await;
+            assert!(
+                link_ended(&mut lines, ended).await,
+                "{why}, so skiff, a worker, ends the link it shared quests over"
+            );
+        }
+    }
+
+    // What a worker's home declared stands through its node's silence
+    // for ten minutes and goes after, and a worker that went on sharing
+    // with it would share with whatever stands there now.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_a_link_once_what_its_home_declared_has_lapsed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(dir.path(), &declares(true));
+        says(&mut far, &tern_opening(Some(declares(false)))).await;
+        heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+        tokio::time::advance(declared_heard::KEPT_FOR + Duration::from_secs(1)).await;
+        says(&mut far, &[tern_declaring(None)]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern has declared nothing for over ten minutes, so what it declared is gone, \
+             and skiff, a worker, ends the link it shared quests over"
+        );
+    }
+
+    // A home with no declaration written says its node declares nothing.
+    // Its rooms shared no quest with it and never handed over, so they
+    // left with their files unsent. The end that said in its hello that
+    // it releases a machine made it, and a worker shares with that end
+    // whatever it declares; no other end is known so.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_with_the_end_that_made_it_though_it_declares_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let opening = |releases: bool| {
+            let tern = Hello {
+                releases,
+                ..realm("tern").hello()
+            };
+            let have = Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            };
+            vec![Frame::Hello(tern), have, tern_declaring_nothing()]
+        };
+        let (another, maker) = (dir.path().join("another"), dir.path().join("maker"));
+        let (mut lines, mut far) = skiff_declaring(&another, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, opening(false), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern declares nothing and never made skiff, a worker: {shared:?}"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&maker, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, opening(true), 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD))
+                && shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern made skiff, by its hello, so skiff shares with it though it declares \
+             nothing: {shared:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_no_quest_before_the_other_end_says_what_it_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (unsaid, never) = (dir.path().join("unsaid"), dir.path().join("never"));
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&unsaid, &declares(true));
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(true), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern has yet to say what it is, and skiff is a worker: {shared:?}"
+        );
+        // What tern asked meanwhile was let go, and nothing asks it again.
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is no worker, so the link ends to begin again with all said anew"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&never, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(false), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern takes no facts, so it can never say it is no worker: {shared:?}"
+        );
+        let all_the_same = vec![tern_declaring(Some(declares(false)))];
+        let shared = shares_once_said(&mut lines, &mut far, all_the_same, 2).await;
+        assert!(
+            shared.is_empty(),
+            "an end that takes no facts is taken for no more than its hello said: {shared:?}"
+        );
+    }
+
+    // A room that dialled its home was served as any machine of the
+    // person's is, so it took every quest the home shares, the ones given
+    // to other rooms among them.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_serves_an_end_not_declared_no_worker_only_what_it_was_given() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // An end that has yet to declare itself is served as a worker
+        // from its first word of a quest, here its ask, so what skiff
+        // says of its own accord comes a look after that.
+        for (case, declared) in [("worker", Some(declares(true))), ("silent", None)] {
+            let kept = dir.path().join(case);
+            let (mut lines, mut far) = skiff_declaring(&kept, &declares(false), false);
+            let opening = tern_opening(declared.clone());
+            let mut shared = shares_once_said(&mut lines, &mut far, opening, 1).await;
+            shared.extend(shares_once_said(&mut lines, &mut far, Vec::new(), 2).await);
+            assert!(
+                !of_the_child(&shared),
+                "tern ({case}) hasn't declared itself no worker, and wasn't given the child: \
+                 {shared:?}"
+            );
+
+            let kept = dir.path().join(format!("{case}-given"));
+            let (mut lines, mut far) = skiff_declaring(&kept, &declares(false), true);
+            let opening = tern_opening(declared);
+            let mut shared = shares_once_said(&mut lines, &mut far, opening, 1).await;
+            shared.extend(shares_once_said(&mut lines, &mut far, Vec::new(), 2).await);
+            assert!(
+                shared.iter().any(|frame| names(frame, CHILD))
+                    && shared.iter().any(|frame| carries_of(frame, CHILD)),
+                "tern ({case}) was given the child, so skiff serves it that: {shared:?}"
+            );
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_shares_once_the_other_end_has_said_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (unsaid, peer) = (dir.path().join("unsaid"), dir.path().join("peer"));
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&unsaid, &declares(false));
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(true), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern may yet say it is a worker, so nothing is said before it says: {shared:?}"
+        );
+        // An older end says a share before its machine: what it asked
+        // was let go, so the link begins again to hear it.
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is no worker, so the link ends to begin again with all said anew"
+        );
+
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&peer, &declares(false));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern declares itself no worker, so skiff shares all it shares: {shared:?}"
+        );
+        says(&mut far, &[tern_declaring(Some(declares(true)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is a worker now, so the link ends to begin again with it served \
+             as one"
+        );
+
+        // What a lasting machine shares with an older end is unmoved.
+        let older = dir.path().join("older");
+        let (mut lines, mut far) = skiff_declaring(&older, &declares(false), false);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(false), 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern takes no facts, so it is shared with as it was: {shared:?}"
+        );
+    }
+
+    // A link another machine dialled asks its node what the machine
+    // declares, and a node restarting, or slow, doesn't answer. Such an
+    // end is the one a room runs for every room that dials it, and the
+    // one a lasting machine runs for its like. Taken for lasting, it
+    // would serve a room all that was given under that room's name;
+    // speaking of quests at once, it would be served as a worker by its
+    // like, which takes nothing it says. So it says nothing of a quest
+    // for a keep, and is taken for a worker after it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_node_has_yet_to_answer_waits_a_keep_and_is_then_taken_for_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let unanswered = |kept: &std::path::Path| Starting {
+            sources: None,
+            ..starting_declaring(kept, &declares(false))
+        };
+        let rooms = dir.path().join("rooms");
+        let given = top_and_child(&rooms, Some("tern"));
+        let (mut lines, mut far) = skiff_starting(unanswered(&rooms), given);
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's node hasn't said what it declares, so nothing is said yet: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let shared = shares_once_said(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.is_empty(),
+            "a keep on skiff is taken for a worker, and tern is one, so it isn't served \
+             even the child given under its name, as a lasting machine serves it: {shared:?}"
+        );
+
+        let home = dir.path().join("home");
+        let (mut lines, mut far) = skiff_starting(unanswered(&home), top_and_child(&home, None));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_unasked(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's node may yet answer, so nothing is said within its first keep: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        // Nothing is asked of it, so only the keep ends its wait.
+        let shared = shares_unasked(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD)),
+            "a keep on skiff shares as a worker does with tern, which declares itself no \
+             worker, as a worker's home does: {shared:?}"
+        );
+
+        // An end on a build before this rule speaks of its quests as the
+        // link opens. Let go, that word ended the link at the keep, and
+        // at each keep after while the node stayed silent.
+        let spoken = dir.path().join("spoken");
+        let (mut lines, mut far, ended) =
+            skiff_ending(unanswered(&spoken), top_and_child(&spoken, None));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern, no worker, asks for a file within skiff's first keep, so skiff waits \
+             on its node no longer and shares as a worker does with its home: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        // A steer answered past the keep shows the link stands.
+        shares_unasked(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            !ended.is_finished(),
+            "nothing tern said was let go, so the keep ends no link"
+        );
+    }
+
+    // A machine of the person's own whose node is slow as a link opens
+    // says its machine with nothing declared. Served as a worker at once,
+    // it was given nothing, nothing it said was taken, and the link ended
+    // the minute its node answered. So it is waited on, and the link
+    // that waited carries on once it declares itself; one that speaks of
+    // a quest still undeclared is served as a worker from that word.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_waits_on_an_end_whose_node_has_yet_to_answer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (waited, spoke) = (dir.path().join("waited"), dir.path().join("spoke"));
+        let (mut lines, mut far) = skiff_declaring(&waited, &declares(false), false);
+        let shared = shares_unasked(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern has yet to declare itself and said nothing of a quest, so skiff waits on \
+             it: {shared:?}"
+        );
+        let answers = vec![tern_declaring(Some(declares(false)))];
+        let shared = shares_once_said(&mut lines, &mut far, answers, 2).await;
+        assert!(
+            of_the_child(&shared),
+            "tern's node answers that it is no worker, and the link that waited on it \
+             stands and shares all skiff shares: {shared:?}"
+        );
+
+        let given = top_and_child(&spoke, Some("tern"));
+        let (mut lines, mut far, ended) =
+            skiff_ending(starting_declaring(&spoke, &declares(false)), given);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern asks for a file still undeclared, so it is served as a worker from that \
+             word, which is answered with what it was given: {shared:?}"
+        );
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern, served as a worker, declares itself none, so the link ends to begin \
+             again with it shared with as the person's own"
+        );
+
+        // A room its maker reached is a worker by that way in, and a new
+        // room's node is slow to answer as its first link opens: seats on
+        // one read "not-shared within 30 s" on 4 December. Waited on, it
+        // would be given nothing for a keep.
+        let reached = dir.path().join("reached");
+        let given = top_and_child(&reached, Some("tern"));
+        let starting = starting_declaring(&reached, &declares(false));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            let to_a_worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            let skiff = realm("skiff");
+            run(
+                Memory::default(),
+                &skiff,
+                to_a_worker,
+                Some(given),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let shared = shares_unasked(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD)),
+            "tern is a worker by its way in, so skiff waits on nothing it declares and \
+             says the child given to it at its first look: {shared:?}"
+        );
+    }
+
+    // Council 000039, where a worker's begun quest met this rule: an end
+    // served as a worker only for speaking of a quest undeclared, as a
+    // machine of the person's own whose node is slow is, had each quest
+    // it named that this machine didn't know taken up as one a worker
+    // began, and marked so for good, though the link ends the minute its
+    // node answers.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_served_as_a_worker_for_speaking_undeclared_begins_no_quest() {
+        const NEW: &str = "QEST-20261205-BEGUN1";
+        let names_new = || {
+            Frame::Share(Say::Shares {
+                quests: vec![NEW.to_owned()],
+                scratch: BTreeMap::new(),
+                clones: BTreeMap::new(),
+                ended: BTreeSet::new(),
+                above: BTreeSet::new(),
+            })
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (undeclared, declared) = (dir.path().join("undeclared"), dir.path().join("declared"));
+        let home = top_and_child(&undeclared, None);
+        let starting = starting_declaring(&undeclared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(None);
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            !home.ledgers().shares(NEW),
+            "tern, undeclared, names a quest skiff doesn't know, and skiff takes up none \
+             as one a worker began on the word of an end that never said it is one"
+        );
+
+        let home = top_and_child(&declared, None);
+        let starting = starting_declaring(&declared, &declares(false));
+        let (mut lines, mut far, _ended) = skiff_ending(starting, home.clone());
+        let mut said = tern_opening(Some(declares(true)));
+        said.push(names_new());
+        shares_unasked(&mut lines, &mut far, said, 1).await;
+        assert!(
+            home.ledgers().shares(NEW),
+            "tern, which declares itself a worker, names the same, and skiff takes it up \
+             as one tern began"
+        );
+    }
+
+    // A room whose declaration reads as nothing for one keep says so. A
+    // lasting machine that took that at its word ended the link, and
+    // shared with the room as the person's own on the next.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_serves_a_worker_as_one_though_it_comes_to_declare_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far) = skiff_declaring(dir.path(), &declares(false), false);
+        let worker = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, worker, 1).await;
+        assert!(
+            !of_the_child(&shared),
+            "tern is a worker never given the child: {shared:?}"
+        );
+        let nothing = vec![tern_declaring_nothing()];
+        let shared = shares_once_said(&mut lines, &mut far, nothing, 2).await;
+        assert!(
+            !of_the_child(&shared),
+            "tern's declaration reads as nothing now, and it was a worker, so the link \
+             stands and it is served as one still: {shared:?}"
+        );
+    }
+
+    // A declaration that can't be read reads as none, and a room taken
+    // for a lasting machine on one bad read would share with every room.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_whose_declaration_reads_as_nothing_stays_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let declared = Arc::new(std::sync::Mutex::new(Some(declares(true))));
+        let measured = Arc::clone(&declared);
+        let measure: starts::Measure = Arc::new(move || {
+            let mut skiff = facts::measure("skiff", &facts::Sources::nowhere());
+            skiff.declared = measured.lock().expect("what skiff declares").clone();
+            skiff
+        });
+        let starting = Starting {
+            measure: Some(measure),
+            ..starting_declaring(dir.path(), &declares(true))
+        };
+        let (mut lines, mut far) = skiff_starting(starting, top_and_child(dir.path(), None));
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff and tern are both workers: {shared:?}"
+        );
+
+        *declared.lock().expect("what skiff declares") = None;
+        tokio::time::advance(KEEP_EVERY).await;
+        let nothing =
+            |frame: &Frame| matches!(frame, Frame::Machine(said) if said.declares_nothing);
+        heard_until(&mut lines, nothing).await;
+        // tern's first ask was let go, so a skiff taken for lasting now
+        // would end the link to hear it again, and no steer be answered.
+        let shared = shares_once_said(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's declaration reads as nothing now, and it was a worker: {shared:?}"
+        );
+    }
+
+    /// Links skiff, declaring what `skiff` says and sharing the child,
+    /// which it gave kestrel when `given`, with a kestrel that declares
+    /// itself a worker and holds no quest, both under `places`, and gives
+    /// where kestrel would keep the child. A skiff that declares nothing
+    /// is the machine that made kestrel, and says in its hello that it
+    /// releases it, as a home with no declaration written does over the
+    /// program that reaches its room.
+    fn skiff_linked_with_a_worker(
+        places: &std::path::Path,
+        skiff: Option<&crate::declared::Declared>,
+        given: bool,
+    ) -> PathBuf {
+        let kept = places.join("skiff");
+        let home = top_and_child(&kept, given.then_some("kestrel"));
+        let starting = match skiff {
+            Some(declared) => starting_declaring(&kept, declared),
+            None => starting_in(&kept),
+        };
+        let made = skiff.is_none();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let skiff_end = Connection {
+                releases: made,
+                worker: made,
+                ..connection(reading, writing)
+            };
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff_end,
+                Some(home),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        let kept = places.join("kestrel");
+        let kestrel = Places {
+            quests: kept.join("quests"),
+            scratch: kept.join("scratch"),
+            home: kept.join("home"),
+            state: kept.join("state"),
+        };
+        let taken = kestrel.quests.join(CHILD).join("README.md");
+        let starting = starting_declaring(&kept, &declares(true));
+        tokio::spawn(async move {
+            let kestrel_end = connection(far_reading, far_writing);
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                kestrel_end,
+                Some(kestrel),
+                Some(starting),
+            )
+            .await
+        });
+        taken
+    }
+
+    // Two ends as they run, neither played by hand: rooms share nothing
+    // with each other, a room takes what its home gave it, and nothing
+    // the home didn't.
+    #[tokio::test(start_paused = true)]
+    async fn two_workers_share_no_quest_and_a_worker_takes_what_its_home_gave_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let among_rooms =
+            skiff_linked_with_a_worker(&dir.path().join("rooms"), Some(&declares(true)), true);
+        let ungiven =
+            skiff_linked_with_a_worker(&dir.path().join("ungiven"), Some(&declares(false)), false);
+        let from_home =
+            skiff_linked_with_a_worker(&dir.path().join("home"), Some(&declares(false)), true);
+        let from_maker = skiff_linked_with_a_worker(&dir.path().join("maker"), None, true);
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while !(from_home.exists() && from_maker.exists()) {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "a lasting skiff gave a worker the quest, which takes it ({}), and so did a \
+             skiff that declares nothing and made it ({})",
+            from_home.exists(),
+            from_maker.exists()
+        );
+        // The four links began together and look as often, so the two
+        // that carry nothing have had every look the others took it in.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !among_rooms.exists(),
+            "a worker skiff shared a quest with another worker"
+        );
+        assert!(
+            !ungiven.exists(),
+            "a lasting skiff shared a quest with a worker it never gave it to"
+        );
+    }
+
+    // A machine is let go once it says it has handed over. A worker that
+    // shares no quest with an end has handed it nothing, so it tells that
+    // end nothing of the kind until it shares with it.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_worker_hands_over_only_to_an_end_it_shares_with() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        let (mut lines, mut far_writing) = skiff_declaring(dir.path(), &leaving, false);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        // skiff says its machine as the link opens and at each keep, and
+        // whether it has handed over after that, so the first keep's word
+        // is heard by the second's machine.
+        let machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        let mut heard = heard_until(&mut lines, machine).await;
+        // Its keeps are counted from when its loop began, which a look
+        // gone by shows it has: the clock moves only once skiff waits.
+        tokio::time::sleep(LOOK_EVERY).await;
+        for _keep in 0..2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            heard.extend(heard_until(&mut lines, machine).await);
+        }
+        assert!(
+            !heard.iter().any(handed),
+            "skiff told an end it shares no quest with that it had handed over: {heard:?}"
+        );
+
+        // The keep is moved only once skiff is heard to share, so no
+        // keep runs ahead of the word that begins it.
+        says(&mut far_writing, &[tern_declaring(Some(declares(false)))]).await;
+        let shared = heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+        assert!(
+            shared.last().is_some_and(|frame| names(frame, CHILD)),
+            "tern says it is no worker, so skiff shares with it: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let heard = heard_until(&mut lines, handed).await;
+        assert!(
+            heard.last().is_some_and(handed),
+            "skiff shares with tern now, so it hands over at its next keep: {heard:?}"
+        );
+    }
+
+    // An older room says it has handed over to every end. One that heard
+    // nothing it holds, sharing no quest with it, would let it go with
+    // its files untaken.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_shares_no_quest_with_a_leaving_machine_keeps_it_on_its_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far) = skiff_declaring(dir.path(), &declares(true), false);
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(true)
+        };
+        let mut said = tern_opening(Some(leaving));
+        said.push(Frame::HandedOver);
+        let shared = shares_once_said(&mut lines, &mut far, said, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff and tern are both workers, so the link stands and nothing crosses: \
+             {shared:?}"
         );
     }
 

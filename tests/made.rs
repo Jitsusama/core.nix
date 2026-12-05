@@ -52,6 +52,12 @@ fn mycelium(home: &Path) -> Command {
         .env("XDG_CACHE_HOME", home.join("k"))
         // Under a systemd unit, a node would start sessions in scopes.
         .env_remove("INVOCATION_ID")
+        // Run in a session a node holds on a worker, it would ask that
+        // node's worker socket, which a machine of its own has none of;
+        // and in one at home, it would look in the agents' runtime
+        // folder, which is read ahead of the one set here.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("AGENTS_RUNTIME_DIR")
         .stdin(Stdio::null());
     command
 }
@@ -247,21 +253,98 @@ fn start(home: &Path, may_cost: bool) -> serde_json::Value {
     serde_json::from_slice(&started.stdout).expect("the start says what it did")
 }
 
-/// Whether the work skiff's node answered of as `said` started on lent,
-/// as `why` says it should: where lent is a Linux machine, it must have.
-/// On a Mac lent is the Mac the test runs on, and the node takes every
-/// asker there for a strictly fenced agent. A Mac's node starts such a
-/// held start through the launcher its strict fence declares, and lent's
-/// fences are [`SHUT`], naming none, so lent refuses it once made, and
-/// the test has nothing further true to ask of lent.
-fn started_on_lent(said: &serde_json::Value, why: &str) -> bool {
+/// The units a machine runs its agents in, as the node tells them
+/// (`node::asker`): pi's hosts, each held session's scope, and the queues
+/// their commands wait in.
+const AGENTS_UNITS: [&str; 4] = [
+    "agents.slice/pi-host-",
+    "agents.slice/mycelium-pi-",
+    "jobs.slice/",
+    "offload.slice/",
+];
+
+/// Whether skiff's node takes this test's asks for an agent's. On a Mac
+/// it takes every asker so. On Linux it takes one so whose control group
+/// is a unit the machine runs its agents in, or that has pi or a pi host
+/// among its forebears, as the tests have wherever an agent runs them,
+/// the nodes here and their askers being that agent's own processes.
+fn asks_as_an_agent() -> bool {
     if cfg!(target_os = "macos") {
+        return true;
+    }
+    let cgroup = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+    in_an_agents_unit(&cgroup) || runs_below_pi()
+}
+
+/// Whether `cgroup`, a process's own file, names a unit the machine runs
+/// its agents in, as the node reads it: on its `0::` line, below the
+/// person's own service manager, and first in what follows.
+fn in_an_agents_unit(cgroup: &str) -> bool {
+    cgroup.lines().any(|line| {
+        line.strip_prefix("0::")
+            .and_then(|path| path.split_once(".service/"))
+            .filter(|(manager, _)| {
+                manager
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|unit| unit.starts_with("user@"))
+            })
+            .is_some_and(|(_, below)| AGENTS_UNITS.iter().any(|unit| below.starts_with(unit)))
+    })
+}
+
+/// Whether a process named as pi or a pi host is among this test's
+/// forebears, as each one's `status` tells its name and its parent, or
+/// the node couldn't tell: one whose forebears it can't read to their
+/// end, or has more of than it looks through, it takes for an agent's
+/// too. What else the node judges an asker by, the privileges it may
+/// gain and the mounts it sees, isn't judged here.
+fn runs_below_pi() -> bool {
+    let mut at = std::process::id();
+    // As many forebears as the node looks through.
+    for _ in 0..64 {
+        let Ok(status) = fs::read_to_string(format!("/proc/{at}/status")) else {
+            return true;
+        };
+        let said = |field: &str| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix(field))
+                .map(str::trim)
+        };
+        if matches!(said("Name:"), Some("pi" | "pi-host")) {
+            return true;
+        }
+        match said("PPid:").and_then(|parent| parent.parse().ok()) {
+            Some(parent) if parent > 1 => at = parent,
+            Some(_) => return false,
+            None => return true,
+        }
+    }
+    true
+}
+
+/// Whether the work skiff's node answered of as `said` started on lent,
+/// as `why` says it should: where the node takes the asker for the
+/// person, it must have. Where it takes the asker for a strictly fenced
+/// agent ([`asks_as_an_agent`]), it starts such a held start through the
+/// launcher its strict fence declares, and lent's fences are [`SHUT`],
+/// naming none, so lent refuses it once made, and the test has nothing
+/// further true to ask of lent.
+fn started_on_lent(said: &serde_json::Value, why: &str) -> bool {
+    if asks_as_an_agent() {
         let refused = said["Err"].as_str().unwrap_or_default();
         assert!(
             refused.contains(
                 "lent declares no way to run a command as its strictly fenced sessions run"
             ),
-            "on a Mac, an agent's held start is refused there: {said}"
+            "an agent's held start is refused there: {said}"
+        );
+        // Said to whoever runs the tests, since the test passes here
+        // having asked nothing more.
+        eprintln!(
+            "{why}: only lent's refusal of an agent's start is proved here; the rest is \
+             proved where the node takes the asker for the person"
         );
         return false;
     }

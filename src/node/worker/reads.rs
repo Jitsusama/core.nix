@@ -21,7 +21,6 @@
 //! does: that is shut where the fences are, never here.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -137,19 +136,20 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
              fence, {alone}; the realm is read on the node's own socket"
         ));
     }
-    let said = crate::hold::fenced(&shared.held, &held);
-    if let Err(why) = nodes_alone(shared, &said) {
-        // Where and how is the node's to know: a strict hold is told
-        // none of its paths.
-        told(format!(
-            "what says {held}'s fence isn't this node's word alone: {why}"
-        ));
-        return Err(format!(
-            "what says {held}'s fence here may be changed by another account, so it isn't \
-             this node's own word, {alone}"
-        ));
-    }
-    let kind = match crate::hold::fenced_in(&shared.held, &held) {
+    let said = match nodes_word(shared, &held) {
+        Ok(said) => said,
+        Err(why) => {
+            // Where and how is the node's to know: a strict hold is told
+            // none of its paths.
+            told(format!(
+                "what says {held}'s fence isn't this node's word alone: {why}"
+            ));
+            return Err(format!(
+                "what says {held}'s fence here can't be read as this node's word alone, {alone}"
+            ));
+        }
+    };
+    let kind = match said {
         Some(kind) if kind < Kind::Strict => kind,
         Some(_) => return Err(format!("{held} runs in the strict fence, {alone}")),
         None => {
@@ -171,22 +171,21 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
     Ok((held, kind))
 }
 
-/// Whether the file at `said`, in the folder of holds, is this node's
-/// word alone, or why not: the folder, each folder and link on the way
-/// to it from the root, and the file where there is one, each belong to
-/// this account or one trusted to declare this machine's fences, and
-/// let no other write, as what a machine declares is sealed
-/// ([`crate::declared::sealed`]). A session's account that could write
-/// there, or swap a folder above, could say any fence for its own hold.
-fn nodes_alone<S>(shared: &Shared<S>, said: &Path) -> Result<(), String> {
+/// The fence this node said it started `held` in, where what says it
+/// in the folder of holds is this node's word alone, or why it isn't:
+/// the folder, each folder and link on the way to it from the root, and
+/// the file where there is one, each belong to this account or one
+/// trusted to declare this machine's fences, and let no other write, as
+/// what a machine declares is sealed ([`crate::declared::sealed`]). A
+/// session's account that could write there, or swap a folder above,
+/// could say any fence for its own hold. The file is judged as it is
+/// opened to be read ([`crate::hold::fenced_by`]), never by its path
+/// and then opened again.
+fn nodes_word<S>(shared: &Shared<S>, held: &str) -> Result<Option<Kind>, String> {
     let mut trusted = shared.runs.declarers.clone();
     trusted.push(rustix::process::geteuid().as_raw());
     crate::declared::sealed(&shared.held, &trusted)?;
-    // One that isn't there says nothing, which its reader tells.
-    if said.symlink_metadata().is_ok() {
-        crate::declared::sealed(said, &trusted)?;
-    }
-    Ok(())
+    crate::hold::fenced_by(&shared.held, held, &trusted)
 }
 
 /// Says strict of the hold the process `asker` names runs in, from then
@@ -379,6 +378,12 @@ impl<S: Store> daemon::Holds for Listed<S> {
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
         self.reads(kind).then(|| self.0.records(kind)).flatten()
+    }
+
+    fn read_records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        self.reads(kind)
+            .then(|| self.0.read_records(kind))
+            .flatten()
     }
 
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {

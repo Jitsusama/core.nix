@@ -633,4 +633,59 @@ mod tests {
         let error = end(dir.path(), "nobody", GRACE).expect_err("nothing to end");
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
+
+    // A holder takes its files away as it goes, so a fence said of its
+    // hold after that stayed beside nothing for good (the owner's round
+    // on #778). It stands here, beside the ends that leave nothing, and
+    // not with what says a fence: that file is of this change's making,
+    // and a test in it can't be shown to fail on the code before.
+    #[test]
+    fn a_fence_left_beside_no_record_goes_when_the_next_is_said() {
+        use crate::declared::Kind;
+        use crate::hold::{fenced_in, say_fenced};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        say_fenced(dir.path(), "gone1", Kind::Strict).expect("said as its holder went");
+        // Its own word is never what a fence said takes away, so one
+        // said again keeps the stricter with its record or without.
+        say_fenced(dir.path(), "gone1", Kind::Fence).expect("it is said again");
+        assert_eq!(
+            fenced_in(dir.path(), "gone1"),
+            Some(Kind::Strict),
+            "what is said of a hold only tightens"
+        );
+        // What else stands beside no record stays: how a hold ended, and
+        // a record its holder is part way through writing.
+        let kept =
+            ["gone1.ended", ".held1.json.tmp", "gone1.sock"].map(|name| dir.path().join(name));
+        for beside in &kept {
+            fs::write(beside, "{}").expect("a file beside the holds");
+        }
+        // A record that can't be looked at, as a link to itself can't,
+        // may stand, so its fence is left (the second round here).
+        std::os::unix::fs::symlink("loop1.json", dir.path().join("loop1.json"))
+            .expect("a record that can't be looked at");
+        say_fenced(dir.path(), "loop1", Kind::Fence).expect("it is said");
+        for held in ["held1", "held2"] {
+            fs::write(dir.path().join(format!("{held}.json")), "{}").expect("a hold's record");
+            say_fenced(dir.path(), held, Kind::Fence).expect("it is said");
+        }
+        assert_eq!(
+            ["held1", "held2", "loop1", "gone1"].map(|id| fenced_in(dir.path(), id)),
+            [
+                Some(Kind::Fence),
+                Some(Kind::Fence),
+                Some(Kind::Fence),
+                None
+            ],
+            "each hold that stands keeps its word, and the one that went has none"
+        );
+        assert!(
+            fenced(dir.path(), "gone1").symlink_metadata().is_err(),
+            "nothing is left of it"
+        );
+        assert!(
+            kept.iter().all(|beside| beside.exists()),
+            "and nothing but a fence is taken"
+        );
+    }
 }

@@ -16,9 +16,12 @@
 //! end writes its lines: whole, in pieces, past the most, not in UTF-8,
 //! or cut short by a broken pipe.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
@@ -104,7 +107,99 @@ pub enum Said {
     Stopped(String),
 }
 
-/// How a node keeps the refusals of its links.
+/// Which of a node's ways in carries each machine now, so a second way
+/// to one machine gives way rather than be dialled. Each link took
+/// the other's over as a newer link from its machine, for as long as
+/// both were named: a room named by its node's provider and by a line
+/// of the links file was linked afresh some forty times in 22 minutes.
+///
+/// A way takes its machine before it dials, once it knows which machine
+/// it reaches, and lets it go as a dial of its own fails or brings no
+/// link up, so the way that gave way is dialled then: a way that no
+/// longer works keeps no machine from one that does past one dial.
+/// The record is one for the node only as every way in is handed a
+/// copy of the one [`Refusals`] it rides in, which the node makes once.
+/// Kept while the node runs and no longer.
+#[derive(Debug, Clone, Default)]
+pub struct Carried(Arc<Ways>);
+
+#[derive(Debug, Default)]
+struct Ways {
+    /// Each machine carried: the mark of the taking that carries it, and
+    /// the way that took it, as a person reads it.
+    by: Mutex<BTreeMap<String, (u64, String)>>,
+    /// Told each time a machine is let go.
+    let_go: tokio::sync::Notify,
+    /// The last taking's mark.
+    marks: AtomicU64,
+}
+
+impl Carried {
+    /// Takes `machine` for the way `described`, until what is returned
+    /// is dropped.
+    ///
+    /// # Errors
+    ///
+    /// With the way that carries it, where another does.
+    pub fn take(&self, machine: &str, described: &str) -> Result<Carrying, String> {
+        let mut by = self.by();
+        if let Some((_, other)) = by.get(machine) {
+            return Err(other.clone());
+        }
+        let mark = self.0.marks.fetch_add(1, Ordering::Relaxed);
+        by.insert(machine.to_owned(), (mark, described.to_owned()));
+        Ok(Carrying {
+            carried: self.clone(),
+            machine: machine.to_owned(),
+            mark,
+        })
+    }
+
+    /// Waits until no way carries `machine`.
+    pub async fn let_go(&self, machine: &str) {
+        loop {
+            // Listening before it looks, so a letting go between the
+            // look and the wait isn't missed.
+            let let_go = self.0.let_go.notified();
+            tokio::pin!(let_go);
+            let_go.as_mut().enable();
+            if !self.by().contains_key(machine) {
+                return;
+            }
+            let_go.await;
+        }
+    }
+
+    fn by(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, (u64, String)>> {
+        self.0.by.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A way's hold on the machine it carries among its node's ways in
+/// ([`Carried`]), let go as it is dropped.
+#[derive(Debug)]
+pub struct Carrying {
+    carried: Carried,
+    machine: String,
+    mark: u64,
+}
+
+impl Drop for Carrying {
+    fn drop(&mut self) {
+        let mut by = self.carried.by();
+        if by
+            .get(&self.machine)
+            .is_some_and(|(mark, _)| *mark == self.mark)
+        {
+            by.remove(&self.machine);
+        }
+        drop(by);
+        self.carried.0.let_go.notify_waiters();
+    }
+}
+
+/// How a node keeps the refusals of its links, and which of its ways in
+/// carries each machine.
 #[derive(Debug, Clone)]
 pub struct Refusals {
     /// The folder they are remembered in, or none to keep them only while
@@ -118,6 +213,9 @@ pub struct Refusals {
     /// other rooms, sets it: there a refusal may only say a key not let
     /// in yet, and no person watches the failed login another try is.
     pub again_after: Option<Duration>,
+    /// Which of the node's ways in carries each machine, one for the
+    /// node, as every copy of these refusals shares it.
+    pub carried: Carried,
 }
 
 impl Default for Refusals {
@@ -126,6 +224,7 @@ impl Default for Refusals {
             folder: None,
             look_every: LOOK_EVERY,
             again_after: None,
+            carried: Carried::default(),
         }
     }
 }
@@ -136,8 +235,7 @@ impl Refusals {
     pub fn kept_in(folder: PathBuf) -> Self {
         Self {
             folder: Some(folder),
-            look_every: LOOK_EVERY,
-            again_after: None,
+            ..Self::default()
         }
     }
 
@@ -913,7 +1011,7 @@ mod tests {
         let refusals = Refusals {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(10),
-            again_after: None,
+            ..Refusals::default()
         };
         let kestrel = words("kestrel");
         refusals
@@ -944,6 +1042,7 @@ mod tests {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(10),
             again_after: Some(after),
+            carried: Carried::default(),
         };
         let kestrel = words("kestrel");
         let refusals = lapsing(Duration::from_millis(200));
