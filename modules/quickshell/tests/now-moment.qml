@@ -34,6 +34,7 @@
 import qs
 import Quickshell
 import QtQuick
+import "Hearing.js" as Hearing
 import "launcher" as Launcher
 
 ShellRoot {
@@ -1999,6 +2000,35 @@ ShellRoot {
         expect("a parked session's notices are gathered under it",
             underParked?.items.length === 2 && now.cellsTold.includes("Session R"),
             JSON.stringify([underParked?.items.length ?? null, now.cellsTold]));
+        // Who reads the notices' history says what each took where it's set
+        // inside its daemon's telling while an opening listens (Hearing.js's
+        // telling), the join with what it joined over, so a stall keeping a
+        // line from notices names who. On a clock that counts its reads, so
+        // no time is judged, and none reads it where no opening listens.
+        const clockRead = { times: 0 };
+        const counting = () => {
+            clockRead.times += 1;
+            return clockRead.times;
+        };
+        const toldTo = Hearing.telling("notices", counting, () => {
+            Notices.history = [raised];
+        });
+        const unheard = [clockRead.times, toldTo > 0];
+        Hearing.listen(true);
+        Hearing.telling("notices", counting, () => {
+            Notices.history = [raised, Object.assign({}, raised, { id: 11 }),
+                Object.assign({}, raised, { id: 12, app: "mail" })];
+        });
+        const spanNames = Hearing.listen(false).map(span => span.name);
+        const whoRead = spanNames.filter((name, at) => spanNames.indexOf(name) === at).sort();
+        expect("Now's readers of the notices' history say what each took of a line, and read"
+            + " no clock unless an opening listens",
+            JSON.stringify(unheard) === "[0,true]" && JSON.stringify(whoRead) === JSON.stringify([
+                "For You's holding after a line from notices",
+                "Now's banding after a line from notices",
+                "Now's saying they moved after a line from notices",
+                "joining 2 unread of pi's among 3 kept to 1 held after a line from notices"]),
+            JSON.stringify([unheard, whoRead]));
         Sessions.parked = [];
         Sessions.running = [];
         Notices.history = [];

@@ -117,6 +117,59 @@ function noted(what, by, from, to) {
     }
 }
 
+// Whose line is being told to who reads what it kept, and the clock its
+// readers are timed on: none but inside `telling`, while an opening
+// listens. And whether one is being told at all, with how many readers
+// asked inside it, which is counted whether or not an opening listens, so
+// a case can hold that a handler tells without waiting on an opening.
+const told = { by: "", clock: null, open: false, asked: 0 };
+
+// Runs `tell`, which sets what the daemon `by`'s line kept, as its handler
+// would outright. Setting it runs every reader of it there and then, all
+// inside the handler's one part: Joel's Super+N stalled 56 to 139 ms
+// "keeping a line from notices" (2026-12-05), which is seven readers and
+// what reads them, and the line named none. So while an opening listens a
+// reader run inside says what it did (`reading`, `read`) as a span of its
+// own under the line, begun later than the handler's part and so taken
+// off it (launcher/Pacing.js's stallSpent), and a reader that says
+// nothing stays in what the part has left. `clock` reads the time the
+// handler's parts are noted on; it's asked nothing while none listens.
+// Gives how many readers asked inside it.
+function telling(by, clock, tell) {
+    told.open = true;
+    told.asked = 0;
+    if (noting.on) {
+        told.by = by;
+        told.clock = clock;
+    }
+    try {
+        tell();
+    } finally {
+        told.open = false;
+        told.by = "";
+        told.clock = null;
+    }
+    return told.asked;
+}
+
+// When a reader run inside `telling` began, or -1 where none tells or no
+// opening listens, so no clock is read then.
+function reading() {
+    if (told.open) {
+        told.asked += 1;
+    }
+    return told.clock === null ? -1 : told.clock();
+}
+
+// A reader's work since `from`, which `reading` gave, is noted as
+// `what()` of the line told: the name is made only where it's noted, so
+// one with counts in it costs nothing else.
+function read(what, from) {
+    if (from >= 0 && told.clock !== null) {
+        noted(what(), told.by, from, told.clock());
+    }
+}
+
 // How many lines the shell read from each daemon, over every connection
 // it holds to it, and how long they were, by the daemon's name, since the
 // launcher's census last said so. Every line is parsed whole into strings,

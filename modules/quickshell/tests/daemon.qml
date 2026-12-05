@@ -940,6 +940,68 @@ ShellRoot {
             }
         },
         {
+            // Joel's Super+N stalled 56 to 139 ms "keeping a line from
+            // notices" (2026-12-05): setting what the line kept runs seven
+            // readers and what reads them, and the line named none. On a
+            // clock that counts its reads, so no time is judged.
+            what: "a reader run as a handler sets what its line kept notes its own part"
+                + " under the line, and none reads a clock or names a part unless an"
+                + " opening listens and a handler tells",
+            holds: () => {
+                const counted = { reads: 0, named: 0 };
+                const clock = () => {
+                    counted.reads += 1;
+                    return counted.reads;
+                };
+                const reader = () => {
+                    const from = Hearing.reading();
+                    Hearing.read(() => {
+                        counted.named += 1;
+                        return "reading after";
+                    }, from);
+                    return from;
+                };
+                const began = [];
+                // How many readers asked is told whether or not one listens.
+                const asked = [Hearing.telling("b", clock, () => began.push(reader())),
+                    Hearing.telling("b", clock, () => undefined)];
+                const unfelt = [began[0], counted.reads, counted.named];
+                Hearing.listen(true);
+                asked.push(Hearing.telling("b", clock, () => began.push(reader())));
+                // Outside a handler's telling a reader notes nothing, and
+                // one that threw leaves none telling.
+                began.push(reader());
+                try {
+                    Hearing.telling("b", clock, () => {
+                        throw new Error("a reader threw");
+                    });
+                } catch (thrown) {
+                    began.push(String(thrown.message));
+                }
+                began.push(Hearing.reading());
+                // A connection tells by the name its lines are noted
+                // under, its place too, on the shell's clock.
+                unlinked.watching = { place: "notices-desktop" };
+                asked.push(unlinked.telling(() => reader()));
+                unlinked.watching = ({});
+                const spans = Hearing.listen(false);
+                return JSON.stringify([unfelt, began, counted.reads, spans[0], spans.length,
+                    asked])
+                    === JSON.stringify([[-1, 0, 0], [-1, 1, -1, "a reader threw", -1], 2,
+                        { name: "reading after a line from b", from: 1, to: 2 }, 2, [1, 0, 1, 1]])
+                    && spans[1].name
+                        === "reading after a line from noted-child for notices-desktop"
+                    && spans[1].to >= spans[1].from && counted.named === 2;
+            },
+            shows: () => {
+                Hearing.listen(true);
+                Hearing.telling("b", () => 1, () => Hearing.read(() => "reading after",
+                    Hearing.reading()));
+                unlinked.telling(() => Hearing.read(() => "reading after", Hearing.reading()));
+                return `noted ${JSON.stringify(Hearing.listen(false))}`;
+            }
+        },
+        {
             // A connection the shell let go itself, as OnSelection's does
             // once nothing needs it, was said as one gone wrong (#6287's
             // F31), so a journal read for a daemon's faults found ones

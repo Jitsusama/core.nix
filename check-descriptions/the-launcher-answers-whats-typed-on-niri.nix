@@ -21,5 +21,6 @@
   after Traffic, and its service not answering, and its :disconnect runs warp disconnect and
   says when WARP comes back, or, its switch held, leaves it and says who holds it;
   and the notices it holds, taken as Super+N takes them, turn, forget and step into their cards
-  by vi's keys
+  by vi's keys, a notice come setting their history inside its daemon's telling, where a
+  reader of it asks when it began
 ''
