@@ -1,7 +1,9 @@
 //! `mycelium receptors say` as a receptor runs it: what it leaves on disk,
 //! and that it takes nothing but a source, a state, counts and times,
 //! GitHub's owners and changes and calls' events, so nothing else a
-//! receptor read can reach its files through it.
+//! receptor read can reach its files through it. And `mycelium receptors
+//! wants` as one runs it: the cover of its source a unit a line, and
+//! nothing printed where the run didn't end well.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -589,4 +591,106 @@ fn a_record_refused_keeps_none_of_the_items_named_beside_it() {
             "the items kept before were changed by a record refused because {why}"
         );
     }
+}
+
+/// A node's socket at `dir`'s `node.sock` that answers its one client's
+/// ask of the daemon interface with `records` of the cover.
+fn node_holding(dir: &Path, records: serde_json::Value) -> std::path::PathBuf {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    let socket = dir.join("node.sock");
+    let listening = std::os::unix::net::UnixListener::bind(&socket).expect("it binds");
+    std::thread::spawn(move || {
+        let (stream, _) = listening.accept().expect("a client comes");
+        let mut reading = BufReader::new(&stream);
+        // A hello, then the one ask.
+        for _ in 0..2 {
+            reading.read_line(&mut String::new()).expect("it asks");
+        }
+        let answer = serde_json::json!({"id": 1, "records": records});
+        (&stream)
+            .write_all(format!("{answer}\n").as_bytes())
+            .expect("it is answered");
+    });
+    socket
+}
+
+/// Runs `mycelium --realm work receptors wants` and `words`, asking the
+/// node at `socket`.
+fn wants(dir: &Path, socket: &Path, words: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "--socket"])
+        .arg(socket)
+        .args(["receptors", "wants"])
+        .args(words)
+        .env("HOME", dir)
+        .env("XDG_RUNTIME_DIR", dir)
+        .env("XDG_STATE_HOME", dir)
+        .output()
+        .expect("mycelium runs")
+}
+
+#[test]
+fn a_receptor_is_told_the_cover_of_its_source_a_unit_a_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let record = |unit: &str| serde_json::json!({"kind": "wanted", "heard": 7, "unit": unit});
+    let socket = node_holding(
+        dir.path(),
+        serde_json::json!([
+            record("changes/git.example/jsama/tern/4"),
+            record("refs/git.example/jsama/tern"),
+            record("changes/git.example/jsama/skiff"),
+        ]),
+    );
+    let told = wants(dir.path(), &socket, &["changes"]);
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&told.stdout),
+        "changes/git.example/jsama/skiff\nchanges/git.example/jsama/tern/4\n",
+        "its source's units alone, a line each, in their order, and nothing of who wants them"
+    );
+}
+
+#[test]
+fn a_receptor_told_no_cover_prints_nothing_and_ends_by_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let nowhere = dir.path().join("none.sock");
+    // A word that is no source is asked wrongly, whether or not a node
+    // is there.
+    for unsound in ["Changes", "changes/git.example", "pull-requests"] {
+        let told = wants(dir.path(), &nowhere, &[unsound]);
+        let refusal = String::from_utf8_lossy(&told.stderr);
+        assert_eq!(told.status.code(), Some(64), "{unsound}: {refusal}");
+        assert!(
+            refusal.contains("1 to 16 lowercase letters"),
+            "{unsound}: {refusal}"
+        );
+        assert!(told.stdout.is_empty(), "{unsound} printed something");
+    }
+    // No node: the run failed, and a reader must not take that as no
+    // unit being wanted.
+    let told = wants(dir.path(), &nowhere, &["changes"]);
+    let refusal = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(told.status.code(), Some(1), "{refusal}");
+    assert!(refusal.contains("no node answers"), "{refusal}");
+    assert!(told.stdout.is_empty(), "something was printed with no node");
+    // A node that says something that is no unit is believed about none.
+    let socket = node_holding(
+        dir.path(),
+        serde_json::json!([
+            {"unit": "changes/git.example/jsama/tern/4"},
+            {"unit": "changes/git.example/jsama/tern --force"},
+        ]),
+    );
+    let told = wants(dir.path(), &socket, &["changes"]);
+    let refusal = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(told.status.code(), Some(1), "{refusal}");
+    assert!(refusal.contains("may need updating"), "{refusal}");
+    assert!(
+        told.stdout.is_empty(),
+        "a unit was printed of an unsound answer"
+    );
 }
