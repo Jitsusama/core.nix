@@ -1,6 +1,6 @@
 use disk_guard::desktop::patient;
 use disk_guard::dial::Dialler;
-use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
+use disk_guard::freezer::{COMMAND_PATIENCES, Freeze, Freezer, Session, thaw_all, thaw_by};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -693,19 +693,20 @@ fn a_thaw_whose_dial_fails_at_once_says_why_without_dialling_again() {
 #[test]
 fn a_thaw_dials_afresh_a_bus_whose_kept_dial_failed() {
     // A kept dial's failure may be past, on a bus since come back, so a
-    // command dials afresh as the daemon's next call would.
+    // command dials afresh as the daemon's next call would. Its dial is
+    // held past a patience, rather than slept, so it is kept however late
+    // a busy host wakes the test, then let go to fail.
     let (connection, told) = manager(&[UNIT]);
     told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
-    let answers = once(connection);
-    let first = AtomicBool::new(true);
-    let slow = move || {
-        if first.swap(false, Ordering::SeqCst) {
-            std::thread::sleep(SLOW_DIAL);
-            return Err(failure("the bus went"));
-        }
-        answers()
-    };
-    let thawed = thaw_by(slow).expect("a bus back after a slow failure not dialled");
+    let (still, stays) = mpsc::channel::<()>();
+    let (held, _, answered) = held_dial(stays, Err(failure("the bus went")), once(connection));
+    let mut dialler = Dialler::new("the session bus", held);
+    assert!(dialler.connect().is_err(), "a held dial connected");
+    drop(still);
+    let_go(&answered);
+    let connected = dialler.connect_within(COMMAND_PATIENCES);
+    let connection = connected.expect("a bus back after a slow failure not dialled");
+    let thawed = thaw_all(&Freezer::new(connection)).unwrap();
     assert_eq!(thawed, [UNIT]);
 }
 

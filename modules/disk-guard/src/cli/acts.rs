@@ -318,11 +318,13 @@ pub fn thaw_over(
     // the command rather than holding it.
     let units = crate::freezer::thaw_by(dial);
     // The wait's end says what came of it, and the failure after it why.
+    // A failure claims nothing of the units: one may fail after those
+    // before it thawed, and one that outlasts its patience may yet thaw.
     if let Some(waiting) = waiting {
         let _ = if units.is_ok() {
             waiting.done("asked the service manager")
         } else {
-            waiting.failed("nothing was thawed")
+            waiting.failed("the thaw failed")
         };
     }
     thawed(&units.map_err(failed)?, context, out)

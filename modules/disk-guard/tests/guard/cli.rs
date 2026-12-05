@@ -9,7 +9,9 @@ use disk_guard::band::Band;
 use disk_guard::cli::{Command, Env, help, parse, run, thaw_over};
 use disk_guard::units::{Size, Span};
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use terminal_kit::{Context, Environment, Exit, Format, Room, layout};
 
@@ -90,27 +92,62 @@ fn the_commands_that_answer_read_their_options() {
     );
 }
 
+/// A stderr a test's dial reads while the command still writes to it.
+#[derive(Clone, Default)]
+struct Shared(Arc<Mutex<Vec<u8>>>);
+
+impl Shared {
+    fn said(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 #[test]
-fn a_thaw_says_its_wait_on_stderr_but_for_json() {
-    // The launcher's Thaw It reads the whole of stderr as one JSON error,
-    // so a wait said ahead of it would cost the guard's words for why.
-    let gone = || -> zbus::Result<zbus::blocking::Connection> {
-        Err(zbus::Error::Failure("the bus went".to_owned()))
-    };
-    for (line, waits) in [("thaw", true), ("--json thaw", false)] {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
+fn a_thaw_says_its_wait_on_stderr_before_its_dial_but_for_json() {
+    // A dial may hold for seconds, so the wait is out before it. The
+    // launcher's Thaw It reads the whole of stderr as one JSON error, so
+    // under JSON nothing but that error may be said there.
+    let (wait, end) = ("asking the service manager to thaw", "the thaw failed");
+    for (line, waits) in [
+        ("thaw", true),
+        ("--json thaw", false),
+        ("--format jsonl thaw", false),
+    ] {
+        let mut err = Shared::default();
+        let (heard, seen) = (err.clone(), Arc::new(Mutex::new(None)));
+        let saw = Arc::clone(&seen);
+        let gone = move || -> zbus::Result<zbus::blocking::Connection> {
+            *saw.lock().unwrap() = Some(heard.said());
+            Err(zbus::Error::Failure("the bus went".to_owned()))
+        };
         let context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
-        let ended = thaw_over(gone, &context, &mut out, &mut err);
+        let ended = thaw_over(gone, &context, &mut Vec::new(), &mut err);
         let failure = ended.expect_err("a thaw over a bus gone ended well");
         let what = "the service manager couldn't be asked";
         assert_eq!(failure.what, what, "{line}: not said as unasked");
-        let said = String::from_utf8(err).unwrap();
-        let waited = said.contains("asking the service manager to thaw");
-        assert_eq!(waited, waits, "{line}: its wait said wrongly: {said:?}");
-        let ended = said.contains("nothing was thawed");
-        assert_eq!(ended, waits, "{line}: its end said wrongly: {said:?}");
-        let twice = said.contains(what);
-        assert!(!twice, "{line}: the failure said twice: {said:?}");
+        let why = failure.why.unwrap_or_default();
+        assert!(why.contains("the bus went"), "{line}: not why: {why}");
+        let before = seen.lock().unwrap().take().expect("never dialled");
+        let early = before.contains(wait) == waits && !before.contains(end);
+        assert!(early, "{line}: not said before its dial: {before:?}");
+        let said = err.said();
+        if waits {
+            let both = said.contains(wait) && said.contains(end);
+            assert!(both, "{line}: its wait or end unsaid: {said:?}");
+        } else {
+            assert!(said.is_empty(), "{line}: stderr not left to JSON: {said:?}");
+        }
     }
 }
 
