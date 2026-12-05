@@ -3440,13 +3440,17 @@ mod tests {
         let whole = read_as(&["s-near"], true);
         assert_eq!(scanned(&store, start, 0), short, "short while it may pass");
         assert_eq!(scanned(&store, start, 29), short, "for half a minute");
-        assert_eq!(said_with("s-bad.json"), 0, "and nothing is said of it yet");
+        assert_eq!(said_with("read as none"), 0, "its file not given up yet");
         assert_eq!(
             scanned(&store, start, 31),
             whole,
             "past that it is read as none, in a reading that is whole"
         );
-        assert_eq!(said_with("s-bad.json"), 1, "and its file is named");
+        assert_eq!(
+            said_with("couldn't read the presence s-bad.json"),
+            1,
+            "which is said"
+        );
         let before = tried();
         assert_eq!(
             store
@@ -3459,7 +3463,7 @@ mod tests {
         assert_eq!(tried(), before, "with the file not tried again so soon");
         assert_eq!(scanned(&store, start, 62), whole, "and half a minute on");
         assert_eq!(tried(), before + 1, "when it is tried again");
-        assert_eq!(said_with("s-bad.json"), 1, "it is named once");
+        assert_eq!(said_with("read as none"), 1, "it is said once");
         fails(None);
         assert_eq!(scanned(&store, start, 70), whole, "not before its turn");
         assert_eq!(
