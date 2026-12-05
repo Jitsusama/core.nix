@@ -99,8 +99,12 @@ QtObject {
                     LiveNotice.same({ 7: slack, 8: plain }, { 7: slack }),
                     LiveNotice.same([slack, plain], [slack, plain]),
                     LiveNotice.same([slack, plain], [plain, slack]),
-                    LiveNotice.same({}, {})],
-                [true, false, false, false, true, false, true]);
+                    LiveNotice.same({}, {}),
+                    // One closed and the next opened by one line, as a
+                    // conversation folded is, and one resting for another.
+                    LiveNotice.same({ 7: slack }, { 8: slack }),
+                    LiveNotice.same({ 7: true }, { 8: true })],
+                [true, false, false, false, true, false, true, false, false]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

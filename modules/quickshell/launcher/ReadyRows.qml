@@ -336,8 +336,11 @@ Scope {
     function took(changed, gone) {
         // Its two parts are noted inside the line's hearing (Daemon's
         // noting): its rows placed again, then every reader of them told.
-        // A connection stood in for that notes nothing gives no time.
-        const notes = typeof link?.noting === "function";
+        // Only over its own connection, whose lines are named by this
+        // place: over another's they'd be given to that place, and its
+        // rows are placed there with no line heard too (placedOver). A
+        // connection stood in for that notes nothing gives no time.
+        const notes = over === null && typeof link?.noting === "function";
         const placing = notes ? link.noting() : -1;
         const said = [];
         const dropped = [];

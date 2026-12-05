@@ -930,7 +930,14 @@ ShellRoot {
                         === `parsing ${by}, comparing ${by}, hearing ${by}`
                     && spans.map(span => span.name).join(", ") === `keeping ${by}`;
             },
-            shows: () => `named ${Hearing.notedAs("b", { place: "p" })}`
+            shows: () => {
+                unlinked.watching = { place: "notices-desktop" };
+                const heard = root.notedOf(true, '{"changed":[{"key":"row:a","n":5}]}');
+                unlinked.watching = ({});
+                return `unfelt ${unlinked.noting()}, named ${Hearing.notedAs("b", {
+                    place: "a\nb"
+                })}, heard ${JSON.stringify(heard.map(span => span.name))}`;
+            }
         },
         {
             // A connection the shell let go itself, as OnSelection's does
