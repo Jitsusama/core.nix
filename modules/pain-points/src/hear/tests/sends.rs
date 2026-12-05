@@ -376,15 +376,15 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
 /// Seventeen pains kept at `place` as heard three hours after he said
 /// each, so none went to its owner and each is the keeper's to steer.
 fn seventeen_heard_late(place: &Place) {
-    let kept: String = (0..route::NOTED_AT_MOST + 2)
+    let kept: Vec<String> = (0..route::NOTED_AT_MOST + 2)
         .map(|n| {
-            let pain = json!({"key": format!("s-live/e{n}"), "session": "s-live",
+            json!({"key": format!("s-live/e{n}"), "session": "s-live",
                 "entry": format!("e{n}"), "at": AT - 3 * HOUR_MS, "carried": false,
-                "words": format!("page {n} is broken"), "kinds": ["corrected"], "hits": 1});
-            format!("{pain}\n")
+                "words": format!("page {n} is broken"), "kinds": ["corrected"], "hits": 1})
+            .to_string()
         })
         .collect();
-    fs::write(place.root.join("state/heard.jsonl"), kept).expect("kept");
+    fs::write(place.root.join("state/heard.jsonl"), kept.join("\n") + "\n").expect("kept");
 }
 
 /// The keeper's notes of a run at `place`, each answered `answer`, and
