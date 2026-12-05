@@ -1100,7 +1100,14 @@ hearing the other end is said at the next look:
   end asks of the other, a `Start`, a `Run` or a `Lend` and what stops
   one among them, keeps its place behind a share of its own not yet
   gone, and waits on no pace there: a file's bytes said before it go
-  with it at once, and count against the files after.
+  with it at once, and count against the files after. Eight of a
+  quest's files are asked at once, and the rest in their turn as those
+  come. One left unanswered gives its turn to the next once two minutes
+  pass in which the other end answers no ask of this end's, with a file
+  or a piece of one, so an end that answers slowly keeps its turns and
+  one that says nothing back holds none. One given up is still waited
+  on, taken if it comes late, and asked again as the other end next
+  says it holds it.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

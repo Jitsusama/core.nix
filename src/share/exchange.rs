@@ -613,6 +613,10 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// When the other end last answered an ask of this end's, with a file
+    /// or a piece of one: no ask gives its turn up until
+    /// [`ANSWERED_WITHIN`] after it.
+    answered: Option<Instant>,
     /// The hash each file the other end sent last said that its copy
     /// didn't hold, by quest and file ([`Self::doubt`]): asked once again
     /// from its start, and a second copy off the same hash isn't asked
@@ -783,7 +787,9 @@ const ASKED_AT_ONCE: usize = 8;
 
 /// How long a file asked of the other end may go unanswered before its
 /// turn goes to the next: an end that no longer shares the quest, or
-/// lost the file, says nothing back.
+/// lost the file, says nothing back. It runs from the later of the ask
+/// and the last answer to any ask of this end's, so an end that answers
+/// slowly, each ask behind others, keeps its turns.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
 /// How long a file sent in pieces, hashed again as its first piece was
@@ -908,6 +914,7 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            answered: None,
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
@@ -3214,7 +3221,8 @@ impl Exchange {
     }
 
     /// Gives up the turn of each file asked of the other end that went
-    /// unanswered for [`ANSWERED_WITHIN`], and asks for the next of each
+    /// unanswered for [`ANSWERED_WITHIN`], the other end answering no
+    /// other ask in that time either, and asks for the next of each
     /// quest's in its place. One given up is still waited on, and asked
     /// again only as the other end next says it holds it, as an ask
     /// unanswered always was.
@@ -3228,7 +3236,12 @@ impl Exchange {
         let gone: Vec<(String, String)> = self
             .wanted
             .iter()
-            .filter(|(_, asked)| now.duration_since(**asked) >= ANSWERED_WITHIN)
+            .filter(|(_, asked)| {
+                let since = self
+                    .answered
+                    .map_or(**asked, |answered| answered.max(**asked));
+                now.saturating_duration_since(since) >= ANSWERED_WITHIN
+            })
             .map(|(file, _)| file.clone())
             .collect();
         if !gone.is_empty() {
@@ -3438,6 +3451,7 @@ impl Exchange {
             if !asked && !lapsed {
                 return Ok(Vec::new());
             }
+            self.answered = Some(Instant::now());
             let again = self.doubt(id, key, hash.to_owned(), !asked);
             let mut next = self.ask_more(id);
             next.extend(again);
@@ -3455,6 +3469,12 @@ impl Exchange {
                 // than ASKED_AT_ONCE asked; else it waits for its turn,
                 // asked again from its start then.
                 let lapsed = self.unanswered.remove(&file);
+                // An answer whether or not it finds a turn free, so the
+                // rest keep theirs while the other end sends its pieces.
+                let now = Instant::now();
+                if lapsed || self.wanted.contains_key(&file) {
+                    self.answered = Some(now);
+                }
                 if lapsed && self.asked_of(id) >= ASKED_AT_ONCE {
                     let queued = self.to_want.entry(id.to_owned()).or_default();
                     queued.insert(key.to_owned());
@@ -3463,7 +3483,7 @@ impl Exchange {
                 let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
                 let ahead = self.ahead_of(&file, (at, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
-                    self.wanted.insert(file, Instant::now());
+                    self.wanted.insert(file, now);
                 }
                 Ok(asked_after(at, next, stride, ahead)
                     .take_while(|from| *from < len)
@@ -3519,6 +3539,9 @@ impl Exchange {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.remove(&file).is_some();
         let lapsed = self.unanswered.remove(&file);
+        if asked || lapsed {
+            self.answered = Some(Instant::now());
+        }
         // Said again while its ask was on its way, it was queued again,
         // and taken now it needn't be asked a second time.
         if let Some(queued) = self.to_want.get_mut(id) {
@@ -6858,6 +6881,122 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    // Shares from a starved home node, 3 December: every minute a link
+    // logged that eight files it asked had gone unanswered for 120 s and
+    // gave their turns up, of every quest it shared, while that end was
+    // answering, only slowly, each answer behind those of other asks. An
+    // ask's wait ran from when it was asked, whatever came meanwhile. It
+    // runs from the last answer the other end gave to any ask of this
+    // end's, so an end still answering loses no turn, and one silent for
+    // the whole wait does, as before. An ask made since the last answer
+    // waits its own time through, and a piece is an answer as a file is,
+    // late and with every turn taken or not.
+    #[test]
+    fn an_ask_keeps_its_turn_while_the_other_end_still_answers() {
+        const SMALL: &str = "QEST-20261122-WRENAA";
+        const LARGE: &str = "record/attachments/0-large.bin";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Many\n");
+        for n in 0..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        let large = vec![b'l'; usize::try_from(2 * PIECE).expect("two pieces fit")];
+        fs::write(
+            skiff
+                .places
+                .quests
+                .join(QUEST)
+                .join("attachments/0-large.bin"),
+            large,
+        )
+        .expect("a large file written");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(asked(&wants).len(), ASKED_AT_ONCE, "a turn is asked");
+        let since = far.wanted.values().copied().max().expect("asked");
+
+        // Skiff answers one of them, late but within the wait.
+        let first = wants
+            .iter()
+            .position(|say| matches!(say, Say::Want { file, .. } if file != LARGE))
+            .expect("a file asked");
+        for answer in near.hear(wants.remove(first)).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, 0),
+            "no ask gives its turn up while the other end still answers"
+        );
+
+        // Then a piece of the large file, still asked: an answer too.
+        let since = Instant::now();
+        let large = wants
+            .iter()
+            .position(|say| matches!(say, Say::Want { file, .. } if file == LARGE))
+            .expect("the large file asked");
+        for answer in near.hear(wants.remove(large)).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, 0),
+            "nor while it sends a piece of a file still asked"
+        );
+
+        // Another quest is asked for a while after that answer came.
+        let after = Instant::now();
+        let small = skiff.places.quests.join(SMALL);
+        fs::create_dir_all(&small).expect("made");
+        fs::write(small.join("README.md"), "# Small\n").expect("written");
+        share(&skiff, SMALL);
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let newest = (SMALL.to_owned(), README.to_owned());
+        assert!(far.wanted.contains_key(&newest), "the small quest is asked");
+        let later = far.ask_in_turn_at(after + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&later).len(), far.unanswered.len()),
+            (ASKED_AT_ONCE, ASKED_AT_ONCE),
+            "silent for the whole wait, each asked before gives its turn up"
+        );
+        assert!(
+            far.wanted.contains_key(&newest),
+            "but not one asked since, whose own wait isn't through"
+        );
+
+        // The large file's first piece comes late, its turn gone and every
+        // turn taken: it waits for one, and counts as an answer still.
+        assert!(
+            far.unanswered
+                .contains(&(QUEST.to_owned(), LARGE.to_owned()))
+        );
+        let since = far.wanted.values().copied().max().expect("asked");
+        let piece = Say::Want {
+            quest: QUEST.to_owned(),
+            file: LARGE.to_owned(),
+            at: Some(0),
+        };
+        for answer in near.hear(piece).expect("skiff hears") {
+            far.hear(answer).expect("kestrel hears");
+        }
+        let still = far.ask_in_turn_at(since + ANSWERED_WITHIN);
+        assert_eq!(
+            (asked(&still).len(), far.unanswered.len()),
+            (0, ASKED_AT_ONCE - 1),
+            "a late piece keeps the turns of the rest as a file does"
+        );
     }
 
     #[test]
