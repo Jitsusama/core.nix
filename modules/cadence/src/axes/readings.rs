@@ -521,22 +521,40 @@ fn notices(record: &str, since: i64) -> (usize, usize) {
     (left("expired"), left("dismissed"))
 }
 
-/// How many presences say busy or listening for a pi that isn't running
-/// this boot.
+/// How many presences of this machine's say busy or listening for a pi
+/// that isn't running this boot.
 fn ghosts(mesh: &Mesh) -> usize {
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .map(|b| b.trim().to_owned())
         .unwrap_or_default();
-    mesh.all()
+    let here = terminal_kit::environment::machine();
+    ghostly(&mesh.all(), &here, &boot, |pid| {
+        Path::new(&format!("/proc/{pid}")).exists()
+    })
+}
+
+/// How many of `presences` say busy or listening for a pi that isn't
+/// running in `boot` on the machine `here`, as `exists` says of a pid.
+/// One mirrored from another machine, as a seat in a room is, names that
+/// machine's boot and pid, or none, so nothing here says it's a ghost
+/// and it isn't counted: counted, every seat at work in a room was one.
+fn ghostly(
+    presences: &[mesh::Presence],
+    here: &str,
+    boot: &str,
+    exists: impl Fn(u32) -> bool,
+) -> usize {
+    presences
         .iter()
         .filter(|p| p.state == "busy" || p.state == "listening")
+        .filter(|p| !crate::hour::put::mirrored(p, here))
         .filter(|p| {
             let this_boot = p
                 .owner
                 .as_ref()
                 .and_then(|o| o.boot_id.as_deref())
                 .is_some_and(|b| b == boot);
-            !(this_boot && mesh::alive(Some(p), |pid| Path::new(&format!("/proc/{pid}")).exists()))
+            !(this_boot && mesh::alive(Some(p), &exists))
         })
         .count()
 }
@@ -757,6 +775,38 @@ The net tests 6f8501688 (9 merges behind main), merged 28 min ago.
             "the bill per core or harness change that reached you and stayed: no reading yet"
         );
         assert!(!spend.out(), "an unread bill was out");
+    }
+
+    /// A ghost is a presence of this machine's that says it's at work
+    /// for a pi gone or of another boot; a seat mirrored from a room,
+    /// one parked and one whose pi runs in this boot aren't.
+    #[test]
+    fn only_this_machines_seats_at_work_with_no_pi_this_boot_are_ghosts() {
+        let seat = |state: &str, boot: &str, pid: u32, on: Option<&str>| -> mesh::Presence {
+            serde_json::from_value(serde_json::json!({
+                "session": "s", "addresses": ["SEAT01"], "state": state,
+                "owner": {"pid": pid, "bootId": boot}, "machine": on,
+            }))
+            .expect("a presence is read from its record")
+        };
+        let room: mesh::Presence = serde_json::from_value(serde_json::json!({
+            "session": "s", "addresses": ["ROOM01"], "state": "busy", "machine": "a-room",
+        }))
+        .expect("a presence is read from its record");
+        let presences = [
+            seat("busy", "this", 1, None),
+            seat("busy", "this", 2, None),
+            seat("listening", "last", 1, None),
+            seat("parked", "last", 2, None),
+            seat("listening", "last", 2, Some("a-room")),
+            room,
+        ];
+        assert_eq!(
+            ghostly(&presences, "here", "this", |pid| pid == 1),
+            2,
+            "a seat in a room, one parked or one running was a ghost, or one gone or of \
+             another boot wasn't"
+        );
     }
 
     #[test]
