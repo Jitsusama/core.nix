@@ -330,7 +330,16 @@ Singleton {
     // never one started afresh in its folder: its `done` is told the
     // folder it reopened in, and `gone` is told "" for where it started
     // when there's no session file, or no folder it ran in, to open.
+    // Only an id that's a plain word, since it's said in a shell's words
+    // (reopened), and an orchestrator's comes from its quest's record as
+    // written: any other names no session of pi's, so nothing is opened
+    // for it, nor started afresh in its folder, and that's said.
     function resume(id, quest, folder, gone, kept) {
+        if (!Reopening.plainId(id)) {
+            console.info(`sessions: no resume of ${JSON.stringify(id)}, whose id is no plain word`);
+            gone?.("", "");
+            return;
+        }
         resuming = resuming.concat([{ id: id, quest: quest, folder: folder, gone: gone,
             kept: kept ?? null }]);
         resumeNext();
@@ -486,9 +495,12 @@ Singleton {
     // presences come through the node's watch after that: a hand-over in
     // between would begin a second pi on each one's log (KP0L6A on
     // #8037's round). Each goes as its presence comes (onRunningChanged).
+    // Marked on a map with no prototype, as the restore list's ids and an
+    // orchestrator's reach here unasked: on a plain one, a session named
+    // `__proto__` took no mark, so each Reopen of it began another pi.
     property var begunAt: ({})
     function markBegun(id) {
-        root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
+        root.begunAt = Places.byName(root.begunAt, { [id]: Date.now() });
     }
     // Each fresh one its spawn decider gave back to open in a window, by
     // id, to the mark it was handed back under: the one its ask set, or a
@@ -1837,9 +1849,15 @@ Singleton {
             : Array.isArray(read?.sessions) ? read.sessions : null;
         if (listed === null)
             return "refused: not a list of sessions";
-        const given = listed.filter(one => one !== null && typeof one === "object"
+        const whole = one => one !== null && typeof one === "object"
             && Reopening.plainId(String(one.id ?? ""))
-            && typeof one.cwd === "string" && one.cwd.startsWith("/"))
+            && typeof one.cwd === "string" && one.cwd.startsWith("/");
+        // Each left out is said, by what it gave for an id, since the
+        // answer counts them without naming one.
+        for (const one of listed.filter(one => !whole(one)))
+            console.info(`sessions: a hand-over of ${JSON.stringify(one?.id ?? null)} is left `
+                + "out, as it names no plain id and whole folder");
+        const given = listed.filter(whole)
             .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
                 quest: typeof one.quest === "string" ? one.quest : "",
                 from: typeof one.from === "string" ? one.from : "",

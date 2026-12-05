@@ -196,12 +196,12 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
-// Whether `id` may name a session handed over or brought back: a plain
-// word, since it's said in a shell's words, and no name every object has,
-// since ids key the marks of those begun. One named `__proto__` could
-// never be marked, as an object takes that name for what it's made from,
-// so each hand-over would begin a second pi on its log (#8055's round).
-const PLAIN = /^[A-Za-z0-9._-]+$/u;
+// Whether `id` may name a session handed over, brought back or resumed: a
+// plain word led by a letter or a digit, since it's said in a shell's
+// words, where a dash would pass for a flag, and no name every object
+// has, since maps beside the marks are keyed by id on plain objects, and
+// one named `__proto__` is kept in none of those (#8055's round).
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 function plainId(id) {
     return typeof id === "string" && PLAIN.test(id) && !(id in {});
 }
@@ -260,8 +260,8 @@ function handingBack(held, id, asked, now) {
             : { begun: held.begun, handedBack: without(held.handedBack, [id]) };
     }
     const back = typeof mark === "number" ? mark : now;
-    return { begun: Object.assign({}, held.begun, { [id]: back }),
-        handedBack: Object.assign({}, held.handedBack, { [id]: back }) };
+    return { begun: Places.byName(held.begun, { [id]: back }),
+        handedBack: Places.byName(held.handedBack, { [id]: back }) };
 }
 
 // `held.begun` as the walk passes `id` by, its pi running here: without
@@ -322,13 +322,13 @@ function startedSince(presence, at) {
 }
 
 // `begun` without `gone`, or `begun` itself when `gone` is empty, so
-// nothing bound to it is made again. Built key by key, as Qt's engine has
-// no Object.fromEntries.
+// nothing bound to it is made again. Built key by key, with no prototype
+// as every mark is kept (Places.byName), so an id of any name is marked.
 function without(begun, gone) {
     if (gone.length === 0) {
         return begun;
     }
-    const left = {};
+    const left = Places.byName();
     for (const id of Object.keys(begun).filter(one => !gone.includes(one))) {
         left[id] = begun[id];
     }

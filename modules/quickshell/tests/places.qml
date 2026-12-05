@@ -1186,12 +1186,14 @@ QtObject {
             Reopening.seenEnded(begunOnes, closedHosted(1200), staleOnes.handedBack),
             { "s-b": 2000 });
         // What's handed back has no default, so a caller leaving it out is
-        // told, not passed as holding none, wherever one begun is judged.
+        // told, not passed as holding none, wherever one begun is judged:
+        // with none begun nothing is judged and nothing is told. The
+        // telling is the engine's own, of reading a name of nothing.
         const throws = judged => {
             try {
                 judged();
             } catch (error) {
-                return true;
+                return error instanceof TypeError;
             }
             return false;
         };
@@ -1205,7 +1207,23 @@ QtObject {
             ["s-a", "019f.a_B-7", "", "s a", "s;a", "__proto__", "constructor", "toString"]
                 .map(id => Reopening.plainId(id)),
             [true, true, false, false, false, false, false, false]);
-        expect("and one that is no text names none", Reopening.plainId(7), false);
+        expect("nor does one a shell could take for a flag, though a minted id does",
+            ["-c", "--help", ".hidden", Places.freshId(0, () => 0.5)]
+                .map(id => Reopening.plainId(id)),
+            [false, false, false, true]);
+        expect("and one that is no text names none, the helper's own guard",
+            Reopening.plainId(7), false);
+        // The marks themselves take an id of any name, as the restore list's
+        // ids reach them unasked: marked again, handed back and kept past
+        // another's going.
+        const dunder = Reopening.handingBack({ begun: {}, handedBack: {} }, "__proto__", 1000,
+            2500);
+        expect("one named __proto__ is marked and handed back as any other",
+            [Reopening.begunLately(dunder.begun, "__proto__", 2600),
+                Reopening.givenBack(dunder, "__proto__"),
+                Reopening.begunLately(Reopening.without(Reopening.handingBack(dunder, "s-a",
+                    1000, 2500).begun, ["s-a"]), "__proto__", 2600)],
+            [true, true, true]);
         // The decider hands back only the mark its ask set: still standing,
         // that one; gone as its host's pi closed, a fresh one, so a second
         // hand-over is still left alone; replaced by a begin since, none.
