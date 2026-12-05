@@ -813,7 +813,8 @@ Three seams shape a link:
   again until it is named afresh, since a dial before only fails
   again. One the node made reads stopped among the realm's machines,
   since when and on what words, and takes no start, but stays in the
-  book, so a node started again before its time dials it again. One a
+  book, so a node started again before its time dials it again, and a
+  start it alone would take has it started again, as a start says. One a
   `--vias-file` line names is dialled again at the first read that
   finds the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
@@ -3520,7 +3521,27 @@ ServerAliveCountMax=3 -- kestrel mycelium --realm work attach
 mycelium is too old to start sessions, or it doesn't answer within 30
 seconds.
 
-A start that no machine of the realm takes has a machine made for it.
+A start that no machine of the realm takes first has a machine the
+node made and its provider stopped started again, where being stopped
+is all that keeps the start from it and whoever asks may be placed
+there once it links, as a booking below says: `PROGRAM start PLACE`,
+told who asks in `MYCELIUM_ASKER` as a make is, given five minutes.
+The program starts only a machine it stopped and still keeps, for
+whom it serves, and ends with a failure otherwise, saying why on its
+standard error. Once it ends well the node dials the machine again
+and the start waits for its link as one waits for a machine just
+made, so a room that kept its lanes is used before another is made
+beside it. One that costs is started only for a start that says it
+`may_cost`. Where none is started the start goes on to a make, and a
+refusal then says too why the stopped machine wasn't started: what
+it costs, that its provider is no longer asked, or its provider's
+words. A machine started so that the start then doesn't begin on is
+left running, never released, since what its lanes left there is why
+it was kept; two starts at once each ask its provider, and the one it
+refuses goes on to a make.
+
+A start that no machine of the realm takes, nor one started again,
+has a machine made for it.
 The node asks its providers what they offer and judges each offer as
 it would a machine, by the facts it promises, and for an agent's start
 by the fence its `declared` says the machine would run, which must be

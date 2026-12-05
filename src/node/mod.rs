@@ -1824,6 +1824,29 @@ pub struct Given {
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
+/// What a start that waited for a machine to link says of it where it
+/// didn't start there: what was done to the machine, what it isn't where
+/// its own facts don't take the work, and what becomes of it.
+struct Awaited {
+    was: &'static str,
+    isnt: &'static str,
+    then: &'static str,
+}
+
+/// A machine just made, let go where nothing starts on it.
+const MADE: Awaited = Awaited {
+    was: "was made",
+    isnt: "isn't what was offered",
+    then: "so it is let go",
+};
+
+/// A machine started again, which keeps what its lanes left there.
+const STARTED_AGAIN: Awaited = Awaited {
+    was: "was started again",
+    isnt: "doesn't take the work now",
+    then: "so it is left running",
+};
+
 /// How long a start on a machine just made is given to answer: the first
 /// start there readies what its node runs it with, and on 25 November one
 /// on a cloud machine answered past the 90 seconds a start on a machine
@@ -12610,10 +12633,126 @@ impl<S: Store> Shared<S> {
         if reopens {
             return Err(nowhere);
         }
-        if asked.may_cost {
-            return self.start_on_made(asked, &misses, fence).await;
+        // A machine kept stopped is started again before another is made.
+        let stopped = match self.start_on_stopped(&asked, &misses, fence).await {
+            Ok(answered) => return answered,
+            Err(stopped) => stopped,
+        };
+        let made = if asked.may_cost {
+            self.start_on_made(asked, &misses, fence).await
+        } else {
+            self.start_on_free(asked, nowhere, fence).await
+        };
+        match stopped {
+            Some(stopped) => made.map_err(|why| format!("{why}; and {stopped}")),
+            None => made,
         }
-        self.start_on_free(asked, nowhere, fence).await
+    }
+
+    /// The machines this node made and still keeps, as its book says,
+    /// that only being stopped keeps from the work `misses` were said of,
+    /// oldest first: none whose time is up, and none where the book can't
+    /// be read, which is read only where some machine is so kept from it.
+    fn stopped_that_would_take(&self, misses: &[Miss]) -> Vec<Made> {
+        let only_stopped = |machine: &str| {
+            misses.iter().any(|miss| {
+                let stopped = |because: &placement::Because| {
+                    matches!(because, placement::Because::Stopped(_))
+                };
+                miss.machine == machine
+                    && !miss.because.is_empty()
+                    && miss.because.iter().all(stopped)
+            })
+        };
+        if !misses.iter().any(|miss| only_stopped(&miss.machine)) {
+            return Vec::new();
+        }
+        let now = jiff::Timestamp::now();
+        self.book
+            .standing()
+            .map(|standing| standing.made)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|made| made.until > now && only_stopped(&made.machine))
+            .collect()
+    }
+
+    /// Starts `asked` on a machine this node made that its provider
+    /// stopped, where being stopped is all that keeps the start from it
+    /// ([`Self::stopped_that_would_take`]) and whoever asks may use it as
+    /// placement lets them once it links ([`Admits::takes`]): its
+    /// provider is asked to start it again ([`made::start_again`]), the
+    /// node's loop is told to dial it, and the start waits for it as one
+    /// waits for a machine just made, in the fence `fence`. So a room
+    /// that kept its lanes is started before another is made beside it.
+    /// One that costs is started only for a start that may cost. Where
+    /// none is started, answers why not, if one would have done, for the
+    /// refusal of what is tried next to say: that it costs, that its
+    /// provider is no longer asked, or its provider's refusal. One
+    /// started is never let go for want of a start, since what its lanes
+    /// left there is why it was kept.
+    async fn start_on_stopped(
+        &self,
+        asked: &Start,
+        misses: &[Miss],
+        fence: Option<crate::declared::Kind>,
+    ) -> Result<Reply, Option<String>> {
+        let stopped = self.stopped_that_would_take(misses);
+        if stopped.is_empty() {
+            return Err(None);
+        }
+        let who = self.asker_of_a_make().await;
+        let admits = if who.granted.is_some() {
+            Admits::Granted
+        } else {
+            Admits::Asker(who.told.clone())
+        };
+        let rooms = self.book.agent_rooms();
+        let named = |need: &Need| matches!(need, Need::Machine(_));
+        let named = asked.work.needs.iter().any(named);
+        let mut why_not = None;
+        for mut made in stopped {
+            let machine = made.machine.clone();
+            if !admits.takes(made.asker.as_deref(), rooms.contains(&machine), named) {
+                continue;
+            }
+            if !asked.may_cost && !made.costs.free() {
+                why_not = Some(format!(
+                    "{machine}, which is stopped, would take it once started, but costs {} {} \
+                     an hour, so say it may cost",
+                    made.costs.hourly, made.costs.currency
+                ));
+                continue;
+            }
+            let Some(provider) = still_asked(&self.providers, &made.provider).cloned() else {
+                why_not = Some(format!(
+                    "{machine}, which is stopped, was made by {}, which this node no longer asks",
+                    made.provider
+                ));
+                continue;
+            };
+            match made::start_again(&provider, &made.place, &who.told).await {
+                Ok(()) => {
+                    said!(
+                        "{machine} was stopped and would take a start asked now, so its \
+                         provider started it again for {}",
+                        who.told
+                    );
+                    made.provider = provider;
+                    // Nothing is told on this Notify, so it is never let go
+                    // as unwanted. The loop runs as long as the node answers.
+                    let _ = self.to_dial.send((made.clone(), Arc::new(Notify::new())));
+                    let started =
+                        self.start_once_linked(asked.clone(), &made, fence, &STARTED_AGAIN);
+                    return Ok(started.await);
+                }
+                Err(refused) => {
+                    said!("{machine} wasn't started again: {refused}");
+                    why_not = Some(format!("{machine} wasn't started again: {refused}"));
+                }
+            }
+        }
+        Err(why_not)
     }
 
     /// Starts `asked`, asked at `at`, on `machine`, where placement chose
@@ -12964,7 +13103,7 @@ impl<S: Store> Shared<S> {
         let unwanted = Arc::new(Notify::new());
         // The loop runs for as long as the node answers anything.
         let _ = self.to_dial.send((made.clone(), unwanted.clone()));
-        let started = self.start_once_linked(asked, &made, fence).await;
+        let started = self.start_once_linked(asked, &made, fence, &MADE).await;
         let used = || {
             let inner = self.lock();
             inner
@@ -13005,12 +13144,14 @@ impl<S: Store> Shared<S> {
 
     /// Starts `asked` on `made` once it has linked and its own facts, not
     /// the offer's, say it takes the work, on ground as firm as here where
-    /// an agent in the fence `fence` asks.
+    /// an agent in the fence `fence` asks. Where it doesn't, the refusal
+    /// says of the machine what `awaited` does.
     async fn start_once_linked(
         &self,
         asked: Start,
         made: &Made,
         fence: Option<crate::declared::Kind>,
+        awaited: &Awaited,
     ) -> Reply {
         let mut changed = self.said.machines.subscribe();
         let ready = |all: &[facts::Machine]| {
@@ -13027,9 +13168,11 @@ impl<S: Store> Shared<S> {
             .await
             .map_err(|_| {
                 format!(
-                    "{} was made, but didn't link within {}s, so it is let go",
+                    "{} {}, but didn't link within {}s, {}",
                     made.machine,
-                    LINKED_WITHIN.as_secs()
+                    awaited.was,
+                    LINKED_WITHIN.as_secs(),
+                    awaited.then
                 )
             })?;
         let mut there = asked.work.clone();
@@ -13052,8 +13195,11 @@ impl<S: Store> Shared<S> {
                     .filter(|miss| miss.machine == made.machine)
                     .collect();
                 Err(format!(
-                    "{} was made, but isn't what was offered, so it is let go: {}",
+                    "{} {}, but {}, {}: {}",
                     made.machine,
+                    awaited.was,
+                    awaited.isnt,
+                    awaited.then,
                     placement::said(&its)
                 ))
             }
