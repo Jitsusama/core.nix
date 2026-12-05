@@ -16940,7 +16940,9 @@ mod tests {
     use crate::store::memory::Memory;
 
     // Kept apart, so the tests of machines made from demand don't grow
-    // this file further, nor do those of what a link is handed.
+    // this file further, nor do those of what a link is handed, nor
+    // those of a lend handed here that no link reaches its lender for.
+    mod apart;
     mod carried;
     mod from_demand;
     // Kept apart for the same reason: a line that reached nobody.
