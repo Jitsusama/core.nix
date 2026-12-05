@@ -40,6 +40,11 @@ onLinux {
   vm-a-switch-outruns-home-manager = import ./switch-outruns-home-manager.nix {
     inherit self pkgs;
   };
+  # Whether a switch's pace reaches a running node shows only with a real
+  # switch, home-manager's links and the node's own reads together.
+  vm-a-switch-paces-a-running-node = import ./switch-paces-a-running-node.nix {
+    inherit self pkgs;
+  };
   # Whether a machine updates itself to signed main, and goes back when it
   # isn't whole, shows only with systemd, a real switch and Nix building.
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {
