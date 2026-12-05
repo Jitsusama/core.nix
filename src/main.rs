@@ -1890,9 +1890,11 @@ struct Running {
 #[derive(clap::Args)]
 struct Asked {
     /// What a machine must be, as `kind=value`: `machine`, `system`,
-    /// `arch`, `reach`, `accelerator` or `tool` (one the realm's kit
-    /// holds), such as `system=linux` or `tool=gcloud`, or `cloud` alone
-    /// for a machine that costs money; given again for each.
+    /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
+    /// holds) or `cores` (that many free of the heavy runs its room says
+    /// it has in hand), such as `system=linux`, `tool=gcloud` or
+    /// `cores=12`, or `cloud` alone for a machine that costs money; given
+    /// again for each.
     #[arg(long = "need", value_parser = need)]
     needs: Vec<Need>,
     /// What a machine had rather be, in the same words, most wanted first.
@@ -6611,10 +6613,15 @@ fn need(said: &str) -> Result<Need, String> {
     let not_one = || {
         format!(
             "{said:?} is not a need: cloud, machine, system, arch, reach, accelerator (gpu, \
-             npu) or tool, each but cloud as kind=value, such as system=linux"
+             npu), tool or cores, each but cloud as kind=value, such as system=linux, and \
+             cores as a count of one or more, such as cores=12"
         )
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;
+    // Cores are a count, where every other need's value is a word.
+    if kind == "cores" {
+        return value.parse().map(Need::Cores).map_err(|_| not_one());
+    }
     serde_json::from_value(serde_json::json!({ kind: value })).map_err(|_| not_one())
 }
 

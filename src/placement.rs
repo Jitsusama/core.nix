@@ -211,6 +211,10 @@ impl Need {
             // itself that the machine's node adds names it as the worker
             // it is. A cutter of trees is preferred only by the node
             // placing a start carrying a zone, for that start alone.
+            // Cores are met here too, from what the machine's room said
+            // of its runs in hand: its own node may be too old to read
+            // them, and its queue takes the run or turns it away
+            // whatever was read here.
             Self::Cloud | Self::Trees | Self::Cores(_) => false,
         }
     }
@@ -241,8 +245,12 @@ pub enum Need {
     /// says ([`Declared::trees`]): preferred by a start carrying a zone,
     /// so its zone is cut where one can be.
     Trees,
-    /// A machine with this many of its cores free, as yet unknown of
-    /// every machine.
+    /// A machine with this many of its cores free: those neither said by
+    /// the heavy runs its queue has in hand ([`crate::room::InHand`]) nor
+    /// busy now ([`cores_free`]). Unknown of a machine whose room says no
+    /// runs in hand, so needed it keeps a run off such a machine, and
+    /// preferred it sends a run first to one known to have them. Never
+    /// none: work that takes no core names no need of them.
     Cores(std::num::NonZeroU32),
 }
 
@@ -1623,13 +1631,15 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         Need::Arch(arch) => shape.arch.as_ref().map(|its| its == arch),
         Need::Reach(network) => reaches(shape.declared.as_ref(), &BTreeMap::new(), network),
         // What a machine not yet made would carry isn't offered yet.
-        Need::Accelerator(_) | Need::Tool(_) | Need::Cores(_) => None,
+        Need::Accelerator(_) | Need::Tool(_) => None,
         // Whatever a provider makes is in the cloud.
         Need::Cloud => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()
             .map(|declared| declared.trees.is_some()),
+        // A machine not yet made has every core it would have free.
+        Need::Cores(asked) => shape.cores.map(|cores| asked.get() <= cores),
     };
     for need in &work.needs {
         match promised(need) {
@@ -1980,7 +1990,7 @@ fn judge(
         }
     }
     for need in &work.needs {
-        match is(machine, need) {
+        match is(machine, need, now) {
             Some(true) => {}
             Some(false) => hard.push(Because::Lacks(need.clone())),
             None => hard.push(Because::Unknown(need.clone())),
@@ -2034,7 +2044,7 @@ fn judge(
         preferred: work
             .prefers
             .iter()
-            .map(|need| is(machine, need) == Some(true))
+            .map(|need| is(machine, need, now) == Some(true))
             .collect(),
         headroom: headroom(machine, load, weighed, lately, weights),
         over,
@@ -2049,8 +2059,8 @@ fn judge(
     }
 }
 
-/// Whether `machine` is what `need` asks, or unknown.
-fn is(machine: &Machine, need: &Need) -> Option<bool> {
+/// Whether `machine` is what `need` asks as of `now`, or unknown.
+fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
     match need {
         Need::Machine(name) => Some(&machine.name == name),
         Need::System(system) => machine.system.as_ref().map(|its| its == system),
@@ -2069,8 +2079,33 @@ fn is(machine: &Machine, need: &Need) -> Option<bool> {
             .declared
             .as_ref()
             .map(|declared| declared.trees.is_some()),
-        Need::Cores(_) => None,
+        Need::Cores(asked) => cores_free(machine, asked.get(), now),
     }
+}
+
+/// Whether `machine` has `asked` of its cores free as of `now`, or
+/// unknown: where it doesn't say how many cores it has, or its room,
+/// said within [`ROOM_HEARD_WITHIN`], says no heavy runs in hand.
+///
+/// Taken are the greater of the cores its runs in hand said, running and
+/// waiting, and the cores busy now, never their sum: a run in hand isn't
+/// counted twice, while work nobody said still counts. That is the rule
+/// by which a machine's own queue turns a run away, with the share of
+/// its cores busy where the queue reads its load, so a run sent by this
+/// is seldom turned away there, and the queue's word is still the last.
+/// A busy share unsaid, or that is no number, counts for nothing.
+fn cores_free(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<bool> {
+    let cores = machine.cpu.cores?;
+    let in_hand = machine
+        .room
+        .as_ref()?
+        .in_hand
+        .filter(|_| heard(machine, now))?;
+    let waiting = in_hand.waiting_cores.map_or(0, |cores| cores.said);
+    let said = f64::from(in_hand.cores.said) + f64::from(waiting);
+    let busy = machine.cpu.busy.unwrap_or(0.0) * f64::from(cores);
+    // A share that is no number is the lesser of any two.
+    Some(said.max(busy) + f64::from(asked) <= f64::from(cores))
 }
 
 /// Whether a machine `declared` so reaches `network`: always, as its
