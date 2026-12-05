@@ -13,7 +13,7 @@
 //! their order, each end knowing how far it has by the file's length.
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -596,6 +596,62 @@ fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
     Ok((from != 0).then_some(0))
 }
 
+/// Whether a line of the talk's file at `path` names a stage that ends
+/// the talk, as [`ends`] takes a line: an event alone on it, the last
+/// stage it names an end. Each line is read as it goes by, as
+/// [`Ending`] reads an event, so the file is never held whole, and a
+/// line that is no event, or no text, ends nothing and hides no line
+/// after it. A file that can't be read holds no end, so its talk stays
+/// asked for.
+fn ended_in(path: &Path) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    let mut file = io::BufReader::new(file);
+    while file.fill_buf().is_ok_and(|held| !held.is_empty()) {
+        let mut line = Line {
+            of: &mut file,
+            over: false,
+        };
+        let event = io::BufReader::new(&mut line);
+        let mut events = serde_json::Deserializer::from_reader(event).into_iter::<Ending>();
+        let ends = matches!(events.next(), Some(Ok(Ending(true)))) && events.next().is_none();
+        // What of the line the event left unread is passed over.
+        if io::copy(&mut line, &mut io::sink()).is_err() {
+            return false;
+        }
+        if ends {
+            return true;
+        }
+    }
+    false
+}
+
+/// One line of what `of` reads, its ending apart: a read past the
+/// line's ending, or past the end of what is read, finds nothing more.
+struct Line<'a, R> {
+    /// What the line is read from, left after the line's ending.
+    of: &'a mut R,
+    /// Whether the line has been read to its ending.
+    over: bool,
+}
+
+impl<R: BufRead> Read for Line<'_, R> {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        if self.over {
+            return Ok(0);
+        }
+        let held = self.of.fill_buf()?;
+        let most = held.len().min(into.len());
+        let ending = held[..most].iter().position(|byte| *byte == b'\n');
+        let read = ending.unwrap_or(most);
+        into[..read].copy_from_slice(&held[..read]);
+        self.over = ending.is_some() || held.is_empty();
+        self.of.consume(read + usize::from(ending.is_some()));
+        Ok(read)
+    }
+}
+
 /// Whether one of a talk's events names a stage that ends the talk, read
 /// as it goes by: its other fields are passed over unkept, and of its
 /// keys and its stage only the one being read is held.
@@ -707,7 +763,9 @@ pub struct Talk {
 
 /// Every talk in `inboxes` not yet ended and written within
 /// [`FOLLOWED_FOR`], with how much of it is here, for a link to ask the
-/// other end to carry on with.
+/// other end to carry on with. A link asks this as it opens, so a talk
+/// written longer ago isn't read at all, and one read is read as it
+/// goes by ([`ended_in`]), whatever its size.
 #[must_use]
 pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
     let mut talks = Vec::new();
@@ -741,8 +799,8 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
                 .ok()
                 .and_then(|at| at.elapsed().ok())
                 .is_some_and(|age| age < FOLLOWED_FOR);
-            let ended = fs::read_to_string(&path).is_ok_and(|text| ends(&text));
-            if fresh && !ended {
+            // Only a talk still followed is read, and that by the line.
+            if fresh && !ended_in(&path) {
                 talks.push(Talk {
                     address,
                     id,
