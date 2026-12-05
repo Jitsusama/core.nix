@@ -1616,9 +1616,11 @@ onLinux {
         ) "a serde word inside a cfg_attr";
       over = overOf read;
       unweighed = unweighedOf read;
-      # Three structs to hold that reading: the two words the other way
+      # Four structs to hold that reading: the two words the other way
       # round are both found and nothing more, a third word is one not
-      # weighed, and so is a serde word inside a cfg_attr.
+      # weighed, so is a serde word inside a cfg_attr, and the two spread
+      # a line each, as rustfmt leaves a long attribute with a comma
+      # after its last word, are found as they are on one.
       wordsPlanted =
         map
           (
@@ -1649,6 +1651,12 @@ onLinux {
               "#[cfg_attr(test, serde(default))]"
               "#[serde(rename_all = \"camelCase\", deny_unknown_fields)]"
             ]
+            [
+              "#[serde("
+              "    rename_all = \"camelCase\","
+              "    deny_unknown_fields,"
+              ")]"
+            ]
           ];
       wordsExpected = [
         {
@@ -1673,6 +1681,13 @@ onLinux {
           ];
           unweighed = [ "a serde word inside a cfg_attr" ];
         }
+        {
+          over = [
+            camelCased
+            denies
+          ];
+          unweighed = [ ];
+        }
       ];
       # What a change to the keys written costs, said with each failure
       # that asks for one.
@@ -1693,9 +1708,33 @@ onLinux {
           ) words;
         in
         !(
-          lib.any (word: builtins.match "default( = .*)?" word != null) words
+          lib.any (word: builtins.match "default( = \"[^\"]*\")?" word != null) words
           || (lib.hasPrefix "Option<" field.type && !ownReader)
         );
+      # The words over a field this has weighed, which are those
+      # mustBeNamed reads: they say whether a file must name the field
+      # and nothing of whether the lock reads its key. What one is
+      # given is one quoted string and no more, so a second word that
+      # the split left behind it, as source rustfmt didn't lay out
+      # could, is not taken for part of it.
+      fieldWeighed = word: builtins.match "(default|deserialize_with|with)( = \"[^\"]*\")?" word != null;
+      # Each word over a field of READ that isn't one of those, behind
+      # the field it is over. A bare `skip` has serde never read the
+      # field's key, so a node refuses a file that names it, where this
+      # would take the key for one the lock reads and ask it of every
+      # file; another may change what is read some other way.
+      fieldsUnweighedOf =
+        read:
+        if read == null then
+          [ ]
+        else
+          lib.concatMap (
+            field:
+            map (word: "${field.name}: ${word}") (
+              lib.filter (word: !fieldWeighed word) (serdeWords field.serde)
+            )
+          ) read.fields;
+      fieldsUnweighed = fieldsUnweighedOf read;
       # The fields of READ a file must name. Each file kept leaves some
       # keys out, a Mac's the mark and the minutes, so a field the lock
       # comes to require would have a node refuse the file that lacks it.
@@ -1707,27 +1746,53 @@ onLinux {
         if read == null then [ ] else map named (lib.filter mustBeNamed read.fields);
       mustName = mustNameOf read;
       # A struct with one field of each kind, to hold that reading: the
-      # two a file must name are the plain one and the Option with a
-      # reader of its own.
-      planted = mustNameOf (
+      # three a file must name are the plain one and the Options with a
+      # reader of their own, said either way, and no word over any is
+      # one not weighed.
+      plantedFields = rust.structIn [
+        ""
+        "#[derive(Deserialize)]"
+        "pub struct Settings {"
+        "    pub must_be: u64,"
+        "    #[serde(default)]"
+        "    pub filled_in: u64,"
+        "    #[serde(default = \"after\")]"
+        "    pub filled_by: u64,"
+        "    pub may_be: Option<u64>,"
+        "    #[serde(deserialize_with = \"own\")]"
+        "    pub own_read: Option<u64>,"
+        "    #[serde(with = \"own\")]"
+        "    pub own_way: Option<u64>,"
+        "}"
+      ] "Settings";
+      planted = mustNameOf plantedFields;
+      plantedWeighed = fieldsUnweighedOf plantedFields;
+      mustNamePlanted = [
+        "mustBe"
+        "ownRead"
+        "ownWay"
+      ];
+      # And one whose fields carry words not weighed, alone, beside
+      # one that is and crammed behind what one is given with no space
+      # to split them at: each is named behind its field.
+      plantedUnweighed = fieldsUnweighedOf (
         rust.structIn [
           ""
           "#[derive(Deserialize)]"
           "pub struct Settings {"
-          "    pub must_be: u64,"
-          "    #[serde(default)]"
-          "    pub filled_in: u64,"
-          "    #[serde(default = \"after\")]"
-          "    pub filled_by: u64,"
-          "    pub may_be: Option<u64>,"
-          "    #[serde(deserialize_with = \"own\")]"
-          "    pub own_read: Option<u64>,"
+          "    #[serde(skip)]"
+          "    pub never_read: u64,"
+          "    #[serde(default, skip_serializing_if = \"Option::is_none\")]"
+          "    pub half_weighed: Option<u64>,"
+          "    #[serde(default = \"after\",skip)]"
+          "    pub crammed: u64,"
           "}"
         ] "Settings"
       );
-      mustNamePlanted = [
-        "mustBe"
-        "ownRead"
+      fieldsUnweighedPlanted = [
+        "never_read: skip"
+        "half_weighed: skip_serializing_if = \"Option::is_none\""
+        "crammed: default = \"after\",skip"
       ];
       # The settings each account keeps beside those its machine set.
       settings = {
@@ -1908,9 +1973,24 @@ onLinux {
       holds "mycelium-paces-its-shares"
         "A Mac's agent follows the pace, so a switch to a new one starts its node again: ${lib.concatStringsSep ", " restarted}."
         false
+    else if wordsPlanted != wordsExpected then
+      holds "mycelium-paces-its-shares"
+        "Of four structs planted, the serde words over Settings read as ${builtins.toJSON wordsPlanted}, not ${builtins.toJSON wordsExpected}: the two words this asks for would be missed written the other way round or spread a line each, or a third word or one inside a cfg_attr pass unweighed. This reading is the check's own, so it is what went wrong, not the lock."
+        false
+    else if planted != mustNamePlanted then
+      holds "mycelium-paces-its-shares"
+        "Of a struct with one field of each kind, the fields a file must name read as ${lib.concatStringsSep ", " planted}, not ${lib.concatStringsSep ", " mustNamePlanted}: a field serde fills in would be asked of every file, or one it requires of none. This reading is the check's own, so it is what went wrong, not the lock."
+        false
+    else if plantedWeighed != [ ] || plantedUnweighed != fieldsUnweighedPlanted then
+      holds "mycelium-paces-its-shares"
+        "Of two structs planted, the words over a field not weighed read as ${builtins.toJSON plantedWeighed} and ${builtins.toJSON plantedUnweighed}, not none and ${builtins.toJSON fieldsUnweighedPlanted}: a default or a reader of a field's own would fail as not weighed, or a skip pass as a key the lock reads, alone or crammed behind what a weighed word is given. This reading is the check's own, so it is what went wrong, not the lock."
+        false
     else if unreadKeys != [ ] then
       holds "mycelium-paces-its-shares"
-        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first. ${wayBack}"
+        "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there${
+          lib.optionalString (read == null)
+            ", as it isn't where a field of it is renamed, aliased, flattened or skipped as it is read, which a newer mycelium reads the same: this check is then what to change"
+        }: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first. ${wayBack}"
         false
     else if !lib.elem camelCased over then
       holds "mycelium-paces-its-shares"
@@ -1918,19 +1998,15 @@ onLinux {
         false
     else if !lib.elem denies over then
       holds "mycelium-paces-its-shares"
-        "The locked mycelium's Settings (src/link/share_pace.rs) no longer says ${denies} in one serde attribute over it. The keys kept are still read; what moved is what this check and pace.nix's comment hold of a key a node doesn't know, that it refuses the file: say there what it now does with one, and drop the failure above this one if it reads on."
+        "The locked mycelium's Settings (src/link/share_pace.rs) no longer says ${denies} in one serde attribute over it. The keys kept are still read; what moved is what this check and pace.nix's comment hold of a key a node doesn't know, that it refuses the file: say there what it now does with one, and if it reads on past one, drop the failure that holds each key kept to those the lock reads."
         false
     else if unweighed != [ ] then
       holds "mycelium-paces-its-shares"
         "The locked mycelium's Settings (src/link/share_pace.rs) carries ${lib.concatStringsSep ", " unweighed} over it, which this check hasn't weighed: a default over the whole struct changes which fields a file must name, and another word may change what is read. Read what it does to the files pace.nix keeps, then name it here."
         false
-    else if wordsPlanted != wordsExpected then
+    else if fieldsUnweighed != [ ] then
       holds "mycelium-paces-its-shares"
-        "Of three structs planted, the serde words over Settings read as ${builtins.toJSON wordsPlanted}, not ${builtins.toJSON wordsExpected}: the two words this asks for would be missed written the other way round, or a third word or one inside a cfg_attr pass unweighed."
-        false
-    else if planted != mustNamePlanted then
-      holds "mycelium-paces-its-shares"
-        "Of a struct with one field of each kind, the fields a file must name read as ${lib.concatStringsSep ", " planted}, not ${lib.concatStringsSep ", " mustNamePlanted}: a field serde fills in would be asked of every file, or one it requires of none."
+        "The locked mycelium's Settings (src/link/share_pace.rs) carries ${lib.concatStringsSep ", " fieldsUnweighed} over a field, which this check hasn't weighed: a skip has serde never read the field's key, so a node refuses a file naming it, and another word may change what is read or which fields a file must name. Read what it does to the files pace.nix keeps, then name it here."
         false
     else if unnamedKeys != [ ] then
       holds "mycelium-paces-its-shares"

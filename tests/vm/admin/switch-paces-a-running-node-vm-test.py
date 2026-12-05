@@ -7,7 +7,7 @@ the switch, as the same process it was before. Its third sets no pace, which tak
 away from under the node: it must say it can't take them and go on reading, which it shows by
 taking the rate of a fourth system switched to after, the same process still. Each test waits
 for the node to have started, and the second reads the journal from its own switches on, so
-either runs alone. The tests need no value from Nix.
+neither counts on what the other left said. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -84,6 +84,12 @@ def switch_to(machine: BaseMachine, system: str) -> None:
     machine.succeed(f"{there}/bin/switch-to-configuration test")
 
 
+def same_process(machine: BaseMachine, first: str, since: str) -> None:
+    """Fail where someone's node is no longer the process `first`, started again since `since`."""
+    now = node(machine, "MainPID")
+    assert now == first, f"the node was started again since {since}: process {first}, then {now}"
+
+
 @pytest.fixture(scope="module")
 def started(machine: BaseMachine) -> BaseMachine:
     """Give the machine once the account's node has started and said the pace it starts with."""
@@ -99,11 +105,12 @@ def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
     first = node(machine, "MainPID")
     switch_to(machine, "slower")
     # Asked before the line is waited for: a node started again says the rate it starts with,
-    # never one it now goes at, so the wait would end without saying what went wrong.
-    after = node(machine, "MainPID")
-    assert after == first, f"the switch started the node again: process {first}, then {after}"
+    # never one it now goes at, so the wait would end without saying what went wrong. And
+    # asked again after it, since its service starts again a node that said so and then ended.
+    same_process(machine, first, "the switch to a slower pace")
     says(machine, NOW_AT, TAKEN_WITHIN)
     assert node(machine, "ActiveState") == "active", "the node isn't running after the switch"
+    same_process(machine, first, "it took the slower pace")
     # What it took is the file mycelium's rule of who may own one is met by: home-manager's
     # link leads into the store, where root owns it and the account can't write.
     kept = machine.succeed(f"readlink -f {SETTINGS}; stat -L -c %U {SETTINGS}").split()
@@ -111,21 +118,26 @@ def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
     assert kept[1] == "root", f"the settings are {kept[1]}'s, not root's"
 
 
-def test_a_switch_to_no_pace_leaves_the_node_running(started: BaseMachine) -> None:
+def test_a_switch_to_no_pace_leaves_the_node_reading(started: BaseMachine) -> None:
     """The node says it can't take settings a switch took away, and reads on as it was."""
     machine = started
     first = node(machine, "MainPID")
     # Read from here on, so only this switch's refusal is waited for.
     since = journal_end(machine)
     switch_to(machine, "unpaced")
+    # This switch is the one that changes the node's unit, which no longer names the settings:
+    # a node started again by it reads none and never says it can't take them.
+    same_process(machine, first, "the switch to no pace")
     machine.fail(f"test -e {SETTINGS}")
     says(machine, NOT_TAKEN, TAKEN_WITHIN, since=since)
+    same_process(machine, first, "it said it can't take the settings")
     # A node whose reads ended with the refusal would run on, the same process, and never take
     # a pace again. So settings are switched back in, at a rate it hasn't read: only a node
     # still reading says it.
     since = journal_end(machine)
     switch_to(machine, "slowest")
+    # Asked before the line is waited for, as above: a node started again never says this one.
+    same_process(machine, first, "the switch back to a pace")
     says(machine, AFTER_NONE_AT, TAKEN_WITHIN, since=since)
     assert node(machine, "ActiveState") == "active", "the node isn't running after the switches"
-    after = node(machine, "MainPID")
-    assert after == first, f"the switch started the node again: process {first}, then {after}"
+    same_process(machine, first, "it took the fourth system's rate")

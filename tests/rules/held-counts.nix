@@ -34,7 +34,10 @@
 # system's rate said after it, which shows the node read on, then by 9
 # for the watcher that died being read, from systemd and as numbers, to
 # have its next start put further off, which only a VM's user manager
-# shows of the unit as it runs, and
+# shows of the unit as it runs, then by 6 for the pace test asking at
+# each switch and after each line whether the node is the process that
+# started, so a node started again is named where it happens and not by
+# a wait that ends at its time, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
@@ -62,7 +65,7 @@
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45984;
+    vm-test-lines = 45990;
   };
   setOn = {
     duplicated-lines = "2026-12-05";
