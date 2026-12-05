@@ -330,7 +330,19 @@ Singleton {
     // never one started afresh in its folder: its `done` is told the
     // folder it reopened in, and `gone` is told "" for where it started
     // when there's no session file, or no folder it ran in, to open.
+    // Only an id that's a plain word is looked for, since one a file is
+    // found for is then said in a shell's words (reopened), and a file
+    // may be named anything; an orchestrator's id comes from its quest's
+    // record as written. Any other names no session of pi's, so it goes
+    // as one with no session file does: started afresh in its folder, or
+    // for `kept`, told as gone.
     function resume(id, quest, folder, gone, kept) {
+        if (!Reopening.plainId(id)) {
+            console.info(`sessions: ${JSON.stringify(String(id)).slice(0, wordsShown)} is no `
+                + "plain word, so it's resumed as one with no session file");
+            resumed({ id: id, quest: quest, folder: folder, gone: gone, kept: kept ?? null }, "");
+            return;
+        }
         resuming = resuming.concat([{ id: id, quest: quest, folder: folder, gone: gone,
             kept: kept ?? null }]);
         resumeNext();
@@ -437,6 +449,8 @@ Singleton {
     // decider kept out of a host starts told why, so its pi says so rather
     // than asking again (decided below).
     function reopened(one, cwd, told, into) {
+        if (!root.wordable(one.id, "not opened"))
+            return "";
         const { env, pi } = resumeWords(one);
         const fresh = one.fresh === true;
         const telling = typeof told === "string" && told !== "";
@@ -450,6 +464,37 @@ Singleton {
         Report.say(`${fresh ? "started unsaved" : "resumed"} session ${one.id}`);
         return classed;
     }
+    // How much of a word from outside a journal line shows.
+    readonly property int wordsShown: 80
+    // Whether `id` may be said in a shell's words, as reopened and
+    // reopenedHeld say it, whoever asks: a Recent row's comes as its
+    // presence wrote it, with no rule held to it. One that may not is
+    // said in the journal as `left`, since nothing fails silently.
+    function wordable(id, left) {
+        if (Reopening.plainId(id))
+            return true;
+        console.warn(`sessions: ${JSON.stringify(String(id)).slice(0, wordsShown)} is ${left}, `
+            + "since its id is no plain word and would be said in a shell's words");
+        return false;
+    }
+    // What a model may be: a name led by a letter or a digit, as a dash
+    // would pass for a flag, with no word of a shell's in it.
+    readonly property var modelWord: /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/
+    function modelName(model) {
+        return typeof model === "string" && modelWord.test(model);
+    }
+    // `one`'s model as it may be said, or none: only a name is, since
+    // it's said in the shell's words too, and the restore list's comes
+    // as the harness wrote it. One left out is said, since its session
+    // then opens on whatever model pi takes by itself.
+    function modelSaid(one) {
+        if (root.modelName(one.model))
+            return one.model;
+        if (one.model !== undefined && one.model !== null && one.model !== "")
+            console.warn(`sessions: ${one.id} opens with no model said, since `
+                + `${JSON.stringify(one.model).slice(0, wordsShown)} is no name`);
+        return "";
+    }
     // The words that start `one` again where it left off, as reopened and
     // reopenedHeld run them: `env`, what it's started with, and `pi`.
     function resumeWords(one) {
@@ -459,7 +504,8 @@ Singleton {
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         const assigned = quest.concat(root.startedWith(one), stayed);
-        const model = one.model ? ` --model ${one.model}` : "";
+        const named = root.modelSaid(one);
+        const model = named === "" ? "" : ` --model ${named}`;
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
             pi: (fresh ? `pi --session-id ${one.id}` : `pi --session ${one.id}`) + model };
     }
@@ -471,6 +517,8 @@ Singleton {
     // reopened sends it. When it started is kept, so it isn't begun again
     // before its pi says it runs (begunAt).
     function reopenedHeld(one, cwd, told) {
+        if (!root.wordable(one.id, "not started"))
+            return;
         const { env, pi } = resumeWords(one);
         const telling = typeof told === "string" && told !== "";
         Niri.spawn(env.concat(["zsh", "-lic", `exec mycelium --realm ${realm} holds add `
@@ -486,16 +534,20 @@ Singleton {
     // presences come through the node's watch after that: a hand-over in
     // between would begin a second pi on each one's log (KP0L6A on
     // #8037's round). Each goes as its presence comes (onRunningChanged).
-    property var begunAt: ({})
+    // Marked on a map with no prototype, as the restore list's ids and an
+    // orchestrator's reach here unasked: on a plain one, a session named
+    // `__proto__` took no mark, so each Reopen of it began another pi.
+    property var begunAt: Places.byName()
     function markBegun(id) {
-        root.begunAt = Object.assign({}, root.begunAt, { [id]: Date.now() });
+        root.begunAt = Places.byName(root.begunAt, { [id]: Date.now() });
     }
     // Each fresh one its spawn decider gave back to open in a window, by
-    // id, to the mark the ask set, which lets the walk past that mark
-    // (Reopening.givenBack), and that alone, until the walk takes it off
-    // its queue, begun or not, and it goes. Told as decidedWindow too,
-    // which the cases hear.
-    property var handedBack: ({})
+    // id, to the mark it was handed back under: the one its ask set, or a
+    // fresh one where that had gone (Reopening.handingBack). It lets the
+    // walk past that mark (Reopening.givenBack), and that alone, until the
+    // walk takes it off its queue, begun or not, and it goes. Told as
+    // decidedWindow too, which the cases hear.
+    property var handedBack: Places.byName()
     signal decidedWindow(string id)
     // Each one left alone as begun moments ago, its pi not yet saying it
     // runs, with what it wasn't (leftAlone), which the cases hear.
@@ -645,6 +697,12 @@ Singleton {
     // no quest here to start afresh. Its row said so already unless the
     // folder went since it was listed, so it says so from now on too.
     function reopen(lost, gone) {
+        // One whose id is no plain word is never begun or joined, and its
+        // row says so, never a press that does nothing (wordable).
+        if (!root.wordable(lost.id, "not reopened")) {
+            unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id]), "unnamed");
+            return;
+        }
         if (lost.machine !== undefined) {
             rejoin(lost);
             return;
@@ -1729,10 +1787,16 @@ Singleton {
         // (Reopening.broughtBack).
         const arranged = keptAt !== undefined
             || Object.keys(boots.restored ?? {}).length > 0;
-        lost.filter(one => one.machine !== undefined).forEach(one => rejoin(one, true));
-        const here = lost.filter(one => one.machine === undefined);
+        // Those whose id is no plain word are left out, and said, before
+        // any is joined, counted or looked for, since each would be said
+        // in a shell's words, here or another machine's (wordable); the
+        // agents daemon holds the restore list's to a word's letters, but
+        // not to how it begins.
+        const worded = lost.filter(one => root.wordable(one.id, "not reopened"));
+        worded.filter(one => one.machine !== undefined).forEach(one => rejoin(one, true));
+        const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
-        const counted = tell === undefined ? null : { ids: lost.map(one => one.id), tell };
+        const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
             counted));
     }
@@ -1836,9 +1900,20 @@ Singleton {
             : Array.isArray(read?.sessions) ? read.sessions : null;
         if (listed === null)
             return "refused: not a list of sessions";
-        const given = listed.filter(one => one !== null && typeof one === "object"
-            && /^[A-Za-z0-9._-]+$/.test(String(one.id ?? ""))
-            && typeof one.cwd === "string" && one.cwd.startsWith("/"))
+        const whole = one => one !== null && typeof one === "object"
+            && Reopening.plainId(String(one.id ?? ""))
+            && typeof one.cwd === "string" && one.cwd.startsWith("/");
+        // Those left out are said in one line, with what the first gave
+        // for what it fell short in, since the answer only counts them.
+        const left = listed.filter(one => !whole(one));
+        if (left.length > 0) {
+            const plain = Reopening.plainId(String(left[0]?.id ?? ""));
+            const gave = JSON.stringify((plain ? left[0]?.cwd : left[0]?.id) ?? null);
+            console.info(`sessions: ${left.length} of ${listed.length} handed over are left out, `
+                + `the first as its ${plain ? "folder is no whole path" : "id is no plain word"}: `
+                + gave.slice(0, wordsShown));
+        }
+        const given = listed.filter(whole)
             .map(one => ({ id: String(one.id), cwd: one.cwd, fresh: one.fresh === true,
                 quest: typeof one.quest === "string" ? one.quest : "",
                 from: typeof one.from === "string" ? one.from : "",
@@ -1853,9 +1928,9 @@ Singleton {
                     && /^[A-Z0-9]+$/.test(one.workspace) ? one.workspace : "",
                 title: typeof one.title === "string" ? one.title : "",
                 // The model a restart asks for (the harness's quest spawn), passed
-                // to pi as it's said, and dropped when it's anything but a name.
-                model: typeof one.model === "string" && /^[A-Za-z0-9._:/-]+$/.test(one.model)
-                    ? one.model : "",
+                // to pi as it's said, and dropped, and said so, when it's
+                // anything but a name (modelSaid).
+                model: root.modelSaid(one),
                 // What it was started with, passed on as reopened says.
                 env: one.env,
                 quiet: one.focus !== true,
@@ -4647,7 +4722,7 @@ Singleton {
         // it's said in a shell's words.
         const fence = session.presence?.fence;
         const fenced = fence === "fence" || fence === "strict";
-        if (!/^[A-Za-z0-9._-]+$/.test(id) || session.here === false || !why.endsWith(unheld))
+        if (!Reopening.plainId(id) || session.here === false || !why.endsWith(unheld))
             return false;
         const upper = String(session.address).toUpperCase();
         if (running.some(one => one.here && one.presence?.session === id)) {

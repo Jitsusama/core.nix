@@ -15,8 +15,8 @@ use std::path::Path;
 /// the store is their hashes', and names the first it finds alive. A path
 /// marked refused stops it there as the system refusing Nix does, and one
 /// marked as breaking stops it failing otherwise, each keeping what it
-/// deleted before. The paths come on its standard input, one a line, and
-/// nowhere else.
+/// deleted before, and one marked slow takes a second to go. The paths
+/// come on its standard input, one a line, and nowhere else.
 pub(crate) fn deleting_nix(dir: &Path) -> std::path::PathBuf {
     script(
         &dir.join("nix"),
@@ -39,6 +39,7 @@ pub(crate) fn deleting_nix(dir: &Path) -> std::path::PathBuf {
                  exit 1\n\
                fi\n\
                [ -e \"$p.breaks\" ] && {{ echo 'error: unexpected end-of-file' >&2; exit 1; }}\n\
+               [ -e \"$p.slow\" ] && sleep 1\n\
                rm -r \"$p\"\n\
              done\n",
             dir.join("runs").display()

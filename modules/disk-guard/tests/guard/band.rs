@@ -213,6 +213,20 @@ fn a_rest_for_little_is_said_as_it_begins_and_not_again_until_one_pays() {
 }
 
 #[test]
+fn a_pass_where_nix_ran_no_delete_begins_no_rest_whatever_went() {
+    // What another collection took meanwhile reads as gone, and would turn
+    // the rest on with no warning and no end to it.
+    let mut rest = DeleteRest::default();
+    let unran = PassDeletes {
+        last: None,
+        ..pass_on(STORE, Band::NearlyFull, Some(4096), 100.0)
+    };
+    assert_eq!(rest.after(unran), None, "a rest was said");
+    assert!(!rest.unpaid(), "a rest for little began unsaid");
+    assert!(!rest.resting(100.5), "rested with no delete");
+}
+
+#[test]
 fn the_rest_runs_from_the_last_deletes_end_and_a_pass_without_one_moves_it_not() {
     let mut rest = DeleteRest::default();
     assert!(!rest.resting(0.0), "rested before any delete");
