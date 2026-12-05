@@ -1825,7 +1825,28 @@ Three seams shape a link:
   a machine known only by its own word there: its record is asked
   for by its name, not found in a listing, so one that doesn't
   read is a machine's all the same, and where even that can't be
-  told the name is held known. Taken away, a way's
+  told the name is held known. A name no presence read names,
+  while a reading of presence came up short or read a file still
+  there as none, as one shut to the node's account or cut short
+  is, may be one a session or a stub names: it is refused over a
+  way where another way keeps it or a way's file stands unread,
+  which one cause, as a want of descriptors, may bring with the
+  short reading, and is else let in as a name new to the node is,
+  whatever else its way keeps, since a reading may stay short for
+  as long as its folder fails and a name no way keeps is nobody's
+  to lose. So a name a session left unread does name, which no
+  way keeps, is let in over a way that keeps another, where read
+  known it is refused. A file cut short is left out until it is
+  written anew or taken away. The node never takes it away, and
+  writes it anew only as the machine its session runs on says
+  that presence again, so a new name is refused past an unread
+  way for as long as both stand. No machine's word brings that
+  about: a presence said of more than a mebibyte as this node
+  would write it, by a link or by a worker's socket, isn't
+  written, which keeps each far under the 8 MiB a file of the
+  mesh's is read to whatever marks the node writes into it, and
+  one whose body reads and says no session's facts leaves nothing
+  out. Taken away, a way's
   file leaves the way keeping none, so the first
   known name said over it is taken and each other it reached is
   refused until the list is written back. One that reads and holds
