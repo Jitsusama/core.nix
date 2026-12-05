@@ -48,6 +48,11 @@ area, each a module of `tests.rs` that shares its helpers:
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
   reader reads it.
+- `park.rs`: a hold marked parked by the session in it. The node
+  writes the mark a program would for the hold the kernel shows its
+  asker below, on a connection of its own or one that holds a
+  presence, and marks none for a process in no hold or one that took
+  the asker's number.
 - `reads.rs`: the realm a room's session reads. A hold the node started
   looser than strict reads every session and machine, where work would
   go and what a read of the cells lists, each as the node's own socket
