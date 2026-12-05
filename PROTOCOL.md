@@ -315,7 +315,10 @@ same code, each line a JSON value:
    every link but a worker's, since that end may pass it on; a worker
    passes no message on, so there it is held back until a session of
    the worker's own says it is reached by that address, as one its
-   presence lists or as its own id. What the session said counts,
+   presence is judged by, the first 64 it lists that are spelled as
+   an address, or as its own id, or as the address it always has
+   wherever it lists that one: the last eight characters of its id,
+   dashes aside. What the session said counts,
    whatever this end kept of that presence: one kept without a name
    another session holds, held back to be judged, or not taken, is
    heard by its address on its machine all the same. A session the

@@ -2429,6 +2429,9 @@ struct HeldBack {
     /// Whether what is held back moved since its record was last kept,
     /// which is kept each minute and as the link ends, not at each hold.
     changed: bool,
+    /// Whether all that is held back was judged again since the frame
+    /// now being taken came, so one frame has it judged once.
+    judged: bool,
 }
 
 impl HeldBack {
@@ -2852,11 +2855,15 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         self.hearing.heard = now();
         let spoke = self.worker && self.spoke(&frame);
+        self.held_back.judged = false;
         self.take_as_judged(frame, writing).await?;
         // What a worker's session says it is reached by stands however
         // its presence was taken, as said, without a name, or not at
-        // all, so what was held back for it goes now.
-        self.send_held_back(spoke, writing).await
+        // all, so what was held back for it goes now; where taking the
+        // presence judged it already, with that word counted, it isn't
+        // judged twice for the one frame.
+        let unjudged = !std::mem::take(&mut self.held_back.judged);
+        self.send_held_back(spoke && unjudged, writing).await
     }
 
     /// Takes what the other end has: the `messages` it holds and the
@@ -5826,6 +5833,7 @@ impl<S: Store> End<S> {
         if !moved || self.held_back.ids.is_empty() {
             return Ok(());
         }
+        self.held_back.judged = true;
         let held: Vec<String> = self.held_back.ids.iter().cloned().collect();
         self.send_messages(held, writing, true).await
     }
@@ -14331,7 +14339,9 @@ mod tests {
         // as the link catches up what was sent meanwhile to a session
         // its Have says still lives, though that session's presence
         // here counts as gone until it is said again; and that one for
-        // a peer unknown waits all the same. Held until the presence
+        // a peer unknown waits all the same, as does one for a session
+        // of its own the Have doesn't name, and one for another
+        // machine's session it names as living. Held until the presence
         // came, a message over an hour old could be set aside at the
         // minute's keep first and never sent (our council, 5 December
         // 2026).
@@ -14344,14 +14354,34 @@ mod tests {
                 &json!({"session": "lane-1", "addresses": ["SAK9FZ"]}),
             )
             .expect("a memory store puts");
+        skiff
+            .put_presence(
+                "lane-2",
+                "tern",
+                &json!({"session": "lane-2", "addresses": ["G0NE77"]}),
+            )
+            .expect("a memory store puts");
         store::out_of_reach(&skiff, "tern", away, None);
+        skiff
+            .put_presence(
+                "wren-1",
+                "wren",
+                &json!({"session": "wren-1", "addresses": ["WREN99"]}),
+            )
+            .expect("a memory store puts");
+        // Out of reach as long, so wren's session counts nowhere and
+        // only whose it is keeps its word from counting for tern.
+        store::out_of_reach(&skiff, "wren", away, None);
         skiff
             .mark_linked("tern", away)
             .expect("a memory store marks");
         let sent = 90 * 60 * 1000;
         let (meant, stray) = (recent(sent, "16V6F4", 0), recent(sent, "16V6F4", 1));
+        let (ended, anothers) = (recent(sent, "16V6F4", 3), recent(sent, "16V6F4", 4));
         said(&skiff, &meant, "@SAK9FZ");
         said(&skiff, &stray, "@N0B0DY");
+        said(&skiff, &ended, "@G0NE77");
+        said(&skiff, &anothers, "@WREN99");
         let (_skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
@@ -14366,7 +14396,7 @@ mod tests {
                 Frame::Hello(realm("tern").hello()),
                 Frame::Have {
                     messages: Vec::new(),
-                    living: Some(vec!["lane-1".to_owned()]),
+                    living: Some(vec!["lane-1".to_owned(), "wren-1".to_owned()]),
                 },
             ],
         )
@@ -14379,6 +14409,14 @@ mod tests {
         assert!(
             !caught.iter().any(|frame| message_of(frame, &stray)),
             "one for a peer no presence names went as the link caught up: {caught:?}"
+        );
+        assert!(
+            !caught.iter().any(|frame| message_of(frame, &ended)),
+            "one for a session the Have doesn't say lives went: {caught:?}"
+        );
+        assert!(
+            !caught.iter().any(|frame| message_of(frame, &anothers)),
+            "one for another machine's session the Have named went: {caught:?}"
         );
     }
 
