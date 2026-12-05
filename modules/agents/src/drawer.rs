@@ -662,6 +662,27 @@ mod tests {
         );
     }
 
+    /// A secret a session asks for is no want of Joel's (joels.rs), so its
+    /// row and For You say nothing of it, and a session on another machine
+    /// has the ask put to him nowhere yet: its drawer is then the one place
+    /// that says what it waits for.
+    #[test]
+    fn a_secret_it_asks_for_is_still_said_in_its_drawer() {
+        let mut presence = busy();
+        presence["wants"] = json!({"kind": "secret-ask", "said": "a secret for gh"});
+        let drawn = drawer(
+            Session(&record(&presence)),
+            false,
+            &words(),
+            &known(None, None),
+        );
+        let facts = facts(&drawn);
+        assert!(
+            facts.starts_with("Needs You For=a secret for gh; "),
+            "the drawer no longer says the secret it waits for: {facts}"
+        );
+    }
+
     /// Its last landing is folded whole, its title, its change and when,
     /// as the shell words it.
     #[test]

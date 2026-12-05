@@ -2,7 +2,7 @@
 
 One module for each thing the daemon reads, works out or serves: a source
 it follows (`file.rs`, `sources.rs`), how a session stands (`standing.rs`,
-`session.rs`), a kind of record it serves (`row.rs`, `top.rs`,
+`session.rs`, `joels.rs`), a kind of record it serves (`row.rs`, `top.rs`,
 `networks.rs`, `cells.rs`), and the acts it asks of the node (`acts.rs`,
 `sprout.rs`, `places.rs`, `offers.rs`). `lib.rs` names each in a line.
 
