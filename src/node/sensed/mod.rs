@@ -48,12 +48,13 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use self::source::{Reads, shown, told_of};
 use super::asker::{self, Proof};
 use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
 use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
-use crate::sense::{Event, Open, Sense, Sources, Unit};
+use crate::sense::{Event, Open, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
@@ -275,33 +276,6 @@ impl Record {
     }
 }
 
-/// The `fields` of `unit` as the cell holding `sense` is told them: a
-/// change's as its source shows them ([`changes::shown`]), and those
-/// of a source the table says whole, each being a kind's value.
-fn told_of(unit: &Unit, fields: &Fields, sense: &Sense) -> Fields {
-    if unit.source() == changes::SOURCE {
-        changes::shown(fields, sense)
-    } else {
-        fields.clone()
-    }
-}
-
-/// The `fields` of `unit` as a record or the file at rest says them:
-/// a list where the field holds one, as a change's failed checks do,
-/// and otherwise its one value.
-fn shown(unit: &Unit, fields: &Fields) -> Value {
-    let lists = unit.source() == changes::SOURCE;
-    let shown = fields.iter().map(|(field, held)| {
-        let value = if lists && field == changes::FAILED {
-            json!(held)
-        } else {
-            json!(held.first())
-        };
-        (field.clone(), value)
-    });
-    Value::Object(shown.collect())
-}
-
 /// Who reads a cell's tray.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Reader {
@@ -402,9 +376,8 @@ impl Tray {
         }
         let mut held = self.lock();
         let known = held.units.len();
-        held.units.retain(|unit, kept| {
-            unit.source() == changes::SOURCE || open.sources().keeps(unit, &kept.fields)
-        });
+        held.units
+            .retain(|unit, kept| source::kept(open, unit, &kept.fields));
         held.unrested |= held.units.len() != known;
     }
 
@@ -484,28 +457,7 @@ impl Tray {
     /// `changes` nor one the table it read says, or more lines are
     /// said at once than [`changes::MOST_AT_ONCE`].
     pub(super) fn found(&self, source: &str, lines: &[Value], now: i64) -> Result<Found, String> {
-        let said = self.open.get().map(Open::sources);
-        let table = said.filter(|said| said.says(source));
-        if source != changes::SOURCE && table.is_none() {
-            // A node whose table says no source answers as one built
-            // before a table could, word for word.
-            return Err(if said.is_some_and(|said| *said != Sources::default()) {
-                format!(
-                    "this node keeps what a receptor finds of {} and of each source its table \
-                     of senses says",
-                    changes::SOURCE
-                )
-            } else {
-                format!(
-                    "this node keeps what a receptor finds of {} alone",
-                    changes::SOURCE
-                )
-            });
-        }
-        let read = |line: &Value| match table {
-            Some(table) if source != changes::SOURCE => table.said(source, line),
-            _ => changes::said(line),
-        };
+        let reads = Reads::of(source, self.open.get())?;
         if lines.len() > changes::MOST_AT_ONCE {
             return Err(format!(
                 "at most {} lines are taken at once",
@@ -525,7 +477,7 @@ impl Tray {
         let mut full = false;
         let before = *seq;
         for line in lines {
-            let said = match read(line) {
+            let said = match reads.line(line) {
                 Ok(said) => said,
                 Err(why) => {
                     found.refuse(why);
@@ -838,6 +790,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 
 mod lanes;
 mod rest;
+mod source;
 #[cfg(test)]
 mod tests;
 mod wait;
