@@ -586,7 +586,10 @@ fn none_read(left_out: &[(String, Errno)]) -> io::Error {
 /// # Errors
 ///
 /// When the store is there and can't be read now, which says nothing
-/// of what it holds: `read` is then left as it was. A fault of the
+/// of what it holds: `read` is then left as it was, so a README a
+/// look read before it stopped is read again by the next, as far as
+/// a look reads, since the word it leaves unsaid is the log's to say
+/// at the look that keeps it. A fault of the
 /// disk under one quest leaves its folder out and stops no look, as
 /// far as [`MOST_LEFT_OUT`] of them ([`of_one_quest`]) and where the
 /// look read a quest beside them ([`none_read`]); where any other

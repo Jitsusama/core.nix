@@ -7886,7 +7886,8 @@ A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
 store's, which may hold one made since the last look or one the index
 never holds; the ask for a document of it says which. While no look
-at the store has ended, the index and a record are refused as
+at the store has ended, the index, a record and a document are
+refused as
 `this node hasn't read its quest store yet; ask again`, and where the
 last look couldn't read it, as
 `this node can't read its quest store now; ask again`, whatever an

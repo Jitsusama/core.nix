@@ -126,11 +126,13 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
         (None, None, after) => listed(shared, &held, after.as_deref()).await,
         (Some(quest), None, None) => one(shared, &held, &quest).await,
         (Some(quest), Some(name), None) => {
-            // A document of a quest the last look left out is
-            // refused as its record is: the store's own words for
-            // it would say the store holds the quest, or doesn't.
-            // A store that can't be read is the document's to say.
-            let _ = looked(&shared.hyphae).await;
+            // A document is refused as its quest's record is where
+            // the index can't say the quest: while the store is
+            // unread or can't be read, whatever an earlier look
+            // held, and for a quest the last look left out. The
+            // store's own words for it would say the store holds
+            // the quest, or doesn't, or send it by an old record.
+            looked(&shared.hyphae).await?;
             if matches!(shared.hyphae.holding(&quest), Holding::LeftOut) {
                 return Err(CANT_READ.to_owned());
             }
