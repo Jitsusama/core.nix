@@ -449,6 +449,17 @@ const WRITES: &[u8] = b"write\n";
 /// machine asks of it.
 const WORKER_LARGEST: u64 = 16 << 20;
 
+/// The most a worker given a quest to write may write of its record in
+/// all, in bytes, each file counted as [`WRITTEN_AT_LEAST`] or more:
+/// the bound on one file bounds none of how many it writes, so without
+/// it a worker fills this machine's disk a file at a time.
+const WORKER_IN_ALL: u64 = 1 << 30;
+
+/// The least a file a worker wrote counts for toward [`WORKER_IN_ALL`],
+/// in bytes, so a worker writes no files without number by writing
+/// empty ones.
+const WRITTEN_AT_LEAST: u64 = 4 << 10;
+
 /// The longest either copy of a README may be, in bytes, for a worker's
 /// to be merged with this machine's: each session and tree of one copy
 /// is looked for among the other's, so a README of many thousands would
@@ -660,6 +671,10 @@ pub struct Exchange {
     /// its own newer for ever. Only while this end's copy is the one that
     /// stood and the worker hasn't held it since ([`Self::stands_yet`]).
     stands_over: BTreeMap<(String, String), (Option<String>, Option<String>)>,
+    /// The quests this link's worker has written all it may of
+    /// ([`WORKER_IN_ALL`]), so each is said once and nothing more of it
+    /// is asked of the worker while the link stands.
+    full: BTreeSet<String>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -939,6 +954,7 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             stands_over: BTreeMap::new(),
+            full: BTreeSet::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
@@ -1153,6 +1169,10 @@ impl Exchange {
             let queued = self.to_want.get(id).map_or(0, BTreeSet::len);
             if queued >= most && !self.wanted.contains_key(&file) {
                 past += 1;
+                continue;
+            }
+            // One that has written all it may is asked nothing more.
+            if self.full.contains(id) {
                 continue;
             }
             wants.extend(self.ask_of_worker(file, theirs));
@@ -3938,6 +3958,7 @@ impl Exchange {
         let quest = self.quest(id, &held.ledger);
         let Some(shared) = shared_of(key)
             .filter(|shared| quest.carries(shared) && self.may_write(id, shared, body))
+            .filter(|shared| self.has_room(id, (&quest, shared), &mut held.ledger, body))
         else {
             return Ok(Vec::new());
         };
@@ -3976,6 +3997,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
                 let written = quest.write(&shared, body, mode)?;
+                self.counts(&mut held.ledger, &shared.path, body.map_or(0, <[u8]>::len));
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
                     self.journey_taken(id, &mut held.ledger, theirs, text);
@@ -3991,6 +4013,7 @@ impl Exchange {
             Whole::Merged(merge, merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
                 let written = quest.write(&shared, Some(merged.as_bytes()), None)?;
+                self.counts(&mut held.ledger, &shared.path, merged.len());
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
                 if merge == Merge::Journey && !self.worker {
@@ -4016,7 +4039,8 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) => match body {
                 None => None,
                 Some(body) => {
-                    self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
+                    let at = self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
+                    self.counts(&mut held.ledger, &at, body.len());
                     let newer = joined.changed_on(&self.machine);
                     Some(standing_at(&held.ledger, key, newer))
                 }
@@ -4063,6 +4087,7 @@ impl Exchange {
     /// beside this end's and tells of it, unless a copy already beside
     /// holds it, so a copy is told of once. A copy from an earlier clash
     /// stays as it is unless this one begins with it ([`Quest::put_beside`]).
+    /// Answers the path it is beside at.
     fn put_beside(
         &mut self,
         (id, key): (&str, &str),
@@ -4070,7 +4095,7 @@ impl Exchange {
         shared: &Shared,
         theirs: &State,
         (body, mode): (&[u8], Option<u32>),
-    ) -> io::Result<()> {
+    ) -> io::Result<String> {
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -4093,11 +4118,89 @@ impl Exchange {
         if !matches!(beside.put, Put::Held) {
             self.kept_beside(id, key, &beside.at.path);
         }
-        self.beside_as.insert(
-            (id.to_owned(), key.to_owned()),
-            (theirs.hash.clone(), beside.at.path),
-        );
-        Ok(())
+        let at = beside.at.path;
+        let file = (id.to_owned(), key.to_owned());
+        self.beside_as
+            .insert(file, (theirs.hash.clone(), at.clone()));
+        Ok(at)
+    }
+
+    /// Whether the worker at the other end has room to write `body` as
+    /// `shared` of quest `id`'s record: what it wrote of the quest in
+    /// all, by `ledger`'s count ([`Ledger::written`]), stays within
+    /// [`WORKER_IN_ALL`] with it, a file written again counted once. At
+    /// the bound, what it wrote that is on this machine no longer is
+    /// forgotten first, so files taken out of the record make room. A
+    /// copy put beside is counted under its own path only once it is
+    /// put, so the count may pass the bound by one file. One with no
+    /// room isn't taken, which the log and the quest's sessions are told
+    /// once a link, and nothing more of the quest is asked of the worker
+    /// on that link. An end that is no worker always has room.
+    fn has_room(
+        &mut self,
+        id: &str,
+        (quest, shared): (&Quest, &Shared),
+        ledger: &mut Ledger,
+        body: Option<&[u8]>,
+    ) -> bool {
+        if !self.worker {
+            return true;
+        }
+        let len = u64::try_from(body.map_or(0, <[u8]>::len)).unwrap_or(u64::MAX);
+        let within = |ledger: &Ledger| {
+            let written = ledger.written.get(&self.other).into_iter().flatten();
+            let others = written.filter(|(path, _)| **path != shared.path);
+            let all = others.fold(len.max(WRITTEN_AT_LEAST), |all, (_, len)| {
+                all.saturating_add(*len)
+            });
+            all <= WORKER_IN_ALL
+        };
+        if within(ledger) {
+            return true;
+        }
+        if let Some(written) = ledger.written.get_mut(&self.other) {
+            written.retain(|path, _| {
+                let (place, path) = (Place::Record, path.clone());
+                !matches!(quest.seen_of(&Shared { place, path }), Ok(None))
+            });
+        }
+        if within(ledger) {
+            return true;
+        }
+        self.to_want.remove(id);
+        if self.full.insert(id.to_owned()) {
+            let (other, path) = (self.other.clone(), &shared.path);
+            said!(
+                "{other}, a worker, would have written more than {WORKER_IN_ALL} bytes of \
+                 {}'s record in all, the most a worker may, with {}, so it isn't taken, and \
+                 nothing more of the quest is asked of it on this link",
+                crate::declared::controls_escaped(id),
+                crate::declared::controls_escaped(path),
+            );
+            self.tell(
+                id,
+                &format!(
+                    "{other}, a worker given {id} to write, has written as much of its \
+                     record as a worker may, {WORKER_IN_ALL} bytes in all, so {path} and what \
+                     it writes after aren't taken on {here}. Files it wrote that are taken \
+                     out of the record on {here} make room, once its link is made again.",
+                    here = self.machine,
+                ),
+            );
+        }
+        false
+    }
+
+    /// Counts `len` bytes, or [`WRITTEN_AT_LEAST`] if more, as what the
+    /// worker at the other end wrote at `path` of a quest's record, in
+    /// the quest's `ledger`. What an end that is no worker writes isn't
+    /// counted.
+    fn counts(&self, ledger: &mut Ledger, path: &str, len: usize) {
+        if self.worker {
+            let len = u64::try_from(len).unwrap_or(u64::MAX).max(WRITTEN_AT_LEAST);
+            let written = ledger.written.entry(self.other.clone()).or_default();
+            written.insert(path.to_owned(), len);
+        }
     }
 
     /// Whether a file of quest `id` the other end sent, `shared`, holding

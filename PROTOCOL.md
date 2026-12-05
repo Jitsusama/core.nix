@@ -1088,6 +1088,18 @@ than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
+What a worker writes of a quest's record in all is bounded too, at
+1 GiB a worker and a quest: the quest's ledger counts the bytes of
+each file it wrote, `written`, by worker and path, a copy put beside
+under its own path, a merged file as it then stands, a file written
+again once, and each as 4 KiB at least. A file that would take the
+count past the bound isn't taken, those the worker wrote that are on
+this machine no longer forgotten first; the node's log and the
+quest's sessions are told once a link, and nothing more of the quest
+is asked of that worker until the link is made again. A copy that
+goes beside is counted once it is put, so the count may pass the
+bound by one file. The count goes with the ledger as the share
+stops, and a gate's, a lend's and an outbox's files aren't counted.
 One it says again while pieces of it are staged under another hash
 changed there since, so it is asked again from its start, as a node's
 is; with none staged, the ask already out brings it as it is, and
