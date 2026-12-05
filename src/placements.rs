@@ -187,6 +187,77 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_that_starts_nothing_is_kept_once_a_minute_and_a_start_always() {
+        // Proves an ask of where work would go, which starts nothing, is
+        // kept at most once a minute, and a start always. Each line holds
+        // every machine's facts, and each look at where a start would go
+        // kept one: 46,285 lines and 6.3 GiB in a day on 4 December.
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let log = Log::at(folder.path().join("placements"));
+        let day = jiff::civil::date(2026, 11, 16);
+        let at = |at: &str, start: bool| Record {
+            at: at.to_owned(),
+            start,
+            ..record("kestrel")
+        };
+        for (said, start) in [
+            ("2026-11-16T01:20:00Z", false),
+            ("2026-11-16T01:20:30Z", false),
+            ("2026-11-16T01:20:31Z", true),
+            ("2026-11-16T01:20:59Z", false),
+            ("2026-11-16T01:21:00Z", false),
+            // One that lost its turn to a later one, seconds back.
+            ("2026-11-16T01:20:45Z", false),
+            // A time that can't be read is no reason to lose the line.
+            ("soon", false),
+            // A clock set back: the minute is counted from there on.
+            ("2026-11-16T01:10:00Z", false),
+        ] {
+            log.keep(&at(said, start), day).expect("kept");
+        }
+        let kept: Vec<Record> =
+            fs::read_to_string(folder.path().join("placements").join("2026-11-16.jsonl"))
+                .expect("the day's file")
+                .lines()
+                .map(|line| serde_json::from_str(line).expect("a record"))
+                .collect();
+        let kept: Vec<&str> = kept.iter().map(|record| record.at.as_str()).collect();
+        assert_eq!(
+            kept,
+            [
+                "2026-11-16T01:20:00Z",
+                "2026-11-16T01:20:31Z",
+                "2026-11-16T01:21:00Z",
+                "soon",
+                "2026-11-16T01:10:00Z"
+            ],
+            "the first ask, the start, the ask a minute after the first, the one whose \
+             time can't be read and the one from a clock set back"
+        );
+    }
+
+    #[test]
+    fn a_logs_first_line_lets_go_of_old_days_though_its_days_file_is_there() {
+        // Proves a node starting on a day whose file is already there
+        // lets go of the days past those kept as it keeps its first
+        // line. Let go only as a day's file was first written, a node
+        // restarted on a filling disk freed nothing until midnight.
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let kept = folder.path().join("placements");
+        fs::create_dir_all(&kept).expect("the folder");
+        for name in ["2026-10-20.jsonl", "2026-11-16.jsonl"] {
+            fs::write(kept.join(name), "").expect("a file");
+        }
+        let log = Log::at(kept.clone());
+        log.keep(&record("kestrel"), jiff::civil::date(2026, 11, 16))
+            .expect("kept");
+        assert!(
+            !kept.join("2026-10-20.jsonl").exists(),
+            "a day four weeks back is let go at the first line kept"
+        );
+    }
+
+    #[test]
     fn each_placement_is_a_line_of_its_days_file() {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let log = Log::at(folder.path().join("placements"));
