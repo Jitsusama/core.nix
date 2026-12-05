@@ -133,9 +133,18 @@ mod tests {
     /// taken, if it wasn't.
     fn table(text: &str) -> (Open, Option<String>) {
         let folder = tempfile::tempdir().expect("a folder");
-        let file = folder.path().join("senses.json");
-        fs::write(&file, text).expect("written");
+        let file = sealed_in(folder.path(), text);
         Open::read(Some(&file), &declarers())
+    }
+
+    /// A file holding `text` in `folder`, both made this account's alone
+    /// to write whatever mask the tests run under.
+    fn sealed_in(folder: &Path, text: &str) -> std::path::PathBuf {
+        let file = folder.join("senses.json");
+        fs::write(&file, text).expect("written");
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).expect("its folder shut");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
+        file
     }
 
     const TERN: &str = r#"{"open": ["changes/git.example/jsama/tern"]}"#;
@@ -169,7 +178,7 @@ mod tests {
         let (open, why) = table(
             r#"{"open": ["changes/git.example/jsama/tern"],
                 "fenced": ["changes/git.example/jsama/skiff"],
-                "unfenced": ["changes/git.example/jsama"]}"#,
+                "unfenced": ["changes/git.example/jsama/kestrel"]}"#,
         );
         assert_eq!(why, None, "a table by fence is taken");
         let told = |said: &str| {
@@ -218,11 +227,40 @@ mod tests {
     }
 
     #[test]
+    fn a_table_that_cant_be_read_whole_opens_nothing_and_says_why() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let shut = |file: &Path, what: &str| {
+            let (open, why) = Open::read(Some(file), &declarers());
+            assert_eq!(open, Open::shut(), "{what} opens nothing");
+            why.unwrap_or_else(|| panic!("{what} says why"))
+        };
+        let absent = shut(
+            &folder.path().join("absent.json"),
+            "a file that isn't there",
+        );
+        assert!(absent.contains("absent.json isn't taken"), "{absent}");
+        let twice = sealed_in(
+            folder.path(),
+            r#"{"open": ["changes/git.example/jsama/tern"], "open": []}"#,
+        );
+        let twice = shut(&twice, "a list named twice");
+        assert!(twice.contains("duplicate field `open`"), "{twice}");
+        let file = sealed_in(folder.path(), TERN);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("opened");
+        shut(&file, "a file any account may write");
+        // Root reads whatever the mode says, so only another account
+        // shows a file that can't be read.
+        if !rustix::process::getuid().is_root() {
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).expect("shut");
+            shut(&file, "a file that can't be read");
+        }
+    }
+
+    #[test]
     fn only_a_sealed_table_is_taken_and_an_unnamed_one_opens_nothing() {
         let tern = unit("changes/git.example/jsama/tern/12");
         let folder = tempfile::tempdir().expect("a folder");
-        let file = folder.path().join("senses.json");
-        fs::write(&file, TERN).expect("written");
+        let file = sealed_in(folder.path(), TERN);
         assert!(
             Open::read(Some(&file), &declarers())
                 .0

@@ -96,6 +96,29 @@ mod tests {
     }
 
     #[test]
+    fn a_unit_of_another_source_never_parts_a_unit_from_what_it_holds() {
+        // As written, `changesx/...` and `change/...` sort around and
+        // between the units of `changes`; by source they stand apart.
+        assert_eq!(
+            covers(&[
+                "changes/git.example/jsama/tern/12",
+                "changesx/git.example/jsama/tern",
+                "change/git.example/jsama/tern/12",
+                "changes/git.example/jsama/tern",
+                "refs/git.example/jsama/tern/main",
+                "changes/git.example/jsama/tern/7",
+            ]),
+            [
+                "change/git.example/jsama/tern/12",
+                "changes/git.example/jsama/tern",
+                "changesx/git.example/jsama/tern",
+                "refs/git.example/jsama/tern/main",
+            ],
+            "each source's units are covered among themselves"
+        );
+    }
+
+    #[test]
     fn a_unit_covers_by_whole_parts_and_within_its_source_alone() {
         assert_eq!(
             covers(&[
