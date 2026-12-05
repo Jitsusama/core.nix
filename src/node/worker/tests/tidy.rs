@@ -543,14 +543,51 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
 /// message being over a week old by its clock.
 const LATE: &str = "nothing of the mesh's messages is tidied";
 
+/// How a refusal's line ends where it stopped the whole tidy.
+const STOPPED: &str = "nothing is tidied while the newest message can't be found";
+
 /// Lets 23 hours more pass for two nodes that each said [`LATE`] an
 /// hour ago, a day from their first tidy, and waits on each saying it
 /// once more: one with the stamp of `top_newest` and two held at the
-/// top, the other with that of `days_newest` and none.
-async fn each_says_late_again_a_day_on(top_newest: &str, days_newest: &str) {
-    tokio::time::sleep(Duration::from_secs(23 * 60 * 60)).await;
+/// top, the other with that of `days_newest` and none. Neither says
+/// it an hour short of that day, and each says it a second day on.
+/// Where a third is `unlisted`, refused a day's folder so its tidy
+/// stops whole, it says that refusal as often. Meanwhile a file at
+/// the top of `messages`, the first node's, that a stamp opens yet
+/// no id names is counted though its tidy does nothing: said once,
+/// and again as a second is left there.
+async fn each_says_late_again_a_day_on(
+    messages: &Path,
+    top_newest: &str,
+    days_newest: &str,
+    unlisted: bool,
+) {
+    let misnamed = |ending: &str| messages.join(format!("{top_newest}.{ending}.json"));
+    fs::write(misnamed("old"), b"{}").expect("a file no id names");
+    tokio::time::sleep(Duration::from_secs(22 * 60 * 60)).await;
+    let late = said_of(LATE, 2, PATIENCE).await;
+    let unlike = said_of(MISNAMED, 1, PATIENCE).await;
+    let short = (late.len(), unlike.len()) == (2, 1) && unlike[0].contains("leaves 1 at the top");
+    assert!(short, "an hour short of a day: {late:?} {unlike:?}");
+    if unlisted {
+        let refused = said_of(REFUSED, 1, PATIENCE).await;
+        assert_eq!(refused.len(), 1, "nor its refusal: {refused:?}");
+    }
+    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
     let daily = said_of(LATE, 4, PATIENCE).await;
     assert_eq!(daily.len(), 4, "once more each a day on: {daily:?}");
+    if unlisted {
+        let refused = said_of(REFUSED, 2, PATIENCE).await;
+        let whole = refused.iter().filter(|line| line.contains(STOPPED));
+        let again = (refused.len(), whole.count()) == (2, 2);
+        assert!(again, "what stopped a tidy is said a day on: {refused:?}");
+    }
+    fs::write(misnamed("older"), b"{}").expect("another no id names");
+    said_of("leaves 2 at the top", 1, Duration::from_secs(61 * 60)).await;
+    let unlike = said_of(MISNAMED, 2, PATIENCE).await;
+    assert_eq!(unlike.len(), 2, "said once, and as it changed: {unlike:?}");
+    let second = said_of(LATE, 6, Duration::from_secs(24 * 60 * 60)).await;
+    assert_eq!(second.len(), 6, "and each a second day on: {second:?}");
     for (newest, held) in [(top_newest, 2), (days_newest, 0)] {
         let found = format!("stamped {},", &newest[..13]);
         let holds = format!("the top holds {held} ");
@@ -661,7 +698,7 @@ async fn a_tidy_lets_nothing_go_where_the_newest_message_is_over_a_week_old() {
     );
 
     // A day on from the first it stands yet, and each says it again.
-    each_says_late_again_a_day_on(&newest, &moved_long_ago).await;
+    each_says_late_again_a_day_on(&messages, &newest, &moved_long_ago, shut.is_some()).await;
 
     // A message sent since shows the week is a week.
     let fresh = sent(HOUR, "OWN001");
@@ -684,7 +721,7 @@ async fn a_tidy_lets_nothing_go_where_the_newest_message_is_over_a_week_old() {
     // With that one gone and an old one in its place, it says so again.
     fs::remove_file(messages.join(format!("{fresh}.json"))).expect("the newer is taken away");
     put(&messages, &sent(8 * DAY, "OWN001"), &plain);
-    said_of(LATE, 5, Duration::from_secs(61 * 60)).await;
+    said_of(LATE, 7, Duration::from_secs(61 * 60)).await;
 
     for (stop, node) in [at_top_old, in_days_old, busy_node, unlisted_node] {
         let _ = stop.send(());
