@@ -1699,9 +1699,11 @@ Three seams shape a link:
   name no way is read to keep is refused over every way that
   doesn't keep it, the log naming the file, since the unread one
   may keep it. Where the `claims` folder itself can't be listed, a
-  name known by a session or a stub is refused so too, but a
-  machine known only by its own word there reads as new, and is
-  let in as it was before any name was kept. Taken away, a way's
+  name known by a session or a stub is refused so too, and so is
+  a machine known only by its own word there: its record is asked
+  for by its name, not found in a listing, so one that doesn't
+  read is a machine's all the same, and where even that can't be
+  told the name is held known. Taken away, a way's
   file leaves the way keeping none, so the first
   known name said over it is taken and each other it reached is
   refused until the list is written back. One that reads and holds
