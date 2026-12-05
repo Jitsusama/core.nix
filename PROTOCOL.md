@@ -1667,7 +1667,9 @@ a link a process on this machine makes between that check and the read
 or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
-leaves there what the other machine needs to start. A worker is sent no
+leaves there what the other machine needs to start; a worker given
+the quest only to read is sent none of it, as said below. A worker is
+sent no
 scratch file over 16 MiB but one a carry it may yet need names: a file
 in `handover/<machine>/` that a done file beside it,
 `<session>.done.json`, says is its session's file or the bundle or patch
@@ -1687,15 +1689,20 @@ worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look
 finds the file, since the worker's own word of it came before this end
-held it. A done file over
-1 MiB, or one that isn't JSON, names nothing, nor does one that isn't
-a plain file of 1 MiB or less as it is read for what it names, which
-is as a mark is read, so a pipe under a done file's name holds no ask
-for a file beside it. An ask for the pipe itself, under the done
-file's own name, is read by that name still. One withheld so is said
-once in the node's log for as long as it is, with each done file
-beside it that names nothing and why, and once more when it is
-withheld no longer; it is never said to the worker nor sent it for a
+held it. A gate's request or bundle, or a lend's request, taken on a
+link that ended before a look found it is entered so on the next,
+once the worker says again that it holds it, and said held at the
+look after, unless this end's ledger holds the file under another
+hash than the worker says. A done file over 1 MiB, or one that isn't
+JSON, names nothing, nor does one that isn't a plain file of 1 MiB
+or less as it is read for what it names, which is as a mark is
+read, so a pipe under a done file's name holds no ask for a file
+beside it. An ask for the pipe itself, under the done file's own
+name, is read by that name still. One
+withheld so is said once in the node's log for as long as it is,
+with each done file beside it that names nothing and why, and once
+more when it is withheld no longer; it is never said to the worker
+nor sent it for a
 `Want`, and is said to it once a carry names it, which is judged as a
 done file or a start's mark beside it is written or the link starts
 again, or once the worker asks for it by name. One said to a worker
@@ -1765,9 +1772,36 @@ shares the quest, so one refused or held up after has taken it back
 all the same, and what the worker wrote that this machine hadn't
 taken by then comes no longer. The share's answer says which stands,
 as `writing`, and a share with neither flag that finds a machine
-writing says on stderr that it leaves it so. Of a quest given to
-write, the files of its record the worker holds other than this
-machine's copy are asked for whole, eight at a time and the
+writing says on stderr that it leaves it so. A
+worker given a quest, but not to write, reads it, and is sent
+nothing of the quest's handover, which holds the carries of the seats
+that write it, and no attachment larger than 256 KiB, the source's
+`READER_LARGEST`: neither is said at a look nor sent for a `Want`.
+Three such files are sent it all the same: a gate's or a lend's
+result, since its ask waits on it; a scratch file it asked for by
+`Name`; and one it has said it holds as this end does, as it does
+the request and the bundle of a gate it asked. A file of over 16 MiB
+that stays home so is judged by this rule alone, and the log says
+nothing of its size. The node's log says how many of a quest's files
+stay home and their bytes in all at the first look that leaves one
+home, and nothing of those that join them later, until the link
+ends, says the quest to that worker no longer, or has said them to
+it, given the quest to write. Given the quest to write, as a carry
+and a lane's start give a seat its own quest, the worker is said
+each of them at the next look that stands, as any worker given it
+to write is, so one of over 16 MiB that no carry names is withheld
+still; and with them each it asked for while it only read. Such an
+ask is answered nothing, and the node's log says the first, naming
+the file and the worker, and no other of the quest on that link
+until a look says the quest to that worker no longer or has said it
+what stays home so. What it held of them before is kept up no
+longer, so an attachment that grows past the bound once it has
+crossed is a stale copy there, unsaid and sent for no ask as the
+rest are, and it is taken away only by a deletion here, which is
+said to a reader as any other, sending nothing. An attachment that
+shrinks to the bound is sent again. Of a quest given to write, the
+files of its record the worker holds other than this machine's copy
+are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
@@ -2510,8 +2544,9 @@ the quest was offered:
   carries of the seats that write the quest, and what a reader reads
   of its attachments, a brief, a rows file or a map, is smaller.
   Every other file is counted for it as for any worker. The link
-  sends such a worker both kinds all the same, so its wait may end
-  before they have crossed;
+  sends such a worker neither kind, but a gate's or a lend's result,
+  one it named and one it holds already, and the wait leaves those
+  out with the rest;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the
