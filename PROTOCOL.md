@@ -1104,9 +1104,14 @@ its turn, until the link is made again. The file refused as the quest
 filled is waited on all the while, so a worker leaving is held, its
 handover saying the quest is past what a worker may write here,
 rather than let go with files only it holds. A worker's file at a
-path longer than 1,024 bytes, or with a name in it longer than 128,
-isn't taken either, which the log says, so no write fails for its
-path's length with its folders made and nothing counted. A file is
+path longer than 512 bytes, or with a name in it longer than 128,
+isn't taken either, so no write fails for its path's length with its
+folders made and nothing counted: 512 is half what a Mac takes of a
+whole path. One the worker says it holds is never asked for, and is
+waited on as the file of a full quest is, until the worker says it
+holds it no longer; the log names the first of a quest on a link, and
+the quest's sessions are told once a link, without its name. Neither
+is waited on once the writing is taken back from the worker. A file is
 judged by the
 bytes that crossed and counted by what is written, so the count may
 pass the bound by one file. The count goes with the ledger as the

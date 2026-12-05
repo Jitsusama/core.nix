@@ -468,8 +468,11 @@ const WRITTEN_AT_LEAST: u64 = 4 << 10;
 /// once the folders it names are made, which nothing would then count.
 const WORKER_NAME: usize = 128;
 
-/// The longest path, in bytes, a worker may write under a record.
-const WORKER_PATH: usize = 1024;
+/// The longest path, in bytes, a worker may write under a record: half
+/// the 1,024 a Mac takes of a whole path, the least of any disk a node
+/// runs on, which leaves the record's own path and a staged name the
+/// other half.
+const WORKER_PATH: usize = 512;
 
 /// Whether `path` is longer than a worker may write: in all, past
 /// [`WORKER_PATH`], or in any one name, past [`WORKER_NAME`].
@@ -707,6 +710,12 @@ pub struct Exchange {
     /// waited on ([`Self::waited_on`]) and the worker never let go
     /// holding it.
     full: BTreeMap<String, String>,
+    /// The files this link's worker says it holds of each quest's record
+    /// at a path longer than a worker may write ([`too_long`]): never
+    /// asked for, and waited on as a full quest's file is
+    /// ([`Self::refuses_long`]). A quest stays named once any was, so
+    /// its sessions are told once a link.
+    long: BTreeMap<String, BTreeSet<String>>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -987,6 +996,7 @@ impl Exchange {
             beside_as: BTreeMap::new(),
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
+            long: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
@@ -1132,6 +1142,48 @@ impl Exchange {
         self.worker && self.places.given_to_write(&self.other, id)
     }
 
+    /// Whether file `key` of quest `id`'s record, which the worker says
+    /// it holds at `shared`, is at a path longer than a worker may write
+    /// ([`too_long`]): one never asked for, since it would be refused as
+    /// it came, and waited on ([`Self::waited_on`]), so a worker leaving
+    /// isn't let go with a file only it holds. The log names the first
+    /// of a quest on this link and the quest's sessions are told once a
+    /// link, never in the worker's words. No more than [`MOST_FILES`] of
+    /// a quest are kept to wait on.
+    fn refuses_long(&mut self, id: &str, key: &str, shared: &Shared) -> bool {
+        if !too_long(&shared.path) {
+            return false;
+        }
+        let first = !self.long.contains_key(id);
+        let kept = self.long.entry(id.to_owned()).or_default();
+        if kept.len() < usize::try_from(MOST_FILES).unwrap_or(usize::MAX) {
+            kept.insert(key.to_owned());
+        }
+        if !first {
+            return true;
+        }
+        let other = self.other.clone();
+        said!(
+            "{other}, a worker, holds {} of {} at a path longer than a worker may write, \
+             {WORKER_PATH} bytes in all and {WORKER_NAME} a name, so neither it nor any \
+             other so named is asked for on this link, and {other} is waited on for each",
+            crate::declared::controls_escaped(&shared.path),
+            crate::declared::controls_escaped(id),
+        );
+        self.tell(
+            id,
+            &format!(
+                "{other}, a worker given {id} to write, holds a file of its record at a \
+                 path longer than a worker may write, {WORKER_PATH} bytes in all and \
+                 {WORKER_NAME} a name, so it isn't taken on {here}, whose log names it. It \
+                 is on {other} alone, which is held at its leaving until the file is \
+                 renamed or removed there.",
+                here = self.machine,
+            ),
+        );
+        true
+    }
+
     /// The files of quest `id`'s record that the worker given it to write
     /// says it holds other than this end's copy, whatever version it
     /// says, asked for whole: each is taken or put beside this end's as it
@@ -1160,6 +1212,9 @@ impl Exchange {
             if let Some(queued) = self.to_want.get_mut(id) {
                 queued.remove(key);
             }
+            if let Some(long) = self.long.get_mut(id) {
+                long.remove(key);
+            }
             // Only a file that crosses is asked, so no name a worker says
             // reaches past the quest's own, nor what is beside its copy.
             let Some(shared) =
@@ -1171,6 +1226,7 @@ impl Exchange {
             if theirs.hash.as_deref().is_none_or(|hash| !is_hash(hash))
                 || self.is_untrue(&file, theirs)
                 || ledger.state_of(key).hash == theirs.hash
+                || self.refuses_long(id, key, &shared)
             {
                 continue;
             }
@@ -1832,6 +1888,9 @@ impl Exchange {
                 if self.full.contains_key(quest) {
                     said.push("past what a worker may write here".to_owned());
                 }
+                if self.long.get(quest).is_some_and(|long| !long.is_empty()) {
+                    said.push("at paths longer than a worker may write".to_owned());
+                }
                 format!("{quest} ({})", said.join(", "))
             })
             .collect();
@@ -1850,10 +1909,16 @@ impl Exchange {
             files.extend(queued.iter().map(|file| (quest.as_str(), file.as_str())));
         }
         // A quest its worker has written all it may of counts the file
-        // refused as it filled: nothing more of it is asked, yet the
-        // worker holds what this end doesn't.
-        let full = self.full.iter();
+        // refused as it filled, and each file at a path too long to
+        // write: none is asked for, yet the worker holds what this end
+        // doesn't. Only while the worker may write the quest, so taking
+        // the writing back lets a worker held so go.
+        let written = |quest: &String| self.writes(quest);
+        let full = self.full.iter().filter(|(quest, _)| written(quest));
         files.extend(full.map(|(quest, file)| (quest.as_str(), file.as_str())));
+        let long = self.long.iter().filter(|(quest, _)| written(quest));
+        let long = long.flat_map(|(quest, files)| files.iter().map(move |file| (quest, file)));
+        files.extend(long.map(|(quest, file)| (quest.as_str(), file.as_str())));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
         for (quest, kept) in self.refused_holds.iter().chain(&self.held_back) {
@@ -2522,6 +2587,7 @@ impl Exchange {
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.full.remove(id);
+        self.long.remove(id);
         self.held_journeys.remove(id);
         self.watch.forget(id);
         self.above_again = true;
@@ -3354,7 +3420,9 @@ impl Exchange {
         // A worker is asked only what it was given to write, and nothing
         // once it wrote all it may: once the writing is taken back or
         // the bound reached, what it would send is refused as it comes,
-        // so none of it is asked or waited on any longer.
+        // so none of it is asked any longer. What was refused as the
+        // quest filled is waited on still, while the worker may write it
+        // ([`Self::waited_on`]).
         if self.worker && (!self.writes(id) || self.full.contains_key(id)) {
             self.to_want.remove(id);
             self.wanted.retain(|(quest, _), _| quest != id);
