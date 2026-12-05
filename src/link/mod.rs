@@ -22134,8 +22134,16 @@ mod tests {
         skiff: &Memory,
         dir: &std::path::Path,
     ) -> (ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
+        a_worker_steered_by(skiff, steering(dir))
+    }
+
+    /// Skiff's end of a link a worker dialled, begun as `starting`
+    /// says, and the worker's end of it.
+    fn a_worker_steered_by(
+        skiff: &Memory,
+        starting: Starting,
+    ) -> (ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
         let store = skiff.clone();
-        let starting = steering(dir);
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         tokio::spawn(async move {
@@ -23046,6 +23054,413 @@ mod tests {
             "",
             "a worker's replies in a talk of a session osprey holds aren't kept"
         );
+    }
+
+    /// A worker's word of its session `id`, listing `addresses`.
+    fn present_as(id: &str, addresses: &[&str]) -> Frame {
+        Frame::Presence {
+            session: id.to_owned(),
+            body: json!({"session": id, "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    // A session answers to the addresses it lists, and its id, as the
+    // mesh writes one, is none of them. A worker's replies were held
+    // to its sessions' ids, so none in a talk of an address was kept,
+    // and what a room's session answered a steer never came back (the
+    // round on #992, F5).
+    #[tokio::test]
+    async fn a_workers_replies_reach_a_talk_of_an_address_its_session_lists() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        for address in ["SAK9FZ", "0A1B2C3D", "OSPR01", "HERON1"] {
+            steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        let ospreys = json!({"session": "ospr01", "addresses": ["OSPR01"]});
+        skiff
+            .put_presence("ospr01", "osprey", &ospreys)
+            .expect("osprey's session kept");
+        let (_far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+
+        let replies = |address: &str, lines: &str| {
+            Frame::Replies(Replies {
+                address: address.to_owned(),
+                id: "t1".to_owned(),
+                from: 0,
+                lines: lines.to_owned(),
+            })
+        };
+        let id = "0199c0de-7204-733d-811e-00000a1b2c3d";
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                // It lists osprey's session's address too, which it is
+                // kept without.
+                present_as(id, &["SAK9FZ", "0A1B2C3D", "OSPR01"]),
+                replies("OSPR01", "{\"posing\":true}\n"),
+                replies("HERON1", "{\"posing\":true}\n"),
+                replies("0A1B2C3D", "{\"second\":true}\n"),
+                replies("SAK9FZ", "{\"done\":true}\n"),
+            ],
+        )
+        .await;
+
+        let talk = |address: &str| steer::replies(&inboxes, address, "t1").expect("a talk");
+        until_file(&talk("SAK9FZ"), "{\"done\":true}\n").await;
+        assert_eq!(
+            std::fs::read_to_string(talk("0A1B2C3D")).expect("its second talk reads"),
+            "{\"second\":true}\n",
+            "each address it lists is one it answers to"
+        );
+        for (address, why) in [
+            ("OSPR01", "an address a session osprey holds answers to"),
+            ("HERON1", "an address no session of its own lists"),
+        ] {
+            assert_eq!(
+                std::fs::read_to_string(talk(address)).expect("the talk reads"),
+                "",
+                "a worker's replies in a talk of {why} aren't kept"
+            );
+        }
+    }
+
+    // The talks a worker is told of were held to the sessions its link
+    // had kept, which as a link opens is none, so no worker was told
+    // of a talk and one a link dropped under was followed no more.
+    #[tokio::test]
+    async fn a_worker_is_told_the_talks_of_the_sessions_kept_through_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        for address in ["SAK9FZ", "OSPR01", "WCJQSG", "BOTH01"] {
+            steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        // As an earlier link with each left them, tern's out of reach
+        // since its link dropped, beside a session of skiff's own that
+        // has come to answer to a name tern's was kept listing.
+        let id = "0199c0de-7204-733d-811e-00000a1b2c3d";
+        let terns = json!({"session": id, "addresses": ["SAK9FZ", "BOTH01"]});
+        let ospreys = json!({"session": "ospr01", "addresses": ["OSPR01"]});
+        let own = json!({"session": "skf01", "addresses": ["WCJQSG", "BOTH01"]});
+        skiff.put_presence(id, "tern", &terns).expect("kept");
+        store::out_of_reach(&skiff, "tern", 1, None);
+        skiff
+            .put_presence("ospr01", "osprey", &ospreys)
+            .expect("kept");
+        skiff.start_here("skf01", own, true);
+        // A home node's end, as a worker's link is: it holds the end
+        // of a session a worker's Have leaves out rather than carrying
+        // it out at once, and tern says the Have of a node replaced,
+        // which names none.
+        let starting = Starting {
+            relays: true,
+            ..steering(dir.path())
+        };
+        let (far_reading, mut far_writing) = a_worker_steered_by(&skiff, starting);
+        says(&mut far_writing, &opening("tern")).await;
+
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Follow { .. })).await;
+        let Some(Frame::Follow { talks }) = heard.last() else {
+            panic!("no talks were told: {heard:?}");
+        };
+        let told: Vec<&str> = talks.iter().map(|talk| talk.address.as_str()).collect();
+        assert_eq!(
+            told,
+            ["SAK9FZ"],
+            "only the talk of its own session: none of osprey's, of skiff's own, or of a \
+             name a session of skiff's answers to as well"
+        );
+        // Told of it, tern replies ahead of its session's presence,
+        // which a node replaced under a talk says seconds on.
+        let on = "{\"on\":true}\n";
+        let replies = Frame::Replies(Replies {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            from: 0,
+            lines: on.to_owned(),
+        });
+        says(&mut far_writing, &[replies]).await;
+        until_file(
+            &steer::replies(&inboxes, "SAK9FZ", "t1").expect("a talk"),
+            on,
+        )
+        .await;
+    }
+
+    // A reply was to be held to what its session listed as it was last
+    // kept, so a worker went on writing in a talk of a name it had
+    // given up, or that a session elsewhere had come to answer to: it
+    // is judged as any word of a worker's is, by who answers to the
+    // name as it comes (the round on this change, F1, F8 and F13).
+    #[tokio::test]
+    async fn a_workers_reply_is_judged_by_who_answers_to_its_talk_as_it_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        for address in ["RPLY01", "RPLY02", "RPLY03"] {
+            steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        let (far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+        let mut lines = BufReader::new(far_reading).lines();
+        // Each line is eight bytes, so `from` counts them.
+        let replies = |address: &str, from: u64, lines: &str| {
+            Frame::Replies(Replies {
+                address: address.to_owned(),
+                id: "t1".to_owned(),
+                from,
+                lines: lines.to_owned(),
+            })
+        };
+        let talk = |address: &str| steer::replies(&inboxes, address, "t1").expect("a talk");
+        let read = |address: &str| std::fs::read_to_string(talk(address)).expect("it reads");
+        let id = "0199c0de-7204-733d-811e-00000a1b2c4e";
+        let mut said = opening("tern").to_vec();
+        said.push(present_as(id, &["RPLY01", "RPLY02", "RPLY03"]));
+        said.extend(
+            ["RPLY01", "RPLY02", "RPLY03"].map(|address| replies(address, 0, "{\"a\":1}\n")),
+        );
+        says(&mut far_writing, &said).await;
+        until_file(&talk("RPLY03"), "{\"a\":1}\n").await;
+
+        // A session of osprey's comes to answer to one of its names,
+        // and tern says nothing of its own again.
+        let ospreys = json!({"session": "rply-osprey", "addresses": ["RPLY02"]});
+        skiff
+            .put_presence("rply-osprey", "osprey", &ospreys)
+            .expect("osprey's session kept");
+        let said = ["RPLY02", "RPLY03"].map(|address| replies(address, 8, "{\"b\":2}\n"));
+        says(&mut far_writing, &said).await;
+        until_file(&talk("RPLY03"), "{\"a\":1}\n{\"b\":2}\n").await;
+        assert_eq!(
+            read("RPLY02"),
+            "{\"a\":1}\n",
+            "a reply was kept in a talk of a name a session elsewhere answers to since"
+        );
+
+        // It says its session again, listing one name the less.
+        let said = [
+            present_as(id, &["RPLY03"]),
+            replies("RPLY01", 8, "{\"b\":2}\n"),
+            replies("RPLY03", 16, "{\"c\":3}\n"),
+        ];
+        says(&mut far_writing, &said).await;
+        until_file(&talk("RPLY03"), "{\"a\":1}\n{\"b\":2}\n{\"c\":3}\n").await;
+        assert_eq!(
+            read("RPLY01"),
+            "{\"a\":1}\n",
+            "a reply was kept in a talk of a name its session lists no more"
+        );
+
+        // Osprey's session ends, and tern's lists the name again: the
+        // reply dropped is asked for again from where skiff's copy
+        // ends, or what tern says after it would leave a gap and the
+        // talk go silent for as long as the link stands.
+        skiff
+            .remove_presence("rply-osprey", "osprey")
+            .expect("osprey's session let go");
+        says(&mut far_writing, &[present_as(id, &["RPLY02", "RPLY03"])]).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        let heard = heard_until(&mut lines, again).await;
+        let Some(Frame::Follow { talks }) = heard.last() else {
+            panic!("the talk wasn't asked for again: {heard:?}");
+        };
+        let told: Vec<(&str, u64)> = talks
+            .iter()
+            .map(|talk| (talk.address.as_str(), talk.has))
+            .collect();
+        assert_eq!(
+            told,
+            [("RPLY02", 8)],
+            "only the talk a reply was dropped in"
+        );
+        says(
+            &mut far_writing,
+            &[replies("RPLY02", 8, "{\"b\":2}\n{\"c\":3}\n")],
+        )
+        .await;
+        until_file(&talk("RPLY02"), "{\"a\":1}\n{\"b\":2}\n{\"c\":3}\n").await;
+    }
+
+    // A worker says what it likes. The talks a reply was dropped in
+    // were kept by count alone and never let go, so sixty-four its
+    // session would never hold again switched the asking off for its
+    // link (the re-read on this change, F8 and F15). Each reading here
+    // is whole, so nothing but the replies fills what is kept (the
+    // round after, F17 to F20).
+    #[tokio::test]
+    async fn a_dropped_reply_is_asked_for_again_past_a_flood_of_talks() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        let flood: Vec<String> = (0..64).map(|n| format!("FLOOD{n:02}")).collect();
+        for address in flood.iter().map(String::as_str).chain(["KEPT01"]) {
+            steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        // A session of osprey's answers to the name tern's lists, so
+        // the talk is none of tern's as its link opens, nor as it
+        // replies in it.
+        let ospreys = json!({"session": "kept-osprey", "addresses": ["KEPT01"]});
+        skiff
+            .put_presence("kept-osprey", "osprey", &ospreys)
+            .expect("osprey's session kept");
+        let (far_reading, mut far_writing) = a_worker_steering(&skiff, dir.path());
+        let mut lines = BufReader::new(far_reading).lines();
+        let reply = |address: &str| {
+            Frame::Replies(Replies {
+                address: address.to_owned(),
+                id: "t1".to_owned(),
+                from: 0,
+                lines: "{\"a\":1}\n".to_owned(),
+            })
+        };
+        let id = "0199c0de-7204-733d-811e-00000a1b2c4f";
+        let mut said = opening("tern").to_vec();
+        said.push(present_as(id, &["KEPT01"]));
+        said.extend(flood.iter().map(|address| reply(address)));
+        said.push(reply("KEPT01"));
+        // Its session said again, by a name more, marks that all
+        // before it was taken.
+        said.push(present_as(id, &["KEPT01", "KEPT02"]));
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|one| {
+                one.session == id
+                    && one.body["addresses"]
+                        .as_array()
+                        .is_some_and(|listed| listed.contains(&json!("KEPT02")))
+            })
+        })
+        .await;
+        let talk = steer::replies(&inboxes, "KEPT01", "t1").expect("a talk");
+        assert_eq!(
+            std::fs::read_to_string(&talk).expect("it reads"),
+            "",
+            "a reply was kept in a talk of a name a session elsewhere answers to"
+        );
+
+        // Osprey's ends and tern's lists the name again: the talk is
+        // tern's own, and is asked for though sixty-four were dropped
+        // in before it.
+        skiff
+            .remove_presence("kept-osprey", "osprey")
+            .expect("osprey's session let go");
+        says(&mut far_writing, &[present_as(id, &["KEPT01"])]).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        let heard = heard_until(&mut lines, again).await;
+        let Some(Frame::Follow { talks }) = heard.last() else {
+            panic!("the talk wasn't asked for again: {heard:?}");
+        };
+        let told: Vec<(&str, u64)> = talks
+            .iter()
+            .map(|talk| (talk.address.as_str(), talk.has))
+            .collect();
+        assert_eq!(told, [("KEPT01", 0)], "only the talk that is its own");
+        says(&mut far_writing, &[reply("KEPT01")]).await;
+        until_file(&talk, "{\"a\":1}\n").await;
+    }
+
+    // A reading of presence that came up short says nothing of the
+    // sessions it leaves out, so by one no talk is a worker's own:
+    // none is told as its link opens, and a reply is dropped. Neither
+    // may outlast the reading. The talks were told by the link's own
+    // list, empty as it opens, and never again (the re-read on this
+    // change, F14, and the round after, F17 to F20).
+    #[tokio::test]
+    async fn a_short_reading_keeps_a_workers_talks_from_it_only_until_a_whole_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let inboxes = dir.path().join("inboxes");
+        for address in ["SAK9FZ", "BOTH01"] {
+            steer::open_talk(&inboxes, address, "t1").expect("its talk opened");
+        }
+        let skiff = Memory::default();
+        // Tern's session as an earlier link left it, beside one of
+        // osprey's that answers to a name it lists and can't be read
+        // for a while: by what is read, both talks look tern's own.
+        let id = "0199c0de-7204-733d-811e-00000a1b2c5a";
+        let terns = json!({"session": id, "addresses": ["SAK9FZ", "BOTH01"]});
+        let ospreys = json!({"session": "ospr01", "addresses": ["BOTH01"]});
+        skiff.put_presence(id, "tern", &terns).expect("kept");
+        store::out_of_reach(&skiff, "tern", 1, None);
+        skiff
+            .put_presence("ospr01", "osprey", &ospreys)
+            .expect("kept");
+        skiff.refuse_presences(&["ospr01"]);
+        let starting = Starting {
+            relays: true,
+            ..steering(dir.path())
+        };
+        let (far_reading, mut far_writing) = a_worker_steered_by(&skiff, starting);
+        let mut lines = BufReader::new(far_reading).lines();
+        // Its session said again, listing one name more, marks that
+        // all before it was taken: first, that the link has opened.
+        let taken = |listed: usize| {
+            until(&skiff, move |store| {
+                store.presences().iter().any(|one| {
+                    one.session == id
+                        && one.body["addresses"]
+                            .as_array()
+                            .is_some_and(|names| names.len() == listed)
+                })
+            })
+        };
+        let mut said = opening("tern").to_vec();
+        said.push(present_as(id, &["SAK9FZ", "BOTH01", "MARK01"]));
+        says(&mut far_writing, &said).await;
+        taken(3).await;
+
+        // Osprey's reads again. The first tern hears of any talk is
+        // of the one no session elsewhere answers to.
+        skiff.refuse_presences(&[]);
+        let told = |heard: Vec<Frame>| match heard.last() {
+            Some(Frame::Follow { talks }) => talks
+                .iter()
+                .map(|talk| (talk.address.clone(), talk.has))
+                .collect::<Vec<_>>(),
+            _ => panic!("no talk was told: {heard:?}"),
+        };
+        let follow = |frame: &Frame| matches!(frame, Frame::Follow { .. });
+        assert_eq!(
+            told(heard_until(&mut lines, follow).await),
+            [("SAK9FZ".to_owned(), 0)],
+            "its own talk, told once a whole reading judged it, and no other before"
+        );
+
+        // By a reading short again a reply in that talk is dropped,
+        // and the talk is asked for anew once one is whole.
+        skiff.refuse_presences(&["ospr01"]);
+        let reply = Frame::Replies(Replies {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            from: 0,
+            lines: "{\"a\":1}\n".to_owned(),
+        });
+        let marked = present_as(id, &["SAK9FZ", "BOTH01", "MARK01", "MARK02"]);
+        says(&mut far_writing, &[reply.clone(), marked]).await;
+        taken(4).await;
+        let talk = steer::replies(&inboxes, "SAK9FZ", "t1").expect("a talk");
+        assert_eq!(
+            std::fs::read_to_string(&talk).expect("it reads"),
+            "",
+            "a reply was kept by a reading that came up short"
+        );
+        skiff.refuse_presences(&[]);
+        assert_eq!(
+            told(heard_until(&mut lines, follow).await),
+            [("SAK9FZ".to_owned(), 0)],
+            "the talk a reply was dropped in, asked for from where this end's copy ends"
+        );
+        says(&mut far_writing, &[reply]).await;
+        until_file(&talk, "{\"a\":1}\n").await;
     }
 
     #[tokio::test]
