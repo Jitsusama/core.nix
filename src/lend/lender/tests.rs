@@ -15,6 +15,8 @@ use super::*;
 mod asked_again;
 mod draining;
 mod feeding;
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+mod kept;
 mod spending;
 
 /// Longer than any of these waits should take, so a test fails rather
@@ -1456,6 +1458,41 @@ fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
     a_handed_lend_ends_for_good_with_a_link_and_stands_a_day_with_none();
     lends_past_a_hands_time_are_noted_and_said_at_their_pace();
     a_lend_given_back_or_charged_to_an_older_hand_is_left_out();
+    a_handed_lends_day_is_the_longer_of_the_clocks_and_the_machines_running();
+}
+
+/// Pins of the day a hand stands with no link, weighed by the clock
+/// too, which a machine asleep still counts.
+fn a_handed_lends_day_is_the_longer_of_the_clocks_and_the_machines_running() {
+    let day = i64::try_from(HANDED_APART_MOST.as_secs()).expect("a day's seconds");
+    let ended = || said_of("has ended, a day on with no link reaching osprey");
+    let before = ended().len();
+
+    let asleep = Seen::new(false);
+    asleep.lender.handed_earlier_by_clock(day - 60);
+    assert!(
+        asleep.stands(Duration::ZERO),
+        "a minute short of a day on by the clock, it stands"
+    );
+    asleep.lender.handed_earlier_by_clock(60);
+    assert!(
+        !asleep.stands(Duration::ZERO),
+        "and a day on by the clock it has ended, though the machine ran none of it"
+    );
+    let lines = ended();
+    assert_eq!(lines.len(), before + 1, "which the log says: {lines:?}");
+    assert!(
+        lines.last().is_some_and(|line| line.contains("24h00m ago")),
+        "with how long ago by the clock: {lines:?}"
+    );
+
+    let set_back = Seen::new(false);
+    set_back.lender.handed_earlier_by_clock(-day);
+    assert!(set_back.stands(nearly(HANDED_APART_MOST)));
+    assert!(
+        !set_back.stands(HANDED_APART_MOST),
+        "a clock set back a day doesn't carry it past a day of the machine's running"
+    );
 }
 
 /// A lender handed a lend that stands an hour with a link, told how

@@ -1111,12 +1111,36 @@ The lines are:
     is pulled when asked and never pushed. `by` is who asked the
     asking end's node, in its words, which the answering end's log
     says and nothing weighs.
-    The other end answers only where this end is its worker, or a
-    machine its node made which its way in releases, as for a lend;
-    any other end is refused. A machine that declares itself a worker
-    refuses it too, as it does whatever else is asked, of an end that
-    didn't make it and has yet to say what its machine declares.
-    And it answers only for a quest this end reaches by the answering
+    The other end answers where this end is its worker, or a
+    machine its node made which its way in releases, as for a lend.
+    A machine that declares itself a worker refuses it, as it does
+    whatever else is asked, of an end that didn't make it and has
+    yet to say what its machine declares.
+    Where both machines declare themselves workers and neither made
+    the other, as two rooms that link each other, the other end
+    answers this one as a machine beside it: only for a quest it
+    shares still in its own right which the machine that made it
+    said this end was given too
+    ([A Shared Quest](#a-shared-quest), `given`), by that record on
+    its own disk and never by this end's word. The record is read
+    under this end's name, so the name must be more than its
+    hello's: its link came in by a key pinned to it. A link the
+    answering machine dialled proves an address and no name, so of
+    two rooms the one that dialled answers the other none yet, and
+    says so: between two rooms the larger name dials, so a room
+    with the smaller name is refused by one with a larger, until a
+    dialled line its maker told a room is taken for proof too.
+    Nothing under or above such a quest is reached through
+    it, a record the answering machine can't look at, or last kept
+    with a fault, is no yes, and any other quest is refused in one
+    line, the same whether it is held there or not. Until the
+    answering machine's own node has said what it declares, it
+    refuses a machine beside it as one to `ask again`. So a room
+    reads a quest it was given from a room beside it while the
+    machine that made them both can't be reached, once a room's
+    node asks one. Any other end is refused.
+    A worker, or a machine made, is answered only for a quest it
+    reaches by the answering
     machine's own marks, never by the id it asks with alone: a quest
     it was given that is shared still in its own right, and one under
     such a quest that no worker began, as the READMEs there name each
@@ -2711,7 +2735,15 @@ in that proved it: where each machine is let in by a key pinned to its
 name, as a room lets them in, no other says it is the maker. Said by
 any other end, `given` is no record, a sibling's own word of itself
 least of all: nothing is kept or taken out, and the log says so once a
-link. No ask is answered by it yet.
+link. By that record alone a room answers a room beside it for a quest
+both were given ([A Link](#a-link), `Hypha`), so it is as fresh as the
+maker's last word: a machine taken out of a quest's set while no link
+to the maker stands is answered until the maker says the set again.
+A record kept with a fault leaves a file `siblings-unkept` beside it
+until one is next kept with none, and no ask is answered by the record
+while that file is there, nor while `made-by` can't be read or names
+no machine; a folder of the record that is a link is no record. Where
+the disk takes no file at all, the record stands as it was.
 
 Nothing is kept of what the other end says of a quest while none is
 shared with it. A link ends, and is dialled again, where its ends
@@ -7781,7 +7813,8 @@ budgets name no `key` command. It takes one only from that link's
 own end, by the path its asks come, and refuses a client of its
 socket that names the machine, saying so in its log once, so no
 process of the account can put its own budget and upstream in place.
-It keeps it in memory alone, never on disk or in a log, for 25
+It keeps it in memory, and in one file kept in memory as said below,
+never on disk or in a log, for 25
 minutes past the last it was handed while a link reaches the lender,
 so a lender that stops handing can't leave one standing; each it
 takes replaces the last whole, and
@@ -7812,10 +7845,14 @@ day's count, counted as before by the UTC day, until a day past the
 last its node took it, when the log says it ended. That day spans two
 UTC days, so a machine out of reach may make up to twice
 `requests_a_day` and spend up to twice `usd_a_day` before it ends. It
-is a day of the machine's running, one asleep counting none of it,
-and where the lender dialled the link it runs from when that link
-last gave the node what it held, as it does each time the node starts
-again, which may be later than the lender said it.
+is a day by the clock or of the machine's running, whichever says
+longer, so a machine asleep still counts it and a clock set back
+doesn't stretch it while its node runs. Across a node's start the
+clock alone says how old it is, so one set back between a hand and
+that start stretches the day by as much, and never by more than the
+hand's age then. Where the lender dialled the link it runs from
+when that link last gave the node what it held, as it does each time
+the node starts again, which may be later than the lender said it.
 
 The node's log says that it lends so at the first lend made past the
 25 minutes, with how long ago it was handed and that no link reaches
@@ -7832,9 +7869,37 @@ machine no link reaches, and a lender whose node or machine is
 stopped is one no link reaches. So stopping it is no cut, and a
 budget cut on it bites there only once a link is back or the day
 ends, though `mycelium lend cut` run on the borrowing machine still
-cuts it at once. A node that starts again holds nothing until it is
-handed one again, which a link its lender dialled does as the node
-takes its asks.
+cuts it at once.
+
+A node that starts again holds what the node before it was handed,
+as old as it was, so one started while no link reaches its lender
+goes on lending: only on a machine no person works on
+(`--unattended`) whose sessions run as another account than its
+node's, as a room's do. Each hand such a node takes it writes whole to
+`handed.json` in the `mycelium` folder of its login's runtime folder,
+beside its sockets: a file of mode 600 in a folder of mode 700, its
+account's alone, read once as a node starts. The file holds the key
+and is held again unasked, and only there can nothing but the node
+have written it or read it. Anywhere else a process of the node's own
+account could put its own budget and upstream in place by writing
+one, which a client of its socket is refused, so there nothing is
+written, one found is removed unread, the log saying why, and a node
+that starts again holds nothing until it is handed again.
+It is written only where the system itself says that folder is kept
+in memory, on a tmpfs or a ramfs, as a room's is, though a tmpfs's
+pages may be written to swap where the machine has one; where the
+system can't say, as off Linux, nothing
+is written, the log says so once, and a node that starts again holds
+nothing until it is handed again, which a link its lender dialled
+does as the node takes its asks. The file is removed when what was
+handed is taken back, is replaced by one the node refuses, or is
+found ended as a lend is next asked. One whose node is asked no lend
+after it ended stays until its machine restarts, or until a node
+that starts finds it a day old and removes it. One that fails a check,
+of its owner, its mode, its folder, its age, its shape or the lend it
+names, or that is a link, is removed unread, and the log says which
+check and never what the file held. The tokens fed with a hand are
+never in it, and a machine that restarts keeps none of it.
 
 A machine that falls back counts a lend on both machines, so in a day
 it may make up to twice `requests_a_day` and spend up to twice
@@ -11246,6 +11311,48 @@ machine. `hold` is the same as `holds`, and the older spellings,
 work. The holder is its own process, in a session of its own, rather
 than the node's: restarting the node's service stops everything the node
 started, and a closing window hangs up on its own session only.
+
+`mycelium attach <name>`, where no hold of this login's has or had
+`<name>` as its id, joins a session by its cell's name. It reads the
+node's cells, finds the one `<name>` names as `mycelium cells <name>`
+does, by its address in either case or by words of its title, which
+are one argument, and reads that session in the node's `Sessions`
+and the node's own machine in its `Machine` (The Socket), each
+answer whole within four seconds. A session on another machine is
+joined by becoming its `attach` words, which its node builds, so it
+is joined on whichever machine holds it. One on the node's own
+machine is joined by this command itself and its `attach` is never
+read: a session in a pi host there is given the words its presence
+says view it, which are that session's own text. So one held there
+is joined as `attach <id>` joins its hold, and one in a pi host
+there as `mycelium attach --host <key> --session <conversation>`
+does, ending as that does, 3 once its host releases the
+conversation and 69 where no host answers. Where a session runs is
+its node's word, never its presence's. It first says which session
+the name picked and what of it is joined, as `mycelium: joining
+FAR001 (Far Harbour) on tern, held as 5e55aaaa` or `..., in its pi
+host work-attended as c0ffee`, since a title, a hold and a
+conversation are a peer's text. A hold's
+id comes first: one held here is joined as before, and one that
+ended here says how, whatever cell goes by the same name. A word
+shaped as a hold's id, eight digits of lower-case hex, names a hold
+alone and is looked for in no cell: the words a node says join a
+hold here are this command with that id, which a window keeps past
+its hold, and a cell's address is said in capitals. A name
+that picks no session to join runs nothing and exits 1, saying why: that
+nothing is held as it and no cell is named it, or why no cell could
+be read; `<name> could be A or B` where several go by it, as every
+session of one quest does by its title; that the cell is a machine,
+a receptor or a builder, and only a session is joined; that the
+session isn't held, so only its own window joins it; that it is
+held, or in a pi host, on a machine no link of this node's reaches
+now; that its host says no conversation to join it by, or is no
+host of this realm; that its node didn't say its sessions or its
+machine; that it went as it was read; or that the words that join
+it didn't run, naming them. One picked whose hold has gone says, as
+`attach <id>` does, that nothing is held as it. `holds <name>
+attach` reads the same. An attach asked through a machine's link
+key takes a hold's id alone.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",

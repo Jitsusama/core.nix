@@ -12,7 +12,8 @@
 //! process, for a link it keeps, or over the connection carrying its
 //! asks, for one the other machine dialled ([`super::carried`]). The node
 //! takes it only from there, and only from the machine it borrows from,
-//! and keeps it in memory alone, for
+//! and keeps it in memory, and through its own start in a file kept
+//! in memory ([`crate::lend::lender`]), for
 //! [`crate::lend::lender::HANDED_LASTS`] past the last it was handed
 //! while a link reaches its lender, and for up to
 //! [`crate::lend::lender::HANDED_APART_MOST`] while none does.

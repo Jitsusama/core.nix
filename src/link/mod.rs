@@ -482,7 +482,9 @@ pub enum Frame {
     /// says it ([`hyphae`]). Sent only to an end that said it `hyphae`.
     /// Answered by [`Frame::Started`], and only where the asking end is
     /// a worker of this machine or a machine its node made, and reaches
-    /// the quest by this machine's own marks ([`hyphae::reaches`]).
+    /// the quest by this machine's own marks ([`hyphae::reaches`]), or
+    /// is a machine beside this one that the machine that made this
+    /// one said was given the quest too ([`hyphae::reaches_beside`]).
     Hypha {
         /// Which ask, so what it answers finds it.
         ask: u64,
@@ -2415,6 +2417,70 @@ fn lends_to(starting: Option<&Starting>, borrows: bool) -> Lending {
     }
 }
 
+/// How an end that asks this one for a quest stands to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    /// It is this machine's worker, or a machine its node made, and
+    /// is answered by what this machine gave it.
+    Given,
+    /// It is a machine beside this one, answered by what the machine
+    /// that made this one said both were given.
+    Is,
+    /// It would be one beside, once this machine's own node says
+    /// what it declares.
+    NotYet,
+    /// It would be one beside, had its link come in by its own key:
+    /// its name is its hello's word alone.
+    Unproven,
+    /// It is neither, and is answered no quest.
+    Neither,
+}
+
+impl Beside {
+    /// Why `other` is answered no quest by `here`, where it isn't.
+    fn refusal(self, here: &str, other: &str) -> Option<String> {
+        match self {
+            Self::Given | Self::Is => None,
+            Self::NotYet => Some(format!(
+                "{here} answers {other}, a machine beside it, once its own node says what \
+                 it declares; ask again"
+            )),
+            Self::Unproven => Some(format!(
+                "{here} answers a machine beside it only over a link that came in by that \
+                 machine's own key, and this one with {other} didn't"
+            )),
+            Self::Neither => Some(format!(
+                "{here} answers a quest only for its workers and the machines it made, and \
+                 {other} is neither"
+            )),
+        }
+    }
+}
+
+/// How an end that is neither this machine's worker nor a machine it
+/// made stands to it when it asks for a quest, by what each end is
+/// (`here` and `there`), whether the other `made` this machine, and
+/// whether the other is `proven` to be its machine. Only a machine
+/// that declared itself a worker, and didn't make this one, is one
+/// beside it, and only a machine that declares itself a worker
+/// answers one: a lasting machine was made by none, so no record it
+/// holds is its maker's word. The record is read under the asker's
+/// name, so that name must be more than its hello's word: the link
+/// came in by a key pinned to it. A link this machine dialled proves
+/// an address and not a name (20JEF4 85e24afc), so of two rooms the
+/// one that dialled answers the other nothing yet.
+const fn stands_beside((here, there): (Here, There), made: bool, proven: bool) -> Beside {
+    if made || !matches!(there, There::Worker) {
+        return Beside::Neither;
+    }
+    match here {
+        Here::Worker if proven => Beside::Is,
+        Here::Worker => Beside::Unproven,
+        Here::Asking | Here::Unsaid => Beside::NotYet,
+        Here::Unjudged | Here::Lasting => Beside::Neither,
+    }
+}
+
 /// What this end lends the other machine: through its lender, where the
 /// other end is a worker of this machine or one its way in releases, a
 /// machine its node made, such as one made for the person; nothing,
@@ -4151,8 +4217,10 @@ impl<S: Store> End<S> {
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
             // A worker's ask for a quest is judged as it's answered
-            // ([`Self::hypha_here`]), by what this machine gave it. One
-            // from an end yet to say what it declares is no worker's.
+            // ([`Self::hypha_here`]), by what this machine gave it, or,
+            // of a machine beside this one, by what its maker said both
+            // were given. One from an end yet to say what it declares
+            // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
@@ -5013,18 +5081,25 @@ impl<S: Store> End<S> {
     /// from the link's own work, only when the other end is a worker of
     /// this machine or a machine its node made, as for a lend, and this
     /// end holds its node's socket and the marks of what it gave
-    /// ([`hyphae::Answering::answer`]).
+    /// ([`hyphae::Answering::answer`]); or when it is a machine beside
+    /// this one ([`stands_beside`]), answered only by what the machine
+    /// that made this one said both were given
+    /// ([`hyphae::Answering::answer_beside`]).
     fn hypha_here(&self, ask: u64, asked: hyphae::Asked) {
         let places = self
             .exchange
             .as_ref()
             .map(|exchange| exchange.places().clone());
-        let hands = if matches!(self.lender, Lending::NotToIt) {
-            Err(format!(
-                "{} answers a quest only for its workers and the machines it made, and {} \
-                 is neither",
-                self.here, self.other
-            ))
+        let (here, other) = (&self.here, &self.other);
+        let stands = if matches!(self.lender, Lending::NotToIt) {
+            let homed = &self.homed;
+            stands_beside((homed.here, homed.there), homed.made, self.proven)
+        } else {
+            Beside::Given
+        };
+        let beside = matches!(stands, Beside::Is);
+        let hands = if let Some(why) = stands.refusal(here, other) {
+            Err(why)
         } else {
             (self.node.clone().zip(places))
                 .ok_or_else(|| format!("{} answers no quest over this link", self.here))
@@ -5035,9 +5110,14 @@ impl<S: Store> End<S> {
         };
         let answering = self.answering.clone();
         // The link outlives this call, so its loop is there to send it.
-        self.hyphae.answer(hands, between, asked, move |reply| {
+        let reply = move |reply| {
             let _ = answering.send((ask, reply));
-        });
+        };
+        if beside {
+            self.hyphae.answer_beside(hands, between, asked, reply);
+        } else {
+            self.hyphae.answer(hands, between, asked, reply);
+        }
     }
 
     /// Hands a lend the other end asks of this machine to its lender, only
@@ -30510,6 +30590,486 @@ mod tests {
             started_for(&mut lines, &[1]).await.remove(&1),
             Some(Err("skiff answers no quest over this link".to_owned())),
             "a link whose end holds no node's socket answers no quest"
+        );
+    }
+
+    /// A room's quests kept in `dir`, each held and shared in its own
+    /// right, as one it took from the machine that made it.
+    fn room_holding(dir: &std::path::Path, quests: &[&str]) -> Places {
+        let here = places_in(dir);
+        for quest in quests {
+            std::fs::create_dir_all(here.quests.join(quest)).expect("the quest made");
+            std::fs::write(here.quests.join(quest).join("README.md"), "# Ours\n")
+                .expect("its README written");
+            (here.ledgers().hold(quest).expect("its ledger held"))
+                .keep()
+                .expect("the quest shared");
+        }
+        here
+    }
+
+    /// Has \`room\` hear the machine that made it, osprey, say that it
+    /// shares \`quests\` with it and which other machines were \`given\`
+    /// each, as that word crosses: the record is kept by the room's
+    /// own keeping, and osprey as the machine that made it.
+    fn maker_says(room: &Places, quests: &[&str], given: &Value) {
+        let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
+        let mut maker = exchange_with(room.clone(), &skiff, &osprey, false);
+        let said = json!({"Shares": {"quests": quests, "given": given}});
+        let said: Say = serde_json::from_value(said).expect("what an end shares");
+        maker.hear(said).expect("heard");
+    }
+
+    /// How skiff stands in a test of a machine beside it: what its
+    /// machine declares, if anything, and whether tern's link came in
+    /// by a key of tern's own.
+    #[derive(Clone, Copy)]
+    struct Stood {
+        declares: Option<bool>,
+        keyed: bool,
+    }
+
+    /// A room, which tern linked by a key of its own.
+    const ROOM: Stood = Stood {
+        declares: Some(true),
+        keyed: true,
+    };
+
+    /// What a link by tern to skiff yields a test: skiff's node as it
+    /// hears quests asked, the lines skiff answers, tern's writing
+    /// end, and the task that runs skiff's end.
+    type BesideLink = (
+        mpsc::UnboundedReceiver<crate::wire::Request>,
+        FarLines,
+        WriteHalf<DuplexStream>,
+        tokio::task::JoinHandle<io::Result<Ending>>,
+    );
+
+    /// Skiff as \`stood\`, kept in \`kept\` and sharing \`here\`, linked by
+    /// tern, which opens with \`opening\`.
+    async fn skiff_linked_by_tern(
+        kept: &std::path::Path,
+        here: Places,
+        stood: Stood,
+        opening: &[Frame],
+    ) -> BesideLink {
+        std::fs::create_dir_all(kept).expect("skiff's folder");
+        if let Some(costs) = stood.declares {
+            let declared = serde_json::to_vec(&declares(costs)).expect("a declaration");
+            std::fs::write(kept.join("declared.json"), declared)
+                .expect("what it declares is written");
+        }
+        let asks = quests_node(&kept.join("node.sock"));
+        let starting = steering(kept);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let end = tokio::spawn(async move {
+            let (store, way) = (Memory::default(), connection(reading, writing));
+            let (here, starting) = (Some(here), Some(starting));
+            if stood.keyed {
+                let keyed = Proven {
+                    by: member("skiff"),
+                    far: "tern".to_owned(),
+                };
+                run(store, &keyed, way, here, starting).await
+            } else {
+                run(store, &member("skiff"), way, here, starting).await
+            }
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, opening).await;
+        (asks, BufReader::new(far_reading).lines(), far_writing, end)
+    }
+
+    /// Skiff, a room that declares itself a worker and shares \`here\`,
+    /// linked by a key of tern's own: a room beside it that declares
+    /// itself one too and that neither made nor was made by it.
+    async fn skiff_beside_tern(kept: &std::path::Path, here: Places) -> BesideLink {
+        skiff_linked_by_tern(kept, here, ROOM, &tern_opening(Some(declares(true)))).await
+    }
+
+    /// What skiff answers tern's ask, numbered \`ask\`, for \`quest\`.
+    async fn beside_asked(
+        (lines, far_writing): (&mut FarLines, &mut WriteHalf<DuplexStream>),
+        ask: u64,
+        quest: &str,
+    ) -> Option<Reply> {
+        says(far_writing, &[quest_asked(ask, quest)]).await;
+        started_for(lines, &[ask]).await.remove(&ask)
+    }
+
+    /// Holds that skiff refuses tern's ask, numbered `ask`, for
+    /// `quest` as it refuses any quest tern doesn't reach, `why`
+    /// saying which case it is; and, where `logged` is given, that
+    /// the log says once that skiff couldn't say, with those words.
+    async fn beside_refused(
+        link: (&mut FarLines, &mut WriteHalf<DuplexStream>),
+        (ask, quest): (u64, &str),
+        why: &str,
+        logged: Option<&str>,
+    ) {
+        let before = crate::lines::said().len();
+        assert_eq!(
+            beside_asked(link, ask, quest).await,
+            Some(Err(BESIDE.to_owned())),
+            "{why}"
+        );
+        if let Some(logged) = logged {
+            let said = cant_say_since(before);
+            assert!(
+                said.len() == 1 && said[0].contains(logged),
+                "{why}, and the log says {logged:?}: {said:?}"
+            );
+        }
+    }
+
+    /// The lines the log said since it held \`before\` of them that say
+    /// skiff couldn't say whether tern reaches a quest.
+    fn cant_say_since(before: usize) -> Vec<String> {
+        crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("which it can't say it reaches ("))
+            .cloned()
+            .collect()
+    }
+
+    /// What skiff tells a room beside it of a quest it doesn't reach.
+    const BESIDE: &str = "skiff answers tern, a machine beside it, for a quest the machine that \
+                          made skiff said tern was given too and skiff shares still, and this \
+                          is none. Ask the machine that gave it";
+
+    // KP0L6A 42c233e0 and 85c30594, toward a quest read on a room while
+    // the machine that made it sleeps: a room answered a quest only
+    // for its workers and the machines it made, so a room beside it
+    // that was given the same quest could read it from their maker
+    // alone, and from nobody while that slept.
+    #[tokio::test]
+    async fn a_room_answers_a_room_beside_it_for_a_quest_its_maker_said_both_were_given() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const ALONE: &str = "QEST-20261124-ALONE1";
+        const THEIRS: &str = "QEST-20261124-THEIRS";
+        const WRENS: &str = "QEST-20261124-WRENS1";
+        const STOPPED: &str = "QEST-20261124-STOPPD";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &[BOTH, ALONE, WRENS, STOPPED]);
+        let given = json!({BOTH: ["tern"], THEIRS: ["tern"], WRENS: ["wren"], STOPPED: ["tern"]});
+        // Its maker serves skiff no THEIRS, so its word of that one
+        // is kept nowhere.
+        maker_says(&here, &[BOTH, ALONE, WRENS, STOPPED], &given);
+        here.ledgers().stop(STOPPED).expect("shared no longer");
+        let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+
+        says(&mut far_writing, &[quest_asked(1, BOTH)]).await;
+        let answer = started_for(&mut lines, &[1]).await.remove(&1);
+        assert!(
+            matches!(answer, Some(Ok(Response::Hypha(_)))),
+            "a quest skiff holds, which its maker said tern was given too: {answer:?}"
+        );
+        assert_eq!(
+            asks.recv().await,
+            Some(crate::wire::Request::Hypha {
+                quest: BOTH.to_owned(),
+                document: None
+            }),
+            "skiff's node is asked for it"
+        );
+        // Every other is refused alike, whatever skiff holds of it, and
+        // its node hears of none.
+        for (ask, quest, why) in [
+            (
+                2,
+                ALONE,
+                "one skiff holds that no record says tern was given",
+            ),
+            (3, THEIRS, "one tern was given that skiff doesn't hold"),
+            (4, WRENS, "one skiff holds that another machine was given"),
+            (
+                5,
+                STOPPED,
+                "one both were given that skiff shares no longer",
+            ),
+            (6, "../BOTH", "what is no quest's id"),
+        ] {
+            says(&mut far_writing, &[quest_asked(ask, quest)]).await;
+            assert_eq!(
+                started_for(&mut lines, &[ask]).await.remove(&ask),
+                Some(Err(BESIDE.to_owned())),
+                "{why}"
+            );
+        }
+        says(&mut far_writing, &[quest_asked(7, BOTH)]).await;
+        let answer = started_for(&mut lines, &[7]).await.remove(&7);
+        assert!(matches!(answer, Some(Ok(Response::Hypha(_)))), "{answer:?}");
+        assert_eq!(
+            asks.recv().await,
+            Some(crate::wire::Request::Hypha {
+                quest: BOTH.to_owned(),
+                document: None
+            }),
+            "and the next its node hears is the quest both were given again"
+        );
+    }
+
+    // HBZALA 8d55ded4: what a room answers a sibling is bounded by the
+    // record of what was given, so a record this machine can't look at
+    // is no yes, and the log says that it couldn't, never the asker.
+    #[tokio::test]
+    async fn a_sibling_mark_that_cant_be_looked_at_answers_no_room_and_the_log_says_why() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &[BOTH]);
+        maker_says(&here, &[BOTH], &json!({}));
+        // Tern's marks are a link to itself, which no account follows.
+        let siblings = here.state.join("siblings");
+        std::fs::create_dir_all(&siblings).expect("the record's folder");
+        std::os::unix::fs::symlink("tern", siblings.join("tern")).expect("a link to itself");
+        let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+
+        let before = crate::lines::said().len();
+        says(&mut far_writing, &[quest_asked(1, BOTH)]).await;
+        assert_eq!(
+            started_for(&mut lines, &[1]).await.remove(&1),
+            Some(Err(BESIDE.to_owned())),
+            "told what it is told of any quest it doesn't reach"
+        );
+        // The same fault reads the same whichever quest is asked of,
+        // so the one line a minute it has isn't the asker's to spend.
+        assert_eq!(
+            beside_asked((&mut lines, &mut far_writing), 2, "QEST-20261124-OTHER1").await,
+            Some(Err(BESIDE.to_owned())),
+            "and so of any other quest"
+        );
+        assert!(asks.try_recv().is_err(), "and skiff's node hears nothing");
+        let said = cant_say_since(before);
+        assert!(
+            said.len() == 1
+                && said[0].contains("tern asked skiff for")
+                && said[0].contains("siblings/tern")
+                && !said[0].contains("siblings/tern/")
+                && said[0].contains("can't be looked at"),
+            "the log says once which record couldn't be looked at: {said:?}"
+        );
+    }
+
+    // Our council 000057 (F31, F34, F37): the record is read under
+    // the asker's name, which was its hello's word alone, and nothing
+    // held who is a machine beside: a lasting machine that came to
+    // hold a record, the end that made this one, a peer that declares
+    // no worker. Only a room, asked over a link that came in by the
+    // asker's own key, answers one beside it. 20JEF4 85e24afc: a link
+    // this machine dialled proves an address and no name.
+    #[tokio::test]
+    async fn only_a_room_asked_by_a_room_that_came_in_by_its_own_key_answers_as_one_beside() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
+                               made, and tern is neither";
+        const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in \
+                               by that machine's own key, and this one with tern didn't";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = tern_opening(Some(declares(true)));
+        let mut maker = room.clone();
+        if let Some(Frame::Hello(hello)) = maker.first_mut() {
+            hello.releases = true;
+        }
+        let unkeyed = Stood {
+            keyed: false,
+            ..ROOM
+        };
+        let lasting = Stood {
+            declares: Some(false),
+            ..ROOM
+        };
+        for (name, stood, opening, refused) in [
+            ("beside", ROOM, &room, None),
+            ("unkeyed", unkeyed, &room, Some(UNKEYED)),
+            ("lasting", lasting, &room, Some(NEITHER)),
+            ("maker", ROOM, &maker, Some(NEITHER)),
+            (
+                "peer",
+                ROOM,
+                &tern_opening(Some(declares(false))),
+                Some(NEITHER),
+            ),
+        ] {
+            let kept = dir.path().join(name);
+            let here = room_holding(&kept, &[BOTH]);
+            maker_says(&here, &[BOTH], &json!({BOTH: ["tern"]}));
+            let (mut asks, mut lines, mut far_writing, _end) =
+                skiff_linked_by_tern(&kept, here, stood, opening).await;
+            let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+            match refused {
+                None => assert!(
+                    matches!(answer, Some(Ok(Response::Hypha(_)))) && asks.try_recv().is_ok(),
+                    "{name}: a room beside, by its own key, is answered: {answer:?}"
+                ),
+                Some(why) => {
+                    assert_eq!(answer, Some(Err(why.to_owned())), "{name} is refused");
+                    assert!(asks.try_recv().is_err(), "{name}: the node hears nothing");
+                }
+            }
+        }
+    }
+
+    // Our council 000057 (F33, F39): the tests wrote the record by
+    // hand, so nothing joined the maker's word to the answer or held
+    // that a name taken out is refused; and a record the keeping left
+    // with a fault went on answering, though the log said it may name
+    // a machine its maker no longer names.
+    #[tokio::test]
+    async fn a_room_beside_is_answered_only_as_the_maker_last_said_and_the_room_kept_it() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const WRENS: &str = "QEST-20261124-WRENS1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &[BOTH, WRENS]);
+        let room = here.clone();
+        let maker_names = |given: Value| maker_says(&room, &[BOTH, WRENS], &given);
+        maker_names(json!({BOTH: ["tern"], WRENS: ["wren"]}));
+        let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+        let answered = |answer: &Option<Reply>| matches!(answer, Some(Ok(Response::Hypha(_))));
+
+        let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+        assert!(answered(&answer), "named by the maker: {answer:?}");
+        maker_names(json!({WRENS: ["wren"]}));
+        assert_eq!(
+            beside_asked((&mut lines, &mut far_writing), 2, BOTH).await,
+            Some(Err(BESIDE.to_owned())),
+            "a name the maker says the set without is answered no longer"
+        );
+        maker_names(json!({BOTH: ["tern"], WRENS: ["wren"]}));
+        let answer = beside_asked((&mut lines, &mut far_writing), 3, BOTH).await;
+        assert!(answered(&answer), "named again: {answer:?}");
+
+        // Wren's mark is no file now, so it can't be taken out, and
+        // what stands is no longer what the maker said.
+        let stuck = sibling_mark(&room, "wren", WRENS);
+        std::fs::remove_file(&stuck).expect("the mark taken away");
+        std::fs::create_dir_all(stuck.join("stuck")).expect("a folder that holds one put there");
+        maker_names(json!({BOTH: ["tern"]}));
+        let before = crate::lines::said().len();
+        assert_eq!(
+            beside_asked((&mut lines, &mut far_writing), 4, BOTH).await,
+            Some(Err(BESIDE.to_owned())),
+            "a record kept with a fault answers none, whichever name the fault was on"
+        );
+        let said = cant_say_since(before);
+        assert!(
+            said.len() == 1 && said[0].contains("siblings-unkept"),
+            "the log says the record wasn't kept as last said: {said:?}"
+        );
+        // Kept again with no fault, it answers as its maker says.
+        std::fs::remove_dir_all(&stuck).expect("the folder taken away");
+        maker_names(json!({BOTH: ["tern"]}));
+        let answer = beside_asked((&mut lines, &mut far_writing), 5, BOTH).await;
+        assert!(answered(&answer), "kept whole again: {answer:?}");
+    }
+
+    // Our council 000057 (F33, F35): a folder of the record that is a
+    // link was followed, where the keeping looks into none and so
+    // never takes one out; and the record answered though the name of
+    // the machine whose word it is couldn't be read.
+    #[tokio::test]
+    async fn a_record_thats_a_link_or_is_no_known_makers_word_answers_no_room_beside() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &[BOTH]);
+        let room = here.clone();
+        maker_says(&room, &[BOTH], &json!({BOTH: ["wren"]}));
+        let siblings = room.state.join("siblings");
+        let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+
+        // Wren was given it, and tern's folder is a link to wren's.
+        std::os::unix::fs::symlink("wren", siblings.join("tern")).expect("a link to wren's");
+        let why = "a machine's folder that is a link";
+        let logged = Some("siblings/tern: is a link");
+        beside_refused((&mut lines, &mut far_writing), (1, BOTH), why, logged).await;
+        std::fs::remove_file(siblings.join("tern")).expect("the link taken away");
+        std::fs::create_dir_all(siblings.join("tern")).expect("tern's own folder");
+        let pair = siblings.join("tern").join(BOTH);
+        std::os::unix::fs::symlink(siblings.join("wren").join(BOTH), &pair)
+            .expect("a link to wren's pair");
+        let named = format!("siblings/tern/{BOTH}: is a link");
+        let why = "a pair's folder that is a link";
+        beside_refused((&mut lines, &mut far_writing), (2, BOTH), why, Some(&named)).await;
+        std::fs::remove_file(&pair).expect("the link taken away");
+
+        // Named by the maker, tern is answered, until the name of the
+        // machine whose word that is can't be read, or is none.
+        maker_says(&room, &[BOTH], &json!({BOTH: ["tern"]}));
+        let answer = beside_asked((&mut lines, &mut far_writing), 3, BOTH).await;
+        assert!(
+            matches!(answer, Some(Ok(Response::Hypha(_)))),
+            "named by the maker in folders of its own: {answer:?}"
+        );
+        let made_by = room.state.join("made-by");
+        std::fs::write(&made_by, "no machine's name").expect("no name written there");
+        let why = "a maker's name that is none";
+        let logged = Some("made-by: names no machine");
+        beside_refused((&mut lines, &mut far_writing), (4, BOTH), why, logged).await;
+        std::fs::remove_file(&made_by).expect("the name taken away");
+        let why = "a record with no maker to its name";
+        beside_refused((&mut lines, &mut far_writing), (5, BOTH), why, None).await;
+    }
+
+    // Our council 000057 (F32): nothing held that a quest skiff keeps
+    // for its README alone, one whose ledger can't be read, or a mark
+    // that is no file answers no room beside, so each could be undone
+    // with every test passing.
+    #[tokio::test]
+    async fn a_quest_not_shared_in_its_own_right_or_marked_by_no_file_answers_no_room_beside() {
+        const BOTH: &str = "QEST-20261124-SKIFF1";
+        const ABOVE: &str = "QEST-20261124-ABOVE1";
+        const SPOILT: &str = "QEST-20261124-SPOILT";
+        const FOLDER: &str = "QEST-20261124-FOLDER";
+        let quests = [BOTH, ABOVE, SPOILT, FOLDER];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("skiff");
+        let here = room_holding(&kept, &quests);
+        let given: serde_json::Map<String, Value> = quests
+            .iter()
+            .map(|quest| ((*quest).to_owned(), json!(["tern"])))
+            .collect();
+        maker_says(&here, &quests, &Value::Object(given));
+        // Kept only as the quest above another, for its README alone.
+        let mut above = here.ledgers().hold(ABOVE).expect("its ledger held");
+        above.ledger.above = true;
+        above.keep().expect("kept as one above");
+        // A ledger that holds none, put where the ledger was.
+        let shared = here.state.join("shared");
+        let (new, ledger) = (shared.join("spoilt"), shared.join(format!("{SPOILT}.json")));
+        std::fs::write(&new, "no ledger").expect("what holds no ledger written");
+        std::fs::rename(&new, &ledger).expect("and put where the ledger was");
+        // A mark that is a folder.
+        let mark = sibling_mark(&here, "tern", FOLDER);
+        std::fs::remove_file(&mark).expect("the mark taken away");
+        std::fs::create_dir(&mark).expect("a folder put there");
+        let (mut asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
+
+        let answer = beside_asked((&mut lines, &mut far_writing), 1, BOTH).await;
+        assert!(
+            matches!(answer, Some(Ok(Response::Hypha(_)))) && asks.try_recv().is_ok(),
+            "one shared in its own right, marked by a file: {answer:?}"
+        );
+        let before = crate::lines::said().len();
+        for (ask, quest, why) in [
+            (2, ABOVE, "one kept for its README alone"),
+            (3, SPOILT, "one whose ledger can't be read"),
+            (4, FOLDER, "one whose mark is a folder"),
+        ] {
+            assert_eq!(
+                beside_asked((&mut lines, &mut far_writing), ask, quest).await,
+                Some(Err(BESIDE.to_owned())),
+                "{why}"
+            );
+        }
+        assert!(asks.try_recv().is_err(), "and skiff's node hears of none");
+        let said = cant_say_since(before);
+        assert!(
+            said.len() == 1 && said[0].contains(&format!("{SPOILT}'s ledger can't be read")),
+            "the log says which ledger couldn't be read, and of no other: {said:?}"
         );
     }
 
