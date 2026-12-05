@@ -4012,6 +4012,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
+| `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
 
 A `Send` naming another realm, and a `Cross`, may be refused by a flow,
 answered `{"Refused": {"code", "why"}}` beside `Ok` and `Err`: `why` is
@@ -10159,7 +10160,8 @@ A program whose words resume a session, after `--session` or
 `--session-id`, whole or within a shell's words, waits for its turn
 before its first start, so a restart's sessions come back a few at a
 time. Its holder says `held` at once, records it `parked` with a
-`pid` of 0, and asks its realm's node `{"Turn": {"session"}}`,
+`pid` of 0, and asks its realm's node for its turn, as
+`{"Turn": {"session"}}` or told while it waits (below),
 holding the connection open. The node answers `"Turn"` at once for a
 session no record names, which has nothing to resume, and otherwise
 once fewer than 4 resumed sessions are on their first turn. A turn
@@ -10180,9 +10182,28 @@ A holder may ask `{"TurnTold": {"session"}}` instead, and is given
 its turn the same way, told while it waits: where its turn isn't
 given at once the node answers `"Waits"` as the wait begins and again
 each second, and then `"Turn"`. A node that took the ask and says
-nothing for longer than that won't answer, which a holder asking
+nothing for many of those seconds won't answer, which a holder asking
 `"Turn"` can't tell from its place in the queue. A holder the node
 can't tell has gone, and leaves the queue as one that hangs up does.
+
+A holder asks so first. Once it has heard `"Waits"`, one that then
+hears nothing for 10 seconds starts its program, as it does where
+its node isn't there, and says so on its own log, which is the
+node's where the node started it and nowhere where a terminal did:
+ten of the node's seconds, since a node busy with a hundred holders
+may be late with some, and starting them all then is what turns are
+for stopping. One that has heard nothing at all waits 15 minutes before
+it does, as long as a node started on a build it took has to take
+clients: a node that has just started takes none until it has read
+the messages its store held, which takes minutes on a busy machine,
+and its holders ask meanwhile. A node that refuses the ask as no
+request it knows, as one older than it does, answering
+`not a request: unknown variant` naming `TurnTold`, is asked
+`"Turn"` and waited on however long, as before; refused that too,
+or refused for any other reason, the program starts at once. A
+holder that was running before it could ask so asks `"Turn"` until
+its hold is started anew, and one running keeps the bounds of the
+build it started on.
 
 A parked program (below) that `<id>.wake` or a steer wakes asks for
 its turn the same way before it starts, where the command it starts
