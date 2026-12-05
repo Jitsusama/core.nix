@@ -279,9 +279,12 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Keeps `waited`, a worker's messages that waited for their
     /// sender's presence as its link ended, for `machine`'s next link,
-    /// beside any kept for it already: an older link may end after a
-    /// newer one began, which then took up none of the older's. One
-    /// kept already is kept once, by the time it first came. They are kept in memory
+    /// beside any kept for it already. Links take turns at a
+    /// machine's claim and each takes up all that is kept as it
+    /// begins, so none is kept as a link ends today: the adding
+    /// guards the order links end in, should that change ([`waited`]).
+    /// One kept already is kept once, by the time it first came. They
+    /// are kept in memory
     /// alone, so a node that stops keeps none ([`waited`]), and by
     /// this store as it was opened and each copy of it: a store
     /// opened again over the same folders finds none of them, so the

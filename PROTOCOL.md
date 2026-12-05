@@ -886,7 +886,8 @@ Three seams shape a link:
   watch for what its links left, these ends and the messages that
   waited (below), however many of its links ended, so its record is
   read once a look for them all, whenever each fell due: an end is
-  carried out within a look of its time. A home node stopped inside
+  carried out within a look of its time, or of its link's end where
+  that came later. A home node stopped inside
   a hold leaves them as any session of a machine out of reach, for
   the worker's next `Have`. A session
   that returns after its end was carried out at its time went and

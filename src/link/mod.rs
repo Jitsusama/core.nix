@@ -5867,7 +5867,10 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
 /// one line as they go, since no link stands to remember them for
 /// their return ([`End::returned`]). One the store can't let go is
 /// tried again ever less often, as a link tries its own
-/// ([`End::end_one`]), and said at the first of a run of failures.
+/// ([`End::end_one`]), and named the first time it is refused.
+/// Where the store refuses the machine's claim none is tried, the
+/// claim is asked for again a look on, and that is said at the
+/// first of a run of refusals.
 /// It runs with the node: one that stops leaves these as any session
 /// of a machine out of reach, for the worker's next Have.
 /// [`RETURN_WATCHED`] after its link ended it gives up on each end
@@ -5895,10 +5898,12 @@ async fn settle_left<S: Store>(store: S, machine: String) {
             waiting::let_go_lapsed(&store, &machine);
         }
         // Every end whose time has come is looked at in the one look,
-        // and no look comes within a look of the last, so the
-        // machine's claim is asked for once a look however far apart
-        // the ends fell due; an end is carried out up to a look past
-        // its time, as one a link holds is.
+        // and no look begins within a look of the last one's end, so
+        // the machine's claim is asked for once a look however far
+        // apart the ends fell due, and a store slower than a look is
+        // never asked back to back. An end is carried out within a
+        // look of its time, or of when its link handed it where that
+        // came later: nothing wakes this as a link hands it more.
         if now >= looks_from && held.iter().any(|left| left.next() <= now) {
             let (due, later): (Vec<_>, Vec<_>) =
                 (held.into_iter()).partition(|left| left.next() <= now);
@@ -5906,8 +5911,9 @@ async fn settle_left<S: Store>(store: S, machine: String) {
             claim_refused = settled.said(&machine, claim_refused);
             held = later;
             held.extend(settled.left);
-            looks_from = now + LOOK_EVERY;
+            looks_from = tokio::time::Instant::now() + LOOK_EVERY;
         }
+        let now = tokio::time::Instant::now();
         let next = (held.iter().map(|left| left.next().max(looks_from)))
             .chain(lapses.first().copied())
             .min();
@@ -6008,13 +6014,14 @@ struct Settled {
     /// The sessions given up, which still stand as their link left
     /// them.
     given_up: Vec<String>,
-    /// The first the store refused to let go at this look that it
-    /// hadn't refused before, and why; or, where the store refused
-    /// the machine's claim, the first of those looked at.
-    error: Option<(String, String)>,
-    /// Whether the store refused the machine's claim, so none was
-    /// tried.
-    claim_refused: bool,
+    /// The sessions the store refused to let go at this look that
+    /// it hadn't refused before.
+    refused: Vec<String>,
+    /// Why it refused the first of those.
+    why: String,
+    /// Why the store refused the machine's claim, where it did, so
+    /// none was tried.
+    claim_refused: Option<String>,
 }
 
 impl Settled {
@@ -6023,8 +6030,10 @@ impl Settled {
     /// `refused` it at the look before. A refusal to let an end go is
     /// said the first time that end meets one, since one watch holds
     /// the ends of many links and one end's trouble is not
-    /// another's; a refusal of the claim is said at the first of a
-    /// run of them.
+    /// another's: those first refused at one look are named in one
+    /// line, with why the first was. A refusal of the claim is said
+    /// in its own words, at the first of a run of them, since the
+    /// claim is asked for again at each look and no end is tried.
     fn said(&self, machine: &str, refused: bool) -> bool {
         if !self.gone.is_empty() {
             said!(
@@ -6034,12 +6043,19 @@ impl Settled {
                 crate::declared::controls_escaped(&self.gone.join(", "))
             );
         }
-        let again = self.claim_refused && refused;
-        if let Some((session, error)) = self.error.as_ref().filter(|_| !again) {
+        if !self.refused.is_empty() {
             said!(
                 "couldn't let go of {}, which {machine} said ended before its link did, so \
-                 it is tried again, ever less often, as any after it is: {error}",
-                crate::declared::controls_escaped(session)
+                 each is tried again, ever less often: {}",
+                crate::declared::controls_escaped(&self.refused.join(", ")),
+                self.why
+            );
+        }
+        if let Some(error) = self.claim_refused.as_ref().filter(|_| !refused) {
+            said!(
+                "couldn't take {machine}'s claim to let go of the sessions it said ended \
+                 before its link did, so none is tried and it is asked for again at each \
+                 look: {error}"
             );
         }
         if !self.given_up.is_empty() {
@@ -6051,7 +6067,7 @@ impl Settled {
                 crate::declared::controls_escaped(&self.given_up.join(", "))
             );
         }
-        self.claim_refused
+        self.claim_refused.is_some()
     }
 }
 
@@ -6069,10 +6085,11 @@ fn left_now() -> i64 {
 
 /// Lets go of each of `sessions` that still stands out of reach
 /// through `machine` as its link left it, where no link with it
-/// stands ([`settle_left`]), as of `now`. While one stands nothing is
+/// stands ([`settle_left`]), as of `now`. While one stands, or the
+/// store refuses the machine's claim, none is tried: nothing is
 /// read and each is looked at again a look on, unless one of them is
 /// given up at this look: which still stand so is then read, to say
-/// those given up.
+/// those given up and no other.
 fn let_go_left<S: Store>(
     store: &S,
     machine: &str,
@@ -6086,22 +6103,10 @@ fn let_go_left<S: Store>(
     let over = |left: &Left| left.gives_up <= now;
     let mut settled = Settled::default();
     // A link holds its machine's claim for as long as it runs.
-    let claim = match store.claim(machine) {
-        Ok(claim) => claim,
-        Err(error) => {
-            let first = sessions.first().map(|left| left.session.clone());
-            settled.error = first.map(|session| (session, error.to_string()));
-            settled.claim_refused = true;
-            for left in sessions {
-                if over(&left) {
-                    settled.given_up.push(left.session);
-                } else {
-                    settled.left.push(again(left, 1));
-                }
-            }
-            return settled;
-        }
-    };
+    let claim = store.claim(machine).unwrap_or_else(|error| {
+        settled.claim_refused = Some(error.to_string());
+        None
+    });
     if claim.is_none() && !sessions.iter().any(over) {
         settled.left = (sessions.into_iter()).map(|left| again(left, 1)).collect();
         return settled;
@@ -6116,7 +6121,8 @@ fn let_go_left<S: Store>(
         }
         let last = over(&left);
         if claim.is_none() {
-            // A link stands, which holds it again from its Have.
+            // A link stands, which holds it again from its Have, or
+            // the claim was refused.
             if last {
                 settled.given_up.push(left.session);
             } else {
@@ -6128,8 +6134,10 @@ fn let_go_left<S: Store>(
             Ok(()) => settled.gone.push(left.session),
             Err(error) => {
                 if left.tries == 0 {
-                    (settled.error)
-                        .get_or_insert_with(|| (left.session.clone(), error.to_string()));
+                    if settled.refused.is_empty() {
+                        settled.why = error.to_string();
+                    }
+                    settled.refused.push(left.session.clone());
                 }
                 if last {
                     settled.given_up.push(left.session);
