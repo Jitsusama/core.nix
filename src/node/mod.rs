@@ -13616,34 +13616,19 @@ impl<S: Store> Shared<S> {
         if launched {
             self.enterable(&machine, &folder)?;
         }
-        let realm = self.realm.clone();
-        let begins = folder.clone();
         // One carrying a zone begins in a tree cut for it, where this
         // machine declares how, within the same launcher, each run of it
         // (WCJQSG 3f5ed791).
         let within =
             cut::within_as_declared(declared.as_ref(), asked.zone.as_deref(), (within, launched));
-        let command = asked.command;
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
             .vouched
             .as_ref()
             .is_some_and(|vouched| vouched.sprouted_from.is_some());
-        // One resuming a session is recorded parked while it waits for
-        // its turn, and starts by itself, so it isn't looked at.
-        let resumes = hold::turn::resumed(&command).is_some();
-        // Through the login shell, each start of it: the holder has only
-        // the node's environment, where a woken `pi` wouldn't be found.
-        let held = tokio::task::spawn_blocking(move || {
-            starter.start(&realm, &begins, (&within, &command), true, exactly)
-        })
-        .await
-        .map_err(|error| format!("its start stopped: {error}"))?
-        .map_err(|error| format!("it didn't start: {error}"))?;
-        if !resumes {
-            tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
-        }
+        let told = (within, asked.command);
+        let held = self.holds(starter, folder.clone(), told, exactly).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
@@ -13660,6 +13645,36 @@ impl<S: Store> Shared<S> {
             machine,
             held,
         }))
+    }
+
+    /// Has `starter` hold `command` within `within`, begun in `begins`,
+    /// entered `exactly` as it was judged where that is so, and answers
+    /// the hold's id. It then looks, off the answer's path, for the
+    /// program parking soon after its start ([`says_one_parked_early`]),
+    /// unless its command resumes a session: one resuming is recorded
+    /// parked while it waits for its turn, and starts by itself, so it
+    /// isn't looked at.
+    async fn holds(
+        &self,
+        starter: Arc<Starter>,
+        begins: PathBuf,
+        (within, command): (Vec<String>, Vec<String>),
+        exactly: bool,
+    ) -> Result<String, String> {
+        let realm = self.realm.clone();
+        let resumes = hold::turn::resumed(&command).is_some();
+        // Through the login shell, each start of it: the holder has only
+        // the node's environment, where a woken `pi` wouldn't be found.
+        let held = tokio::task::spawn_blocking(move || {
+            starter.start(&realm, &begins, (&within, &command), true, exactly)
+        })
+        .await
+        .map_err(|error| format!("its start stopped: {error}"))?
+        .map_err(|error| format!("it didn't start: {error}"))?;
+        if !resumes {
+            tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
+        }
+        Ok(held)
     }
 
     /// Where a run `by` asks, from machine `far` where another asked it,
