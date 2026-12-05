@@ -152,10 +152,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
   socket only where it is told it is held in the realm it asks of, no
   socket is named and no node's own stands, the cover held to the bar
   a node's own answer is, what was found said eight sayings a
-  connection and a reading cut short saying what was taken before it,
-  and a node that opens its worker socket to no senses, is from before
-  it could, hangs up or says nothing failing `wants` and `found` (1)
-  and ending `sensed` 69
+  connection and a reading cut short saying what was taken before it
+  and what may be, a node that opens its worker socket to no senses or
+  is from before it could failing `wants` and `found` (1) and ending
+  `sensed` 69, and one that hangs up or says nothing failing `wants`
+  saying which
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

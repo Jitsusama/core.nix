@@ -70,6 +70,20 @@ fn worker_silent(dir: &Path) -> (PathBuf, Sender<()>) {
     (socket, kept)
 }
 
+/// A worker socket at `dir`'s `worker.sock` that takes one ask, says
+/// the start of an answer and no end of it, and hangs up.
+fn worker_part_way(dir: &Path) -> PathBuf {
+    let socket = dir.join("worker.sock");
+    let listening = UnixListener::bind(&socket).expect("it binds");
+    std::thread::spawn(move || {
+        let (stream, _) = listening.accept().expect("a client comes");
+        let mut line = String::new();
+        let _ = BufReader::new(&stream).read_line(&mut line);
+        let _ = (&stream).write_all(b"{\"Ok\":{\"Wanted\":{\"units\":[");
+    });
+    socket
+}
+
 /// A node's own socket for the realm `work` where a run in `dir`
 /// looks for one, which takes one connection, hands on the line it is
 /// asked and hangs up.
@@ -278,9 +292,10 @@ fn a_worker_socket_that_says_no_cover_fails_the_run_and_prints_nothing() {
     assert!(told.status.success() && told.stdout.is_empty());
 }
 
-// A node that takes the ask and hangs up, or says nothing, has said
-// nothing of what is wanted: each fails the run saying which, and
-// neither is told as a node that needs updating.
+// A node that takes the ask and hangs up, before it answers or part
+// way through, or says nothing, has said nothing of what is wanted:
+// each fails the run saying which, and none is told as a node that
+// needs updating.
 #[test]
 fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() {
     let wants = ["receptors", "wants", "changes"];
@@ -293,7 +308,17 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
     assert!(
-        why.contains("hung up") && !why.contains("updating"),
+        why.contains("hung up before it answered") && !why.contains("updating"),
+        "{why}"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let worker = worker_part_way(dir.path());
+    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let why = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
+    assert!(told.stdout.is_empty(), "something was printed of it");
+    assert!(
+        why.contains("hung up part way through its answer") && !why.contains("updating"),
         "{why}"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -364,20 +389,27 @@ fn a_reader_says_what_it_found_to_the_worker_socket_over_as_many_connections_as_
 // refusal or by the node going, fails the run saying what the node
 // took before that and how much was never said: those lines are told
 // to cells already, so a caller mustn't read the failure as none
-// taken.
+// taken. A saying the node went on was said, and may be taken too,
+// the first as any; one it refused wasn't. And what the node refused
+// is told with its reason, apart from a line this command never said.
 #[test]
 fn a_reading_cut_short_says_what_the_node_took_before_it() {
-    let lines: Vec<String> = (1..=SAYINGS * 1024 + 3)
+    let words = ["receptors", "found", "changes"];
+    let mut lines: Vec<String> = (1..=SAYINGS * 1024 + 3)
         .map(|number| {
             json!({"unit": format!("{TERN}/{number}"), "fields": {"draft": "no"}}).to_string()
         })
         .collect();
+    lines.push("no line of JSON".to_owned());
     let cut = |ninth: Option<Value>| {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut answers = vec![found(1000, 24); SAYINGS];
+        let mut answers = vec![found(1000, 24); SAYINGS - 1];
+        answers.push(json!({"Ok": {"Found": {
+            "moved": 998, "same": 24, "unwanted": 0, "refused": 2,
+            "why": ["a unit names a change by its number"],
+        }}}));
         answers.extend(ninth);
         let (worker, asks) = worker_answering(dir.path(), answers);
-        let words = ["receptors", "found", "changes"];
         let told = roomed(dir.path(), &worker, "work", &words, &lines.join("\n"));
         let mut last = 0;
         for _ in 0..=SAYINGS {
@@ -389,17 +421,42 @@ fn a_reading_cut_short_says_what_the_node_took_before_it() {
         assert!(told.stdout.is_empty(), "a reading cut short prints no sum");
         assert!(
             why.contains("8192 lines")
-                && why.contains("moved 8000, same 192, unwanted 0, refused 0")
-                && why.contains("3 went unsaid"),
-            "what the node took before it, and what went unsaid: {why}"
+                && why.contains(
+                    "moved 7998, same 192, unwanted 0, refused 2: a unit names a change by its \
+                     number)"
+                )
+                && why.contains("no JSON object: 1"),
+            "what the node took before it, its refusals apart from this command's: {why}"
         );
         why
     };
     let why = cut(Some(json!({"Err": SHUT})));
     assert!(why.contains(SHUT), "the node's own reason: {why}");
+    assert!(
+        why.contains("never said: 3") && !why.contains("may be taken"),
+        "a saying refused is one the node took nothing of: {why}"
+    );
     // With no ninth answer to give, the stand-in hangs up on the ask.
     let why = cut(None);
-    assert!(why.contains("hung up"), "{why}");
+    assert!(
+        why.contains("hung up")
+            && why.contains("the last saying, of 3, may be taken too")
+            && why.contains("never said: 0"),
+        "a saying the node went on may be taken: {why}"
+    );
+    // A node that goes on the first saying may have taken that too.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (worker, asks) = worker_answering(dir.path(), Vec::new());
+    let told = roomed(dir.path(), &worker, "work", &words, &lines[0]);
+    next(&asks);
+    let why = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
+    assert!(
+        why.contains("hung up")
+            && why.contains("the last saying, of 1, may be taken too")
+            && why.contains("never said: 0"),
+        "{why}"
+    );
 }
 
 // A node that refuses what was found fails the run in its own words,
