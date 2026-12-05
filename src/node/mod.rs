@@ -38986,6 +38986,113 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // 4 December: a session carried to a room ended where it ran and
+    // started nowhere. A room starts strict every relay whose session it
+    // can't tell, a carry's arrival among them, and its strict fence
+    // holds no session of the agent's, so the arrival was refused once
+    // the session had ended. An arrival names its session and the
+    // machine it left, word for word as a carry asks it: relayed by that
+    // machine over a link its key proved, it keeps the agent fence it
+    // declares, as a new pi does, no looser than the session ran here.
+    #[tokio::test]
+    async fn a_room_keeps_the_fence_a_carried_sessions_arrival_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        declares_no_agent_held(&link.declared, "strict");
+        let arriving = |session: &str, from: &str, by: Option<&str>| {
+            let ordered = by.map(|by| crate::carry::Ordered {
+                by: by.to_owned(),
+                why: "to spread load".to_owned(),
+            });
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let quest = "QEST-20261107-HARBOR";
+            let asked = crate::carry::arriving(quest, from, "skiff", &one, ordered.as_ref());
+            Start {
+                command: asked.command,
+                ..fenced.clone()
+            }
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, arriving("s-harbour", "tern", None)).await,
+            Some("FENCED=fence"),
+            "a session's arrival from the machine it left, in the agent fence declared"
+        );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("s-heron", "tern", Some("WCJQSG"))
+            )
+            .await,
+            Some("FENCED=fence"),
+            "and one an orchestrator ordered"
+        );
+        let ran = ("s-crane".to_owned(), crate::declared::Kind::Strict);
+        link.fences.raise(&BTreeMap::from([ran]));
+        let mut shaped = arriving("s-wren", "tern", None);
+        shaped.command.push("one word more".to_owned());
+        for (asked, proven, what) in [
+            (arriving("s-wren", "tern", None), false, "no key proved"),
+            (
+                arriving("s-wren", "kestrel", None),
+                true,
+                "naming another machine than relayed it",
+            ),
+            (
+                arriving("s-crane", "tern", None),
+                true,
+                "of a session seen strict here",
+            ),
+            (shaped, true, "only shaped as a carry's"),
+        ] {
+            let refused = link
+                .relayed_over("tern", asked, proven)
+                .await
+                .expect_err("it starts strict, where no agent is held");
+            assert!(
+                refused.contains("strictly fenced"),
+                "an arrival {what} is held strict: {refused}"
+            );
+        }
+    }
+
+    // A node carrying a session away can't see how the machine taking
+    // it would start its arrival, so each node says whether an arrival
+    // keeps the fence it declares there: a room that would raise it to
+    // strict, or a node from before the word, doesn't say so. Read as
+    // its realm hears it.
+    #[tokio::test]
+    async fn a_node_says_whether_a_carrys_arrival_keeps_its_fence_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let says = |link: &Shared<Memory>| {
+            let said = serde_json::to_value(link.measure()).expect("it is JSON");
+            said.get("arrives_as_declared").cloned()
+        };
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a room whose agent fence opens nothing keeps an arrival's fence"
+        );
+        link.starts_apart = false;
+        assert_eq!(
+            says(&link),
+            None,
+            "one whose sessions run as its node's own account starts it strict"
+        );
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a machine a person works at starts it in the fence it declares"
+        );
+    }
+
     // Council 000021 (F1, F5): what a fence holding no agent refuses is
     // told wide, since telling one only refuses: the program by its file
     // name, whatever path names it, and a carried session's arrival, but
