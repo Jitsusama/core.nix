@@ -320,9 +320,34 @@ impl Hands for Through {
                         secret.display()
                     ));
                 }
-                let given = self.shares.offer_to(to, quest, &scratch);
+                // To write, since the session arriving there writes the
+                // quest it came with. Given so already, its mark is left
+                // as it stands, so a carry made again never reads for a
+                // moment as given only to read.
+                let given = self.shares.offer(quest, &scratch).and_then(|said| {
+                    self.shares.give_to_write(to, quest).map_err(|error| {
+                        io::Error::new(
+                            error.kind(),
+                            format!(
+                                "{quest} is shared with this machine's links, but the \
+                                 mark giving it to {to} to write couldn't be written, \
+                                 so what a session there wrote of it wouldn't come \
+                                 back; its sessions wait in the handover here, so \
+                                 carry again once it can be, or take back what of \
+                                 it was given with `mycelium unshare {quest} --from \
+                                 {to}`: {error}"
+                            ),
+                        )
+                    })?;
+                    Ok(said)
+                });
+                // Said with how it is taken back, since it stands whether
+                // the carry's later steps start a session there or not.
                 if given.is_ok() {
-                    said!("mycelium: {quest} given to {to}, {what}, for a carry");
+                    said!(
+                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; it \
+                         stays so until `mycelium unshare {quest} --from {to}`"
+                    );
                 }
                 given
             }
@@ -881,6 +906,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 mod tests {
     use std::collections::BTreeSet;
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::ExitStatusExt;
     use std::path::Path;
     use std::process::ExitStatus;
@@ -1354,6 +1380,148 @@ mod tests {
         );
     }
 
+    // 259FDF08 8d060ae6: a carry gave its quest to a worker to read, and
+    // the session arriving there writes it, its journal for one, so this
+    // machine took none of what it wrote: "a worker spoke of QEST-..., a
+    // quest it was given to read, so it isn't taken" (77672744's carry
+    // to a room, 5 December).
+    #[test]
+    fn a_carry_to_a_worker_gives_its_quest_to_write() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let (quest, above) = ("QEST-20261115-HARBOR", "QEST-20261115-ABOVE1");
+        let readme = |id: &str, text: &str| {
+            fs::create_dir_all(places.record(id)).expect("a record");
+            fs::write(places.record(id).join("README.md"), text).expect("a README");
+        };
+        readme(above, "---\nparent: null\n---\n# Above\n");
+        readme(quest, &format!("---\nparent: {above}\n---\n# Harbor\n"));
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given");
+        assert!(
+            places.given_to_write("tern", quest),
+            "the session arriving there writes the quest it came with"
+        );
+        let unshare = format!("`mycelium unshare {quest} --from tern`");
+        assert!(
+            crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("to write, for a carry") && line.contains(&unshare)),
+            "and the carry's line names what takes it back, since it stands from here"
+        );
+        assert!(
+            !places.given("tern", above),
+            "the quest alone: none above it is given, to write or to read"
+        );
+        // Written again, the mark would read for a moment as given only
+        // to read: locked, it can't be, so a carry made again passes
+        // only by leaving it as it stands.
+        let mark = places.state.join("given/tern").join(quest);
+        fs::set_permissions(&mark, fs::Permissions::from_mode(0o444)).expect("locked");
+        hands
+            .share(quest, "tern")
+            .expect("given again, its mark left as it stood");
+        assert!(
+            places.given_to_write("tern", quest),
+            "and carried there again, it is given to write still"
+        );
+    }
+
+    // #842's council: a carry whose quest couldn't be given to write said
+    // the worker isn't served it, which it may be, and not where the
+    // sessions, ended here by then, wait.
+    #[test]
+    fn a_carry_that_cant_give_its_quest_to_write_says_where_its_sessions_wait() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+        // Where tern's marks go takes no new one.
+        let given = places.state.join("given/tern");
+        fs::create_dir_all(&given).expect("its marks' folder");
+        fs::set_permissions(&given, fs::Permissions::from_mode(0o555)).expect("locked");
+        if fs::write(given.join(".probe"), "").is_ok() {
+            fs::set_permissions(&given, fs::Permissions::from_mode(0o755)).expect("unlocked");
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+
+        let refused = hands.share(quest, "tern");
+        fs::set_permissions(&given, fs::Permissions::from_mode(0o755)).expect("unlocked");
+        let why = refused.expect_err("a mark that can't be written fails the carry");
+        assert!(
+            why.contains("to write") && why.contains("its sessions wait in the handover here"),
+            "it says what wasn't done and where the sessions wait: {why}"
+        );
+        assert!(
+            !why.contains("isn't served"),
+            "and not that tern is served none of it, which it can't tell: {why}"
+        );
+        assert!(
+            why.contains(&format!("`mycelium unshare {quest} --from tern`")),
+            "and what takes back a mark left half written: {why}"
+        );
+        assert!(!places.given_to_write("tern", quest), "none was given");
+    }
+
     /// A node opened again knows a worker only once its link is let in
     /// again, so a carry ordered to a machine out of reach is refused
     /// rather than taken as one of the person's own.
@@ -1551,8 +1719,9 @@ mod tests {
         }));
         hands.share(quest, "osprey").expect("shared to the room");
         assert!(
-            places.given("osprey", quest),
-            "its link serves a worker only what it was given, so the room is given it"
+            places.given_to_write("osprey", quest),
+            "its link serves a worker only what it was given, so the room is given it, \
+             and to write, as the session arriving there does"
         );
         let login = notes.join("cells").join("auth.json");
         fs::create_dir_all(notes.join("cells")).expect("a cells folder");

@@ -23,7 +23,8 @@
 //! orchestrating other sessions, part way through something a carry
 //! would break, or whose quest runs elsewhere too; what can't be told
 //! of a session keeps it here. After a carry it waits [`COOLDOWN`], and it carries at most
-//! [`DAILY`] within a [`DAY`], counted as the larger of what its node
+//! the count its node holds ([`DAILY`] where it is told no other)
+//! within a [`DAY`], counted as the larger of what its node
 //! remembers and what the record of carries holds; a session moved by
 //! anyone stays put for [`PIN`]; and
 //! nothing goes to a machine a session came here from within
@@ -74,11 +75,12 @@ pub const NO_RETURN: SignedDuration = SignedDuration::from_hours(1);
 pub const PIN: SignedDuration = SignedDuration::from_hours(24);
 
 /// How many sessions a machine carries away to ease itself within a
-/// [`DAY`], at most, beside [`COOLDOWN`]: four hours of carrying at its
+/// [`DAY`], at most, beside [`COOLDOWN`], where its node is told no other
+/// count ([`History::carries_at_most`]): four hours of carrying at its
 /// pace.
 pub const DAILY: usize = 48;
 
-/// The span [`DAILY`] counts over.
+/// The span a day's carries are counted over.
 pub const DAY: SignedDuration = SignedDuration::from_hours(24);
 
 /// Who a carry made to ease `machine` is recorded as by: its node, never
@@ -220,10 +222,14 @@ pub struct Moved {
 }
 
 /// What a machine's node remembers for easing it: since when it has been
-/// over, its sleeps, the sessions moved from and to it, and how many
-/// carries of its own the record of carries last held.
+/// over, its sleeps, the sessions moved from and to it, how many
+/// carries of its own the record of carries last held, and how many it
+/// makes within a day at most.
 #[derive(Debug)]
 pub struct History {
+    /// How many sessions the machine carries away within a [`DAY`], at
+    /// most.
+    daily: usize,
     hot_since: Option<Timestamp>,
     cool_since: Option<Timestamp>,
     /// When the latest reading saying the machine is past its memory
@@ -246,6 +252,7 @@ pub struct History {
 impl Default for History {
     fn default() -> Self {
         Self {
+            daily: DAILY,
             hot_since: None,
             cool_since: None,
             last_short: None,
@@ -362,6 +369,20 @@ impl History {
     /// node made to ease it within the day, or why that can't be told.
     pub fn kept_eases(&mut self, count: Result<usize, String>) {
         self.kept_eases = count;
+    }
+
+    /// Has the machine carry away at most `daily` sessions within a
+    /// [`DAY`], as its node was told, where [`DAILY`] isn't its count:
+    /// none at all where it is told none.
+    pub fn carries_at_most(&mut self, daily: usize) {
+        self.daily = daily;
+    }
+
+    /// How many sessions the machine carries away within a [`DAY`], at
+    /// most.
+    #[must_use]
+    pub const fn daily(&self) -> usize {
+        self.daily
     }
 
     /// Notes the carries this machine's node made to ease it that, as it
@@ -598,9 +619,10 @@ fn carry(
         ));
     }
     match history.eased_today(here.name, now) {
-        Ok(count) if count >= DAILY => {
+        Ok(count) if count >= history.daily => {
             return nothing(format!(
-                "it carried {count} sessions within the day, and carries at most {DAILY} a day"
+                "it carried {count} sessions within the day, and carries at most {} a day",
+                history.daily
             ));
         }
         Ok(_) => {}
@@ -1175,6 +1197,7 @@ pub(super) mod tests {
                 "--".to_owned(),
             ],
             accepts: std::collections::BTreeMap::new(),
+            holds_no_agent: false,
         };
         Declared {
             fence: Some(kinds.iter().map(|&kind| (kind, open.clone())).collect()),
@@ -2364,6 +2387,15 @@ pub(super) mod tests {
             why_not(&eased(0, Err("the record is unreadable".to_owned()))),
             "the record is unreadable"
         );
+        // Told another count by its node, that one is the day's; how
+        // far past a machine's own, and what it says, is `easing`'s
+        // `a_record_of_carries_cut_short_still_stops_the_next`.
+        let told = |daily: usize| {
+            let mut history = hot_for(&realm, 11);
+            history.carries_at_most(daily);
+            carries(&chose(&realm, &[cell("s1")], &history)).is_some()
+        };
+        assert!(told(1) && !told(0), "having carried none, one more or none");
         let mut unread = History::default();
         unread.read("skiff", &reading(&realm, ago(11)));
         unread.read("skiff", &reading(&realm, now()));

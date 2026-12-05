@@ -35,7 +35,9 @@ let
 
   # The merge gate refuses a head that doesn't hold main or lacks a check
   # passed there, and asks for every check the flake has on Linux, this one
-  # among them, so a check added is one the gate asks for. The merge train
+  # among them, so a check added is one the gate asks for: of a head as it
+  # merges, or of main once it has landed, each in a list of its own
+  # (scripts/merge-gate.sh). The merge train
   # lands only as the gate lets its tip. The red-first check's cases run
   # here too, beside the gate it serves. The rise cases run again under the
   # one true awk, a Mac's own, since the gate weighs a rise with whatever
@@ -57,7 +59,8 @@ let
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       ${pkgs.lib.optionalString (static != null) ''
-        asked=$(sed -n '/^checks=(/,/^)/{/^  /s/^  //p}' scripts/merge-gate.sh | sort)
+        asked=$(sed -n -e '/^checks=(/,/^)/{/^  /s/^  //p}' \
+          -e '/^after=(/,/^)/{/^  /s/^  //p}' scripts/merge-gate.sh | sort)
         has=$(printf '%s\n' ${pkgs.lib.escapeShellArgs named} merge-gate-holds | sort)
         if [[ "$asked" != "$has" ]]; then
           echo "the merge gate asks for these checks:"; echo "$asked"
@@ -91,7 +94,8 @@ let
     # split: the package runs no tests, and this runs them all. Its
     # tests run in a release build, the one tests/cells.rs and
     # tests/ties.rs hold to their absolute time bars; a debug build is held
-    # by growth alone, so a check built for debug would hold no bar.
+    # by growth alone, so a check built for debug would hold no bar. The
+    # gate leaves it for main, once a change has landed (scripts/merge-gate.sh).
     mycelium =
       let
         tested = package.override { gateTests = true; };
@@ -101,6 +105,30 @@ let
       assert tested.cargoCheckType == "release";
       assert !package.doCheck;
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
+
+    # The tests pass in a debug build, the one check of them a merge waits
+    # for. On 5 December 2026 the release check above took 32 minutes of a
+    # train's 33, 21 of them rustc building the tests in release, and the
+    # tests themselves two; a debug build ran them all in under six. So a
+    # join that breaks a test is found before main moves, and the release
+    # build's own bars, which this holds none of, are left for main. It
+    # builds no command to ship, only what the tests ask for.
+    mycelium-tests-pass-in-dev =
+      let
+        dev = (package.override { gateTests = true; }).overrideAttrs {
+          pname = "mycelium-tests-pass-in-dev";
+          cargoBuildType = "debug";
+          cargoCheckType = "debug";
+          dontBuild = true;
+          installPhase = ''
+            touch $out
+          '';
+        };
+        mac = pkgs.stdenv.hostPlatform.isDarwin;
+      in
+      assert dev.doCheck;
+      assert dev.cargoCheckType == "debug";
+      if mac then dev.overrideAttrs { __noChroot = true; } else dev;
 
     # The package itself, as a machine takes it, so the gate builds the very
     # derivation and the lent builder's cache holds it: core.nix, whose

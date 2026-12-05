@@ -1,12 +1,24 @@
 //! Whether the far end of a link can use a message, judged by where the
 //! peers it names live: a link sends a message only where an addressee
 //! or a member of a group it is sent to lives, where it answers a message
-//! from there, or where its addressing can't be judged. A message is held
-//! back only when every peer it names is known to live elsewhere, so one
-//! for a peer no presence names goes everywhere, as it did before.
+//! from there, or where its addressing can't be judged. Over a link not a
+//! worker's a message is held back only when every peer it names is known
+//! to live elsewhere, so one for a peer no presence names goes there, as
+//! it did before.
 //!
-//! A group is judged only over a link to a worker, which keeps only its
-//! own sessions' messages and passes none on. Presences cross a single
+//! A worker keeps only its own sessions' messages and passes none on, so
+//! over a link to one a group is judged, and a message for a peer no
+//! presence names, by its address, is held back until a session the
+//! worker sends says it is reached by that address: one its presence
+//! lists, or its own id. What the session said counts ([`Reached`]),
+//! whatever this end kept of it, since a worker's presence may be kept
+//! without a name another session holds, held back to be judged, or not
+//! taken at all, and its session hears its address on its machine all
+//! the same. One for a group no presence names still goes, since a
+//! session may hear a group its presence doesn't name. Sent to every
+//! worker, a message for such a peer was of use to none: each time a
+//! peer ended, or its presence was gone for a moment, every room was
+//! sent its last hour of messages. Presences cross a single
 //! link, so any other far end may pass a message on to members this end
 //! never heard of, as a node does for the machines linked only to it; a
 //! message for a group always goes there. An address is judged over
@@ -16,11 +28,8 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use crate::mesh::within;
 use crate::store::Presence;
-
-/// The quest groups, which reach every peer of a quest and of the quests
-/// under it, each named down its parent chain.
-const QUEST: &str = "#quest/";
 
 /// The addresses and groups of some machine's sessions, as presences name
 /// them: addresses upper case and groups lower case, as targets are
@@ -29,6 +38,23 @@ const QUEST: &str = "#quest/";
 struct Members {
     addresses: HashSet<String>,
     groups: HashSet<String>,
+}
+
+/// The addresses a session a link's far end sent says messages reach it
+/// by: those its presence lists and its own id, upper case, as it said
+/// them, before this end judged what it keeps of that presence.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Reached(HashSet<String>);
+
+impl Reached {
+    /// What `session`, whose presence says `body`, says it is reached by.
+    #[must_use]
+    pub fn said(session: &str, body: &Value) -> Self {
+        let mut members = Members::default();
+        members.add(body);
+        members.addresses.insert(session.to_ascii_uppercase());
+        Self(members.addresses)
+    }
 }
 
 impl Members {
@@ -71,33 +97,16 @@ impl Target {
     /// The target `to` names, or none where it can't be judged.
     fn of(to: &Value) -> Option<Self> {
         let to = to.as_str()?;
+        if to.len() <= 1 {
+            return None;
+        }
         if let Some(address) = to.strip_prefix('@') {
             Some(Self::Address(address.to_ascii_uppercase()))
-        } else if to.len() > 1 && to.starts_with('#') {
+        } else if to.starts_with('#') {
             Some(Self::Group(to.to_ascii_lowercase()))
         } else {
             None
         }
-    }
-}
-
-/// Whether a session in `member` hears what is sent to `group`: the group
-/// itself, one under it, or, for a quest, one that names that quest
-/// anywhere down its chain, since a quest may be named by its own id.
-fn within(member: &str, group: &str) -> bool {
-    if member == group
-        || member
-            .strip_prefix(group)
-            .is_some_and(|under| under.starts_with('/'))
-    {
-        return true;
-    }
-    match (member.strip_prefix(QUEST), group.strip_prefix(QUEST)) {
-        (Some(chain), Some(quest)) => {
-            let quest = quest.rsplit('/').next().unwrap_or(quest);
-            chain.split('/').any(|one| one == quest)
-        }
-        _ => false,
     }
 }
 
@@ -122,6 +131,10 @@ pub struct Lives {
     there: Members,
     /// Those of every presence this machine holds, its own included.
     anywhere: Members,
+    /// The addresses the sessions the far end sent over this link say
+    /// they are reached by ([`Reached`]), where the link told of them
+    /// ([`Lives::hearing`]).
+    said: HashSet<String>,
 }
 
 impl Lives {
@@ -130,8 +143,9 @@ impl Lives {
     /// a machine no link has reached for [`UNREACHED_STILL_COUNTS`] counts
     /// nowhere, since it says only where its peer was, so a message for
     /// that peer goes as though no presence named it and a far end that
-    /// can carry it on gets it. One out of reach for less counts where it
-    /// was, as its machine is likely only linking again.
+    /// can carry it on gets it, which a worker can't. One out of reach for
+    /// less counts where it was, as its machine is likely only linking
+    /// again.
     #[must_use]
     pub fn of(presences: &[Presence], there: &str, worker: bool, now: i64) -> Self {
         let mut lives = Self {
@@ -153,10 +167,24 @@ impl Lives {
         lives
     }
 
+    /// Counts what each of `said`, the sessions the far end sent over
+    /// this link, says it is reached by, so a worker is sent a message
+    /// for a peer no presence names once a session of its own says that
+    /// address or holds it as its id.
+    #[must_use]
+    pub fn hearing<'a>(mut self, said: impl IntoIterator<Item = &'a Reached>) -> Self {
+        for Reached(addresses) in said {
+            self.said.extend(addresses.iter().cloned());
+        }
+        self
+    }
+
     /// Whether the far end can use `body`, a message: some peer it is
-    /// sent to lives there, or is known nowhere, or it is sent to what
-    /// can't be judged, or to a group over a link not a worker's, or it
-    /// answers a message, as `earlier` finds it, from a peer there.
+    /// sent to lives there, or it is sent to what can't be judged, or to
+    /// a group known nowhere, or to a peer known nowhere that, where
+    /// the far end is a worker, a session it sent says it is reached
+    /// by, or, over a link not a worker's, to any group, or it answers
+    /// a message, as `earlier` finds it, from a peer there.
     #[must_use]
     pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
         let Some(to) = body.get("to").and_then(Value::as_array) else {
@@ -172,7 +200,14 @@ impl Lives {
             if !self.worker && matches!(target, Target::Group(_)) {
                 return true;
             }
-            if self.there.named(&target) || !self.anywhere.named(&target) {
+            // A worker passes nothing on, so a peer known nowhere is no
+            // reason to send it there, unless a session it sent says it
+            // is reached by that address. A group known nowhere still
+            // goes, since a session may hear one its presence doesn't
+            // name.
+            let held = self.worker
+                && matches!(&target, Target::Address(address) if !self.said.contains(address));
+            if self.there.named(&target) || (!held && !self.anywhere.named(&target)) {
                 return true;
             }
         }
@@ -235,16 +270,18 @@ mod tests {
     #[test]
     fn a_message_goes_where_a_peer_it_names_lives_or_none_is_known() {
         // Proves a message is used where its addressee or a member of its
-        // group lives, or where it names a peer known nowhere, and not
-        // where every peer it names lives elsewhere.
+        // group lives, or, over a link not a worker's, where it names a
+        // peer known nowhere, and not where every peer it names lives
+        // elsewhere.
         let lives = lives();
+        let passing = lives_as(false);
         let none = |_: &str| None;
 
         assert!(lives.use_for(&json!({"to": ["@20ksi7"]}), none));
         assert!(lives.use_for(&json!({"to": ["#quest/4uhc5q"]}), none));
         assert!(lives.use_for(&json!({"to": ["#quest/root"]}), none));
-        assert!(lives.use_for(&json!({"to": ["@CIJMZQ"]}), none));
-        assert!(lives.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), none));
+        assert!(passing.use_for(&json!({"to": ["@CIJMZQ"]}), none));
+        assert!(passing.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@16V6F4"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@7ARV2T", "#harness"]}), none));
     }
@@ -265,6 +302,41 @@ mod tests {
     }
 
     #[test]
+    fn a_worker_is_sent_no_message_for_a_peer_no_presence_names() {
+        // Proves a message for a peer no presence names is held back from
+        // a worker, which passes no message on, and still goes to a far
+        // end that may. Sent to workers too, each peer that ended, or
+        // whose presence was gone for a moment, had its last hour of
+        // messages sent over every room's link: 146 to each room for one
+        // peer in one minute on 5 December.
+        let unknown = |_: &str| None;
+        let node = lives_as(false);
+        let worker = lives_as(true);
+
+        assert!(node.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+        assert!(!worker.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+        assert!(!worker.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@20KSI7", "@CIJMZQ"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "@20KSI7"]}), unknown));
+        assert!(worker.use_for(&json!({"to": ["@CIJMZQ", "#nobody"]}), unknown));
+
+        // A session the worker sent that says the address, as one its
+        // presence lists or as its own id, is reached by it there,
+        // whatever was kept of its presence; one known elsewhere isn't.
+        let said = [
+            Reached::said("lane-1", &json!({"addresses": ["cijmzq", "16V6F4"]})),
+            Reached::said("lane-2", &json!({})),
+        ];
+        let heard = lives_as(true).hearing(&said);
+        assert!(heard.use_for(&json!({"to": ["@CIJMZQ"]}), unknown));
+        assert!(heard.use_for(&json!({"to": ["@lane-2"]}), unknown));
+        assert!(!heard.use_for(&json!({"to": ["@LANE-3"]}), unknown));
+        assert!(!heard.use_for(&json!({"to": ["@16V6F4"]}), unknown));
+        let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
+        assert!(worker.use_for(&json!({"to": ["@CIJMZQ"], "re": "asked"}), answers));
+    }
+
+    #[test]
     fn a_message_whose_addressing_cant_be_judged_goes() {
         // Proves a message with no targets, or one that isn't an address
         // or a group, is taken as usable anywhere.
@@ -275,6 +347,8 @@ mod tests {
         assert!(lives.use_for(&json!({"to": []}), none));
         assert!(lives.use_for(&json!({"to": ["@16V6F4", "person"]}), none));
         assert!(lives.use_for(&json!({"to": [7]}), none));
+        assert!(lives.use_for(&json!({"to": ["@"]}), none));
+        assert!(lives.use_for(&json!({"to": ["#"]}), none));
     }
 
     #[test]
@@ -292,7 +366,8 @@ mod tests {
     fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
         // Proves a message for a peer on a machine out of reach still goes
         // over a link that may carry it there, as though no presence named
-        // the peer, while one reached is judged as ever.
+        // the peer, while one reached is judged as ever; a worker, which
+        // carries nothing on, is sent neither.
         let mut unreached = presence(
             "osprey-1",
             Some("osprey"),
@@ -300,12 +375,16 @@ mod tests {
         );
         unreached.unreachable_since = Some(1_793_046_604_647);
         let reached = presence("tern-1", Some("tern"), json!({"addresses": ["2AF2DH"]}));
-        let lives = Lives::of(&[unreached, reached], "kestrel", true, NOW);
+        let known = [unreached, reached];
+        let lives = Lives::of(&known, "kestrel", false, NOW);
+        let worker = Lives::of(&known, "kestrel", true, NOW);
         let none = |_: &str| None;
 
         assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
         assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
+        assert!(!worker.use_for(&json!({"to": ["@16V6F4"]}), none));
+        assert!(worker.use_for(&json!({"to": ["#harness"]}), none));
     }
 
     #[test]
@@ -324,12 +403,13 @@ mod tests {
             osprey
         };
         let none = |_: &str| None;
-        let just = Lives::of(&[unreached(NOW - 9_000)], "kestrel", true, NOW);
+        let just = Lives::of(&[unreached(NOW - 9_000)], "kestrel", false, NOW);
         assert!(!just.use_for(&json!({"to": ["@16V6F4"]}), none));
-        assert!(!just.use_for(&json!({"to": ["#harness"]}), none));
+        let lent = Lives::of(&[unreached(NOW - 9_000)], "kestrel", true, NOW);
+        assert!(!lent.use_for(&json!({"to": ["#harness"]}), none));
 
         let since = NOW - UNREACHED_STILL_COUNTS;
-        let gone = Lives::of(&[unreached(since)], "kestrel", true, NOW);
+        let gone = Lives::of(&[unreached(since)], "kestrel", false, NOW);
         assert!(gone.use_for(&json!({"to": ["@16V6F4"]}), none));
     }
 
