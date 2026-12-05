@@ -56,9 +56,12 @@ twenty seconds it gives that node to say where it keeps its folders, since
 a room's link can come in before its node has started and a link refused
 before its hello is dialled again up to ten minutes apart, and is refused
 if none is by then. A link that waited, and was given no name, waits out
-the rest of the twenty for the name its node records just after its
-realm, and goes by the system's name if none is recorded by then, as a
-link that never waited does. Another realm is refused at once, so nothing
+the rest of the twenty for the name its node records. A node records it
+before its realm, so such a link finds it at its first look where its
+node settled the realm. Where one of the machine's own commands did,
+no node may have recorded a name yet: the link looks again, and goes
+by the system's name if none is recorded by then, as a link that never
+waited does. Another realm is refused at once, so nothing
 of one realm reaches another but the text a flow lets across (see Realm
 Flows).
 
@@ -259,7 +262,16 @@ same code, each line a JSON value:
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
-   as it starts. Any other command takes its own `--machine`, else that
+   as it starts, before it records its realm: the realm is what lets a
+   link in, so a link that finds the realm its node settled finds the
+   name, a name that can't be recorded leaves no realm, and a node of
+   another realm than its machine's is refused before it records one.
+   The order holds no more than that: a realm one of the machine's
+   own commands settled has only the name a node left there before,
+   if one did, a realm that can't be recorded leaves the name
+   standing, and where the realm stood before, a link dialled before the node
+   records its name goes by the one the last node left. Any other
+   command takes its own `--machine`, else that
    record, else the system's name, so a link the other end starts with
    no `--machine` goes by the node's name. A name that isn't a mesh name
    (letters, digits, `-`, `_` and `@`), as a guest's `(none)` isn't, is
