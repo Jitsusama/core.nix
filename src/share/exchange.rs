@@ -5222,10 +5222,19 @@ impl Exchange {
                 // Marked since its shares were last heard, it is kept
                 // for the look that hears them again, as one unmarked
                 // is: heard now, it would name files of a handover
-                // this end doesn't share yet, and be let go.
+                // this end doesn't share yet, and be let go. Heard
+                // now, it takes with it what was kept of the quest and
+                // no look heard yet, the state said now standing over
+                // a kept one of the same file: heard at a look after
+                // this, the older state would let go what crossed of
+                // the file and ask for it anew.
                 let heard = |beside: &Beside| beside.taken.contains(&quest);
                 if self.takes_from_sibling(&quest) && self.beside.as_deref().is_some_and(heard) {
-                    let files = self.names_within(&quest, taken)?;
+                    let kept = |beside: &mut Beside| beside.holds.remove(&quest);
+                    let kept = self.beside.as_deref_mut().and_then(kept);
+                    let mut files = kept.unwrap_or_default();
+                    files.extend(taken);
+                    let files = self.names_within(&quest, files)?;
                     return Some(Say::Holds { quest, files });
                 }
                 self.keep_of_sibling(quest, taken);
