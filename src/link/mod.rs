@@ -17314,6 +17314,824 @@ mod tests {
         );
     }
 
+    /// What the end of a node's own link is given on a machine that
+    /// declares what `declared` says, kept in `dir`.
+    fn starting_declaring(dir: &std::path::Path, declared: &crate::declared::Declared) -> Starting {
+        std::fs::create_dir_all(dir).expect("its folder");
+        let said = dir.join("declared.json");
+        std::fs::write(&said, serde_json::to_vec(declared).expect("a declaration"))
+            .expect("what it declares is written");
+        starting_in(dir)
+    }
+
+    /// What the end of a node's own link is given on a machine kept in
+    /// `dir`, which declares what the file there says, or nothing where
+    /// none was written, as a machine with no declaration does.
+    fn starting_in(dir: &std::path::Path) -> Starting {
+        std::fs::create_dir_all(dir).expect("its folder");
+        let said = dir.join("declared.json");
+        Starting {
+            node: dir.join("node.sock"),
+            held: dir.join("held"),
+            asking: None,
+            steers: dir.join("steer"),
+            parked: dir.join("parked"),
+            health: None,
+            sources: Some(facts::Sources::declaring(said)),
+            measure: None,
+            lender: None,
+            gates: None,
+            relays: false,
+        }
+    }
+
+    /// skiff's end of a link sharing `home`'s quests, carrying starts as
+    /// `starting` says, run over a pipe; what is given back is the other
+    /// end.
+    fn skiff_starting(
+        starting: Starting,
+        home: Places,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let (lines, far_writing, _skiff_end) = skiff_ending(starting, home);
+        (lines, far_writing)
+    }
+
+    /// The other end of a link skiff runs over a pipe, and how skiff's
+    /// end of it comes to its end.
+    type SkiffEnding = (
+        FarLines,
+        WriteHalf<DuplexStream>,
+        tokio::task::JoinHandle<io::Result<Ending>>,
+    );
+
+    /// skiff's end as [`skiff_starting`] runs it, given back with how it
+    /// comes to its end.
+    fn skiff_ending(starting: Starting, home: Places) -> SkiffEnding {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let skiff = connection(reading, writing);
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff,
+                Some(home),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (BufReader::new(far_reading).lines(), far_writing, skiff_end)
+    }
+
+    /// skiff's end as [`skiff_declaring`] runs it, never given the child,
+    /// with how it comes to its end.
+    fn skiff_declaring_to_its_end(
+        dir: &std::path::Path,
+        declared: &crate::declared::Declared,
+    ) -> SkiffEnding {
+        skiff_ending(starting_declaring(dir, declared), top_and_child(dir, None))
+    }
+
+    /// skiff's end as [`skiff_starting`] runs it, its node's own end on a
+    /// machine that declares what `declared` says in `dir`, sharing the
+    /// child kept there, which is given to tern when `given`.
+    fn skiff_declaring(
+        dir: &std::path::Path,
+        declared: &crate::declared::Declared,
+        given: bool,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        let home = top_and_child(dir, given.then_some("tern"));
+        skiff_starting(starting_declaring(dir, declared), home)
+    }
+
+    /// The shares the other end says over `lines` once the far end has
+    /// said `said`, a look has gone by on the link's clock, which the
+    /// test holds, and the far end has asked for the child's README: all
+    /// it says up to its answer to a steer numbered `ask`, which is said
+    /// after that ask and keeps its place behind whatever answers it. The
+    /// answer shows the link stands, so nothing heard is nothing said.
+    async fn shares_once_said(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        shares_by(lines, far_writing, said, vec![want_readme(CHILD)], ask).await
+    }
+
+    /// The shares the other end says as [`shares_once_said`] gives them,
+    /// with nothing asked of a quest: what it says of quests unasked, to
+    /// an end that has said nothing of one.
+    async fn shares_unasked(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        shares_by(lines, far_writing, said, Vec::new(), ask).await
+    }
+
+    /// The shares the other end says as [`shares_once_said`] gives them,
+    /// the far end saying `asked` of a quest where that asks for the
+    /// child's README.
+    async fn shares_by(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far_writing: &mut WriteHalf<DuplexStream>,
+        said: Vec<Frame>,
+        mut asked: Vec<Frame>,
+        ask: u64,
+    ) -> Vec<Frame> {
+        says(far_writing, &said).await;
+        tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
+        let steer = Frame::Steer {
+            ask,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        asked.push(steer);
+        says(far_writing, &asked).await;
+        let answered =
+            |frame: &Frame| matches!(frame, Frame::Started { ask: of, .. } if *of == ask);
+        let heard = heard_until(lines, answered).await;
+        assert!(
+            heard.last().is_some_and(answered),
+            "the link stands, and answers a steer: {heard:?}"
+        );
+        let share = |frame: &Frame| matches!(frame, Frame::Share(_));
+        heard.into_iter().filter(share).collect()
+    }
+
+    /// Whether the other end ends the link over `lines` to begin again:
+    /// its end, `ended`, came to [`Ending::Left`], as one that failed or
+    /// panicked doesn't, though the pipe closes alike.
+    async fn link_ended(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        ended: tokio::task::JoinHandle<io::Result<Ending>>,
+    ) -> bool {
+        let reading = async { while let Ok(Some(_)) = lines.next_line().await {} };
+        let waited = within_patience(tokio::time::timeout(PATIENCE, reading)).await;
+        matches!(waited, Some(Ok(()))) && matches!(ended.await, Ok(Ok(Ending::Left)))
+    }
+
+    /// tern's machine as its node answers that it declares nothing.
+    fn tern_declaring_nothing() -> Frame {
+        let mut tern = tern_undeclared();
+        tern.declares_nothing = true;
+        Frame::Machine(Box::new(tern))
+    }
+
+    /// tern's machine declaring what `declared` says, or nothing through
+    /// a silence, as it says it.
+    fn tern_declaring(declared: Option<crate::declared::Declared>) -> Frame {
+        let mut tern = tern_undeclared();
+        tern.declared = declared;
+        Frame::Machine(Box::new(tern))
+    }
+
+    /// tern's opening words, short of what its machine is, from an end
+    /// that takes facts or doesn't.
+    fn tern_opens_taking(facts: bool) -> Vec<Frame> {
+        vec![
+            Frame::Hello(Hello {
+                facts,
+                ..realm("tern").hello()
+            }),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ]
+    }
+
+    /// tern's opening words, and its machine declaring what `declared`
+    /// says, or nothing through a silence.
+    fn tern_opening(declared: Option<crate::declared::Declared>) -> Vec<Frame> {
+        let mut opening = tern_opens_taking(true);
+        opening.push(tern_declaring(declared));
+        opening
+    }
+
+    /// Whether any of `shared` names the child as shared or carries a
+    /// file of it.
+    fn of_the_child(shared: &[Frame]) -> bool {
+        shared
+            .iter()
+            .any(|frame| names(frame, CHILD) || carries_of(frame, CHILD))
+    }
+
+    // A room dials other rooms, and each served the others every quest
+    // it held, so a quest given to one room spread to all of them. A
+    // room's home is the one end that says it is no worker.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_quests_only_with_an_end_that_declares_no_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (rooms, home) = (dir.path().join("rooms"), dir.path().join("home"));
+        let (mut lines, mut far) = skiff_declaring(&rooms, &declares(true), false);
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern declares a worker, as skiff does, so no quest crosses: {shared:?}"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&home, &declares(true), false);
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD))
+                && shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern declares itself no worker, as skiff's home does, so skiff shares with it \
+             and answers what it asks: {shared:?}"
+        );
+        let silent = vec![tern_declaring(None)];
+        let shared = shares_once_said(&mut lines, &mut far, silent, 2).await;
+        assert!(
+            shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern's node is silent a while, as one restarting is, and what it declared \
+             stands, so skiff still answers it: {shared:?}"
+        );
+    }
+
+    // A worker that went on with a link whose other end stopped being
+    // its home would leave asks unanswered on both ends, which are never
+    // asked again, so the link ends and is made again clean.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_a_link_with_an_end_that_no_longer_declares_itself_no_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (case, turned, why) in [
+            (
+                "worker",
+                tern_declaring(Some(declares(true))),
+                "tern says it is a worker now",
+            ),
+            (
+                "nothing",
+                tern_declaring_nothing(),
+                "tern's node answers that it declares nothing now",
+            ),
+        ] {
+            let (mut lines, mut far, ended) =
+                skiff_declaring_to_its_end(&dir.path().join(case), &declares(true));
+            says(&mut far, &tern_opening(Some(declares(false)))).await;
+            heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+            says(&mut far, &[turned]).await;
+            assert!(
+                link_ended(&mut lines, ended).await,
+                "{why}, so skiff, a worker, ends the link it shared quests over"
+            );
+        }
+    }
+
+    // What a worker's home declared stands through its node's silence
+    // for ten minutes and goes after, and a worker that went on sharing
+    // with it would share with whatever stands there now.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_a_link_once_what_its_home_declared_has_lapsed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(dir.path(), &declares(true));
+        says(&mut far, &tern_opening(Some(declares(false)))).await;
+        heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+        tokio::time::advance(declared_heard::KEPT_FOR + Duration::from_secs(1)).await;
+        says(&mut far, &[tern_declaring(None)]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern has declared nothing for over ten minutes, so what it declared is gone, \
+             and skiff, a worker, ends the link it shared quests over"
+        );
+    }
+
+    // A home with no declaration written says its node declares nothing.
+    // Its rooms shared no quest with it and never handed over, so they
+    // left with their files unsent. The end that said in its hello that
+    // it releases a machine made it, and a worker shares with that end
+    // whatever it declares; no other end is known so.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_with_the_end_that_made_it_though_it_declares_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let opening = |releases: bool| {
+            let tern = Hello {
+                releases,
+                ..realm("tern").hello()
+            };
+            let have = Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            };
+            vec![Frame::Hello(tern), have, tern_declaring_nothing()]
+        };
+        let (another, maker) = (dir.path().join("another"), dir.path().join("maker"));
+        let (mut lines, mut far) = skiff_declaring(&another, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, opening(false), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern declares nothing and never made skiff, a worker: {shared:?}"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&maker, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, opening(true), 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD))
+                && shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern made skiff, by its hello, so skiff shares with it though it declares \
+             nothing: {shared:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_shares_no_quest_before_the_other_end_says_what_it_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (unsaid, never) = (dir.path().join("unsaid"), dir.path().join("never"));
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&unsaid, &declares(true));
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(true), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern has yet to say what it is, and skiff is a worker: {shared:?}"
+        );
+        // What tern asked meanwhile was let go, and nothing asks it again.
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is no worker, so the link ends to begin again with all said anew"
+        );
+
+        let (mut lines, mut far) = skiff_declaring(&never, &declares(true), false);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(false), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern takes no facts, so it can never say it is no worker: {shared:?}"
+        );
+        let all_the_same = vec![tern_declaring(Some(declares(false)))];
+        let shared = shares_once_said(&mut lines, &mut far, all_the_same, 2).await;
+        assert!(
+            shared.is_empty(),
+            "an end that takes no facts is taken for no more than its hello said: {shared:?}"
+        );
+    }
+
+    // A room that dialled its home was served as any machine of the
+    // person's is, so it took every quest the home shares, the ones given
+    // to other rooms among them.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_serves_an_end_not_declared_no_worker_only_what_it_was_given() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // An end that has yet to declare itself is served as a worker
+        // from its first word of a quest, here its ask, so what skiff
+        // says of its own accord comes a look after that.
+        for (case, declared) in [("worker", Some(declares(true))), ("silent", None)] {
+            let kept = dir.path().join(case);
+            let (mut lines, mut far) = skiff_declaring(&kept, &declares(false), false);
+            let opening = tern_opening(declared.clone());
+            let mut shared = shares_once_said(&mut lines, &mut far, opening, 1).await;
+            shared.extend(shares_once_said(&mut lines, &mut far, Vec::new(), 2).await);
+            assert!(
+                !of_the_child(&shared),
+                "tern ({case}) hasn't declared itself no worker, and wasn't given the child: \
+                 {shared:?}"
+            );
+
+            let kept = dir.path().join(format!("{case}-given"));
+            let (mut lines, mut far) = skiff_declaring(&kept, &declares(false), true);
+            let opening = tern_opening(declared);
+            let mut shared = shares_once_said(&mut lines, &mut far, opening, 1).await;
+            shared.extend(shares_once_said(&mut lines, &mut far, Vec::new(), 2).await);
+            assert!(
+                shared.iter().any(|frame| names(frame, CHILD))
+                    && shared.iter().any(|frame| carries_of(frame, CHILD)),
+                "tern ({case}) was given the child, so skiff serves it that: {shared:?}"
+            );
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_shares_once_the_other_end_has_said_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (unsaid, peer) = (dir.path().join("unsaid"), dir.path().join("peer"));
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&unsaid, &declares(false));
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(true), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern may yet say it is a worker, so nothing is said before it says: {shared:?}"
+        );
+        // An older end says a share before its machine: what it asked
+        // was let go, so the link begins again to hear it.
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is no worker, so the link ends to begin again with all said anew"
+        );
+
+        let (mut lines, mut far, ended) = skiff_declaring_to_its_end(&peer, &declares(false));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern declares itself no worker, so skiff shares all it shares: {shared:?}"
+        );
+        says(&mut far, &[tern_declaring(Some(declares(true)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern says it is a worker now, so the link ends to begin again with it served \
+             as one"
+        );
+
+        // What a lasting machine shares with an older end is unmoved.
+        let older = dir.path().join("older");
+        let (mut lines, mut far) = skiff_declaring(&older, &declares(false), false);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opens_taking(false), 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern takes no facts, so it is shared with as it was: {shared:?}"
+        );
+    }
+
+    // A link another machine dialled asks its node what the machine
+    // declares, and a node restarting, or slow, doesn't answer. Such an
+    // end is the one a room runs for every room that dials it, and the
+    // one a lasting machine runs for its like. Taken for lasting, it
+    // would serve a room all that was given under that room's name;
+    // speaking of quests at once, it would be served as a worker by its
+    // like, which takes nothing it says. So it says nothing of a quest
+    // for a keep, and is taken for a worker after it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_node_has_yet_to_answer_waits_a_keep_and_is_then_taken_for_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let unanswered = |kept: &std::path::Path| Starting {
+            sources: None,
+            ..starting_declaring(kept, &declares(false))
+        };
+        let rooms = dir.path().join("rooms");
+        let given = top_and_child(&rooms, Some("tern"));
+        let (mut lines, mut far) = skiff_starting(unanswered(&rooms), given);
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's node hasn't said what it declares, so nothing is said yet: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let shared = shares_once_said(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.is_empty(),
+            "a keep on skiff is taken for a worker, and tern is one, so it isn't served \
+             even the child given under its name, as a lasting machine serves it: {shared:?}"
+        );
+
+        let home = dir.path().join("home");
+        let (mut lines, mut far) = skiff_starting(unanswered(&home), top_and_child(&home, None));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_unasked(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's node may yet answer, so nothing is said within its first keep: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        // Nothing is asked of it, so only the keep ends its wait.
+        let shared = shares_unasked(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD)),
+            "a keep on skiff shares as a worker does with tern, which declares itself no \
+             worker, as a worker's home does: {shared:?}"
+        );
+
+        // An end on a build before this rule speaks of its quests as the
+        // link opens. Let go, that word ended the link at the keep, and
+        // at each keep after while the node stayed silent.
+        let spoken = dir.path().join("spoken");
+        let (mut lines, mut far, ended) =
+            skiff_ending(unanswered(&spoken), top_and_child(&spoken, None));
+        let lasting = tern_opening(Some(declares(false)));
+        let shared = shares_once_said(&mut lines, &mut far, lasting, 1).await;
+        assert!(
+            of_the_child(&shared),
+            "tern, no worker, asks for a file within skiff's first keep, so skiff waits \
+             on its node no longer and shares as a worker does with its home: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        // A steer answered past the keep shows the link stands.
+        shares_unasked(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            !ended.is_finished(),
+            "nothing tern said was let go, so the keep ends no link"
+        );
+    }
+
+    // A machine of the person's own whose node is slow as a link opens
+    // says its machine with nothing declared. Served as a worker at once,
+    // it was given nothing, nothing it said was taken, and the link ended
+    // the minute its node answered. So it is waited on, and the link
+    // that waited carries on once it declares itself; one that speaks of
+    // a quest still undeclared is served as a worker from that word.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_waits_on_an_end_whose_node_has_yet_to_answer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (waited, spoke) = (dir.path().join("waited"), dir.path().join("spoke"));
+        let (mut lines, mut far) = skiff_declaring(&waited, &declares(false), false);
+        let shared = shares_unasked(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.is_empty(),
+            "tern has yet to declare itself and said nothing of a quest, so skiff waits on \
+             it: {shared:?}"
+        );
+        let answers = vec![tern_declaring(Some(declares(false)))];
+        let shared = shares_once_said(&mut lines, &mut far, answers, 2).await;
+        assert!(
+            of_the_child(&shared),
+            "tern's node answers that it is no worker, and the link that waited on it \
+             stands and shares all skiff shares: {shared:?}"
+        );
+
+        let given = top_and_child(&spoke, Some("tern"));
+        let (mut lines, mut far, ended) =
+            skiff_ending(starting_declaring(&spoke, &declares(false)), given);
+        let shared = shares_once_said(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.iter().any(|frame| carries_of(frame, CHILD)),
+            "tern asks for a file still undeclared, so it is served as a worker from that \
+             word, which is answered with what it was given: {shared:?}"
+        );
+        says(&mut far, &[tern_declaring(Some(declares(false)))]).await;
+        assert!(
+            link_ended(&mut lines, ended).await,
+            "tern, served as a worker, declares itself none, so the link ends to begin \
+             again with it shared with as the person's own"
+        );
+
+        // A room its maker reached is a worker by that way in, and a new
+        // room's node is slow to answer as its first link opens: seats on
+        // one read "not-shared within 30 s" on 4 December. Waited on, it
+        // would be given nothing for a keep.
+        let reached = dir.path().join("reached");
+        let given = top_and_child(&reached, Some("tern"));
+        let starting = starting_declaring(&reached, &declares(false));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            let to_a_worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            let skiff = realm("skiff");
+            run(
+                Memory::default(),
+                &skiff,
+                to_a_worker,
+                Some(given),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let shared = shares_unasked(&mut lines, &mut far, tern_opening(None), 1).await;
+        assert!(
+            shared.iter().any(|frame| names(frame, CHILD)),
+            "tern is a worker by its way in, so skiff waits on nothing it declares and \
+             says the child given to it at its first look: {shared:?}"
+        );
+    }
+
+    // A room whose declaration reads as nothing for one keep says so. A
+    // lasting machine that took that at its word ended the link, and
+    // shared with the room as the person's own on the next.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_serves_a_worker_as_one_though_it_comes_to_declare_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far) = skiff_declaring(dir.path(), &declares(false), false);
+        let worker = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, worker, 1).await;
+        assert!(
+            !of_the_child(&shared),
+            "tern is a worker never given the child: {shared:?}"
+        );
+        let nothing = vec![tern_declaring_nothing()];
+        let shared = shares_once_said(&mut lines, &mut far, nothing, 2).await;
+        assert!(
+            !of_the_child(&shared),
+            "tern's declaration reads as nothing now, and it was a worker, so the link \
+             stands and it is served as one still: {shared:?}"
+        );
+    }
+
+    // A declaration that can't be read reads as none, and a room taken
+    // for a lasting machine on one bad read would share with every room.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_whose_declaration_reads_as_nothing_stays_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let declared = Arc::new(std::sync::Mutex::new(Some(declares(true))));
+        let measured = Arc::clone(&declared);
+        let measure: starts::Measure = Arc::new(move || {
+            let mut skiff = facts::measure("skiff", &facts::Sources::nowhere());
+            skiff.declared = measured.lock().expect("what skiff declares").clone();
+            skiff
+        });
+        let starting = Starting {
+            measure: Some(measure),
+            ..starting_declaring(dir.path(), &declares(true))
+        };
+        let (mut lines, mut far) = skiff_starting(starting, top_and_child(dir.path(), None));
+        let another = tern_opening(Some(declares(true)));
+        let shared = shares_once_said(&mut lines, &mut far, another, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff and tern are both workers: {shared:?}"
+        );
+
+        *declared.lock().expect("what skiff declares") = None;
+        tokio::time::advance(KEEP_EVERY).await;
+        let nothing =
+            |frame: &Frame| matches!(frame, Frame::Machine(said) if said.declares_nothing);
+        heard_until(&mut lines, nothing).await;
+        // tern's first ask was let go, so a skiff taken for lasting now
+        // would end the link to hear it again, and no steer be answered.
+        let shared = shares_once_said(&mut lines, &mut far, Vec::new(), 2).await;
+        assert!(
+            shared.is_empty(),
+            "skiff's declaration reads as nothing now, and it was a worker: {shared:?}"
+        );
+    }
+
+    /// Links skiff, declaring what `skiff` says and sharing the child,
+    /// which it gave kestrel when `given`, with a kestrel that declares
+    /// itself a worker and holds no quest, both under `places`, and gives
+    /// where kestrel would keep the child. A skiff that declares nothing
+    /// is the machine that made kestrel, and says in its hello that it
+    /// releases it, as a home with no declaration written does over the
+    /// program that reaches its room.
+    fn skiff_linked_with_a_worker(
+        places: &std::path::Path,
+        skiff: Option<&crate::declared::Declared>,
+        given: bool,
+    ) -> PathBuf {
+        let kept = places.join("skiff");
+        let home = top_and_child(&kept, given.then_some("kestrel"));
+        let starting = match skiff {
+            Some(declared) => starting_declaring(&kept, declared),
+            None => starting_in(&kept),
+        };
+        let made = skiff.is_none();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let skiff_end = Connection {
+                releases: made,
+                worker: made,
+                ..connection(reading, writing)
+            };
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff_end,
+                Some(home),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        let kept = places.join("kestrel");
+        let kestrel = Places {
+            quests: kept.join("quests"),
+            scratch: kept.join("scratch"),
+            home: kept.join("home"),
+            state: kept.join("state"),
+        };
+        let taken = kestrel.quests.join(CHILD).join("README.md");
+        let starting = starting_declaring(&kept, &declares(true));
+        tokio::spawn(async move {
+            let kestrel_end = connection(far_reading, far_writing);
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                kestrel_end,
+                Some(kestrel),
+                Some(starting),
+            )
+            .await
+        });
+        taken
+    }
+
+    // Two ends as they run, neither played by hand: rooms share nothing
+    // with each other, a room takes what its home gave it, and nothing
+    // the home didn't.
+    #[tokio::test(start_paused = true)]
+    async fn two_workers_share_no_quest_and_a_worker_takes_what_its_home_gave_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let among_rooms =
+            skiff_linked_with_a_worker(&dir.path().join("rooms"), Some(&declares(true)), true);
+        let ungiven =
+            skiff_linked_with_a_worker(&dir.path().join("ungiven"), Some(&declares(false)), false);
+        let from_home =
+            skiff_linked_with_a_worker(&dir.path().join("home"), Some(&declares(false)), true);
+        let from_maker = skiff_linked_with_a_worker(&dir.path().join("maker"), None, true);
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while !(from_home.exists() && from_maker.exists()) {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "a lasting skiff gave a worker the quest, which takes it ({}), and so did a \
+             skiff that declares nothing and made it ({})",
+            from_home.exists(),
+            from_maker.exists()
+        );
+        // The four links began together and look as often, so the two
+        // that carry nothing have had every look the others took it in.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !among_rooms.exists(),
+            "a worker skiff shared a quest with another worker"
+        );
+        assert!(
+            !ungiven.exists(),
+            "a lasting skiff shared a quest with a worker it never gave it to"
+        );
+    }
+
+    // A machine is let go once it says it has handed over. A worker that
+    // shares no quest with an end has handed it nothing, so it tells that
+    // end nothing of the kind until it shares with it.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_worker_hands_over_only_to_an_end_it_shares_with() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(false)
+        };
+        let (mut lines, mut far_writing) = skiff_declaring(dir.path(), &leaving, false);
+        let tern = Hello {
+            releases: true,
+            ..realm("tern").hello()
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        // skiff says its machine as the link opens and at each keep, and
+        // whether it has handed over after that, so the first keep's word
+        // is heard by the second's machine.
+        let machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
+        let handed = |frame: &Frame| matches!(frame, Frame::HandedOver);
+        let mut heard = heard_until(&mut lines, machine).await;
+        // Its keeps are counted from when its loop began, which a look
+        // gone by shows it has: the clock moves only once skiff waits.
+        tokio::time::sleep(LOOK_EVERY).await;
+        for _keep in 0..2 {
+            tokio::time::advance(KEEP_EVERY).await;
+            heard.extend(heard_until(&mut lines, machine).await);
+        }
+        assert!(
+            !heard.iter().any(handed),
+            "skiff told an end it shares no quest with that it had handed over: {heard:?}"
+        );
+
+        // The keep is moved only once skiff is heard to share, so no
+        // keep runs ahead of the word that begins it.
+        says(&mut far_writing, &[tern_declaring(Some(declares(false)))]).await;
+        let shared = heard_until(&mut lines, |frame| names(frame, CHILD)).await;
+        assert!(
+            shared.last().is_some_and(|frame| names(frame, CHILD)),
+            "tern says it is no worker, so skiff shares with it: {shared:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let heard = heard_until(&mut lines, handed).await;
+        assert!(
+            heard.last().is_some_and(handed),
+            "skiff shares with tern now, so it hands over at its next keep: {heard:?}"
+        );
+    }
+
+    // An older room says it has handed over to every end. One that heard
+    // nothing it holds, sharing no quest with it, would let it go with
+    // its files untaken.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_shares_no_quest_with_a_leaving_machine_keeps_it_on_its_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far) = skiff_declaring(dir.path(), &declares(true), false);
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now()),
+            ..declares(true)
+        };
+        let mut said = tern_opening(Some(leaving));
+        said.push(Frame::HandedOver);
+        let shared = shares_once_said(&mut lines, &mut far, said, 1).await;
+        assert!(
+            shared.is_empty(),
+            "skiff and tern are both workers, so the link stands and nothing crosses: \
+             {shared:?}"
+        );
+    }
+
     /// The files `exchange` gives for what the other end asks of it over
     /// `lines`, once it has asked for any.
     async fn files_asked_for(
