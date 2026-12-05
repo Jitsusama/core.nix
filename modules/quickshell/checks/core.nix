@@ -185,6 +185,24 @@ in
       touch $out
     '';
 
+  # When the launcher's checks on niri press the keys that close it: only
+  # once it holds them, since one read open a moment before niri gave it the
+  # keys loses a key pressed then, which only a loaded builder shows. Held
+  # apart from any niri, against a launcher stood in
+  # (modules/quickshell/tests/closing-waits-for-keys-test.py). Only the two
+  # files are copied, so a change to another case rebuilds none of this.
+  a-launcher-is-sent-keys-only-once-it-holds-them =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "a-launcher-is-sent-keys-only-once-it-holds-them" { } ''
+      cp ${../tests/launcher_on_niri.py} launcher_on_niri.py
+      cp ${../tests/closing-waits-for-keys-test.py} closing-waits-for-keys-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet closing-waits-for-keys-test.py
+      touch $out
+    '';
+
   # With reports off, an ask from outside (a link, a catalogue run or a
   # terminal's do) says the words it was given by kind and how many letters,
   # and the shell's own failure by its error's name, since a page or a source

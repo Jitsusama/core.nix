@@ -607,6 +607,12 @@ class Shell:
         one while links open on the find or in insert (#7157's first round, 3 and 17). It says
         how many it sent again, since closing lets the quiet's count go and nothing after the
         close can read it.
+
+        A launcher says it's open before niri has given it the keys: of 83 closes after a link,
+        44 read it open without them (2026-12-05). A key pressed then goes to whatever held
+        them, so nothing here moves and the wait after it runs out, as it did once on the net
+        (ef1e02f5, the card still up after 30 s with no key taken or dropped). So each key
+        waits until the launcher holds them.
         """
 
         def where(shown: Json) -> tuple[object, ...]:
@@ -625,6 +631,7 @@ class Shell:
 
         again = 0
         for _ in range(12):
+            self.launcher_until(lambda shown: not shown["open"] or shown["keys"])
             was = where(self.showing())
             if not was[0]:
                 return again
