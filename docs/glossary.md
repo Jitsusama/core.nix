@@ -255,7 +255,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | Asked For | what Joel asked the agents for in his own words that hasn't landed, each with the quest answering for it, when it's due, how often its date moved and whether its probe passes | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/asks.jsonl` |
 | order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by; no date ranks anything | | `jitsusama.cadence.order` |
 | rank | one step of the order: its name, and what it covers; a late line says the rank it is of | | `--rank` |
-| cover | what a rank takes in: the start of a finding's key, or an address the session that owns one goes by | | `covers` |
+| cover | what a rank takes in: the start of a finding's key, or the address of the owner the ledger lays one to | | `covers` |
 | probe | a check run after each switch, showing in Joel's terms whether what he asked for works on his machine; it passes or fails since its first fail | | `mission/probes.jsonl` |
 | AI proxy | the service a work machine's model calls go through, whose feed gives spend-watch its bill | model gateway, LLM gateway, LLM proxy | |
 | Claude plan | Joel's Claude subscription, whose allowances stop turns when spent | subscription | `claude-plan` |

@@ -839,10 +839,11 @@ onLinux {
   # read as no rank, or systemd as its own in a unit's command line, is
   # refused where it's set, read from the types of a rank's name and of
   # each cover, so a pattern that stopped refusing, or refused too much,
-  # fails. And each rank is one `--rank` word of the day's unit, in the
-  # order given, its name whole though it holds spaces and an apostrophe,
-  # its covers joined by commas, read off the example laptop given an
-  # orchestrator and an order.
+  # fails. The order is set in one place, so two lists are never joined.
+  # And each rank is a `--rank` and its word in the day's unit, as the
+  # shell would quote them, in the order given, which isn't the order of
+  # their names, its covers joined by commas, read off the example laptop
+  # given an orchestrator and an order.
   cadence-order-takes-only-ranks-the-day-reads =
     let
       rank = alone.options.jitsusama.cadence.order.type.getSubOptions [ ];
@@ -857,21 +858,23 @@ onLinux {
         "\t"
         "%h"
         "$HOME"
+        "a%b"
+        "a$b"
         "a\\b"
         "a\rb"
         "a\nb"
       ];
       given = [
         {
+          name = "receptors";
+          covers = [ "RECEPT" ];
+        }
+        {
           name = "keep what he's typing in working";
           covers = [
             "switch."
             "launcher."
           ];
-        }
-        {
-          name = "receptors";
-          covers = [ "RECEPT" ];
         }
       ];
       ranked = exampleLaptop.extendModules {
@@ -891,15 +894,16 @@ onLinux {
       );
       words = lib.escapeShellArgs [
         "--rank"
-        "keep what he's typing in working=switch.,launcher."
-        "--rank"
         "receptors=RECEPT"
+        "--rank"
+        "keep what he's typing in working=switch.,launcher."
       ];
     in
     holds "cadence-order-takes-only-ranks-the-day-reads"
-      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the day's unit doesn't name each rank as one --rank word in the order given."
+      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the order may be set in two places and joined; or the day's unit doesn't name each rank, as the shell would quote it, in the order given."
       (
-        !lib.any names refused
+        alone.options.jitsusama.cadence.order.type.name == "unique"
+        && !lib.any names refused
         && !lib.any cover refused
         && !names "a=b"
         && !cover "a,b"

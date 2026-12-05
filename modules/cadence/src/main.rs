@@ -953,13 +953,13 @@ mod tests {
         let flags = |all: &[&str]| day_told(all.iter().copied().map(str::to_owned));
         let told = flags(&[
             "--rank",
-            "keep typing=launcher.,J181AW",
+            "receptors=RECEPT",
             "--rank",
             "nothing covered=",
             "--owner",
             "crashes=ABC123",
             "--rank",
-            "receptors=RECEPT",
+            "keep typing=launcher.,J181AW",
         ])
         .expect("the day's flags are read");
         let ranks: Vec<(&str, usize)> = told
@@ -971,9 +971,9 @@ mod tests {
             (ranks, told.owners.len()),
             (
                 vec![
-                    ("keep typing", 2),
+                    ("receptors", 1),
                     ("nothing covered=", 0),
-                    ("receptors", 1)
+                    ("keep typing", 2)
                 ],
                 1
             ),

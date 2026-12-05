@@ -33,7 +33,9 @@
 //! as who something goes to, as "the note to Joel says", though his
 //! possessive there still claims, as "we keep to Joel's rule". Nor do
 //! words about claims, as "it reads each message for claims of Joel's
-//! rule", which name what a reader looks for and say nothing he ruled.
+//! rule", which name what a reader looks for and say nothing he ruled;
+//! a sentence that leans on the claim it names, as "we stopped on a
+//! claim of Joel's rule", still claims.
 //! Nor does a line of cadence's own card passed on: a measure's line,
 //! every line set in deeper beneath it, as `    [0000000a] ... · T6E7X6`,
 //! or beneath the list of his misses, or what a measure says it counts,
@@ -248,9 +250,20 @@ const DENIALS: [&str; 10] = [
     "not", "isn't", "wasn't", "aren't", "weren't", "isnt", "wasnt", "never", "no", "nor",
 ];
 
-/// The words that, before an "of" just ahead of a claim, make it talk
-/// about claims rather than one, lower case: "a claim of his rule".
+/// The words that, before an "of" just ahead of a claim, name the kind
+/// of claim rather than make one, lower case: "a claim of his rule".
 const CLAIM_OF: [&str; 2] = ["claim", "claims"];
+
+/// The word of looking that, before one of [`CLAIM_OF`], makes what
+/// follows what is looked for, lower case: "it reads for claims of".
+const LOOKED_FOR: &str = "for";
+
+/// The words one of [`CLAIM_OF`] may take before it, lower case.
+const ARTICLES: [&str; 4] = ["a", "any", "each", "the"];
+
+/// How cadence's own late line goes on from the claim it names, lower
+/// case: "a claim of his rule with no word of his, yours".
+const UNWORDED: &str = "with no word of his";
 
 /// The words making him who something goes to when just before his name,
 /// lower case: in "the note to Joel says it" the note says it, not he.
@@ -1066,7 +1079,7 @@ fn at_word(words: &str, phrase: &str) -> Option<usize> {
             && after.is_none_or(|c| !c.is_alphanumeric())
             && !listed
             && !denied(&words[..at])
-            && !spoken_of(&words[..at])
+            && !spoken_of(&words[..at], plural.unwrap_or(rest))
             && !addressed(&words[..at], phrase)
     })
 }
@@ -1115,16 +1128,23 @@ fn denied(before: &str) -> bool {
         .is_some_and(|word| word.ends_with(char::is_alphanumeric) && DENIALS.contains(&word))
 }
 
-/// Whether the words before a claim end in "claim of" or "claims of",
-/// so what follows names the kind of claim spoken of rather than making
-/// one. On 5 December a council's finding passed on word for word, "The
-/// hour's `ruled` measure reads every non-cadence mesh message for
-/// claims of Joel's rule", was asked of the gate seat as a claim of his.
-/// One set off by a stop or any other mark, as "my claim: of Joel's rule
-/// I say", is not that.
-fn spoken_of(before: &str) -> bool {
+/// Whether the words round a claim make it talk about claims: those
+/// `before` it end in "claim of" or "claims of", and either a word of
+/// looking leads them, as "for claims of", so the claim is what a reader
+/// looks for, or those `after` it are how cadence's own late line goes
+/// on, which says the claim has no word of his. On 5 December a
+/// council's finding passed on word for word, "The hour's `ruled`
+/// measure reads every non-cadence mesh message for claims of Joel's
+/// rule", was asked of the gate seat as a claim of his. Any other
+/// sentence naming a claim leans on it, as "by claim of Joel's rule,
+/// stop" or "we merged on the claim of his rule", and still claims, as
+/// does one set off by a stop or any other mark, as "my claim: of
+/// Joel's rule I say".
+fn spoken_of(before: &str, after: &str) -> bool {
     let mut last = before.split_whitespace().rev();
-    last.next() == Some("of") && last.next().is_some_and(|word| CLAIM_OF.contains(&word))
+    let named = last.next() == Some("of") && last.next().is_some_and(|w| CLAIM_OF.contains(&w));
+    let sought = last.find(|word| !ARTICLES.contains(word)) == Some(LOOKED_FOR);
+    named && (sought || after.trim_start().starts_with(UNWORDED))
 }
 
 /// Whether `sentence` says when he said something: a date or a clock

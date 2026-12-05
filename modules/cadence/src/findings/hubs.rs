@@ -40,12 +40,14 @@ pub struct Part {
 }
 
 /// A line for the orchestrator of findings no hub took: what it says,
-/// and each finding it's of that Joel's order may rank it by, which is
+/// each finding it's of that Joel's order may rank it by, which is
 /// one, or for the hour's red count each red line, or none for a must a
-/// session filed itself.
+/// session filed itself, and how many findings its words count, which
+/// is those and each such must among them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Late {
     pub parts: Vec<Part>,
+    pub counts: usize,
     pub text: String,
 }
 
@@ -167,6 +169,7 @@ pub fn put_late(
     }
     if dragged > 0 {
         let with: Vec<String> = drags.into_iter().collect();
+        red.counts = dragged;
         red.text = format!(
             "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
             with.join(", ")
@@ -186,6 +189,7 @@ fn said_late(entry: &Entry) -> Late {
     };
     Late {
         parts: ranked_by(entry).into_iter().collect(),
+        counts: 1,
         text: format!(
             "{said}: {}, open since {}, with {}",
             entry.words,

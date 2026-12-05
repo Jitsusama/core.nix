@@ -389,16 +389,23 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
 
 /// Each line carries what Joel's order ranks it by: its finding's key,
 /// and its owner while no hub round has moved it, never a holder a hub
-/// chose; the red count carries each red line's; and a must a session
-/// filed itself carries nothing, whatever key and owner it chose.
+/// chose; the red count carries each red line's, and counts one a
+/// session filed over besides; and a must a session filed itself
+/// carries nothing, whatever key and owner it chose, with an outside
+/// time to beat or none, before that time and past it.
 #[test]
 fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     let mut ledger = ledger("crashes:chrome");
     ledger.extend(self::ledger("crashes:tec"));
-    let mut must = self::ledger("switch.forged").remove(0);
-    must.kind = Some("hole".into());
-    must.evidence = "filed by A with `cadence owe`, with no outside time".into();
-    ledger.push(must);
+    let mut forged = self::ledger("switch.forged").remove(0);
+    must(&mut forged, false, DAY, 2 * DAY);
+    let mut timed = self::ledger("switch.timed").remove(0);
+    must(&mut timed, true, DAY, 3 * DAY);
+    // A red line a session filed over, as `cadence owe` on its key does.
+    let mut taken = self::ledger("hour:c").remove(0);
+    must(&mut taken, false, DAY, 2 * DAY);
+    taken.red = true;
+    ledger.extend([forged, timed, taken]);
     for (key, owner) in [("hour:a", "B"), ("hour:b", "C")] {
         let mut drag = self::ledger(key).remove(0);
         drag.kind = Some("drag".into());
@@ -408,12 +415,13 @@ fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
         ledger.push(drag);
     }
     // Only crashes:tec has a hub, whose one holder takes it and then
-    // isn't on it either, so the second read says it with no hub left.
+    // isn't on it either, so the second read says it with no hub left,
+    // and the timed must again, by then past its outside time.
     let hubs = [Hub::new("crashes:tec", "H", &["D"])];
     let mut carried = Vec::new();
     for at in [2 * DAY + 1, 4 * DAY] {
         let (_, lines) = super::put_late(&mut ledger, &hubs, |_| true, |_| true, |_| false, at);
-        carried.extend(lines.into_iter().map(|l| l.parts));
+        carried.extend(lines.into_iter().map(|l| (l.parts, l.counts)));
     }
     let part = |key: &str, owner: Option<&str>| Part {
         key: key.into(),
@@ -422,13 +430,19 @@ fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     assert_eq!(
         carried,
         [
-            vec![part("crashes:chrome", Some("A"))],
-            vec![],
-            vec![part("hour:a", Some("B")), part("hour:b", Some("C"))],
-            vec![part("crashes:tec", None)],
+            (vec![part("crashes:chrome", Some("A"))], 1),
+            (vec![], 1),
+            (vec![], 1),
+            (
+                vec![part("hour:a", Some("B")), part("hour:b", Some("C"))],
+                3
+            ),
+            (vec![part("crashes:tec", None)], 1),
+            (vec![], 1),
         ],
-        "a line lost its finding's key, kept the holder a hub chose as its owner, \
-         the red count lost one of its lines', or a session's own must took a rank"
+        "a line lost its finding's key, kept the holder a hub chose as its owner, the \
+         red count lost one of its lines' or counted fewer than it says, or a session's \
+         own must took a rank"
     );
 }
 

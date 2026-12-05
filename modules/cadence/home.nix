@@ -250,30 +250,35 @@ in
     order = lib.mkOption {
       # Set in one place, since the list's order is its whole meaning and
       # two definitions would be joined in the order modules are imported.
-      type = lib.types.uniq (
-        lib.types.listOf (
-          lib.types.submodule {
-            options = {
-              name = lib.mkOption {
-                # Never blank, which the day reads as no rank, nor holding
-                # `%`, `$` or a backslash, which systemd reads in a unit's
-                # command line, nor a line break.
-                type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
-                description = "What the rank is, as the orchestrator reads it.";
-              };
-              covers = lib.mkOption {
-                type = lib.types.nonEmptyListOf (
-                  lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
-                );
-                description = ''
-                  Each a prefix of a finding's key, or an address the
-                  session that owns one goes by.
-                '';
-              };
-            };
+      type =
+        lib.types.unique
+          {
+            message = "The list's order is its meaning: set it in one place, or with lib.mkForce.";
           }
-        )
-      );
+          (
+            lib.types.listOf (
+              lib.types.submodule {
+                options = {
+                  name = lib.mkOption {
+                    # Never blank, which the day reads as no rank, nor holding
+                    # `%`, `$` or a backslash, which systemd reads in a unit's
+                    # command line, nor a line break.
+                    type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
+                    description = "What the rank is, as the orchestrator reads it.";
+                  };
+                  covers = lib.mkOption {
+                    type = lib.types.nonEmptyListOf (
+                      lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
+                    );
+                    description = ''
+                      Each a prefix of a finding's key, or the address of the
+                      owner the ledger lays one to.
+                    '';
+                  };
+                };
+              }
+            )
+          );
       default = [ ];
       example = [
         {
@@ -293,15 +298,20 @@ in
         holds.
 
         A rank covers a finding whose key starts with one of its covers,
-        or whose owner goes by one of them, by any address its session
-        keeps. A cover by owner holds only while that owner holds the
-        finding: one whose owner's session is gone, or that a hub gave to
-        another holder, is ranked by its key alone, so cover a quest's
-        work by key to rank it whoever holds it. The hour's red lines are
-        said as one count, at the highest rank any of them takes, saying
-        how many of them are of it. A must a session filed itself with
-        `cadence owe` takes no rank, since that session chose its key and
-        its owner.
+        or whose owner is one of them, by the address the ledger lays it
+        to, in either case. No other name that owner's session goes by
+        covers it, since a session lists those of itself. A cover by
+        owner holds while the ledger keeps that owner: one of the day's
+        own findings whose owner's session is gone has none, and one a
+        hub round moved is ranked by its key alone until it closes or
+        reopens, while a line of the hour's keeps its owner though that
+        session is gone. So cover a quest's work by key to rank it whoever
+        holds it. The hour's red lines are said as one count, at the
+        highest rank any of them takes, saying how many of the lines it
+        counts are of it. A must a session filed itself with `cadence owe`
+        takes no rank, past its outside time or not, since that session
+        chose its key and its owner; a day nobody is judged says only such
+        musts, so it ranks nothing.
 
         The orchestrator's message holds every line. The day's note
         shows eight lines in all, these first, so on a day with more of

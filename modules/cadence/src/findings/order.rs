@@ -43,26 +43,31 @@ impl Rank {
         }
     }
 
-    /// Whether this rank covers `part`: its key by a prefix, or its owner,
-    /// `known` by each address there, in either case, as addresses are
-    /// read elsewhere.
-    fn holds(&self, part: &Part, known: &[String]) -> bool {
+    /// Whether this rank covers `part`: its key by a prefix, or its owner
+    /// by the address the ledger keeps for it, in either case, as
+    /// addresses are read elsewhere. No other name its session goes by
+    /// covers it: a session lists those of itself, and one that could
+    /// list a covered name would take a rank Joel never gave it.
+    fn holds(&self, part: &Part) -> bool {
         self.covers.iter().any(|cover| {
             part.key.starts_with(cover.as_str())
-                || known.iter().any(|o| o.eq_ignore_ascii_case(cover))
+                || part
+                    .owner
+                    .as_deref()
+                    .is_some_and(|owner| owner.eq_ignore_ascii_case(cover))
         })
     }
 
-    /// What a line of `parts` findings opens with at this rank, the
-    /// `at`th of the order from none, `of` of them its own. It names the
-    /// order by what it is rather than whose, and quotes the rank's name,
-    /// so a line passed on is never read as its sender's claim of a rule
-    /// of his, whatever the name says.
-    fn opening(&self, at: usize, of: usize, parts: usize) -> String {
+    /// What a line that counts `counted` findings opens with at this
+    /// rank, the `at`th of the order from none, `of` of them its own. It
+    /// names the order by what it is rather than whose, and quotes the
+    /// rank's name, so a line passed on is never read as its sender's
+    /// claim of a rule of his, whatever the name says.
+    fn opening(&self, at: usize, of: usize, counted: usize) -> String {
         let name = quoted(&self.name);
         let rank = format!("Rank {} of the order of importance ({name})", at + 1);
-        if parts > 1 {
-            format!("{rank}, for {of} of the {parts} counted here: ")
+        if counted > 1 {
+            format!("{rank}, for {of} of the {counted} counted here: ")
         } else {
             format!("{rank}: ")
         }
@@ -73,27 +78,20 @@ impl Rank {
 /// opening with its rank; one no rank covers comes last, as everything
 /// else, and lines of one rank keep the order they came in. A line is at
 /// the highest rank that covers any finding it's of, so the hour's red
-/// count goes as high as its highest red line, and says how many of its
-/// lines are of that rank. An owner is covered by any address its session
-/// goes by, as `names` gives them, and only while it holds the finding:
-/// one whose owner left, or that a hub round moved, is ranked by its key.
-/// A must a session filed itself is never ranked. Each line is made one
-/// line first, so no words in it can start a line that reads as ranked.
+/// count goes as high as its highest red line, and says how many of the
+/// lines it counts are of that rank. What a line may be ranked by is its
+/// parts, as the ledger gave them (see `hubs::Late`): a must a session
+/// filed itself has none, so it is never ranked, past its outside time
+/// or not, since its session chose its key and could so choose its
+/// rank. Each line is made one line first, so no words in it can start
+/// a line that reads as ranked.
 #[must_use]
-pub fn ranked(
-    late: Vec<Late>,
-    order: &[Rank],
-    names: &impl Fn(&str) -> Vec<String>,
-) -> Vec<String> {
+pub fn ranked(late: Vec<Late>, order: &[Rank]) -> Vec<String> {
     let mut ranked: Vec<(usize, String)> = late
         .into_iter()
         .map(|line| {
-            let known: Vec<Vec<String>> = line.parts.iter().map(|p| known_as(p, names)).collect();
             let text = one_line(&line.text);
-            let covered = |rank: &Rank| {
-                let of = line.parts.iter().zip(&known);
-                of.filter(|(part, known)| rank.holds(part, known)).count()
-            };
+            let covered = |rank: &Rank| line.parts.iter().filter(|p| rank.holds(p)).count();
             let (at, opening) = order
                 .iter()
                 .enumerate()
@@ -101,23 +99,13 @@ pub fn ranked(
                 .find(|(_, _, of)| *of > 0)
                 .map_or_else(
                     || (order.len(), String::new()),
-                    |(at, rank, of)| (at, rank.opening(at, of, line.parts.len())),
+                    |(at, rank, of)| (at, rank.opening(at, of, line.counts)),
                 );
             (at, format!("{opening}{text}"))
         })
         .collect();
     ranked.sort_by_key(|(at, _)| *at);
     ranked.into_iter().map(|(_, text)| text).collect()
-}
-
-/// Each address `part`'s owner is known by: the one the ledger keeps, and
-/// those `names` gives for it.
-fn known_as(part: &Part, names: &impl Fn(&str) -> Vec<String>) -> Vec<String> {
-    part.owner.as_deref().map_or_else(Vec::new, |owner| {
-        let mut known = names(owner);
-        known.push(owner.to_owned());
-        known
-    })
 }
 
 /// A rank's `name` as a line says it: one line, in double quotes with
@@ -161,6 +149,7 @@ mod tests {
                     owner: owner.map(str::to_owned),
                 })
                 .collect(),
+            counts: parts.len().max(1),
             text: text.to_owned(),
         }
     }
@@ -171,11 +160,6 @@ mod tests {
             .iter()
             .map(|flag| Rank::parse(flag).unwrap_or_else(|| Rank::passed_over(flag)))
             .collect()
-    }
-
-    /// An owner known by no address but the ledger's.
-    fn unnamed(_: &str) -> Vec<String> {
-        Vec::new()
     }
 
     #[test]
@@ -220,7 +204,6 @@ mod tests {
                 late(&[("pain:y", Some("RECEPT2"))], "Not on it: longer"),
             ],
             &order,
-            &unnamed,
         );
         assert_eq!(
             lines,
@@ -259,7 +242,6 @@ mod tests {
                 ),
             ],
             &order,
-            &unnamed,
         );
         assert_eq!(
             lines,
@@ -273,30 +255,28 @@ mod tests {
         );
     }
 
-    /// A cover that names a session by a label finds the lines the hour
-    /// lays to that session's own address.
+    /// A red count says its rank's share of the lines it counts, not of
+    /// those that may be ranked: one a session filed over is counted in
+    /// its words and carries nothing, so the rest aren't read as the
+    /// whole count.
     #[test]
-    fn an_owner_is_covered_by_any_address_its_session_goes_by() {
-        let order = order(&["receptors=LABEL"]);
-        let names = |owner: &str| match owner {
-            "CELL1" => vec!["CELL1".to_owned(), "label".to_owned()],
-            _ => Vec::new(),
+    fn a_count_says_its_ranks_share_of_every_line_it_counts() {
+        let order = order(&["typing=switch."]);
+        let count = Late {
+            parts: vec![Part {
+                key: "switch.minutes".to_owned(),
+                owner: None,
+            }],
+            counts: 2,
+            text: "Not on it: 2 of the hour's red lines".to_owned(),
         };
-        let lines = ranked(
-            vec![
-                late(&[("hour:idle:CELL2", Some("CELL2"))], "Not on it: another"),
-                late(&[("hour:idle:CELL1", Some("CELL1"))], "Not on it: its own"),
-            ],
-            &order,
-            &names,
-        );
         assert_eq!(
-            lines,
+            ranked(vec![count], &order),
             [
-                "Rank 1 of the order of importance (\"receptors\"): Not on it: its own",
-                "Not on it: another",
+                "Rank 1 of the order of importance (\"typing\"), for 1 of the 2 counted here: \
+                 Not on it: 2 of the hour's red lines"
             ],
-            "a cover by a label missed the session that goes by it, or took one that doesn't"
+            "a count with one line to rank it by read as wholly of that rank"
         );
     }
 
@@ -310,7 +290,6 @@ mod tests {
         let lines = ranked(
             vec![late(&[], forged), late(&[("switch.a", None)], "a\u{2028}b")],
             &order,
-            &unnamed,
         );
         assert_eq!(
             lines,
@@ -331,7 +310,7 @@ mod tests {
         let order = order(&[
             "what Joel wants first=hour:",
             "he \"ruled\" it=pain:",
-            "unread",
+            "Joel wants this first",
         ]);
         let lines = ranked(
             vec![
@@ -343,7 +322,6 @@ mod tests {
                 late(&[("pain:x", None)], "Not on it: his wish"),
             ],
             &order,
-            &unnamed,
         );
         assert!(
             lines[0].starts_with("Rank 1 of the order of importance (\"what Joel wants first\"): ")
@@ -367,7 +345,7 @@ mod tests {
     #[test]
     fn a_rank_passed_over_keeps_its_number_and_is_said() {
         let order = order(&["a=", "b=x", "c\n"]);
-        let lines = ranked(vec![late(&[("x", None)], "Not on it: x")], &order, &unnamed);
+        let lines = ranked(vec![late(&[("x", None)], "Not on it: x")], &order);
         assert_eq!(
             (lines, unread(&order)),
             (
@@ -393,7 +371,6 @@ mod tests {
                 late(&[("a", None)], "Not on it: a"),
             ],
             &[],
-            &unnamed,
         );
         assert_eq!(
             lines,

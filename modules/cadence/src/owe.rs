@@ -654,6 +654,17 @@ mod tests {
             (true, false),
             "a must filed before, or an ask the hour filed, was misread"
         );
+        // Each of the three a session filed is its word alone, whatever
+        // time it has to beat; the hour's ask isn't.
+        let own: Vec<bool> = [&ledger[0], &ledger[1], &legacy, &hours]
+            .into_iter()
+            .map(filed_by_a_session)
+            .collect();
+        assert_eq!(
+            own,
+            [true, true, true, false],
+            "a must a session filed wasn't read as its own, or the hour's ask was"
+        );
     }
 
     #[test]

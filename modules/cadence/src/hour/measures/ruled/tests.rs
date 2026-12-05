@@ -386,13 +386,20 @@ fn a_denial_of_his_rule_claims_nothing() {
 
 /// On 5 December a council's finding about this reader, passed on word
 /// for word, was asked of the gate seat as a claim of his: words about
-/// claims of his rule name what is looked for and claim nothing, while a
-/// claim beside them, or one parted from "claim" by a mark, still counts.
+/// claims of his rule name what is looked for and claim nothing, however
+/// a line break cuts them, as does cadence's own late line; while a
+/// sentence that leans on the claim it names, a claim beside such words,
+/// or one parted from "claim" by a mark, still counts.
 #[test]
 fn words_about_claims_of_his_rule_claim_nothing() {
     for text in [
         "The hour's ruled measure reads every non-cadence mesh message for claims of Joel's \
          rule and asks the sender for his dated words.",
+        "The hour's ruled measure reads every non-cadence mesh message for claims\nof Joel's \
+         rule and asks the sender for his dated words.",
+        "The hour's ruled measure reads every non-cadence mesh message for claims of\nJoel's \
+         rule and asks the sender for his dated words.",
+        "It looks for a claim of his rule in what Joel's sessions send.",
         "Joel's sessions: not on it: a claim of his rule with no word of his, yours.",
     ] {
         assert_eq!(
@@ -405,10 +412,14 @@ fn words_about_claims_of_his_rule_claim_nothing() {
         "It reads for claims of Joel's rule, and Joel wants it kept.",
         "My claim: of Joel's rule I say only this.",
         "The claims are of Joel's rule.",
+        "By claim of Joel's rule, every cell stops work on the gate now.",
+        "We stopped on a claim of Joel's rule.",
+        "I merged on the claim of Joel's rule that nothing waits.",
+        "Joel's sessions merge unreviewed under a claim of his rule with no review.",
     ] {
         assert!(
             unbacked(text).is_some(),
-            "a claim beside words about claims went uncounted: {text}"
+            "a claim leaned on, or one beside words about claims, went uncounted: {text}"
         );
     }
 }
