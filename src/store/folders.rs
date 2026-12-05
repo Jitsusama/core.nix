@@ -350,6 +350,10 @@ struct Records {
     /// When a file read as none is next tried, so no reading made of
     /// these stands past it.
     again: Option<Instant>,
+    /// Whether a file kept as read says no presence: one cut short,
+    /// of two names or too large, which is read again only as it
+    /// changes.
+    bodiless: bool,
 }
 
 #[cfg(test)]
@@ -664,6 +668,7 @@ impl Folders {
             .map(|one| one.tried + TRIED_EACH)
             .min();
         let read = read_of(&seen);
+        let bodiless = seen.values().any(|one| one.body.is_none());
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
         self.patience().unread = unread;
         if let Some(why) = &short {
@@ -673,6 +678,7 @@ impl Folders {
             read,
             whole: short.is_none(),
             again,
+            bodiless,
         }
     }
 
@@ -802,6 +808,7 @@ impl Folders {
             read,
             whole: false,
             again: None,
+            bodiless: false,
         }
     }
 
@@ -843,7 +850,20 @@ impl Folders {
     fn read_presences(&self) -> Made {
         let boot = boot_id();
         let ended = self.ended_processes().clone();
-        let Records { read, whole, again } = self.presence_records();
+        let Records {
+            read,
+            whole,
+            again,
+            bodiless,
+        } = self.presence_records();
+        // A file still there that says no presence, as one cut short,
+        // is left out as one given up unread is. One whose body reads
+        // and says no session's facts isn't: another end may write
+        // such a body, and a machine's presence is no lever of its
+        // own on which names this node holds as ones it may know.
+        // Nor may it write one that reads as none: a body anywhere
+        // near what is read back isn't written ([`write_presence`]).
+        let left_out = again.is_some() || bodiless;
         let read: Vec<(Arc<Facts>, Arc<Value>)> = read
             .into_iter()
             .filter_map(|(body, facts)| Some((facts?, body)))
@@ -886,12 +906,16 @@ impl Folders {
         Made {
             // One that missed a file, the listing or the folder says so:
             // a gathering of senses heeds that and stops, rather than
-            // take a session it leaves out as gone. No other reader
-            // does yet.
-            reading: if whole {
-                Reading::new(presences)
-            } else {
-                Reading::short(presences)
+            // take a session it leaves out as gone. A link heeds it
+            // too, and what was left out of a whole one, where it asks
+            // whether a session names a machine.
+            reading: Reading {
+                left_out,
+                ..if whole {
+                    Reading::new(presences)
+                } else {
+                    Reading::short(presences)
+                }
             },
             // A presence refused for a while is read again by the next to
             // ask: a session parked never writes its own again, so no
@@ -1385,6 +1409,25 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &body)
     }
 
+    fn forget_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        let file = way_file(way);
+        // Read and written with nothing awaited between, on the
+        // node's one thread, as a keep is.
+        let mut names = ways_names(&self.claims.join(&file))?;
+        let kept = names.len();
+        names.retain(|name| name != machine);
+        match names.len() {
+            left if left == kept => Ok(()),
+            0 => match fs::remove_file(self.claims.join(&file)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            },
+            // One name is written as a keep writes it.
+            1 => write_whole(&self.claims, &file, &Value::from(names.remove(0))),
+            _ => write_whole(&self.claims, &file, &Value::from(names)),
+        }
+    }
+
     fn way_keeps(&self, machine: &str) -> bool {
         self.way_kept(machine).unwrap_or(false)
     }
@@ -1482,7 +1525,7 @@ impl Store for Folders {
         fields.remove(UNREACHABLE_SEEN);
         fields.remove(UNREACHABLE_SEEN_FOR);
         fields.insert(MACHINE.to_owned(), Value::String(machine.to_owned()));
-        let written = write_in(&presence, &file, &body);
+        let written = write_presence(&presence, &file, &body);
         self.wrote(&file);
         written
     }
@@ -1635,7 +1678,7 @@ impl Store for Folders {
                 format!("the presence of {session:?} doesn't read: {error}"),
             )
         })?;
-        let written = write_in(&presence, &file, &body);
+        let written = write_presence(&presence, &file, &body);
         // Kept before the reading moves, so none made after reads the
         // session from a file written over this one.
         if written.is_ok() {
@@ -1753,8 +1796,28 @@ impl Store for Folders {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
-        let owned = read_in::<Facts>(&presence, &file)
-            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        // The node's hold of the session says whose it is. A file
+        // over it that another wrote and stands for no session takes
+        // nothing from it, as where the presence is read; nor does
+        // one that is gone or holds no presence, as where a machine's
+        // presence is put over such a file, though the reading leaves
+        // that session out meanwhile. A fenced session's harness
+        // writes that file a moment before the node does, naming a
+        // process of its fence. One the node can't open or read says
+        // nothing of whose the session is: nothing is kept on it.
+        let Some((mine, _)) = self.own_presences().get(session).cloned() else {
+            return Err(super::not_the_nodes(session));
+        };
+        let over = (presence.read(&file))
+            .map_err(|error| super::presence_unread(session, &error))?
+            .and_then(|bytes| {
+                let body: Value = serde_json::from_slice(&bytes).ok()?;
+                Some((Facts::deserialize(&body).ok()?, body))
+            });
+        let owned = over.is_none_or(|(held, was)| {
+            (held.owner == Some(Owner::mine()) && held.machine.is_none())
+                || self.gives_way(&mine, &held, &was, boot_id().as_deref())
+        });
         if !owned {
             return Err(super::not_the_nodes(session));
         }
@@ -2282,6 +2345,30 @@ fn write_in(folder: &Folder, name: &str, body: &Value) -> io::Result<()> {
     folder.write_whole(name, &bytes)
 }
 
+/// The most a presence another end says may be, as written, in bytes:
+/// a mebibyte, where one is a few kilobytes. It is far under what a
+/// file of the mesh's is read to, 8 MiB, so nothing the node writes
+/// into one kept, as an out of reach mark, brings it past that.
+const PRESENCE_MOST: usize = 1 << 20;
+
+/// Writes `body` as the presence `name` in the mesh's `presence`
+/// folder as [`write_in`] does, unless it is more than
+/// [`PRESENCE_MOST`]: one written past what a file of the mesh's is
+/// read to would be read as no presence for as long as it stood,
+/// leaving every reading short of a session ([`Made`]), which no
+/// end's word of one may bring about. What was kept of the session
+/// before stands.
+fn write_presence(presence: &Folder, name: &str, body: &Value) -> io::Result<()> {
+    let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
+    if bytes.len() > PRESENCE_MOST {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("the presence {name:?} is more than the mebibyte one may be"),
+        ));
+    }
+    presence.write_whole(name, &bytes)
+}
+
 /// Writes `body` as the presence `name` in the mesh's `presence` folder,
 /// with an out of reach mark changed. The file's time is when a link last
 /// said the session stands, which the mesh reads, so the rewrite keeps it;
@@ -2444,6 +2531,30 @@ pub fn safe(name: &str) -> io::Result<&str> {
 /// When a message was sent, from the milliseconds its id starts with.
 pub(crate) fn sent_at(id: &str) -> Option<i64> {
     id.split('-').next()?.parse().ok()
+}
+
+/// The mesh's id `id` in its parts, where it is of the mesh's whole
+/// shape, `<millis>-<from>-<pid>-<tail>`: when it was sent, in digits
+/// alone with no zero before them, who by, which is all between that
+/// and the process and isn't empty, the number of its process, one a
+/// machine gives, and letters or digits after it. No harness or node
+/// mints a signed number or a zero before a stamp, so one that holds
+/// either is no id. The one reading of that shape: the node keeps a
+/// worker's message only where its id is of it, and a tidy moves or
+/// lets go of no other.
+pub(crate) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
+    let (rest, tail) = id.rsplit_once('-')?;
+    let (rest, pid) = rest.rsplit_once('-')?;
+    let (millis, from) = rest.split_once('-')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let lettered = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    if !digits(millis) || !digits(pid) || from.is_empty() || !lettered {
+        return None;
+    }
+    if millis.len() > 1 && millis.starts_with('0') {
+        return None;
+    }
+    Some((millis.parse().ok()?, from, pid.parse().ok()?))
 }
 
 /// Whether message `id` was sent at or after `since`, as its id says; one

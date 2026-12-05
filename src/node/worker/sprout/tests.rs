@@ -397,21 +397,31 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     }
     // One whose parent goes while the node runs ends as what is held
     // changes, before the minute's own look would end it: the node
-    // began after `began`, its look as it starts is over before the
-    // parent goes, and its next is a minute on. A change that comes
-    // while a sweep runs is passed over, so what is held is changed
-    // again at each look here, and as a hold's going changes it: by a
-    // record taken away, never one written.
+    // began after `began`, its looks as it starts are over before the
+    // parent goes, and its next is a minute on. Those are two, the
+    // minute's clock ticking at once, and the second is passed over
+    // while the first sweeps; a node with no look at a change would
+    // pass this only where its thread stood between them and its
+    // second sweep then read the folder after the parent went, two
+    // stalls in a row (round 000089). A change that comes while a
+    // sweep runs is passed over, so what is held is changed again
+    // here, and as a hold's going changes it: by a record taken away,
+    // never one written, each tenth look, so the records last nearly
+    // the whole bound.
     fs::remove_file(held.join("5e551011.json")).expect("its parent goes");
     let before_the_minute = LEAVING_EVERY.saturating_sub(Duration::from_secs(5));
     let unended = "the sprout of a hold that went while the node ran never ended \
                    before the minute's look; a node whose log says what is held \
                    isn't watched sweeps at no change";
+    let mut looks = 0_u32;
     while held.join("c3c3c3c3.json").exists() {
         assert!(began.elapsed() < before_the_minute, "{unended}");
-        if let Some(one) = scratch.pop() {
+        if looks.is_multiple_of(10)
+            && let Some(one) = scratch.pop()
+        {
             fs::remove_file(one).expect("what is held changes");
         }
+        looks += 1;
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     // Once more, since a look held up past the minute would find it

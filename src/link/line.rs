@@ -16,15 +16,20 @@
 //! they come, while the link is still judging the hello, until an end
 //! turned away has its reading dropped.
 //!
-//! No line after the first has a most yet. Four frames an end sends as
-//! it should have no largest: a `Have`, which names every message in
-//! reach; a `Holds` that says a quest anew, which names every file of
-//! it; a `Replies`, which carries all a talk grew by since the last
-//! look; and a `File` sent whole, of up to 512 MiB, to an end built
-//! before pieces. A most over every line would end the links that
-//! carry those. So each is to be bounded where it is made, and only
-//! then is every line held to a most, an end failing its own write of
-//! a longer one.
+//! No line after the first has a most yet. Two frames an end sends
+//! as it should have no largest: a `Have`, which names no more than
+//! 48 MiB of message ids, but every session living on its machine;
+//! and a `Holds`, which a look cuts at 4 MiB of keys and states, but
+//! which is longer where one file's state is, where it answers with
+//! the deletions an end took, and where a worker's settled versions
+//! are joined into it. A `Replies` says no more than 4 MiB of a talk
+//! at a look, the rest at the looks after. A `File` sent whole, to an
+//! end built before pieces, carries no more than 32 MiB of the file,
+//! so its line is under 45 MiB but for the file's state, which is as
+//! long as the machines its version names. A most over every line
+//! would end the links that carry those. So each is to be bounded
+//! where it is made, and only then is every line held to a most, an
+//! end failing its own write of a longer one.
 
 use std::io;
 

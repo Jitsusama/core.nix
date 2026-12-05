@@ -198,6 +198,16 @@ pub struct Reading {
     /// Files unread together, and one that can't be looked at, keep
     /// readings short for as long as they stay so.
     pub whole: bool,
+    /// Whether a presence file still there was read as none: one this
+    /// account may not open, one given up unread, or one that says no
+    /// presence, as a file cut short, of two names or too large; not
+    /// one whose body reads and says no session's facts, which another
+    /// end may write. Whole all the same, such a reading says
+    /// nothing of that file's session, so what asks whether any
+    /// session names a thing can't take none read for none there.
+    /// Only the link's asking whether a session names a machine heeds
+    /// it yet.
+    pub left_out: bool,
 }
 
 impl Reading {
@@ -210,6 +220,7 @@ impl Reading {
             id: READ.fetch_add(1, Ordering::Relaxed),
             presences,
             whole: true,
+            left_out: false,
         }
     }
 
@@ -307,6 +318,17 @@ pub(crate) fn not_the_nodes(session: &str) -> io::Error {
     )
 }
 
+/// The refusal of leases for `session`, whose presence here the store
+/// couldn't open or read for `error`, so that it says nothing of
+/// whose the session is.
+#[must_use]
+pub(crate) fn presence_unread(session: &str, error: &io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!("the presence of {session} here couldn't be read: {error}"),
+    )
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
@@ -325,7 +347,9 @@ const GATHERED_AT_MOST: usize = 1024;
 /// longer its machines'. The one that goes is the one said longest
 /// ago, which a link that has stood since says no more: where eight
 /// others were said over its way meanwhile, a machine still linked
-/// is the one forgotten.
+/// is the one forgotten. A machine the node made goes from its way
+/// as it is let go ([`Store::forget_named_over`]), so a place made
+/// and let go leaves no name, nor a file, behind.
 pub const WAY_KEEPS_MOST: usize = 8;
 
 /// The names `kept` under a way in once `machine` is said over it:
@@ -577,6 +601,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// [`WAY_KEEPS_MOST`] said last; the one said longest ago goes.
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
 
+    /// Forgets `machine` among the names the way in `way` keeps
+    /// ([`Store::keep_named_over`]), as a machine this node made is
+    /// let go, so nothing that way reaches after says its name and
+    /// is let in as it. The node keeps the name on under words that
+    /// are no way in's, since one no way keeps is the first way's to
+    /// take. What the way keeps beside it stays, and a way
+    /// that keeps none after keeps nothing at all. A way whose names
+    /// can't be read is left as it is, which is an error.
+    fn forget_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
+
     /// Whether any way in keeps `machine` among the names said first
     /// over it ([`Store::keep_named_over`]), by the ways whose names
     /// can be read ([`Store::way_kept`]).
@@ -703,9 +737,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Where the session's presence here isn't the node's own, since
-    /// it speaks for no session another process or machine holds, or
-    /// the holding that stands is a hand's or names another session
+    /// Where the node holds no presence of the session, or the file
+    /// over the one it holds stands for a session another process or
+    /// machine holds, since it speaks for none of theirs: a file that
+    /// doesn't read, or that another wrote and stands for no session,
+    /// takes nothing from what the node holds. Or the holding that
+    /// stands is a hand's or names another session
     /// ([`anothers_holding`]), or it can't be written.
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
 

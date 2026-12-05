@@ -725,8 +725,11 @@ const ATTACHED: &[u8] = b"attachments\n";
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
 /// quests' turns of what it wrote. A crossing that ended unfinished
-/// leaves its pieces until the link is made again, so without a bound a
-/// worker that never finishes one could fill this machine's disk.
+/// leaves its pieces for a link made again to ask on from, for
+/// [`STAGED_FOR`], so without a bound a worker that never finishes
+/// one could fill this machine's disk. The bound drops those an
+/// earlier link left too, where no ask of this link awaits them
+/// yet, and a file so dropped is asked from its start.
 const WORKER_CROSSINGS: usize = 16;
 
 /// What became of a quest a worker began ([`Places::begin_for`]).
@@ -846,6 +849,21 @@ const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 /// machine asks of it. No scratch file larger is sent to a worker
 /// either, but one a carry names ([`too_large_for_worker`]).
 pub(super) const WORKER_LARGEST: u64 = 16 << 20;
+
+/// The largest file sent whole, in its own bytes: one sent whole is one
+/// line on the link, read, hashed and encoded before it goes, so a
+/// file of [`LARGEST_FILE`] would be a line of some 683 MiB. Only an
+/// end older than pieces asks for one whole, and it is sent none
+/// larger. As a line this is under 45 MiB but for the file's state,
+/// which is as long as the machines its version names, and the most a
+/// link's line may be is to be held over that (a lend's largest body
+/// is 32 MiB too).
+pub(crate) const WHOLE_LARGEST: u64 = 32 << 20;
+
+/// How many files refused whole a link's log is told of at most
+/// ([`Exchange::refuse_whole`]), so an end asking for one file under
+/// many names, as a disk that folds case lets it, fills no log.
+const WHOLE_REFUSED_SAID: usize = 16;
 
 /// The largest attachment a worker given a quest only to read is
 /// waited on for, in bytes ([`home_from_a_reader`]): a brief, a rows
@@ -984,7 +1002,10 @@ pub enum Say {
         file: String,
         /// Where in it to go on from, for a file crossing in pieces; an end
         /// older than pieces names none, and is sent the file whole, but
-        /// a worker one over [`WORKER_LARGEST`] from its first piece.
+        /// a worker one over [`WORKER_LARGEST`] from its first piece,
+        /// and any other end none over [`WHOLE_LARGEST`]
+        /// ([`Exchange::refuse_whole`]); one found over that only once
+        /// read is sent whole to neither.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },
@@ -1049,12 +1070,108 @@ impl Say {
     }
 }
 
+/// The most a Holds a look says holds of a quest's files, as the bytes
+/// their keys and states are written in: a Holds is one line on the
+/// link, and one naming every file of a quest said anew grew with the
+/// quest, 64 MiB at some 160,000 files. A file whose key and state
+/// alone are longer is said in a Holds of its own. The most a link's
+/// line may be is to be held well over this, since only what a look
+/// says of a quest is cut so: a state grows as a worker's settled
+/// version is joined into it after ([`Exchange::over_theirs`]), and
+/// the Holds an end answers one heard with, naming the deletions it
+/// took, is as long as what it heard, and as all it kept of the quest
+/// where it kept several to hear as one ([`Exchange::keep_back`]).
+pub(crate) const HOLDS_LARGEST: usize = 4 << 20;
+
+/// How many bytes `value` is written in on the link, or more than any
+/// line holds where it can't be written.
+fn written_in<T: Serialize>(value: &T) -> usize {
+    serde_json::to_string(value).map_or(usize::MAX, |text| text.len())
+}
+
+/// The Holds that say `files` of quest `id`: one where they are
+/// written in [`HOLDS_LARGEST`] bytes or fewer, as nearly every quest's
+/// are, and where they aren't, as many as hold that many each. A Holds
+/// names only some of a quest's files by its nature, each look's
+/// naming those that changed, so the end hearing several takes each
+/// as it takes any. The README is in the first, put there whatever
+/// sorts before it, as its journey does and may be long enough to
+/// fill a Holds: an end where
+/// the quest ended, taking it up again, judges it by the README of
+/// the Holds it hears ([`Exchange::brings_back`]), and once the first
+/// has it taken up the rest are heard as of a quest shared there;
+/// where it brings none back, the rest bring none either, and say
+/// nothing more of it ([`Exchange::take_up`]). None to say is still
+/// one Holds, as a quest said anew with nothing in it is.
+fn holds_of(id: &str, mut files: BTreeMap<String, State>) -> Vec<Say> {
+    let said = |files| Say::Holds {
+        quest: id.to_owned(),
+        files,
+    };
+    let mut holds = Vec::new();
+    let mut next = BTreeMap::new();
+    // The braces the files are written within, less the comma the
+    // last file has none of.
+    let mut held = 1_usize;
+    let readme = files.remove_entry(README);
+    for (key, state) in readme.into_iter().chain(files) {
+        // Each is written with a colon between and a comma after.
+        let more = written_in(&key)
+            .saturating_add(written_in(&state))
+            .saturating_add(2);
+        if !next.is_empty() && held.saturating_add(more) > HOLDS_LARGEST {
+            holds.push(said(std::mem::take(&mut next)));
+            held = 1;
+        }
+        held = held.saturating_add(more);
+        next.insert(key, state);
+    }
+    holds.push(said(next));
+    holds
+}
+
 /// What of a file is sent as it is asked for.
 enum Body {
     /// All of it, or `None` where it is gone.
     Whole(Option<Vec<u8>>),
     /// Its piece at `at` of a file `len` long, crossing in pieces.
     Piece { piece: Vec<u8>, at: u64, len: u64 },
+}
+
+impl Body {
+    /// How long this is, if it is a whole file past [`WHOLE_LARGEST`],
+    /// which none is sent as.
+    fn whole_over(&self) -> Option<u64> {
+        let Self::Whole(Some(bytes)) = self else {
+            return None;
+        };
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        (len > WHOLE_LARGEST).then_some(len)
+    }
+
+    /// What is said of file `key` of quest `id` at `state` to send this
+    /// of it, with who may read, write and run it as `mode` says.
+    fn said(self, id: &str, key: &str, state: State, mode: Option<u32>) -> Say {
+        let (quest, file) = (id.to_owned(), key.to_owned());
+        match self {
+            Self::Piece { piece, at, len } => Say::Piece {
+                quest,
+                file,
+                state,
+                at,
+                len,
+                body: STANDARD.encode(piece),
+                mode,
+            },
+            Self::Whole(body) => Say::File {
+                quest,
+                file,
+                state,
+                body: body.map(|bytes| STANDARD.encode(bytes)),
+                mode,
+            },
+        }
+    }
 }
 
 /// What of `quest`'s `shared` file is sent for an ask from `at`: a file
@@ -1090,6 +1207,11 @@ pub struct Exchange {
     findings: Vec<Draft>,
     /// The large files crossing from the other end, a piece at a time.
     pieces: Pieces,
+    /// What an earlier link left staged of files this one hasn't asked
+    /// yet: the hash each is staged under, by the file's name
+    /// ([`Pieces::name_of`]). One the other end still says under that
+    /// hash is asked on from where it stopped ([`Self::ask_more`]).
+    left: BTreeMap<String, String>,
     /// The shared scratch folders, watched so a look walks only those that
     /// changed.
     watch: Watch,
@@ -1136,7 +1258,9 @@ pub struct Exchange {
     /// asked in its turn ([`Self::ask_more`]).
     to_want: BTreeMap<String, BTreeSet<String>>,
     /// How many pieces of each file crossing in pieces are kept asked at
-    /// once, from its first piece on ([`Self::ahead_of`]).
+    /// once, from its first piece on ([`Self::ahead_of`]): none yet of
+    /// one asked on from where an earlier link left it, whose next
+    /// piece is counted as a first is.
     ahead: BTreeMap<(String, String), u64>,
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
@@ -1208,6 +1332,11 @@ pub struct Exchange {
     /// asking it from its start again and again has it read whole at
     /// most [`REHASHED_AT_MOST`] times a [`REHASHED_FOR`].
     rehashed: BTreeMap<(String, String), (Instant, usize)>,
+    /// Each quest's files the other end asked for whole and was sent
+    /// none of, being past [`WHOLE_LARGEST`], so the log says each once
+    /// for as long as this link stands ([`Self::refuse_whole`]): no
+    /// more than [`WHOLE_REFUSED_SAID`] are kept.
+    whole_refused: BTreeSet<(String, String)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
     /// What moves this machine's own copy of a quest aside before the
@@ -1237,6 +1366,10 @@ pub struct Exchange {
     /// The quests of the other end's this link has said aren't taken up
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
+    /// The quests ended here that this link has said a Holds of the
+    /// other end's brings no record back for ([`Self::take_up`]): of
+    /// one said so, a Holds naming no README says no more.
+    ended_said: BTreeSet<String>,
     /// The quests a Shares of the other end's named on this link and its
     /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
     /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
@@ -1379,6 +1512,14 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 /// again: each hash reads the whole file, under its quest's ledger lock.
 const REHASHED_FOR: Duration = Duration::from_secs(60);
 
+/// How long what a link left staged of a file crossing in pieces is
+/// kept for the next link to its machine to ask on from
+/// ([`Pieces::left`]): a day, which outlasts a night's lost link. It
+/// is judged only as a link to that machine starts, so one that
+/// stands keeps what it found, and what a machine that links no
+/// more left stays.
+const STAGED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// How often a file sent in pieces is hashed again within a
 /// [`REHASHED_FOR`]: the first ask from its start, and the one ask again
 /// a doubt makes ([`Exchange::doubt`]), so a file replaced again as it
@@ -1501,15 +1642,18 @@ fn shares_said(shares: &BTreeMap<String, Told>) -> Say {
 }
 
 impl Exchange {
-    /// `machine`'s end of the talk with `other`, clearing any crossing an
-    /// earlier link to `other` left unfinished, since nothing goes on with
-    /// it.
+    /// `machine`'s end of the talk with `other`, keeping what an earlier
+    /// link to `other` left staged of a file within [`STAGED_FOR`], so
+    /// its crossing goes on from there, and clearing what is older.
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        if let Err(error) = pieces.clear() {
-            said!("couldn't clear what an earlier link to {other} left staged: {error}");
-        }
+        // Unread, none is known to be staged, so each is asked from its
+        // start, which drops what was staged of it.
+        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
+            said!("couldn't read what an earlier link to {other} left staged: {error}");
+            BTreeMap::new()
+        });
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -1518,6 +1662,7 @@ impl Exchange {
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
+            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             home: BTreeMap::new(),
@@ -1542,6 +1687,7 @@ impl Exchange {
             settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
+            whole_refused: BTreeSet::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
@@ -1551,6 +1697,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
+            ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             above_again: true,
@@ -1939,6 +2086,20 @@ impl Exchange {
         says
     }
 
+    /// Queues file `key` of quest `id`, which the other end says it
+    /// holds under `theirs`, to be asked in its quest's turn
+    /// ([`Self::ask_more`]). What an earlier link left staged of it is
+    /// asked on only under the hash it is said now, a node's file or a
+    /// worker's: under another, its pieces would go astray off what
+    /// was staged, and it would cross only once that had aged out.
+    fn queue(&mut self, id: &str, key: String, theirs: &State) {
+        let staged = Pieces::name_of(id, &key);
+        if self.left.get(&staged) != theirs.hash.as_ref() {
+            self.left.remove(&staged);
+        }
+        self.to_want.entry(id.to_owned()).or_default().insert(key);
+    }
+
     /// Queues `file`, which the worker says it holds under `theirs`, to
     /// be asked in its quest's turn ([`Self::ask_more`]), so one past the
     /// [`ASKED_AT_ONCE`] asked at once waits for a turn rather than for
@@ -1958,7 +2119,7 @@ impl Exchange {
     fn ask_of_worker(&mut self, file: (String, String), theirs: &State) -> Option<Say> {
         let (id, key) = (file.0.clone(), file.1.clone());
         if !self.wanted.contains_key(&file) {
-            self.to_want.entry(id).or_default().insert(key);
+            self.queue(&id, key, theirs);
             return None;
         }
         if !self
@@ -2870,9 +3031,12 @@ impl Exchange {
         if theirs.ended.contains(id) {
             return Err("says it has ended there too");
         }
-        let Some(readme) = files.get(README).filter(|readme| readme.hash.is_some()) else {
-            return Err("says it is live but holds no README of it");
+        let Some(readme) = files.get(README) else {
+            return Err("says it is live in a Holds that names no README of it");
         };
+        if readme.hash.is_none() {
+            return Err("says it is live but holds no README of it");
+        }
         if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
         }
@@ -3499,10 +3663,7 @@ impl Exchange {
             self.above_again |= changed.contains(README);
             let files = self.files_said(&id, &ledger, (!anew).then_some(&changed), &carried);
             if !files.is_empty() || anew {
-                holds.push(Say::Holds {
-                    quest: id.clone(),
-                    files,
-                });
+                holds.extend(holds_of(&id, files));
             }
             let reads = self.worker && !self.writes(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
@@ -4369,7 +4530,10 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says, and one a
+    /// here is taken up only as [`Self::brings_back`] says, the log
+    /// told why not at the first Holds of it on this link that brings
+    /// none back and at each that names its README, as one joined to
+    /// a Holds kept back that named it does, and one a
     /// person stopped sharing here ([`Ledgers::unshared`]) only as a
     /// quest above others, for its README, and only where this machine
     /// holds no record of it, until it is shared here by name: judged
@@ -4386,11 +4550,18 @@ impl Exchange {
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
         {
-            said!(
-                "{id} has ended here, and {} {why}, so this machine's record of it stays \
-                 where it is",
-                self.other
-            );
+            // A Holds naming no README is some of a quest said in
+            // several, or of files changed since: where one of the
+            // quest brought none back on this link before, that one
+            // said why, so this says no more.
+            let first = self.ended_said.insert(id.to_owned());
+            if first || files.contains_key(README) {
+                said!(
+                    "{id} has ended here, and {} {why}, so this machine's record of it \
+                     stays where it is",
+                    self.other
+                );
+            }
             return Ok(false);
         }
         let above = self
@@ -5079,9 +5250,7 @@ impl Exchange {
                             at: Some(0),
                         });
                     }
-                    None => {
-                        self.to_want.entry(id.to_owned()).or_default().insert(key);
-                    }
+                    None => self.queue(id, key, &theirs),
                 },
             }
         }
@@ -5163,14 +5332,33 @@ impl Exchange {
             let Some(key) = queued.pop_first() else {
                 break;
             };
-            // Asked from its start, what a lapsed crossing of it staged
-            // answers no ask, so it can't be taken for one going on.
-            drop_staged(&self.pieces, id, &key);
-            self.wanted.insert((id.to_owned(), key.clone()), now);
+            // What an earlier link left staged of it, still said under
+            // that hash, is asked on from where it stopped: the whole
+            // is hashed as it lands, and asked again from its start
+            // if it isn't what was said. That link is over, so no ask
+            // of its is still to be answered, as one of this link's
+            // lapsed ask may be: the one act it was in may yet end,
+            // staging a piece or dropping what it asks from its
+            // start, and this link's next piece then finds what was
+            // staged gone or grown, is passed over, and its ask
+            // lapses.
+            let file = (id.to_owned(), key.clone());
+            let staged = self.left.remove(&Pieces::name_of(id, &key));
+            let staged = staged.and_then(|hash| self.pieces.staged_to(id, &key, &hash));
+            let at = staged.filter(|staged| *staged > 0).unwrap_or(0);
+            if at == 0 {
+                // Asked from its start, what a lapsed crossing of it
+                // staged answers no ask, so it can't be taken for one
+                // going on.
+                drop_staged(&self.pieces, id, &key);
+            } else {
+                self.ahead.insert(file.clone(), 0);
+            }
+            self.wanted.insert(file, now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
                 file: key,
-                at: Some(0),
+                at: Some(at),
             });
         }
         if queued.is_empty() {
@@ -5305,11 +5493,20 @@ impl Exchange {
         // or held there as here by the worker's own word. An ask naming
         // no place in it would have it read whole to be sent, whatever
         // its size, so it is answered from its first piece.
-        let large = self.worker
-            && quest
-                .seen_of(&shared)?
-                .is_some_and(|seen| seen.len > WORKER_LARGEST);
+        let seen = quest.seen_of(&shared)?;
+        let large = self.worker && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
         let at = at.or(large.then_some(0));
+        // No other end is sent in pieces a file it didn't ask for so,
+        // and none is sent whole one past the most a file crosses whole
+        // in: one that large on disk is refused by its size, before it
+        // is hashed or read.
+        let over = seen
+            .map(|seen| seen.len)
+            .filter(|len| at.is_none() && *len > WHOLE_LARGEST);
+        if let Some(len) = over {
+            self.refuse_whole(id, key, ("holds", len));
+            return Ok(Vec::new());
+        }
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
@@ -5377,25 +5574,52 @@ impl Exchange {
         let Some(entry) = held.ledger.files.get(key) else {
             return Ok(Vec::new());
         };
+        // One past the most only as it was read is no more sent whole
+        // than one found so on disk: one that grew between the look at
+        // its size and its reading, or a record's text, which crosses
+        // with its home folder marked and so may cross longer than it
+        // is on disk. It was read, and hashed, to be found so. This
+        // stays after the last read of the body, which is the one sent,
+        // and holds for a worker too, whose ask was whole for a file
+        // small enough on disk.
+        if let Some(len) = body.whole_over() {
+            self.refuse_whole(id, key, ("crosses as", len));
+            return Ok(Vec::new());
+        }
         let mode = quest.mode_of(&shared)?;
-        Ok(vec![match body {
-            Body::Piece { piece, at, len } => Say::Piece {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                at,
-                len,
-                body: STANDARD.encode(piece),
-                mode,
-            },
-            Body::Whole(body) => Say::File {
-                quest: id.to_owned(),
-                file: key.to_owned(),
-                state: entry.state(),
-                body: body.map(|bytes| STANDARD.encode(bytes)),
-                mode,
-            },
-        }])
+        Ok(vec![body.said(id, key, entry.state(), mode)])
+    }
+
+    /// Says in the log that file `key` of quest `id`, asked for whole,
+    /// isn't sent, being past [`WHOLE_LARGEST`], with how it was found
+    /// so (`how`: that it "holds" them on disk, or "crosses as" them)
+    /// and its bytes (`len`): once for each name it is asked by for as
+    /// long as this link stands, however often it is asked, so whoever
+    /// wonders why it never lands on the other end can see, and what to
+    /// do. The log is told of [`WHOLE_REFUSED_SAID`] names a link at
+    /// most, the last line saying that no more are said, and none is
+    /// forgotten while the link stands, so one refused, sent smaller
+    /// and grown again is refused unsaid. Nothing is said back, as an
+    /// end that old reads no refusal.
+    fn refuse_whole(&mut self, id: &str, key: &str, (how, len): (&str, u64)) {
+        let file = (id.to_owned(), key.to_owned());
+        if self.whole_refused.len() >= WHOLE_REFUSED_SAID || !self.whole_refused.insert(file) {
+            return;
+        }
+        let last = if self.whole_refused.len() == WHOLE_REFUSED_SAID {
+            ". No more files refused so are said on this link"
+        } else {
+            ""
+        };
+        said!(
+            "{} of {} {how} {len} bytes, more than the {WHOLE_LARGEST} a file is sent \
+             whole in, and {} asked for it whole, as a mycelium older than pieces \
+             does, so it is not sent: an end that asks for it in pieces is sent it, \
+             so update mycelium there{last}",
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+            self.other,
+        );
     }
 
     /// How many of `file`'s pieces this end keeps asked at once, as its
@@ -5549,8 +5773,13 @@ impl Exchange {
         let body = STANDARD
             .decode(body)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        if at == 0 && self.worker {
-            self.room_for(id, key, hash);
+        if at == 0 {
+            // Begun from its start on this link, by whatever ask, it
+            // leaves nothing an earlier link staged of it to ask on.
+            self.left.remove(&Pieces::name_of(id, key));
+            if self.worker {
+                self.room_for(id, key, hash);
+            }
         }
         match self.pieces.stage(id, key, hash, at, len, &body)? {
             Staged::More(next) => {
@@ -5573,11 +5802,19 @@ impl Exchange {
                     return Ok(Vec::new());
                 }
                 let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
-                let ahead = self.ahead_of(&file, (at, stride), lapsed);
+                // The first piece of one asked on from where an earlier
+                // link left it is its first on this one, so it takes
+                // the quest's free turns as one at the start does.
+                let begun = if self.ahead.get(&file) == Some(&0) {
+                    0
+                } else {
+                    at
+                };
+                let ahead = self.ahead_of(&file, (begun, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
                     self.wanted.insert(file, now);
                 }
-                Ok(asked_after(at, next, stride, ahead)
+                Ok(asked_after(begun, next, stride, ahead)
                     .take_while(|from| *from < len)
                     .map(|from| Say::Want {
                         quest: id.to_owned(),
@@ -6291,8 +6528,9 @@ impl Exchange {
     /// than [`WORKER_LARGEST`], so a worker can fill none of this
     /// machine's disk with what it wasn't asked for. One whose ask waits
     /// its turn, as a lapsed ask put back does, isn't taken either, and
-    /// is said as that rather than as unasked: it is asked from its
-    /// start in its turn, and what comes before then follows nothing.
+    /// is said as that rather than as unasked: it is asked in its
+    /// turn, from its start or on from what an earlier link left
+    /// staged of it, and what comes before then follows nothing.
     fn worker_sends(&self, id: &str, key: &str, len: u64) -> bool {
         let file = (id.to_owned(), key.to_owned());
         let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
@@ -6309,7 +6547,7 @@ impl Exchange {
         {
             said!(
                 "{}, a worker, sent {} of {} while its ask waits its turn, so it isn't \
-                 taken, and is asked for from its start in its turn",
+                 taken, and is asked for in its turn",
                 self.other,
                 crate::declared::controls_escaped(key),
                 crate::declared::controls_escaped(id),
@@ -11208,6 +11446,1019 @@ mod tests {
             ),
             "an end older than pieces, naming no offset, is sent it whole"
         );
+    }
+
+    /// Skiff, sharing [`QUEST`] with each of `names` an attachment of
+    /// `pieces` whole pieces, and kestrel, which holds none of it.
+    fn large_between(names: &[&str], pieces: u64) -> (Machine, Machine) {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Large\n");
+        for name in names {
+            write_large(&skiff, name, &patterned(pieces, 0));
+        }
+        share(&skiff, QUEST);
+        (skiff, Machine::new("kestrel"))
+    }
+
+    /// `pieces` whole pieces of bytes in which no two pieces are alike,
+    /// so one laid out of its place makes another file, and other bytes
+    /// for each `salt`.
+    fn patterned(pieces: u64, salt: u8) -> Vec<u8> {
+        let length = usize::try_from(pieces * PIECE).expect("a size");
+        (0..251_u8)
+            .cycle()
+            .map(|byte| byte ^ salt)
+            .take(length)
+            .collect()
+    }
+
+    /// Where `machine` keeps [`QUEST`]'s attachment `name`.
+    fn large_at(machine: &Machine, name: &str) -> PathBuf {
+        let attachments = machine.places.quests.join(QUEST).join("attachments");
+        attachments.join(name)
+    }
+
+    /// Writes `bytes` as [`QUEST`]'s attachment `name` on `skiff`.
+    fn write_large(skiff: &Machine, name: &str, bytes: &[u8]) {
+        let file = large_at(skiff, name);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("made");
+        fs::write(file, bytes).expect("written");
+    }
+
+    /// A link between the two made anew: each end's part in it, and
+    /// what kestrel asks on hearing skiff's first look.
+    fn linked_anew(skiff: &Machine, kestrel: &Machine) -> (Exchange, Exchange, Vec<Say>) {
+        let (mut near, mut far) = (skiff.exchange(kestrel), kestrel.exchange(skiff));
+        near.watch.hear_anything();
+        far.look().expect("kestrel looks");
+        let mut asks = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            asks.extend(far.hear(say).expect("kestrel hears"));
+        }
+        (near, far, asks)
+    }
+
+    /// Where in each attachment `asks` ask from, by its name.
+    fn asked_from(asks: &[Say]) -> Vec<(&str, u64)> {
+        asks.iter()
+            .filter_map(|say| match say {
+                Say::Want {
+                    file, at: Some(at), ..
+                } => Some((file.strip_prefix("record/attachments/")?, *at)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Answers `asks`, and what kestrel says to each answer, in the
+    /// order said, until `most` pieces crossed or nothing is left to
+    /// answer, as a link that falls then leaves it. Answers where each
+    /// piece sent starts in its file.
+    fn pieces_crossed(
+        link: (&mut Exchange, &mut Exchange),
+        asks: Vec<Say>,
+        most: usize,
+    ) -> Vec<u64> {
+        let (near, far) = link;
+        let mut asks: std::collections::VecDeque<Say> = asks.into();
+        let mut pieces = Vec::new();
+        for _ in 0..500 {
+            let Some(ask) = asks.pop_front().filter(|_| pieces.len() < most) else {
+                break;
+            };
+            for say in near.hear(ask).expect("skiff hears") {
+                if let Say::Piece { at, .. } = &say {
+                    pieces.push(*at);
+                }
+                asks.extend(far.hear(say).expect("kestrel hears"));
+            }
+        }
+        pieces
+    }
+
+    /// What kestrel has staged of skiff's attachment `name`.
+    fn staged_of(kestrel: &Machine, name: &str) -> PathBuf {
+        let file = Pieces::name_of(QUEST, &format!("record/attachments/{name}"));
+        let is_its = |path: &PathBuf| {
+            let staged = path.file_name().map(|staged| staged.to_string_lossy());
+            staged.is_some_and(|staged| staged.starts_with(&file))
+        };
+        let folder = kestrel.places.state.join("pieces").join("skiff");
+        let staged = fs::read_dir(folder).expect("pieces are staged");
+        let mut staged = staged.flatten().map(|entry| entry.path());
+        staged.find(is_its).expect("pieces of it are staged")
+    }
+
+    // A link made again cleared what the one before had staged of a
+    // file and asked it from its start, so a file that took longer to
+    // cross than its link stood never crossed, however often the link
+    // was made. What a link leaves staged is asked on from where it
+    // stopped, under the hash it was staged under.
+    #[test]
+    fn a_link_made_again_asks_a_file_on_from_where_the_last_left_it() {
+        let (skiff, kestrel) = large_between(&["large.bin"], 6);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        let crossed = pieces_crossed((&mut near, &mut far), asks, 2);
+        assert_eq!(crossed, [0, PIECE], "two pieces cross as the link falls");
+        drop((near, far));
+
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        assert_eq!(
+            asked_from(&asks),
+            [("large.bin", 2 * PIECE)],
+            "made again, the link asks it on from the third piece"
+        );
+        let crossed = pieces_crossed((&mut near, &mut far), asks, usize::MAX);
+        assert_eq!(
+            crossed,
+            [2, 3, 4, 5].map(|piece| piece * PIECE),
+            "only the rest of it crosses"
+        );
+        assert!(
+            fs::read(large_at(&kestrel, "large.bin")).expect("it crossed") == patterned(6, 0),
+            "and it lands whole"
+        );
+    }
+
+    // One asked on keeps its quest's free turns of pieces asked at
+    // once, as one asked from its start does: a piece to a round trip
+    // is what left large files uncrossed on 29 November.
+    #[test]
+    fn a_file_asked_on_keeps_a_turn_of_pieces_asked_at_once() {
+        let (skiff, kestrel) = large_between(&["large.bin"], 12);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        pieces_crossed((&mut near, &mut far), asks, 2);
+        drop((near, far));
+
+        let (mut near, mut far, mut asks) = linked_anew(&skiff, &kestrel);
+        let on = asks.pop().expect("the file is asked");
+        let next: Vec<Say> = near
+            .hear(on)
+            .expect("skiff answers")
+            .into_iter()
+            .flat_map(|piece| far.hear(piece).expect("kestrel hears the piece"))
+            .collect();
+        let ahead: Vec<u64> = (3..11).map(|piece| piece * PIECE).collect();
+        assert_eq!(
+            asked_from(&next),
+            ahead
+                .iter()
+                .map(|at| ("large.bin", *at))
+                .collect::<Vec<_>>(),
+            "its first piece asks the next eight at once"
+        );
+        let crossed = pieces_crossed((&mut near, &mut far), next, usize::MAX);
+        assert_eq!(
+            crossed,
+            (3..12).map(|piece| piece * PIECE).collect::<Vec<_>>(),
+            "each piece after crosses once, past those first asked at once"
+        );
+        assert!(
+            fs::read(large_at(&kestrel, "large.bin")).expect("it crossed") == patterned(12, 0),
+            "and it lands whole"
+        );
+    }
+
+    // What is asked on is what the other end still says under the hash
+    // the pieces were staged under, written within a day: one that
+    // changed since is another file, and one a day old may be of a
+    // quest its machine stopped sharing, whose pieces would else stay
+    // for good, so it goes whether it is asked again or not, as does
+    // what isn't a file's pieces. One dated ahead of now was staged
+    // before a clock was set back, and is as fresh as one as far
+    // behind. Council 000106: nothing held the day from below, one
+    // dated years ahead stayed for years, and a folder among the
+    // staged, which no removal of a file takes, had every file asked
+    // from its start at every link.
+    #[test]
+    fn only_a_file_still_said_as_it_was_staged_within_a_day_is_asked_on() {
+        let names = [
+            "ahead.bin",
+            "changed.bin",
+            "far.bin",
+            "fresh.bin",
+            "near.bin",
+            "old.bin",
+        ];
+        let (skiff, kestrel) = large_between(&names, 3);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        let crossed = pieces_crossed((&mut near, &mut far), asks, 6);
+        assert_eq!(crossed, [0; 6], "a piece of each crosses");
+        drop((near, far));
+        write_large(&skiff, "changed.bin", &patterned(4, 1));
+        let hour = Duration::from_secs(60 * 60);
+        let dated = |staged: &Path, at: std::time::SystemTime| {
+            let staged = fs::File::options().append(true).open(staged);
+            staged.expect("opened").set_modified(at).expect("dated");
+        };
+        let now = std::time::SystemTime::now();
+        let old = staged_of(&kestrel, "old.bin");
+        dated(&old, now - 25 * hour);
+        dated(&staged_of(&kestrel, "near.bin"), now - 23 * hour);
+        dated(&staged_of(&kestrel, "ahead.bin"), now + hour);
+        dated(&staged_of(&kestrel, "far.bin"), now + 25 * hour);
+        // What was staged of a quest no longer said, and what isn't a
+        // file's pieces at all.
+        let old_as = old.file_name().expect("a name").to_string_lossy();
+        let (_, hash) = old_as.rsplit_once('-').expect("staged under a hash");
+        let unsaid = Pieces::name_of("QEST-20261205-UNSAID", "record/README.md");
+        let unsaid = old.with_file_name(format!("{unsaid}-{hash}"));
+        fs::write(&unsaid, b"staged").expect("staged");
+        dated(&unsaid, now - 25 * hour);
+        let strays =
+            ["stray", "stray-under-no-hash", "a-folder"].map(|name| old.with_file_name(name));
+        fs::write(&strays[0], b"stray").expect("written");
+        fs::write(&strays[1], b"stray").expect("written");
+        fs::create_dir(&strays[2]).expect("made");
+        fs::write(strays[2].join("held"), b"held").expect("written");
+
+        let (_near, _far, asks) = linked_anew(&skiff, &kestrel);
+        assert_eq!(
+            asked_from(&asks),
+            [
+                ("ahead.bin", PIECE),
+                ("changed.bin", 0),
+                ("far.bin", 0),
+                ("fresh.bin", PIECE),
+                ("near.bin", PIECE),
+                ("old.bin", 0)
+            ],
+            "only those that stand as they were staged within a day are asked on"
+        );
+        assert!(
+            !unsaid.exists() && strays.iter().all(|stray| !stray.exists()),
+            "what is a day old goes unasked, as does what isn't a file's pieces"
+        );
+        let folder = kestrel.places.state.join("pieces").join("skiff");
+        let staged = fs::read_dir(folder).expect("staged").count();
+        assert_eq!(staged, 3, "and nothing of the other three is left staged");
+    }
+
+    // Council 000109: an entry that couldn't be removed was said to
+    // be passed over, and nothing held it: failing the whole reading
+    // of what was staged, it had every file asked from its start at
+    // every link, as the folder council 000106 found did. A folder
+    // under a file's own staged name is no file's pieces either.
+    #[test]
+    fn a_staged_entry_that_cant_be_removed_costs_the_others_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (skiff, kestrel) = large_between(&["folder.bin", "fresh.bin"], 3);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        let crossed = pieces_crossed((&mut near, &mut far), asks, 2);
+        assert_eq!(crossed, [0; 2], "a piece of each crosses");
+        drop((near, far));
+        let named = staged_of(&kestrel, "folder.bin");
+        fs::remove_file(&named).expect("removed");
+        fs::create_dir(&named).expect("made");
+        fs::write(named.join("held"), b"held").expect("written");
+        // A stray whose own folder lets nothing be taken out of it.
+        let stuck = named.with_file_name("stuck");
+        let locked = stuck.join("locked");
+        fs::create_dir_all(&locked).expect("made");
+        fs::write(locked.join("held"), b"held").expect("written");
+        let lock = |mode| {
+            fs::set_permissions(&locked, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        lock(0o555);
+        if fs::create_dir(locked.join(".probe")).is_ok() {
+            lock(0o755);
+            eprintln!("skipped: a folder locked 0o555 is writable here, as it is to root");
+            return;
+        }
+
+        let before = crate::lines::said().len();
+        let (_near, _far, asks) = linked_anew(&skiff, &kestrel);
+        lock(0o755);
+        assert_eq!(
+            asked_from(&asks),
+            [("folder.bin", 0), ("fresh.bin", PIECE)],
+            "the file beside what can't be removed is asked on all the same"
+        );
+        assert!(
+            stuck.exists() && !named.exists(),
+            "what can't be removed is left, and the folder under a file's name goes"
+        );
+        let said = crate::lines::said();
+        let told = |line: &&String| {
+            line.contains("couldn't remove") && line.contains(&*stuck.to_string_lossy())
+        };
+        assert_eq!(
+            said[before..].iter().filter(told).count(),
+            1,
+            "and the log says once what it couldn't remove"
+        );
+    }
+
+    // Council 000106: the fix rests on a file being asked on once a
+    // link, as an ended link asks no more where one of this link's
+    // lapsed asks may yet be answered, and no test held it. One whose
+    // ask on lapses is begun again from its start when said again.
+    #[test]
+    fn a_file_asked_on_whose_ask_lapses_is_begun_again_from_its_start() {
+        let (skiff, kestrel) = large_between(&["large.bin"], 6);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        pieces_crossed((&mut near, &mut far), asks, 2);
+        drop((near, far));
+
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        far.look().expect("kestrel looks");
+        let said = near.look().expect("skiff looks");
+        let heard = |far: &mut Exchange, says: &[Say]| -> Vec<Say> {
+            let asks = says.iter().cloned().map(|say| far.hear(say));
+            asks.flat_map(|asks| asks.expect("kestrel hears")).collect()
+        };
+        assert_eq!(
+            asked_from(&heard(&mut far, &said)),
+            [("large.bin", 2 * PIECE)],
+            "made again, the link asks it on"
+        );
+        let holds: Vec<Say> = said
+            .into_iter()
+            .filter(|say| matches!(say, Say::Holds { .. }))
+            .collect();
+        assert!(
+            far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN)
+                .is_empty(),
+            "unanswered, its ask lapses, and nothing else is to ask"
+        );
+        assert_eq!(
+            asked_from(&heard(&mut far, &holds)),
+            [("large.bin", 0)],
+            "said again, it is asked from its start"
+        );
+        let folder = kestrel.places.state.join("pieces").join("skiff");
+        let staged = fs::read_dir(folder).expect("staged").count();
+        assert_eq!(staged, 0, "and what was staged of it is gone");
+    }
+
+    // Council 000106: nor did a test hold that a file begun from its
+    // start on this link, by a piece no ask of its turn brought, is
+    // asked on no longer: its staging is this link's then, and a
+    // piece of it may still be to come.
+    #[test]
+    fn a_file_left_staged_whose_start_comes_before_its_turn_is_asked_from_its_start() {
+        let names = ["0", "1", "2", "3", "4", "5", "6", "7", "8"].map(|at| format!("{at}.bin"));
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let (skiff, kestrel) = large_between(&names, 2);
+        let whole = patterned(2, 0);
+        let hash = content(&whole).hash;
+        let folder = kestrel.places.state.join("pieces").join("skiff");
+        fs::create_dir_all(&folder).expect("made");
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let key = |name: &str| format!("record/attachments/{name}");
+        for name in ["7.bin", "8.bin"] {
+            let staged = format!("{}-{hash}", Pieces::name_of(QUEST, &key(name)));
+            fs::write(folder.join(staged), &whole[..piece]).expect("staged");
+        }
+
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        assert_eq!(
+            asked_from(&asks),
+            names[..7].iter().map(|name| (*name, 0)).collect::<Vec<_>>(),
+            "they and the README take the quest's turns, and the two left staged wait"
+        );
+        let start = near
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: key("7.bin"),
+                at: Some(0),
+            })
+            .expect("skiff sends its first piece");
+        assert!(
+            matches!(start.as_slice(), [Say::Piece { at: 0, .. }]),
+            "a first piece: {start:?}"
+        );
+        for piece in start {
+            far.hear(piece).expect("kestrel hears it unasked");
+        }
+        let next = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert_eq!(
+            asked_from(&next),
+            [("7.bin", 0), ("8.bin", PIECE)],
+            "in its turn, the one begun on this link is asked from its start"
+        );
+    }
+
+    // Council 000101: a worker's file is queued by another way than a
+    // node's, which asked it on under the hash an earlier link staged
+    // whatever the worker said now. One it wrote again was asked from
+    // the middle of what it was, its pieces went astray off what was
+    // staged, and it crossed only once that had aged out.
+    #[test]
+    fn a_workers_file_is_asked_on_only_as_the_worker_says_it_now() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let piece = usize::try_from(PIECE).expect("a piece fits");
+        let name = |file: &str| format!("record/attachments/{file}.bin");
+        let whole = |fill: u8| vec![fill; 3 * piece];
+        let said = |changed: u8| Say::Holds {
+            quest: QUEST.to_owned(),
+            files: [("changed", changed), ("same", b'0')]
+                .map(|(file, fill)| (name(file), holding(&whole(fill))))
+                .into(),
+        };
+        let mut near = skiff.exchange(&tern).for_worker();
+        let asks = near.hear(said(b'0')).expect("skiff hears what tern holds");
+        assert_eq!(asked_from(&asks), [("changed.bin", 0), ("same.bin", 0)]);
+        for file in ["changed", "same"] {
+            near.hear(Say::Piece {
+                quest: QUEST.to_owned(),
+                file: name(file),
+                state: holding(&whole(b'0')),
+                at: 0,
+                len: 3 * PIECE,
+                body: STANDARD.encode(&whole(b'0')[..piece]),
+                mode: None,
+            })
+            .expect("a piece of each crosses as the link falls");
+        }
+        drop(near);
+        // And a bound's worth more that the worker doesn't say at once.
+        let folder = skiff.places.state.join("pieces").join("tern");
+        let later = |nth: usize| format!("later-{nth}");
+        for nth in 0..WORKER_CROSSINGS {
+            let file = Pieces::name_of(QUEST, &name(&later(nth)));
+            let staged = format!("{file}-{}", content(&whole(b'0')).hash);
+            fs::write(folder.join(staged), &whole(b'0')[..piece]).expect("staged");
+        }
+
+        let mut near = skiff.exchange(&tern).for_worker();
+        let asks = near.hear(said(b'1')).expect("skiff hears tern again");
+        assert_eq!(
+            asked_from(&asks),
+            [("changed.bin", 0), ("same.bin", PIECE)],
+            "the one it wrote again is asked from its start, the other asked on"
+        );
+
+        // Council 000114: at the worker's bound, what an earlier link
+        // left that no ask awaits yet goes with the rest, and nothing
+        // held that it is then asked from its start, not from where
+        // pieces that are gone ended.
+        near.hear(Say::Piece {
+            quest: QUEST.to_owned(),
+            file: name("changed"),
+            state: holding(&whole(b'1')),
+            at: 0,
+            len: 3 * PIECE,
+            body: STANDARD.encode(&whole(b'1')[..piece]),
+            mode: None,
+        })
+        .expect("the one written again begins");
+        let staged = fs::read_dir(&folder).expect("staged").count();
+        assert_eq!(staged, 2, "what was left that no ask awaits goes");
+        let files = BTreeMap::from([(name(&later(0)), holding(&whole(b'0')))]);
+        let quest = QUEST.to_owned();
+        let asks = near.hear(Say::Holds { quest, files });
+        assert_eq!(
+            asked_from(&asks.expect("skiff hears of one more")),
+            [("later-0.bin", 0)],
+            "and one of those, said now, is asked from its start"
+        );
+    }
+
+    // What was staged is taken on trust only until the file is whole:
+    // it is hashed then, as any file is, so pieces that weren't the
+    // file's are found out and it is asked again from its start.
+    #[test]
+    fn a_file_asked_on_over_pieces_that_arent_its_own_is_asked_again_whole() {
+        let (skiff, kestrel) = large_between(&["large.bin"], 4);
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        pieces_crossed((&mut near, &mut far), asks, 2);
+        drop((near, far));
+        let staged = staged_of(&kestrel, "large.bin");
+        fs::write(&staged, patterned(2, 1)).expect("spoiled");
+
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        let crossed = pieces_crossed((&mut near, &mut far), asks, usize::MAX);
+        assert_eq!(
+            crossed,
+            [2, 3, 0, 1, 2, 3].map(|piece| piece * PIECE),
+            "asked on, it isn't what was said, so it crosses from its start"
+        );
+        assert!(
+            fs::read(large_at(&kestrel, "large.bin")).expect("it crossed") == patterned(4, 0),
+            "and lands whole"
+        );
+    }
+
+    // EBA482F1's 8dd24ec0, ruled by KP0L6A: an ask naming no place in a
+    // file had it read, hashed and encoded whole as one line, up to the
+    // 512 MiB a file may hold, so no most could be set on a link's line
+    // that an honest end didn't pass. Council 000103: refused only once
+    // read and hashed it passed all the same, so it is held to be
+    // refused unread, and a worker, sent it in pieces, to be refused
+    // none.
+    #[test]
+    fn a_file_past_the_most_sent_whole_is_refused_an_end_older_than_pieces() {
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let (kestrel, tern) = (Machine::new("kestrel"), Machine::new("tern"));
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let sized = |len: u64| {
+            fs::File::create(bench.join("bulk.bin"))
+                .expect("made")
+                .set_len(len)
+                .expect("sized");
+        };
+        sized(WHOLE_MOST + 1);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut near, BULK, None);
+        assert!(back.is_empty(), "one past the most isn't sent whole");
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "nor when asked again"
+        );
+        let told = refused_whole(before);
+        let holds = format!("{BULK} of {QUEST} holds {} bytes", WHOLE_MOST + 1);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&holds)
+                && told[0].contains(&format!(
+                    "more than the {WHOLE_MOST} a file is sent whole in"
+                ))
+                && told[0].contains("kestrel asked for it whole")
+                && told[0].contains("an end that asks for it in pieces is sent it"),
+            "the log says once its size, the most and who is sent it: {told:?}"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger read");
+        assert!(
+            !ledger.files.contains_key(BULK),
+            "refused by its size, it was never read into the ledger"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, BULK, Some(0)).as_slice(),
+                [Say::Piece { at: 0, len, .. }] if *len == WHOLE_MOST + 1
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+        // To write and asked by name, so its size withholds it no more.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        worker.hear(asks_by_name(BULK)).expect("heard");
+        assert!(
+            matches!(
+                wanted(&mut worker, BULK, None).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "a worker asking for it whole is sent it from its first piece"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and is refused none");
+        sized(WHOLE_MOST);
+        let whole = wanted(&mut near, BULK, None);
+        assert!(
+            matches!(whole.as_slice(), [Say::File { body: Some(_), .. }]),
+            "and one of just the most is still sent whole"
+        );
+        let line = serde_json::to_string(&whole).expect("written").len();
+        assert!(line < 45 << 20, "as a line under 45 MiB: {line} bytes");
+        drop(whole);
+        sized(WHOLE_MOST + 1);
+        assert!(
+            wanted(&mut near, BULK, None).is_empty(),
+            "grown past the most again, it is refused again"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and nothing more is said");
+    }
+
+    // Council 000107: a ledger left without the file shows only that
+    // nothing was kept of it, so one refused once read and hashed
+    // passed all the same. One that can't be read is refused by its
+    // size alone, where any read of it would fail the ask.
+    #[test]
+    fn a_file_past_the_most_is_refused_whole_by_its_size_unread() {
+        use std::os::unix::fs::PermissionsExt;
+
+        const BULK: &str = "scratch/bench/bulk.bin";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulk = bench.join("bulk.bin");
+        let made = fs::File::create(&bulk).expect("made");
+        made.set_len(WHOLE_MOST + 1).expect("sized");
+        drop(made);
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        fs::set_permissions(&bulk, fs::Permissions::from_mode(0o000)).expect("locked");
+        if fs::File::open(&bulk).is_ok() {
+            eprintln!("skipped: a file locked 0o000 is read here, as it is by root");
+            return;
+        }
+        let before = crate::lines::said().len();
+        let back = near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: BULK.to_owned(),
+            at: None,
+        });
+        assert!(
+            matches!(back.as_deref(), Ok([])),
+            "refused with no read of it to fail: {back:?}"
+        );
+        assert_eq!(refused_whole(before).len(), 1, "and the log says so");
+    }
+
+    /// The most a file may hold and be sent whole, as PROTOCOL says.
+    const WHOLE_MOST: u64 = 32 << 20;
+
+    /// What `near` answers an ask for `file` of the quest from `at`.
+    fn wanted(near: &mut Exchange, file: &str, at: Option<u64>) -> Vec<Say> {
+        near.hear(Say::Want {
+            quest: QUEST.to_owned(),
+            file: file.to_owned(),
+            at,
+        })
+        .expect("it hears the file asked")
+    }
+
+    /// The lines said since `before` of a file refused whole.
+    fn refused_whole(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let refused = said[before..]
+            .iter()
+            .filter(|line| line.contains("a file is sent whole in"));
+        refused.cloned().collect()
+    }
+
+    // Council 000103: a record's text crosses with its home folder
+    // marked, so one of the most on disk may cross longer, and is found
+    // so only once read. Nothing held that it is refused then.
+    #[test]
+    fn a_record_past_the_most_only_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        let mut skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        // Shorter than the mark that stands for it in text that crosses.
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        // The home's name and then nothing to the most, so no 32 MiB is
+        // written to say it.
+        let journey = skiff.places.quests.join(QUEST).join("JOURNEY.md");
+        fs::write(&journey, "/r\n").expect("written");
+        let journey = fs::File::options().write(true).open(journey);
+        let journey = journey.expect("opened");
+        journey.set_len(WHOLE_MOST).expect("sized");
+        drop(journey);
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut near, JOURNEY, None).is_empty(),
+            "one longer than the most as it crosses isn't sent whole"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", WHOLE_MOST + 4);
+        assert!(
+            told.len() == 1 && told[0].contains(&crosses),
+            "and the log says what it crosses as: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut near, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "an end that asks for it in pieces is sent it"
+        );
+    }
+
+    // Council 000110: a worker's ask with no place is whole for a file
+    // of 16 MiB or less on disk, and the one refusal it can meet is the
+    // one made once the file is read. Nothing held that it meets it.
+    #[test]
+    fn a_workers_record_past_the_most_as_it_crosses_is_not_sent_whole() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        // Each line three bytes on disk and seven as it crosses: under
+        // the 16 MiB a worker is sent whole, over the most once read.
+        const LINES: usize = 5_000_000;
+        let mut skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        skiff.places.home = PathBuf::from("/r");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", &"/r\n".repeat(LINES));
+        skiff.places.offer(QUEST, &[]).expect("shared");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let mut worker = skiff.exchange(&tern).for_worker();
+        let before = crate::lines::said().len();
+        assert!(
+            wanted(&mut worker, JOURNEY, None).is_empty(),
+            "a worker asking for it whole isn't sent it whole either"
+        );
+        let told = refused_whole(before);
+        let crosses = format!("{JOURNEY} of {QUEST} crosses as {} bytes", LINES * 7);
+        assert!(
+            told.len() == 1
+                && told[0].contains(&crosses)
+                && told[0].contains("tern asked for it whole"),
+            "and the log says what it crosses as, and who asked: {told:?}"
+        );
+        assert!(
+            matches!(
+                wanted(&mut worker, JOURNEY, Some(0)).as_slice(),
+                [Say::Piece { at: 0, .. }]
+            ),
+            "asking for it in pieces, it is sent it"
+        );
+    }
+
+    // Council 000103: one line a file, with no most a link, let an end
+    // asking for one file under many names fill the log.
+    #[test]
+    fn the_log_is_told_of_sixteen_files_refused_whole_a_link_at_most() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(&bench).expect("made");
+        let bulks: Vec<String> = (0..17).map(|nth| format!("bulk-{nth:02}.bin")).collect();
+        for bulk in &bulks {
+            fs::File::create(bench.join(bulk))
+                .expect("made")
+                .set_len(WHOLE_MOST + 1)
+                .expect("sized");
+        }
+        skiff
+            .places
+            .offer(QUEST, &["bench".to_owned()])
+            .expect("shared");
+        let mut near = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        for bulk in bulks.iter().chain(&bulks) {
+            let back = wanted(&mut near, &format!("scratch/bench/{bulk}"), None);
+            assert!(back.is_empty(), "{bulk} isn't sent whole");
+        }
+        let told = refused_whole(before);
+        assert_eq!(told.len(), 16, "sixteen are said, each once: {told:?}");
+        let last = "No more files refused so are said on this link";
+        for (line, bulk) in told.iter().zip(&bulks) {
+            assert_eq!(
+                (line.contains(bulk.as_str()), line.contains(last)),
+                (true, bulk == "bulk-15.bin"),
+                "each names its file, and the last says no more are said: {line}"
+            );
+        }
+        let mut anew = skiff.exchange(&kestrel);
+        let before = crate::lines::said().len();
+        let back = wanted(&mut anew, "scratch/bench/bulk-16.bin", None);
+        assert!(back.is_empty(), "another link sends it no more whole");
+        assert_eq!(refused_whole(before).len(), 1, "and says its own");
+    }
+
+    // EBA482F1's 8dd24ec0, ruled by KP0L6A: a quest said anew was one
+    // Holds naming every file, a line that grew with the quest, 64 MiB
+    // at some 160,000 files, so no most could be set on a link's line
+    // that an honest end didn't pass. An end that takes an ended quest
+    // up again reads the README out of the Holds it hears, so it is in
+    // the first. Council 000104: Holds of a file each passed this as
+    // it stood, so the first of the two is held to be filled.
+    #[test]
+    fn a_quest_is_said_in_holds_of_a_most_length_its_readme_in_the_first() {
+        const MOST: usize = 4 << 20;
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let says = said_of_many(&skiff, &kestrel);
+        let holds = holds_among(&says);
+        let written: Vec<usize> = holds
+            .iter()
+            .map(|files| serde_json::to_string(files).expect("written").len())
+            .collect();
+        assert!(
+            written.len() == 2 && written.iter().all(|len| *len <= MOST),
+            "over 4 MiB of names are said in two Holds of at most 4 MiB: {written:?}"
+        );
+        assert!(
+            written[0] > MOST - 1024,
+            "the first filled to within a file of the most: {written:?}"
+        );
+        assert!(
+            holds[0].contains_key(README),
+            "the README is in the first, for an end that takes it up by it"
+        );
+        let said: usize = holds.iter().map(|files| files.len()).sum();
+        let keys: BTreeSet<&String> = holds.iter().flat_map(|files| files.keys()).collect();
+        assert_eq!(
+            (said, keys.len()),
+            (MANY + 1, MANY + 1),
+            "and each file is said once"
+        );
+    }
+
+    // Council 000108 and KP0L6A: a file whose own key and state pass
+    // the most was said to go alone, and the README to be in the
+    // first, with nothing holding either; and the one file that can be
+    // so long, a journey whose version names machines enough, sorts
+    // before the README, which put the README in the second.
+    #[test]
+    fn a_file_longer_than_the_most_is_said_alone_behind_the_readme() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        const NOTE: &str = "record/attachments/note.md";
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", "began\n");
+        skiff.write("attachments/note.md", "a note\n");
+        share(&skiff, QUEST);
+        // Looked at once, so its ledger holds each file to lengthen one.
+        skiff.exchange(&kestrel).look().expect("skiff looks");
+        let mut held = skiff.places.ledgers().hold(QUEST).expect("its ledger held");
+        let journey = held
+            .ledger
+            .files
+            .get_mut(JOURNEY)
+            .expect("its journey held");
+        // Five names of a MiB each, so its state alone is past 4 MiB.
+        journey.version = (0..5).fold(journey.version.clone(), |version, nth| {
+            version.changed_on(&format!("{nth}{}", "m".repeat(1 << 20)))
+        });
+        held.keep().expect("kept");
+        drop(held);
+        let keys_of = |says: &[Say]| -> Vec<Vec<String>> {
+            let holds = holds_among(says).into_iter();
+            holds.map(|files| files.keys().cloned().collect()).collect()
+        };
+
+        let mut near = skiff.exchange(&kestrel);
+        let anew = near.look().expect("skiff looks");
+        assert_eq!(
+            keys_of(&anew),
+            [[README], [JOURNEY], [NOTE]],
+            "the README first, the long one alone behind it, and none empty"
+        );
+        skiff.write("JOURNEY.md", "began\nwent on\n");
+        // Found whether or not the watcher has told of the write yet.
+        near.watch.hear_anything();
+        let after = near.look().expect("skiff looks");
+        assert_eq!(
+            keys_of(&after),
+            [[JOURNEY]],
+            "changed, it is said alone again, with no empty Holds before it"
+        );
+    }
+
+    /// How many files [`said_of_many`] writes beside the README.
+    const MANY: usize = 5600;
+
+    /// What skiff's first look says to `kestrel` of the quest, shared
+    /// with [`MANY`] files under its attachments. Their names are long
+    /// so that few files make a long Holds, over 4 MiB of keys and
+    /// states in all, and no path is past the 1,024 bytes a Mac takes.
+    fn said_of_many(skiff: &Machine, kestrel: &Machine) -> Vec<Say> {
+        skiff.write("README.md", "# Shared\n");
+        let long = "d".repeat(180);
+        let deep = format!("attachments/{}", [long.as_str(); 3].join("/"));
+        let folder = skiff.places.quests.join(QUEST).join(&deep);
+        fs::create_dir_all(&folder).expect("made");
+        (0..MANY).for_each(|at| {
+            let name = format!("{at:04}-{}", "f".repeat(175));
+            fs::write(folder.join(name), b"x").expect("written");
+        });
+        share(skiff, QUEST);
+        skiff.exchange(kestrel).look().expect("skiff looks")
+    }
+
+    /// The files of each Holds of the quest among `says`, in order.
+    fn holds_among(says: &[Say]) -> Vec<&BTreeMap<String, State>> {
+        let held = says.iter().filter_map(|say| match say {
+            Say::Holds { quest, files } if quest == QUEST => Some(files),
+            _ => None,
+        });
+        held.collect()
+    }
+
+    /// A README saying the quest concluded.
+    fn concluded() -> String {
+        format!("---\nid: {QUEST}\nstatus: concluded\n---\n# Shared\n")
+    }
+
+    // Council 000104: only the saying end was held. An end where the
+    // quest ended judges it by the README of the Holds it hears, so the
+    // first has it taken up, and each after is heard as of a quest
+    // shared there.
+    #[test]
+    fn an_ended_quest_said_in_several_holds_is_taken_up_by_the_first() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        kestrel.write("README.md", &concluded());
+        let says = said_of_many(&skiff, &kestrel);
+        assert!(holds_among(&says).len() > 1, "it is said in several Holds");
+        let mut far = kestrel.exchange(&skiff);
+        for say in says {
+            far.hear(say).expect("kestrel hears it");
+        }
+        assert!(
+            kestrel.places.ledgers().shares(QUEST),
+            "the first Holds, with the README, has it taken up"
+        );
+        let queued = far.to_want.get(QUEST).map_or(0, BTreeSet::len);
+        assert_eq!(
+            far.wanted.len() + queued,
+            MANY + 1,
+            "and each after it is heard as of a quest shared there, its files asked"
+        );
+    }
+
+    // Council 000104: where the first Holds brought no record back,
+    // each after it, naming no README, had the log say the other end
+    // holds none, which the first had just shown it does.
+    #[test]
+    fn an_ended_quest_not_brought_back_is_said_why_once_and_by_its_readme() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = ended_hears_live(&kestrel, &skiff);
+        let before = crate::lines::said().len();
+        for key in [README, "record/attachments/a.md", "record/attachments/b.md"] {
+            far.hear(holds_only(key)).expect("heard");
+        }
+        let said = said_ended(before);
+        assert!(
+            said.len() == 1 && said[0].contains("holds only a README this machine wrote"),
+            "the log says once why, by the README it was shown: {said:?}"
+        );
+        assert!(!kestrel.places.ledgers().shares(QUEST), "none takes it up");
+        far.hear(holds_only(README)).expect("heard");
+        assert_eq!(
+            said_ended(before).len(),
+            2,
+            "a README named again is judged again"
+        );
+    }
+
+    // Council 000108: the test above opens with the README, so nothing
+    // held that an ended quest first said on a link by a Holds naming
+    // none is said why at all, or once, or as what.
+    #[test]
+    fn an_ended_quest_first_said_by_no_readme_is_said_why_once() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = ended_hears_live(&kestrel, &skiff);
+        let before = crate::lines::said().len();
+        for key in ["record/attachments/a.md", "record/attachments/b.md"] {
+            far.hear(holds_only(key)).expect("heard");
+        }
+        let said = said_ended(before);
+        let none = "says it is live in a Holds that names no README of it";
+        assert!(
+            said.len() == 1 && said[0].contains(none),
+            "the log says why at the first, and no more at the next: {said:?}"
+        );
+        far.hear(holds_only(README)).expect("heard");
+        let said = said_ended(before);
+        assert!(
+            said.len() == 2 && said[1].contains("holds only a README this machine wrote"),
+            "and the README, named after, is judged and said: {said:?}"
+        );
+    }
+
+    /// Kestrel's end of a link to `skiff`, the quest ended at kestrel
+    /// and said live by skiff's Shares.
+    fn ended_hears_live(kestrel: &Machine, skiff: &Machine) -> Exchange {
+        kestrel.write("README.md", &concluded());
+        let mut far = kestrel.exchange(skiff);
+        far.hear(Say::Shares {
+            quests: vec![QUEST.to_owned()],
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        })
+        .expect("heard");
+        far
+    }
+
+    /// A Holds of the quest naming `key` alone, as only kestrel changed
+    /// it: such a README is none newer than the one that ended there.
+    fn holds_only(key: &str) -> Say {
+        Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(
+                key.to_owned(),
+                State {
+                    hash: Some("a hash".to_owned()),
+                    version: Version::default().changed_on("kestrel"),
+                },
+            )]),
+        }
+    }
+
+    /// The lines said since `before` of a quest that has ended here.
+    fn said_ended(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let ended = said[before..]
+            .iter()
+            .filter(|line| line.contains("has ended here"));
+        ended.cloned().collect()
     }
 
     #[test]

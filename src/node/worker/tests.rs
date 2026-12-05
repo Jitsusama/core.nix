@@ -10,6 +10,7 @@ use super::super::Given;
 use super::super::tests::{alone_with, bare};
 
 mod again;
+mod asker;
 mod far;
 mod groups;
 mod hold;
@@ -23,6 +24,7 @@ mod said;
 mod sensed;
 mod stands;
 mod tidy;
+mod waits;
 mod wanted;
 mod watch;
 use super::*;
@@ -229,6 +231,9 @@ fn an_id_is_read_in_the_mesh_shape_alone() {
         "17--42-ab1",
         "17-A-42-a/b",
         "17-A-x-ab",
+        "+17-7WRKR1-42-ab1",
+        "17-7WRKR1-+42-ab1",
+        "017-7WRKR1-42-ab1",
     ] {
         assert_eq!(id_parts(unlike), None, "{unlike} was read as an id");
     }
@@ -496,7 +501,7 @@ async fn the_worker_socket_answers_its_own_account_and_asks_alone() {
 fn a_watch_from_a_marker_hears_what_came_after_it() {
     let watch = Watch {
         holding: holding(),
-        pid: 1,
+        client: (1, None),
         groups: None,
         since: Some("20-7WRKR1-1-b".to_owned()),
     };

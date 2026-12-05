@@ -147,7 +147,10 @@ async fn said_of(words: &str, times: usize, patience: Duration) -> Vec<String> {
 // a message was sent, so a file named for a date, a count or a time
 // in seconds read as sent in 1970 and went at the first tidy: only a
 // name of a message id's whole shape, stamped in milliseconds, is one
-// the node may move or let go.
+// the node may move or let go. One that opens with such a stamp yet
+// is of another shape stayed at the top for good with no word of it,
+// so a harness that minted its ids a little differently would fill
+// the top unseen: the node counts those and says the first by name.
 #[tokio::test]
 async fn a_node_that_serves_workers_moves_old_messages_to_their_days_and_lets_a_weeks_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -206,6 +209,9 @@ async fn a_node_that_serves_workers_moves_old_messages_to_their_days_and_lets_a_
     let refused = said_of(REFUSED, 1, PATIENCE).await;
     let opened = refused[0].contains("\".writing\" couldn't be opened: ");
     assert!(opened, "staged writes it can't open are said: {refused:?}");
+    // It counts what a stamp opens yet no id names, the first by name.
+    let first = format!("leaves 3 at the top that {MISNAMED}, the first \"{whole}.old.json\"");
+    said_of(&first, 1, PATIENCE).await;
     assert!(
         !at_top(&messages, &held) && !in_day(&messages, &held),
         "a hold a week old goes with the rest, though nothing ended it"
@@ -402,6 +408,10 @@ async fn the_tidy_runs_each_hour_and_only_where_the_node_serves_workers() {
 /// in.
 const UNREAD: &str = "names no message";
 
+/// What a node's line says of the files at the top that a stamp
+/// opens yet no id names.
+const MISNAMED: &str = "open with a stamp yet aren't of an id's whole shape";
+
 /// Sets when the file or folder at `path` was last touched to `ago`
 /// milliseconds before now.
 fn touched(path: &Path, ago: i64) {
@@ -423,7 +433,9 @@ fn left(path: PathBuf, holds: &str, ago: i64) -> PathBuf {
 // place once it was last touched a week ago. Where the node tidies in
 // its stead those stayed for good: a marker for every address a room
 // ever held, and a staged file for every writer that died. The node
-// lets go of exactly those: a marker naming a newer message stays, as
+// lets go of exactly those, a marker being the id its harness wrote
+// whole and nothing after it, a node's own id among them, whose
+// sender holds `@` and `_`: a marker naming a newer message stays, as
 // does one it can read no id in, which it says once and no more: one
 // holding a date, a count, a time in seconds or an id cut short holds
 // no id, where each read as a message sent in 1970 and so went. A
@@ -445,6 +457,8 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     };
 
     let stale = left(top(".read-OLD001"), &sent(old, "PEER01"), 0);
+    let by_a_node = sent(old, "mycelium@skiff_wren_1795000000");
+    let node_said = left(top(".read-NOD001"), &by_a_node, 0);
     let read_lately = format!("{}\n", sent(6 * DAY, "PEER01"));
     let live = left(top(".read-NEW001"), &read_lately, old);
     let odd = left(top(".read-ODD001"), "no id at all", old);
@@ -480,10 +494,10 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
     let words = tidied(1, PATIENCE).await;
 
     assert!(
-        words.contains("4 old markers and staged writes"),
+        words.contains("5 old markers and staged writes"),
         "it says how many it let go: {words}"
     );
-    for gone in [&stale, &dropped, &old_way, &own] {
+    for gone in [&stale, &node_said, &dropped, &old_way, &own] {
         assert!(
             !gone.exists(),
             "a marker or staged write a week old goes: {}",
@@ -529,12 +543,71 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
 /// message being over a week old by its clock.
 const LATE: &str = "nothing of the mesh's messages is tidied";
 
+/// How a refusal's line ends where it stopped the whole tidy.
+const STOPPED: &str = "nothing is tidied while the newest message can't be found";
+
+/// Lets 23 hours more pass for two nodes that each said [`LATE`] an
+/// hour ago, a day from their first tidy, and waits on each saying it
+/// once more: one with the stamp of `top_newest` and two held at the
+/// top, the other with that of `days_newest` and none. Neither says
+/// it an hour short of that day, and each says it a second day on.
+/// Where a third is `unlisted`, refused a day's folder so its tidy
+/// stops whole, it says that refusal as often. Meanwhile a file at
+/// the top of `messages`, the first node's, that a stamp opens yet
+/// no id names is counted though its tidy does nothing: said once,
+/// and again as a second is left there.
+async fn each_says_late_again_a_day_on(
+    messages: &Path,
+    top_newest: &str,
+    days_newest: &str,
+    unlisted: bool,
+) {
+    let misnamed = |ending: &str| messages.join(format!("{top_newest}.{ending}.json"));
+    fs::write(misnamed("old"), b"{}").expect("a file no id names");
+    tokio::time::sleep(Duration::from_secs(22 * 60 * 60)).await;
+    let late = said_of(LATE, 2, PATIENCE).await;
+    let unlike = said_of(MISNAMED, 1, PATIENCE).await;
+    let short = (late.len(), unlike.len()) == (2, 1) && unlike[0].contains("leaves 1 at the top");
+    assert!(short, "an hour short of a day: {late:?} {unlike:?}");
+    if unlisted {
+        let refused = said_of(REFUSED, 1, PATIENCE).await;
+        assert_eq!(refused.len(), 1, "nor its refusal: {refused:?}");
+    }
+    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+    let daily = said_of(LATE, 4, PATIENCE).await;
+    assert_eq!(daily.len(), 4, "once more each a day on: {daily:?}");
+    if unlisted {
+        let refused = said_of(REFUSED, 2, PATIENCE).await;
+        let whole = refused.iter().filter(|line| line.contains(STOPPED));
+        let again = (refused.len(), whole.count()) == (2, 2);
+        assert!(again, "what stopped a tidy is said a day on: {refused:?}");
+    }
+    fs::write(misnamed("older"), b"{}").expect("another no id names");
+    said_of("leaves 2 at the top", 1, Duration::from_secs(61 * 60)).await;
+    let unlike = said_of(MISNAMED, 2, PATIENCE).await;
+    assert_eq!(unlike.len(), 2, "said once, and as it changed: {unlike:?}");
+    let second = said_of(LATE, 6, Duration::from_secs(24 * 60 * 60)).await;
+    assert_eq!(second.len(), 6, "and each a second day on: {second:?}");
+    for (newest, held) in [(top_newest, 2), (days_newest, 0)] {
+        let found = format!("stamped {},", &newest[..13]);
+        let holds = format!("the top holds {held} ");
+        let told = (daily[2..].iter())
+            .filter(|line| line.contains(&found) && line.contains(&holds))
+            .count();
+        assert_eq!(told, 1, "it says {found} and {holds}: {daily:?}");
+    }
+}
+
 // A week is counted from the node's own clock, so one whose clock led
 // by a week let go of every message the mesh held in one tidy, and of
 // every marker with them. Where the newest message is itself over a
 // week old by that clock, either nothing was sent for a week or the
 // clock is wrong, and the node can't tell which: it moves nothing and
 // lets nothing go, and says so once, until a newer message is there.
+// Once was too few where the clock is the fault: messages carried in
+// go on filling the top, and a month on the log held one line a month
+// old. It says so again each day it stays so, with the newest's stamp
+// and how many the top holds, a count that grows being the clock's.
 // The newest is of those at the top, or where that is old or none is
 // there, of the latest day's folder that holds any: an old message
 // left at the top stalled every tidy. A day's folder it can't list
@@ -624,6 +697,9 @@ async fn a_tidy_lets_nothing_go_where_the_newest_message_is_over_a_week_old() {
         "each node whose newest is old says it once, not each hour"
     );
 
+    // A day on from the first it stands yet, and each says it again.
+    each_says_late_again_a_day_on(&messages, &newest, &moved_long_ago, shut.is_some()).await;
+
     // A message sent since shows the week is a week.
     let fresh = sent(HOUR, "OWN001");
     put(&messages, &fresh, &plain);
@@ -645,7 +721,7 @@ async fn a_tidy_lets_nothing_go_where_the_newest_message_is_over_a_week_old() {
     // With that one gone and an old one in its place, it says so again.
     fs::remove_file(messages.join(format!("{fresh}.json"))).expect("the newer is taken away");
     put(&messages, &sent(8 * DAY, "OWN001"), &plain);
-    said_of(LATE, 3, Duration::from_secs(61 * 60)).await;
+    said_of(LATE, 7, Duration::from_secs(61 * 60)).await;
 
     for (stop, node) in [at_top_old, in_days_old, busy_node, unlisted_node] {
         let _ = stop.send(());
@@ -711,9 +787,14 @@ impl Drop for Shut {
 // A marker it was refused the reading of it said "names no message",
 // which sends whoever reads the log after the wrong fault. The node
 // counts what it was refused and says the first with its reason, and
-// keeps "names no message" for a marker it read.
+// keeps "names no message" for a marker it read. A refusal that
+// stands, as each of these does until a hand mends it, was then said
+// each hour for good, 24 lines a day of one fault: it is said once,
+// and again only once what the node is refused changes.
 #[tokio::test]
 async fn a_tidy_says_what_it_was_refused_and_why() {
+    // Its hours pass as the test asks for them, from before the node.
+    tokio::time::pause();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let (messages, store) = mesh(dir.path());
@@ -755,6 +836,22 @@ async fn a_tidy_says_what_it_was_refused_and_why() {
         assert!(
             line.contains(&day(&unmoved)) && line.contains("couldn't be opened: "),
             "and says the first with its reason: {line}"
+        );
+    }
+
+    // An hour on the node tidies again, as the one it lets go shows,
+    // and is refused the same: it says no more of it.
+    put(&messages, &sent(8 * DAY, "OWN001"), &json!({}));
+    said_of(", 1 a week old", 1, Duration::from_secs(61 * 60)).await;
+    let standing = said_of(REFUSED, 1, PATIENCE).await;
+    assert_eq!(standing.len(), 1, "what stands is said once: {standing:?}");
+    // With the message's day a folder again it is refused one fewer.
+    fs::remove_file(messages.join(day(&unmoved))).expect("the file named as a day goes");
+    if refused_by_mode {
+        let fewer = said_of(REFUSED, 2, Duration::from_secs(61 * 60)).await;
+        assert!(
+            fewer[1].contains(&format!("{REFUSED} 2 of its files")),
+            "and it says what it is refused again once that changes: {fewer:?}"
         );
     }
 

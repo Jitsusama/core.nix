@@ -270,7 +270,7 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
                      {OMNI_DEEPEST} deep"
                 ));
             }
-            let bytes = object.to_string().len();
+            let bytes = written_in(object);
             if bytes > OMNI_AT_MOST {
                 return Err(format!(
                     "its omni is {bytes} bytes as the node writes it, and a worker says \
@@ -280,6 +280,32 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
             Ok(Some(object))
         }
         Some(_) => Err("its omni isn't an object".to_owned()),
+    }
+}
+
+/// How many bytes a node writes `value` in, counted without writing it
+/// anywhere: the home end of a worker's link counts what another
+/// machine sent, of any size a line may be, and one too large is the
+/// one not to copy. It is counted to its end all the same, since the
+/// refusal says the count.
+fn written_in(value: &Value) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self.0.saturating_add(bytes.len());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // A value read from a line is written whole, and one that
+    // weren't is past any bound.
+    match serde_json::to_writer(&mut count, value) {
+        Ok(()) => count.0,
+        Err(_) => usize::MAX,
     }
 }
 
@@ -1708,6 +1734,39 @@ mod tests {
             (own.host, own.conversation),
             (None, None),
             "a session in a process of its own has no host"
+        );
+    }
+
+    // A message is written and read again at each link and each
+    // store it crosses, and what a harness adds to one is held to a
+    // count of the bytes it is written in (round 000026, S13). A
+    // number read back a step from the one written is written anew
+    // at another length, so the two ends of a link could count the
+    // same message differently, and a reader would find a number the
+    // sender never said.
+    #[test]
+    fn a_number_reads_back_as_it_was_written() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut off = Vec::new();
+        for _ in 0..200_000 {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let number = f64::from_bits(state);
+            if !number.is_finite() {
+                continue;
+            }
+            let written = serde_json::to_string(&number).expect("a number is written");
+            let read: Value = serde_json::from_str(&written).expect("and read");
+            if read.as_f64().map(f64::to_bits) != Some(number.to_bits()) {
+                off.push(written);
+            }
+        }
+        assert!(
+            off.is_empty(),
+            "{} numbers read back as another, the first {:?}",
+            off.len(),
+            off.iter().take(3).collect::<Vec<_>>()
         );
     }
 }

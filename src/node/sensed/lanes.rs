@@ -123,6 +123,13 @@ impl<S: Store> Shared<S> {
     /// `after`, asked through the worker socket from the hold woken by
     /// `wake` ([`Self::lane`]); waiting, where `within` says how many
     /// seconds, as a wait on the node's own socket does.
+    ///
+    /// # Errors
+    ///
+    /// Only where a wait is refused for the asks of its session that
+    /// wait already. Why is the node's own words and holds nothing of
+    /// the ask, since the worker socket says it on the node's log as
+    /// it stands: an error added here keeps to that.
     pub(in crate::node) async fn lane_sensed(
         &self,
         wake: &str,

@@ -7,6 +7,10 @@ area, each a module of `tests.rs` that shares its helpers:
   runs in. The node finds the hold by the kernel's word, writes the
   command where its holder reads the program's own, and names none for
   a process in no hold.
+- `asker.rs`: the process an ask is judged as. An end of the hold it
+  runs in, an end of a hold it names and a watch each refuse a process
+  the node can't tell from one that took the number of the one that
+  connected, as a presence and the socket's reads do.
 - `far.rs`: a quest its node's store doesn't hold, read by a room's
   session. The node asks the machine it hangs from over the link that
   machine dialled and answers as it answered, two at once; a record
@@ -75,6 +79,10 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
+- `waits.rs`: a wait a room's process is refused. The node's log says
+  it by the hold the kernel names, and why, once a minute; by none,
+  and why none, where it can't tell the process from one that took its
+  number; and with no word of the ask.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing

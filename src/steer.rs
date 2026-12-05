@@ -13,7 +13,7 @@
 //! their order, each end knowing how far it has by the file's length.
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -525,20 +525,15 @@ pub fn append(path: &Path, from: u64, lines: &str) -> io::Result<()> {
     file.write_all(&lines.as_bytes()[skip..])
 }
 
-/// Whether `lines` hold a stage that ends the talk.
+/// Whether `lines` hold a stage that ends the talk: a line that is one
+/// event and nothing more, the last stage it names an end. An event is
+/// read as [`Ending`] reads one, here and wherever a talk's end is
+/// looked for, so one line has one answer.
 #[must_use]
 pub fn ends(lines: &str) -> bool {
-    lines.lines().any(|line| {
-        serde_json::from_str::<Value>(line)
-            .ok()
-            .and_then(|event| {
-                event
-                    .get("stage")?
-                    .as_str()
-                    .map(|stage| ENDED.contains(&stage))
-            })
-            .unwrap_or(false)
-    })
+    lines
+        .lines()
+        .any(|line| serde_json::from_str(line).is_ok_and(|Ending(ends)| ends))
 }
 
 /// Whether `lines`, read from byte `from` of the talk's file at `path`,
@@ -596,9 +591,69 @@ fn began_before(file: &mut fs::File, from: u64) -> io::Result<Option<u64>> {
     Ok((from != 0).then_some(0))
 }
 
+/// Whether a line of the talk's file at `path` names a stage that ends
+/// the talk, as [`ends`] takes a line: an event alone on it, the last
+/// stage it names an end. Each line is read as it goes by, as
+/// [`Ending`] reads an event, so the file is never held whole, nor a
+/// line of it but for a key or a stage as long as one. A line that is
+/// no event ends nothing and hides no line after it. A file that can't
+/// be read holds no end, so its talk stays asked for.
+fn ended_in(path: &Path) -> bool {
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    let mut file = io::BufReader::new(file);
+    while file.fill_buf().is_ok_and(|held| !held.is_empty()) {
+        let mut line = Line {
+            of: &mut file,
+            over: false,
+        };
+        // Read a byte at a time out of what `file` holds, so nothing
+        // is held a second time.
+        let mut events = serde_json::Deserializer::from_reader(&mut line).into_iter::<Ending>();
+        let ends = matches!(events.next(), Some(Ok(Ending(true)))) && events.next().is_none();
+        // What of the line the event left unread is passed over.
+        if !line.over && io::copy(&mut line, &mut io::sink()).is_err() {
+            return false;
+        }
+        if ends {
+            return true;
+        }
+    }
+    false
+}
+
+/// One line of what `of` reads, its ending apart: a read past the
+/// line's ending, or past the end of what is read, finds nothing more.
+struct Line<'a, R> {
+    /// What the line is read from, left after the line's ending.
+    of: &'a mut R,
+    /// Whether the line has been read to its ending.
+    over: bool,
+}
+
+impl<R: BufRead> Read for Line<'_, R> {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        if self.over {
+            return Ok(0);
+        }
+        let held = self.of.fill_buf()?;
+        let most = held.len().min(into.len());
+        let ending = held[..most].iter().position(|byte| *byte == b'\n');
+        let read = ending.unwrap_or(most);
+        into[..read].copy_from_slice(&held[..read]);
+        self.over = ending.is_some() || held.is_empty();
+        self.of.consume(read + usize::from(ending.is_some()));
+        Ok(read)
+    }
+}
+
 /// Whether one of a talk's events names a stage that ends the talk, read
 /// as it goes by: its other fields are passed over unkept, and of its
-/// keys and its stage only the one being read is held.
+/// keys and its stage only the one being read is held. What is passed
+/// over is read for its shape alone, so a number no value keeps, half
+/// a pair of escapes and nesting of any depth are passed like any
+/// other.
 struct Ending(bool);
 
 impl<'de> serde::Deserialize<'de> for Ending {
@@ -707,7 +762,9 @@ pub struct Talk {
 
 /// Every talk in `inboxes` not yet ended and written within
 /// [`FOLLOWED_FOR`], with how much of it is here, for a link to ask the
-/// other end to carry on with.
+/// other end to carry on with. A link asks this as it opens, so a talk
+/// written longer ago isn't read at all, and one read is read as it
+/// goes by ([`ended_in`]), whatever the size of its file.
 #[must_use]
 pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
     let mut talks = Vec::new();
@@ -741,8 +798,8 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
                 .ok()
                 .and_then(|at| at.elapsed().ok())
                 .is_some_and(|age| age < FOLLOWED_FOR);
-            let ended = fs::read_to_string(&path).is_ok_and(|text| ends(&text));
-            if fresh && !ended {
+            // Only a talk still followed is read, and that by the line.
+            if fresh && !ended_in(&path) {
                 talks.push(Talk {
                     address,
                     id,
@@ -1199,6 +1256,160 @@ mod tests {
             }],
             "only the talk not answered is open"
         );
+    }
+
+    // A link asks, as it opens, which talks this end still follows,
+    // and each talk's file was read whole to say whether it had ended:
+    // every talk in every inbox, those a day unwritten too, and a file
+    // with one byte that is no text was taken as not ended whatever
+    // stage it held.
+    #[test]
+    fn a_talk_is_ended_by_the_stage_a_line_of_it_names_whatever_else_it_holds() {
+        let inboxes = inboxes();
+        let named = |written: &[u8]| -> bool {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, written).expect("written");
+            !open_talks(inboxes.path()).is_empty()
+        };
+        assert!(
+            !named(b"\xff\n{\"stage\":\"replied\"}\n"),
+            "a line that is no text hides no stage a later line names"
+        );
+        assert!(
+            !named(b"{\"stage\":\"came\"}\n\n{\"stage\":\"failed\"}"),
+            "nor does a last line with no ending, nor an empty one before it"
+        );
+        assert!(
+            !named(b"{\"text\":{\"stage\":[1,\"replied\"]},\"stage\":\"replied\"}\n"),
+            "nor what an event carries beside its stage"
+        );
+        for open in [
+            &b"{\"stage\":\"came\"}\n{\"stage\":\"repl"[..],
+            b"{\"stage\":\"replied\"} and more\n",
+            b"{\"stage\":\"came\"\n,\"stage\":\"replied\"}\n",
+            b"[{\"stage\":\"replied\"}]\n",
+            b"{\"text\":{\"stage\":\"replied\"}}\n",
+            b"{\"stage\":\"replied\",\"stage\":\"came\"}\n",
+            b"{\"stage\":\"replied\",\"stage\":7}\n",
+            b"{\"stage\":\"replied\",\"stage\":null}\n",
+            b"{\"stage\":\"replied\"}{\"stage\":\"came\"}\n",
+            b"\xff\n",
+            b"",
+        ] {
+            assert!(
+                named(open),
+                "a talk no line of which names an end is open: {}",
+                String::from_utf8_lossy(open)
+            );
+        }
+
+        // A line longer than a read of the file hands over: what an
+        // event leaves of its line is no line of its own, and a line
+        // that is no event is passed whole.
+        let long = |first: &str, to: usize, rest: &str| -> Vec<u8> {
+            format!("{first}{}{rest}", " ".repeat(to - first.len())).into_bytes()
+        };
+        assert!(
+            named(&long(
+                "{\"stage\":\"came\"}",
+                20_000,
+                "{\"stage\":\"replied\"}\n"
+            )),
+            "an end after another event on one long line ends nothing"
+        );
+        assert!(
+            !named(&long("no event", 20_000, "\n{\"stage\":\"replied\"}\n")),
+            "a long line that is no event hides no stage the next names"
+        );
+        // Wherever a line's ending falls in what one read of the file
+        // hands over, and wherever the end begins.
+        for to in 8_150..8_230 {
+            assert!(
+                !named(&long(
+                    "{\"stage\":\"came\"}",
+                    to,
+                    "\n{\"stage\":\"failed\"}"
+                )),
+                "an end is read wherever its line begins: after {to} bytes"
+            );
+            assert!(
+                named(&long(
+                    "{\"stage\":\"came\"}",
+                    to,
+                    "\n{\"stage\":\"came\"}\n"
+                )),
+                "and none is read where none is: after {to} bytes"
+            );
+        }
+
+        // A talk that can't be read is still asked for.
+        let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+        fs::remove_file(&path).expect("the file goes");
+        fs::create_dir(&path).expect("a folder in its place");
+        assert_eq!(
+            open_talks(inboxes.path()).len(),
+            1,
+            "a talk whose file can't be read is open"
+        );
+        fs::remove_dir(&path).expect("the folder goes");
+
+        // One not written for as long as a talk is followed isn't.
+        fs::write(&path, "{\"stage\":\"came\"}\n").expect("written");
+        assert!(!open_talks(inboxes.path()).is_empty(), "written now, open");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::now() - FOLLOWED_FOR))
+            .expect("aged");
+        assert!(
+            open_talks(inboxes.path()).is_empty(),
+            "a talk a day unwritten is asked for no more"
+        );
+    }
+
+    // One judge says whether a line ends a talk, for the lines a link
+    // carries and for the copy a link asks after as it opens. The first
+    // read each line whole into a value, so a line whose stage is an
+    // end but which holds a number no value keeps, half a pair of
+    // escapes or more nesting than a value takes ended nothing for the
+    // end carrying it, and the talk for the end asking.
+    #[test]
+    fn one_judge_says_whether_a_line_ends_a_talk_for_a_link_and_its_copy() {
+        let inboxes = inboxes();
+        let deep = format!(
+            "{{\"text\":{}{},\"stage\":\"replied\"}}",
+            "[".repeat(200),
+            "]".repeat(200)
+        );
+        for line in [
+            "{\"n\":1e999,\"stage\":\"replied\"}",
+            "{\"text\":\"\\ud83d\",\"stage\":\"replied\"}",
+            deep.as_str(),
+        ] {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, format!("{line}\n")).expect("written");
+            assert!(
+                open_talks(inboxes.path()).is_empty(),
+                "the copy is ended by: {line}"
+            );
+            assert!(ends(line), "and so are the lines carried: {line}");
+        }
+        for line in [
+            "{\"n\":1e,\"stage\":\"replied\"}",
+            "{\"text\":\"\\uZZZZ\",\"stage\":\"replied\"}",
+            "{\"text\":[[],\"stage\":\"replied\"}",
+        ] {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, format!("{line}\n")).expect("written");
+            assert!(
+                !open_talks(inboxes.path()).is_empty(),
+                "the copy is left open by a line that is no event: {line}"
+            );
+            assert!(!ends(line), "and so are the lines carried: {line}");
+        }
     }
 
     /// A session standing as `state` says, with what `presence` adds to

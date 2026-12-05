@@ -175,9 +175,9 @@ enum Action {
     /// there. A machine that held its own copy of either moves it aside
     /// first. A worker given the quest only to read, as `--to` gives
     /// it unless it was given to write, is sent none of its scratch
-    /// unasked and no attachment over 256 KiB. With `--to` and
-    /// `--wait`, it returns once that machine holds
-    /// it, printing a JSON line, `{"quest", "machine", "held", ...}`.
+    /// unasked and no attachment over 256 KiB, unless `--attachments`
+    /// gave it those. With `--to` and `--wait`, it returns once that
+    /// machine holds it, printing a JSON line, `{"quest", "machine", "held", ...}`.
     #[command(
         after_help = "Example:\n  mycelium share QEST-20261112-HARBOR --scratch notes \
                             --to skiff --wait"
@@ -610,7 +610,9 @@ enum Action {
     /// once: where it ends 75, as a machine's queue turns away a run past
     /// its cores, it is asked of the next machine that says them free,
     /// and this ends 75 once none is left. Name a machine to be asked
-    /// once.
+    /// once. Asked on a machine lent or paid for, a run stays there
+    /// unless it needs another such machine by name, a network only
+    /// such machines reach, or `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Steers a session by its address, from standard input.
@@ -1822,9 +1824,10 @@ struct Given {
     /// Takes back the writing `--to` was given with `--write` and leaves
     /// it the quest to read, so what a session there wrote of it that
     /// this machine hasn't taken, and what it writes from then on, comes
-    /// home no longer. It is taken back though the share is then refused.
-    /// A share that says neither leaves the machine's writing as it
-    /// stands.
+    /// home no longer. With no `--attachments` it takes back the
+    /// attachments `--to` was given whole as well. Either is taken back
+    /// though the share is then refused. A share that says neither
+    /// `--read` nor `--write` leaves both as they stand.
     #[arg(long, requires = "to", conflicts_with = "write")]
     read: bool,
     /// Gives `--to`, a worker left the quest only to read, its
@@ -5540,7 +5543,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// taken back, or left by a share that named none, is said on stderr.
 /// So are the attachments a `--read` with no `--attachments` takes
 /// back, as early, and those `--attachments` gives a machine not given
-/// them yet, once the quest is shared.
+/// them yet, once the quest is shared. A machine given the quest to
+/// write while that sharing waited, as a carry of it does, is left
+/// writing it and given no attachments apart, a writer being sent
+/// them all: [`writing_left`] says so as the share answers.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5591,10 +5597,16 @@ fn given_as(
     if matches!(gift, Gift::Attached) {
         let stood = shares.given_attachments(to, quest);
         shares.offer(quest, scratch)?;
+        if writes_it(shares, to, quest) {
+            // Given to write while the offer waited for the quest's
+            // ledger, as a carry of it gives it: that mark is left,
+            // as a plain --read leaves it, and the answer says so.
+            return Ok(());
+        }
         shares.give_attachments(to, quest).map_err(|error| {
             let why = format!(
-                "{quest} is shared with this machine's links, but it couldn't be given \
-                 to {to} with its attachments, so a worker there isn't served it: {error}"
+                "{quest} is shared with this machine's links, but its attachments \
+                 couldn't be given to {to} whole: {error}"
             );
             io::Error::new(error.kind(), why)
         })?;
@@ -6239,6 +6251,9 @@ enum Went {
     Ended { machine: String, code: u8 },
     /// The node sent it nowhere, saying why.
     Refused(String),
+    /// No node could be asked, so no machine has it: the kind of fault
+    /// and its words.
+    Unanswered { kind: io::ErrorKind, why: String },
 }
 
 /// Asks for a run of `work` by `ask` until a machine takes it, and
@@ -6251,8 +6266,12 @@ enum Went {
 /// ends any other way, as the machine that ran it or couldn't ended
 /// it; and turned away where the node, asked again, answers anything
 /// but a machine that hasn't turned it away yet, in the node's words,
-/// which may be of no machine at all. A run no machine turned away
-/// that the node sends nowhere couldn't run.
+/// which may be of no machine at all, or can't be reached to be asked,
+/// said with why. A run no machine turned away that the node sends
+/// nowhere couldn't run, and one whose first asking no node could be
+/// reached for fails with that. An asking that fails once the node was
+/// asked fails with that whatever came before, since a machine may
+/// have the run.
 fn run_where_taken(
     mut work: Work,
     mut ask: impl FnMut(&Work) -> io::Result<Went>,
@@ -6263,9 +6282,11 @@ fn run_where_taken(
     let again = work.needs.iter().any(cores) && !work.needs.iter().any(named);
     let mut turned: Vec<String> = Vec::new();
     loop {
-        match ask(&work)? {
-            // A node that sends it back where it was turned away, as one
-            // too old to read the need would, is not asked a third time.
+        let went = ask(&work)?;
+        match went {
+            // A node that sends it back where it was turned away is not
+            // asked a third time. None is known to: one too old to read
+            // the need refuses the whole request, and ends it below.
             Went::Ended { machine, code }
                 if again && code == TURNED_AWAY && turned.contains(&machine) =>
             {
@@ -6290,6 +6311,19 @@ fn run_where_taken(
             Went::Refused(why) => {
                 say(format!(
                     "turned away by {}; asked again, the node answered: {why}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+            Went::Unanswered { kind, why } if turned.is_empty() => {
+                return Err(io::Error::new(kind, why));
+            }
+            // A machine's queue gave it 75, and that is still how it
+            // ended: its asker may ask again later, as before any asking
+            // again there was. No node was asked, so no machine has it.
+            Went::Unanswered { why, .. } => {
+                say(format!(
+                    "turned away by {}; asked again, the node didn't answer: {why}",
                     turned.join(", ")
                 ));
                 return Ok(TURNED_AWAY);
@@ -6322,9 +6356,20 @@ fn run_there(socket: &Path, asked: Running) -> io::Result<ExitCode> {
 }
 
 /// Asks the node at `socket` for `run` once, writing what it writes as
-/// it comes, and answers how it went.
+/// it comes, and answers how it went: unanswered where no node could
+/// be reached there, and failing where anything fails after.
 fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
-    let mut client = Client::connect(socket)?;
+    // Only a node that couldn't be reached is said unanswered: once it
+    // was asked, a machine may have the run, whatever fails after.
+    let mut client = match Client::connect(socket) {
+        Ok(client) => client,
+        Err(error) => {
+            return Ok(Went::Unanswered {
+                kind: error.kind(),
+                why: error.to_string(),
+            });
+        }
+    };
     let machine = match client.ask(&Request::Run(run.clone()))? {
         Ok(Response::Running { machine }) => machine,
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
@@ -7539,6 +7584,101 @@ mod tests {
         assert_eq!(
             said.last().map(String::as_str),
             Some("turned away by tern, and the node sent it to tern again")
+        );
+        // Second round of our council (5 December): the repeat pinned was
+        // the last machine's alone, so a guard on the last would pass.
+        let (code, asked, said) = taken(
+            working(&["cores=12"]),
+            &[ended("tern", 75), ended("skiff", 75), ended("tern", 75)],
+        );
+        assert_eq!((code, asked.len()), (75, 3));
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("turned away by tern, skiff, and the node sent it to tern again"),
+            "any machine that turned it away ends it, not only the last"
+        );
+    }
+
+    // Second round of our council on asking again (5 December): an
+    // asking again the node never answered, as while it restarts, ended
+    // the run 1 with the bare error, losing the 75 a machine had given
+    // it and saying nothing of that machine.
+    #[test]
+    fn a_run_turned_away_whose_next_asking_goes_unanswered_still_ends_75() {
+        let unanswered = || Went::Unanswered {
+            kind: io::ErrorKind::ConnectionRefused,
+            why: "no node answers at work.sock".to_owned(),
+        };
+        let mut goes = vec![Ok(ended("tern", 75)), Ok(unanswered())].into_iter();
+        let mut said = Vec::new();
+        let code = run_where_taken(
+            working(&["cores=12"]),
+            |_: &Work| goes.next().expect("asked twice and no more"),
+            |line| said.push(line),
+        )
+        .expect("a machine turned it away, so it ends as turned away");
+        assert_eq!(code, 75, "its asker reads what the machine's queue gave");
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some(
+                "turned away by tern; asked again, the node didn't answer: no node answers \
+                 at work.sock"
+            ),
+            "the machine that turned it away, and why nothing came of asking again"
+        );
+        let first = run_where_taken(working(&["cores=12"]), |_: &Work| Ok(unanswered()), |_| {});
+        assert_eq!(
+            first.map_err(|error| (error.kind(), error.to_string())),
+            Err((
+                io::ErrorKind::ConnectionRefused,
+                "no node answers at work.sock".to_owned()
+            )),
+            "an asking no machine came before fails as any command its node doesn't answer"
+        );
+        // Third round (5 December): every failure of an asking again read
+        // as the node not answering, so a run the next machine had taken
+        // and whose reader then left, as `| head` does, ended 75.
+        let mut goes = vec![
+            Ok(ended("tern", 75)),
+            Err(io::Error::from(io::ErrorKind::BrokenPipe)),
+        ]
+        .into_iter();
+        let broke = run_where_taken(
+            working(&["cores=12"]),
+            |_: &Work| goes.next().expect("asked twice and no more"),
+            |_| {},
+        );
+        assert_eq!(
+            broke.map_err(|error| error.kind()),
+            Err(io::ErrorKind::BrokenPipe),
+            "a failure once the node was asked may be of a run a machine has, so it \
+             fails as it did and never reads as turned away"
+        );
+    }
+
+    #[test]
+    fn an_asking_no_node_could_be_sent_is_said_unanswered() {
+        use super::run_once;
+        use mycelium::wire::Run;
+
+        let nowhere = Path::new("/no-such-folder/of-mycelium/node.sock");
+        let run = Run {
+            work: working(&["cores=12"]),
+            folder: None,
+            command: vec!["true".to_owned()],
+            by: None,
+            from: None,
+            asked_by: None,
+            quest: None,
+        };
+        let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
+        let Went::Unanswered { kind, why } = went else {
+            panic!("{went:?} has a machine or a refusal, with no node asked");
+        };
+        assert_eq!(kind, io::ErrorKind::NotFound, "{why}");
+        assert!(
+            why.starts_with("no node answers at /no-such-folder/of-mycelium/node.sock"),
+            "{why}"
         );
     }
 

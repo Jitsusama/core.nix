@@ -315,10 +315,103 @@ fn a_share_gives_no_attachments_to_a_name_that_is_no_machines() {
         why.contains("can't be a machine's name"),
         "refused as no machine's name: {line}"
     );
+    // Council 000111: it said a worker there isn't served the quest,
+    // of a share that fails to give attachments and nothing else.
+    assert!(
+        why.contains("its attachments couldn't be given to ../tern whole")
+            && !why.contains("isn't served"),
+        "and why says what wasn't given, no more: {line}"
+    );
     assert!(line.get("attachments").is_none(), "{line}");
     assert!(
         !home.join("s/mycelium/tern").exists(),
         "and writes nothing outside the gifts' folder"
+    );
+
+    // A mark's words beside the gifts' folder, where `../tern` leads,
+    // are read for no share, and written by none. The gifts' folder
+    // stands, as it does once any machine is given a quest, or the
+    // name would lead nowhere.
+    fs::create_dir_all(home.join("s/mycelium/given")).expect("the gifts' folder");
+    let beside = home.join("s/mycelium/tern");
+    fs::create_dir_all(&beside).expect("a folder beside");
+    fs::write(beside.join(QUEST), "attachments\n").expect("a file there");
+    for more in [&[][..], &["--read"], &["--read", "--attachments"]] {
+        let to_tern = ["--to", "../tern", "--wait", "--within", "1"];
+        let (_, line) = share(home, &[&to_tern[..], more].concat());
+        assert_eq!(line["reason"], "refused", "with {more:?}: {line}");
+        assert!(
+            line.get("attachments").is_none(),
+            "no mark is read for it with {more:?}: {line}"
+        );
+        assert_eq!(
+            fs::read(beside.join(QUEST)).expect("the file beside"),
+            b"attachments\n",
+            "nor is the file written with {more:?}"
+        );
+    }
+}
+
+// Council 000111: a share asked `--read --attachments` takes the
+// writing back, waits for the quest's ledger and then wrote its mark
+// over whatever stood, so a writing another gave as it waited, as a
+// carry of the quest does, was undone with not a word, where a plain
+// `--read` leaves it and says so. It is left, and said, the same.
+#[test]
+fn a_reader_given_attachments_leaves_a_writing_given_as_it_waited() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    let held = Ledgers::in_state(&home.join("s/mycelium"))
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let attached = [&to_skiff[..], &["--read", "--attachments"]].concat();
+        let _ = tell.send(share(&at, &attached));
+    });
+
+    // Its writing is taken back while the ledger is held, and given
+    // again before the ledger is let go, well inside the share's bound.
+    let ends = Instant::now() + Duration::from_secs(8);
+    while fs::read(&mark).is_ok_and(|mark| !mark.is_empty()) {
+        assert!(
+            Instant::now() < ends,
+            "no writing was taken back within eight seconds of the share's start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write(&mark, "write\n").expect("given to write again");
+    drop(held);
+    let (ran, line) = told
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the share answers");
+    asked.join().expect("the share ended");
+
+    assert_eq!(
+        fs::read(&mark).expect("its mark"),
+        b"write\n",
+        "the writing given since is left as it was given"
+    );
+    assert_eq!(line["reason"], "no-node", "the quest is shared: {line}");
+    assert_eq!(line["writing"], "given", "given again since: {line}");
+    assert!(
+        line.get("attachments").is_none(),
+        "and no attachments are said given apart: {line}"
+    );
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        stderr.contains("is given to skiff to write again"),
+        "stderr says the writing was given again: {stderr}"
+    );
+    assert!(
+        !stderr.contains(&format!("skiff is given {QUEST}'s attachments whole")),
+        "and says no attachments given, since none were: {stderr}"
     );
 }
 
@@ -350,6 +443,7 @@ fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() 
         let said = (
             said.contains("stays given to skiff to write"),
             said.contains("only to read from now"),
+            said.contains("attachments are given to skiff whole no longer"),
         );
         (line, said)
     };
@@ -359,18 +453,34 @@ fn a_share_refused_says_what_stands_of_the_writing_and_takes_it_back_as_asked() 
     let (line, said) = refused(&[]);
     assert_eq!(mark(), b"write\n", "a share refused leaves the writing");
     assert_eq!(line["writing"], "given", "and says it stands: {line}");
-    assert_eq!(said, (true, false), "on stderr too");
+    assert_eq!(said, (true, false, false), "on stderr too");
 
     let (line, said) = refused(&["--read"]);
     assert_eq!(mark(), b"", "refused, it took the writing back as asked");
     assert_eq!(line["writing"], "taken-back", "and says so: {line}");
-    assert_eq!(said, (false, true), "on stderr too");
+    assert_eq!(said, (false, true, false), "on stderr too");
     let (line, said) = refused(&[]);
     assert!(
         line.get("writing").is_none(),
         "and nothing of it after: {line}"
     );
-    assert_eq!(said, (false, false), "nor on stderr");
+    assert_eq!(said, (false, false, false), "nor on stderr");
+
+    // Its attachments go as its writing does: a share refused took
+    // them back first, and one refused gave none, their mark written
+    // only once the quest is shared.
+    let attached = ["--read", "--attachments"];
+    let (_, line) = share(home, &[&to_skiff[..], &attached].concat());
+    assert_eq!(line["attachments"], "given", "given them: {line}");
+    let (line, said) = refused(&["--read"]);
+    assert_eq!(mark(), b"", "refused, it took the attachments back");
+    assert!(line.get("attachments").is_none(), "and says so: {line}");
+    // Council 000115: stderr alone says a share refused took them
+    // back, the answer saying nothing of attachments either way.
+    assert_eq!(said, (false, false, true), "as stderr says");
+    let (line, _) = refused(&attached);
+    assert_eq!(mark(), b"", "and a share refused gives none");
+    assert!(line.get("attachments").is_none(), "nor says any: {line}");
 }
 
 // Council 000082: nothing held the mark's reading to the gifts' folder,
@@ -388,7 +498,10 @@ fn a_share_to_no_folders_name_reads_no_mark_and_says_nothing_of_writing() {
     fs::create_dir_all(&beside).expect("a folder beside");
     fs::write(beside.join(QUEST), "write\n").expect("a file there");
 
-    for more in [&[][..], &["--read"], &["--write"]] {
+    // Council 000115: a share giving attachments reads the writing's
+    // mark once more, after the quest is shared, and is held alike.
+    let attached = &["--read", "--attachments"];
+    for more in [&[][..], &["--read"], &["--write"], attached] {
         let (ran, line) = share(home, &[&["--to", "../tern"], &within[..], more].concat());
         assert_eq!(line["reason"], "refused", "with {more:?}: {line}");
         assert!(
@@ -434,6 +547,26 @@ fn a_writing_that_cant_be_taken_back_is_said_to_stand() {
     let why = line["why"].as_str().unwrap_or_default();
     assert!(
         why.contains("stays given to skiff to write") && why.contains("couldn't be taken back"),
+        "and why says what failed and what stands: {line}"
+    );
+
+    // Its attachments stand the same way where they can't be taken back.
+    let kept = |mode| fs::set_permissions(&mark, fs::Permissions::from_mode(mode));
+    kept(0o644).expect("its mark let go");
+    let (_, line) = share(
+        home,
+        &[&to_skiff[..], &["--read", "--attachments"]].concat(),
+    );
+    assert_eq!(line["attachments"], "given", "given them: {line}");
+    kept(0o444).expect("its mark kept");
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    assert!(!ran.status.success(), "a share that couldn't fails");
+    assert_eq!(line["reason"], "refused", "{line}");
+    assert_eq!(line["attachments"], "given", "they stay given: {line}");
+    let why = line["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("attachments stay given to skiff whole")
+            && why.contains("couldn't be taken back"),
         "and why says what failed and what stands: {line}"
     );
 }

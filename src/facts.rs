@@ -457,6 +457,10 @@ pub struct Sources {
     /// A queue's record its node is told of, which another account than
     /// the node's keeps, as a room's worker does.
     pub told_queue: Option<PathBuf>,
+    /// Where a queue's record another account keeps is looked for by a
+    /// node told of none, as a room's door keeps one in the data home
+    /// its node and its worker share; none where nothing is looked for.
+    pub found_queue: Option<PathBuf>,
     /// Its disk guard's status, if it keeps one anywhere.
     pub disk_guard: Option<PathBuf>,
     /// What its configuration declares, or none where nothing it declares
@@ -485,13 +489,19 @@ pub struct Sources {
 }
 
 impl Sources {
-    /// Where this machine's account keeps each.
+    /// Where this machine's account keeps each. A machine measured in
+    /// this crate's own tests looks for no record in its data home: one
+    /// a door keeps on the machine building the tests would say that
+    /// machine's runs for every node such a test starts, so such a test
+    /// looks only where it has its thread look ([`find_at`]). A test
+    /// outside the crate gives what it starts a data home of its own.
     #[must_use]
     pub fn here() -> Self {
         Self {
             home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
             queue: place::queue(),
             told_queue: None,
+            found_queue: found_here(),
             disk_guard: place::disk_guard(),
             declared: Some(place::declared()),
             reached: place::reached(),
@@ -508,10 +518,47 @@ impl Sources {
     /// isn't there among them: nothing
     /// where it reads or is kept by nobody. Its room says it
     /// takes none either way, so this is the node's to say on its log.
+    /// Told of none, it is the fault of the one found in its place
+    /// ([`Sources::kept_by_another`]), which is that it isn't there
+    /// only where it went between being found and being read, as one
+    /// removed then is; one renamed over never is.
     #[must_use]
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
-        let told = self.told_queue.as_deref()?;
+        let told = self.kept_by_another()?;
         room::told(told, now.as_second()).err()
+    }
+
+    /// The queue's record another account keeps that says this machine's
+    /// room, of the two it may have: the one its node is told of, there
+    /// or not, and told of none the one found where it looks for one
+    /// ([`Sources::found_queue`]), once anything of that name is there.
+    /// A link, a folder or a record gone stale is something there, so
+    /// one found that says nothing still speaks ahead of its own
+    /// login's: a door that stopped never reads as an idle room. So is
+    /// one that can't be looked for, as behind a fault of its folder's.
+    /// Nothing is there where the name isn't, or sits below a plain
+    /// file.
+    fn kept_by_another(&self) -> Option<&Path> {
+        self.told_queue.as_deref().or_else(|| self.found())
+    }
+
+    /// The queue's record found where this looks for one
+    /// ([`Sources::found_queue`]) that speaks for this machine's room:
+    /// none where its node is told of one, which wins, or where nothing
+    /// of that name is there.
+    #[must_use]
+    pub fn found(&self) -> Option<&Path> {
+        if self.told_queue.is_some() {
+            return None;
+        }
+        let found = self.found_queue.as_deref()?;
+        let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
+            matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            )
+        });
+        (!absent).then_some(found)
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
@@ -525,6 +572,7 @@ impl Sources {
             home: "/".into(),
             queue: None,
             told_queue: None,
+            found_queue: None,
             disk_guard: None,
             declared: None,
             reached: "/nowhere".into(),
@@ -690,8 +738,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// declaration says a harness keeps a queue there.
 ///
 /// Where its node is told of a record another account keeps
-/// ([`Sources::told_queue`]), that is the queue whose room is read and
-/// its own login's is left unread for it, kept, stale or not there, so
+/// ([`Sources::told_queue`]), or told of none finds one in its data
+/// home ([`Sources::found_queue`]), that is the queue whose room is read
+/// and its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
 /// node's own: it says only what its queue would start now and the
@@ -707,7 +756,7 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// a record only where its kernel says the rest, as a room's does.
 /// Whose work is queued is still read from its own login's record.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
-    let told = sources.told_queue.as_deref();
+    let told = sources.kept_by_another();
     let record = sources
         .queue
         .as_deref()
@@ -1515,6 +1564,53 @@ mod macos {
     }
 }
 
+/// Has every [`Sources::here`] made on this thread look for the
+/// queue's record another account keeps at `found`, as a node's data
+/// home would hold it, for as long as what it answers is kept. The
+/// crate's own tests otherwise look for none, since the data home they
+/// run in is whoever builds them's.
+#[cfg(test)]
+#[must_use = "the thread looks there only while this is kept"]
+pub(crate) fn find_at(found: PathBuf) -> Looking {
+    FOUND_AT.set(Some(found));
+    Looking
+}
+
+/// A test's thread looking for a record found where the test said
+/// ([`find_at`]), until this is dropped: a thread that runs a test
+/// after it looks for none again.
+#[cfg(test)]
+pub(crate) struct Looking;
+
+#[cfg(test)]
+impl Drop for Looking {
+    fn drop(&mut self) {
+        FOUND_AT.set(None);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where a test has this thread look for a record found.
+    static FOUND_AT: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Where [`Sources::here`] looks for a record found: in the data home
+/// ([`place::found_queue`]).
+#[cfg(not(test))]
+fn found_here() -> Option<PathBuf> {
+    place::found_queue()
+}
+
+/// Where [`Sources::here`] looks for a record found in the crate's own
+/// tests: only where one had its thread look ([`find_at`]), since the
+/// data home they run in is whoever builds them's.
+#[cfg(test)]
+fn found_here() -> Option<PathBuf> {
+    FOUND_AT.with_borrow(Clone::clone)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1892,6 +1988,7 @@ mod tests {
                 home: home.path().to_owned(),
                 queue: Some(home.path().join("queue.json")),
                 told_queue: None,
+                found_queue: None,
                 disk_guard: Some(home.path().join("status.json")),
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
@@ -2768,6 +2865,190 @@ mod tests {
         );
     }
 
+    /// A record as a room's door writes it: no machine, what a run could
+    /// ask now as `builds`, and four runs in hand asking 52 cores.
+    fn door_record(heartbeat: i64, builds: u32) -> String {
+        serde_json::json!({
+            "v": 1,
+            "at": "2026-12-05T17:26:45.000Z",
+            "heartbeat": heartbeat,
+            "room": {"vms": 0, "builds": builds,
+                "running": {"run": 4}, "waiting": 0,
+                "runningCores": {"said": 52, "unsaid": 0},
+                "waitingCores": {"said": 0, "unsaid": 0}}
+        })
+        .to_string()
+    }
+
+    /// What the room `sources` measure says its queue would start, the
+    /// cores its runs in hand asked and its processor pressure.
+    fn started_asked_and_felt(sources: &Sources) -> (u32, Option<u32>, u64) {
+        let room = measure("tern", sources).room.expect("its kernel's room");
+        (
+            room.takes.builds,
+            room.in_hand.map(|in_hand| in_hand.cores.said),
+            room.pressure.cpu.to_bits(),
+        )
+    }
+
+    #[test]
+    fn a_node_told_of_no_record_reads_the_one_found_in_its_data_home() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (found, told, own) = (
+            home.path().join("found.json"),
+            home.path().join("told.json"),
+            home.path().join("queue.json"),
+        );
+        let sources = Sources {
+            found_queue: Some(found.clone()),
+            queue: Some(own.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let (kernel, harness) = (82.0_f64.to_bits(), 0.0_f64.to_bits());
+        std::fs::write(&own, told_record(now.as_second(), 8)).expect("kept");
+        assert_eq!(
+            started_asked_and_felt(&sources),
+            (8, None, harness),
+            "where none is found, its own login's record is read as before"
+        );
+        let below_a_file = Sources {
+            found_queue: Some(own.join("mycelium").join("queue.json")),
+            ..sources.clone()
+        };
+        assert_eq!(
+            (
+                started_asked_and_felt(&below_a_file),
+                below_a_file.told_fault(now)
+            ),
+            ((8, None, harness), None),
+            "as where the name is below a plain file, which holds nothing of that name"
+        );
+        std::fs::write(&found, door_record(now.as_second(), 44)).expect("kept");
+        assert_eq!(
+            started_asked_and_felt(&sources),
+            (44, Some(52), kernel),
+            "one found is read as a told one is: what it takes and has in hand, beside its \
+             kernel's room, its own login's left unread"
+        );
+        assert_eq!(
+            sources.told_fault(now),
+            None,
+            "and nothing is wrong with it"
+        );
+
+        let both = Sources {
+            told_queue: Some(told.clone()),
+            ..sources.clone()
+        };
+        std::fs::write(&told, told_record(now.as_second(), 21)).expect("kept");
+        assert_eq!(
+            started_asked_and_felt(&both),
+            (21, None, kernel),
+            "a record the node is told of is read ahead of one found"
+        );
+        std::fs::remove_file(&told).expect("removed");
+        assert_eq!(
+            started_asked_and_felt(&both),
+            (0, None, kernel),
+            "and where the told one isn't there, the one found doesn't speak in its place"
+        );
+        assert!(
+            both.told_fault(now)
+                .is_some_and(|why| why.contains("told.json")),
+            "the fault the node can say being the told one's"
+        );
+    }
+
+    #[test]
+    fn a_record_found_that_says_nothing_is_not_passed_over_for_its_login_s() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let (found, own) = (
+            home.path().join("found.json"),
+            home.path().join("queue.json"),
+        );
+        let sources = Sources {
+            found_queue: Some(found.clone()),
+            queue: Some(own.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let kernel = 82.0_f64.to_bits();
+        let faulted = |sources: &Sources| {
+            let fault = sources.told_fault(now);
+            fault.is_some_and(|why| why.contains("found.json"))
+        };
+        std::fs::write(&own, told_record(now.as_second(), 8)).expect("kept");
+
+        std::fs::write(&found, door_record(now.as_second() - 3600, 44)).expect("kept");
+        assert_eq!(
+            started_asked_and_felt(&sources),
+            (0, None, kernel),
+            "one found that nobody keeps says no runs in hand, and its login's fresh record \
+             isn't read in its place, so a door that stopped never reads as an idle room"
+        );
+        std::fs::write(
+            &found,
+            format!(
+                "{}{}",
+                door_record(now.as_second(), 44),
+                " ".repeat(64 * 1024)
+            ),
+        )
+        .expect("kept");
+        assert_eq!(
+            (started_asked_and_felt(&sources), faulted(&sources)),
+            ((0, None, kernel), true),
+            "nor is one past 64 KiB, which the node can say"
+        );
+        std::fs::remove_file(&found).expect("removed");
+        let elsewhere = home.path().join("elsewhere.json");
+        std::fs::write(&elsewhere, door_record(now.as_second(), 44)).expect("kept");
+        std::os::unix::fs::symlink(&elsewhere, &found).expect("a link");
+        assert_eq!(
+            (started_asked_and_felt(&sources), faulted(&sources)),
+            ((0, None, kernel), true),
+            "a link there is never followed, even to a record that would read"
+        );
+        std::fs::remove_file(&found).expect("removed");
+        std::os::unix::fs::symlink(home.path().join("nowhere.json"), &found).expect("a link");
+        assert_eq!(
+            (started_asked_and_felt(&sources), faulted(&sources)),
+            ((0, None, kernel), true),
+            "a link to nothing is still something there"
+        );
+        std::fs::remove_file(&found).expect("removed");
+        std::fs::create_dir(&found).expect("a folder");
+        assert_eq!(
+            (started_asked_and_felt(&sources), faulted(&sources)),
+            ((0, None, kernel), true),
+            "and a folder of that name is no record"
+        );
+        std::fs::remove_dir(&found).expect("removed");
+        assert_eq!(
+            (started_asked_and_felt(&sources), faulted(&sources)),
+            ((8, None, 0.0_f64.to_bits()), false),
+            "once nothing is there, its own login's record is read again"
+        );
+        // A folder that is a link to itself can't be looked in, whoever
+        // asks.
+        let unlookable = home.path().join("loop");
+        std::os::unix::fs::symlink(&unlookable, &unlookable).expect("a link to itself");
+        let behind_a_fault = Sources {
+            found_queue: Some(unlookable.join("queue.json")),
+            ..sources.clone()
+        };
+        assert_eq!(
+            (
+                started_asked_and_felt(&behind_a_fault),
+                behind_a_fault.told_fault(now).is_some()
+            ),
+            ((0, None, kernel), true),
+            "a name that can't be looked for is taken as there, so a fault of its folder's \
+             never has its login's record speak for a door that may be keeping one"
+        );
+    }
+
     #[test]
     fn a_machine_declaring_its_processors_is_taken_at_its_word() {
         let home = tempfile::tempdir().expect("a temporary folder");
@@ -2784,6 +3065,7 @@ mod tests {
                 home: home.path().to_owned(),
                 queue: None,
                 told_queue: None,
+                found_queue: None,
                 disk_guard: None,
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
@@ -2819,6 +3101,7 @@ mod tests {
             home: home.path().to_owned(),
             queue: None,
             told_queue: None,
+            found_queue: None,
             disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
@@ -2915,6 +3198,7 @@ mod tests {
             home: home.path().to_owned(),
             queue: None,
             told_queue: None,
+            found_queue: None,
             disk_guard: None,
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
@@ -2978,6 +3262,7 @@ mod tests {
             home: home.path().to_owned(),
             queue: None,
             told_queue: None,
+            found_queue: None,
             disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),

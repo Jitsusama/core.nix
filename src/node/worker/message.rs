@@ -9,19 +9,9 @@ use super::SENT_WITHIN;
 use super::holding::{GROUP_SHOWN, Holding};
 use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
-
-/// The mesh's id `id` in its parts, when it is of the mesh's shape
-/// `<millis>-<from>-<pid>-<tail>`: its time, its sender and its process.
-pub(super) fn id_parts(id: &str) -> Option<(i64, &str, u32)> {
-    let (rest, tail) = id.rsplit_once('-')?;
-    let (rest, pid) = rest.rsplit_once('-')?;
-    let (millis, from) = rest.split_once('-')?;
-    let alphanumeric = !tail.is_empty() && tail.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    if !alphanumeric || from.is_empty() {
-        return None;
-    }
-    Some((millis.parse().ok()?, from, pid.parse().ok()?))
-}
+// The one reading of an id's shape, which the store's tidy shares: a
+// message is kept only where a tidy will later move it and let it go.
+pub(super) use crate::store::folders::id_parts;
 
 /// `message`, as a worker's session `holding` sent it at `now` (in
 /// milliseconds), written again by the node with only the fields the mesh

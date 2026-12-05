@@ -456,7 +456,11 @@ const CHILDREN_READ: usize = 64 * 1024;
 /// Where who owns `session` can't be proved, or its process read, as on a
 /// Mac, or its host's record names no fence for it, or a forebear or a
 /// mark of its line can't be read, since then the fence it runs in
-/// can't be told.
+/// can't be told. So too where the look below its process couldn't
+/// read all it had to ([`Tree::fences_below`]) and neither it nor its
+/// line shows a fence otherwise, or where a session proved on a
+/// forebear shows none by its own process and the look below that
+/// couldn't.
 pub fn shown_fence(
     claims: &[Claim],
     processes: &Processes,
@@ -505,7 +509,8 @@ pub fn shown_fence(
 /// holds. Below a pi host that holds several sessions a pi is held to
 /// the loosest of them that could have started it, never a sibling's
 /// strictest, for the same cause ([`Beside::held_below`]); and a mark
-/// that can't be read leaves a session out rather than strict.
+/// that can't be read leaves a session out rather than strict, as does
+/// a look below it that couldn't tell where no fence shows otherwise.
 pub fn shown_fences(
     claims: &[Claim],
     processes: &Processes,
@@ -544,7 +549,9 @@ pub fn shown_fences(
 /// ([`Line`]). The line is read first, since the owner's fence is read
 /// only while `pid` is still the process that owns it. An owner that
 /// shows the strictest by itself is so whatever of its line can be
-/// read, since no line loosens it.
+/// read, since no line loosens it. A look below the owner that couldn't
+/// tell ([`below_weighed`]) is weighed last, and refuses only where
+/// what the line and the owner tell is looser than a fence.
 fn told_fence(
     procs: &Path,
     hosts: &Path,
@@ -553,8 +560,8 @@ fn told_fence(
     pid: i32,
 ) -> Result<Kind, String> {
     let line = line_of(procs, hosts, beside, pid);
-    let own = own_fence(procs, hosts, beside, session, pid)?;
-    match line {
+    let (own, untold_below) = own_fence(procs, hosts, beside, session, pid)?;
+    let told = match line {
         Ok(line) => {
             let told = line.holds(own);
             // Only the look whose answer is kept says so: a carry's own
@@ -562,24 +569,37 @@ fn told_fence(
             if told > own && !beside.weighs_bubblewrap {
                 beside.began.says_raised(session, pid, own, told, line);
             }
-            Ok(told)
+            told
         }
-        Err(_) if own == Kind::Strict => Ok(Kind::Strict),
-        Err(untold) => Err(untold),
+        Err(_) if own == Kind::Strict => Kind::Strict,
+        Err(untold) => return Err(untold),
+    };
+    // A bubblewrap below would have raised it to the agent fence at
+    // least, so a look below that couldn't tell leaves a looser answer
+    // in doubt, and no other.
+    match untold_below {
+        Some(why) if told < Kind::Fence => Err(format!(
+            "what runs below {session}'s process {pid} couldn't all be read ({why}), so the \
+             fence it runs in can't be told"
+        )),
+        _ => Ok(told),
     }
 }
 
 /// The fence `session` shows by its owner `pid` alone, whatever stands
 /// above it: a hosted session's as its host's record names it
 /// ([`hosted_fence`]), any other's as its pi began and by what runs
-/// below it ([`shown_of`]).
+/// below it ([`shown_of`]). With it, why the look below the owner
+/// couldn't tell whether a bubblewrap runs there, where it couldn't
+/// and found none ([`Tree::fences_below`]): the fence shown may then
+/// be looser than the one it runs in.
 fn own_fence(
     procs: &Path,
     hosts: &Path,
     beside: &Beside<'_>,
     session: &str,
     pid: i32,
-) -> Result<Kind, String> {
+) -> Result<(Kind, Option<String>), String> {
     let unproved = || {
         format!("who owns {session} can't be proved here, so the fence it runs in can't be told")
     };
@@ -732,10 +752,10 @@ fn line_read(procs: &Path, hosts: &Path, beside: &Beside<'_>, pid: i32) -> Resul
         }
         let mut shown = Vec::new();
         for (session, _) in beside.owners.iter().filter(|(_, by)| by == process) {
-            shown.push(
-                own_fence(procs, hosts, beside, session, *process)
-                    .map_err(|_| untold("holds a session whose fence can't be told"))?,
-            );
+            shown.push(match own_fence(procs, hosts, beside, session, *process) {
+                Ok((kind, None)) => kind,
+                _ => return Err(untold("holds a session whose fence can't be told")),
+            });
         }
         if shown.is_empty() {
             continue;
@@ -930,13 +950,15 @@ pub fn hosts_are_the_harnesses(hosts: &Path, home: &Path) -> bool {
 /// at least the ordinary fence where a bubblewrap runs below it in
 /// `tree`. Read only while `pid` is still that process, since the
 /// environment of a process that took its id after says nothing of it.
+/// Beside it, why the look below couldn't tell, where that leaves a
+/// looser answer in doubt ([`below_weighed`]).
 fn shown_of(
     procs: &Path,
     beside: &Beside<'_>,
     pid: i32,
     ticks: u64,
     session: &str,
-) -> Result<Kind, String> {
+) -> Result<(Kind, Option<String>), String> {
     let began = beside.began.of(procs, (pid, ticks), session)?;
     let fenced_below = beside.tree.fences_below(pid);
     // Read again last, so what was read before was that process's.
@@ -946,11 +968,21 @@ fn shown_of(
              be told"
         ));
     }
-    Ok(if fenced_below {
-        began.max(Kind::Fence)
-    } else {
-        began
-    })
+    Ok(below_weighed(began, fenced_below))
+}
+
+/// The fence of a process that shows `kind` otherwise, weighed with
+/// whether the agent fence's bubblewrap runs below it, as
+/// [`Tree::fences_below`] tells: at least the ordinary fence where one
+/// does. Where that look couldn't tell, why is kept beside a `kind`
+/// looser than a fence, since what it missed may be the bubblewrap; a
+/// `kind` that is a fence already would read no stricter for one.
+fn below_weighed(kind: Kind, fenced_below: Result<bool, String>) -> (Kind, Option<String>) {
+    match fenced_below {
+        Ok(true) => (kind.max(Kind::Fence), None),
+        Ok(false) => (kind, None),
+        Err(why) => (kind, (kind < Kind::Fence).then_some(why)),
+    }
 }
 
 /// The fence process `pid`, owning `session`, names in `PI_SANDBOX` as
@@ -989,7 +1021,8 @@ const HOST_RECORD_MOST: u64 = 1 << 20;
 /// a bubblewrap, so a record forged for a pi that hosts nothing can't
 /// read its session out of the fence below it. A record naming no
 /// session but this one has it weighed whatever `beside` says, since
-/// then no sibling's bubblewrap can be the one below.
+/// then no sibling's bubblewrap can be the one below. Beside it, why
+/// the look below the host couldn't tell, as [`shown_of`] gives it.
 fn hosted_fence(
     procs: &Path,
     hosts: &Path,
@@ -998,7 +1031,7 @@ fn hosted_fence(
     ticks: u64,
     session: &str,
     beside: &Beside<'_>,
-) -> Result<Kind, String> {
+) -> Result<(Kind, Option<String>), String> {
     let untold = |why: &str| {
         format!(
             "{session} runs in a pi host whose record {why}, so the fence it runs in can't be told"
@@ -1048,10 +1081,10 @@ fn hosted_fence(
         .all(|one| one.get("id").and_then(Value::as_str) == Some(session));
     let kind = kind.max(beside.began.of(procs, (pid, ticks), session)?);
     let weighs = beside.weighs_bubblewrap || alone;
-    let kind = if weighs && !fenced_beside && beside.tree.fences_below(pid) {
-        kind.max(Kind::Fence)
+    let shown = if weighs && !fenced_beside {
+        below_weighed(kind, beside.tree.fences_below(pid))
     } else {
-        kind
+        (kind, None)
     };
     // Read again last, so the record and environment read were that
     // process's.
@@ -1061,7 +1094,7 @@ fn hosted_fence(
              in can't be told"
         ));
     }
-    Ok(kind)
+    Ok(shown)
 }
 
 /// What a hosted session's fence is weighed beside: the machine's
@@ -1226,8 +1259,23 @@ impl Tree {
     /// So is one whose listings name more between them, since each
     /// thread any named is read once, gone since or not. No listing
     /// is made once `left` is spent.
-    fn children_of(&self, parent: i32, left: &mut usize) -> Vec<(i32, String)> {
-        self.children_with(parent, left, threads_of)
+    ///
+    /// Where the kernel is asked, what couldn't be read is said in
+    /// `untold`, the first of it a look met: a read that fails
+    /// otherwise than as the kernel answers for a thread or child gone
+    /// ([`gone`]), a child's status that names no parent, or threads
+    /// that couldn't be listed at the last asking though their process
+    /// may stand. The children that were read are told all the same,
+    /// so a bubblewrap among them, or below them, is still found. A
+    /// thread gone since it was listed is passed over as before, though
+    /// what it started is told under another thread from then on.
+    fn children_of(
+        &self,
+        parent: i32,
+        left: &mut usize,
+        untold: &mut Option<String>,
+    ) -> Vec<(i32, String)> {
+        self.children_with(parent, left, untold, threads_of)
     }
 
     /// As [`Self::children_of`], a process's threads listed by `list`,
@@ -1236,6 +1284,7 @@ impl Tree {
         &self,
         parent: i32,
         left: &mut usize,
+        untold: &mut Option<String>,
         mut list: impl FnMut(&Path, usize) -> Option<Vec<PathBuf>>,
     ) -> Vec<(i32, String)> {
         let (none_left, most) = (*left == 0, left.saturating_add(1));
@@ -1256,19 +1305,37 @@ impl Tree {
                 if none_left {
                     return Vec::new();
                 }
-                let threads = listings_agreed(|| list(&threads, most));
+                // Whether the last listing asked for couldn't be made.
+                let mut unlisted = false;
+                let listed = listings_agreed(|| {
+                    let listed = list(&threads, most);
+                    unlisted = listed.is_none();
+                    listed
+                });
+                if unlisted {
+                    untold
+                        .get_or_insert_with(|| format!("{} couldn't be listed", threads.display()));
+                }
+                let unread = |path: &Path, error: &std::io::Error| {
+                    format!("{} couldn't be read: {error}", path.display())
+                };
                 let mut read = vec![0_u8; CHILDREN_READ];
                 let mut told = Vec::new();
-                for thread in threads {
+                for thread in listed {
                     if !spend() {
                         return Vec::new();
                     }
-                    if let Some(children) = told_children(&thread.join("children"), &mut read) {
-                        told.extend(
+                    let path = thread.join("children");
+                    match told_children(&path, &mut read) {
+                        Ok(children) => told.extend(
                             children
                                 .split_whitespace()
                                 .filter_map(|child| child.parse::<i32>().ok()),
-                        );
+                        ),
+                        Err(error) if gone(&error) => {}
+                        Err(error) => {
+                            untold.get_or_insert_with(|| unread(&path, &error));
+                        }
                     }
                 }
                 let mut children = Vec::new();
@@ -1276,17 +1343,23 @@ impl Tree {
                     if !spend() {
                         break;
                     }
-                    let Ok(status) =
-                        fs::read_to_string(procs.join(child.to_string()).join("status"))
-                    else {
-                        continue;
-                    };
-                    // One that ended and whose id was taken again since
-                    // is another's child.
-                    if let Some((named, of)) = named(&status)
-                        && of == parent
-                    {
-                        children.push((child, named.to_owned()));
+                    let path = procs.join(child.to_string()).join("status");
+                    // A name that is no text is no fence's, and is read
+                    // as it is.
+                    match fs::read(&path).map(|status| named_in(&status)) {
+                        // One that ended and whose id was taken again
+                        // since is another's child.
+                        Ok(Some((named, of))) if of == parent => children.push((child, named)),
+                        Ok(Some(_)) => {}
+                        Ok(None) => {
+                            untold.get_or_insert_with(|| {
+                                format!("{} names no parent", path.display())
+                            });
+                        }
+                        Err(error) if gone(&error) => {}
+                        Err(error) => {
+                            untold.get_or_insert_with(|| unread(&path, &error));
+                        }
                     }
                 }
                 children
@@ -1297,7 +1370,13 @@ impl Tree {
     /// Whether the agent fence's bubblewrap runs below process `pid`: one
     /// reached from it through [`FENCED_THROUGH`] alone, at any depth,
     /// within [`LOOKED_THROUGH`] reads in all.
-    fn fences_below(&self, pid: i32) -> bool {
+    ///
+    /// # Errors
+    ///
+    /// Where none was found by a look that spent those reads or
+    /// couldn't make one of them ([`Self::children_of`]), since it
+    /// can't then say none runs there: what it couldn't read first.
+    fn fences_below(&self, pid: i32) -> Result<bool, String> {
         self.fences_with(pid, Self::children_of)
     }
 
@@ -1306,38 +1385,52 @@ impl Tree {
     fn fences_with(
         &self,
         pid: i32,
-        mut children: impl FnMut(&Self, i32, &mut usize) -> Vec<(i32, String)>,
-    ) -> bool {
+        mut children: impl FnMut(&Self, i32, &mut usize, &mut Option<String>) -> Vec<(i32, String)>,
+    ) -> Result<bool, String> {
         let mut below = vec![pid];
         let mut seen = std::collections::BTreeSet::from([pid]);
-        let mut left = LOOKED_THROUGH;
+        let (mut left, mut untold) = (LOOKED_THROUGH, None);
         while let Some(parent) = below.pop() {
-            for (child, named) in children(self, parent, &mut left) {
+            for (child, named) in children(self, parent, &mut left, &mut untold) {
                 if named == BWRAP {
-                    return true;
+                    return Ok(true);
                 }
                 if FENCED_THROUGH.contains(&named.as_str()) && seen.insert(child) {
                     below.push(child);
                 }
             }
         }
-        false
+        match untold {
+            Some(why) => Err(why),
+            None if left == 0 => Err(format!(
+                "more would have to be read than a look may, {LOOKED_THROUGH} reads"
+            )),
+            None => Ok(false),
+        }
     }
 }
 
 /// The threads the kernel lists in `threads`, a process's `task`
 /// folder, `most` of them at most, so a process of a great many is
-/// listed no further than a look may read; none where it can't be
-/// listed.
+/// listed no further than a look may read. A folder the kernel
+/// answers for as gone ([`gone`]) lists no thread, and a listing it
+/// cuts so ends there; none where it can't be listed otherwise, as
+/// its process may then stand.
 fn threads_of(threads: &Path, most: usize) -> Option<Vec<PathBuf>> {
-    let listed = fs::read_dir(threads).ok()?;
-    Some(
-        listed
-            .flatten()
-            .take(most)
-            .map(|thread| thread.path())
-            .collect(),
-    )
+    let listed = match fs::read_dir(threads) {
+        Ok(listed) => listed,
+        Err(error) if gone(&error) => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    let mut all = Vec::new();
+    for thread in listed.take(most) {
+        match thread {
+            Ok(thread) => all.push(thread.path()),
+            Err(error) if gone(&error) => break,
+            Err(_) => return None,
+        }
+    }
+    Some(all)
 }
 
 /// What `list` lists, asked until two listings running agree,
@@ -1349,10 +1442,11 @@ fn threads_of(threads: &Path, most: usize) -> Option<Vec<PathBuf>> {
 /// two differ and another is asked. One left out of two listings
 /// running that agree still goes unseen, as does one left out of each
 /// of [`THREADS_LISTED`] where a process's threads come and go faster
-/// than they are listed. None where the first can't be made,
-/// as of a process gone. A later one that can't be made is asked for
-/// again within those times, since it may be the node's want of a
-/// descriptor and no ending, and what was listed stands.
+/// than they are listed. None where the first can't be made. A later
+/// one that can't be made is asked for again within those times,
+/// since it may be the node's want of a descriptor, and what was
+/// listed is named; whether the last asked for was made is the
+/// lister's to say, as [`Tree::children_with`] does.
 fn listings_agreed<T: Ord + Clone>(mut list: impl FnMut() -> Option<Vec<T>>) -> Vec<T> {
     let mut all = std::collections::BTreeSet::new();
     let mut before = None;
@@ -1373,21 +1467,37 @@ fn listings_agreed<T: Ord + Clone>(mut list: impl FnMut() -> Option<Vec<T>>) -> 
     all.into_iter().collect()
 }
 
+/// Whether `error` is how the kernel answers a read of a process or
+/// thread that has gone: its file is there no more, or what it named
+/// ended while it was read. A `/proc` mounted to hide other accounts'
+/// processes answers the first for one it hides too, which a look
+/// can't tell from one gone and passes over, as it always did.
+fn gone(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound
+        || error.raw_os_error() == Some(rustix::io::Errno::SRCH.raw_os_error())
+}
+
+/// A process's name and its parent's id, as [`named`] reads them, from
+/// a `status` file's bytes, whatever of them is no text.
+fn named_in(status: &[u8]) -> Option<(String, i32)> {
+    named(&String::from_utf8_lossy(status)).map(|(name, parent)| (name.to_owned(), parent))
+}
+
 /// What the kernel's children file at `path` tells, read in reads of
 /// `read`'s length, [`CHILDREN_READ`], rather than std's, which start
 /// with a few bytes; `read` is lent so each thread's file needn't make
 /// one afresh.
-fn told_children(path: &Path, read: &mut [u8]) -> Option<String> {
-    let mut file = fs::File::open(path).ok()?;
+fn told_children(path: &Path, read: &mut [u8]) -> std::io::Result<String> {
+    let mut file = fs::File::open(path)?;
     let mut told = Vec::new();
     loop {
-        let got = std::io::Read::read(&mut file, read).ok()?;
+        let got = std::io::Read::read(&mut file, read)?;
         if got == 0 {
             break;
         }
-        told.extend_from_slice(read.get(..got)?);
+        told.extend_from_slice(read.get(..got).unwrap_or_default());
     }
-    String::from_utf8(told).ok()
+    String::from_utf8(told).map_err(std::io::Error::other)
 }
 
 /// Whether process `pid` in `procs` holds open the log pi keeps of
@@ -4672,14 +4782,18 @@ mod tests {
                 matches!(listed, Tree::Listed(_)),
                 "no kernel's word, so every one"
             );
-            assert_eq!(listed.fences_below(58), fenced, "{below:?}, looked through");
+            assert_eq!(
+                listed.fences_below(58),
+                Ok(fenced),
+                "{below:?}, looked through"
+            );
             tells_children(procs.path());
             let asked = Tree::of(procs.path());
             assert!(
                 matches!(asked, Tree::Asked(_)),
                 "the kernel's word, where it gives it"
             );
-            assert_eq!(asked.fences_below(58), fenced, "{below:?}, asked");
+            assert_eq!(asked.fences_below(58), Ok(fenced), "{below:?}, asked");
         }
         // An id told as a child that another's process has taken since.
         let (procs, _logs, _hosts) =
@@ -4688,8 +4802,9 @@ mod tests {
         let thread = procs.path().join("70/task/70");
         fs::create_dir_all(&thread).expect("its thread's folder is made");
         fs::write(thread.join("children"), "71 ").expect("told");
-        assert!(
-            !Tree::of(procs.path()).fences_below(58),
+        assert_eq!(
+            Tree::of(procs.path()).fences_below(58),
+            Ok(false),
             "a child whose parent is now another's is that one's"
         );
         // A child started by a thread of pi's other than its first.
@@ -4700,8 +4815,9 @@ mod tests {
         let thread = procs.path().join("58/task/59");
         fs::create_dir_all(&thread).expect("its thread's folder is made");
         fs::write(thread.join("children"), "70 ").expect("told");
-        assert!(
+        assert_eq!(
             Tree::of(procs.path()).fences_below(58),
+            Ok(true),
             "a child any thread started is the process's"
         );
     }
@@ -4712,11 +4828,16 @@ mod tests {
         // as no child of pi's, isn't read: the look reads below each pi,
         // never every process's status.
         let (procs, _logs, _hosts) = fenced_pi("HOME=/home/jsama\0", &[(71, "bwrap", 58)]);
-        assert!(Tree::of(procs.path()).fences_below(58), "looked through");
+        assert_eq!(
+            Tree::of(procs.path()).fences_below(58),
+            Ok(true),
+            "looked through"
+        );
         tells_children(procs.path());
         fs::write(procs.path().join("58/task/58/children"), "").expect("untold");
-        assert!(
-            !Tree::of(procs.path()).fences_below(58),
+        assert_eq!(
+            Tree::of(procs.path()).fences_below(58),
+            Ok(false),
             "asked, it reads only the children the kernel tells"
         );
         // A children file longer than one read is read to its end.
@@ -4727,8 +4848,9 @@ mod tests {
             format!("{padding}71 "),
         )
         .expect("told");
-        assert!(
+        assert_eq!(
             Tree::of(procs.path()).fences_below(58),
+            Ok(true),
             "a child told past the first read"
         );
         // Each thread's file and each child's status is taken from one
@@ -4739,18 +4861,18 @@ mod tests {
         let asked = Tree::of(procs.path());
         let mut left = 2;
         assert_eq!(
-            asked.children_of(58, &mut left),
+            asked.children_of(58, &mut left, &mut None),
             vec![(70, "bash".to_owned())],
             "one thread's file and one status"
         );
         assert_eq!(left, 0, "both taken");
         assert!(
-            asked.children_of(70, &mut left).is_empty(),
+            asked.children_of(70, &mut left, &mut None).is_empty(),
             "a bound spent below one parent is spent below the next"
         );
         let mut left = 1;
         assert!(
-            asked.children_of(58, &mut left).is_empty(),
+            asked.children_of(58, &mut left, &mut None).is_empty(),
             "no status read once the threads spend it"
         );
         let (procs, _logs, _hosts) = fenced_pi(
@@ -4760,7 +4882,7 @@ mod tests {
         let listed = Tree::of(procs.path());
         let mut left = 1;
         assert_eq!(
-            listed.children_of(58, &mut left).len(),
+            listed.children_of(58, &mut left, &mut None).len(),
             1,
             "looked through, each child named is taken from it too"
         );
@@ -4810,12 +4932,12 @@ mod tests {
         assert_eq!(
             lists(vec![None, all(&[1])]),
             (Vec::new(), 1),
-            "one whose threads can't be listed has none"
+            "one whose threads can't be listed names none"
         );
         assert_eq!(
             lists(vec![all(&[58]), None, None, None, all(&[9])]),
             (vec![58], 4),
-            "one gone since its first listing keeps what that named"
+            "one that can't be listed again names what its first listing did"
         );
         assert_eq!(
             lists(vec![all(&[58]), None, all(&[58]), all(&[9])]),
@@ -4866,11 +4988,16 @@ mod tests {
         let asked = Rc::new(Cell::new(0));
         let mut left = LOOKED_THROUGH;
         let listing = left_out_once(&asked);
-        let children = Tree::of(procs.path()).children_with(58, &mut left, listing);
+        let mut untold = None;
+        let children = Tree::of(procs.path()).children_with(58, &mut left, &mut untold, listing);
         assert_eq!(
             children,
             vec![(70, "bash".to_owned())],
             "the thread left out once is listed again, and its child found"
+        );
+        assert_eq!(
+            untold, None,
+            "and the thread gone since one listing named it is no doubt"
         );
         assert_eq!(asked.get(), 3, "listed until two listings running agree");
         assert_eq!(
@@ -4883,16 +5010,365 @@ mod tests {
         // thread out so.
         let asked = Rc::new(Cell::new(0));
         let mut listing = left_out_once(&asked);
-        assert!(
-            Tree::of(procs.path()).fences_with(58, |tree, parent, left| {
-                tree.children_with(parent, left, &mut listing)
+        assert_eq!(
+            Tree::of(procs.path()).fences_with(58, |tree, parent, left, untold| {
+                tree.children_with(parent, left, untold, &mut listing)
             }),
+            Ok(true),
             "and the fence below that thread's child is seen"
         );
         assert_eq!(
             asked.get(),
             5,
             "through that listing: three of the pi's threads and two of the shell's"
+        );
+    }
+
+    /// Puts a folder where the file at `path` stood, so a read of it
+    /// fails, and not as of one gone.
+    fn unread(path: &Path) {
+        fs::remove_file(path).expect("what stood there goes");
+        fs::create_dir(path).expect("a folder no read takes stands there");
+    }
+
+    // Councils -000075 (F12) and -000077 (F37) on #1053: a look below a
+    // process that couldn't make a read answered as if nothing ran
+    // there, the looser answer, where a doubt is never to read looser.
+    #[test]
+    fn a_look_that_couldnt_read_all_below_a_process_cant_tell_its_fence() {
+        let below = |spoil: &dyn Fn(&Path)| {
+            let procs = a_pi_of_two_threads();
+            spoil(procs.path());
+            let told = Tree::of(procs.path()).fences_below(58);
+            // Why it can't tell names what couldn't be read.
+            told.map_err(|why| why.replace(&procs.path().display().to_string(), "/proc"))
+        };
+        let untold = |told: &Result<bool, String>, what: &str| {
+            told.as_ref().is_err_and(|why| why.starts_with(what))
+        };
+        // The fence's bubblewrap is two below the pi, so a read spoiled
+        // on the way to it hides it.
+        assert_eq!(below(&|_| ()), Ok(true), "all read, it is seen");
+        let told = below(&|procs| unread(&procs.join("58/task/59/children")));
+        assert!(
+            untold(&told, "/proc/58/task/59/children couldn't be read: "),
+            "a thread's children that can't be read: {told:?}"
+        );
+        let told = below(&|procs| unread(&procs.join("70/status")));
+        assert!(
+            untold(&told, "/proc/70/status couldn't be read: "),
+            "a child's status that can't be read: {told:?}"
+        );
+        let told = below(&|procs| {
+            fs::remove_dir_all(procs.join("70/task")).expect("its threads go");
+            fs::write(procs.join("70/task"), "").expect("a file stands there");
+        });
+        assert_eq!(
+            told,
+            Err("/proc/70/task couldn't be listed".to_owned()),
+            "a child's threads that can't be listed though it stands"
+        );
+        let told =
+            below(&|procs| fs::write(procs.join("70/status"), "Name:\tbash\n").expect("cut"));
+        assert_eq!(
+            told,
+            Err("/proc/70/status names no parent".to_owned()),
+            "a child's status that names no parent"
+        );
+        // A child gone since it was told is no doubt: nothing of it runs.
+        assert_eq!(
+            below(&|procs| fs::remove_dir_all(procs.join("70")).expect("it ends")),
+            Ok(false),
+            "a child gone since it was told"
+        );
+        // Nor is one whose name is no text, which no fence's is.
+        assert_eq!(
+            below(&|procs| {
+                fs::write(procs.join("58/task/59/children"), "70 72 ").expect("told");
+                fs::create_dir_all(procs.join("72")).expect("another child");
+                fs::write(procs.join("72/status"), b"Name:\t\xff\xfe\nPPid:\t58\n")
+                    .expect("named in no text");
+                fs::remove_dir_all(procs.join("71")).expect("the bubblewrap ends");
+            }),
+            Ok(false),
+            "a child named in no text, and none else below"
+        );
+        // A doubt hides nothing the look did read: the look kept for
+        // good raises a session by the bubblewrap it finds.
+        assert_eq!(
+            below(&|procs| {
+                fs::write(procs.join("70/task/70/children"), "71 72 ").expect("told");
+                fs::create_dir_all(procs.join("72/status")).expect("one no read takes");
+            }),
+            Ok(true),
+            "one that can't be read beside the bubblewrap"
+        );
+        assert_eq!(
+            below(&|procs| {
+                fs::write(procs.join("58/task/59/children"), "72 70 ").expect("told");
+                fs::create_dir_all(procs.join("72/status")).expect("one no read takes");
+            }),
+            Ok(true),
+            "one that can't be read beside the shell the bubblewrap runs under"
+        );
+        // A look that spent all it may read can't say none runs below.
+        let procs = a_pi_of_two_threads();
+        let spent = Tree::of(procs.path()).fences_with(58, |_, _, left, _| {
+            *left = 0;
+            Vec::new()
+        });
+        assert!(
+            untold(&spent, "more would have to be read than a look may"),
+            "one that read as much as it may: {spent:?}"
+        );
+        // As the look itself runs out, in a pi's threads or at a child.
+        for most in [1, 2, 3] {
+            let spent = Tree::of(procs.path()).fences_with(58, |tree, parent, left, doubt| {
+                *left = (*left).min(most);
+                tree.children_with(parent, left, doubt, threads_of)
+            });
+            assert!(
+                untold(&spent, "more would have to be read than a look may"),
+                "one that may make {most} reads at each process: {spent:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_listing_that_fails_last_leaves_a_look_untold_and_one_made_again_doesnt() {
+        let looks = |listings: Vec<bool>| {
+            let procs = a_pi_of_two_threads();
+            let mut listings = listings.into_iter();
+            let listing = |threads: &Path, most: usize| {
+                listings
+                    .next()
+                    .unwrap_or(true)
+                    .then(|| threads_of(threads, most))
+                    .flatten()
+            };
+            let (mut left, mut untold) = (LOOKED_THROUGH, None);
+            let children =
+                Tree::of(procs.path()).children_with(58, &mut left, &mut untold, listing);
+            (children, untold.is_some())
+        };
+        let child = vec![(70, "bash".to_owned())];
+        assert_eq!(
+            looks(vec![true, true]),
+            (child.clone(), false),
+            "listed twice alike"
+        );
+        assert_eq!(
+            looks(vec![true, false, true]),
+            (child.clone(), false),
+            "a listing that couldn't be made once and was made again is no doubt"
+        );
+        assert_eq!(
+            looks(vec![true, false, false, false]),
+            (child, true),
+            "one that couldn't be made again to the last is, whatever the first named"
+        );
+        assert_eq!(
+            looks(vec![false]),
+            (Vec::new(), true),
+            "as is one that couldn't be made at all"
+        );
+    }
+
+    #[test]
+    fn only_a_read_the_kernel_answers_as_of_one_gone_is_no_doubt() {
+        let answered = |errno: rustix::io::Errno| {
+            gone(&std::io::Error::from_raw_os_error(errno.raw_os_error()))
+        };
+        assert!(
+            answered(rustix::io::Errno::SRCH),
+            "a process that ended while its file was read"
+        );
+        assert!(
+            answered(rustix::io::Errno::NOENT),
+            "a file that is there no more"
+        );
+        for errno in [
+            rustix::io::Errno::ACCESS,
+            rustix::io::Errno::PERM,
+            rustix::io::Errno::MFILE,
+            rustix::io::Errno::ISDIR,
+        ] {
+            assert!(!answered(errno), "{errno:?} says nothing of one gone");
+        }
+    }
+
+    #[test]
+    fn an_asker_doesnt_show_unfenced_where_the_look_below_its_pi_cant_tell() {
+        let shows = |running: &(tempfile::TempDir, tempfile::TempDir, tempfile::TempDir)| {
+            shows_unfenced(
+                Some(70),
+                &folder(running.0.path()),
+                &[claim("s-own", 58, Some(500), None)],
+                running.2.path(),
+                running.1.path(),
+            )
+        };
+        let loose = fenced_pi(
+            "HOME=/home/jsama\0",
+            &[(70, "mycelium", 58), (72, "bash", 58)],
+        );
+        tells_children(loose.0.path());
+        assert!(shows(&loose), "all below its pi read, and no fence there");
+        unread(&loose.0.path().join("72").join("status"));
+        assert!(
+            !shows(&loose),
+            "a child of its pi that can't be read may be the fence's"
+        );
+    }
+
+    /// Whether `shown` is the refusal of a session whose process 58 has
+    /// a child, 72, whose status couldn't be read.
+    fn untold_below_58(shown: &Result<Kind, String>) -> bool {
+        shown.as_ref().is_err_and(|why| {
+            why.starts_with("what runs below s-own's process 58 couldn't all be read (")
+                && why.contains("/72/status couldn't be read: ")
+                && why.ends_with("), so the fence it runs in can't be told")
+        })
+    }
+
+    #[test]
+    fn a_session_isnt_read_unfenced_where_the_look_below_its_process_cant_tell() {
+        // A pi that owns its session alone.
+        let loose = fenced_pi("HOME=/home/jsama\0", &[(72, "bash", 58)]);
+        tells_children(loose.0.path());
+        assert_eq!(shown(&loose, None), Ok(Kind::None), "all below it read");
+        unread(&loose.0.path().join("72").join("status"));
+        let told = shown(&loose, None);
+        assert!(
+            untold_below_58(&told),
+            "a child of it that can't be read may be the fence's: {told:?}"
+        );
+        let kept = shown_fences(
+            &[claim("s-own", 58, Some(500), None)],
+            &folder(loose.0.path()),
+            loose.2.path(),
+            loose.1.path(),
+            &Began::default(),
+        );
+        assert_eq!(kept.get("s-own"), None, "so nothing of it is kept");
+        // A bubblewrap read beside what couldn't be is kept all the same.
+        let wrapped = fenced_pi(
+            "HOME=/home/jsama\0",
+            &[(70, "bash", 58), (71, "bwrap", 70), (72, "bash", 58)],
+        );
+        tells_children(wrapped.0.path());
+        unread(&wrapped.0.path().join("72").join("status"));
+        let kept = shown_fences(
+            &[claim("s-own", 58, Some(500), None)],
+            &folder(wrapped.0.path()),
+            wrapped.2.path(),
+            wrapped.1.path(),
+            &Began::default(),
+        );
+        assert_eq!(
+            kept.get("s-own"),
+            Some(&Kind::Fence),
+            "a fence seen is kept"
+        );
+        // One that shows a fence otherwise reads so whatever the look
+        // below tells: as it began, or by what stands on its process.
+        let fenced = fenced_pi("PI_SANDBOX=fence\0", &[(72, "bash", 58)]);
+        tells_children(fenced.0.path());
+        unread(&fenced.0.path().join("72").join("status"));
+        assert_eq!(shown(&fenced, None), Ok(Kind::Fence), "fenced as it began");
+        let barred = pi_below(1, &[(72, "bash", 58)]);
+        tells_children(barred.0.path());
+        is_barred(barred.0.path(), "58");
+        unread(&barred.0.path().join("72").join("status"));
+        assert_eq!(
+            shown(&barred, None),
+            Ok(Kind::Strict),
+            "barred from gaining privileges where the node isn't"
+        );
+        // A session a pi host runs.
+        let hosted = fenced_pi("", &[(72, "bash", 58)]);
+        tells_children(hosted.0.path());
+        let hosts = fs::canonicalize(hosted.2.path()).expect("its real path");
+        hosts_in_58(&hosts, &[("s-own", Some("none"))]);
+        assert_eq!(
+            shown_hosted(&hosted, &hosts),
+            Ok(Kind::None),
+            "all below its host read"
+        );
+        unread(&hosted.0.path().join("72").join("status"));
+        let told = shown_hosted(&hosted, &hosts);
+        assert!(
+            untold_below_58(&told),
+            "a child of its host that can't be read may be the fence's: {told:?}"
+        );
+        hosts_in_58(&hosts, &[("s-own", Some("fence"))]);
+        assert_eq!(
+            shown_hosted(&hosted, &hosts),
+            Ok(Kind::Fence),
+            "one its record names fenced reads so whatever the look below tells"
+        );
+    }
+
+    // Council 20261205T184151163-000003: the one place where a doubt
+    // reaches another session than the one looked below, which nothing
+    // drove.
+    #[test]
+    fn a_pi_below_a_session_whose_look_below_cant_tell_isnt_read_unfenced() {
+        // Pi 80 owns `s-below` and was started from a shell of pi 58,
+        // which owns `s-own` and began with `environ`; no bubblewrap
+        // runs between them, and 80's own environment names no fence.
+        let below = |environ: &str| {
+            let running = fenced_pi(
+                environ,
+                &[(70, "bash", 58), (80, "pi", 70), (72, "bash", 58)],
+            );
+            started(running.0.path(), 80, "pi", 800);
+            fs::write(
+                running.0.path().join("80").join("environ"),
+                "HOME=/home/jsama\0",
+            )
+            .expect("its environment is written");
+            holds_log(running.0.path(), 80, running.1.path(), "s-below");
+            tells_children(running.0.path());
+            running
+        };
+        // What is told of `s-below`: by the look kept, then by a carry's.
+        let looks = |running: &(tempfile::TempDir, tempfile::TempDir, tempfile::TempDir)| {
+            let claims = [
+                claim("s-below", 80, Some(800), None),
+                claim("s-own", 58, Some(500), None),
+            ];
+            let processes = folder(running.0.path());
+            let (hosts, logs) = (running.2.path(), running.1.path());
+            let kept = shown_fences(&claims, &processes, hosts, logs, &Began::default());
+            (
+                kept.get("s-below").copied(),
+                shown_fence(&claims, &processes, hosts, logs, "s-below"),
+            )
+        };
+        let loose = below("HOME=/home/jsama\0");
+        assert_eq!(
+            looks(&loose),
+            (Some(Kind::None), Ok(Kind::None)),
+            "all below the pi above it read, and no fence there"
+        );
+        unread(&loose.0.path().join("72").join("status"));
+        let (kept, told) = looks(&loose);
+        assert_eq!(kept, None, "the session above in doubt leaves it out");
+        assert!(
+            told.as_ref().is_err_and(|why| why.starts_with(
+                "the line above process 80 holds a session whose fence can't be told"
+            )),
+            "and a carry of it is refused: {told:?}"
+        );
+        // A session above that shows a fence otherwise holds the one
+        // below to it whatever the look below its process tells.
+        let fenced = below("PI_SANDBOX=fence\0");
+        unread(&fenced.0.path().join("72").join("status"));
+        assert_eq!(
+            looks(&fenced),
+            (Some(Kind::Fence), Ok(Kind::Fence)),
+            "held to the fence the session above began in"
         );
     }
 
@@ -4906,8 +5382,13 @@ mod tests {
         assert_eq!(listed(9), Some(2), "and no more than there are");
         assert_eq!(
             threads_of(&task.join("none"), 9),
+            Some(Vec::new()),
+            "one that isn't there, as of a process gone, has none"
+        );
+        assert_eq!(
+            threads_of(&task.join("58").join("children"), 9),
             None,
-            "one that can't be listed is told so"
+            "one that can't be listed though it is there is told so"
         );
         // What a look asks of its listing.
         let asked = RefCell::new(Vec::new());
@@ -4918,13 +5399,14 @@ mod tests {
         let tree = Tree::of(procs.path());
         let mut left = 0;
         assert!(
-            tree.children_with(58, &mut left, listing).is_empty(),
+            tree.children_with(58, &mut left, &mut None, listing)
+                .is_empty(),
             "a look with nothing left to read tells no child"
         );
         assert_eq!(*asked.borrow(), Vec::<usize>::new(), "and lists no thread");
         let mut left = 5;
         assert_eq!(
-            tree.children_with(58, &mut left, listing),
+            tree.children_with(58, &mut left, &mut None, listing),
             vec![(70, "bash".to_owned())]
         );
         assert_eq!(
@@ -4979,9 +5461,11 @@ mod tests {
         };
         let by = Instant::now() + Duration::from_secs(10);
         let mut asks = 0_u32;
+        let mut doubts = Vec::new();
         let children = loop {
-            let mut left = LOOKED_THROUGH;
-            let children = asked.children_of(me, &mut left);
+            let (mut left, mut untold) = (LOOKED_THROUGH, None);
+            let children = asked.children_of(me, &mut left, &mut untold);
+            doubts.extend(untold);
             asks += 1;
             if told(&children) || Instant::now() >= by {
                 break children;
@@ -4992,6 +5476,14 @@ mod tests {
         let _ = sleeping.wait();
         if asks > 1 {
             eprintln!("the kernel told {child} at the {asks}th ask");
+        }
+        // The tests beside this one end threads and children of this
+        // process meanwhile, which a look takes as gone and no doubt.
+        // What it couldn't read otherwise is said and fails nothing
+        // here, since a test beside this one out of descriptors would
+        // be such a read.
+        for why in &doubts {
+            eprintln!("a look below {me} couldn't tell: {why}");
         }
         assert!(
             told(&children),
@@ -5416,7 +5908,7 @@ mod tests {
         };
         assert_eq!(
             shown_of(procs.path(), &beside, 58, 500, "s-own"),
-            Ok(Kind::Strict),
+            Ok((Kind::Strict, None)),
             "while it runs as it was proved to"
         );
         started(procs.path(), 58, "pi", 900);

@@ -6,14 +6,24 @@
 //! them rather than waiting behind the whole file. The staged pieces are
 //! kept in mycelium's own folder, apart for each machine they come from and
 //! named by the file and the content it is to hold, so two crossings of
-//! different content never mix, and a crossing a link left unfinished is
-//! cleared when that machine links again, or sooner where the machine is
-//! a worker and its staged files reach their bound ([`Pieces::keep_only`]).
+//! different content never mix. A crossing a link left unfinished is
+//! kept for that machine's next link, which asks the file on from where
+//! it stopped if the machine still says the content it was staged under
+//! ([`Pieces::left`]): a file that took longer to cross than its link
+//! stood would otherwise never cross. It goes as a link to that machine
+//! starts over a day from when it was last written to, or as the file
+//! is asked again from its start, or sooner where the machine is a
+//! worker and its staged files reach their bound
+//! ([`Pieces::keep_only`]). Nothing else removes it, so what a machine
+//! that links no more left stays. What is staged is this account's
+//! alone, whatever mode the file is to land at ([`Pieces::alone`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The most of a file one frame carries, in bytes.
 ///
@@ -77,8 +87,8 @@ impl Pieces {
 
     /// Drops each crossing staged here of a file `asked` doesn't name
     /// ([`Self::name_of`]), answering how many went: what a crossing
-    /// that ended unfinished left, which nothing else clears before the
-    /// link is made again.
+    /// that ended unfinished left, which a link made again keeps for
+    /// as long as [`Self::left`] is told to.
     pub fn keep_only(&self, asked: &BTreeSet<String>) -> io::Result<usize> {
         let mut dropped = 0;
         for entry in self.staged()? {
@@ -105,12 +115,53 @@ impl Pieces {
         }
     }
 
-    /// Clears every crossing an earlier link left unfinished.
-    pub fn clear(&self) -> io::Result<()> {
-        match fs::remove_dir_all(&self.folder) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
+    /// What an earlier link left staged here: the hash each file's
+    /// pieces are staged under, by the file's name ([`Self::name_of`]).
+    /// A crossing last written to more than `kept_for` from now goes
+    /// instead, as does what isn't a file's under a hash, a folder
+    /// among them: one whose machine never asks it on would otherwise
+    /// stay for good. Each is judged on its own, so one that can't be
+    /// removed is said and left, and costs the others nothing here:
+    /// [`Self::keep_only`] and [`Self::begin`] still stop at one they
+    /// can't remove.
+    ///
+    /// The folders are first set this account's alone
+    /// ([`Self::alone`]), so a link's start shuts what an earlier build
+    /// staged wider whether or not a piece of it ever comes again.
+    pub fn left(&self, kept_for: Duration) -> io::Result<BTreeMap<String, String>> {
+        self.alone()?;
+        let mut left = BTreeMap::new();
+        for entry in self.staged()? {
+            let name = entry.file_name();
+            let staged = name.to_string_lossy();
+            match staged.rsplit_once('-') {
+                Some((file, hash)) if is_hash(hash) && fresh(&entry, kept_for) => {
+                    left.insert(file.to_owned(), hash.to_owned());
+                }
+                _ => {
+                    if let Err(error) = cleared(&entry) {
+                        said!(
+                            "couldn't remove {}, which an earlier link left staged: {error}",
+                            entry.path().display()
+                        );
+                    }
+                }
+            }
         }
+        Ok(left)
+    }
+
+    /// How much of file `key` of quest `id` is staged here under `hash`,
+    /// or none where no crossing of it under that hash is.
+    #[must_use]
+    pub fn staged_to(&self, id: &str, key: &str, hash: &str) -> Option<u64> {
+        if !is_hash(hash) {
+            return None;
+        }
+        fs::metadata(self.staged_at(id, key, hash))
+            .ok()
+            .filter(fs::Metadata::is_file)
+            .map(|staged| staged.len())
     }
 
     /// Stages `body`, the piece at `at` of file `key` of quest `id`, which
@@ -129,13 +180,27 @@ impl Pieces {
         if !is_hash(hash) {
             return Ok(Staged::Astray);
         }
-        fs::create_dir_all(&self.folder)?;
+        // What is staged is its owner's alone, whatever mode the file
+        // is to land at: made so, and set so where an earlier build
+        // made it wider, before a byte of this piece is written.
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.folder)?;
+        self.alone()?;
         let path = self.staged_at(id, key, hash);
         let mut file = if at == 0 {
-            fs::File::create(&path)?
+            // One standing keeps its mode when opened, so it goes first.
+            remove(&path)?;
+            let mut made = fs::OpenOptions::new();
+            made.write(true).create(true).truncate(true).mode(0o600);
+            made.open(&path)?
         } else {
             match fs::OpenOptions::new().append(true).open(&path) {
-                Ok(file) if file.metadata()?.len() == at => file,
+                Ok(file) if file.metadata()?.len() == at => {
+                    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+                    file
+                }
                 Ok(_) => return Ok(Staged::Astray),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
                     return Ok(Staged::Astray);
@@ -152,6 +217,23 @@ impl Pieces {
         let whole = fs::read(&path)?;
         fs::remove_file(&path)?;
         Ok(Staged::Whole(whole))
+    }
+
+    /// Sets the folder these pieces are staged in, and the one above it
+    /// that holds every machine's, to this account's alone, each where
+    /// it stands. The one above goes first: shut, it shuts the folders
+    /// under it of every machine, those that link no more among them,
+    /// which nothing else here would ever reach. An earlier build made
+    /// both at the mode its umask left.
+    fn alone(&self) -> io::Result<()> {
+        let folders = [self.folder.parent(), Some(self.folder.as_path())];
+        for folder in folders.into_iter().flatten() {
+            match fs::set_permissions(folder, fs::Permissions::from_mode(0o700)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     /// Whether a crossing of file `key` of quest `id` is staged here under
@@ -223,6 +305,37 @@ fn file_of(entry: &fs::DirEntry) -> String {
     name.rsplit_once('-')
         .map_or(&*name, |(file, _)| file)
         .to_owned()
+}
+
+/// Whether the staged `entry` is a file last written to within
+/// `kept_for` of now. One dated ahead of now was staged before a clock
+/// was set back, and is as fresh as one dated as far behind: past
+/// `kept_for` ahead, it would else stay until the clock came to it.
+fn fresh(entry: &fs::DirEntry, kept_for: Duration) -> bool {
+    let written = entry
+        .metadata()
+        .ok()
+        .filter(fs::Metadata::is_file)
+        .and_then(|staged| staged.modified().ok());
+    written.is_some_and(|written| {
+        let from_now = written.elapsed().unwrap_or_else(|ahead| ahead.duration());
+        from_now <= kept_for
+    })
+}
+
+/// Removes the staged `entry`, a folder with all it holds, one gone
+/// already being removed.
+fn cleared(entry: &fs::DirEntry) -> io::Result<()> {
+    let path = entry.path();
+    let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+        fs::remove_dir_all(&path)
+    } else {
+        fs::remove_file(&path)
+    };
+    match removed {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 /// Removes the staged file at `path`, one gone already being removed.
@@ -346,11 +459,6 @@ mod tests {
             Staged::Astray,
             "a piece skipping one is passed over"
         );
-        pieces.clear().expect("cleared");
-        assert!(
-            !dir.path().join("pieces/kestrel").exists(),
-            "a link's start clears what an earlier one left"
-        );
     }
 
     // A hash the other end says names the staged file, so one that isn't
@@ -380,5 +488,127 @@ mod tests {
             !dir.path().join("pieces/kestrel").exists(),
             "and nothing is staged"
         );
+    }
+
+    /// The mode `path` stands at.
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let found = fs::metadata(path).expect("it is there");
+        found.permissions().mode() & 0o777
+    }
+
+    /// A piece's worth of `byte`.
+    fn piece_of_byte(byte: u8) -> Vec<u8> {
+        vec![byte; usize::try_from(PIECE).expect("a size")]
+    }
+
+    /// Kestrel's pieces under `state` as a build before this one left
+    /// them under a umask of 022, a first piece of a file staged: the
+    /// folder of every machine's pieces, kestrel's own and the file,
+    /// each set to its mode here, so what is asked of them after holds
+    /// whatever umask the test runs under.
+    fn left_wide(state: &Path) -> (Pieces, [PathBuf; 3]) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let pieces = Pieces::from(state, "kestrel");
+        let folder = state.join("pieces/kestrel");
+        let staged = pieces.staged_at(QUEST, KEY, HASH);
+        fs::create_dir_all(&folder).expect("the folder");
+        fs::write(&staged, piece_of_byte(1)).expect("written");
+        let wide = [
+            (state.join("pieces"), 0o755),
+            (folder, 0o755),
+            (staged, 0o644),
+        ];
+        let paths = wide.map(|(path, mode)| {
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("its mode is set");
+            path
+        });
+        (pieces, paths)
+    }
+
+    // Council 000114: a file private where it was written sat staged
+    // here at the umask's mode, in a folder at the umask's, read by any
+    // account of this machine for as long as it took to cross, and for
+    // up to a day after where its link dropped. A file lands at its
+    // mode, made so before it is written; staged, it had no such care.
+    #[test]
+    fn what_is_staged_is_its_owners_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+        let piece = piece_of_byte(7);
+
+        let staged = pieces.stage(QUEST, KEY, HASH, 0, 3 * PIECE, &piece);
+        assert_eq!(staged.expect("staged"), Staged::More(PIECE));
+        assert_eq!(
+            wide.each_ref().map(|path| mode(path)),
+            [0o700, 0o700, 0o600],
+            "a first piece leaves both folders and the file their owner's alone"
+        );
+        let held = fs::read(&wide[2]).expect("read");
+        assert!(held == piece, "the file holding that piece alone");
+
+        // Where nothing stood, the folders and the file are made so.
+        // Only this leg leans on the umask: under one of 077 the state
+        // folder and the file come out so whatever mode is asked.
+        let anew = dir.path().join("anew");
+        let fresh = Pieces::from(&anew, "kestrel");
+        let staged = fresh.stage(QUEST, KEY, HASH, 0, 3 * PIECE, &piece);
+        assert_eq!(staged.expect("staged"), Staged::More(PIECE));
+        let paths = [
+            anew.clone(),
+            anew.join("pieces"),
+            anew.join("pieces/kestrel"),
+            fresh.staged_at(QUEST, KEY, HASH),
+        ];
+        assert_eq!(
+            paths.map(|path| mode(&path)),
+            [0o700, 0o700, 0o700, 0o600],
+            "made anew, each is its owner's alone"
+        );
+    }
+
+    // Council 000117: a file left staged is asked on where it ended,
+    // so a piece that follows is the first this build stages of what
+    // an earlier one left wide, and nothing held it to shut the
+    // folders as well as the file.
+    #[test]
+    fn a_piece_that_follows_shuts_what_an_earlier_build_left_wide() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+
+        let staged = pieces.stage(QUEST, KEY, HASH, PIECE, 3 * PIECE, &piece_of_byte(7));
+        assert_eq!(staged.expect("staged"), Staged::More(2 * PIECE));
+        assert_eq!(
+            wide.each_ref().map(|path| mode(path)),
+            [0o700, 0o700, 0o600],
+            "both folders and the file are their owner's alone"
+        );
+    }
+
+    // Council 000117: what an earlier build staged of a machine that
+    // links no more has no piece to come, so nothing staged ever shut
+    // it: the folder above, which every machine's is under, stayed as
+    // wide as it was made. Any link's start shuts it.
+    #[test]
+    fn a_links_start_shuts_the_folders_an_earlier_build_left_wide() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (pieces, wide) = left_wide(dir.path());
+
+        let left = pieces.left(Duration::from_secs(86_400)).expect("looked");
+        assert_eq!(left.len(), 1, "what was left staged is kept");
+        assert_eq!(
+            [mode(&wide[0]), mode(&wide[1])],
+            [0o700, 0o700],
+            "with both folders their owner's alone"
+        );
+
+        // Where nothing was ever staged there is nothing to shut, and
+        // a link's start makes nothing.
+        let anew = dir.path().join("anew");
+        let none = Pieces::from(&anew, "kestrel").left(Duration::from_secs(86_400));
+        assert!(none.expect("looked").is_empty(), "nothing was left");
+        assert!(!anew.exists(), "and nothing is made");
     }
 }

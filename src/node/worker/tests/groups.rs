@@ -230,7 +230,7 @@ fn a_watch_hears_the_groups_its_presence_lists() {
     ]);
     let watch = Watch {
         holding: holding_of(&present).expect("a presence of a session"),
-        pid: 1,
+        client: (1, None),
         groups: None,
         since: None,
     };
@@ -316,7 +316,7 @@ fn only_the_first_groups_a_presence_lists_of_the_meshs_shape_count() {
     present["groups"] = json!(listed);
     let watch = Watch {
         holding: holding_of(&present).expect("a presence of a session"),
-        pid: 1,
+        client: (1, None),
         groups: None,
         since: None,
     };
