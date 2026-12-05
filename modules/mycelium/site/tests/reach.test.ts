@@ -35,6 +35,7 @@ const hubs = new Map([
     { key: "#machine.skiff", name: "Sessions on skiff", within: null, gathered: true },
   ],
   ["#repository.oars", { key: "#repository.oars", name: "oars", within: null, gathered: true }],
+  ["#alone", { key: "#alone", name: "Alone", within: null, gathered: true }],
 ]);
 
 /**
@@ -88,6 +89,15 @@ it("a cell of an orchestration drawn alone is named, with its lead to tell", () 
     { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
     { cell: "TERN03", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
   ]);
+});
+
+// Laid out by who made whom and who talks with whom, a cell that made no
+// cell, was made by none still drawn and talked with none stands alone
+// because it is, whatever orchestration counts it: the map drew what is
+// true and missed nothing.
+it("a cell standing alone on a map laid out by its cells is reached", () => {
+  const now = reading([{ name: "TERN02", type: "session", networks: ["orchestration.kestrl"] }]);
+  assert.deepEqual(reachOf(now, drew({ TERN02: "#alone" })).failures, []);
 });
 
 it("a receptor drawn alone is named, since it sits at the realm's edge", () => {

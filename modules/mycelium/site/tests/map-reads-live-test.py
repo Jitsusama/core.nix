@@ -29,7 +29,14 @@ climbing from a cell to its network, the tree's steps, branches and
 Return, and the theme switch), draw a realm of ten thousand cells and answer
 Return, j then Return and Now there without making the map again, and pass the web-design
 skill's page checks and the map's own (site-checks.js) at a phone's width
-and a desk's in both looks. Any error the page logs fails it, since that is
+and a desk's in both looks. Those cases read the layout by quest the map
+had first, at `?by=quests`, until they are carried over. The layout it has
+now, by its cells, must put a cell by the cell the node says made it or the
+one it talks with most and nowhere else, draw one line for each making and
+one arc for each two cells that talk, move no cell when every quest is
+taken from the realm, say in a cell's drawer which cell it stands by and
+why, reach every cell, and pass the same page checks at both widths in both
+looks. Any error the page logs fails it, since that is
 how the map froze on "reading" unseen, and how the drawing says a key
 keys.ts can ask does nothing. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
@@ -60,6 +67,11 @@ if TYPE_CHECKING:
     from playwright.sync_api import Request, Response
 
 HERE = Path(__file__).parent
+# The map lays its cells out by who made whom and who talks with whom. The
+# checks below that open it this way were written against the drawing by
+# orchestration it replaced, which the page still makes when asked, and they
+# hold that drawing until each is carried over to the one a visit gets.
+BY_QUESTS = "?by=quests"
 # The map redraws at most every 2 seconds, so a change must show well inside this.
 PACE_MS = 6000
 # The server watches a daemon that went again every 2 seconds (upstream.rs's
@@ -707,7 +719,7 @@ def talking_served(tmp_path: Path) -> Iterator[Served]:
 
 def reach(browser: Browser, root: str, timeout: int = PACE_MS) -> dict[str, Any]:
     """Say what the map opened with `?reach` says of whether it reaches every cell."""
-    opened = Opened(browser, f"{root}mycelium/?reach", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/?reach&by=quests", SIZES[-1], "dark")
     expect(opened.page.locator("html"), "the map never said its reach").to_have_attribute(
         "data-reach", re.compile("."), timeout=timeout
     )
@@ -721,7 +733,7 @@ def reach(browser: Browser, root: str, timeout: int = PACE_MS) -> dict[str, Any]
 @pytest.fixture
 def mycelium_opened(browser: Browser, mycelium_served: Served) -> Iterator[Opened]:
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     yield opened
     opened.close()
 
@@ -808,7 +820,7 @@ def test_the_map_draws_before_the_node_says_what_passed(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     the_map_counts(page, COUNTED, "the map waited for the messages to draw the realm")
@@ -862,7 +874,7 @@ def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     page.keyboard.press(".")
@@ -890,7 +902,7 @@ def test_who_owes_an_answer_is_unknown_as_the_messages_stand(
     browser: Browser, slow_talk_served: Served
 ) -> None:
     root, server = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     page.keyboard.press(".")
@@ -928,7 +940,7 @@ def test_now_and_a_network_say_their_talk_is_still_read(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     page.keyboard.press(".")
@@ -959,7 +971,7 @@ def test_the_map_says_it_still_waits_on_messages_that_never_answer(
     browser: Browser, slow_talk_served: Served
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1007,7 +1019,7 @@ def test_a_line_saying_the_map_couldnt_draw_outlasts_its_patience_with_messages(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     opened.expecting("a reading failed to draw")
     page = opened.page
     the_map_stands(page, "live")
@@ -1057,7 +1069,7 @@ def test_a_drawer_hears_its_messages_waited_on_after_a_reading_that_couldnt_draw
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     opened.expecting("a reading failed to draw")
     page = opened.page
     page.add_init_script(PATIENCE_RUNS_LATE)
@@ -1087,7 +1099,7 @@ def test_a_stale_map_says_nothing_of_reading_its_messages(
     browser: Browser, slow_talk_served: Served
 ) -> None:
     root, server = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1108,7 +1120,7 @@ def test_a_stale_map_says_nothing_of_waiting_on_its_messages(
     browser: Browser, slow_talk_served: Served
 ) -> None:
     root, server = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1156,7 +1168,7 @@ def test_the_message_watch_asks_for_as_many_as_the_map_keeps(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     kept = KEPT.search((Path(os.environ["MYCELIUM_SITE"]) / "model.js").read_text())
     assert kept, "the served model.js keeps no LATEST_MESSAGES"
     asked = asked_of(slow_talk_node, "message")
@@ -1187,7 +1199,7 @@ def test_a_node_serving_no_ties_has_the_map_wait_for_its_messages(
     browser: Browser, tieless_served: Served, tieless_node: StandIn
 ) -> None:
     root, _ = tieless_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     for kind in ("network", "cell", "machine"):
         asked_of(tieless_node, kind)
@@ -1217,7 +1229,7 @@ def test_messages_broken_before_they_answer_are_said_broken(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1248,7 +1260,7 @@ def test_a_map_not_live_says_its_messages_unread_alike_in_the_line_and_drawer(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1282,7 +1294,7 @@ def test_messages_watched_again_after_answering_are_said_broken_then_live(
     browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
 ) -> None:
     root, _ = slow_talk_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     page = opened.page
     the_map_stands(page, "live")
     asof = page.locator("#asof")
@@ -1684,7 +1696,7 @@ def test_cells_sharing_a_title_that_move_are_drawn_moving(
     browser: Browser, namesakes_served: Served, namesakes_node: StandIn
 ) -> None:
     root, _ = namesakes_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         first, second = NAMESAKES
@@ -1717,7 +1729,7 @@ def test_a_network_titled_as_the_pages_own_group_carries_its_id(
     browser: Browser, own_titled_served: Served, told_as: str
 ) -> None:
     root, _ = own_titled_served
-    opened = Opened(browser, f"{root}mycelium/#net={OWN_TITLED}", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}#net={OWN_TITLED}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -1840,7 +1852,9 @@ def test_the_keys_dialog_and_find_answer_their_keys(mycelium_opened: Opened) -> 
     expect(find_line, "Escape didn't close find first").to_be_hidden()
     expect(title, "the first Escape let go too").to_have_text(first)
     page.keyboard.press("Escape")
-    expect(page, "Escape didn't let go of the cell").to_have_url(re.compile(r"/mycelium/$"))
+    expect(page, "Escape didn't let go of the cell").to_have_url(
+        re.compile(r"/mycelium/\?by=quests$")
+    )
 
 
 def test_the_walk_the_tree_and_the_switch_answer_their_keys(mycelium_opened: Opened) -> None:
@@ -2022,7 +2036,7 @@ def test_the_view_and_now_answer_their_keys(mycelium_opened: Opened) -> None:
     expect(page.locator("#panel-title"), "find didn't open its cell").to_have_text(SOUGHT_TITLE)
     page.keyboard.press("-")
     expect(page, "- didn't climb to the cell's network").to_have_url(
-        re.compile(r"/mycelium/#net=orchestration\.tern01$"),
+        re.compile(r"/mycelium/\?by=quests#net=orchestration\.tern01$"),
     )
 
 
@@ -2703,7 +2717,7 @@ def test_new_works_line_holds_one_row_over_a_full_drawer(
     browser: Browser, mycelium_served: Served, width: int
 ) -> None:
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/", (width, SIZES[0][1]), "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", (width, SIZES[0][1]), "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -2787,7 +2801,7 @@ MACHINE_GROUP_SAYS = re.compile(r"^\d+ cells on .+, in no network: cells on ospr
 
 def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
     root, _ = unsaid_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -2812,7 +2826,7 @@ LANE01_NAMED = "Caulk the Hull - Port Side"
 
 def test_a_lane_is_named_by_its_start_world_title(browser: Browser, unsaid_served: Served) -> None:
     root, _ = unsaid_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3002,7 +3016,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
     browser: Browser, twin_served: Served, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root, _ = twin_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
 
     def stands_drawn(page: Page) -> None:
         page.evaluate(WATCH_DRAWN, {"networks": TWIN_NETWORKS, "measure": DRAW_MEASURE})
@@ -3108,7 +3122,7 @@ def test_a_cell_that_needs_you_takes_a_name_before_the_networks(
     browser: Browser, crowd_served: Served
 ) -> None:
     root, _ = crowd_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         the_map_stands(opened.page, "live")
         labels = opened.page.locator("#labels")
@@ -3136,7 +3150,9 @@ def test_a_basins_machines_are_drawn_as_one(browser: Browser, basins_served: Ser
     root, _ = basins_served
     # Other sites link a machine by its own name, so a link to a basin's
     # machine opens the basin it is drawn as, and the address says so.
-    opened = Opened(browser, f"{root}mycelium/#machine={BASIN_MACHINES[0]}", SIZES[-1], "light")
+    opened = Opened(
+        browser, f"{root}mycelium/{BY_QUESTS}#machine={BASIN_MACHINES[0]}", SIZES[-1], "light"
+    )
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3211,7 +3227,7 @@ def test_a_basins_machines_are_drawn_as_one(browser: Browser, basins_served: Ser
 
 def test_a_basin_passes_the_maps_own_checks(browser: Browser, basins_served: Served) -> None:
     root, _ = basins_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         the_map_stands(opened.page, "live")
         the_map_counts(opened.page, COUNTED, "the map didn't draw")
@@ -3226,7 +3242,7 @@ def test_sessions_in_no_network_pass_the_maps_own_checks(
     browser: Browser, unsaid_served: Served
 ) -> None:
     root, _ = unsaid_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         the_map_stands(opened.page, "live")
         # They open the drawer of each group its sessions in no network gather in.
@@ -3240,7 +3256,7 @@ def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
     browser: Browser, fed_served: Served, fed_node: StandIn
 ) -> None:
     root, _ = fed_served
-    opened = Opened(browser, f"{root}mycelium/#cell={FED_RECEPTOR}", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}#cell={FED_RECEPTOR}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3294,7 +3310,7 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
     browser: Browser, woven_served: Served, woven_node: StandIn
 ) -> None:
     root, _ = woven_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3329,7 +3345,7 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
             page.keyboard.press("Escape")
             page.keyboard.press("Escape")
             expect(page, "Escape didn't let go of the network").to_have_url(
-                re.compile(r"/mycelium/$")
+                re.compile(r"/mycelium/\?by=quests$")
             )
         # Woven anew without TERN03, it loses that cell's lines; let go, its knot.
         woven_node.tell("woven", changed=[woven_by(["SKIFF1", "HERON1"], WOVEN_BRIDGES)])
@@ -3356,7 +3372,7 @@ def test_a_folded_network_of_ties_draws_its_ties_from_its_folds(
     browser: Browser, woven_served: Served
 ) -> None:
     root, _ = woven_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3378,7 +3394,7 @@ def test_a_gathering_of_loose_cells_folds_and_unfolds_its_marks(
     browser: Browser, loner_served: Served
 ) -> None:
     root, _ = loner_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3405,7 +3421,7 @@ def test_a_network_of_ties_with_no_knot_still_draws_its_ties(
     browser: Browser, knotless_served: Served
 ) -> None:
     root, _ = knotless_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3420,7 +3436,7 @@ def test_a_network_whose_cell_another_started_grows_out_of_it(
     browser: Browser, forage_served: Served, forage_node: StandIn
 ) -> None:
     root, _ = forage_served
-    opened = Opened(browser, f"{root}mycelium/#net={GROWN}", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}#net={GROWN}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3507,7 +3523,7 @@ def test_a_cell_whose_own_record_names_its_starter_grows_a_branch_with_no_forage
     # started it. That is all a map has for a cell on another machine, where
     # no forage reaches; the geometry is the forage case's, osprey to kestrel.
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/#net={GROWN}", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}#net={GROWN}", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -3759,7 +3775,7 @@ def test_a_first_reading_that_fails_twice_still_opens_the_cell_the_address_names
     browser: Browser, mycelium_served: Served
 ) -> None:
     root, _ = mycelium_served
-    address = f"{root}mycelium/#cell={SOUGHT}"
+    address = f"{root}mycelium/{BY_QUESTS}#cell={SOUGHT}"
     opened = Opened(
         browser, address, SIZES[-1], "dark", before=readied(READINGS_HELD + PANEL_FAILS)
     )
@@ -3787,7 +3803,11 @@ def test_a_first_reading_that_fails_once_is_drawn_whole_by_the_first_path(
 ) -> None:
     root, _ = mycelium_served
     opened = Opened(
-        browser, f"{root}mycelium/#cell={SOUGHT}", SIZES[-1], "dark", before=readied(READINGS_HELD)
+        browser,
+        f"{root}mycelium/{BY_QUESTS}#cell={SOUGHT}",
+        SIZES[-1],
+        "dark",
+        before=readied(READINGS_HELD),
     )
     try:
         page = opened.page
@@ -4144,7 +4164,7 @@ def test_a_kept_cloud_machine_says_so_and_opens_its_row(
     browser: Browser, lent_served: Served
 ) -> None:
     root, _ = lent_served
-    opened = Opened(browser, f"{root}mycelium/#machine=osprey", SIZES[-1], "light")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}#machine=osprey", SIZES[-1], "light")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -4371,7 +4391,7 @@ def test_what_waits_and_what_holds_are_said_as_the_node_judges(
     browser: Browser, waiting_served: Served, waiting_node: StandIn
 ) -> None:
     root, _ = waiting_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -4578,7 +4598,7 @@ def test_talk_between_two_networks_is_one_line_until_it_or_a_cell_it_touches_ope
     browser: Browser, talking_served: Served
 ) -> None:
     root, _ = talking_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         the_map_stands(page, "live")
@@ -4621,7 +4641,7 @@ def test_talk_between_two_networks_is_one_line_until_it_or_a_cell_it_touches_ope
 
 def test_the_map_keeps_to_its_budget(browser: Browser, mycelium_served: Served) -> None:
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         the_map_stands(opened.page, "live")
         the_map_counts(opened.page, COUNTED, "the map didn't draw")
@@ -4827,7 +4847,7 @@ def test_the_map_is_drawn_as_vectors_with_no_raster_picture(
 ) -> None:
     """The map is drawn from shapes, never a picture (Joel, 14 November: "stick to svgs")."""
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", SIZES[-1], "dark")
     try:
         page = opened.page
         # Opened loads the page as it opens, before a script can be set to
@@ -4850,12 +4870,262 @@ def test_the_map_passes_the_skills_page_checks_and_its_own(
     browser: Browser, mycelium_served: Served, size: tuple[int, int], look: str
 ) -> None:
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/", size, look)
+    opened = Opened(browser, f"{root}mycelium/{BY_QUESTS}", size, look)
     try:
         the_map_stands(opened.page, "live")
         the_map_counts(opened.page, COUNTED, "the map didn't draw")
         opened.passes_the_skills_checks()
         # The map's own, after the skill's, since it opens things through the hash.
+        found = opened.page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js at {size} in the {look} look found {found}"
+    finally:
+        opened.close()
+
+
+# On 5 December Joel said the map "seems to rely on hub and spoke quest
+# hierarchies. that was never our intent. the map should show which cells
+# create which cells, and which cells have formed communication pathways."
+# So the map, opened at its own address, lays its cells out by those two
+# and nothing else. The realm above with who made whom and who talks with
+# whom said: SKIFF1 made TERN01 and TERN02, TERN01 made TERN03, HERON2
+# talks most with HERON1, and HERON1 with TERN02 as well, which places
+# nothing since TERN02 stands by its maker. GULL01 made none, was made by none and
+# talks with none, and stands alone though its orchestrator started it:
+# the node says that of a cell from its quest (`presence`), which is quest
+# parentage under another name.
+MADE_BY = {"TERN01": "SKIFF1", "TERN02": "SKIFF1", "TERN03": "TERN01"}
+TALKING = {("HERON1", "HERON2"): 2, ("HERON1", "TERN02"): 1}
+STOOD_BY = ["HERON1", "SKIFF1", "TERN01"]
+ON_ITS_OWN = "GULL01"
+ON_ITS_OWN_TITLE = "Paint the Hull"
+STANDS = (
+    "3 stand by the cell that made them, 1 by the cell they talk with most, "
+    "2 by no other and 1 alone. The node says which cell made 3 of the 7"
+)
+PAINTED = "document.getElementById('map-ground').painted()"
+# Where the middle of each cell's mark is on the page, by its key.
+PLACED = """() => Object.fromEntries(
+  [...document.querySelectorAll('#world circle.cell.m-hit')].map((mark) => {
+    const box = mark.getBoundingClientRect();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    return [mark.dataset.key, [Math.round(x), Math.round(y)]];
+  }),
+)"""
+
+
+def made_and_talking(*, quests: bool = True) -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with MADE_BY in the book of starts and TALKING tied.
+
+    Without `quests`, no session is in an orchestration, a quest or a
+    repository's network, none leads one and no orchestrator started any.
+    """
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    started = {name: (by, "book") for name, by in MADE_BY.items()}
+    if quests:
+        started[ON_ITS_OWN] = ("SKIFF1", "presence")
+    cells = [
+        {
+            **cell,
+            "started_by": started.get(cell["name"], (None, None))[0],
+            "started_by_from": started.get(cell["name"], (None, None))[1],
+            **({} if quests or cell["type"] != "session" else {"networks": [], "leads": []}),
+        }
+        for cell in reading["cell"]
+    ]
+    if not quests:
+        outside = [each for each in reading["network"] if each["name"].startswith("outside.")]
+        reading = {**reading, "network": outside}
+    ties = [
+        {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
+        for (one, other), strength in TALKING.items()
+    ]
+    return {**reading, "cell": cells, "tie": ties}
+
+
+@pytest.fixture
+def made_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "made.sock", "node", made_and_talking()).start()
+    try:
+        yield from serve(tmp_path, stand_in)
+    finally:
+        stand_in.leave()
+
+
+@pytest.fixture
+def questless_served(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Served]:
+    # A folder of its own, since a test serves it beside the realm with quests.
+    folder = tmp_path_factory.mktemp("questless")
+    stand_in = StandIn(folder / "questless.sock", "node", made_and_talking(quests=False)).start()
+    try:
+        yield from serve(folder, stand_in)
+    finally:
+        stand_in.leave()
+
+
+def placed(browser: Browser, root: str) -> dict[str, list[int]]:
+    """Say where the map at `root` puts each cell, once it has drawn who made whom and who talks."""
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.wait_for_function(
+            f"(p => p.made === {len(MADE_BY)} && p.talk === {len(TALKING)})({PAINTED})",
+            timeout=PACE_MS,
+        )
+        page.wait_for_timeout(REDRAWN_MS)
+        where: dict[str, list[int]] = page.evaluate(PLACED)
+    finally:
+        opened.close()
+    return where
+
+
+def test_taking_every_quest_from_the_realm_moves_no_cell(
+    browser: Browser, made_served: Served, questless_served: Served
+) -> None:
+    with_quests, without = placed(browser, made_served[0]), placed(browser, questless_served[0])
+    assert len(with_quests) == CELLS, f"the map placed {len(with_quests)} of {CELLS} cells"
+    assert without == with_quests, "a quest, an orchestration or a repository placed a cell"
+
+
+def test_the_map_lays_cells_out_by_who_made_whom_and_who_talks(
+    browser: Browser, made_served: Served
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "laying cells out by who made whom changed the count")
+        # A ring round each cell others stand by, and round nothing else:
+        # no quest, orchestration, repository or network of ties is drawn.
+        rings = page.locator("#world g.hub.family")
+        expect(rings, "each cell others stand by wasn't drawn once").to_have_count(len(STOOD_BY))
+        heads = rings.evaluate_all("marks => marks.map((mark) => mark.dataset.head).sort()")
+        assert heads == STOOD_BY, f"the cells others stand by were drawn as {heads}"
+        placed_by_quest = page.locator(
+            '#world g.hub[data-key^="h:orchestration."], #world g.hub[data-key^="h:quest."], '
+            '#world g.hub[data-key^="h:repo."], #world g.knot'
+        )
+        expect(placed_by_quest, "a quest or a network still placed cells").to_have_count(0)
+        alone = page.locator('#world g.hub[data-key="h:#alone"]')
+        expect(alone, "the cells standing alone weren't gathered once").to_have_count(1)
+        # One line for each making and one for each two cells that talk,
+        # and none else where no receptor fed a cell. Waited for, since
+        # ties can be heard after cells.
+        page.wait_for_function(
+            f"(p => p.made === {len(MADE_BY)} && p.talk === {len(TALKING)})({PAINTED})",
+            timeout=PACE_MS,
+        )
+        painted = page.evaluate(PAINTED)
+        others = painted["across"] + painted["fed"]
+        assert others == 0, f"a line that is no making and no talk was painted: {painted}"
+        found = page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a map laid out by its cells found {found}"
+    finally:
+        opened.close()
+
+
+def test_a_cell_says_which_cell_it_stands_by_and_why(browser: Browser, made_served: Served) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        body, steps = page.locator("#panel-body"), page.locator("#trail-steps .step")
+        # A cell made by another stands by its maker, and the trail climbs
+        # through each cell it stands by in turn to the whole map.
+        cell_opens(page, HEARD)
+        expect(body, "a cell didn't say which cell made it").to_contain_text(
+            re.compile(f"standing by {re.escape(HEADED['TERN01'])}.*, which made it", re.IGNORECASE)
+        )
+        expect(body, "a cell's quest was no longer among its facts").to_contain_text("Quest")
+        expect(steps, "the trail didn't climb by who made whom").to_have_count(4)
+        # A cell others stand by is one step of the trail, never its ring
+        # and then itself.
+        cell_opens(page, "TERN01")
+        expect(body, "a cell didn't say who stands by it").to_contain_text(
+            "with 1 cell standing by it"
+        )
+        expect(steps, "a cell others stand by was two steps of the trail").to_have_count(3)
+        # With no maker said, a cell stands by the cell it talks with most.
+        cell_opens(page, "HERON2")
+        expect(body, "a cell didn't say it stands by talk").to_contain_text(
+            re.compile(
+                f"standing by {re.escape(HEADED['HERON1'])}, the cell it talks with most",
+                re.IGNORECASE,
+            )
+        )
+        cell_opens(page, "HERON1")
+        expect(body, "a cell others stand by didn't say it stands by none").to_contain_text(
+            "stands by no other, with 1 cell standing by it"
+        )
+        # One that made none, was made by none and talks with none says so.
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        expect(body, "a cell alone didn't say it stands alone").to_contain_text("standing alone")
+        # Now counts how the cells stand, and of how many the node says a maker.
+        page.keyboard.press("Escape")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened")
+        expect(body, "Now didn't count how the cells stand").to_contain_text(STANDS)
+        expect(body, "Now still counted orchestrations").not_to_contain_text("orchestration")
+    finally:
+        opened.close()
+
+
+def test_a_machine_says_no_line_runs_to_it(browser: Browser, made_served: Served) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/#machine=osprey", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_drawer_is(page, "osprey", why="the machine's drawer never opened")
+        body = page.locator("#panel-body")
+        # A machine places no cell, so its drawer says where its cells
+        # stand and promises no line the map does not draw.
+        expect(body, "a machine didn't say no line runs to it").to_contain_text(
+            "no line runs to it"
+        )
+        expect(body, "a machine didn't count its cells alone").to_contain_text(
+            "Runs 3 cells, 1 of them standing alone."
+        )
+        expect(body, "a machine still spoke of cords").not_to_contain_text("cord")
+        expect(body, "a machine still spoke of networks").not_to_contain_text(
+            re.compile("network(?! page)")
+        )
+    finally:
+        opened.close()
+
+
+def test_a_map_laid_out_by_its_cells_reaches_every_cell(
+    browser: Browser, made_served: Served
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/?reach", SIZES[-1], "dark")
+    try:
+        html = opened.page.locator("html")
+        expect(html, "the map never said its reach").to_have_attribute(
+            "data-reach", re.compile("."), timeout=PACE_MS
+        )
+        said = json.loads(html.get_attribute("data-reach") or "{}")
+        assert said["cells"] == CELLS, f"the map reached {said['cells']} of {CELLS} cells"
+        assert said["failures"] == [], f"a cell standing where it stands was missed: {said}"
+    finally:
+        opened.close()
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("size", SIZES)
+def test_a_map_laid_out_by_its_cells_passes_the_page_checks(
+    browser: Browser, made_served: Served, size: tuple[int, int], look: str
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", size, look)
+    try:
+        the_map_stands(opened.page, "live")
+        the_map_counts(opened.page, COUNTED, "the map didn't draw")
+        opened.passes_the_skills_checks()
         found = opened.page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js at {size} in the {look} look found {found}"
     finally:

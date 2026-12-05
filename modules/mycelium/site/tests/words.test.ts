@@ -285,6 +285,14 @@ it("labels each thing by its name and then the words its row shows", () => {
     "harbour, ready, 2 machines off, 0 cells, a basin of 2 machines",
     "a basin and how many it holds",
   );
+  // Laid out by its cells, the map draws no network where one stood: a
+  // cell others stand by, and the cells alone, each said as what it is.
+  const round = network("cell.A", [a], { name: "Tide", said: "a cell and those standing by it" });
+  assert.equal(
+    described(reading([round], [a], []), "h:cell.A"),
+    "Tide, 1 cell: 1 needs you, a cell and those standing by it",
+    "what stands where a network would says what it is",
+  );
   assert.equal(described(now, "c:GONE"), "GONE", "a cell gone by its address");
   assert.equal(described(now, "h:gone"), "gone", "a network gone by its key");
 });

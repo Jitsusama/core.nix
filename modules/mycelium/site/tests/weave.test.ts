@@ -176,12 +176,20 @@ it("the forest is the same however the cells, starts and ties are told", () => {
 
 it("a cell keeps the stem it had while that tie carries a fair share of its strongest", () => {
   const cells = ["OSPREY", "TERN01", "GULL01"];
-  const first = [tie("TERN01", "OSPREY", 4), tie("OSPREY", "GULL01", 6), tie("TERN01", "GULL01", 3)];
+  const first = [
+    tie("TERN01", "OSPREY", 4),
+    tie("OSPREY", "GULL01", 6),
+    tie("TERN01", "GULL01", 3),
+  ];
   const before = weaveOf(cells, [], first).stems;
   assert.equal(before.get("TERN01")?.from, "OSPREY");
 
   // A line more to GULL01 makes that tie TERN01's strongest, by a little.
-  const moved = [tie("TERN01", "OSPREY", 4), tie("OSPREY", "GULL01", 6), tie("TERN01", "GULL01", 5)];
+  const moved = [
+    tie("TERN01", "OSPREY", 4),
+    tie("OSPREY", "GULL01", 6),
+    tie("TERN01", "GULL01", 5),
+  ];
   assert.equal(weaveOf(cells, [], moved).stems.get("TERN01")?.from, "GULL01", "fresh, it moves");
   assert.deepEqual(
     weaveOf(cells, [], moved, before).stems.get("TERN01"),
@@ -191,7 +199,11 @@ it("a cell keeps the stem it had while that tie carries a fair share of its stro
 
   // A day of talk with GULL01 takes the old tie under its share.
   const far = 4 / KEEP_SHARE + 1;
-  const gone = [tie("TERN01", "OSPREY", 4), tie("OSPREY", "GULL01", 6), tie("TERN01", "GULL01", far)];
+  const gone = [
+    tie("TERN01", "OSPREY", 4),
+    tie("OSPREY", "GULL01", 6),
+    tie("TERN01", "GULL01", far),
+  ];
   assert.equal(weaveOf(cells, [], gone, before).stems.get("TERN01")?.from, "GULL01");
 });
 
