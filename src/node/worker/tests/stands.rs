@@ -130,6 +130,38 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+
+    // The node's look itself, over a room of its own: a held folder
+    // that can't be read ends nothing, since every hold would read as
+    // gone, and one read without the hold ends what stood for it.
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::reads::room(room.path(), None);
+    let holdings = super::super::Holdings::default();
+    let pid = i32::try_from(std::process::id()).expect("a process's number");
+    let present = super::super::Present {
+        shared: &shared,
+        holdings: &holdings,
+        id: holdings.open(pid),
+        pid,
+        started: None,
+    };
+    let held = present.be(presence("05f6", "3WRKR5"));
+    assert!(held.is_ok(), "it is present: {held:?}");
+    present.leave();
+    let away = shared.held.with_extension("away");
+    fs::rename(&shared.held, &away).expect("what is held is moved away");
+    holdings.let_go_ended(&shared);
+    assert!(
+        stands(&shared.store, "05f6"),
+        "a held folder that can't be read ends nothing"
+    );
+    fs::rename(&away, &shared.held).expect("and is put back");
+    fs::remove_file(shared.held.join("5e551011.json")).expect("its hold's record goes");
+    holdings.let_go_ended(&shared);
+    assert!(
+        !stands(&shared.store, "05f6"),
+        "and a look that reads no such hold ends it"
+    );
 }
 
 // The program a hold starts again presents the same session from a
@@ -185,9 +217,38 @@ async fn a_session_that_starts_again_in_its_hold_takes_its_leases_as_they_stand(
             None,
             "what the connection before it wrote was its to let go"
         );
+
+        // An end asked of a hold marks it, naming its program, before
+        // that program is told: one that hangs up then stands for
+        // nothing, since its hold starts it no more. A mark another
+        // run left names another program, and ends nothing.
+        records(&hold, "parked", json!(false));
+        let mark = hold.with_extension("ending");
+        fs::write(&mark, "4000").expect("a mark another run left");
+        drop(present_as(&worker, "01b2", "7WRKR1"));
+        left(&worker, "01b2");
+        assert!(stands(&kept, "01b2"), "a stale mark ends nothing");
+        let ending = present_as(&worker, "01b2", "7WRKR1");
+        fs::write(&mark, "4242").expect("the mark of an end asked for");
+        drop(ending);
+        left(&worker, "01b2");
+        assert!(
+            !stands(&kept, "01b2"),
+            "one that hangs up in a hold that is ending stands for nothing"
+        );
     })
     .await
     .expect("the worker's run");
+    // It stood again and again, each time a line a program could have
+    // the node write as fast as it connects: the log says the first,
+    // and counts the rest for the minute's end.
+    let stood = "stands past its connection's close";
+    let said = crate::lines::said();
+    assert_eq!(
+        said.iter().filter(|line| line.contains(stood)).count(),
+        1,
+        "what stands is said once a minute, however often: {said:?}"
+    );
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
@@ -233,7 +294,8 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
         // From the other hold: another session ends nothing, and the
         // one that stands is no session of that hold's to be.
         runs_below(&folder, 4343);
-        let other = present_as(&worker, "03d4", "9WRKR3");
+        super::reads::started(&folder, 100);
+        let mut other = present_as(&worker, "03d4", "9WRKR3");
         assert!(stands(&kept, "01b2"), "another hold's session ends none");
         assert!(held_for(&kept, "01b2").is_some(), "nor its leases");
         let mut taking = Client::connect(&worker);
@@ -243,11 +305,41 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
             "one in another hold is not it: {refused}"
         );
         assert!(stands(&kept, "01b2"), "and it stands on");
+
+        // The number of the process that connected from the other hold
+        // is taken by one that started later, below this hold. The
+        // connection is no more of this hold for that, so presenting
+        // through it neither ends what stands here nor is that session.
+        runs_below(&folder, 4242);
+        super::reads::started(&folder, 200);
+        let refused = other.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert!(
+            refuses(&refused, "a worker can't be it"),
+            "a number another process took names no hold of the connection's: {refused}"
+        );
+        assert!(
+            stands(&kept, "01b2") && held_for(&kept, "01b2").is_some(),
+            "and it stands on, its leases with it"
+        );
         drop(other);
         left(&worker, "03d4");
 
-        // From its own hold: another session ends it.
+        // One that holds another session is not free to take over what
+        // stands. Its process below this hold now, it presents as the
+        // session that stands: that ends it, leases and all, and the
+        // connection is it anew.
+        runs_below(&folder, 4343);
+        let mut moved = present_as(&worker, "03d4", "9WRKR3");
         runs_below(&folder, 4242);
+        let anew = moved.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(anew, json!({"Ok": "Present"}), "it is the session anew");
+        assert_eq!(held_for(&kept, "01b2"), None, "with none of its leases");
+        assert_eq!(moved.ask(&leases(&said)), json!({"Ok": "Leased"}));
+        drop(moved);
+        left(&worker, "01b2");
+        assert!(stands(&kept, "01b2"), "and it stands as it hangs up");
+
+        // From its own hold: another session ends it.
         let mut next = present_as(&worker, "02c3", "8WRKR2");
         assert!(!stands(&kept, "01b2"), "the one that stood has ended");
         assert_eq!(held_for(&kept, "01b2"), None, "and its leases are let go");
@@ -265,7 +357,25 @@ async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
         left(&worker, "04e5");
         assert!(stands(&kept, "04e5"), "and the last stands");
 
+        // Another session presenting in the hold ends what stood there
+        // though its own presence is refused, here for a name that a
+        // session living in the other hold answers to.
+        runs_below(&folder, 4343);
+        let far = present_as(&worker, "05f6", "3WRKR5");
+        runs_below(&folder, 4242);
+        let mut named = Client::connect(&worker);
+        let refused = named.ask(&json!({"Presence": {"presence": presence("06a7", "3WRKR5")}}));
+        assert!(
+            refuses(&refused, "a worker can't be it"),
+            "its name is another's: {refused}"
+        );
+        assert!(!stands(&kept, "04e5"), "what stood has ended all the same");
+        drop(far);
+
         // The hold's holder runs no longer, though its record is there.
+        drop(present_as(&worker, "04e5", "4WRKR4"));
+        left(&worker, "04e5");
+        assert!(stands(&kept, "04e5"), "it stands once more");
         records(&hold, "holder", json!(2_000_000_000));
         gone(&kept, "04e5");
     })
