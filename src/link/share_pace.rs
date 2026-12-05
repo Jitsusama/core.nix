@@ -100,19 +100,25 @@
 //! that wait as it was, so one refused for something new inside it
 //! is said only once it has passed. So each refusal says how long
 //! the next goes unsaid, and so does the line saying a file is
-//! taken, with its settings changed or not, where more than ten
-//! seconds of the wait are left: a person who writes a file still
-//! refused every few minutes is answered later each time, an hour
-//! later at the most, and is told so. The wait starts at five
-//! reads again only once the wait and an hour more have gone since
-//! a refusal was said, so no file written, or refused and taken by
-//! turns, on a beat of an hour or less earns it; one on a slower
+//! taken, the first time one is after a refusal said, its settings
+//! changed or not, where more than ten seconds of the wait are
+//! left: a person who writes a file still refused every few
+//! minutes is answered later each time, an hour later at the most,
+//! and is told so. The wait starts at five reads again only once
+//! the wait and an hour more have gone since a refusal was said,
+//! so a file written again, or taken and then refused two reads
+//! running, at least once an hour never earns it; one on a slower
 //! beat is said at each. The most that can be said is a spell of
 //! seven refusals, each as soon as its wait allows, then the wait
 //! and an hour left alone: some hundred and twenty-five lines a
-//! day, and as many saying a file is taken. Settings that change
-//! by turns among ones the node takes are each said, and each take
-//! changes the way the person is asked after, so the next send asks
+//! day, and as many saying a file is taken. The waits are counted
+//! in reads, and nothing is read while the machine sleeps, so the
+//! seconds a line names and the hour are of time awake: a night
+//! asleep earns none of either. A refusal gives its reason first,
+//! then what it means for the next start and the wait it begins.
+//! Settings that change by turns among ones the node takes are
+//! each said, with whether the way the person is asked after
+//! changed, and each take changes that way, so the next send asks
 //! anew, a call program run again however lately one answered. A
 //! node given a pace keeps one: taking the file away as it runs
 //! leaves it paced as it last read.
@@ -131,10 +137,12 @@
 //! being pointed at another program, and no more: a file others may
 //! write is still taken, program and all, by the next start, which a
 //! refusal says beside its reason, as it says where the file is one
-//! no node would start with, and where it is no plain file, which a
-//! start reads unchecked: it waits on a pipe for as long as nothing
-//! writes to it, then takes whatever is written, and doesn't start
-//! with a folder.
+//! no node would start with; where the node couldn't read it, which
+//! may be the node's own fault, as being out of open files is, and
+//! stops a start only if that can't read it either; and where it is
+//! no plain file, which a start reads unchecked: it waits on a pipe
+//! for as long as nothing writes to it, then takes whatever is
+//! written, and doesn't start with a folder.
 
 use std::fmt;
 use std::fs;
@@ -269,6 +277,13 @@ impl Settings {
             here: self.bytes_per_minute,
             away: self.away_bytes_per_minute,
         }
+    }
+
+    /// Whether these settings ask after the person as `other` do,
+    /// whatever the rates of each.
+    fn ask_as(&self, other: &Self) -> bool {
+        (self.after_seconds, &self.mark, &self.seen, &self.call)
+            == (other.after_seconds, &other.mark, &other.seen, &other.call)
     }
 
     /// Whether the person is at the machine, as these settings tell.
@@ -846,8 +861,8 @@ const SAID_AGAIN_AFTER: u64 = 10 / READ_AGAIN_EVERY.as_secs();
 /// refusal isn't always said at the read its wait ends, a take
 /// and the first refusal running saying none, so a bound of this
 /// many reads alone was met by a file refused and taken by turns;
-/// past the wait as well, no file on a beat of this many reads or
-/// fewer meets it.
+/// past the wait as well, none written again, or taken and then
+/// refused two reads running, once in this many reads meets it.
 const SAID_AGAIN_AT_MOST: u64 = 3600 / READ_AGAIN_EVERY.as_secs();
 
 // No wait is what a file not yet refused has, and a first wait as
@@ -894,7 +909,11 @@ impl Followed {
                 "though a node starting reads it unchecked: it waits on a pipe until \
                  something is written to it, and doesn't start with a folder",
             ),
-            Ok(Err(why)) | Err(why) => self.refused(why, "and a node would not start with it"),
+            Ok(Err(why)) => self.refused(why, "and a node would not start with it"),
+            // The file may be as it was and the fault the node's own,
+            // as being out of open files is, so this says no more
+            // than that a start which met the same would end.
+            Err(why) => self.refused(why, "and a node that couldn't read it would not start"),
         }
     }
 
@@ -933,11 +952,18 @@ impl Followed {
                 unsaid("the file")
             );
         } else {
+            // The file names a program the node runs, so a change of
+            // rate never goes without word of that changing with it.
+            let asked = if settings.ask_as(&self.taken) {
+                ","
+            } else {
+                ", the person now asked after"
+            };
             // The outbox asks the pace once for each send, so a wait it
             // was told at the rate before is not shortened by this one.
             said!(
-                "shares over this node's links now go {rates}, as {file} says; a share \
-                 already told how long to wait still waits that long{}",
+                "shares over this node's links now go {rates}{asked} as {file} says; a \
+                 share already told how long to wait still waits that long{}",
                 unsaid("the file")
             );
         }
@@ -983,9 +1009,10 @@ impl Followed {
         } else {
             String::new()
         };
+        // The reason first: it is what whoever wrote the file acts on.
         said!(
-            "{} can't be taken as this node's pace, so shares keep the pace last \
-             read, {next}{unsaid}: {why}",
+            "{} can't be taken as this node's pace: {why}; shares keep the pace last \
+             read, {next}{unsaid}",
             self.file.display()
         );
         self.since = 0;
