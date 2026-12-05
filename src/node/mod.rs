@@ -38122,6 +38122,40 @@ esac
         }
     }
 
+    // 259FDF08 (a4590872): a script that hands its shell to the agent,
+    // an `exec` before it, or sets its variables itself, starts the
+    // agent as much as one naming it bare, and a fence holding none
+    // refuses it.
+    #[test]
+    fn a_fence_holding_no_agent_tells_a_script_that_execs_the_agent() {
+        let script = |script: &str| ["sh", "-c", script].map(str::to_owned).to_vec();
+        for agents in [
+            "exec pi",
+            "exec /run/current-system/sw/bin/pi --session s-wren",
+            "  exec  pi",
+            "env PI_SPAWNER=x pi",
+            "exec env PI_SPAWNER=x PI_OWNER=y /usr/bin/pi tidy",
+        ] {
+            assert!(
+                starts_the_agent(&script(agents), "pi"),
+                "starts the agent: sh -c {agents:?}"
+            );
+        }
+        for commands in [
+            "exec echo pi",
+            "exec",
+            "execpi",
+            "exec env PI_SPAWNER=x",
+            "env PI_SPAWNER=x echo pi",
+            "exec exec pi",
+        ] {
+            assert!(
+                !starts_the_agent(&script(commands), "pi"),
+                "a command, which the fence still holds: sh -c {commands:?}"
+            );
+        }
+    }
+
     // Council 000021 (F17): a start a room raised from no fence to its
     // agent fence, refused there as holding no agent, says the fence the
     // asker named and that the room raised it, as each refusal past the
