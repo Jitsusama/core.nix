@@ -8283,6 +8283,25 @@ mod tests {
             json!({"id": said, "from": "W1W1W1", "to": ["@K1K1K1"], "text": "to a room"}),
         );
         until(&kestrel, |store| store.message(&said).is_some()).await;
+        // What moves of the other worker's session goes between
+        // workers as its stub did.
+        wren.start_here(
+            "wren01",
+            json!({
+                "session": "wren01",
+                "addresses": ["W1W1W1"],
+                "groups": [],
+                "title": "a lane",
+            }),
+            true,
+        );
+        until(&kestrel, |store| {
+            store
+                .presences()
+                .iter()
+                .any(|presence| presence.session == "wren01" && presence.body["title"] == "a lane")
+        })
+        .await;
 
         kestrel_end.abort();
         tern_end.abort();
@@ -8308,6 +8327,10 @@ mod tests {
         assert_eq!(
             to_kestrel["between"]["Message"]["frames"], 1,
             "the message said on the other worker counts as between workers: {to_kestrel}"
+        );
+        assert!(
+            bytes(&to_kestrel["between"]["Patch"]) > 0,
+            "what moved of that session counts with it: {to_kestrel}"
         );
         let to_tern = kept("tern");
         assert!(
