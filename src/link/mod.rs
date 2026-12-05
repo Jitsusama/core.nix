@@ -22512,6 +22512,171 @@ mod tests {
         until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
     }
 
+    // A pass that found presence moving through each reading left
+    // the name off the lane for a change in presence to bring back,
+    // and what moved presence need tell this end nothing more: an
+    // idle lane stayed without its quest's name though nobody held
+    // it (the rounds on #741 and #742, the link cell's rows 13 E and
+    // 14 D). The test owns the clock, as the one of a held word put
+    // again ever less often does: each wait is the one the link asked
+    // for, however busy the machine (the round on this change, 000006
+    // F1, F2, F8 and F16).
+    #[tokio::test(start_paused = true)]
+    async fn a_name_left_off_a_lane_as_presence_moved_comes_back_by_a_look() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, _far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+
+        // The holder ends as presence moves through every reading, and
+        // nothing is told this end after: only looks bring a pass.
+        skiff.move_presence_as_read(true);
+        skiff.start_here("hub001", hub, false);
+        let waits = looks_between_passes(&skiff).await;
+        // The holder's end may bring a pass or two at once, seen here
+        // as one, so the first wait seen is two looks or four.
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert!(
+            (2..most).contains(&waits[0])
+                && waits
+                    .windows(2)
+                    .all(|pair| pair[1] == (2 * pair[0]).min(most)),
+            "each pass with no reading doubles the wait, in looks, to the most: {waits:?}"
+        );
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "and no look gives the name back by a reading made as presence moved"
+        );
+
+        // Presence settles, which tells this end nothing.
+        skiff.move_presence_as_read(false);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+    }
+
+    // A reading that came up short leaves out each file it couldn't
+    // read, so a holder here whose file went unread for a while read
+    // as holding nothing, and its name went to the worker's lane
+    // while it held it still (000006 F3 and F9). Nor did anything
+    // judge the lane again once the file read, which tells this end
+    // nothing (the second round, 000010 F2, F6 and F11).
+    #[tokio::test(start_paused = true)]
+    async fn a_name_isnt_given_back_by_a_reading_that_came_up_short() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub.clone(), true);
+        let (_end, far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+
+        skiff.refuse_presences(&["hub001"]);
+        two_cross(&skiff, &mut lines).await;
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "a holder left out of a short reading keeps its name"
+        );
+
+        // The holder ends unseen and its file reads again, neither
+        // told to this end: only a look brings the name back.
+        skiff.miss_start("hub001", hub, false);
+        skiff.refuse_presences(&[]);
+        until(&skiff, |store| lane_answers_to(store, "QUEST1")).await;
+    }
+
+    // The ten minutes a holder out of reach holds its names for ended
+    // while presence moved through every reading: the time read last
+    // stood, past, so every look brought a pass, whatever wait the
+    // pass before it had asked for (the second round on this change,
+    // 000010 F1, F5, F8 and F12).
+    #[tokio::test(start_paused = true)]
+    async fn a_holders_time_come_as_presence_moves_brings_no_pass_at_every_look() {
+        let skiff = Memory::default();
+        let hub = json!({"session": "hub001", "addresses": ["QUEST1"]});
+        skiff.start_here("hub001", hub, true);
+        let far = json!({"session": "heron1", "addresses": ["QUEST2"], "groups": []});
+        skiff
+            .put_presence("heron1", "heron", &far)
+            .expect("its machine's word of it is kept");
+        let (_end, far_reading, _far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+
+        // Heron is seen out of reach, its ten minutes two seconds
+        // from their end, and a pass reads when they end.
+        let ends = now() + 2_000;
+        let seen = ends - millis(HOLDS_NAMES_OUT_OF_REACH);
+        skiff.miss_unreachable("heron1", "heron", seen - 3_600_000, Some(seen));
+        two_cross(&skiff, &mut lines).await;
+        // Presence moves through every reading from here, and nothing
+        // more is told. The ten minutes are counted by the wall's
+        // clock, which no test owns: what is left of the two seconds
+        // is waited out, the test's own clock standing still.
+        skiff.move_presence_as_read(true);
+        let left = Duration::from_millis(u64::try_from(ends - now()).unwrap_or(0));
+        tokio::task::spawn_blocking(move || std::thread::sleep(left))
+            .await
+            .expect("the ten minutes end");
+        let waits = looks_between_passes(&skiff).await;
+        let most = u128::from(UNSETTLED_LOOKS_MOST);
+        assert!(
+            (2..most).contains(&waits[0])
+                && waits
+                    .windows(2)
+                    .all(|pair| pair[1] == (2 * pair[0]).min(most)),
+            "a holder's time come brings a pass no sooner than the wait asked for: {waits:?}"
+        );
+        assert!(
+            !lane_answers_to(&skiff, "QUEST1"),
+            "and the name another holds here stays off the lane"
+        );
+    }
+
+    /// Starts two sessions here in turn, each once the one before has
+    /// crossed to the worker whose end reads `lines`. A pass judges
+    /// the names kept off a lane before it says presence, so by the
+    /// second's crossing one begun after the first was started has
+    /// judged them.
+    async fn two_cross(
+        skiff: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) {
+        for mark in ["zz-one", "zz-two"] {
+            skiff.start_here(mark, json!({"session": mark, "addresses": []}), true);
+            heard_until(
+                lines,
+                |frame| matches!(frame, Frame::Presence { session, .. } if session == mark),
+            )
+            .await;
+        }
+    }
+
+    /// How many looks lay between each two of the next five passes
+    /// that read presence in `skiff`, by the paused clock, on which a
+    /// pass's readings all come within half a look.
+    async fn looks_between_passes(skiff: &Memory) -> Vec<u128> {
+        let mut seen = skiff.readings_away();
+        let mut passes: Vec<tokio::time::Instant> = Vec::new();
+        let watched = tokio::time::timeout(4 * PATIENCE, async {
+            while passes.len() < 5 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                let read = skiff.readings_away();
+                if read == seen {
+                    continue;
+                }
+                seen = read;
+                let at = tokio::time::Instant::now();
+                match passes.last() {
+                    Some(last) if at - *last <= LOOK_EVERY / 2 => {}
+                    _ => passes.push(at),
+                }
+            }
+        })
+        .await;
+        assert!(watched.is_ok(), "no look judged the name again: {passes:?}");
+        let look = LOOK_EVERY.as_millis();
+        passes
+            .windows(2)
+            .map(|pair| ((pair[1] - pair[0]).as_millis() + look / 2) / look)
+            .collect()
+    }
+
     /// A worker's idle lane, lane01, that says `names` and its own, LANE01,
     /// over a worker's link to `skiff`, once skiff keeps it: the link, and
     /// the worker's end of it, which keeps it up for as long as it is held.
