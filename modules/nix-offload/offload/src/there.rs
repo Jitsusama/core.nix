@@ -399,6 +399,16 @@ impl Asked {
         self
     }
 
+    /// The flake's folder, once its files have moved from the commit this
+    /// run was pinned at: none while they're as that commit has them, and
+    /// none for a run pinned nowhere. A tree git can't commit now reads as
+    /// moved, since nothing says it's still what was pinned.
+    pub fn moved_on(&self, scratch: &Path) -> Option<PathBuf> {
+        let pinned = self.pinned.as_ref()?;
+        let folder = folder_of(&self.flake)?;
+        (tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)).then_some(folder)
+    }
+
     /// `nix build`'s arguments for this, built here.
     fn build(&self) -> Vec<String> {
         self.build_of(&self.read_here(), false)
@@ -6754,11 +6764,7 @@ fn sent_nearby(
         // A nearby machine is sent the tree's files as they stand, so once
         // they've moved from the commit this run is pinned at, it fails
         // rather than build, and be kept as passed at, what wasn't asked.
-        Some(folder)
-            if asked.pinned.as_ref().is_some_and(|pinned| {
-                tree_now(&folder, scratch).as_ref() != Some(&pinned.tree)
-            }) =>
-        {
+        Some(folder) if asked.moved_on(scratch).is_some() => {
             eprintln!(
                 "nix-offload: {} moved on from the commit this run began at, so {} builds \
                  nothing of it; run it again to build it as it is",

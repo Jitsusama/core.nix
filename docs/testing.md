@@ -163,6 +163,12 @@ it and whose pass is never kept. A folder asked for with a query of its own
 (`FOLDER?rev=...`) is read as written and keeps no pass either, since it may
 name another commit than the tree's.
 
+A build here reads the tree's files as they stand when Nix starts, while its
+pass is kept at the commit the run began at. So a tree whose tracked files
+move while it builds here keeps no pass, and the run says so: run it again
+once the tree rests. A lent builder is sent the commit, whatever the tree
+does meanwhile.
+
 `--keep-going` lets every check finish when one fails, so the run names all
 the failures rather than the first. Determinate Nix needs it besides: when a
 check fails while others are still building, it cancels them and then aborts

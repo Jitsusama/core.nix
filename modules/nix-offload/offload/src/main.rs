@@ -1492,7 +1492,8 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // Which of a build that failed passed isn't known, so only a whole
     // that passed is kept.
     if status == 0 {
-        kept.keep(&asked);
+        let here = ran.iter().any(|(.., ran)| ran.on.is_none());
+        kept.keep_as_built(&asked, here, &scratch);
     }
     built(status)
 }
@@ -1959,6 +1960,27 @@ impl Kept {
         );
         there::note_already(journal, now(), &asked, &already);
         asked.without(&already)
+    }
+
+    /// Keep that what was asked passed, unless some of it was built `here`
+    /// and its tree has moved since the run began. A build here reads the
+    /// tree's files as they stand when Nix starts, not the commit the run
+    /// was pinned at, so its pass would be kept where it wasn't built; a
+    /// builder is sent that commit, whatever the tree does meanwhile.
+    fn keep_as_built(&self, asked: &there::Asked, here: bool, scratch: &Path) {
+        let keeps = self.checks.is_some() || self.subtests.is_some();
+        if here
+            && keeps
+            && let Some(folder) = asked.moved_on(scratch)
+        {
+            eprintln!(
+                "nix-offload: {} moved on from the commit this run began at while it built \
+                 here, so its pass isn't kept; run it again to keep it as it is now",
+                folder.display()
+            );
+            return;
+        }
+        self.keep(asked);
     }
 
     /// Keep that what was asked passed.
