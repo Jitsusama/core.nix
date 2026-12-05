@@ -23466,6 +23466,55 @@ mod tests {
             .expect("a name its own way is read to keep is let in over it");
     }
 
+    // A machine known only by what it said it is was looked for in
+    // a listing of the claims, which left out a record that doesn't
+    // read and answered none where the claims can't be listed: its
+    // name then read as new, and was pinned and kept under a second
+    // way (the re-read on #1019, F47 and F50).
+    #[test]
+    fn a_name_known_by_its_record_alone_stays_known_where_that_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let claims = dir.path().join("claims");
+        let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+            .expect("the folders open");
+        for (way, name) in [("lent-link room-1", "tern"), ("lent-link room-2", "gull")] {
+            pinned(&folders, Some(&OnceLock::new()), Some(way), name)
+                .expect("a name new to the store is pinned");
+            folders
+                .put_machine(&facts::measure(name, &facts::Sources::nowhere()))
+                .expect("it said what it is");
+        }
+        let said_over = |way: &str, name: &str| {
+            let named = OnceLock::new();
+            let refused = pinned(&folders, Some(&named), Some(way), name);
+            (refused.map_err(|why| why.to_string()), named.get().cloned())
+        };
+        // A record that doesn't read is a machine's all the same.
+        std::fs::write(claims.join("gull.machine"), "{").expect("its record cut short");
+        let (refused, named) = said_over("lent-link room-3", "gull");
+        let why = refused.expect_err("a machine whose record doesn't read was let in anew");
+        assert!(why.contains("another way in reaches"), "it says why: {why}");
+        assert_eq!(named, None, "gull was pinned all the same");
+        assert_eq!(folders.named_over("lent-link room-3"), None);
+
+        // Root lists past a mode, so only another account sees the
+        // claims go unlisted.
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let mode = |mode: u32| {
+            let mode = std::os::unix::fs::PermissionsExt::from_mode(mode);
+            std::fs::set_permissions(&claims, mode).expect("the claims' mode set");
+        };
+        mode(0o300);
+        let unlisted = said_over("lent-link room-3", "tern");
+        mode(0o700);
+        let (refused, named) = unlisted;
+        refused.expect_err("a machine known by its record was let in anew, the claims unlisted");
+        assert_eq!(named, None, "tern was pinned all the same");
+        assert_eq!(folders.named_over("lent-link room-3"), None);
+    }
+
     // The name a given way in pinned lived in memory alone, so a node
     // started again knew no machine by it till a link over it came up,
     // and a machine stopped meanwhile never brings one up.
