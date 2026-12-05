@@ -3,6 +3,10 @@
 //! a standing hold and its thread stay at the top, and one a week old
 //! goes, with each read marker and staged write as old, once as the
 //! node starts and each hour after.
+//!
+//! Long because its cases are all of it: each builds a mesh on disk,
+//! by its own messages, days, markers and refusals, and walks a node's
+//! tidy over it by what the node's log then says.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
