@@ -6633,10 +6633,11 @@ person puts the file away while the node is down, or the node can't
 take it up as it starts, what changes held goes with the mark. Where
 a build from before the mark is started over the file, it writes the
 file again without it, and a newer build then tells what that one
-kept unmarked until the worker's account next says what it found, as
-a room's reader does at every reading. A cell told so takes it as a
-pointer to read the source by its own reach, never as proof of what
-the source holds.
+kept unmarked until the worker's account next says what it found:
+no sooner than its next reading that holds a line, since a reading
+that holds none is never said. A cell told so takes it as a pointer
+to read the source by its own reach, never as proof of what the
+source holds.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
