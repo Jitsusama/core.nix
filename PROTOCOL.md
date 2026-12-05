@@ -702,7 +702,10 @@ same code, each line a JSON value:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. At
+    wrote a refusal since. Those it asked another machine's node to
+    make and kept a line of (see A Carry an Orchestrator Orders) are
+    among them, each `left`, since that node answered that it carried.
+    At
     most 200 cross at once, coming to at most 256 KiB as JSON; a sender
     with more sends its newest that fit, and an end told more refuses
     them and keeps what it held. They cross only where both hellos say
@@ -2937,6 +2940,24 @@ judged it, since a steer giving `by` is refused. It holds no `why`,
 `asker`, `chain` or `source`, since the person gives no reason and is
 asked by nobody. Its quest is the one whose record the node serves
 holds the session running here, never the quest its presence claims.
+Where the quest's sessions run on another machine, the one-act carry
+is asked of that machine's node through the link, which keeps it so.
+Once that node answers that it carried, the node that asked keeps a
+line too, in `carries-asked.jsonl` beside `carries.jsonl`, of each
+session the answer names by address that it saw living there in that
+quest itself as it asked: `at` when the answer came, `by` `person`,
+`session` the id it holds that session under, never one the answer
+gives, its `address`, `quest`, `from` that machine, and `to` the
+machine the ask named, whatever the answer names. An address two
+sessions went by there keeps no line, nor does a session whose
+presence doesn't name the id it is held under, nor any past the first
+sixteen an answer names; the log counts those the answer named that
+kept none. A carry that failed or was refused
+keeps no line, nor does one whose answer never came, as where the
+link dropped while it waited, though its session may have gone all
+the same. These lines are told with the node's own carries, each by
+its time, as `left`, and nothing settles by them; where the file
+can't be read none of them is told, the log saying so once.
 A carry naming no machine but this one, or of a session no quest's
 record holds running here, is carried with no line, since nothing
 settles a carry without its quest, and the node's log says why, as
@@ -7050,7 +7071,10 @@ want once it has room. Four such refusals are said for a machine in a
 minute, counted from the first, in the log and to their sessions. The
 log says once in that minute that the rest wait: they are not refused,
 and each look after judges those still wanted again, four more
-refused a minute and one put where it has room by then. One kept out
+refused a minute and one put where it has room by then. Where no
+session says a word, the judgement of the sessions each minute brings
+that look, so the rest are judged within a minute of that minute's
+end. One kept out
 only by an ask told to stop, as
 a want is that its session raises as it lowers its last, waits until
 that has gone and is put then. A session is known by its id,
@@ -7067,7 +7091,10 @@ are, where that carry took it from the machine it asked from to the
 one it is said on, was ordered no earlier than the want was raised,
 both by that machine's clock, and is told as left on and not refused.
 A link tells no carries to or from a worker or a lent machine, so a
-session carried off one is not known to have moved. A run so left is
+session carried off one is known to have moved only where this node
+asked that machine's node to carry it, as the person's one-act carry
+does, and kept its line, timed by this node's clock as the answer
+came; a carry that machine's own node ordered is not. A run so left is
 sent `TERM` as a lowered one is, though no link
 reach the machine it asked from to say the session went, as when that
 room was let go, since its answer goes only where it was asked from,
