@@ -25021,7 +25021,7 @@ mod tests {
     // a room could read only the quests its room held, so one that had to
     // read the quest under its own asked a person to share it. A quest is
     // asked of the machine that made the room, which answers by what it
-    // gave that room (KP0L6A 07601f76).
+    // gave that room (KP0L6A 07601f76, b40fb479).
     #[tokio::test]
     async fn a_worker_is_answered_a_quest_it_was_given_by_the_node_of_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -25062,11 +25062,10 @@ mod tests {
         assert_eq!(
             answers.get(&1),
             Some(&Err(
-                "skiff answers tern for a quest it was given, one under such a quest, and one \
-                 above a quest it was given and may not write, and this is none of them: what \
-                 a quest tern may write names above it is tern's own word. Ask for a share of \
-                 it"
-                .to_owned()
+                "skiff answers tern for a quest it was given that is shared still, and for \
+                 one under such a quest, and this is neither. Nothing above a quest is \
+                 answered yet. Ask for a share of it"
+                    .to_owned()
             )),
             "a quest of skiff's it wasn't given is refused, in words that name none"
         );
@@ -25079,6 +25078,16 @@ mod tests {
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
         );
+        // An answer's turn is let go as its line is written, so asks one
+        // after another each have one, however many came before.
+        for ask in 3..6 {
+            says(&mut far_writing, &[quest_asked(ask, given)]).await;
+            let answer = started_for(&mut lines, &[ask]).await.remove(&ask);
+            assert!(
+                matches!(answer, Some(Ok(Response::Hypha(_)))),
+                "an ask after one answered has a turn: {answer:?}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -25139,17 +25148,16 @@ mod tests {
             "a peer is answered none, though the quest was given to a worker of its name"
         );
 
-        // A worker hears an end that has yet to say what it declares, and
-        // answers it no quest, as it does nothing else such an end asks.
+        // A machine that declares a worker hears an end that has yet to
+        // say what it declares, and answers it no quest, as it does
+        // nothing else such an end asks; once the end says, it is
+        // answered as its way in has it.
         let kept = dir.path().join("unsaid");
         let (near, far) = tokio::io::duplex(1 << 16);
         let store = Memory::default();
-        let _end = declaring_end(
-            (&store, "skiff"),
-            near,
-            (&kept, true),
-            quests_given_to_tern(&kept, &[given]),
-        );
+        let here = quests_given_to_tern(&kept, &[given]);
+        let _asks = quests_node(&kept.join("node.sock"));
+        let _end = end_declaring((&store, "skiff"), near, (&kept, true), (here, true));
         let (far_reading, mut far_writing) = tokio::io::split(far);
         says(&mut far_writing, &asked(tern_opening(None))).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -25159,6 +25167,34 @@ mod tests {
                 "skiff answers no quest for tern until it says what it declares".to_owned()
             )),
             "an end yet to say what it declares is answered no quest"
+        );
+        let declared = [tern_declaring(Some(declares(false))), quest_asked(2, given)];
+        says(&mut far_writing, &declared).await;
+        let answer = started_for(&mut lines, &[2]).await.remove(&2);
+        assert!(
+            matches!(answer, Some(Ok(Response::Hypha(_)))),
+            "and is answered once it has said: {answer:?}"
+        );
+
+        // An end with no node's socket in hand answers none.
+        let kept = dir.path().join("nodeless");
+        let here = quests_given_to_tern(&kept, &[given]);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(Memory::default(), &realm("skiff"), worker, Some(here), None).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &asked(tern_opens_taking(true))).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        assert_eq!(
+            started_for(&mut lines, &[1]).await.remove(&1),
+            Some(Err("skiff answers no quest over this link".to_owned())),
+            "a link whose end holds no node's socket answers no quest"
         );
     }
 

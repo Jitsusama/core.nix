@@ -314,3 +314,20 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+/// What the tests of a turn held until its line is written, and of a
+/// node waited on no longer than a time, are written against: neither
+/// does anything yet.
+impl Answering {
+    /// Lets go of the turn of an answer the link has now written.
+    pub(super) fn crossed(&self) {
+        let _ = self;
+    }
+
+    /// It, waiting on its node no longer than `within` for an answer.
+    #[cfg(test)]
+    fn within(self, within: Duration) -> Self {
+        let _ = within;
+        self
+    }
+}
