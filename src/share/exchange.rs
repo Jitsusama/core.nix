@@ -12647,6 +12647,65 @@ mod tests {
         );
     }
 
+    // Our council on the second cut, 5 December: a quest gone full
+    // dropped all that was asked of the worker, which is all a leaving
+    // worker is held by, so one at its bound was let go holding the
+    // files this machine refused, and they went with it.
+    #[test]
+    fn a_worker_at_its_bound_is_waited_on_for_what_was_refused() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({"attachments/big.bin": most});
+        tern_wrote(&skiff, most, &wrote);
+
+        tern_sends(&mut near, "past.txt", "p");
+
+        assert_eq!(
+            skiff.read("attachments/past.txt"),
+            None,
+            "one past the bound isn't taken"
+        );
+        let (files, quests) = near.waiting_on();
+        assert!(
+            files >= 1
+                && quests
+                    .iter()
+                    .any(|quest| quest.contains("past what a worker may write")),
+            "and the worker is waited on for it, never let go holding it: {quests:?}"
+        );
+        let told = near.findings();
+        assert!(
+            told.iter().all(|draft| !draft.text.contains("past.txt")),
+            "the quest's sessions are told nothing in the worker's words"
+        );
+        let ledgers = skiff.places.ledgers();
+        let stopped = near.stop(&ledgers, QUEST, "its share stops");
+        stopped.expect("stopped");
+        assert_eq!(
+            near.waiting_on().0,
+            0,
+            "and a quest shared no longer is waited on for nothing"
+        );
+    }
+
+    // The same council: a path this disk can't write made each folder
+    // it names before the write of its file failed, and a file never
+    // written is never counted, so a worker made folders without number
+    // at no cost to its bound.
+    #[test]
+    fn a_workers_path_too_long_to_write_makes_no_folder() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let record = skiff.places.quests.join(QUEST);
+
+        tern_sends(&mut near, &format!("d1/d2/{}", "x".repeat(250)), "x");
+        tern_sends(&mut near, &format!("{}f.txt", "e/".repeat(600)), "x");
+
+        assert!(
+            !record.join("attachments/d1").exists() && !record.join("attachments/e").exists(),
+            "neither a name nor a path longer than a worker may write makes a folder"
+        );
+    }
+
     // F18 too: a README's sessions are joined each against every other,
     // so a worker's README of many thousands held the quest's ledger for
     // as long as the worker cared to make it. Where either copy is past
