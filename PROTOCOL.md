@@ -861,7 +861,17 @@ The lines are:
     Have, the talks the sending end follows that no stage has ended and
     that were written within a day, with how many bytes of each it has,
     so the other end carries on with those whose files are on its
-    machine, across a dropped link.
+    machine, across a dropped link. An end no worker by its way in
+    is told them as the link opens only where the word is sure to
+    be wanted: it made the sending machine, or that machine is no
+    worker by what it declares, or the other end has said it is
+    none. A machine that declares itself a worker says none to
+    another that does, which would drop them, and the names of a
+    room's talks are no sibling's to hear. Where either has yet to
+    say what it is the telling waits for that word, and is made at
+    the next look once the other end says it is no worker. An end
+    whose hello takes no facts never says what it is, so it is
+    told only by a machine that is no worker or one it made.
 12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
     byte `from` on to the end of a whole line, looked for each second:
@@ -875,7 +885,10 @@ The lines are:
     carried, as does a day with nothing written. What a file holds
     past such a stage crosses only while the link that carried the
     stage stands: the other end asks for no more of a talk whose copy
-    holds one.
+    holds one as a link opens. One it asks for again within the
+    link, for a reply that left its copy short, is followed anew,
+    until a stage past where it asked from ends it or a day passes
+    with nothing written.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -1334,7 +1347,19 @@ Three seams shape a link:
   presence that came up short judges no talk a worker's own: a
   reply is dropped by it, and what it would have told of as the
   link opens is told at the first look a whole one is read by,
-  however many talks are open. A link
+  however many talks are open. A reading that fails outright is
+  judged by no more: a reply is dropped by it, the telling and the
+  asking wait for one that is made, the log says so once, and no
+  look at talks ends the link by it; a reading made to say presence,
+  as a change, a keep and a link's opening make, ends it still. A
+  reply that leaves this end's copy short of what it
+  carried, as one that began past the copy's end or one this end
+  couldn't write, has its talk asked for again the same way,
+  whatever the other end is, so the talk doesn't go silent while
+  the link stands; while the writing in a talk fails the next ask
+  for that talk waits a look, then two, doubling to eight. It is
+  asked for so though the copy holds a `replied` or `failed` stage,
+  and the other end then holds no stage against it. A link
   judges a message to a group by the presences kept, so a worker is
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names

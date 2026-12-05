@@ -36,6 +36,15 @@ struct Opened {
     claimed: Arc<Mutex<BTreeSet<String>>>,
 }
 
+/// Whether a reading made away from the node's thread is made, or
+/// fails outright, as one whose task is lost does.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Readings {
+    #[default]
+    Made,
+    Lost,
+}
+
 #[derive(Default)]
 struct Held {
     messages: BTreeMap<String, Value>,
@@ -125,6 +134,8 @@ struct Held {
     moves_as_read: bool,
     /// How many readings have been made away from the node's thread.
     readings_away: usize,
+    /// Whether a reading made away from the node's thread is made.
+    readings: Readings,
     /// The sessions whose presence can't be read for now, as a file a
     /// disk refuses for a while: a reading leaves each out and says it
     /// came up short.
@@ -307,6 +318,13 @@ impl Memory {
         });
         self.held().holdings_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
+    }
+
+    /// Has each reading made away from the node's thread `fail`
+    /// outright from here on, as one whose task is lost does, or read
+    /// again.
+    pub fn fail_readings(&self, fail: bool) {
+        self.held().readings = if fail { Readings::Lost } else { Readings::Made };
     }
 
     /// Has the presence of each of `sessions` refuse to be read from
@@ -653,6 +671,11 @@ impl Store for Memory {
     }
 
     fn reading_away(&self) -> Arc<Reading> {
+        let readings = self.held().readings;
+        assert!(
+            readings == Readings::Made,
+            "a reading fails outright, as it was asked to"
+        );
         let reading = self.reading();
         let mut held = self.held();
         held.readings_away += 1;
