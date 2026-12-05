@@ -229,6 +229,11 @@ struct Counted {
     /// Whether the next presence read is refused by permission, as a
     /// file this account may not open is.
     refusing_shut: std::sync::atomic::AtomicBool,
+    /// The presence file each read of which fails, and how, for as long
+    /// as it is named here.
+    failing: Mutex<Option<(String, io::ErrorKind)>>,
+    /// Each read tried of the file `failing` names.
+    tried: AtomicU64,
     /// Whether the next listing of the presence folder is refused, as for
     /// a while.
     refusing_listing: std::sync::atomic::AtomicBool,
@@ -246,6 +251,21 @@ type Own = (Arc<Facts>, Arc<Value>);
 struct Records {
     read: Vec<(Arc<Value>, Option<Arc<Facts>>)>,
     whole: bool,
+    /// When a file read as none is next tried, so no reading made of
+    /// these stands past it.
+    again: Option<Instant>,
+}
+
+#[cfg(test)]
+impl Counted {
+    /// How a read of the presence file `name` fails, where a test has
+    /// it fail, counting the try.
+    fn fails(&self, name: &str) -> Option<io::ErrorKind> {
+        let failing = self.failing.lock().unwrap_or_else(PoisonError::into_inner);
+        let (_, kind) = failing.as_ref().filter(|(named, _)| named == name)?;
+        self.tried.fetch_add(1, Ordering::Relaxed);
+        Some(*kind)
+    }
 }
 
 #[cfg(test)]
@@ -398,6 +418,12 @@ impl Folders {
     /// read, and none kept of one gone; each shared, not copied, with what
     /// reads it.
     fn presence_records(&self) -> Records {
+        self.presence_records_at(Instant::now())
+    }
+
+    /// [`Self::presence_records`] as of `now`, which nothing of it is
+    /// yet timed by.
+    fn presence_records_at(&self, _now: Instant) -> Records {
         // What was kept is shared, not taken, and the lock let go before
         // the scan, which looks at every file for as long as a contended
         // disk takes: held across it, every other reader of presence
@@ -423,6 +449,7 @@ impl Folders {
             return Records {
                 read: Vec::new(),
                 whole: false,
+                again: None,
             };
         };
         #[cfg(test)]
@@ -447,6 +474,7 @@ impl Folders {
             return Records {
                 read: read_of(&kept),
                 whole: false,
+                again: None,
             };
         };
         // The one place what a presence says of its session is read from
@@ -482,7 +510,7 @@ impl Folders {
             } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
                 Some(io::ErrorKind::PermissionDenied)
             } else {
-                None
+                self.counted.fails(&name)
             };
             #[cfg(not(test))]
             let refused: Option<io::ErrorKind> = None;
@@ -511,7 +539,11 @@ impl Folders {
         }
         let read = read_of(&seen);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
-        Records { read, whole }
+        Records {
+            read,
+            whole,
+            again: None,
+        }
     }
 
     /// Tells a test that shut the scan gate that a scan began, then waits
@@ -535,7 +567,7 @@ impl Folders {
     fn read_presences(&self) -> Made {
         let boot = boot_id();
         let ended = self.ended_processes().clone();
-        let Records { read, whole } = self.presence_records();
+        let Records { read, whole, again } = self.presence_records();
         let read: Vec<(Arc<Facts>, Arc<Value>)> = read
             .into_iter()
             .filter_map(|(body, facts)| Some((facts?, body)))
@@ -587,7 +619,8 @@ impl Folders {
             // ask: a session parked never writes its own again, so no
             // change would bring it back.
             until: if whole {
-                self.judged_until()
+                let judged = self.judged_until();
+                again.map_or(judged, |again| again.min(judged))
             } else {
                 Instant::now()
             },
@@ -2701,6 +2734,10 @@ mod tests {
             1,
             "a file made unreadable drops out"
         );
+        assert!(
+            folders.presence_records().whole,
+            "of a reading that is whole"
+        );
         std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o644);
         fs::set_permissions(&two, mode).expect("made readable again");
         let titles: Vec<Value> = folders
@@ -2734,15 +2771,12 @@ mod tests {
             );
         }
         // As the read path's own failures arrive, through rustix. A file
-        // this account may not open is mended by a change to it as well.
-        for shut in [rustix::io::Errno::ACCESS, rustix::io::Errno::PERM] {
-            let refused = kept_from(stamp, Err(io::Error::from(shut)));
-            assert!(
-                refused.is_some_and(|one| one.body.is_none()),
-                "{shut} is kept unread until its stamp moves"
-            );
-        }
+        // this account may not open may open with nothing about it
+        // changed, as where an access policy refused it, so it is tried
+        // again as the rest are, though at a slow pace from the first.
         for passing in [
+            rustix::io::Errno::ACCESS,
+            rustix::io::Errno::PERM,
             rustix::io::Errno::MFILE,
             rustix::io::Errno::NFILE,
             rustix::io::Errno::NOMEM,
@@ -3351,6 +3385,152 @@ mod tests {
         let read = store.reading();
         assert_eq!(holds(&read).len(), 4, "the next opens it again");
         assert!(read.whole, "and is whole");
+    }
+
+    /// The sessions `store` reads at a scan of its presence folder made
+    /// `seconds` after `start`, in order, and whether the scan was
+    /// whole.
+    fn scanned(store: &Folders, start: Instant, seconds: u64) -> (Vec<String>, bool) {
+        let records = store.presence_records_at(start + Duration::from_secs(seconds));
+        let mut sessions: Vec<String> = records
+            .read
+            .iter()
+            .filter_map(|(body, _)| body["session"].as_str().map(str::to_owned))
+            .collect();
+        sessions.sort();
+        (sessions, records.whole)
+    }
+
+    /// What [`scanned`] answers where it read `sessions` and was `whole`.
+    fn read_as(sessions: &[&str], whole: bool) -> (Vec<String>, bool) {
+        let sessions = sessions.iter().map(|one| (*one).to_owned()).collect();
+        (sessions, whole)
+    }
+
+    /// How many lines said so far hold `words`.
+    fn said_with(words: &str) -> usize {
+        crate::lines::said()
+            .iter()
+            .filter(|line| line.contains(words))
+            .count()
+    }
+
+    #[tokio::test]
+    async fn a_presence_that_stays_unread_stops_leaving_readings_short_and_is_tried_again() {
+        // Proves one file the disk fails on for good costs its own cell
+        // alone: a reading it leaves short stops every gathering, and a
+        // minute of those lowers every sense on the machine. So past
+        // half a minute of failing as it stands, it is read as none in a
+        // reading that is whole, named once with its error, and tried
+        // again each half minute, since its file may never change.
+        let (_dir, store) = store();
+        for session in ["s-near", "s-bad"] {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        }
+        let fails = |how: Option<io::ErrorKind>| {
+            *store.counted.failing.lock().expect("the knob") =
+                how.map(|kind| ("s-bad.json".to_owned(), kind));
+        };
+        let tried = || store.counted.tried.load(Ordering::Relaxed);
+        let start = Instant::now();
+        fails(Some(io::ErrorKind::Other));
+        let short = read_as(&["s-near"], false);
+        let whole = read_as(&["s-near"], true);
+        assert_eq!(scanned(&store, start, 0), short, "short while it may pass");
+        assert_eq!(scanned(&store, start, 29), short, "for half a minute");
+        assert_eq!(said_with("s-bad.json"), 0, "and nothing is said of it yet");
+        assert_eq!(
+            scanned(&store, start, 31),
+            whole,
+            "past that it is read as none, in a reading that is whole"
+        );
+        assert_eq!(said_with("s-bad.json"), 1, "and its file is named");
+        let before = tried();
+        assert_eq!(
+            store
+                .presence_records_at(start + Duration::from_secs(40))
+                .again,
+            Some(start + Duration::from_secs(61)),
+            "a reading made of it stands no longer than until its next try"
+        );
+        assert_eq!(scanned(&store, start, 45), whole, "whole still");
+        assert_eq!(tried(), before, "with the file not tried again so soon");
+        assert_eq!(scanned(&store, start, 62), whole, "and half a minute on");
+        assert_eq!(tried(), before + 1, "when it is tried again");
+        assert_eq!(said_with("s-bad.json"), 1, "it is named once");
+        fails(None);
+        assert_eq!(scanned(&store, start, 70), whole, "not before its turn");
+        assert_eq!(
+            scanned(&store, start, 93),
+            read_as(&["s-bad", "s-near"], true),
+            "its file untouched, it is read at the first try that reads"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_refused_by_permission_is_tried_again_with_its_file_untouched() {
+        // Proves a refusal that lifts with nothing about the file changed,
+        // as an access policy's does, doesn't leave a parked session, which
+        // never writes its presence again, unread until the node restarts.
+        let (_dir, store) = store();
+        for session in ["s-near", "s-bad"] {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        }
+        let shut = ("s-bad.json".to_owned(), io::ErrorKind::PermissionDenied);
+        *store.counted.failing.lock().expect("the knob") = Some(shut);
+        let start = Instant::now();
+        let whole = read_as(&["s-near"], true);
+        assert_eq!(scanned(&store, start, 0), whole, "whole at once");
+        assert_eq!(said_with("s-bad.json"), 1, "its file named");
+        let before = store.counted.tried.load(Ordering::Relaxed);
+        assert_eq!(scanned(&store, start, 10), whole, "and soon after");
+        assert_eq!(
+            store.counted.tried.load(Ordering::Relaxed),
+            before,
+            "with the file not tried again so soon"
+        );
+        *store.counted.failing.lock().expect("the knob") = None;
+        assert_eq!(
+            scanned(&store, start, 31),
+            read_as(&["s-bad", "s-near"], true),
+            "its file untouched, it is read once the refusal lifts"
+        );
+        assert_eq!(said_with("s-bad.json"), 1, "and was named once");
+    }
+
+    #[tokio::test]
+    async fn a_reading_that_comes_up_short_says_why_at_most_once_a_minute() {
+        // Proves the one line before a stopped gathering has a cause
+        // beside it in the log, and that a folder failing at every scan
+        // can't fill the log with it.
+        let (_dir, store) = store();
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        let start = Instant::now();
+        let unlisted = |seconds: u64| {
+            store
+                .counted
+                .refusing_listing
+                .store(true, Ordering::Release);
+            scanned(&store, start, seconds).1
+        };
+        assert!(!unlisted(0), "a listing refused leaves the scan short");
+        assert_eq!(
+            said_with("came up short"),
+            1,
+            "which is said, with why: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(said_with("listed"), 1, "naming the listing");
+        assert!(!unlisted(10), "short again");
+        assert_eq!(said_with("came up short"), 1, "it isn't said again so soon");
+        assert!(!unlisted(61), "and a minute on");
+        assert_eq!(said_with("came up short"), 2, "it is");
     }
 
     #[tokio::test]
