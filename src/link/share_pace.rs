@@ -1701,98 +1701,140 @@ mod tests {
         stuck.join().expect("the link that asked");
     }
 
-    /// Holds a pace to when a link that gave up on its ask of it says
-    /// so, for the test below: whether one is said is the pace's, the
-    /// links asking it. Our council on the outbox's bound of its asks
-    /// (F26, F27, F32): each link kept its own mark that it gave up,
-    /// so an unbroken run of give-ups was said once in a link's life,
-    /// a way told since that hung as the last did went unsaid, and
-    /// every link said the node's one trouble. Its second round (F21,
-    /// F22, F27): an ask of the way before, given up on after a
-    /// telling, spent the new way's line, and a way that worked and
-    /// then never answered again went unsaid inside the hour.
-    fn a_give_up_is_said_as_it_is_news() {
-        use std::sync::mpsc;
-        /// The person a pace asks after, slow to answer, with what
-        /// hears them asked and what lets them answer.
-        fn slow() -> (Box<dyn Presence>, mpsc::Receiver<()>, mpsc::Sender<bool>) {
-            let (asked, asking) = mpsc::channel();
-            let (answer, answering) = mpsc::channel();
-            let presence = Slow {
-                asked,
-                answer: answering,
-            };
-            (Box::new(presence), asking, answer)
-        }
-        /// A link's ask of `pace` at `now`, out once this returns. The
-        /// bound is a guard against a hang, not a time judged.
-        fn out(
-            pace: &Arc<Pace>,
-            asking: &mpsc::Receiver<()>,
-            now: Duration,
-        ) -> thread::JoinHandle<Duration> {
-            let pace = Arc::clone(pace);
-            let link = thread::spawn(move || pace.owed_at(1, now));
-            asking
-                .recv_timeout(Duration::from_secs(60))
-                .expect("the link asks after the person");
-            link
-        }
+    /// The person a pace asks after, slow to answer, with what hears
+    /// them asked and what lets them answer.
+    fn slow() -> (
+        Box<dyn Presence>,
+        std::sync::mpsc::Receiver<()>,
+        std::sync::mpsc::Sender<bool>,
+    ) {
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (answer, answering) = std::sync::mpsc::channel();
+        let presence = Slow {
+            asked,
+            answer: answering,
+        };
+        (Box::new(presence), asking, answer)
+    }
+
+    /// A link's ask of `pace` at `now`, out once this returns. The
+    /// bound is a guard against a hang, not a time judged.
+    fn out(
+        pace: &Arc<Pace>,
+        asking: &std::sync::mpsc::Receiver<()>,
+        now: Duration,
+    ) -> thread::JoinHandle<Duration> {
+        let pace = Arc::clone(pace);
+        let link = thread::spawn(move || pace.owed_at(1, now));
+        asking
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the link asks after the person");
+        link
+    }
+
+    /// An ask of `pace` at `now` that answers at once, as `answer`
+    /// lets its person: one in time, which no link gave up on.
+    fn answered_in_time(
+        pace: &Pace,
+        asking: &std::sync::mpsc::Receiver<()>,
+        answer: &std::sync::mpsc::Sender<bool>,
+        now: Duration,
+    ) {
+        answer.send(true).expect("the pace holds the person asked");
+        let _: Duration = pace.owed_at(1, now);
+        asking.recv().expect("the person was asked");
+    }
+
+    /// `minutes` since a pace began.
+    fn minutes(minutes: u64) -> Duration {
+        at(60 * minutes)
+    }
+
+    // Holds a pace to when a link that gave up on its ask of it says
+    // so: whether one is said is the pace's, the links asking it. Our
+    // council on the outbox's bound of its asks (F26, F27, F32): each
+    // link kept its own mark that it gave up, so an unbroken run of
+    // give-ups was said once in a link's life, a way told since that
+    // hung as the last did went unsaid, and every link said the
+    // node's one trouble. Its second round (F21, F22, F27): an ask of
+    // the way before, given up on after a telling, spent the new
+    // way's line, and a way that worked and then never answered again
+    // went unsaid inside the hour. Its third (F20, F21, F23): this
+    // rode in another test, unseen by the red-first gate; its answer
+    // in time fell an hour after the last line, so nothing held that
+    // it made the next news; and a way that stalled now and then was
+    // said at every stall.
+    #[test]
+    fn an_ask_given_up_on_is_said_as_it_is_news() {
         let rates = Rates {
             here: RATE,
             away: None,
         };
-        let minutes = |minutes: u64| at(60 * minutes);
         let (person, asking, answer) = slow();
         let pace = Arc::new(Pace::new(rates, person));
-        assert!(!pace.says_given_up_at(at(0)), "with no ask out, none is");
+        let says = |now: Duration| pace.says_given_up_at(now);
+        assert!(!says(at(0)), "with no ask out, none is");
 
         let link = out(&pace, &asking, at(0));
-        assert!(pace.says_given_up_at(at(16)), "the first is said");
-        assert!(!pace.says_given_up_at(at(17)), "once, whoever gives up");
+        assert!(says(at(16)), "the first is said");
+        assert!(!says(at(17)), "once, whoever gives up");
         answer.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
 
-        // The answer came late, so the next given up on isn't news.
+        // The answer came late, so the next given up on isn't news,
+        // however long past the quarter it is.
         let link = out(&pace, &asking, minutes(30));
-        assert!(!pace.says_given_up_at(minutes(30) + at(16)));
-        assert!(!pace.says_given_up_at(minutes(60) + at(15)));
+        assert!(!says(minutes(30) + at(16)));
+        assert!(!says(minutes(60) + at(15)));
         assert!(
-            pace.says_given_up_at(minutes(60) + at(16)),
+            says(minutes(60) + at(16)),
             "one an hour after the last said is said"
         );
+        assert!(!says(minutes(60) + at(17)), "and once");
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        // An ask no link gave up on answers: the way works again. The
+        // next given up on is half an hour after the last line, so only
+        // that answer has it said.
+        answered_in_time(&pace, &asking, &answer, minutes(91));
+        let link = out(&pace, &asking, minutes(92));
         assert!(
-            !pace.says_given_up_at(minutes(120) + at(15)),
-            "and the hour begins anew at the one said"
+            says(minutes(92) + at(16)),
+            "one after an answer that came in time is said inside the hour"
         );
         answer.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
 
-        // An ask no link gave up on answers: the way works again.
-        answer.send(true).expect("the pace holds the person asked");
-        let _: Duration = pace.owed_at(1, minutes(121));
-        asking.recv().expect("the person was asked");
-        let old = out(&pace, &asking, minutes(122));
+        // A way that works and stops by turns is news each time, and
+        // is held to a line a quarter of an hour all the same.
+        answered_in_time(&pace, &asking, &answer, minutes(93));
+        let old = out(&pace, &asking, minutes(94));
         assert!(
-            pace.says_given_up_at(minutes(122) + at(16)),
-            "one after an answer that came in time is said inside the hour"
+            !says(minutes(94) + at(16)),
+            "one a quarter of an hour or less after the last line goes unsaid, news or not"
+        );
+        assert!(!says(minutes(107) + at(15)));
+        assert!(
+            says(minutes(107) + at(16)),
+            "and is said once the quarter has passed, its ask still out"
         );
 
         let (person, asking, again) = slow();
-        pace.retold_at(rates, person, minutes(123));
+        pace.retold_at(rates, person, minutes(108));
         assert!(
-            !pace.says_given_up_at(minutes(123)),
-            "an ask of the way before, given up on once told again, isn't said"
+            !says(minutes(108)),
+            "with no ask of the way told since out, none is"
         );
-        let link = out(&pace, &asking, minutes(124));
+        let link = out(&pace, &asking, minutes(109));
         assert!(
-            pace.says_given_up_at(minutes(124) + at(16)),
-            "one of the way told since is said inside the hour"
+            says(minutes(109) + at(16)),
+            "one of the way told since is said inside the quarter"
         );
-        assert!(!pace.says_given_up_at(minutes(124) + at(17)), "and once");
-        assert!(!pace.says_given_up_at(minutes(184) + at(15)));
+        assert!(!says(minutes(109) + at(17)), "and once");
+        assert!(!says(minutes(169) + at(15)));
         assert!(
-            pace.says_given_up_at(minutes(184) + at(16)),
+            says(minutes(169) + at(16)),
             "the hour runs from the one said of the way told since"
         );
         answer
@@ -1800,6 +1842,84 @@ mod tests {
             .expect("the old way's link waits on its answer");
         old.join().expect("the link that asked the way before");
         again.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+    }
+
+    /// How many lines the pace said for itself of an ask still out, on
+    /// this test's thread.
+    fn still_out_said() -> Vec<String> {
+        crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("the node's ask after the person has been out"))
+            .collect()
+    }
+
+    // Our council on the outbox's bound of its asks, third round (F24):
+    // a link that ended while it waited on its ask gave up nowhere, so
+    // a way that then never answered was never said, each later send
+    // finding the ask out and waiting on nothing.
+    #[test]
+    fn an_ask_no_link_gives_up_on_is_said_by_the_pace_as_a_send_finds_it_still_out() {
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let (person, asking, answer) = slow();
+        let pace = Arc::new(Pace::new(rates, person));
+        let link = out(&pace, &asking, at(0));
+        let _: Duration = pace.owed_at(1, at(29));
+        assert_eq!(
+            still_out_said(),
+            Vec::<String>::new(),
+            "an ask out under twice what an answer holds for is left to its link to say"
+        );
+        let _: Duration = pace.owed_at(1, at(31));
+        let said = still_out_said();
+        assert_eq!(said.len(), 1, "one out that long is said: {said:?}");
+        assert!(
+            said[0].contains("has been out 31s") && said[0].contains("mark, seen and call"),
+            "saying how long, and what it asks: {said:?}"
+        );
+        let _: Duration = pace.owed_at(1, at(32));
+        let _: Duration = pace.owed_at(1, minutes(60) + at(30));
+        assert_eq!(still_out_said().len(), 1, "and once an hour");
+        let _: Duration = pace.owed_at(1, minutes(60) + at(31));
+        assert_eq!(still_out_said().len(), 2, "anew each hour it is still out");
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+    }
+
+    // The same round (F19): a way that answered late and then, inside
+    // the hour, never answered again was given up on once, unsaid, and
+    // nothing gave up on it again.
+    #[test]
+    fn an_ask_given_up_on_unsaid_is_said_by_the_pace_once_the_hour_has_passed() {
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        let (person, asking, answer) = slow();
+        let pace = Arc::new(Pace::new(rates, person));
+        let link = out(&pace, &asking, at(0));
+        assert!(pace.says_given_up_at(at(16)));
+        answer.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        let link = out(&pace, &asking, minutes(30));
+        assert!(
+            !pace.says_given_up_at(minutes(30) + at(16)),
+            "its link gives up inside the hour, unsaid"
+        );
+        let _: Duration = pace.owed_at(1, minutes(45));
+        assert_eq!(still_out_said(), Vec::<String>::new(), "as it is to a send");
+        let _: Duration = pace.owed_at(1, minutes(60) + at(16));
+        let said = still_out_said();
+        assert_eq!(said.len(), 1, "until the hour has passed: {said:?}");
+        assert!(
+            said[0].contains("has been out 1816s"),
+            "saying how long: {said:?}"
+        );
+        answer.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
     }
 
@@ -1819,8 +1939,6 @@ mod tests {
             "bytes counted unasked are waited out by the send after them"
         );
         assert_eq!(asked.load(Ordering::SeqCst), 0, "and nobody is asked after");
-
-        a_give_up_is_said_as_it_is_news();
     }
 
     // Round council-20261204T200358558-000013: both tests of bytes

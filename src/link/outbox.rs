@@ -1022,6 +1022,89 @@ mod tests {
         );
     }
 
+    // Our council on the bound of the names kept, third round: each
+    // line of asks let go was said once in a link's life, so an end
+    // that filled the asks kept a second time, hours on, had its asks
+    // let go with nothing said.
+    #[test]
+    fn asks_let_go_are_said_anew_each_time_the_asks_kept_fill() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        for filled in 1..=2 {
+            for at in 0..MOST_ASKED + 2 {
+                outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+            }
+            // One read makes room for one, and the next is let go
+            // unsaid: the asks kept haven't all been read since.
+            assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
+            outbox.ask(wanted("b", 0));
+            outbox.ask(wanted("b", 1));
+            while given(&mut outbox).is_some() {}
+            assert_eq!(
+                crate::lines::said().len(),
+                filled,
+                "asks let go for want of room are said once each time the asks kept fill"
+            );
+        }
+        let long = |at: usize| format!("{}{at}", "a".repeat(1024 * 1024));
+        for filled in 1..=2 {
+            for at in 0..17 {
+                outbox.ask(wanted(&long(at), 0));
+            }
+            assert!(matches!(given(&mut outbox), Some(Next::Read(_))));
+            outbox.ask(wanted(&long(17), 0));
+            outbox.ask(wanted(&long(18), 0));
+            while given(&mut outbox).is_some() {}
+            let said = crate::lines::said();
+            assert_eq!(
+                said.len(),
+                2 + filled,
+                "as are those let go for the bytes the names kept take"
+            );
+            assert!(said.last().is_some_and(|line| line.contains("names")));
+        }
+    }
+
+    // The same round: an ask whose own names pass the most bytes kept
+    // was said to be let go "until some are read", which is never true
+    // of it, and spent the line of asks that do wait on a read.
+    #[test]
+    fn an_ask_whose_own_names_pass_the_most_bytes_kept_is_said_as_such_once_a_link() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        let over = "a".repeat(16 * 1024 * 1024 + 1);
+        outbox.ask(wanted(&over, 0));
+        outbox.ask(wanted(&over, 1));
+        assert_eq!(given(&mut outbox), None, "neither is kept");
+        // Counted and matched rather than compared: nothing said
+        // carries a name, and a failure mustn't print one.
+        let said = crate::lines::said();
+        assert_eq!(said.len(), 1, "it is said once");
+        assert!(
+            said[0].starts_with("the link to skiff was asked for a file whose own names")
+                && !said[0].contains("until some are read"),
+            "as an ask no read makes room for: {:?}",
+            said[0].get(..120)
+        );
+        let long = |at: usize| format!("{}{at}", "a".repeat(1024 * 1024));
+        for at in 0..17 {
+            outbox.ask(wanted(&long(at), 0));
+        }
+        let said = crate::lines::said();
+        assert_eq!(
+            said.len(),
+            2,
+            "asks that wait on a read have their own line"
+        );
+        assert!(said[1].contains("until some are read"));
+        while given(&mut outbox).is_some() {}
+        outbox.ask(wanted(&over, 2));
+        assert_eq!(given(&mut outbox), None, "it is let go still");
+        assert_eq!(
+            crate::lines::said().len(),
+            2,
+            "and unsaid, however many asks were read since"
+        );
+    }
+
     // Our council on the bound of the names kept (F24): only the file
     // was ever long, so a bound that left the quest uncounted passed,
     // though the other end chooses both; the ask past the bound
@@ -2009,6 +2092,59 @@ mod tests {
         );
     }
 
+    // Our council on the outbox's bound of its asks, third round
+    // (F25): an ask of the way before given up on while an ask of the
+    // way told since was out was said as that way's trouble, of a way
+    // that might yet answer, and marked its ask late.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_of_the_way_before_given_up_on_says_nothing_of_one_out_the_way_told_since() {
+        let rates = Rates {
+            here: u64::MAX,
+            away: None,
+        };
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_before, ended) = std::sync::mpsc::channel();
+        let pace = Arc::new(Pace::new(rates, Box::new(NeverAnswers { asked, ended })));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person");
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_since, ended) = std::sync::mpsc::channel();
+        pace.retold(rates, Box::new(NeverAnswers { asked, ended }));
+        // Another link asks the way told since, which never answers
+        // either, before the first gives up.
+        let mut other = Outbox::new(Some(Arc::clone(&pace)), "tern");
+        other.keep(piece("b", 0, "abcd"));
+        assert_eq!(given(&mut other), None, "its piece waits on its pace");
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person the way told since");
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        assert_eq!(
+            given_once_waited_out(&mut outbox).await,
+            Next::Goes(piece("a", 0, "abcd")),
+            "the piece goes once its ask has been out too long"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said.is_empty(),
+            "giving up on the way before says nothing of the way told since: {said:?}"
+        );
+        assert_eq!(
+            given_once_waited_out(&mut other).await,
+            Next::Goes(piece("b", 0, "abcd")),
+            "the other link's piece goes once its own ask has been out too long"
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [line] if line.starts_with("the link to tern wasn't told")),
+            "which the link that asked the way told since says: {said:?}"
+        );
+    }
+
     // The same finding (F20), for the two places a link gives up on an
     // ask whose file went with an ask of the other end's: as it next
     // looks, and once it has ended.
@@ -2430,11 +2566,18 @@ mod tests {
             Some(all),
             "what names every quest goes ahead of another quest's piece"
         );
+        // Our council on what an ask sends ahead (F7): nothing held
+        // that a share carrying no file asks no pace as it goes ahead.
+        assert!(
+            outbox.unheard.is_empty(),
+            "what carries no file is asked of no pace"
+        );
         assert_eq!(
             given(&mut outbox),
             Some(held),
             "then what it holds of its own"
         );
+        assert!(outbox.unheard.is_empty(), "nor is what it holds");
         assert_eq!(given(&mut outbox), Some(own));
         assert_eq!(given(&mut outbox), Some(Next::Goes(carry(1, QUEST))));
         assert_eq!(
