@@ -1002,7 +1002,8 @@ The lines are:
     among them, each `left`, since that node answered that it carried.
     So is each it is asking another machine's node to make, from
     before the ask is sent until that node answers or the link to it
-    ends: `at` when it asked, `by` `person`, `quest`, `from`, `to` and
+    ends, a day at most: `at` when it asked, `by` `person`, `quest`,
+    `from`, `to` and
     `left` false, with no `session`, since which sessions go is that
     node's to answer. It is kept in neither of the node's carry files,
     so a node started again tells it no more, and an end that reads

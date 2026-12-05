@@ -761,6 +761,27 @@ fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unrea
     }
 }
 
+/// A carry this node is asking another machine's node to make, as it
+/// is told ([`Shared::tell_asking`]). Dropped, its line is out of
+/// what is told from the next telling on, so an ask dropped as it
+/// waits leaves none told past the minute.
+struct AskingCarry {
+    /// The carries this node is asking for, this one among them.
+    asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The line told of this one.
+    line: serde_json::Value,
+}
+
+impl Drop for AskingCarry {
+    fn drop(&mut self) {
+        let asking = self.asking.lock();
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(this) = asking.iter().position(|one| *one == self.line) {
+            asking.remove(this);
+        }
+    }
+}
+
 /// The lines [`said_lapsed`] says of `lapsed`, in order.
 fn lapsed_lines(
     lapsed: &[chain::Lapsed],
@@ -7108,7 +7129,8 @@ impl<S: Store> Shared<S> {
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
     /// went, and those it is asking them to make now
-    /// ([`Self::tell_asking`]), none of them left; and lets go of those
+    /// ([`Self::tell_asking`]), none of them left or asked over a day
+    /// ago; and lets go of those
     /// another machine told of once no link has carried it for a day.
     ///
     /// It reads each carry's handover files every time, which is cheap at
@@ -7132,8 +7154,8 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         let asking = asking.into_iter().filter_map(|line| {
-            let at = line.get("at")?.as_str()?.parse().ok()?;
-            Some((at, line))
+            let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
+            (at >= since).then_some((at, line))
         });
         // The newest first, as each is read, whichever file kept it.
         let mut told: Vec<_> = here.chain(asked).chain(asking).collect();
@@ -9040,7 +9062,7 @@ impl<S: Store> Shared<S> {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
-            self.asking_over(&asking);
+            self.asking_over(asking);
             return carried;
         }
         let shares = self
@@ -9061,7 +9083,10 @@ impl<S: Store> Shared<S> {
     /// the machine `from` to `to` that it is about to ask `from`'s node
     /// to make, until that ask is over ([`Self::asking_over`]): timed
     /// now, as the person's, naming no session, since which go is that
-    /// node's to answer, and not left. What is given back is the line.
+    /// node's to answer, and not left. What is given back takes the
+    /// line out of what is told as it is dropped, so an ask dropped as
+    /// it waits is told no more from the next telling, and one never
+    /// answered is told for a day at most.
     /// It is in the store before the ask is sent, so each link that
     /// tells this node's carries has it to say while that node
     /// carries, which is before that node answers; nothing orders the
@@ -9069,27 +9094,27 @@ impl<S: Store> Shared<S> {
     /// carries: a node stopped as it waits has no answer to keep
     /// either, and what it last told stands in the store only until
     /// its first telling once it starts again.
-    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> serde_json::Value {
+    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> AskingCarry {
         let line = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(), "by": "person",
             "quest": quest, "from": from, "to": to, "left": false,
         });
         let asking = self.carries_asking.lock();
-        (asking.unwrap_or_else(std::sync::PoisonError::into_inner)).push(line.clone());
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        asking.push(line.clone());
+        drop(asking);
         self.tell_carries();
-        line
+        AskingCarry {
+            asking: Arc::clone(&self.carries_asking),
+            line,
+        }
     }
 
-    /// Tells no more of the carry `line` says this node was asking
+    /// Tells no more of the carry this node was `asking`
     /// ([`Self::tell_asking`]), as the node it asked has answered or
     /// the link to it has ended, whatever the answer kept: the lines
     /// of what left, where it kept any, are told from before this.
-    fn asking_over(&self, line: &serde_json::Value) {
-        let asking = self.carries_asking.lock();
-        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(this) = asking.iter().position(|one| one == line) {
-            asking.remove(this);
-        }
+    fn asking_over(&self, asking: AskingCarry) {
         drop(asking);
         self.tell_carries();
     }
