@@ -211,6 +211,10 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium receptors wants SOURCE` prints what the machine's cells
   want read of a source such as `changes`, a unit a line and nothing
   of which cell wants it, so a receptor reads once for them all.
+  `mycelium receptors found SOURCE` takes what it read, a line a
+  unit, and the node tells each cell what moved of what it senses;
+  `mycelium sensed --cell ADDRESS` prints what a cell was told, to
+  that cell alone, so no cell reads the source itself.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

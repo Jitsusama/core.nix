@@ -6601,10 +6601,9 @@ read to at most 8 MiB and parsed once each time it changes: its
 `wanting` list is walked whole, and only the first 32 wants of the
 kind are read.
 
-No node answers a sense yet. When one does, a receptor says each field
-of its source by a name a term's key can be, 1 to 16 lowercase letters,
-so a source whose own names hold a digit or an underscore is given
-names of letters by its receptor.
+A receptor says each field of its source by a name a term's key can
+be, 1 to 16 lowercase letters, so a source whose own names hold a
+digit or an underscore is given names of letters by its receptor.
 
 The first source is `changes`, a change under review wherever it is
 hosted. Its unit is `changes/HOST/OWNER/NAME/NUMBER`, the repository
@@ -6664,6 +6663,87 @@ a sense that names `failed` in a term: all of them to one that asks
 what changed of them, `on=failed`, and to one that names some,
 `failed=lint`, only those it named. Every other sense is told the
 count `failing` alone.
+
+A receptor hands what it read to the node with `mycelium receptors
+found SOURCE`, a line a unit on its input, at most 1024 to an ask. The
+node takes them only from the person's own login, as it tells any
+process that asks: a service of the person's account that is no
+agent's unit is one. A cell's word of what a change holds is never
+taken, since it would be told to other cells as the source's; on a
+machine no person works on every process is an agent's, so nothing is
+taken there. `changes` is the one source a node keeps anything of.
+
+A line of a unit no sense here is of is dropped. One that is none of
+its source's is refused whole and the rest are still taken. The
+command prints how many units moved, held what they held, weren't
+wanted or were refused, and says each reason once. It ends 1 where any
+line was refused or the node didn't answer, and 64 for a word that
+can't be a source.
+
+The node keeps what each wanted change holds. Where a line moves it,
+each sense that takes what moved is told: one of that unit or above
+it, whose `on` names a field that moved where it names any, and whose
+other terms each name a value the change now holds. What a sense is
+told changed is cut to the fields it is shown, so a change of names it
+isn't shown is no word to it. A sense newly taken is told at once how
+each change beneath it stands, where its terms take what the change
+holds, with nothing marked as changed. A sense of one change is ended
+once that change is; a sense above it goes on. A sense its source can
+never answer is refused as it is gathered, saying why.
+
+Each sense has a record of what it was told: the latest of each unit,
+of at most 50 units, the one told longest ago going first. Records are
+numbered by one count a node, each by the count it last moved at. A
+record goes with its sense. A change that ended is kept as it ended,
+so said again it is no change. What a change holds goes once no sense
+is of it, or once no receptor has said it for a day, as where its
+receptor stopped reading it without saying it ended.
+
+A cell reads its records with `mycelium sensed --cell ADDRESS`, a
+JSON line a sense:
+
+```json
+{"cell": "5GV2AH", "want": "sense@1",
+ "said": "changes/git.example/jsama/tern on=checks",
+ "state": "taken", "why": null, "seq": 14,
+ "told": [{"unit": "changes/git.example/jsama/tern/12", "seq": 14,
+           "at": "2026-12-04T19:00:00Z", "changed": ["checks"],
+           "fields": {"checks": "failing", "failing": "2"}}]}
+```
+
+`state` is `taken`, `refused`, with `why`, or `ended`. Each unit told
+carries the count it was told at, and `fields` what the sense is shown
+of what the unit holds now, a count as its digits and the names as a
+list. `--after N` leaves out the records that haven't moved since the
+count N, a `seq` read before. A cell that reads a `seq` below the one
+it holds reads again from none, since its node began the count again.
+What a record holds of a unit is its source's words, and in the names
+a stranger's, never the node's own: a cell takes it as outside data.
+
+The node answers only the session that is that cell: the one proved
+to ask, as the session a run's work trees stand in is proved, whose
+presence here goes by that address. An address is no secret, so naming
+one proves nothing, and any other asker is told why it holds none and
+nothing of the cell; the command then ends 77. It ends 69 where no
+node answers, or one of a build before this does.
+
+A harness's own tool asks as its host's own child, below no
+pi-spawner, and names its session in `PI_SESSION_ID`. Where this node
+takes that host's word, the session so named among those the host
+proves is answered. A host may start a command its agent chose the
+same way, so a session told only by that name reads the records of
+units the table opens to every cell, which any session it might name
+could sense itself, and of senses refused; and none of a unit open to
+some fences only. A command below a pi-spawner is told its spawner's
+session, whatever it names.
+
+What changes hold, and the count, rest in `sensed.json` in the
+receptors' folder, written whole beside it and moved over it, for the
+node's account alone. No cell, sense or record rests there. A node
+that starts again counts on from it, takes what it holds as known, and
+tells each sense afresh how things stand. It reads what rests as a
+receptor's lines, so nothing else is taken from that file. Nothing of
+the tray is served by the daemon interface or crosses a link.
 
 ### Forages
 
