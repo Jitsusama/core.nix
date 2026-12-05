@@ -99,6 +99,7 @@ impl Guard {
             tried: BTreeSet::new(),
             stale_listing: false,
             refused: BTreeSet::new(),
+            revived: BTreeSet::new(),
             holding: None,
             owners_at: None,
             produced: Vec::new(),
@@ -110,7 +111,7 @@ impl Guard {
             held_ended: false,
             collect: false,
             collect_rest: None,
-            deletes_rest: None,
+            delete_rest: crate::band::DeleteRest::default(),
             left_by_collect: BTreeSet::new(),
             dedupe_out: None,
             dedupe_failed: None,
@@ -237,8 +238,8 @@ impl Guard {
         let mut due = Vec::new();
         let mut forgot = false;
         let heard = self.system_heard;
-        let writers_held = self.writers_held;
         let spaced = self.surveys_spaced(tick.wall);
+        let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
             let Ok(space) = crate::sys::space(&watched.path) else {
                 watched.space = None;
@@ -246,6 +247,7 @@ impl Guard {
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
             watched.band = thresholds.band(&space, watched.band);
+            self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             watched.space = Some(space);
             forgot |= healthy_ends_rest(watched, &mut self.memory);
@@ -271,7 +273,7 @@ impl Guard {
             // turn; the system's own upkeep goes on.
             let driven =
                 matches!(decision, Decision::Reach(_)) && spoken_for(self.hearing.as_ref(), device);
-            let waits = held_off(writers_held, watched.band);
+            let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
                 due.push((device, decision, thresholds));
             }

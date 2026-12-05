@@ -4,7 +4,9 @@
 //! `needs` was asked of the change (`gated.rs`). A head behind main may
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
-//! ([`speakers`]).
+//! ([`speakers`]). Before any of it, the merge-net asked is the one
+//! main builds (`built.rs`), and after it, each VM test `needs` named
+//! passed at the head (`passes.rs`).
 //!
 //! On 8 November four checks were red on main by 11:00. changed-checks
 //! named each at its merge, but one branch was built before main gained
@@ -13,6 +15,9 @@
 //! commit (`/var/lib/nix-offload-passed/COMMIT` where its keeper stands,
 //! else `~/.local/state/nix-offload/passed/COMMIT`), which keeps a line
 //! for each changed-checks run sent that passed, with its arguments.
+
+pub mod built;
+pub mod passes;
 
 use std::env;
 use std::fs;
@@ -326,11 +331,34 @@ pub fn record_of(commit: &str) -> Option<PathBuf> {
     Some(offload_state()?.join("passed").join(commit))
 }
 
-/// What nix-offload kept as passed at `commit`, or nothing.
-pub fn record(commit: &str) -> String {
-    record_of(commit)
+/// What passed at `commit`: nix-offload's lines for it in `own`, then
+/// those brought from another machine under the net's state at `root`
+/// (`passes.rs`), each on a line of its own. Until 5 December only the
+/// VM tests' passes were read from what was brought, so a gate counted
+/// only on the machine that merged, and every gate a seat was asked
+/// for waited its turn on that seat's one machine. A changed-checks run
+/// another machine kept for the commit counts as one kept here does.
+pub fn record_in(own: Option<&Path>, root: &Path, commit: &str) -> String {
+    let own = own
         .and_then(|file| fs::read_to_string(file).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let brought = passes::brought_at(root, commit);
+    let between = if own.is_empty() || own.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{own}{between}{brought}")
+}
+
+/// What passed at `commit`, here or brought from another machine, or
+/// nothing ([`record_in`]).
+pub fn record(commit: &str) -> String {
+    record_in(
+        record_of(commit).as_deref(),
+        &crate::state::State::from_env().root,
+        commit,
+    )
 }
 
 #[cfg(test)]

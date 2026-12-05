@@ -12,8 +12,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::figures::{self, Item};
+use crate::joels::JoelCan;
 use crate::said::{Said, fill};
-use crate::session::{self, JoelCan, Session};
+use crate::session::{self, Session};
 use crate::standing::{self, Stands};
 use crate::tree::{self, Laid, Member};
 

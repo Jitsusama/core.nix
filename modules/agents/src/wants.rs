@@ -1,8 +1,9 @@
 //! What each session asks Joel, as For You's Needs You lists it: one
 //! `want` record per session running or parked whose want is truly his
-//! (`session::asks_joel`), never one whose want is an action, since that's
+//! (`joels::asks_joel`), never one whose want is an action, since that's
 //! one of its own items, which For You lists itself (Holding.wanting),
-//! nor one asking for a secret, which is put to him where he can say yes.
+//! nor one asking for a secret, which is put to him where his yes
+//! releases it, wherever that is set up (joels.rs says where).
 //! Each says what it asked, since when, whether it's parked, and the
 //! answers it offers to a single question (harness #1394), the one it
 //! recommends first, so the shell reads them rather than parsing every
@@ -31,7 +32,8 @@ use serde_json::{Value, json};
 
 use crate::acts;
 use crate::clock;
-use crate::session::{self, JoelCan, Lives, Session};
+use crate::joels::{self, JoelCan};
+use crate::session::{Lives, Session};
 
 /// The kind of a session's want record.
 pub const KIND: &str = "want";
@@ -201,7 +203,7 @@ pub fn records(
     let mut wanting: Vec<(String, Value)> = sessions
         .iter()
         .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .filter(|one| session::asks_joel(one.presence(), joel_can))
+        .filter(|one| joels::asks_joel(one.presence(), joel_can))
         .filter_map(|one| {
             let wants = one.presence()?.get("wants")?;
             if wants["kind"] == "action" {

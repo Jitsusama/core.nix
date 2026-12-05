@@ -237,7 +237,35 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. When no
+running what it names is enough. `ready` refuses before any of this when
+the merge-net asked isn't the one main builds: the program knows each
+source file it was built from, as git names it, and says which main
+holds otherwise, so a lane landing its own change can't be answered by
+rules main has left; the refusal gives the `nix build` that builds
+main's. And it refuses a head until each VM test `needs` named for it
+has a pass kept at the commit being merged: one kept at an earlier
+commit of the same change ran another tree, and doesn't count. A test
+named to run whole is passed by
+its whole check alone, built at a clean tree with `nix-offload there --here`;
+one named for the subtests that reach the change is passed by that too,
+or by subtests of it sent with `run-subtests --there` and at least one
+word, since a run with none only lists them. Only a `needs` this same
+merge-net answered, at a clean tree against origin's main, keeps names a
+pass is held against: after any other, `ready` says to ask again. A
+pass made on another machine counts once that machine's lines for the
+commit, from nix-offload's record of what passed, are copied into
+`passed-elsewhere/COMMIT` under the net's state folder, since a timing
+test runs alone on a quiet machine. The gate's own run counts the same
+way: a machine that merges reads another's changed-checks run from the
+lines brought there, and `needs`, asked on the machine that merges,
+reads what that run named, so a gate needn't wait its turn on the one
+machine that merges. A test main's quarantine list names
+whole is said and not held; one it names subtests of is held as any
+other. Built alone it keeps no whole pass while those fail;
+`changed-checks --build` at the clean tree builds it whole, excuses a
+failure in those alone as the net does, and keeps its pass.
+Neither record is signed: they keep a lane from forgetting a test, not
+from lying about one. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. It looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored

@@ -437,6 +437,9 @@ pub struct Deleted {
     /// Whether it stopped before running Nix again for another process
     /// writing Nix's database, leaving what was left for later.
     pub put_off: bool,
+    /// The paths Nix called alive, which it will refuse until they die
+    /// again, as a listing would say.
+    pub alive: Vec<String>,
 }
 
 /// Whether a delete failed because the listing its batch came from is
@@ -487,6 +490,7 @@ pub fn delete(
                 refused: forbidden,
                 ran,
                 put_off,
+                alive,
             });
         }
         let mut argv: Vec<&OsStr> = vec![nix.as_os_str()];
@@ -513,6 +517,7 @@ pub fn delete(
                 refused: forbidden,
                 ran,
                 put_off: false,
+                alive,
             });
         }
         let revived = said

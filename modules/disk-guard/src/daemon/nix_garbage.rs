@@ -1,5 +1,6 @@
 //! Nix's garbage, generations and store deduplication as the guard runs
-//! them: when a listing is due, how deletes rest, and the store's floor.
+//! them: when a listing is due, when the garbage's own pass goes, and the
+//! store's floor.
 
 use super::hearing::spoken_for;
 use super::{GARBAGE, Guard, held_off};
@@ -9,7 +10,6 @@ use crate::decide::Decision;
 use crate::dedupe::Deduped;
 use crate::garbage::{BATCH_BYTES, Batch, GC_TIMEOUT, Listing};
 use crate::generations::Boot;
-use crate::host::Deletes;
 use crate::journal::Line;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
@@ -93,15 +93,6 @@ pub(super) const COLLECT_FIRST_REST: f64 = 120.0;
 
 pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 
-/// How many times its own length the guard rests after a pass's delete
-/// before another short of nearly full, so deleting takes at most a fifth
-/// of the store's time. Nix ends every delete reading each entry of its
-/// links folder, whatever it deleted: on 21 November a machine's guard
-/// made 97 deletes, one pass's three finishing five to eight minutes
-/// apart, and one freeing 408 bytes nine minutes after the one before.
-/// Past nearly full the batches go back to back, room coming first.
-pub(super) const DELETE_REST: f64 = 4.0;
-
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes at most a
 /// tenth of the guard's time, kept with the listing so a restart rests
@@ -176,6 +167,7 @@ impl Guard {
                 }
                 self.collect = true;
                 self.stale_listing = false;
+                self.revived.clear();
                 if self.batches(&listing, now).iter().any(|batch| !batch.kept) {
                     self.upkeep_due();
                 }
@@ -204,9 +196,11 @@ impl Guard {
         let Some(watched) = self.watched.get(&device) else {
             return;
         };
-        if (watched.band < Band::NearlyFull && self.deletes_resting(now))
-            || held_off(self.writers_held, watched.band)
-        {
+        let unpaid = self.delete_rest.unpaid();
+        let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
+            && self.delete_rest.resting(now)
+            && !self.pays_through_rest(watched.band, now);
+        if rested || held_off(self.writers_held, watched.band) {
             // Looked at again once the rest is over.
             self.collect = true;
             return;
@@ -250,23 +244,6 @@ impl Guard {
                 .flat_map(|batch| batch.paths)
                 .collect()
         })
-    }
-
-    /// Whether Nix's deletes still rest after the last at `now`.
-    pub(super) fn deletes_resting(&self, now: f64) -> bool {
-        self.deletes_rest.is_some_and(|until| now < until)
-    }
-
-    /// Rests Nix's deletes [`DELETE_REST`] times as long as a pass's last
-    /// took, from when the pass ended, and has the garbage looked at again
-    /// once a pass kept some for that rest or for another writer, as the
-    /// garbage's own rest allows, whatever kind of pass it was.
-    pub(super) fn rest_deletes(&mut self, tick: &Tick, deletes: Deletes) {
-        if let Some(took) = deletes.last {
-            let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
-            self.deletes_rest = Some(ended + DELETE_REST * took);
-        }
-        self.collect |= deletes.again;
     }
 
     /// Rests the garbage's own passes once one left every path it was
@@ -505,6 +482,9 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
+        // What came alive holds back what it refers to as a root does, as
+        // Nix would refuse that too.
+        roots.extend(self.revived.iter().cloned());
         let held = listing.held_back(&roots);
         let batches = listing.batches(
             |dead| {

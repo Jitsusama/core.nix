@@ -314,6 +314,10 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     }
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    if let Some(said) = ready::built::older_than(&main) {
+        eprintln!("merge-net: {said}");
+        return Ok(ExitCode::FAILURE);
+    }
     let holds = |older: &str, newer: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", older, newer])
@@ -368,7 +372,10 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 /// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
 /// was asked of it, and refuse it until then.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
-    if needs_heard(commit, main, passes, files) {
+    if let Some(heard) = needs_heard(commit, main, passes, files) {
+        if !ready::passes::each_passed(commit, main, &heard) {
+            return ExitCode::FAILURE;
+        }
         mark_skipped_macs(commit, passes);
         // A change held for an earlier gate sharing its files stays held,
         // rather than board the train and land ahead of it.
@@ -430,20 +437,24 @@ fn mark_skipped_macs(commit: &str, passes: &[&str]) {
 /// November #4653 merged at a rebase onto #4770, which added the rule
 /// that its initrd moved, after needs had been asked only at commits
 /// whose base lacked it.
-fn needs_heard(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
+fn needs_heard(
+    commit: &str,
+    main: &str,
+    passes: &[&str],
+    files: &[String],
+) -> Option<gated::Heard> {
     let judge = rules::heard::Judge::at(main, files);
     let speaks = |head: &str, list: Option<&str>| judge.speaks(head, list);
     let mut asked: Vec<&str> = passes.to_vec();
     asked.push(commit);
-    if gated::asked(&asked, &speaks) {
-        return true;
-    }
-    let records = ready::recent_records();
-    let earlier = earlier::same::same_change(commit, main, files, &records, patch_id);
-    gated::asked(
-        &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
-        &speaks,
-    )
+    gated::heard(&asked, &speaks).or_else(|| {
+        let records = ready::recent_records();
+        let earlier = earlier::same::same_change(commit, main, files, &records, patch_id);
+        gated::heard(
+            &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
+            &speaks,
+        )
+    })
 }
 
 /// What to do about `commit`, which must run again: wait for the run
@@ -536,8 +547,12 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
         ready::Before::Unchecked => eprintln!(
             "merge-net: no changed-checks run that built what it named passed at {}, or at \
              an earlier commit of the same change; run changed-checks there, committed so \
-             it's sent, and merge again",
-            short(commit)
+             it's sent, and merge again. Where another machine ran it, copy that machine's \
+             record of the commit (passed/COMMIT in nix-offload's state folder) into {}, \
+             making the folder, ask merge-net needs here, which reads what that run named, \
+             and merge again",
+            short(commit),
+            ready::passes::brought(&State::from_env().root, commit).display()
         ),
     }
     Ok(ExitCode::FAILURE)

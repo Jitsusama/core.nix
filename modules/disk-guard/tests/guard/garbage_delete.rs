@@ -10,11 +10,14 @@ use std::path::Path;
 
 /// A `nix` whose `store delete` refuses the whole call in Nix's words when
 /// any path it's given is marked alive, deleting none, as Determinate Nix
-/// 3.21 does, and otherwise deletes them all; it notes each time it's run.
-/// Like Nix it looks at the paths in order of their names, which in the
-/// store is their hashes', and names the first it finds alive. The paths
-/// come on its standard input, one a line, and nowhere else.
-fn deleting_nix(dir: &Path) -> std::path::PathBuf {
+/// 3.21 does, and otherwise deletes them in turn; it notes each time it's
+/// run. Like Nix it looks at the paths in order of their names, which in
+/// the store is their hashes', and names the first it finds alive. A path
+/// marked refused stops it there as the system refusing Nix does, and one
+/// marked as breaking stops it failing otherwise, each keeping what it
+/// deleted before. The paths come on its standard input, one a line, and
+/// nowhere else.
+pub(crate) fn deleting_nix(dir: &Path) -> std::path::PathBuf {
     script(
         &dir.join("nix"),
         &format!(
@@ -29,7 +32,15 @@ fn deleting_nix(dir: &Path) -> std::path::PathBuf {
                  exit 1\n\
                fi\n\
              done\n\
-             rm -r \"$@\"\n",
+             for p in $(printf '%s\\n' \"$@\" | sort); do\n\
+               if [ -e \"$p.refused\" ]; then\n\
+                 echo \"error: fchmodat \\\"$p/Applications/X.app\\\": Operation not \
+                 permitted\" >&2\n\
+                 exit 1\n\
+               fi\n\
+               [ -e \"$p.breaks\" ] && {{ echo 'error: unexpected end-of-file' >&2; exit 1; }}\n\
+               rm -r \"$p\"\n\
+             done\n",
             dir.join("runs").display()
         ),
     );
@@ -209,6 +220,7 @@ fn a_batch_left_with_nothing_isnt_put_off_for_a_writer() {
         !deleted.put_off,
         "put off a batch with nothing left: {deleted:?}"
     );
+    assert!(deleted.ran, "Nix ran: {deleted:?}");
 }
 
 #[test]
@@ -235,19 +247,101 @@ fn a_name_holding_a_space_is_never_given_to_nix() {
 fn deletes_are_spaced_short_of_nearly_full_but_not_for_the_guards_own_forecast() {
     use disk_guard::band::{Band, spaces_deletes};
     assert!(
-        spaces_deletes(Band::Filling, None),
+        spaces_deletes(Band::Filling, None, false),
         "an ask or upkeep on a filling disk went unspaced"
     );
     assert!(
-        spaces_deletes(Band::Filling, Some(Band::Filling)),
+        spaces_deletes(Band::Filling, Some(Band::Filling), false),
         "the guard's own pass on a filling disk went unspaced"
     );
     assert!(
-        !spaces_deletes(Band::Filling, Some(Band::NearlyFull)),
+        !spaces_deletes(Band::Filling, Some(Band::NearlyFull), false),
         "a forecast of nearly full was spaced, using up its lead"
     );
     assert!(
-        !spaces_deletes(Band::NearlyFull, None),
-        "a nearly full disk was spaced"
+        !spaces_deletes(Band::NearlyFull, None, false),
+        "a nearly full disk was spaced after a delete that paid"
     );
+}
+
+#[test]
+fn nearly_full_deletes_are_spaced_after_ones_that_took_too_little_but_not_critically_full() {
+    use disk_guard::band::{Band, spaces_deletes};
+    assert!(
+        spaces_deletes(Band::NearlyFull, None, true),
+        "a nearly full disk deleted again at once after deletes that took too little"
+    );
+    assert!(
+        spaces_deletes(Band::NearlyFull, Some(Band::NearlyFull), true),
+        "the guard's own nearly full pass deleted again at once after ones that took too little"
+    );
+    assert!(
+        !spaces_deletes(Band::NearlyFull, Some(Band::CriticallyFull), true),
+        "a forecast of critically full was spaced, using up its lead"
+    );
+    assert!(
+        !spaces_deletes(Band::CriticallyFull, None, true),
+        "a critically full disk was spaced"
+    );
+    assert!(
+        !spaces_deletes(Band::Healthy, Some(Band::CriticallyFull), true),
+        "a forecast of critically full on a healthy disk was spaced"
+    );
+    // A forecast's lead is used up by a rest, and the flag is never set
+    // short of nearly full, so a filling disk forecast to cross goes at once.
+    assert!(
+        !spaces_deletes(Band::Filling, Some(Band::NearlyFull), true),
+        "a forecast of nearly full from a filling disk was spaced"
+    );
+}
+
+#[test]
+fn only_a_delete_made_nearly_full_that_took_little_starts_the_rest_and_one_that_pays_ends_it() {
+    use disk_guard::band::{Band, DELETE_PAYS, unpaid_after};
+    let little = Some(4096);
+    assert!(
+        unpaid_after(false, Band::NearlyFull, little),
+        "a nearly full delete that took little left the next unrested"
+    );
+    for band in [Band::Healthy, Band::Filling, Band::CriticallyFull] {
+        assert!(
+            !unpaid_after(false, band, little),
+            "a delete made {band:?} started a nearly full rest, arriving there untold"
+        );
+        assert!(
+            !unpaid_after(true, band, None),
+            "a rest carried on through a pass made {band:?}"
+        );
+    }
+    assert!(
+        !unpaid_after(true, Band::NearlyFull, Some(DELETE_PAYS)),
+        "a delete the listing sized at the floor kept the rest"
+    );
+    assert!(
+        unpaid_after(false, Band::NearlyFull, Some(DELETE_PAYS - 1)),
+        "just under the floor paid"
+    );
+    // A delete that failed, was refused, put off, or held or come alive
+    // whole took nothing, and so says nothing of what the garbage frees.
+    assert!(
+        unpaid_after(true, Band::NearlyFull, None),
+        "a pass whose delete took nothing ended the rest"
+    );
+    assert!(
+        !unpaid_after(false, Band::NearlyFull, None),
+        "a pass whose delete took nothing started a rest, blaming what the guard doesn't take"
+    );
+}
+
+#[test]
+fn a_rest_for_little_is_four_times_the_delete_at_most_half_an_hour_and_one_short_of_it_isnt_cut() {
+    use disk_guard::band::{DELETE_REST, UNPAID_LONGEST_REST, delete_rest};
+    crate::assert_exactly(delete_rest(2.0, true), 8.0);
+    crate::assert_exactly(delete_rest(449.0, true), 1796.0);
+    crate::assert_exactly(delete_rest(1800.0, true), UNPAID_LONGEST_REST);
+    crate::assert_exactly(UNPAID_LONGEST_REST, 1800.0);
+    // Short of nearly full a delete that ran to its limit rests its four
+    // times, a fifth of the store's time, however long that is.
+    crate::assert_exactly(delete_rest(1800.0, false), DELETE_REST * 1800.0);
+    crate::assert_exactly(DELETE_REST, 4.0);
 }

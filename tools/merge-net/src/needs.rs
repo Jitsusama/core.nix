@@ -70,7 +70,9 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         lock_moved,
     ) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
-        gated::keep(&head, began, gated::Asked::Nothing);
+        let none = the_heads(&git, clean, base, gated::Named::default());
+        say_unkept(none.is_some(), base);
+        gated::keep(&head, began, gated::Asked::Nothing, none.as_ref());
         return Ok(ExitCode::SUCCESS);
     }
     // Only a test whose derivation moved from main can give a result main
@@ -78,18 +80,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
     let (said, asked) = gated::moved(kept, || moved_from(base));
-    gated::keep(&head, began, asked);
-    match asked {
-        gated::Asked::Gate => println!(
-            "(a run that passed at {} named what moved, so none was evaluated)",
-            short(&head)
-        ),
-        gated::Asked::Earlier => println!(
-            "(a run that passed at an earlier commit of the same change, whose files main \
-             hasn't moved since, named what moved, so none was evaluated)"
-        ),
-        gated::Asked::Changed | gated::Asked::Nothing => {}
-    }
+    say_asked(asked, &head);
     if said.is_none() {
         println!("(changed-checks couldn't say which VM tests moved, so every one named runs)");
     }
@@ -100,6 +91,9 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .into_iter()
         .filter(|test| moved.as_ref().is_none_or(|moved| moved.contains(test)))
         .collect();
+    let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owning));
+    say_unkept(named.is_some(), base);
+    gated::keep(&head, began, asked, named.as_ref());
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
     let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {
@@ -136,10 +130,108 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     for test in &found.tests {
         println!("{}", rules::named(test, &list));
     }
+    if let Some(said) = listed_by_subtests(&found.tests, &list) {
+        println!("{said}");
+    }
     if known.is_none() {
         println!("(the names are patterns: no list of the checks was found to match them against)");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Say where what moved was read from, when no evaluation said it: a
+/// run that passed at `head`, or at an earlier commit of its change.
+fn say_asked(asked: gated::Asked, head: &str) {
+    match asked {
+        gated::Asked::Gate => println!(
+            "(a run that passed at {} named what moved, so none was evaluated)",
+            short(head)
+        ),
+        gated::Asked::Earlier => println!(
+            "(a run that passed at an earlier commit of the same change, whose files main \
+             hasn't moved since, named what moved, so none was evaluated)"
+        ),
+        gated::Asked::Changed | gated::Asked::Nothing => {}
+    }
+}
+
+/// Each VM test an answer names to run before the merge, `whole` or by
+/// the subtests that reach what the change touched in one `owning` a
+/// file of it, once each, as its line keeps them for `ready` to hold a
+/// pass against. One named both ways is owed whole.
+fn named_to_run(whole: &[String], owning: &[String]) -> gated::Named {
+    let mut whole = whole.to_vec();
+    whole.sort();
+    whole.dedup();
+    let mut subtests: Vec<String> = owning
+        .iter()
+        .filter(|test| !whole.contains(test))
+        .cloned()
+        .collect();
+    subtests.sort();
+    subtests.dedup();
+    gated::Named { whole, subtests }
+}
+
+/// The tests an answer `named`, where it is the head's own: asked of a
+/// `clean` tree against origin's main. Round 1 of #8124: an answer of a
+/// tree with edits, or against another `base`, is filed under the head
+/// and the newest line is the one heard, so asking again that way could
+/// have replaced the head's list with a shorter one. Such a line keeps
+/// no names, and `ready` asks for needs again.
+fn the_heads(
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    clean: bool,
+    base: &str,
+    named: gated::Named,
+) -> Option<gated::Named> {
+    let at = |commit: &str| git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")]);
+    let mains = matches!(
+        (at(base), at("refs/remotes/origin/main")),
+        (Ok(base), Ok(main)) if base == main
+    );
+    (clean && mains).then_some(named)
+}
+
+/// What `needs` says of an answer against `base` that `kept` no names
+/// for the head. Round 2 of #8124: it said nothing, so a lane learned
+/// that its answer held no test only from `ready`'s refusal, after
+/// running them.
+fn unkept(kept: bool, base: &str) -> Option<String> {
+    (!kept).then(|| {
+        format!(
+            "this answer isn't kept as the head's, since the tree holds edits or {base} \
+             isn't origin's main: ready holds a pass against none of it, and refuses the \
+             head until merge-net needs is asked at a clean tree against origin's main"
+        )
+    })
+}
+
+/// What `needs` adds when a test it names whole is one main's
+/// quarantine `list` names subtests of: how its pass is kept. Round 1
+/// of #8135: the test's own line says a failure in those alone blocks
+/// nothing, which holds only for a run that reads the list, so a lane
+/// that built the check alone learned otherwise from `ready`.
+fn listed_by_subtests(tests: &[String], list: &serde_json::Value) -> Option<String> {
+    tests
+        .iter()
+        .any(|test| {
+            !crate::quarantine::whole(list).contains(test)
+                && !crate::quarantine::subtests_of(list, test).is_empty()
+        })
+        .then(|| {
+            "(a quarantined test's failure in the subtests named blocks nothing where \
+             changed-checks --build builds it, which keeps its pass; built alone it keeps \
+             none while they fail, and ready holds the head)"
+                .to_owned()
+        })
+}
+
+/// Say [`unkept`] where it speaks.
+fn say_unkept(kept: bool, base: &str) {
+    if let Some(said) = unkept(kept, base) {
+        eprintln!("merge-net: {said}");
+    }
 }
 
 /// Whether `needs` may answer no without asking changed-checks which VM
@@ -320,6 +412,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {
+        let list = serde_json::json!([
+            { "test": "vm-a", "reason": "r1", "owner_pr": 7, "subtests": ["test_p"] },
+            { "test": "vm-b", "reason": "r2", "owner_pr": 8 },
+        ]);
+        let names = |tests: &[&str]| -> Vec<String> {
+            tests.iter().map(|test| (*test).to_owned()).collect()
+        };
+        let said = listed_by_subtests(&names(&["vm-c", "vm-a"]), &list)
+            .expect("a test main lists by subtests was named with no word on its pass");
+        for part in ["changed-checks --build", "built alone it keeps none"] {
+            assert!(said.contains(part), "the word lacks {part:?}: {said}");
+        }
+        assert_eq!(
+            listed_by_subtests(&names(&["vm-b", "vm-c"]), &list),
+            None,
+            "a test listed whole, or not at all, was spoken of as one listed by subtests"
+        );
+    }
+
+    #[test]
     fn an_owning_test_is_named_with_the_commands_that_run_its_subtests() {
         // On 15 November a session ran each owning test as named, with no
         // words, and each only listed its subtests and passed.
@@ -336,6 +449,79 @@ mod tests {
             said.contains("with no words"),
             "it doesn't warn that no words runs nothing: {said}"
         );
+    }
+
+    #[test]
+    fn a_needs_keeps_each_test_it_names_to_run_once() {
+        let named = |tests: &[&str]| -> Vec<String> {
+            tests.iter().map(|test| (*test).to_owned()).collect()
+        };
+        assert_eq!(
+            named_to_run(
+                &named(&["vm-b", "vm-a", "vm-b"]),
+                &named(&["vm-d", "vm-c", "vm-a", "vm-c"])
+            ),
+            gated::Named {
+                whole: named(&["vm-a", "vm-b"]),
+                subtests: named(&["vm-c", "vm-d"]),
+            },
+            "a test wasn't kept once, or one named whole was owed only by its subtests"
+        );
+        assert_eq!(
+            named_to_run(&[], &[]),
+            gated::Named::default(),
+            "an answer naming no test kept one"
+        );
+    }
+
+    #[test]
+    fn only_an_answer_of_a_clean_tree_against_origins_main_keeps_its_names() {
+        let repo = std::env::temp_dir().join(format!("merge-net-heads-{}", std::process::id()));
+        std::fs::create_dir_all(&repo).unwrap();
+        let in_repo = |arguments: &[&str]| crate::tests::git_in(&repo, arguments);
+        in_repo(&["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("w"), "a\n").unwrap();
+        in_repo(&["add", "w"]);
+        in_repo(&["commit", "-qm", "w"]);
+        let first = in_repo(&["rev-parse", "HEAD"]);
+        let second = crate::tests::commit(&repo, "b\n");
+        in_repo(&["update-ref", "refs/remotes/origin/main", &second]);
+        let git = |arguments: &[&str]| crate::git_at(&repo, arguments);
+        let named = gated::Named {
+            whole: vec!["vm-a".to_owned()],
+            subtests: Vec::new(),
+        };
+        let kept = |clean: bool, base: &str| the_heads(&git, clean, base, named.clone());
+        for base in ["refs/remotes/origin/main", "origin/main", second.as_str()] {
+            assert_eq!(
+                kept(true, base),
+                Some(named.clone()),
+                "an answer against origin's main, named {base}, kept no names"
+            );
+        }
+        assert_eq!(
+            kept(false, "origin/main"),
+            None,
+            "an answer of a tree with edits kept names for the head"
+        );
+        assert_eq!(
+            unkept(true, "origin/main"),
+            None,
+            "an answer kept as the head's was said not to be"
+        );
+        let said = unkept(false, "some-base").expect("an answer not kept was said in silence");
+        assert!(
+            said.contains("some-base") && said.contains("asked at a clean tree"),
+            "the words don't name the base and what ends it: {said}"
+        );
+        for base in [first.as_str(), "no-such-ref"] {
+            assert_eq!(
+                kept(true, base),
+                None,
+                "an answer against {base}, not origin's main, kept names for the head"
+            );
+        }
+        std::fs::remove_dir_all(&repo).unwrap();
     }
 
     /// A lock whose root names mycelium and nixpkgs, at the revs given.

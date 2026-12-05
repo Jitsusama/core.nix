@@ -560,15 +560,18 @@ in
         Public keys, as Nix writes them (name:base64), a verified
         signature by one of which on a system built elsewhere lets
         `update-to-main ask --at self=COMMIT --at system=PATH` switch to
-        it without fetching, evaluating or building anything here. That
+        it without evaluating or building anything here. That
         the system is this machine's main is the key holder's word, so
         name only a key made for this door and this one machine, that
         signs nothing but systems its holder built from this machine's
         main: never a builder daemon's key, which signs every path it
         builds for anyone who asks, nor one the machine takes paths by.
         Only the system's own path is verified against these keys; what
-        it refers to is trusted as the store trusts it. None to build
-        every system here.
+        it refers to is trusted as the store trusts it. The system must
+        also name this machine in its etc/hostname and, in files
+        built-from and built-with at its top, the commits of main and of
+        the followed inputs it was built from, newer than what the
+        machine runs (docs/machines.md). None to build every system here.
       '';
     };
     health = mkOption {
