@@ -11,6 +11,5 @@
   still answers within nine seconds; that an account's first 16 nodes are asked and the rest
   named, a linked socket or node folder never asked, at most 64 machines named and those past
   them counted once each, a mistyped flag refused while --verbose isn't, and under --json no
-  caution is said in words; and that calls-heard's first write says it's ready, in the shape
-  health reads
+  caution is said in words; and that calls-heard's ready line reads calls-heard: ready in N ms
 ''

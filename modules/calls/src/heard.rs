@@ -13,8 +13,10 @@
 //! unsure. It ends when PipeWire goes, for systemd to start it again, and
 //! leaves the file to go stale meanwhile rather than say no call is on.
 //! The first time it writes, it says it's ready and how long that took,
-//! the line health reads to tell a start that came up from one that
-//! didn't.
+//! the line health reads to stamp a restart as come up. Ready means the
+//! file is being kept, not that a call already on has been heard: a fresh
+//! follower says off until a recording has lasted `calls::STARTS_AFTER`.
+//! The time it says is mostly PipeWire's, whose first graph it waits for.
 //!
 //! The shaper asked a-call-is-on as root, which became each account to run
 //! pw-dump, and a PipeWire that hung left a pw-dump running for each ask,
@@ -22,7 +24,7 @@
 //! async's F1); here the account follows its own PipeWire, and a pw-dump
 //! that hangs is its own.
 
-use std::io::BufReader;
+use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
@@ -154,8 +156,10 @@ fn follow_one(
         if let Some(said) = keeper.due(now) {
             match write(file, said) {
                 Ok(()) => {
+                    // Said and not checked: the file is the work, and a
+                    // stderr that refuses the line mustn't end it.
                     if let Some(at) = starting.take() {
-                        eprintln!("<6>{}", ready(file, now.saturating_duration_since(at)));
+                        let _ = writeln!(io::stderr(), "<6>{}", ready(file, at.elapsed()));
                     }
                 }
                 Err(why) => eprintln!("<4>couldn't write {}: {why}", file.display()),
@@ -265,9 +269,9 @@ impl Keeper {
 /// the shape health reads as a service that came up.
 fn ready(file: &Path, took: Duration) -> String {
     format!(
-        "calls-heard: keeping {}, ready in {} ms",
-        file.display(),
-        took.as_millis()
+        "calls-heard: ready in {} ms, keeping {}",
+        took.as_millis(),
+        file.display()
     )
 }
 
@@ -397,16 +401,16 @@ mod tests {
         );
     }
 
-    // The first write says it's ready, with how long the start took, in
-    // the words health's reading of the journal looks for.
+    // The ready line says how long the start took in the words health's
+    // reading of the journal looks for, ahead of the file's name.
     #[test]
-    fn the_first_write_says_its_ready() {
+    fn the_ready_line_says_how_long_the_start_took() {
         let line = ready(
             Path::new("/run/user/1000/calls-heard"),
             Duration::from_millis(37),
         );
         assert_eq!(
-            line, "calls-heard: keeping /run/user/1000/calls-heard, ready in 37 ms",
+            line, "calls-heard: ready in 37 ms, keeping /run/user/1000/calls-heard",
             "the ready line isn't in the shape health reads"
         );
     }
