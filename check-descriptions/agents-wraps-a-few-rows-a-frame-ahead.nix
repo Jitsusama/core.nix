@@ -5,9 +5,10 @@
   key just heard wraps nothing, asks the fallback alone for the next and counts nothing
   against the bound, the run telling the first it gives, beginning nothing again where it's
   asked while it gives way, going on in the quiet after and saying the turns it gave, none
-  of them among those it says it stopped after where its rows then stay owed, where
-  one for Agents shown, or for home with its rows seen there, gives none; a list after one
-  that more
+  of them among those it says it stopped after where its rows then stay owed; a run for
+  Agents shown, or for home with its rows seen there, gives no turn to a key; the key a turn
+  gives way to is one heard within the quiet, which outlasts the wait before a held key
+  repeats, and none from before a case held the quiet open; a list after one that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
   launcher shut or left home between frames wraps nothing more and says the rest was left; one
   a row threw in, or whose frame ran at once, leaves the next ask a run of its own; one whose

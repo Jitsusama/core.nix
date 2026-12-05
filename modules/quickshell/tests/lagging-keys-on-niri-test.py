@@ -279,8 +279,11 @@ def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell:
 
     The ask is a case's, to read a run giving way to a key without judging a time
     (agents-on-niri-test.py). Taken by a shell that doesn't report, as Joel's, it would leave
-    an opening's rows at home unwrapped until the shell restarted.
+    an opening's rows at home unwrapped until the shell restarted. Its journal says it refused.
     """
     hold = f"qs -p {shell.folder} ipc call agents wrapQuietFor 3600000"
+    mark = shell.mark()
     answered = shell.as_account(hold).strip()
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
+    logged = launcher_on_niri.logged_since(shell, mark)
+    assert "agents wrapQuietFor refused" in logged, f"the refusal wasn't written: {logged}"

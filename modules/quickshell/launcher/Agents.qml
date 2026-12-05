@@ -675,7 +675,8 @@ Provider {
         turns: WrapAhead.turns(),
         shown: () => provider.opened() && provider.wanted,
         home: () => provider.atHome(),
-        keyed: () => KeyTimes.now() - provider.launcher.keyHeardAt < provider.wrapQuiet,
+        keyed: () => WrapAhead.justHeard(KeyTimes.now(), provider.launcher.keyHeardAt,
+            provider.wrapQuiet, provider.wrapQuietFrom),
         gave: () => Report.say("agents wrapping gave a turn to a key"),
         owed: () => provider.wrapOwed(),
         wrap: now => provider.wrapNow(now),
@@ -695,9 +696,13 @@ Provider {
     // a case asks of it: the quiet held open however long, so a run after
     // a key the launcher timed gives way whenever its turn comes, says so,
     // and goes on once the quiet is set back (0), a case judging no time.
+    // Held open, it counts only keys heard since it was asked
+    // (wrapQuietFrom): the keys that shut the launcher before would give
+    // every later run's turns away, whatever the case then pressed.
     // Only a shell that reports takes it, as the launcher's
     // arrowsSayEachMove.
     property int wrapQuiet: WrapAhead.QUIET
+    property real wrapQuietFrom: -Infinity
     IpcHandler {
         target: "agents"
 
@@ -707,6 +712,7 @@ Provider {
                 return "refused";
             }
             provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
+            provider.wrapQuietFrom = ms > 0 ? KeyTimes.now() : -Infinity;
             return `quiet for ${provider.wrapQuiet} ms`;
         }
     }

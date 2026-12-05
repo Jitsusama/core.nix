@@ -276,6 +276,24 @@ QtObject {
             [["agents stopped wrapping ahead after 13 turns for 3 rows owed, some still owed"
                     + " however often they were wrapped", " past 2 given to keys and stuck"]]);
 
+        // Which key a turn gives way to, as Agents.qml asks of the
+        // launcher's clock: one within the quiet, and none from before a
+        // case held the quiet open, nor where no key was heard yet.
+        Expect.same("a turn gives way to a key within the quiet, heard since it was held open",
+            [WrapAhead.justHeard(1000, 800, 250, -Infinity),
+                WrapAhead.justHeard(1000, 750, 250, -Infinity),
+                WrapAhead.justHeard(1000, 800, 3600000, 900),
+                WrapAhead.justHeard(1000, 900, 3600000, 900),
+                WrapAhead.justHeard(1000, -Infinity, 250, -Infinity),
+                WrapAhead.justHeard(1000, undefined, 250, -Infinity)],
+            [true, false, false, true, false, false]);
+        // A held key repeats after the keyboard's delay, which the check
+        // hands this file last: a quiet no longer than it would let a run
+        // take turns between an arrow's press and its first repeat.
+        const delay = Number(Qt.application.arguments[Qt.application.arguments.length - 1]);
+        Expect.same("the quiet outlasts the wait before a held key repeats",
+            [delay > 0, WrapAhead.QUIET > delay], [true, true]);
+
         // Agents' rows on screen are rows Joel reads, so a run there
         // goes on under his keys.
         const seen = stood(["a", "b", "c"], [], 2);

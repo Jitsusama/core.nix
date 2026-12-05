@@ -98,6 +98,15 @@ function none() {
 // on in the quiet after the last.
 const QUIET = 250;
 
+// Whether a key heard at `heard` is one a turn at `now` gives way to, both
+// read from one clock: heard within `quiet` of it, and no earlier than
+// `from`, the reading a case that holds the quiet open counts keys from,
+// so a key from before it asked stands in for none it then presses. No key
+// heard yet is none, and so is a launcher that times none.
+function justHeard(now, heard, quiet, from) {
+    return heard >= from && now - heard < quiet;
+}
+
 // What a turn of `run` still wraps, asked as it begins: the tree's rows
 // and the closed orchestrators' while Agents is shown or home is, and the
 // top level's (`home`) only at home, where typing finds them; null once

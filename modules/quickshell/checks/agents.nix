@@ -204,7 +204,8 @@
   # own timer is held by neither: no case here makes niri hold a frame
   # back while Agents' rows are owed. Its reading of when a key was last
   # heard is that niri check's too, by a case that holds the quiet open
-  # and judges no time.
+  # and judges no time. The file is handed the wait before a held key
+  # repeats (modules/keyboard/repeat.nix), which the quiet must outlast.
   agents-wraps-a-few-rows-a-frame-ahead =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -216,7 +217,8 @@
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wrap-ahead.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wrap-ahead.qml \
+        -- ${toString (import ../../keyboard/repeat.nix).delay}
       touch $out
     '';
 
