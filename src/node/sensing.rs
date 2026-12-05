@@ -57,7 +57,7 @@ use crate::store::Store;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
-pub(super) const KIND: &str = "wanted";
+pub(super) const KIND: &str = sense::WANTED;
 
 /// The least time between two gatherings: presences change many times a
 /// second, and a sense said shows within this of the node reading it.

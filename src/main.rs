@@ -1774,6 +1774,41 @@ enum ReceptorAct {
         after_help = "Example:\n  mycelium receptors say slack --state reading \\\n    --today 4 --addressed 2 --every 300 --pid 4242"
     )]
     Say(ReceptorSaid),
+    /// Prints what this machine's cells want read of a source.
+    ///
+    /// The cover of every sense the node has taken of SOURCE, a unit a
+    /// line in the order units sort by: each wanted unit that no other
+    /// wanted unit holds, and nothing of which cell wants it. A receptor
+    /// reads these and no more. No line and a run that ended well mean
+    /// no cell senses that source; a run that failed prints nothing.
+    #[command(after_help = "Example:\n  mycelium receptors wants changes")]
+    Wants(ReceptorWants),
+}
+
+/// Which source's cover a receptor asks.
+#[derive(clap::Args)]
+struct ReceptorWants {
+    /// The source, as a sense's unit opens with it: an interface such
+    /// as `changes`, 1 to 16 lowercase letters.
+    source: String,
+}
+
+/// Prints the cover of `source` that the node at `socket` holds, a unit
+/// a line. Every unit is read before any is printed and they go in one
+/// write, so a run that fails prints none.
+fn receptor_wants(socket: &Path, source: &str) -> io::Result<()> {
+    let units =
+        mycelium::sense::wanted(socket, source, SWARM_WITHIN).map_err(|error| {
+            match error.kind() {
+                io::ErrorKind::InvalidInput => asked_wrongly_by(error.to_string()),
+                _ => error,
+            }
+        })?;
+    let mut lines = Vec::new();
+    for unit in &units {
+        writeln!(lines, "{unit}")?;
+    }
+    io::stdout().lock().write_all(&lines)
 }
 
 /// How a receptor says it stands: counts and times, and for GitHub and
@@ -2540,9 +2575,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Networks(asked) => networks(&socket, &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
-        Action::Receptors(ReceptorsAsked {
-            act: ReceptorAct::Say(said),
-        }) => receptor_said(said, realm),
+        Action::Receptors(ReceptorsAsked { act }) => match act {
+            ReceptorAct::Say(said) => receptor_said(said, realm),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, &asked.source),
+        },
         Action::Web(asked) => web(asked),
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),

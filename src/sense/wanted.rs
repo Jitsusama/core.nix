@@ -29,15 +29,40 @@ pub const WANTED: &str = "wanted";
 /// is asked; when no node answers, or it holds no such kind, as a node
 /// too old for it doesn't; or when it says a unit that is none.
 pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
-    let _ = (socket, source, within);
-    Ok(Vec::new())
+    if !super::is_key(source) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "a source is 1 to {} lowercase letters, as `changes` is",
+                super::LONGEST_SOURCE
+            ),
+        ));
+    }
+    of_source(&crate::swarm::records(socket, WANTED, within)?, source)
 }
 
 /// The units of `source` among `records`, a node's of the kind
 /// [`WANTED`], in the order units sort by.
 fn of_source(records: &[Value], source: &str) -> io::Result<Vec<Unit>> {
-    let _ = (records, source);
-    Ok(Vec::new())
+    // Every record is read before the source is looked at: a node that
+    // says one unit wrongly speaks another grammar, and isn't believed
+    // about the rest. Why a unit is none never says the unit back.
+    let mut units = records
+        .iter()
+        .map(|record| {
+            let said = record["unit"].as_str().ok_or("a record names no unit")?;
+            Unit::parse(said)
+        })
+        .collect::<Result<Vec<Unit>, String>>()
+        .map_err(|why| {
+            io::Error::other(format!(
+                "the node said a wanted unit that is none ({why}); it may need updating"
+            ))
+        })?;
+    units.retain(|unit| unit.source() == source);
+    units.sort_unstable();
+    units.dedup();
+    Ok(units)
 }
 
 #[cfg(test)]
