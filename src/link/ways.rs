@@ -27,6 +27,7 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 use jiff::{SignedDuration, Timestamp};
@@ -240,6 +241,10 @@ pub struct Passing {
     read: Option<(Option<SystemTime>, Timestamp)>,
     /// What the log was told of ways let go, each once.
     refused: BTreeSet<String>,
+    /// What the other end said while this machine had yet to say what
+    /// it declares, where that decides whether they are kept
+    /// ([`Self::wait`]): the latest, no more than a node holds.
+    waiting: Vec<Said>,
 }
 
 impl Passing {
@@ -257,6 +262,7 @@ impl Passing {
             told: BTreeMap::new(),
             read: None,
             refused: BTreeSet::new(),
+            waiting: Vec::new(),
         })
     }
 
@@ -267,9 +273,26 @@ impl Passing {
     }
 
     /// Whether the link's log is yet to be told that ways are let go
-    /// over it, which it then is.
-    pub const fn lets_go(&mut self) -> bool {
+    /// over it, which it then is; those that waited go with them.
+    pub fn lets_go(&mut self) -> bool {
+        self.waiting.clear();
         !std::mem::replace(&mut self.let_go, true)
+    }
+
+    /// Keeps `said` until this machine says what it declares, to be
+    /// heard then ([`Self::hear`]) or let go: the latest, no more than
+    /// a node holds.
+    pub fn wait(&mut self, said: Vec<Said>) {
+        self.waiting.extend(said);
+        let over = self.waiting.len().saturating_sub(MOST_HELD);
+        self.waiting.drain(..over);
+    }
+
+    /// Whether any the other end said wait on what this machine
+    /// declares.
+    #[must_use]
+    pub const fn waits(&self) -> bool {
+        !self.waiting.is_empty()
     }
 
     /// The ways to say to the other end as of `now`: each this machine
@@ -318,10 +341,12 @@ impl Passing {
     }
 
     /// Keeps what the other end, which `made` this machine or didn't,
-    /// `said` as of `now`, the first as many as a node holds, and tells
-    /// the log once of each way let go.
+    /// `said` as of `now`, the first as many as a node holds, after
+    /// what it said that waited ([`Self::wait`]), and tells the log
+    /// once of each way let go.
     pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, made: bool) {
-        for said in said.into_iter().take(MOST_HELD) {
+        let waited = std::mem::take(&mut self.waiting);
+        for said in waited.into_iter().chain(said.into_iter().take(MOST_HELD)) {
             let Err(why) = self.hear_one(&said, now, made) else {
                 continue;
             };
@@ -413,6 +438,10 @@ impl Passing {
     }
 }
 
+/// How many ways this process has written, which tells the file each
+/// is written to beside its place from every other's.
+static WRITTEN: AtomicUsize = AtomicUsize::new(0);
+
 /// Keeps `heard` in `file`, the account's alone, written beside it and
 /// then put in its place, in a folder made the account's alone where
 /// there is none.
@@ -423,8 +452,14 @@ fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
         .mode(0o700)
         .create(folder)?;
     // Named as no machine is, so it is read as no way, and by the
-    // process, so two links' writes never share one.
-    let staged = folder.join(format!(".{}.{}", heard.way.machine, std::process::id()));
+    // process and how many it wrote before, so two links' writes
+    // never share one, a node's own, which run in its process, either.
+    let nth = WRITTEN.fetch_add(1, Ordering::Relaxed);
+    let staged = folder.join(format!(
+        ".{}.{}.{nth}",
+        heard.way.machine,
+        std::process::id()
+    ));
     let written = fs::OpenOptions::new()
         .write(true)
         .create(true)

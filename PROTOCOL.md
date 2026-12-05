@@ -1223,7 +1223,13 @@ The lines are:
     own way in releases it, and the other's made this one where it is
     the machine `made-by` keeps (A Shared Quest), the first that said
     so and no other; a machine whose node shares nothing keeps no such
-    record, and takes none for its maker. Nor does it
+    record, and takes none for its maker. Any end can say that word,
+    and a machine nobody made keeps the first that does, so a maker's
+    ways cross only where the machine it made declares itself a
+    worker, as every machine made does: a frame heard while that
+    machine's node has yet to say what it declares waits for its
+    word, the latest 256 ways said, and is let go where it declares
+    none. Nor does it
     cross a link the other machine dialled by a key pinned to no
     machine, where the far end is whichever machine its hello says.
     An end looks each second whether the folder of ways changed, and

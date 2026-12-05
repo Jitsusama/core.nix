@@ -1106,6 +1106,17 @@ impl Homed {
             )
     }
 
+    /// Whether this end's machine declares itself a worker, as every
+    /// machine another made does; unknown while its node has yet to
+    /// say what it declares.
+    const fn works_here(&self) -> Option<bool> {
+        match self.here {
+            Here::Worker => Some(true),
+            Here::Asking | Here::Unsaid => None,
+            Here::Unjudged | Here::Lasting => Some(false),
+        }
+    }
+
     /// Whether both machines declare themselves workers, as two rooms
     /// that link each other do.
     const fn both_work(&self) -> bool {
@@ -1291,7 +1302,16 @@ pub async fn run(
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
     let pace = share_pace::given();
-    run_paced(store, membership, connection, (shares, pace), starting).await
+    // An end's state is the most a link holds, so it is kept apart from
+    // whatever runs the link rather than inside that future.
+    Box::pin(run_paced(
+        store,
+        membership,
+        connection,
+        (shares, pace),
+        starting,
+    ))
+    .await
 }
 
 /// Runs this end of a link as [`run`] does, sending the files of the
@@ -6684,11 +6704,38 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Whether ways cross this link: one of its machines made the
-    /// other, or both declare themselves workers, as two rooms do.
-    fn passes_ways(&self) -> bool {
-        let kin = |ways: &ways::Passing| ways.made_it() || self.made_by_other();
-        (self.ways.as_deref()).is_some_and(|ways| kin(ways) || self.homed.both_work())
+    /// Whether ways cross this link: this machine made the other, or
+    /// both declare themselves workers, as two rooms do, or the other
+    /// is kept as having made this one and this one declares itself a
+    /// worker. Any end can say in its hello that it made this machine,
+    /// and one nobody made keeps the first that does, so that word
+    /// counts only on a worker, as every machine made is. Unknown
+    /// while only that would let them cross and this machine's node
+    /// has yet to say what it declares.
+    fn passes_ways(&self) -> Option<bool> {
+        let Some(ways) = self.ways.as_deref() else {
+            return Some(false);
+        };
+        if ways.made_it() || self.homed.both_work() {
+            return Some(true);
+        }
+        if !self.made_by_other() {
+            return Some(false);
+        }
+        self.homed.works_here()
+    }
+
+    /// Lets go the ways the other end said, which the log is told once
+    /// a link.
+    fn let_ways_go(&mut self) {
+        if self.ways.as_deref_mut().is_some_and(ways::Passing::lets_go) {
+            said!(
+                "{} said ways it holds, which are let go: ways cross a link only between \
+                 a worker and the machine that made it, or two that both declare \
+                 themselves workers",
+                self.other
+            );
+        }
     }
 
     /// Whether the other end's machine is the one kept as having made
@@ -6701,15 +6748,24 @@ impl<S: Store> End<S> {
 
     /// Says to the other end the ways this machine holds that it hasn't
     /// said to it and didn't hear from it, its own first, where ways
-    /// cross this link. They are read away from the link's own work.
+    /// cross this link, once those it said that waited on what this
+    /// machine declares are kept, or let go where they don't. They are
+    /// read and written away from the link's own work.
     async fn say_ways(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        if !self.passes_ways() {
-            return Ok(());
+        match self.passes_ways() {
+            Some(true) => {}
+            Some(false) if self.ways.as_deref().is_some_and(ways::Passing::waits) => {
+                self.let_ways_go();
+                return Ok(());
+            }
+            _ => return Ok(()),
         }
+        let made = self.made_by_other();
         let Some(mut passing) = self.ways.take() else {
             return Ok(());
         };
         let (passing, says) = tokio::task::spawn_blocking(move || {
+            passing.hear(Vec::new(), ways::now(), made);
             let says = passing.say(ways::now());
             (passing, says)
         })
@@ -6724,18 +6780,22 @@ impl<S: Store> End<S> {
 
     /// Keeps the ways the other end said, each by the rules a way is
     /// kept by ([`ways::Passing::hear`]), where ways cross this link;
-    /// else they are let go, which the log is told once.
+    /// else they are let go, which the log is told once. Where that
+    /// waits on what this machine declares, so do they, for the next
+    /// look ([`Self::say_ways`]).
     async fn hear_ways(&mut self, said: Vec<ways::Said>) -> io::Result<()> {
-        if !self.passes_ways() {
-            if self.ways.as_deref_mut().is_some_and(ways::Passing::lets_go) {
-                said!(
-                    "{} said ways it holds, which are let go: ways cross a link only between \
-                     a machine and the one that made it, or two that both declare themselves \
-                     workers",
-                    self.other
-                );
+        match self.passes_ways() {
+            Some(true) => {}
+            Some(false) => {
+                self.let_ways_go();
+                return Ok(());
             }
-            return Ok(());
+            None => {
+                if let Some(ways) = self.ways.as_deref_mut() {
+                    ways.wait(said);
+                }
+                return Ok(());
+            }
         }
         let made = self.made_by_other();
         let Some(mut passing) = self.ways.take() else {
