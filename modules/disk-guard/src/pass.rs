@@ -82,6 +82,13 @@ pub enum Outcome {
     Failed(String),
 }
 
+/// Why a delete kept a batch whose every path a running program holds by
+/// Nix's link, which judges the paths themselves.
+pub const HELD_BY_RUNNING: &str = "running programs hold all of it";
+
+/// Why a delete kept a batch the system refused every path of.
+pub const REFUSED_BY_SYSTEM: &str = "the system refuses to let it go";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Goal {
     /// A healthy disk's upkeep: everything due, whatever free space says.
