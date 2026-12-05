@@ -35,17 +35,21 @@
 //! as an index could list one, is asked of it, and the log names a
 //! quest only once that machine has answered for it.
 //!
-//! Where that machine can't be asked, or says nothing for a while,
-//! the machines beside this one are asked too ([`far`]): only those a
+//! Where that machine can't be asked or can't answer now, or says
+//! nothing for a while, the machines beside this one are asked too
+//! ([`far`]): only those a
 //! link here reaches that this machine's own record, the word of the
 //! machine that made it, says were given the quest ([`beside`]). Any
 //! machine a room links could answer a record for a quest it was
 //! never given, so none is asked on its own word, and a record that
-//! can't be looked at names none. A room is told who else was given
-//! only the quests it is served itself, so this reads a quest the
-//! room was given whose files haven't come or can't be read; a quest
-//! under one it was given is still that machine's alone to answer.
+//! can't be looked at names none. What one of them answers is its own
+//! copy of the quest, as that room holds it. A room is told who else
+//! was given only the quests it is served itself, so this reads a
+//! quest the room was given whose files haven't come or can't be
+//! read; a quest under one it was given is still that machine's alone
+//! to answer.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -57,7 +61,7 @@ use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::forage;
-use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN};
+use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::share::ledger;
 use crate::store::Store;
 use crate::wire::{Hypha, Response};
@@ -112,6 +116,20 @@ const BESIDE_AFTER: Duration = Duration::from_secs(10);
 /// by name: each is one line over a link that stands, and a quest is
 /// named as given to no more than thirty-two.
 const MOST_BESIDE: usize = 8;
+
+/// What a refusal says after why the machine a node hangs from said
+/// nothing of a quest, ahead of each machine beside that was asked
+/// and why it answered nothing.
+const NOR_BESIDE: &str = "; and none of the machines beside it that its record says were given \
+                          the quest too answered for it: ";
+
+/// The most letters of why a machine beside answered nothing that a
+/// refusal says, since that machine wrote them.
+const WHY_SAID: usize = 200;
+
+/// How a link here too old to be asked for a quest is refused
+/// ([`crate::link::carried`]), which says nothing of the quest.
+const TOO_OLD: &str = "is too old to carry a quest's ask";
 
 /// Who the node's log says read, of a session in the hold `held`.
 fn session_in(held: &str) -> String {
@@ -245,7 +263,13 @@ async fn elsewhere<S: Store>(
     };
     let by = session_in(held);
     let unheld = |why: &str| {
-        let refused = format!("asked {lender} for a quest and was refused");
+        // Whether any machine beside was asked too, by what [`far`]
+        // says only then.
+        let refused = if why.contains(NOR_BESIDE) {
+            format!("asked {lender} and the machines beside it for a quest and none answered it")
+        } else {
+            format!("asked {lender} for a quest and was refused")
+        };
         shared.hyphae.told_of(&by, &refused);
         // The index's word and not the store's, which may hold a quest
         // the index doesn't.
@@ -316,15 +340,20 @@ async fn beside<S: Store>(shared: &Shared<S>, lender: &str, quest: &str, by: &st
 ///
 /// `lender`, the machine a node hangs from, is asked first, and alone
 /// where no machine is `beside`. Where some are, they are asked too,
-/// all at once, as soon as `lender` is known to answer nothing (no
-/// link reaches it, or its link dropped) or once it has said nothing
-/// for `after`. What `lender` answers or refuses is taken ahead of
-/// theirs while it may still come, since it answers for more than
-/// they can and what it refuses none of them may say otherwise; else
-/// the first of them to answer the quest's own record is taken. None
-/// is waited on past the one wait a quest's ask has from when this
-/// began, so whoever reads through the node waits no longer for more
-/// machines asked.
+/// all at once, as soon as `lender` is known to say nothing of the
+/// quest ([`lenders`]: no link reaches it, its link dropped, or it
+/// can't answer now) or once it has said nothing for `after`. What
+/// `lender` answers or refuses of the quest is taken where it comes
+/// before theirs or by when theirs is looked at, since it answers for
+/// more than they can. Once they are asked, the first of them to
+/// answer the quest's own record is taken, though `lender` might yet
+/// have said otherwise: a machine that says nothing for `after` is
+/// waited on no longer than a machine beside takes to answer. One
+/// that refuses or answers another quest ends nothing. None is waited
+/// on past the one wait a quest's ask has from when this began, so
+/// whoever reads through the node waits no longer for more machines
+/// asked; and where none answers, the refusal says why `lender`
+/// didn't and why each of them didn't.
 pub(super) async fn far(
     asks: &Asks,
     (lender, beside): (&str, &[String]),
@@ -342,9 +371,9 @@ pub(super) async fn far(
     // Why the lender answered nothing, once it is known that it won't.
     let mut unanswered = tokio::select! {
         biased;
-        said = &mut lender_ask => match said {
-            Ok(said) => return answered(lender, quest, said),
-            Err(unsent) => Some(unsent.why),
+        said = &mut lender_ask => match lenders(lender, quest, said) {
+            Ok(word) => return word,
+            Err(why) => Some(why),
         },
         () = tokio::time::sleep(after) => None,
     };
@@ -359,29 +388,64 @@ pub(super) async fn far(
             (machine, said)
         });
     }
+    // Why each machine beside answered nothing.
+    let mut refused = BTreeMap::new();
     loop {
         tokio::select! {
             biased;
-            said = &mut lender_ask, if unanswered.is_none() => match said {
-                Ok(said) => return answered(lender, quest, said),
-                Err(unsent) => unanswered = Some(unsent.why),
+            said = &mut lender_ask, if unanswered.is_none() => match lenders(lender, quest, said) {
+                Ok(word) => return word,
+                Err(why) => unanswered = Some(why),
             },
             Some(joined) = asking.join_next() => {
-                if let Ok((machine, Ok(said))) = joined
-                    && let Ok(read) = answered(&machine, quest, said)
-                {
-                    return Ok(read);
+                // An ask that stopped names its machine with no why.
+                let Ok((machine, said)) = joined else { continue };
+                let said = said.map_err(|unsent| unsent.why);
+                match said.and_then(|said| answered(&machine, quest, said)) {
+                    Ok(read) => return Ok(read),
+                    Err(why) => {
+                        refused.insert(machine, why);
+                    }
                 }
             }
             else => break,
         }
     }
+    let beside: Vec<String> = beside
+        .iter()
+        .map(|machine| match refused.get(machine) {
+            Some(why) => {
+                let why: String = why.chars().take(WHY_SAID).collect();
+                format!("{machine} ({why})")
+            }
+            None => machine.clone(),
+        })
+        .collect();
     Err(format!(
-        "{}; and none of the machines beside it that its record says were given the quest \
-         too answered for it: {}",
+        "{}{NOR_BESIDE}{}",
         unanswered.unwrap_or_default(),
         beside.join(", ")
     ))
+}
+
+/// What came of asking `lender`, the machine a node hangs from, for
+/// `quest`: its word on the quest, an answer or a refusal, which
+/// stands; or why it said nothing of it. That is where its ask
+/// wasn't answered (no link reaches it, its link dropped, the wait
+/// ran out), where it or its link says it can't answer now and to
+/// `ask again`, and where its link here is too old to carry a
+/// quest's ask. Then the quest is as unanswered as with that machine
+/// asleep, so the machines beside are asked.
+fn lenders(
+    lender: &str,
+    quest: &str,
+    said: Result<crate::wire::Reply, Unsent>,
+) -> Result<Result<(String, Hypha), String>, String> {
+    match said {
+        Err(unsent) => Err(unsent.why),
+        Ok(Err(why)) if why.ends_with("ask again") || why.ends_with(TOO_OLD) => Err(why),
+        Ok(said) => Ok(answered(lender, quest, said)),
+    }
 }
 
 /// The answer `machine` gave for `quest` in `said`, taken only as

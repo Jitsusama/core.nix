@@ -8665,19 +8665,27 @@ the room), eight at most, the first by name, and no other. Any machine
 a room links could answer a record for a quest it was never given, so
 none is asked on its own word, and a record that can't be looked at
 names none, which the log says. They are asked all at once, in the
-asking session's one turn: as soon as no link reaches the machine the
-node hangs from or its link drops, and after ten seconds where it has
-said nothing. What that machine answers or refuses is taken ahead of
-theirs while it may still come; else the first of them to answer the
-quest's own record is taken, and the log says whose record was read.
-None is waited on past the ninety seconds the ask began with. Where
-none answers, the refusal above ends
+asking session's one turn: as soon as the machine the node hangs from
+is known to say nothing of the quest, and after ten seconds where it
+has said nothing at all. It says nothing of the quest where no link
+reaches it, its link drops, it or its link refuses as one that can't
+answer now and says to `ask again`, or its link here is too old to
+carry a quest's ask. What that machine answers or refuses of the
+quest is taken where it comes before theirs, or by when theirs is
+looked at. Once they are asked, the first of them to answer the
+quest's own record is taken, though that machine might yet have said
+otherwise, and the log says whose record was read. What a machine
+beside answers is its own copy of the quest, as that room holds it.
+One that refuses ends nothing, and none is waited on past the ninety
+seconds the ask began with. Where none answers, the refusal above
+ends
 `; and none of the machines beside it that its record says were given
-the quest too answered for it:` and their names. A room is told who
-else was given only the quests it is served itself, so this reads a
-quest the room was given whose files haven't come or can't be read. A
-quest under one it was given, which the machine it hangs from answers,
-no machine beside can answer yet. And between two rooms the one with
+the quest too answered for it:` and their names, each with why it
+answered nothing, two hundred letters of it at most. A room is told
+who else was given only the quests it is served itself, so this reads
+a quest the room was given whose files haven't come or can't be read.
+A quest under one it was given, which the machine it hangs from
+answers, no machine beside can answer yet. And between two rooms the one with
 the larger name dials, and a room answers one beside it only over a
 link that came in by that room's own key ([A Link](#a-link), `Hypha`),
 so a room with the smaller name is refused by one with a larger until
