@@ -30368,6 +30368,383 @@ mod tests {
         heard_until(&mut lines, |frame| matches!(frame, Frame::Replies(_))).await;
     }
 
+    /// The quest tern carries to skiff where a room asks an arrival.
+    const CARRIED: &str = "QEST-20261124-SKIFF1";
+
+    /// The start a carry of [`CARRIED`] from the machine `from` gives
+    /// the arrival of `session` on the machine `to`, as `from`'s node
+    /// sends it on as the person's: under a name of that node's own,
+    /// saying it may cost, and a session's marked his carry.
+    fn arrival(from: &str, to: &str, session: &str) -> Start {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let mut start = crate::carry::arriving(CARRIED, from, to, &one, None);
+        start.once = Some(format!("{from}-0123456789abcdef"));
+        (start.may_cost, start.carries) = (true, session != CARRIED);
+        start
+    }
+
+    /// A carry of [`CARRIED`] from tern to skiff the person ordered
+    /// `ago` before now, as skiff keeps one the end that made it told.
+    fn told_to_skiff(ago: jiff::SignedDuration) -> Value {
+        let at = jiff::Timestamp::now() - ago;
+        json!({"at": at.to_string(), "by": "person", "quest": CARRIED, "from": "tern",
+               "to": "skiff", "left": false, "maker": true})
+    }
+
+    /// A node at `socket` that answers each start relayed to it as
+    /// started on skiff, telling of it, and refuses all else.
+    fn relays_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<crate::wire::Request> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, asks) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                        return;
+                    };
+                    let reply: Reply = match serde_json::from_str(&line) {
+                        Ok(relayed @ crate::wire::Request::Relayed { .. }) => {
+                            let _ = heard.send(relayed);
+                            Ok(Response::Started(Started {
+                                machine: "skiff".to_owned(),
+                                held: "arrived".to_owned(),
+                                folder: PathBuf::new(),
+                                attach: Vec::new(),
+                            }))
+                        }
+                        _ => Err(format!("not a request this node answers: {line}")),
+                    };
+                    let mut said = serde_json::to_vec(&reply).expect("a reply");
+                    said.push(b'\n');
+                    let _ = writing.write_all(&said).await;
+                });
+            }
+        });
+        asks
+    }
+
+    /// What skiff, a room, answers each of `starts` as tern, a room
+    /// too, asks it, skiff keeping `told` as the carries each machine
+    /// told it; its link's key proving tern where `proven` says so,
+    /// and tern its own worker by its way in where `worker` does; and
+    /// each ask skiff's node was handed.
+    async fn arrivals_asked_of_skiff(
+        told: &[(&str, Value)],
+        ends: (bool, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>) {
+        let (answers, handed, _) = arrivals_asked_as(true, told, ends, starts).await;
+        (answers, handed)
+    }
+
+    /// As [`arrivals_asked_of_skiff`], each of the two machines
+    /// declaring itself a worker only where `rooms` says so; and
+    /// whether skiff then holds [`CARRIED`]'s handover marked as
+    /// taken from tern for a carry.
+    async fn arrivals_asked_as(
+        rooms: bool,
+        told: &[(&str, Value)],
+        (proven, worker): (bool, bool),
+        starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(rooms)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let mut handed = relays_node(&kept.join("node.sock"));
+        let skiff = Memory::default();
+        for (teller, carry) in told {
+            skiff
+                .put_told_carries(teller, std::slice::from_ref(carry))
+                .expect("the carries are kept");
+        }
+        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let marks = shares.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _end = tokio::spawn(async move {
+            let end = Connection {
+                worker,
+                ..connection(reading, writing)
+            };
+            let (shares, starting) = (Some(shares), Some(starting));
+            if proven {
+                let keyed = Proven {
+                    by: member("skiff"),
+                    far: "tern".to_owned(),
+                };
+                run(skiff, &keyed, end, shares, starting).await
+            } else {
+                run(skiff, &member("skiff"), end, shares, starting).await
+            }
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opening(Some(declares(rooms)))).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let frames: Vec<Frame> = (1..)
+            .zip(starts)
+            .map(|(ask, start)| Frame::Start { ask, start })
+            .collect();
+        says(&mut far_writing, &frames).await;
+        let mut answers = BTreeMap::new();
+        while answers.len() < frames.len() {
+            let answered = |frame: &Frame| matches!(frame, Frame::Started { .. });
+            let heard = heard_until(&mut lines, answered).await;
+            if let Some(Frame::Started { ask, reply }) = heard.into_iter().last() {
+                answers.insert(ask, reply);
+            }
+        }
+        let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
+        let marked = marks.takes_carry("tern", CARRIED).expect("its mark");
+        (answers.into_values().collect(), handed, marked)
+    }
+
+    // KP0L6A's a74e5f48, 5 December 2026: a room refused a sibling room
+    // every start, so a session carried from one room to another had
+    // nothing to start its arrival by but the machine that made both,
+    // and none where that machine was asleep.
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_of_a_carry_its_maker_told_is_started() {
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let mut fenced = arrival("tern", "skiff", "s1");
+        fenced.strict = true;
+        fenced.work.fence = Some(crate::placement::DeclaredFence {
+            kind: crate::placement::FenceKind::Strict,
+            from: crate::placement::FenceFrom::Default,
+        });
+        let asked = vec![fenced, arrival("tern", "skiff", CARRIED)];
+        let (answers, handed, marked) =
+            arrivals_asked_as(true, &told, (true, false), asked.clone()).await;
+        assert!(
+            marked,
+            "the quest's handover is marked as taken from tern, so it crosses their link"
+        );
+        let started = |reply: &Reply| matches!(reply, Ok(Response::Started(started)) if started.held == "arrived");
+        assert!(
+            answers.len() == 2 && answers.iter().all(started),
+            "a session's arrival and the quest's own trees' are each started by skiff's \
+             node: {answers:?}"
+        );
+        let mut relayed: Vec<_> = handed
+            .into_iter()
+            .map(|request| match request {
+                crate::wire::Request::Relayed {
+                    from,
+                    start,
+                    proven,
+                } => (from, start, proven),
+                other => panic!("skiff's node was asked {other:?}"),
+            })
+            .collect();
+        relayed.sort_by(|one, other| one.1.command.cmp(&other.1.command));
+        // The end pins each to skiff once more as it hands it on, and
+        // takes back that it may cost.
+        let mut whole: Vec<_> = asked
+            .into_iter()
+            .map(|mut start| {
+                let skiff = crate::placement::Need::Machine("skiff".to_owned());
+                start.work.needs.push(skiff);
+                start.may_cost = false;
+                ("tern".to_owned(), start, true)
+            })
+            .collect();
+        whole.sort_by(|one, other| one.1.command.cmp(&other.1.command));
+        assert_eq!(
+            relayed, whole,
+            "each is handed on as relayed from tern, proven, and whole as it was asked"
+        );
+        // Between two machines that declare no worker it is a start as
+        // any other, which no carry told lets or holds.
+        let lasting = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) = arrivals_asked_as(false, &[], (true, false), lasting).await;
+        assert!(
+            answers.len() == 1 && answers.iter().all(started) && handed.len() == 1 && !marked,
+            "an arrival one lasting machine asks of another starts as before: {answers:?}"
+        );
+        let said = crate::lines::said();
+        let let_in = |line: &&String| {
+            line.starts_with("carry: let tern, a sibling room, ask the arrival of ")
+        };
+        let by_kestrel =
+            "on the word of kestrel, which told of its carry as the end that made this machine";
+        let let_in: Vec<&String> = said.iter().filter(let_in).collect();
+        assert!(
+            let_in.len() == 2 && let_in.iter().all(|line| line.ends_with(by_kestrel)),
+            "the log says each with the room that asked and the end whose word let it: {said:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_that_isnt_a_carrys_whole_is_refused_saying_how() {
+        // A carry told of what is no quest's id, whose handover skiff
+        // can't mark as taken.
+        let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        plain["quest"] = json!("plain");
+        let told = [
+            ("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5))),
+            ("gull", plain),
+        ];
+        let unfit = places_in(std::path::Path::new("/nowhere"))
+            .take_for_a_carry("tern", "plain")
+            .expect_err("no quest's id");
+        let unmarked = format!(
+            "its quest's handover can't be marked here as taken from tern for a carry: {unfit}"
+        );
+        let whole = || arrival("tern", "skiff", "s1");
+        let mut unquested = whole();
+        unquested.command[4] = "plain".to_owned();
+        let (mut reworded, mut titled, mut unnamed, mut another) =
+            (whole(), whole(), whole(), whole());
+        let mut pathed = whole();
+        pathed.command[6] = "/home/worker/s1.jsonl".to_owned();
+        reworded.command[7].push('!');
+        titled.title = Some("more".to_owned());
+        unnamed.once = None;
+        another.command[4] = "QEST-20261124-OTHER1".to_owned();
+        let cases = [
+            (
+                reworded,
+                "its command isn't word for word a carried session's arrival",
+            ),
+            (
+                pathed,
+                "its quest or its session isn't an id's letters, 64 at most",
+            ),
+            (
+                arrival("wren", "skiff", "s1"),
+                "it names another machine than tern as the one its session left",
+            ),
+            (
+                arrival("tern", "osprey", "s1"),
+                "it doesn't need skiff by name and nothing more",
+            ),
+            (
+                titled,
+                "it says more of its start than a carry's arrival does",
+            ),
+            (
+                unnamed,
+                "it isn't asked under a name, by which one asked again joins its start",
+            ),
+            (
+                another,
+                "nothing read here says the end that made skiff told of a carry of \
+                 QEST-20261124-OTHER1 from tern to it",
+            ),
+            (unquested, unmarked.as_str()),
+        ];
+        let (starts, whys): (Vec<_>, Vec<_>) = cases.into_iter().unzip();
+        let (answers, handed, marked) = arrivals_asked_as(true, &told, (true, false), starts).await;
+        assert!(!marked, "no handover is marked as taken for one refused");
+        let refused: Vec<Reply> = whys
+            .iter()
+            .map(|why| Err(format!("skiff starts no arrival for tern: {why}")))
+            .collect();
+        assert_eq!(
+            answers, refused,
+            "one that misses a single condition is refused naming it"
+        );
+        assert!(
+            handed.is_empty(),
+            "and none is handed to skiff's node, narrower or whole: {handed:?}"
+        );
+        let said = crate::lines::said();
+        let refusals = said.iter().filter(|line| {
+            line.starts_with("carry: refused an arrival tern, a sibling room, asked: ")
+        });
+        assert_eq!(refusals.count(), 8, "and the log says each: {said:?}");
+    }
+
+    #[tokio::test]
+    async fn a_sibling_rooms_arrival_no_maker_told_of_in_the_hour_is_refused_saying_so() {
+        let mins = jiff::SignedDuration::from_mins;
+        let untold = "nothing read here says the end that made skiff told of a carry of \
+                      QEST-20261124-SKIFF1 from tern to it";
+        let late = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+                    ordered more than an hour before now";
+        let mut unmarked = told_to_skiff(mins(5));
+        unmarked.as_object_mut().expect("a line").remove("maker");
+        // The last is told in the hour by the end that made skiff, and
+        // asked by an end no key proved to be tern.
+        for (told, proven, why) in [
+            (vec![], true, untold),
+            (vec![("kestrel", unmarked)], true, untold),
+            (vec![("tern", told_to_skiff(mins(5)))], true, untold),
+            (vec![("kestrel", told_to_skiff(mins(61)))], true, late),
+            (
+                vec![("kestrel", told_to_skiff(mins(5)))],
+                false,
+                "this link's key didn't prove it is tern",
+            ),
+        ] {
+            let asked = vec![arrival("tern", "skiff", "s1")];
+            let (answers, handed) = arrivals_asked_of_skiff(&told, (proven, false), asked).await;
+            assert_eq!(
+                answers,
+                vec![Err(format!("skiff starts no arrival for tern: {why}"))],
+                "refused by what skiff was told: {told:?}"
+            );
+            assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+        }
+        // A room that is skiff's own worker by its way in is no sibling:
+        // it is refused the arrival as it is any start, told carry or
+        // none.
+        let told = [("kestrel", told_to_skiff(mins(5)))];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed) = arrivals_asked_of_skiff(&told, (true, true), asked).await;
+        assert_eq!(
+            answers,
+            vec![Err("skiff starts nothing for a worker".to_owned())]
+        );
+        assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+    }
+
+    // The mark that lets an arrival start is this machine's own, kept
+    // on what the end that made it told: an end that says it of its own
+    // carries would have them read as that maker's. A worker's carries
+    // are let go whole, so it is two lasting machines that tell each
+    // other of theirs here.
+    #[tokio::test(start_paused = true)]
+    async fn a_carry_an_end_tells_as_a_makers_is_refused_and_what_it_told_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _end = declaring_end((&skiff, "skiff"), near, (&kept, false), places_in(&kept));
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &tern_opening(Some(declares(false)))).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let marked = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = marked.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let carries = vec![plain.clone()];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("tern") == Some(&vec![plain.clone()])
+        })
+        .await;
+        // Marked false is marked all the same.
+        let mut unmade = plain.clone();
+        unmade["maker"] = json!(false);
+        let carries = vec![plain.clone(), unmade];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| !store.told_carries().contains_key("tern")).await;
+        let carries = vec![plain.clone()];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| store.told_carries().contains_key("tern")).await;
+        let carries = vec![plain.clone(), marked];
+        says(&mut far_writing, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| !store.told_carries().contains_key("tern")).await;
+    }
+
     /// A presence of `session`, living on tern, that lists `addresses`
     /// and hears `groups`, as tern says it.
     fn terns(session: &str, addresses: &[&str], groups: &[&str]) -> Frame {

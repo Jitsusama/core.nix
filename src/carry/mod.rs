@@ -1678,6 +1678,39 @@ pub(crate) fn unordered_arrival(command: &[String]) -> Option<Arrives<'_>> {
     })
 }
 
+/// The mark on a carry a machine keeps as told by the end that made
+/// it.
+pub(crate) const MAKERS: &str = "maker";
+
+/// A carried session's arrival that a sibling room asks.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct SiblingArrival<'a> {
+    /// The arrival itself.
+    pub(crate) arrives: Arrives<'a>,
+    /// The orchestrator it says ordered its carry and why, or none
+    /// where it says nobody did.
+    pub(crate) ordered: Option<(&'a str, &'a str)>,
+}
+
+/// No room starts a sibling room's arrival.
+pub(crate) fn sibling_arrival<'a>(
+    _start: &'a Start,
+    _from: &str,
+    here: &str,
+) -> Result<SiblingArrival<'a>, String> {
+    Err(format!("{here} starts nothing for a worker"))
+}
+
+/// No end that made a machine tells it of a carry.
+pub(crate) fn told_by_its_maker<'a>(
+    _told: &'a std::collections::BTreeMap<String, Vec<Value>>,
+    _asked: &SiblingArrival<'_>,
+    here: &str,
+    _now: jiff::Timestamp,
+) -> Result<&'a str, String> {
+    Err(format!("{here} starts nothing for a worker"))
+}
+
 /// Whether a session's process runs.
 fn runs(session: &Session) -> bool {
     matches!(session.state, State::Busy | State::Idle)
@@ -2701,6 +2734,326 @@ mod tests {
         ]});
         realm.sessions[0] = session("BUSY01", "skiff", QUEST, "busy", &harbour);
         realm
+    }
+
+    /// The start a carry of [`QUEST`] from tern gives the arrival of
+    /// `session` on skiff, as tern's node sends it on: under a name of
+    /// that node's own and, where the person ordered it, saying it may
+    /// cost, as his start that names a machine does, and a session's
+    /// marked his carry.
+    fn siblings(session: &str, ordered: Option<&Ordered>) -> Start {
+        let one = Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let mut start = super::arriving(QUEST, "tern", "skiff", &one, ordered);
+        start.once = Some("tern-0123456789abcdef".to_owned());
+        start.may_cost = ordered.is_none();
+        start.carries = ordered.is_none() && session != QUEST;
+        start
+    }
+
+    /// What a test does to a start so it lacks one thing, or says one
+    /// thing more.
+    type Altered = fn(&mut Start);
+
+    /// What skiff makes of `start` as tern, a sibling room, asks it:
+    /// the session that arrives and who it says ordered it and why,
+    /// or what it lacks.
+    fn asked_of_skiff(start: &Start) -> Result<(String, Option<(String, String)>), String> {
+        super::sibling_arrival(start, "tern", "skiff").map(|asked| {
+            let ordered = asked.ordered;
+            (
+                asked.arrives.session.to_owned(),
+                ordered.map(|(by, why)| (by.to_owned(), why.to_owned())),
+            )
+        })
+    }
+
+    // KP0L6A's a74e5f48 and 7c5d3382, 5 December 2026: the one start a
+    // room takes of a sibling room is a carry's arrival word for word,
+    // from that room, and each near miss is refused naming what it
+    // lacks.
+    #[test]
+    fn a_sibling_rooms_arrival_is_a_carrys_word_for_word_from_the_room_that_asks() {
+        let ordered = Ordered {
+            by: "WCJQSG".to_owned(),
+            why: "it needs the lens".to_owned(),
+        };
+        let s1 = || "s1".to_owned();
+        assert_eq!(asked_of_skiff(&siblings("s1", None)), Ok((s1(), None)));
+        assert_eq!(
+            asked_of_skiff(&siblings(QUEST, None)),
+            Ok((QUEST.to_owned(), None)),
+            "the quest's own trees arrive as a session's does"
+        );
+        let by = ("WCJQSG".to_owned(), "it needs the lens".to_owned());
+        assert_eq!(
+            asked_of_skiff(&siblings("s1", Some(&ordered))),
+            Ok((s1(), Some(by))),
+            "one an orchestrator ordered says who and why"
+        );
+        let reworded = "its command isn't word for word a carried session's arrival";
+        let unlettered = "its quest or its session isn't an id's letters, 64 at most";
+        let mut longest = siblings("s1", None);
+        longest.command[6] = "s".repeat(64);
+        assert_eq!(asked_of_skiff(&longest), Ok(("s".repeat(64), None)));
+        let cases: [(&str, Altered); 10] = [
+            (reworded, |start| start.command[7].push('!')),
+            (reworded, |start| start.command.push("more".to_owned())),
+            (reworded, |start| start.command[2].push_str("; true")),
+            (unlettered, |start| start.command[6].clear()),
+            (unlettered, |start| start.command[6] = "-s1".to_owned()),
+            (unlettered, |start| {
+                start.command[6] = "/home/worker/s1.jsonl".to_owned();
+            }),
+            (unlettered, |start| start.command[4] = "QEST 1".to_owned()),
+            (unlettered, |start| start.command[6] = "s".repeat(65)),
+            (
+                "it isn't asked under a name, by which one asked again joins its start",
+                |start| start.once = None,
+            ),
+            (
+                "it isn't asked under a name, by which one asked again joins its start",
+                |start| start.once = Some(String::new()),
+            ),
+        ];
+        for (why, lacking) in cases {
+            let mut start = siblings("s1", None);
+            lacking(&mut start);
+            assert_eq!(asked_of_skiff(&start), Err(why.to_owned()), "{start:?}");
+        }
+        let one = Done {
+            session: s1(),
+            started_before: None,
+        };
+        let mut wrens = super::arriving(QUEST, "wren", "skiff", &one, None);
+        wrens.once = Some("tern-0123456789abcdef".to_owned());
+        assert_eq!(
+            asked_of_skiff(&wrens),
+            Err("it names another machine than tern as the one its session left".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_sibling_rooms_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
+        let machine = |name: &str| Need::Machine(name.to_owned());
+        let unpinned = "it doesn't need skiff by name and nothing more";
+        for needs in [
+            vec![],
+            vec![machine("osprey")],
+            vec![machine("skiff"), machine("osprey")],
+        ] {
+            let mut start = siblings("s1", None);
+            start.work.needs = needs;
+            assert_eq!(
+                asked_of_skiff(&start),
+                Err(unpinned.to_owned()),
+                "{start:?}"
+            );
+        }
+        let cases: [Altered; 8] = [
+            |start| start.work.prefers.push(Need::Machine("skiff".to_owned())),
+            |start| start.work.tolerates.push("heat".to_owned()),
+            |start| start.work.may_wait = true,
+            |start| start.work.lasts = Some(jiff::SignedDuration::from_hours(1)),
+            |start| start.title = Some("more".to_owned()),
+            |start| start.owner = Some("WCJQSG".to_owned()),
+            |start| start.folder = Some("/home/worker".into()),
+            |start| start.zone = Some("/world".into()),
+        ];
+        for more in cases {
+            let mut start = siblings("s1", None);
+            more(&mut start);
+            assert_eq!(
+                asked_of_skiff(&start),
+                Err("it says more of its start than a carry's arrival does".to_owned()),
+                "{start:?}"
+            );
+        }
+        // What this machine's node judges is passed on as it was said,
+        // and whether it may cost is this machine's end's to take back.
+        let mut judged = siblings("s1", None);
+        (judged.strict, judged.carries) = (true, true);
+        judged.work.fence = Some(crate::placement::DeclaredFence {
+            kind: crate::placement::FenceKind::Strict,
+            from: crate::placement::FenceFrom::Default,
+        });
+        assert_eq!(asked_of_skiff(&judged), Ok(("s1".to_owned(), None)));
+        assert!(judged.may_cost, "the person's carry says it may cost");
+        judged.may_cost = false;
+        assert_eq!(asked_of_skiff(&judged), Ok(("s1".to_owned(), None)));
+    }
+
+    /// A carry of [`QUEST`] from tern to skiff the person ordered at
+    /// `at`, as skiff keeps one the end that made it told.
+    fn makers_line(at: &str) -> Value {
+        json!({"at": at, "by": "person", "quest": QUEST, "from": "tern", "to": "skiff",
+               "left": false, "maker": true})
+    }
+
+    /// Whose word lets `asked` start on skiff at noon, where `teller`
+    /// told it `lines`, or why none does.
+    fn let_by(
+        teller: &str,
+        lines: Vec<Value>,
+        asked: &super::SiblingArrival<'_>,
+    ) -> Result<String, String> {
+        let now: jiff::Timestamp = "2026-12-05T12:00:00Z".parse().expect("a time");
+        let told = BTreeMap::from([(teller.to_owned(), lines)]);
+        super::told_by_its_maker(&told, asked, "skiff", now).map(str::to_owned)
+    }
+
+    /// The arrival of `s1` in [`QUEST`] from tern, ordered as `ordered`
+    /// says.
+    fn arrival_as<'a>(ordered: Option<(&'a str, &'a str)>) -> super::SiblingArrival<'a> {
+        super::SiblingArrival {
+            arrives: super::Arrives {
+                quest: QUEST,
+                from: "tern",
+                session: "s1",
+            },
+            ordered,
+        }
+    }
+
+    #[test]
+    fn a_told_carry_lets_an_arrival_only_as_its_maker_told_it_within_the_hour() {
+        let asked = arrival_as(None);
+        let of = |how: &str| format!("the carry of {QUEST} from tern that kestrel told of {how}");
+        let untold = format!(
+            "nothing read here says the end that made skiff told of a carry of {QUEST} from \
+             tern to it"
+        );
+        let by = |at: &str| let_by("kestrel", vec![makers_line(at)], &asked);
+        let kestrel = Ok("kestrel".to_owned());
+        assert_eq!(by("2026-12-05T11:00:00Z"), kestrel, "an hour before");
+        assert_eq!(
+            by("2026-12-05T10:59:59.999Z"),
+            Err(of("was ordered more than an hour before now"))
+        );
+        assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
+        assert_eq!(
+            by("2026-12-05T12:05:00.001Z"),
+            Err(of(
+                "is dated more than five minutes ahead of this machine's clock"
+            ))
+        );
+        assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
+        let lines = vec![
+            makers_line("2026-12-05T09:00:00Z"),
+            makers_line("2026-12-05T11:30:00Z"),
+        ];
+        assert_eq!(
+            let_by("kestrel", lines, &asked),
+            kestrel,
+            "one in the hour among older ones"
+        );
+        // As a node tells them, the newest first.
+        let lines = vec![
+            makers_line("2026-12-05T12:06:00Z"),
+            makers_line("2026-12-05T09:00:00Z"),
+        ];
+        assert_eq!(
+            let_by("kestrel", lines, &asked),
+            Err(of(
+                "is dated more than five minutes ahead of this machine's clock"
+            )),
+            "where none lets it, the newest told says why"
+        );
+        let altered: [fn(&mut Value); 9] = [
+            |line| line["maker"] = json!(false),
+            |line| line["maker"] = json!(null),
+            |line| line["maker"] = json!("true"),
+            |line| {
+                line.as_object_mut().expect("a line").remove("maker");
+            },
+            |line| {
+                line.as_object_mut().expect("a line").remove("at");
+            },
+            |line| line["to"] = json!("osprey"),
+            |line| line["from"] = json!("wren"),
+            |line| line["quest"] = json!("QEST-20261107-OTHER1"),
+            |line| line["to"] = json!(null),
+        ];
+        for alter in altered {
+            let mut line = makers_line("2026-12-05T11:55:00Z");
+            alter(&mut line);
+            let lines = vec![line];
+            assert_eq!(
+                let_by("kestrel", lines.clone(), &asked),
+                Err(untold.clone()),
+                "{lines:?}"
+            );
+        }
+        let line = makers_line("2026-12-05T11:55:00Z");
+        for teller in ["tern", "skiff"] {
+            assert_eq!(
+                let_by(teller, vec![line.clone()], &asked),
+                Err(untold.clone()),
+                "neither the room that asks nor this machine is the end whose word lets it"
+            );
+        }
+        // Each machine's told is read, whichever name comes first.
+        let now: jiff::Timestamp = "2026-12-05T12:00:00Z".parse().expect("a time");
+        let two = |kestrels: &str, ospreys: &str| {
+            let told = BTreeMap::from([
+                ("kestrel".to_owned(), vec![makers_line(kestrels)]),
+                ("osprey".to_owned(), vec![makers_line(ospreys)]),
+            ]);
+            super::told_by_its_maker(&told, &asked, "skiff", now).map(str::to_owned)
+        };
+        assert_eq!(
+            two("2026-12-05T09:00:00Z", "2026-12-05T11:30:00Z"),
+            Ok("osprey".to_owned()),
+            "one machine's old carry doesn't hide another's in the hour"
+        );
+        let ospreys = format!(
+            "the carry of {QUEST} from tern that osprey told of is dated more than five \
+             minutes ahead of this machine's clock"
+        );
+        assert_eq!(
+            two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
+            Err(ospreys),
+            "the newest told says why, whichever machine told it"
+        );
+    }
+
+    #[test]
+    fn a_told_carry_lets_an_arrival_only_as_it_was_ordered() {
+        let otherwise = Err(format!(
+            "the carry of {QUEST} from tern that kestrel told of wasn't ordered as this \
+             arrival says it was, by whom or why"
+        ));
+        let persons = || vec![makers_line("2026-12-05T11:55:00Z")];
+        let cells = || {
+            let mut line = makers_line("2026-12-05T11:55:00Z");
+            line["by"] = json!("wcjqsg");
+            line["why"] = json!("it needs the lens");
+            vec![line]
+        };
+        let kestrel = Ok("kestrel".to_owned());
+        let lens = arrival_as(Some(("WCJQSG", "it needs the lens")));
+        assert_eq!(let_by("kestrel", persons(), &arrival_as(None)), kestrel);
+        assert_eq!(
+            let_by("kestrel", cells(), &lens),
+            kestrel,
+            "a cell's, in whichever case its address is written"
+        );
+        assert_eq!(
+            let_by("kestrel", persons(), &lens),
+            otherwise,
+            "the person's carry lets no arrival that says a cell ordered it"
+        );
+        assert_eq!(
+            let_by("kestrel", cells(), &arrival_as(None)),
+            otherwise,
+            "a cell's carry lets none that reads as the person's"
+        );
+        let another = arrival_as(Some(("OTHER1", "it needs the lens")));
+        assert_eq!(let_by("kestrel", cells(), &another), otherwise);
+        let reason = arrival_as(Some(("WCJQSG", "it needs more")));
+        assert_eq!(let_by("kestrel", cells(), &reason), otherwise);
     }
 
     // Round 1 (2026-11-20): an ordered carry's every start, the quest's
