@@ -1319,7 +1319,11 @@ onLinux {
   # away. A machine setting no rate paces nothing. The settings are
   # read where every node's line names: one place in the account's
   # configuration, the same whatever the settings, so a running node,
-  # which reads its pace again, takes a switch's. A machine that
+  # which reads its pace again, takes a switch's. That holds only of a
+  # mycelium that reads it again, so the locked one's source is asked
+  # for the read, last of all, and a lock without it fails here: its
+  # Mac's node would take no new pace at all. A real switch reaching
+  # a running node is vm-a-switch-paces-a-running-node's. A machine that
   # sets its own rates has those in the file, a Mac the one for while
   # he's there twice, and its own wait, so the file follows the options
   # rather than happening to equal their defaults. A Linux machine in a
@@ -1382,27 +1386,56 @@ onLinux {
         awayBytesPerMinute = here;
         inherit afterSeconds call;
       };
-      macPaced = home: pacedAt home.launchd.agents.mycelium.config.ProgramArguments;
-      # Each node's line beside the account whose settings it is to read.
-      lines = [
-        {
+      macPaced = home: agent: pacedAt home.launchd.agents.${agent}.config.ProgramArguments;
+      # Each node's line, by a name a failure can say, beside the account
+      # whose settings it is to read.
+      lines = {
+        "Linux's home realm's" = {
           told = linuxPaced numbered "mycelium";
           home = numberedOn;
-        }
-        {
+        };
+        "Linux's further realm's" = {
           told = linuxPaced numbered "mycelium-other";
           home = numberedOn;
-        }
-        {
+        };
+        "that of a Linux machine setting its own rates" = {
           told = linuxPaced setOn.systemd.user.services "mycelium";
           home = setOn;
-        }
-        {
-          told = macPaced (mac both);
+        };
+        "a Mac's home realm's" = {
+          told = macPaced (mac both) "mycelium";
           home = mac both;
-        }
-      ];
-      untold = lib.filter (line: line.told != "${line.home.xdg.configHome}/${kept}") lines;
+        };
+        "a Mac's further realm's" = {
+          told = macPaced (mac both) "mycelium-other";
+          home = mac both;
+        };
+      };
+      untold = lib.attrNames (
+        lib.filterAttrs (_: line: line.told != "${line.home.xdg.configHome}/${kept}") lines
+      );
+      # What a machine set never to pace still has of a pace.
+      stillPaced =
+        lib.optional (linuxPaced unpaced "mycelium" != null) "its home realm's node is told a pace"
+        ++ lib.optional (
+          linuxPaced unpaced "mycelium-other" != null
+        ) "its further realm's node is told a pace"
+        ++ lib.optional (unpacedOn.xdg.configFile ? ${kept}) "its account keeps settings";
+      # Whether the locked mycelium reads a node's pace again as it runs,
+      # every two seconds as the options say, started where the node takes
+      # its pace. Without it a place that never changes would tell a
+      # running node nothing: a Linux node would keep the pace it started
+      # with, as before, and a Mac's, which a changed pace no longer
+      # restarts, would never take one. So this fails until the lock holds
+      # a mycelium that does, and the change that keeps the pace in one
+      # place can't land ahead of it.
+      readAgain =
+        lib.any (line: lib.trim line == "pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);") (
+          lockedLines "link/share_pace.rs"
+        )
+        && lib.any (line: lib.trim line == "share_pace::read_again(file, settings)?;") (
+          lockedLines "main.rs"
+        );
       # The settings each account keeps beside those its machine set.
       settings = {
         marked = {
@@ -1430,9 +1463,15 @@ onLinux {
           expected = expectedMac 900 7000000;
         };
       };
+      # One keeping no settings at all is misread too, said here rather
+      # than as an attribute the evaluation misses.
       misread = lib.attrNames (
         lib.filterAttrs (
-          _: of: builtins.fromJSON of.home.xdg.configFile.${kept}.text != of.expected
+          _: of:
+          let
+            text = of.home.xdg.configFile.${kept}.text or null;
+          in
+          text == null || builtins.fromJSON text != of.expected
         ) settings
       );
       # The warnings among these that are of the pace.
@@ -1488,14 +1527,22 @@ onLinux {
       none = backwards // {
         bytesPerMinute = null;
       };
+      warnedBesideNone = warnedFor true "home" true none;
+      # Words that would send someone to restart a node.
+      restarting = [
+        "restart"
+        "systemctl"
+        "mycelium-<realm>"
+      ];
       # Each way the warning could be wrong, and whether it is.
       wrongly = {
         "a Linux machine paced faster while he's there isn't warned once, naming both rates" =
           !once "bytesPerMinute (9000000) is above awayBytesPerMinute (7000000)" warnedBackwards;
         "the warning doesn't say which rate to move, or how a machine that means it says so" =
           !once "lower bytesPerMinute" warnedBackwards || !once "paceShares.fasterWhileThere" warnedBackwards;
-        "the warning names a unit to restart, though a running node takes the switch's pace" =
-          lib.any (lib.hasInfix "systemctl") warnedBackwards;
+        "a warning names a unit or a restart, though a running node takes the switch's pace" = lib.any (
+          warning: lib.any (word: lib.hasInfix word warning) restarting
+        ) (warnedBackwards ++ warnedBesideNone);
         "one that says it means to share faster while he's there is warned" =
           warnedFor true "home" true (backwards // { fasterWhileThere = true; }) != [ ];
         "one paced slower while he's there is warned" =
@@ -1508,11 +1555,14 @@ onLinux {
         "one with no away rate is warned" =
           warnedFor true "home" true (backwards // { awayBytesPerMinute = null; }) != [ ];
         "one with no pace and an away rate someone set isn't warned once, naming the rate" =
-          !once "awayBytesPerMinute (7000000) is set beside a null bytesPerMinute" (
-            warnedFor true "home" true none
-          );
+          !once "awayBytesPerMinute (7000000) is set beside a null bytesPerMinute" warnedBesideNone;
+        "that warning doesn't say both ways out, a pace or an away rate of null" =
+          !once "Set bytesPerMinute to pace them, or set awayBytesPerMinute to null" warnedBesideNone;
         "one with no pace and the away rate left alone is warned" = warnedFor true "home" false none != [ ];
-        "one with no pace or away rate is warned" =
+        # The way out the warning names for a machine whose away rate a
+        # module it shares set: the guard on a null away rate is what
+        # makes it one.
+        "one that took the warning's way out, an away rate of null beside no pace, is warned" =
           warnedFor true "home" true (none // { awayBytesPerMinute = null; }) != [ ];
         "one in no realm, which runs no node, is warned" =
           warnedFor true null true backwards != [ ] || warnedFor true null true none != [ ];
@@ -1529,23 +1579,26 @@ onLinux {
       };
       wrong = lib.attrNames (lib.filterAttrs (_: failed: failed) wrongly);
     in
-    if
-      untold != [ ]
-      || linuxPaced unpaced "mycelium" != null
-      || linuxPaced unpaced "mycelium-other" != null
-      || unpacedOn.xdg.configFile ? ${kept}
-    then
+    if untold != [ ] then
       holds "mycelium-paces-its-shares"
-        "A realm's node isn't told to pace its shares from where its account keeps the settings, or one told to pace none still is, or still keeps settings."
+        "Not told to pace its shares from where its account keeps the settings: ${lib.concatStringsSep ", " untold} node."
+        false
+    else if stillPaced != [ ] then
+      holds "mycelium-paces-its-shares"
+        "Of a machine set never to pace: ${lib.concatStringsSep ", " stillPaced}."
         false
     else if wrong != [ ] then
       holds "mycelium-paces-its-shares"
         "Of what the switch warns about the pace: ${lib.concatStringsSep "; " wrong}."
         false
-    else
+    else if misread != [ ] then
       holds "mycelium-paces-its-shares"
         "The settings kept aren't what the machine set, for: ${lib.concatStringsSep ", " misread}."
-        (misread == [ ]);
+        false
+    else
+      holds "mycelium-paces-its-shares"
+        "The locked mycelium doesn't read a node's pace again every two seconds as it runs (READ_AGAIN_EVERY in src/link/share_pace.rs, started by pace_shares in src/main.rs), so a pace kept in one place wouldn't reach a running node, and a Mac's would never take a new one. Move the lock to a mycelium that does first."
+        readAgain;
 
   # Each realm's node serves the harness's files of its realm, as the
   # harness keeps them: the home realm's in the harness's usual folders, a
