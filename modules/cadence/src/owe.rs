@@ -250,6 +250,17 @@ fn drags(kind: &str) -> bool {
     kind == "drag"
 }
 
+/// How a line filed as `key` with its fix named closes other than back in:
+/// a switch hold's once its hold is forgotten, as no day after it was last
+/// red closes it while the hour remembers the hold.
+fn closes_fixed_else(key: &str) -> String {
+    if hour::hold_holder(key).is_some() {
+        hour::hold_forgotten_by()
+    } else {
+        "carries it no more once it reads its source or a day after it was last red".to_owned()
+    }
+}
+
 /// Closes the must filed as `key` at `now`, or says the finding filed as
 /// `key` was fixed by `fix`, saying which; a finding with no fix said is
 /// refused, since its figure gone quiet shows no fix. A drag closed this
@@ -287,8 +298,8 @@ pub(crate) fn done(
                 at: now,
             });
             return Ok(format!(
-                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or \
-                 carries it no more once it reads its source or a day after it was last red"
+                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or {}",
+                closes_fixed_else(key)
             ));
         }
         let drag = close(entry, fix, now);
@@ -514,6 +525,42 @@ mod tests {
 
     fn asked(words: &[&str]) -> Result<Asked, String> {
         parse(words.iter().map(|w| (*w).to_owned()), &TimeZone::UTC)
+    }
+
+    /// A switch hold's holder, naming its fix, is told it closes once the
+    /// hold is forgotten, not a day after it was last red.
+    #[test]
+    fn a_holder_naming_a_fix_is_told_it_closes_once_its_hold_is_forgotten() {
+        let key = format!("hour:{}:16V6F4", hour::measures::HELD_BY_A_HOLD);
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                axis: crate::hour::measures::Class::Ship.name().to_owned(),
+                ..owed(&key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        let said = done(&mut ledger, &key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
+        let hours = hour::measures::LIFTED_FOR / 3600;
+        assert_eq!(
+            (said, ledger[0].open),
+            (
+                Ok(format!(
+                    "cadence: {key} is fixed by core #6000, closing once an hour finds it \
+                     back in, or once its hold is forgotten: the first hour past {hours} hours \
+                     after it lifted, whichever came first of a switch carrying core past it \
+                     and the hour that found its file gone, or the hour another's hold \
+                     replaces it, in an hour that can read the hold's file and what the hour \
+                     kept"
+                )),
+                true
+            ),
+            "a holder naming a fix was closed at once, or told it closes a day after it was \
+             last red"
+        );
     }
 
     fn owed(key: &str, due: i64) -> Owed {

@@ -262,7 +262,27 @@ forward to go, and holds judge it as they judge a head. `--at
 self=COMMIT` pins the flake's own repository the same way: the machine
 builds main at COMMIT, once main's head is shown to hold it, rather than
 at a head that moved since, so a switch can build exactly what a build
-made ahead of it was made from. An input of an
+made ahead of it was made from. `--at system=PATH` beside `--at
+self=COMMIT` switches to a system built elsewhere, fetching, evaluating
+and building nothing here, for a machine whose person would feel its own
+build. PATH must be in the store, a system the machine's kind switches
+to, not content-addressed, and signed by one of the public keys the
+module's `trustedBuilders` names, as Nix verifies; none are named by
+default. Only PATH itself is verified against those keys; what it
+refers to is trusted as the store trusts it. That PATH is main's build
+is the key holder's word, so a key is named only when it is made for
+this door and this one machine, never a builder daemon's, which signs
+whatever it builds, nor one the machine takes paths by. Nothing the ask
+names is trusted beyond that: the commit the machine last switched to
+stays the one the next update judges main from, a hold on any commit or
+a held change refuses the ask, no input may be named beside `self`, a
+generation of the profile the machine ran before is refused, and a
+system whose boot is checked is built here. The ask can still name a
+system the key signed that is older than what runs, where the profile no
+longer keeps it or the machine never switched to it. PATH is
+kept from collection once verified, so the asker needn't root it. A key
+is taken out by dropping it from the option and switching.
+An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
 main: it moves when an ask names it, or as its lock moves, so a merge to a

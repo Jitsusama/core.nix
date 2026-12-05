@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, Measure, count, rounds, wear};
+use super::measures::{Class, HELD_BY_A_HOLD, Measure, count, rounds, wear};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -52,13 +52,15 @@ const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself, and a worn drive left out, since it
 /// stays red until it's replaced and would keep the count from ever
-/// reaching none.
+/// reaching none. A switch hold's holder's line left unjudged is left out
+/// too: it keeps its holder's ask open while the hold charges nothing, so
+/// it was read, and is no line gone unread.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
     let others = || {
-        measures
-            .iter()
-            .filter(|m| m.key != KEY && m.key != wear::WORN)
+        measures.iter().filter(|m| {
+            m.key != KEY && m.key != wear::WORN && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
+        })
     };
     Hour {
         at: now,
@@ -286,6 +288,21 @@ mod tests {
             (0, 0, 0),
             "a worn drive, red until it's replaced, counted as a red line to fall, an \
              unjudged one or one seen"
+        );
+    }
+
+    /// A hold's holder's line left unjudged was read, so it counts as no
+    /// line gone unread, while the same line charged counts as any other.
+    #[test]
+    fn a_holders_unjudged_line_counts_as_no_line_unread() {
+        let mut held = past(HELD_BY_A_HOLD);
+        let charged = hour(&[past("a"), held.clone()], NOW);
+        held.target = None;
+        assert_eq!(
+            (hour(&[past("a"), held], NOW), charged.red, charged.seen),
+            (hour(&[past("a")], NOW), 2, 2),
+            "a hold's line kept unjudged was counted as one unread or seen, or its charge \
+             went uncounted"
         );
     }
 

@@ -186,9 +186,11 @@ esac
 /// nix-offload as changed-checks asks it to build there: it records what
 /// it was given, and journals the build as sent from the lent builder, as
 /// `nix-offload there` does. Once a test writes `takes-changed`, it says
-/// it takes `--changed`, `takes-never-ask` adds `--never-ask`, and
-/// `takes-first` adds `--first`. A run
-/// sent so is recorded with the folder it started in and exits with
+/// it takes `--changed`, `takes-never-ask` adds `--never-ask`,
+/// `takes-first` adds `--first`, and `takes-builds-itself` adds that
+/// this machine builds for itself. A run
+/// sent so is recorded with the folder it started in, and whether it
+/// asked to wait for its turn in `changed-waits`, and exits with
 /// `changed-exit`'s number, or 0.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
@@ -197,10 +199,12 @@ if [ "$2" = --takes ]; then
   [ -f "$STAND_IN/takes-changed" ] && printf 'tree\nchanged\n'
   [ -f "$STAND_IN/takes-never-ask" ] && printf 'never-ask\n'
   [ -f "$STAND_IN/takes-first" ] && printf 'first\n'
+  [ -f "$STAND_IN/takes-builds-itself" ] && printf 'builds-itself\n'
   exit 0
 fi
 if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
   { pwd; printf '%s\n' "$@"; } > "$STAND_IN/changed"
+  printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-}" > "$STAND_IN/changed-waits"
   exit "$(cat "$STAND_IN/changed-exit" 2>/dev/null || echo 0)"
 fi
 printf '%s\n' "$@" > "$STAND_IN/sent"

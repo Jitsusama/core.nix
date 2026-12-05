@@ -173,9 +173,12 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
     // most ten times: each TERM cuts one wait short and the clock and the
     // watch send three each, while a pid the clock left and another took
     // would keep `kill -0` true, and bash answers a second wait on it at
-    // once with the status it kept.
+    // once with the status it kept. It forgets the folder of its own the
+    // shell that started it may have been handed, which its files are
+    // already named by, so nothing the command starts keeps a run's files
+    // among this one's.
     let apart = format!(
-        "run=$1; leaves=$2; \
+        "run=$1; leaves=$2; unset NIX_OFFLOAD_CHECKOUTS; \
          (trap '' TERM; while sleep 2; do [ -d \"$run\" ] || exit 0; \
          beat=$(stat -c %Y \"$run/beat\" 2>/dev/null) || exit 0; \
          [ $(($(date +%s) - beat)) -gt \"${{NIX_OFFLOAD_UNWATCHED:-120}}\" ] || continue; \
@@ -637,10 +640,21 @@ mod tests {
         }
     }
 
+    /// A builder's shell, given no folder of its own for the run's files
+    /// whatever this one was given: on 4 December these tests, run by
+    /// hand on a machine that builds for itself, each kept `a-run` in
+    /// the one folder that machine's run had been handed, and three of
+    /// nineteen failed on each other's files.
+    fn builders_shell() -> Command {
+        let mut shell = Command::new("sh");
+        shell.env_remove(crate::changed::itself::CHECKOUTS);
+        shell
+    }
+
     /// The shell's status and what it said on each stream, running the
     /// command `asked` as a builder's shell would, from `folder`.
     fn ran(asked: &Asked, folder: &Path) -> (Option<i32>, String, String) {
-        let said = Command::new("sh")
+        let said = builders_shell()
             .args(["-c", &command("", asked, "a-run")])
             .current_dir(folder)
             .env("TMPDIR", folder)
@@ -686,11 +700,16 @@ mod tests {
         let (apart, shared) = (folder.path().join("apart"), folder.path().join("shared"));
         std::fs::create_dir(&apart).unwrap();
         std::fs::create_dir(&shared).unwrap();
+        // The round on #8099 (F16): the command was handed the folder too,
+        // so a run it started kept its files among the first's.
         let asked = shell(
             60,
-            "test -s \"$NIX_OFFLOAD_CHECKOUTS/nix-offload-runs/a-run/pid\" && echo apart; \
-             test -e \"$TMPDIR/nix-offload-runs\" && echo shared; exit 0"
-                .to_owned(),
+            format!(
+                "test -s {}/nix-offload-runs/a-run/pid && echo apart; \
+                 test -e \"$TMPDIR/nix-offload-runs\" && echo shared; \
+                 echo \"handed ${{NIX_OFFLOAD_CHECKOUTS-nothing}}\"; exit 0",
+                apart.display()
+            ),
         );
         let said = Command::new("sh")
             .args(["-c", &command("", &asked, "a-run")])
@@ -701,7 +720,11 @@ mod tests {
             .output()
             .unwrap();
         assert_eq!(said.status.code(), Some(0), "{said:?}");
-        assert_eq!(String::from_utf8_lossy(&said.stdout), "apart\n", "{said:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&said.stdout),
+            "apart\nhanded nothing\n",
+            "{said:?}"
+        );
         assert!(!shared.join("nix-offload-runs").exists(), "{said:?}");
     }
 
@@ -768,6 +791,7 @@ mod tests {
                 .current_dir(folder.path())
                 .env("TMPDIR", folder.path())
                 .env("PATH", &path)
+                .env_remove(crate::changed::itself::CHECKOUTS)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .process_group(0)
@@ -835,7 +859,7 @@ mod tests {
     /// reads nothing it says: the stand-in for a link gone dead.
     fn ran_far_unread(asked: &Asked, folder: &Path) -> Option<i32> {
         let run = there::far_brief(&command("", asked, "a-run"));
-        Command::new("sh")
+        builders_shell()
             .args([
                 "-c",
                 "{ sh -c \"$1\" 2>&1 >/dev/null; echo $? >&3; } 3>ended | true; \
@@ -896,7 +920,7 @@ mod tests {
             ),
         );
         let run = there::far_brief(&command("", &asked, "a-run"));
-        let mut caller = Command::new("sh")
+        let mut caller = builders_shell()
             .args(["-c", "sh -c \"$1\" & read -r line", "caller", &run])
             .env("TMPDIR", folder.path())
             .env("NIX_OFFLOAD_RUN_GRACE", "1")
@@ -957,7 +981,7 @@ mod tests {
 
     /// `script` run as a builder's shell would, in `folder`.
     fn far_side(script: &str, folder: &Path) -> Command {
-        let mut far = Command::new("sh");
+        let mut far = builders_shell();
         far.args(["-c", script])
             .current_dir(folder)
             .env("TMPDIR", folder)
@@ -1189,10 +1213,13 @@ mod tests {
     /// runs in a session of its own, as sshd gives one, since what `far`
     /// wraps a command in ends its own group as it goes; and each is
     /// waited on, as sshd does, since a shell left a zombie still answers
-    /// the loop beside it that keeps its errors open while it lives.
+    /// the loop beside it that keeps its errors open while it lives. It
+    /// carries over no folder this side's run was handed, as ssh carries
+    /// no variable across.
     const LOSES_FIRST_LINK: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 export TMPDIR="$here"
+unset NIX_OFFLOAD_CHECKOUTS
 for last; do :; done
 echo "$last" >> "$here/sent"
 if [ ! -e "$here/lost-once" ]; then

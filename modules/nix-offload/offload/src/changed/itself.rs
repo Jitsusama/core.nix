@@ -415,7 +415,11 @@ impl Running {
     /// and is a run that couldn't be made, as one that never started is:
     /// it vouches for nothing it ran, and a status of 1 is what checks
     /// that failed end with, which the merge train reads as a gate that
-    /// ran whole and drops its riders for.
+    /// ran whole and drops its riders for. Only the shell's own end by a
+    /// signal is told apart so: a signal ending what it ran comes back as
+    /// a status, 128 and the signal's number from the shell or whatever
+    /// the program between made of it, which a check a test killed ends
+    /// with too, so it still reads as a failure.
     fn ended(mut self) -> io::Result<i32> {
         let ended = self.shell.wait()?;
         let Some(status) = ended.code() else {

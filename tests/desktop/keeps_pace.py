@@ -1,5 +1,7 @@
 """How the keeps-pace area counts what the builder took from its VM, apart from the machine.
 
+And how it reads where the builder keeps the VM's memory, further down.
+
 A launcher under load is timed against its time with the load frozen, in the same machine. The
 guest's weights decide what it waits for inside the machine, and cpu.pressure counts that wait.
 They can't decide what the builder running the VM gives it: under load all four of the VM's
@@ -38,9 +40,38 @@ than a normal builder the keys subtest's frozen loops ran (Gauge.slowed, stretch
 its loops run with the shell caught up and idle: the storm's one frozen loop runs through its
 own storm, and the first opening's beside the shell's start, so theirs read the shell as well
 as the builder, and those bars aren't stretched. No other subtest has failed on a slow builder.
+
+Neither count sees what a builder balancing memory between its NUMA nodes costs the guest:
+its kernel takes a fault on memory a thread touches to learn where it's used, and may then
+move the page. On a builder of two nodes on 4 December one first opening in four under load
+took over 100 ms, up to 286, against about 30, the guest counting nothing stolen and the loop
+reading a normal builder, as a loop that touches little memory would. The builder's own
+counts for the VM's threads (/proc/<pid>/task/<tid>/sched and stat) read 350 and 450 thousand
+NUMA hinting faults in two runs of sixteen starts, 2 and 290 thousand pages moved, and the
+guest's memory ending on the second node or split between the two; every opening over 50 ms
+fell among 38 thousand or more of their minor faults. With the guest's memory under a policy
+of its own, and nothing else changed, they read 3 and 4 thousand faults, 474 and 7 pages, the
+memory all on node 0, and no opening ran long: so the faults fell on the guest's memory. The
+area's machine asks QEMU for that policy (tests/desktop/desktop.nix), and the area reads from
+the builder that the memory lies under it (placement) as each load starts, since a machine
+that lost it would time as noisily as before with every other subtest able to pass. Each
+load says as it ends what was taken under it (faulted): the builder's own count of NUMA
+hinting faults and of pages moved for them, which is every process's it runs and near
+nothing where balancing kept off, and the VM's processes' minor faults, which hold the
+guest's first touches too, so say less: the runs of sixteen starts took 3.4 and 3.8 million
+without the policy and 1.3 million with it. QEMU's heap, its stack and its screen's files
+stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
+slowed no opening.
 """
 
 from __future__ import annotations
+
+import contextlib
+import re
+from typing import TYPE_CHECKING, NamedTuple
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # The VM's processors, all busy under load and about one frozen, so the most the builder
 # splitting what it has between them can stretch one; more would be the builder's own load
@@ -61,6 +92,224 @@ BUILDER_LOOP = 105
 # slower than that stretches it no further, so with b508ac2e's frozen key of 24 ms, keys six
 # times as slow under load still fail on any builder.
 SLOWEST_BUILDER = 1.5
+# The file a guest's memory lies in, as QEMU's memory backend names it and the builder's
+# numa_maps prints it; the names of its other files, its screen's among them, differ.
+GUEST_MEMORY = "/memfd:memory-backend-memfd"
+# What numa_maps prints for the policy the area's machine asks of QEMU, node 0 preferred, as an
+# older kernel words it and as one that can prefer several nodes does. Anything else fails,
+# the default among it. The kernel prints the policy of the task that started QEMU for a
+# mapping that has none of its own, so that fails too, unless a builder starts its builds
+# under this very policy, which numa_maps can't tell from the machine's own.
+PLACED = ("prefer:0", "prefer (many):0")
+# A count of pages on one of the builder's nodes, among a numa_maps line's fields.
+ON_A_NODE = re.compile(r"\b(N\d+)=(\d+)")
+
+
+class Mapped(NamedTuple):
+    """A mapping of a guest's memory: the builder's policy for it, and its pages by node.
+
+    The nodes are kept apart, so a run's log shows memory that spilt past a full node 0.
+    """
+
+    policy: str
+    pages: dict[str, int]
+
+
+def guest_memory(maps: str) -> list[Mapped]:
+    """Give each mapping of a guest's memory that holds pages, from a process's numa_maps.
+
+    A line is the mapping's address, its policy, then its fields, the file's first for a
+    mapping of one. The policy may hold a space ("prefer (many):0") or an equals sign
+    ("bind=static:0"), so it's read as all that lies between the address and the file. A
+    backend QEMU was told of and never used maps the same file's name and holds no page, as
+    nixpkgs' own does beside the area's, so one with no page on any node is no memory of the
+    guest's and is left out.
+    """
+    mapped: list[Mapped] = []
+    for line in maps.split("\n"):
+        head, found, fields = line.partition(f" file={GUEST_MEMORY}")
+        pages = {node: int(count) for node, count in ON_A_NODE.findall(fields)}
+        if found and any(pages.values()):
+            mapped.append(Mapped(head.partition(" ")[2], pages))
+    return mapped
+
+
+def started_stats(proc: Path, started: int) -> dict[int, str]:
+    """Give the stat line of a process and of every one it started, and those they did.
+
+    Read from the builder's /proc in one walk. For the process that started a VM they're QEMU
+    and the virtiofsd beside it, which run the VM's work and map its memory. A process's own
+    line counts for every thread it has had, ended or not. One whose line couldn't be read
+    has an empty one.
+    """
+    stats: dict[int, str] = {}
+    children: dict[int, list[int]] = {}
+    for process in proc.iterdir():
+        if not process.name.isdigit():
+            continue
+        # A process that ended as this read is no part of the VM, which runs on; the kernel
+        # says so either way.
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            # The parent follows the name, which may hold spaces, in its parentheses, and any
+            # bytes: every process a shared builder runs is read, so a name that's no text
+            # is kept from failing the read.
+            stat = (process / "stat").read_text(errors="replace")
+            stats[int(process.name)] = stat
+            children.setdefault(int(after_name(stat)[1]), []).append(int(process.name))
+    pids = [started]
+    found: dict[int, str] = {}
+    while pids:
+        pid = pids.pop()
+        found[pid] = stats.get(pid, "")
+        pids.extend(children.get(pid, []))
+    return found
+
+
+def started_by(proc: Path, started: int) -> list[int]:
+    """Give a process and every one it started, and those they did, from the builder's /proc."""
+    return list(started_stats(proc, started))
+
+
+def memory_of(proc: Path, started: int) -> dict[str, list[Mapped]]:
+    """Give the guest's memory each of a VM's processes maps, by the process's name and pid.
+
+    One that maps none isn't named. One that ended as this read maps nothing, and a kernel
+    that knows no nodes has no numa_maps to read, so gives none at all. One the builder won't
+    let be read is left to raise, since passing it over could pass a VM on its virtiofsd's
+    word with QEMU's own unread.
+    """
+    mapped: dict[str, list[Mapped]] = {}
+    for pid in started_by(proc, started):
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            name = (proc / str(pid) / "comm").read_text(errors="replace").strip()
+            found = guest_memory((proc / str(pid) / "numa_maps").read_text())
+            if found:
+                mapped[f"{name} ({pid})"] = found
+    return mapped
+
+
+def after_name(stat: str) -> list[str]:
+    """Give the fields of a /proc stat line that follow the name, its state first.
+
+    The name may hold spaces and parentheses, so they're read past the last parenthesis.
+    """
+    return stat.rsplit(")", 1)[1].split()
+
+
+def thread_stats(proc: Path, started: int) -> dict[int, str]:
+    """Give the stat line of every thread of a process and of those it started.
+
+    For a VM they're QEMU's and the virtiofsd's beside it, which run the VM's work too.
+    """
+    stats: dict[int, str] = {}
+    for pid in started_by(proc, started):
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            # In the order of their names, so what a read gives never turns on the folder's.
+            for thread in sorted((proc / str(pid) / "task").iterdir()):
+                # One gone as this read is none to hold, and the threads after it still are.
+                with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                    stats[int(thread.name)] = (thread / "stat").read_text(errors="replace")
+    return stats
+
+
+def threads_of(proc: Path, started: int) -> dict[int, bool]:
+    """Give every thread of a VM's processes, each saying whether the kernel lets it be held.
+
+    One it refuses to hold to processors is then passed over rather than failing the hold or
+    leaving the threads after it unheld, and the held subtest names it.
+    """
+    return {thread: holdable(stat) for thread, stat in thread_stats(proc, started).items()}
+
+
+def minor_faults(proc: Path, started: int) -> int:
+    """Give the minor faults a VM's processes have taken, and those they waited on have.
+
+    They're the eighth and ninth fields after each's name. A builder's hinting faults on the
+    guest's memory are among them. Read from each process's own line and not its threads',
+    since a thread that ends takes its own count with it, QEMU's workers come and go, and a
+    sum that can fall says nothing between two reads; a process that ends leaves its count
+    with the one that waited on it. A starter whose line is gone counts nothing.
+    """
+    stats = [after_name(stat) for stat in started_stats(proc, started).values() if stat]
+    return sum(int(fields[7]) + int(fields[8]) for fields in stats)
+
+
+def hinted(proc: Path) -> tuple[int, int]:
+    """Give the NUMA hinting faults a builder has taken and the pages it has moved for them.
+
+    Its kernel's own counts, for every process it runs, which only rise. None of either
+    where its kernel keeps no such count or won't say.
+    """
+    counts: dict[str, str] = {}
+    with contextlib.suppress(OSError):
+        for line in (proc / "vmstat").read_text().splitlines():
+            name, _, count = line.partition(" ")
+            counts[name] = count
+    return int(counts.get("numa_hint_faults", 0)), int(counts.get("numa_pages_migrated", 0))
+
+
+def taken(proc: Path, started: int) -> tuple[int, int, int]:
+    """Give a VM's minor faults so far, then its builder's hinting faults and pages moved."""
+    return (minor_faults(proc, started), *hinted(proc))
+
+
+def faulted(proc: Path, started: int, before: tuple[int, int, int]) -> str:
+    """Say what a VM and its builder took since a read that gave `before`.
+
+    A VM whose processes have ended has no count to take the earlier one from, so is said as
+    that rather than as a count below nothing.
+    """
+    minor, hints, moved = (
+        now - then for now, then in zip(taken(proc, started), before, strict=True)
+    )
+    builders = f"the builder took {hints} NUMA hinting faults and moved {moved} pages"
+    if not any(started_stats(proc, started).values()):
+        return f"under this load {builders}, the VM's processes ending before theirs were read"
+    return f"under this load {builders}, and the VM's processes took {minor} minor faults"
+
+
+def placement(proc: Path, started: int) -> tuple[str, str | None]:
+    """Give what to say of where a VM's memory lies, and what's wrong with it, if anything.
+
+    Said with whether the builder balances at all, so a slow run isn't put down to balancing
+    on a builder that doesn't.
+    """
+    mapped = memory_of(proc, started)
+    said = (
+        f"the builder's policy for the machine's memory, its pages by node: {mapped}, its"
+        f" kernel.numa_balancing {balancing(proc)}"
+    )
+    return said, misplaced(mapped)
+
+
+def balancing(proc: Path) -> str:
+    """Say whether the builder balances memory between its nodes, as its kernel words it.
+
+    A kernel that won't say reads as unreadable, not as off.
+    """
+    try:
+        return (proc / "sys/kernel/numa_balancing").read_text().strip()
+    except OSError:
+        return "unreadable"
+
+
+def misplaced(mapped: dict[str, list[Mapped]]) -> str | None:
+    """Say what's wrong with where a VM's memory lies, or nothing when all of it is placed.
+
+    No memory found is wrong too, since a builder that says nothing, or a QEMU that names its
+    memory otherwise, has shown no policy. A process is named with all it maps when any of it
+    is under another policy than the one asked for.
+    """
+    if not mapped:
+        return "the builder's numa_maps show none of the VM's processes holding its memory"
+    wrong = {
+        process: found
+        for process, found in mapped.items()
+        if any(mapping.policy not in PLACED for mapping in found)
+    }
+    if wrong:
+        return f"the machine's memory isn't under the policy asked for, {PLACED[0]}: {wrong}"
+    return None
 
 
 def builders_share(under: tuple[int, int], frozen: tuple[int, int]) -> float | None:
@@ -117,7 +366,7 @@ def holdable(stat: str) -> bool:
     Its flags are the seventh field after its name, which may hold spaces and parentheses, so
     the fields are read past the last parenthesis.
     """
-    flags = int(stat.rsplit(")", 1)[1].split()[6])
+    flags = int(after_name(stat)[6])
     return not flags & UNHOLDABLE
 
 
