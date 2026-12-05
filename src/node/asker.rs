@@ -555,7 +555,15 @@ fn told_fence(
     let line = line_of(procs, hosts, beside, pid);
     let own = own_fence(procs, hosts, beside, session, pid)?;
     match line {
-        Ok(line) => Ok(line.holds(own)),
+        Ok(line) => {
+            let told = line.holds(own);
+            // Only the look whose answer is kept says so: a carry's own
+            // says what it found in its refusal.
+            if told > own && !beside.weighs_bubblewrap {
+                beside.began.says_raised(session, pid, own, told, line);
+            }
+            Ok(told)
+        }
         Err(_) if own == Kind::Strict => Ok(Kind::Strict),
         Err(untold) => Err(untold),
     }
@@ -752,9 +760,14 @@ fn line_read(procs: &Path, hosts: &Path, beside: &Beside<'_>, pid: i32) -> Resul
 /// environment named it when first read: a process's environment is the
 /// one it was started with, which pi never changes, so it is read once
 /// for each process rather than at every look, when a hundred sessions
-/// read hundreds of kilobytes each time any of them moves.
+/// read hundreds of kilobytes each time any of them moves. Beside it,
+/// each session the look kept for good has said it raised, by its
+/// owner's id, so that is said once ([`Began::says_raised`]).
 #[derive(Debug, Default)]
-pub struct Began(Mutex<HashMap<(i32, u64), Kind>>);
+pub struct Began(
+    Mutex<HashMap<(i32, u64), Kind>>,
+    Mutex<std::collections::BTreeSet<(i32, String)>>,
+);
 
 impl Began {
     /// The fence process `pid`, started `ticks` after boot and owning
@@ -787,6 +800,44 @@ impl Began {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .retain(|process, _| claimed.contains(process));
+        let pids: std::collections::BTreeSet<i32> = claimed.iter().map(|(pid, _)| *pid).collect();
+        self.1
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|(pid, _)| pids.contains(pid));
+    }
+
+    /// Says, once for `session` while process `pid` owns it, that its
+    /// `line` read it as `told` where that process alone shows `own`.
+    /// What the look kept for good raises is never lowered, and the
+    /// processes that raised it are soon gone, so without this line why
+    /// a cell lost what the unfenced may take could only be guessed.
+    fn says_raised(&self, session: &str, pid: i32, own: Kind, told: Kind, line: Line) {
+        let first = self
+            .1
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((pid, session.to_owned()));
+        if !first {
+            return;
+        }
+        let why = match (line.wrapped, line.marked, line.above) {
+            (true, _, Some(above)) => {
+                format!("a bubblewrap stands above it, below a session held as {above}")
+            }
+            (true, _, None) => "a bubblewrap no session explains stands above it".to_owned(),
+            (false, true, _) => "it is barred from gaining privileges, or sees other mounts than \
+                                 the node, with no bubblewrap above it"
+                .to_owned(),
+            (false, false, above) => format!(
+                "a session above it is held as {}",
+                above.unwrap_or(Kind::None)
+            ),
+        };
+        said!(
+            "{session} is read as {told}, though process {pid} that owns it shows it {own}: \
+             {why}. That is kept, and no later look lowers it"
+        );
     }
 }
 
