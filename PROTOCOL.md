@@ -8052,6 +8052,24 @@ the node's sessions run as its own account. It is a connection's
 first and only ask, refused after a presence, and the node's log
 says which of the two went. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+`{"ParkOwn": {}}` marks the hold its asker runs in as parked, found
+as `EndOwn` finds it and naming none: the node writes `<id>.parked`
+(see A Held Session), empty, as a program writes it just before it
+quits to park, so the holder keeps that run parked however it ends.
+A room's session asks it because it can't write the file: the folder
+of holds is its node's alone, and one a session's account could
+write would let any session of that account mark any hold. It is
+answered `{"Ok": "Parked"}`, also where the mark stands already, or
+`{"Err": "why"}` where the process runs in no hold here or in more
+than one, can't be told from one that took its number, or the mark
+can't be written: a link in its place isn't followed. It may open a
+connection, which it then ends, or be asked on the one that holds a
+presence, which goes on after, and the node's log says which hold
+was marked. Nothing takes the mark back but the holder, once that
+run has ended: a seat whose quit then fails stays marked until its
+program next ends. `MYCELIUM_PARKED` is told as before, for a
+program that may write there. A node from before this answers it
+`{"Err": "not an ask of the worker socket: ..."}`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:

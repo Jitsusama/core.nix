@@ -1,10 +1,12 @@
 //! What a worker's session may do with the hold it runs in, which the
 //! node finds by the kernel's word for the asking process and never by
 //! anything the session says: name it, so its presence says which hold
-//! it is, end it, name the program it starts with next, and take that
-//! naming back.
+//! it is, end it, name the program it starts with next, take that
+//! naming back, and mark it parked.
 
 use std::path::Path;
+
+use rustix::fs::{Mode, OFlags};
 
 use super::super::Shared;
 use super::{Asked, Processes, Reply, Said, reads};
@@ -275,12 +277,13 @@ fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
     Ok(taken)
 }
 
-/// What a connection whose first ask is `asked` of its own hold's next
-/// program is answered. Asked `AgainOwn`, the hold `client` runs in
+/// What a connection that asks `asked` of its own hold is answered.
+/// Asked `AgainOwn`, the hold `client` runs in
 /// named its next program, or why it isn't ([`Naming::name`]), by what
 /// this node said of the fence it started that hold in
 /// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
-/// back ([`unnamed`]). It takes the ask whole, since the connection's
+/// back ([`unnamed`]); asked `ParkOwn`, that hold marked parked
+/// ([`park`]). It takes the ask whole, since the connection's
 /// one reader has no line to spare for an arm each.
 pub(super) fn named<S: Store>(
     shared: &Shared<S>,
@@ -294,6 +297,7 @@ pub(super) fn named<S: Store>(
             naming.name(&shared.held, client, &shared.processes, apart, &said)
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
+        Asked::ParkOwn {} => park(shared, client),
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }
@@ -393,7 +397,41 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     Ok(Said::Unnamed { held: id })
 }
 
-/// What a connection whose first ask is an end of its own hold is
+/// What a connection that asks its own hold marked parked is
+/// answered, as its first ask or after a presence: the mark a program
+/// writes just before it quits to park ([`crate::hold::parked`]) is
+/// written by the node for the one hold it keeps that the process
+/// `client` runs in, while it is still the one that connected
+/// ([`asker_hold`]), so its holder keeps the run parked however it
+/// ends. A room's session can't write it: the folder of holds is its
+/// node's alone, and one a session's account could write would let
+/// any session of that account mark any hold. A program its holder
+/// may write for is still told the path, and writes it as before.
+/// The holder reads only that the mark stands and takes it away once
+/// that run has ended, so it is written empty, over nothing: one that
+/// stands already is left, a link there isn't followed, and nothing
+/// waits on a pipe in its place. No ask takes the mark back: a seat
+/// whose quit then fails stays marked until its run next ends. Its
+/// log says which hold was marked.
+pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+    let held = &shared.held;
+    let id = asker_hold(held, client, &shared.processes)?;
+    let marking = OFlags::WRONLY
+        | OFlags::CREATE
+        | OFlags::NOFOLLOW
+        | OFlags::NONBLOCK
+        | OFlags::NOCTTY
+        | OFlags::CLOEXEC;
+    let mark = crate::hold::parked(held, &id);
+    if let Err(error) = rustix::fs::open(&mark, marking, Mode::RUSR | Mode::WUSR) {
+        said!("{id}, held here, couldn't be marked parked: {error}");
+        return Err(format!("{id} couldn't be marked parked: {error}"));
+    }
+    said!("{id}, held here, was marked parked by the worker's session in it");
+    Ok(Said::Parked)
+}
+
+/// What a connection that asks an end of its own hold is
 /// answered, and the hold to end once it was told, if the process
 /// `client` runs in one and is still the one that connected
 /// ([`asker_hold`]).
