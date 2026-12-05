@@ -29,6 +29,12 @@ pub const SOURCE: &str = "changes";
 /// that names it.
 pub const FAILED: &str = "failed";
 
+/// The most names of failed checks held of one change.
+const MOST_FAILED: usize = 20;
+
+/// The longest a check's name is held, in letters.
+const LONGEST_NAME: usize = 100;
+
 /// What each field holds now: one value, or several where it is a
 /// list, each written as a term's value is.
 pub type Fields = BTreeMap<String, Vec<String>>;
@@ -45,46 +51,216 @@ pub struct Said {
     pub ends: bool,
 }
 
-/// What `line`, one a reader of [`SOURCE`] said, holds.
+/// The words a field may hold, for each field that holds one of a few.
+const WORDS: [(&str, &[&str]); 7] = [
+    ("state", &["open", "merged", "closed"]),
+    ("draft", &["yes", "no"]),
+    ("checks", &["none", "pending", "passing", "failing"]),
+    ("review", &["none", "asked", "approved", "changes-asked"]),
+    ("conflicts", &["yes", "no", "unknown"]),
+    ("queue", &["none", "queued", "running", "ejected"]),
+    ("advice", &["none", "pending", "clean", "findings"]),
+];
+
+/// The fields that hold a count.
+const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments"];
+
+/// What `line`, one a reader of [`SOURCE`] said, holds: the change and
+/// each field as it is held.
 ///
 /// # Errors
 ///
-/// Always, until lines are read.
+/// When it is no object of `unit`, `fields` and `ends` alone; when its
+/// unit is no change of this source, a repository and a number under a
+/// host; or when a field is none of this source's or holds what that
+/// field may not. Why names the field and never says a value back.
 pub fn said(line: &Value) -> Result<Said, String> {
-    let _ = line;
-    Err("a line of this source isn't read yet".to_owned())
+    let line = line.as_object().ok_or("a line is an object")?;
+    if line.contains_key("refused") {
+        return Err("its reader refused the unit".to_owned());
+    }
+    if let Some(other) = line
+        .keys()
+        .find(|key| !matches!(&key[..], "unit" | "fields" | "ends"))
+    {
+        return Err(format!(
+            "a line holds unit, fields and ends, not {}",
+            a_key(other)
+        ));
+    }
+    let unit = line
+        .get("unit")
+        .and_then(Value::as_str)
+        .ok_or("a line names its unit")?;
+    let unit = Unit::parse(unit)?;
+    let number = |part: &String| part.len() <= 10 && part.bytes().all(|each| each.is_ascii_digit());
+    if unit.source() != SOURCE
+        || unit.parts().len() != 4
+        || !unit.parts().last().is_some_and(number)
+    {
+        return Err(format!(
+            "a line of {SOURCE} is of one change, {SOURCE}/HOST/OWNER/NAME/NUMBER"
+        ));
+    }
+    let ends = match line.get("ends") {
+        None => false,
+        Some(Value::Bool(ends)) => *ends,
+        Some(_) => return Err("ends is true or false".to_owned()),
+    };
+    let said = line
+        .get("fields")
+        .and_then(Value::as_object)
+        .ok_or("a line holds its fields as an object")?;
+    let mut fields = Fields::new();
+    for (field, value) in said {
+        let held = held(field, value).ok_or_else(|| match shape(field) {
+            Some(shape) => format!("the field {field} holds {shape}"),
+            None => format!("{SOURCE} has no field {}", a_key(field)),
+        })?;
+        fields.insert(field.clone(), held);
+    }
+    Ok(Said { unit, fields, ends })
 }
 
-/// Whether this source can ever answer `sense`.
+/// Whether this source can ever answer `sense`, so a cell isn't left
+/// waiting on one it can't.
 ///
 /// # Errors
 ///
-/// Always, until senses are judged.
+/// When its unit is beneath a change, which holds nothing beneath it,
+/// or a term of it names a field this source has none of.
 pub fn answers(sense: &Sense) -> Result<(), String> {
-    let _ = sense;
-    Err("a sense of this source isn't judged yet".to_owned())
+    if sense.unit().parts().len() > 4 {
+        return Err(format!(
+            "{SOURCE} holds nothing beneath a change, {SOURCE}/HOST/OWNER/NAME/NUMBER"
+        ));
+    }
+    match sense.fields().find(|field| shape(field).is_none()) {
+        Some(field) => Err(format!("{SOURCE} has no field {field}")),
+        None => Ok(()),
+    }
 }
 
-/// A check's `name` as it is held.
+/// `key` as a refusal says it back: itself where a term's key could be
+/// it, since those are letters alone, and otherwise only that it is
+/// none, so nothing a reader wrote is said back unchecked.
+fn a_key(key: &str) -> &str {
+    if super::is_key(key) {
+        key
+    } else {
+        "one that no field is named by"
+    }
+}
+
+/// What the field `field` may hold, in words, where this source has it.
+fn shape(field: &str) -> Option<String> {
+    if let Some((_, words)) = WORDS.iter().find(|(name, _)| *name == field) {
+        return Some(format!("one of {}", words.join(", ")));
+    }
+    if COUNTS.contains(&field) {
+        return Some("a count".to_owned());
+    }
+    match field {
+        "head" => Some("7 to 64 letters of lowercase hex".to_owned()),
+        "updated" => Some("a time as 2026-12-04T19:00:00Z".to_owned()),
+        FAILED => Some(format!("at most {MOST_FAILED} names")),
+        _ => None,
+    }
+}
+
+/// `value` as the field `field` holds it, or none where this source
+/// has no such field or the field may not hold that.
+fn held(field: &str, value: &Value) -> Option<Vec<String>> {
+    if let Some((_, words)) = WORDS.iter().find(|(name, _)| *name == field) {
+        let word = value.as_str().filter(|word| words.contains(word))?;
+        return Some(vec![word.to_owned()]);
+    }
+    if COUNTS.contains(&field) {
+        let count = match value {
+            Value::Number(count) => count.as_u64(),
+            Value::String(digits) if !digits.is_empty() && digits.len() <= 9 => {
+                digits.parse::<u64>().ok()
+            }
+            _ => None,
+        };
+        return Some(vec![
+            count.filter(|count| *count < 1_000_000_000)?.to_string(),
+        ]);
+    }
+    match field {
+        "head" => {
+            let hex = |each: u8| each.is_ascii_digit() || (b'a'..=b'f').contains(&each);
+            let head = value.as_str()?;
+            ((7..=64).contains(&head.len()) && head.bytes().all(hex)).then(|| vec![head.to_owned()])
+        }
+        "updated" => {
+            let time = value
+                .as_str()
+                .filter(|time| time.len() <= 30 && time.ends_with('Z'))?;
+            time.parse::<jiff::Timestamp>().ok()?;
+            super::is_value(time).then(|| vec![time.to_owned()])
+        }
+        FAILED => {
+            let names = value
+                .as_array()
+                .filter(|names| names.len() <= MOST_FAILED)?;
+            names.iter().map(|name| name.as_str().map(named)).collect()
+        }
+        _ => None,
+    }
+}
+
+/// A check's `name` as it is held: its first [`LONGEST_NAME`] letters,
+/// each one outside a term's value read as `_`, as is a `-` it would
+/// open with, so it is compared and shown as a value and never as its
+/// host wrote it. An empty name is held as `_`.
 #[must_use]
 pub fn named(name: &str) -> String {
-    let _ = name;
-    String::new()
+    let held: String = name
+        .chars()
+        .take(LONGEST_NAME)
+        .enumerate()
+        .map(|(at, letter)| match letter {
+            '-' if at > 0 => letter,
+            letter if super::is_value(letter.encode_utf8(&mut [0; 4])) => letter,
+            _ => '_',
+        })
+        .collect();
+    if held.is_empty() {
+        "_".to_owned()
+    } else {
+        held
+    }
 }
 
 /// What a change holds once `said` is read of it, where `before` is
-/// what it held, and the fields whose value changed.
+/// what it held: each field said takes its new value, and a field left
+/// out, which is not that reader's to say, stands as it was. With it,
+/// the fields whose value changed; of a change first read, every field
+/// said.
 #[must_use]
 pub fn read(before: Option<&Fields>, said: &Fields) -> (Fields, BTreeSet<String>) {
-    let _ = (before, said);
-    (Fields::new(), BTreeSet::new())
+    let mut now = before.cloned().unwrap_or_default();
+    let mut changed = BTreeSet::new();
+    for (field, value) in said {
+        if now.get(field) != Some(value) {
+            changed.insert(field.clone());
+            now.insert(field.clone(), value.clone());
+        }
+    }
+    (now, changed)
 }
 
-/// `fields` as the cell holding `sense` is told them.
+/// `fields` as the cell holding `sense` is told them: all of them
+/// where the sense names [`FAILED`] in a term, and otherwise all but
+/// the names, which are a stranger's words no cell is handed unasked.
 #[must_use]
 pub fn shown(fields: &Fields, sense: &Sense) -> Fields {
-    let _ = sense;
-    fields.clone()
+    let mut shown = fields.clone();
+    if !sense.names(FAILED) {
+        shown.remove(FAILED);
+    }
+    shown
 }
 
 #[cfg(test)]

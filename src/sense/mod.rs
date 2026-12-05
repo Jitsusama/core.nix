@@ -275,6 +275,20 @@ impl Sense {
         &self.unit
     }
 
+    /// Whether a term of this sense names `field`: `on` as a field
+    /// whose change is wanted, or a term of its own for what it may
+    /// hold.
+    #[must_use]
+    pub fn names(&self, field: &str) -> bool {
+        self.on.contains(field) || self.terms.contains_key(field)
+    }
+
+    /// The fields its terms name: each `on` names, and each a term of
+    /// its own says what it may hold.
+    pub fn fields(&self) -> impl Iterator<Item = &str> {
+        self.on.iter().chain(self.terms.keys()).map(String::as_str)
+    }
+
     /// Whether `event` is one this sense is told: of its unit or one
     /// beneath it, changing a field it names with `on` where it names
     /// any, and every other term's field holding one of its values.
