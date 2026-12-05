@@ -10978,7 +10978,10 @@ mod tests {
         says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
         let mut lines = BufReader::new(far_reading).lines();
         // A Have at its most is 48 MiB through a small pipe, so it is
-        // given longer than a line is elsewhere.
+        // given longer than a line is elsewhere: two minutes. In a
+        // dev build, on a machine of 96 cores at a load of 35, the
+        // three tests of 48 MiB took 5.4 s, 3.1 s and 3.6 s each, two
+        // such Haves apiece, and the one of 8 MiB of sessions 0.8 s.
         let have = tokio::time::timeout(PATIENCE * 4, async {
             loop {
                 let line = lines.next_line().await.expect("the pipe reads");
@@ -11069,7 +11072,10 @@ mod tests {
         // millisecond, the second a byte too long to be the 48th MiB;
         // 44 of a MiB; the newest sent by now, spelled to sort before
         // them all; one stamped nine minutes from now; and two past
-        // the ten, at eleven minutes and at a day.
+        // the ten, at twenty minutes and at a day. The link judges
+        // them by its clock as it opens, which is later than this
+        // one by however long the room stalls, so the one past the
+        // ten is ten more past it.
         let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
         let tied = [
             long_id(at + 2, "ta", MIB - 3),
@@ -11079,7 +11085,7 @@ mod tests {
         let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
         let soon = long_id(now() + 9 * minute, "n", MIB - 3);
         let ahead = [
-            long_id(now() + 11 * minute, "a1", MIB - 3),
+            long_id(now() + 20 * minute, "a1", MIB - 3),
             long_id(now() + 24 * 60 * minute, "a2", MIB - 3),
         ];
         let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
@@ -11112,7 +11118,7 @@ mod tests {
         );
         assert!(
             !named.contains(&ahead[0]) && !named.contains(&ahead[1]),
-            "and one stamped eleven minutes from now, or a day, is taken as the oldest"
+            "and one stamped twenty minutes from now, or a day, is taken as the oldest"
         );
         assert_eq!(named.len(), 47, "so 47 are named");
         assert!(
