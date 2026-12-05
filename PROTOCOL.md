@@ -1100,8 +1100,9 @@ Three seams shape a link:
   its sessions say their presence again 12 to 14 seconds on. What is
   kept so is this node's record of the session: while no link with
   its machine stands the record reads out of reach, as any does, and
-  a stub of it told to other machines goes with the link and comes
-  back with the session's presence. A session returns by a presence
+  a stub of it told to other machines stands 20 seconds from the
+  link's drop, as said of stubs below, then goes, and comes back
+  with the session's presence. A session returns by a presence
   of it that this node keeps, whole or without a name another session
   holds, said since its end, or, while the link that heard its end
   stands, by a `Have` naming it as living. A
@@ -1353,8 +1354,20 @@ Three seams shape a link:
   BODY}}`, its presence as its machine last wrote it. A harness reads it
   to tell a session gone from one never told, and its shape changes
   only as this protocol does. A stub ends
-  when its session does or its link drops, and what is said to it
-  crosses this node, judged as ever. Stubs come from what the link's
+  when its session does, or once the link that carried its session
+  has been down 20 seconds, as long as a worker's word of an end is
+  held above: a stub told stands through a shorter drop, as a
+  worker's node replaced as it runs makes, so its session neither
+  ends nor begins again at the machines told of it. The 20 seconds
+  count from the drop whatever links come since, so a node back
+  later, whose sessions return inside the hold its `Have` began,
+  still has them end and begin again where their stubs were told. A
+  machine linked while the link is down is told no stub of the
+  session until its presence comes again, and a session that went
+  with its machine reads as living those 20 seconds longer where its
+  stub was told. What is said to a stub
+  crosses this node, judged as ever, and waits here for the link
+  where none carries its session. Stubs come from what the link's
   own store holds, so only sessions of this realm cross, and no flow
   between realms widens. A link's far end that is a worker telling of
   a session as `relayedFrom` anywhere is a word it can't say, dropped,
