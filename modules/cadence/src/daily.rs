@@ -21,7 +21,7 @@ use jiff::tz::TimeZone;
 use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
-use crate::findings::order::{self, Place};
+use crate::findings::order::{self, Rank};
 use crate::findings::{gone, hubs, seats};
 use crate::gate;
 use crate::health;
@@ -43,7 +43,7 @@ pub struct Told {
     pub orchestrator: Option<String>,
     pub watcher: Option<String>,
     pub owners: BTreeMap<String, String>,
-    pub order: Vec<Place>,
+    pub order: Vec<Rank>,
 }
 
 /// Reads, keeps and judges the day that ends at `now`, brings the ledger
@@ -152,7 +152,11 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     }
     let mut note = judge::note(&today, &judged, before.len(), &late);
     let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
-    said_beside(&mut note, flags.iter().chain(&unread), put.len());
+    // A rank given that couldn't be read is said each day it is, so an
+    // order that ranks less than Joel gave never reads as whole.
+    let unranked = order::unread(&told.order);
+    let beside = || flags.iter().chain(&unread).chain(&unranked);
+    said_beside(&mut note, beside(), put.len());
     let mut record = serde_json::to_value(&today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
@@ -168,7 +172,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         for (to, text) in asks {
             mesh.send(&message(&to, "finding", text))?;
         }
-        let beside = flags.iter().chain(&unread).map(String::as_str);
+        let beside = beside().map(String::as_str);
         if let Some(text) = orchestrators(&today.date, &late, beside) {
             mesh.send(&message(orchestrator, "finding", text))?;
         }
@@ -294,16 +298,28 @@ fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
 /// as nothing else late; the machine follows.
 const UNJUDGED: &str = "Not judged: who is on what, as no session was at work";
 
-/// What the orchestrator is told on a day nobody is judged: the `musts`
-/// past their outside time, which the clock alone says, and beside them
-/// that nothing else was judged on the machine `here`; with no must,
-/// nothing, as nobody is there to act on it.
-fn said_unjudged(musts: Vec<String>, here: &str) -> Vec<String> {
-    let mut late = musts;
-    if !late.is_empty() {
-        late.push(format!("{UNJUDGED} on {here}"));
+/// The day's lines for the orchestrator from `late`, highest rank in
+/// `order` first, as [`order::ranked`] reads them by the `names` each
+/// owner goes by. On a day nobody is judged, `unjudged` naming the
+/// machine, `late` is the musts past their outside time, which the clock
+/// alone says, and after them, of no rank, comes that nothing else was
+/// judged there; with no must, nothing, as nobody is there to act on it.
+/// The orchestrator's message holds every line, and the day's note the
+/// first of them its eight lines have room for, so what no rank covers
+/// is what a long day's note cuts.
+fn told_late(
+    late: Vec<hubs::Late>,
+    order: &[Rank],
+    names: &impl Fn(&str) -> Vec<String>,
+    unjudged: Option<&str>,
+) -> Vec<String> {
+    let mut lines = order::ranked(late, order, names);
+    if let Some(here) = unjudged
+        && !lines.is_empty()
+    {
+        lines.push(format!("{UNJUDGED} on {here}"));
     }
-    late
+    lines
 }
 
 /// How many of this machine's sessions among `presences` ended a turn
@@ -361,7 +377,7 @@ fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
-    order: &[Place],
+    order: &[Rank],
     running: impl Fn(&mesh::Presence) -> bool,
     logs: &Logs,
     now: i64,
@@ -400,6 +416,11 @@ fn put_late(
     }
     let logged = &logs.worked;
     let at_work = |a: &str| gone::at_work(a, &presences, logged, &runs, read);
+    // Each address an owner's session goes by, so a rank that covers a
+    // session by a label it keeps finds what is laid to its own address.
+    let names = |owner: &str| {
+        gone::newest(owner, &presences, read).map_or_else(Vec::new, |p| p.addresses.clone())
+    };
     // With no session at work, here or mirrored, as on a day nobody
     // worked or after every machine slept, being quiet says nothing of
     // anyone leaving their work, so nothing is said of who is on what. A
@@ -413,8 +434,9 @@ fn put_late(
              on what waits for a day one is",
             presences.len()
         );
-        let musts = order::ranked(hubs::past_outside_alone(ledger, now), order);
-        return (said_unjudged(musts, &here), Vec::new(), unread);
+        let musts = hubs::past_outside_alone(ledger, now);
+        let lines = told_late(musts, order, &names, Some(&here));
+        return (lines, Vec::new(), unread);
     }
     let takes = |a: &str| gone::takes(a, &presences, logged, &runs, read);
     // Each hub's cell, read once, as running or not: a hub stands while
@@ -428,7 +450,7 @@ fn put_late(
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
-    (order::ranked(late, order), put, unread)
+    (told_late(late, order, &names, None), put, unread)
 }
 
 /// The days kept before the one ending at `now`: the newest `BEFORE` that
@@ -842,24 +864,46 @@ mod tests {
         );
     }
 
-    /// A day nobody is judged says so only beside a must past its
-    /// outside time, naming the machine.
+    /// The day's lines are ranked by Joel's order on a day that is judged
+    /// and on one that isn't, and a day nobody is judged says so last, of
+    /// no rank, only beside a line, naming the machine.
     #[test]
-    fn a_day_nobody_is_judged_says_so_only_beside_a_must() {
-        let must = vec!["Past its outside time: a must".to_owned()];
+    fn the_days_lines_are_ranked_judged_or_not_and_an_unjudged_day_says_so_last() {
+        let order = [Rank::parse("typing=switch.,label").unwrap_or_default()];
+        let late = || {
+            vec![
+                hubs::Late {
+                    parts: Vec::new(),
+                    text: "Past its outside time: a must".to_owned(),
+                },
+                hubs::Late {
+                    parts: vec![hubs::Part {
+                        key: "units".to_owned(),
+                        owner: Some("CELL".to_owned()),
+                    }],
+                    text: "Not on it: units".to_owned(),
+                },
+            ]
+        };
+        let names = |owner: &str| vec![format!("{owner}2"), "LABEL".to_owned()];
+        let ranked = "Rank 1 of the order of importance (\"typing\"): Not on it: units";
         assert_eq!(
             [
-                said_unjudged(Vec::new(), "here"),
-                said_unjudged(must, "here")
+                told_late(late(), &order, &names, None),
+                told_late(late(), &order, &names, Some("here")),
+                told_late(Vec::new(), &order, &names, Some("here")),
             ],
             [
-                vec![],
+                vec![ranked, "Past its outside time: a must"],
                 vec![
+                    ranked,
                     "Past its outside time: a must",
                     "Not judged: who is on what, as no session was at work on here",
                 ],
+                vec![],
             ],
-            "that nobody was judged was said with no must beside it, or not beside one"
+            "a judged day or an unjudged one wasn't ranked by the order and its owners' \
+             names, or that nobody was judged wasn't said last and only beside a line"
         );
     }
 

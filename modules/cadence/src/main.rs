@@ -250,9 +250,10 @@ fn day(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         .map_err(failed)
 }
 
-/// What the day is told by its flags. A `--place` that names no place or
-/// covers nothing is said and passed over, so one bad place in Joel's
-/// order can't stop the day judging anything.
+/// What the day is told by its flags. A `--rank` that names no rank or
+/// covers nothing is said and passed over, so one bad rank in Joel's
+/// order can't stop the day judging anything; it keeps its number, so
+/// the ranks after it are said as he numbered them.
 fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, String> {
     let mut told = daily::Told::default();
     while let Some(flag) = args.next() {
@@ -263,16 +264,16 @@ fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, Strin
                 let (prefix, address) = v.split_once('=').unwrap_or_default();
                 told.owners.insert(prefix.to_owned(), address.to_owned());
             }
-            // Each a place in Joel's order, highest first, as given.
-            ("--place", Some(v)) => {
-                if let Some(place) = findings::order::Place::parse(&v) {
-                    told.order.push(place);
-                } else {
+            // Each a rank of Joel's order, highest first, as given.
+            ("--rank", Some(v)) => {
+                let rank = findings::order::Rank::parse(&v).unwrap_or_else(|| {
                     eprintln!(
-                        "cadence day: --place {v} names no place or covers nothing, so it \
+                        "cadence day: --rank {v} names no rank or covers nothing, so it \
                          ranks nothing"
                     );
-                }
+                    findings::order::Rank::passed_over(&v)
+                });
+                told.order.push(rank);
             }
             _ => return Err(format!("{flag} isn't a flag it takes, or has no value")),
         }
@@ -943,31 +944,43 @@ mod tests {
 
     use super::*;
 
-    /// Each good `--place` joins Joel's order in the order given, a bad one
-    /// is passed over without stopping the day, and a flag the day doesn't
-    /// take, or one with no value, still does.
+    /// Each `--rank` joins Joel's order in the order given, a bad one
+    /// covering nothing in its own slot without stopping the day, so the
+    /// rank after it keeps its number; a flag the day doesn't take, or
+    /// one with no value, still stops it.
     #[test]
-    fn the_day_takes_each_place_in_order_and_passes_over_a_bad_one() {
+    fn the_day_takes_each_rank_in_order_and_a_bad_one_keeps_its_slot() {
         let flags = |all: &[&str]| day_told(all.iter().copied().map(str::to_owned));
         let told = flags(&[
-            "--place",
+            "--rank",
             "keep typing=launcher.,J181AW",
-            "--place",
+            "--rank",
             "nothing covered=",
             "--owner",
             "crashes=ABC123",
-            "--place",
+            "--rank",
             "receptors=RECEPT",
         ])
         .expect("the day's flags are read");
-        let names: Vec<&str> = told.order.iter().map(|p| p.name.as_str()).collect();
+        let ranks: Vec<(&str, usize)> = told
+            .order
+            .iter()
+            .map(|r| (r.name.as_str(), r.covers.len()))
+            .collect();
         assert_eq!(
-            (names, told.owners.len()),
-            (vec!["keep typing", "receptors"], 1),
-            "a place was dropped, reordered or kept though it covers nothing"
+            (ranks, told.owners.len()),
+            (
+                vec![
+                    ("keep typing", 2),
+                    ("nothing covered=", 0),
+                    ("receptors", 1)
+                ],
+                1
+            ),
+            "a rank was dropped or reordered, or a bad one covers something or lost its slot"
         );
         assert!(
-            flags(&["--nope", "x"]).is_err() && flags(&["--place"]).is_err(),
+            flags(&["--nope", "x"]).is_err() && flags(&["--rank"]).is_err(),
             "a flag the day doesn't take, or one with no value, was passed over"
         );
     }

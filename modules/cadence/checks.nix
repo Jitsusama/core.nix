@@ -28,6 +28,19 @@ let
     "${./src/main.rs}"
   ];
   runs = import ../home-manager/timed.nix { inherit lib; };
+  # cadence's options, read from its module evaluated alone, since a
+  # home-manager user's options are those of the shared modules only, and
+  # cadence is imported per machine. Only their declarations are read, so
+  # what the module sets for options declared elsewhere goes unchecked.
+  alone = lib.evalModules {
+    modules = [
+      (import ./home.nix { quickshell = { }; })
+      {
+        _module.check = false;
+        _module.args = { inherit pkgs; };
+      }
+    ];
+  };
 in
 # cadence reads Linux's pressure files and systemd's journal, and builds
 # only there.
@@ -781,19 +794,6 @@ onLinux {
   # whatever was sampled instead.
   cadence-site-takes-only-a-feed-it-opens =
     let
-      # The option is read from cadence's module evaluated alone, since a
-      # home-manager user's options are those of the shared modules only,
-      # and cadence is imported per machine. Only its declaration is read,
-      # so what it sets for options declared elsewhere goes unchecked.
-      alone = lib.evalModules {
-        modules = [
-          (import ./home.nix { quickshell = { }; })
-          {
-            _module.check = false;
-            _module.args = { inherit pkgs; };
-          }
-        ];
-      };
       inherit (alone.options.jitsusama.cadence.site) type;
       taken = [
         null
@@ -834,6 +834,76 @@ onLinux {
         && namesItsFeed exampleLaptop
         && unsampled.config.home-manager.users.joel.jitsusama.cadence.site == null
         && namesItsFeed unsampled
+      );
+  # Joel's order reaches the day as the option took it. What the day would
+  # read as no rank, or systemd as its own in a unit's command line, is
+  # refused where it's set, read from the types of a rank's name and of
+  # each cover, so a pattern that stopped refusing, or refused too much,
+  # fails. And each rank is one `--rank` word of the day's unit, in the
+  # order given, its name whole though it holds spaces and an apostrophe,
+  # its covers joined by commas, read off the example laptop given an
+  # orchestrator and an order.
+  cadence-order-takes-only-ranks-the-day-reads =
+    let
+      rank = alone.options.jitsusama.cadence.order.type.getSubOptions [ ];
+      names = rank.name.type.check;
+      covers = rank.covers.type.check;
+      cover = rank.covers.type.nestedTypes.elemType.check;
+      # Each as a name and as a cover: blank, of blanks alone, or holding
+      # what systemd reads or a line break.
+      refused = [
+        ""
+        " "
+        "\t"
+        "%h"
+        "$HOME"
+        "a\\b"
+        "a\rb"
+        "a\nb"
+      ];
+      given = [
+        {
+          name = "keep what he's typing in working";
+          covers = [
+            "switch."
+            "launcher."
+          ];
+        }
+        {
+          name = "receptors";
+          covers = [ "RECEPT" ];
+        }
+      ];
+      ranked = exampleLaptop.extendModules {
+        modules = [
+          {
+            home-manager.users.joel.jitsusama.cadence = {
+              orchestrator = "O";
+              order = given;
+            };
+          }
+        ];
+      };
+      services = ranked.config.home-manager.users.joel.systemd.user.services;
+      day = builtins.unsafeDiscardStringContext services.cadence-day.Service.ExecStart;
+      words = lib.escapeShellArgs [
+        "--rank"
+        "keep what he's typing in working=switch.,launcher."
+        "--rank"
+        "receptors=RECEPT"
+      ];
+    in
+    holds "cadence-order-takes-only-ranks-the-day-reads"
+      "The order option takes a name or a cover the day reads as no rank or systemd as its own, refuses one it should take, or takes a rank covering nothing; or the day's unit doesn't name each rank as one --rank word in the order given."
+      (
+        !lib.any names refused
+        && !lib.any cover refused
+        && !names "a=b"
+        && !cover "a,b"
+        && !covers [ ]
+        && lib.all names (map (r: r.name) given ++ [ "a,b" ])
+        && lib.all cover (lib.concatMap (r: r.covers) given ++ [ "a=b" ])
+        && lib.hasInfix words day
       );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }

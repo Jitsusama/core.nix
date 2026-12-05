@@ -384,6 +384,35 @@ fn a_denial_of_his_rule_claims_nothing() {
     );
 }
 
+/// On 5 December a council's finding about this reader, passed on word
+/// for word, was asked of the gate seat as a claim of his: words about
+/// claims of his rule name what is looked for and claim nothing, while a
+/// claim beside them, or one parted from "claim" by a mark, still counts.
+#[test]
+fn words_about_claims_of_his_rule_claim_nothing() {
+    for text in [
+        "The hour's ruled measure reads every non-cadence mesh message for claims of Joel's \
+         rule and asks the sender for his dated words.",
+        "Joel's sessions: not on it: a claim of his rule with no word of his, yours.",
+    ] {
+        assert_eq!(
+            unbacked(text),
+            None,
+            "words about claims were counted as a claim: {text}"
+        );
+    }
+    for text in [
+        "It reads for claims of Joel's rule, and Joel wants it kept.",
+        "My claim: of Joel's rule I say only this.",
+        "The claims are of Joel's rule.",
+    ] {
+        assert!(
+            unbacked(text).is_some(),
+            "a claim beside words about claims went uncounted: {text}"
+        );
+    }
+}
+
 /// On 4 December "the note to Joel says whether this morning's fixes
 /// are live" was asked of its sender as a claim of his, though the note
 /// says it and he is who it goes to.

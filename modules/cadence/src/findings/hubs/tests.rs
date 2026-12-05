@@ -388,40 +388,47 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
 }
 
 /// Each line carries what Joel's order ranks it by: its finding's key,
-/// its owner, and the first a hub round took it from, never a holder a
-/// hub passed it through; the red count carries every red line's, each
-/// holder once.
+/// and its owner while no hub round has moved it, never a holder a hub
+/// chose; the red count carries each red line's; and a must a session
+/// filed itself carries nothing, whatever key and owner it chose.
 #[test]
-fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
+fn each_line_for_the_orchestrator_carries_what_the_order_ranks_it_by() {
     let mut ledger = ledger("crashes:chrome");
-    ledger[0].put_to = vec!["OLD".into(), "HUB1".into(), "A".into()];
+    ledger.extend(self::ledger("crashes:tec"));
+    let mut must = self::ledger("switch.forged").remove(0);
+    must.kind = Some("hole".into());
+    must.evidence = "filed by A with `cadence owe`, with no outside time".into();
+    ledger.push(must);
     for (key, owner) in [("hour:a", "B"), ("hour:b", "C")] {
         let mut drag = self::ledger(key).remove(0);
         drag.kind = Some("drag".into());
+        drag.evidence = format!("filed by cadence's hour from its {key} measure");
         drag.red = true;
         drag.owner = Some(owner.into());
         ledger.push(drag);
     }
-    ledger[1].put_to = vec!["PREV".into()];
-    ledger[2].put_to = vec!["B".into(), "HUB2".into()];
-    let (_, lines) = super::put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
-    let carried: Vec<(Vec<&str>, Vec<&str>)> = lines
-        .iter()
-        .map(|l| {
-            (
-                l.keys.iter().map(String::as_str).collect(),
-                l.owners.iter().map(String::as_str).collect(),
-            )
-        })
-        .collect();
+    // Only crashes:tec has a hub, whose one holder takes it and then
+    // isn't on it either, so the second read says it with no hub left.
+    let hubs = [Hub::new("crashes:tec", "H", &["D"])];
+    let mut carried = Vec::new();
+    for at in [2 * DAY + 1, 4 * DAY] {
+        let (_, lines) = super::put_late(&mut ledger, &hubs, |_| true, |_| true, |_| false, at);
+        carried.extend(lines.into_iter().map(|l| l.parts));
+    }
+    let part = |key: &str, owner: Option<&str>| Part {
+        key: key.into(),
+        owner: owner.map(str::to_owned),
+    };
     assert_eq!(
         carried,
         [
-            (vec!["crashes:chrome"], vec!["A", "OLD"]),
-            (vec!["hour:a", "hour:b"], vec!["B", "PREV", "C"]),
+            vec![part("crashes:chrome", Some("A"))],
+            vec![],
+            vec![part("hour:a", Some("B")), part("hour:b", Some("C"))],
+            vec![part("crashes:tec", None)],
         ],
-        "a line lost a key or a holder, named one twice or one a hub passed it \
-         through, or the red count lost one of its lines'"
+        "a line lost its finding's key, kept the holder a hub chose as its owner, \
+         the red count lost one of its lines', or a session's own must took a rank"
     );
 }
 
