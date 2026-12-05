@@ -24,9 +24,11 @@ mod left;
 #[cfg(test)]
 pub mod memory;
 mod reading;
+mod tidy;
 mod waited;
 
 pub use left::{Ended, Leavings};
+pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -355,6 +357,17 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// it was kept now, so what follows only a message's first arrival
     /// (a wake) never follows it again.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
+
+    /// Tidies the messages held as files, as of `now` in milliseconds
+    /// since the epoch, and says what it did ([`tidy`]): each one six
+    /// hours old moves out of where every reader lists, a standing
+    /// hold and its thread aside, and each a week old goes. A store
+    /// that keeps none as files has nothing to tidy. It lists a week
+    /// of files, so it is asked away from the node's one thread, and
+    /// only by a node that serves workers.
+    fn tidy_messages(&self, _now: i64) -> io::Result<Tidied> {
+        Ok(Tidied::default())
+    }
 
     /// Every presence held, this machine's and others', as one reading,
     /// which a store may share among its readers until presence changes:

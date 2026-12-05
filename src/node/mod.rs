@@ -2114,6 +2114,10 @@ where
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
+    // Only where it serves workers, whose sessions reach the mesh's
+    // messages through it: elsewhere the harness's own sweep tidies
+    // them.
+    let tidying = (serving.as_ref()).map(|_| tokio::spawn(store::tidy_hourly(store.clone())));
     let Kept {
         sharing,
         refusals,
@@ -2258,8 +2262,12 @@ where
     feeding.abort();
     sensing.abort();
     indexing.abort();
-    // Neither the easing nor the keeping of receptors outlives the node.
-    for task in [&easing, &keeping_receptors].into_iter().flatten() {
+    // Neither the easing, the keeping of receptors nor the tidying of
+    // messages outlives the node.
+    for task in [&easing, &keeping_receptors, &tidying]
+        .into_iter()
+        .flatten()
+    {
         task.abort();
     }
     links.shutdown().await;
@@ -6637,17 +6645,12 @@ impl<S: Store> Shared<S> {
                 said!("the secret ask from {who} was taken back, its room let go");
             }
             secret_asks::Stopped::Moved(now) => {
-                // The person sees why one ask went, and whether another
-                // comes from the machine this names.
-                let behind = if now.relayed {
-                    ", behind another node, so it isn't asked for from here"
-                } else {
-                    ""
-                };
+                // The person sees why one ask went, and where its
+                // session is said to be now.
                 said!(
                     "the secret ask from {who} was taken back, \
-                     its session said to be on {} now{behind}",
-                    now.machine.escape_debug()
+                     its session said to be on {} now",
+                    now.escape_debug()
                 );
             }
         }

@@ -18,6 +18,7 @@ mod lend;
 mod own;
 mod reads;
 mod said;
+mod tidy;
 mod wanted;
 mod watch;
 use super::*;

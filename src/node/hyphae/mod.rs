@@ -24,7 +24,7 @@
 //! ([`document::shape_of`]): a README holding one is kept when it is
 //! asked for, and its record is listed to every reader, so the record
 //! says no more of it than the document would. A
-//! README is read only as far as [`README_READ`], and only when its
+//! README is read only as far as [`readme::README_READ`], and only when its
 //! length or time changed since it was last read; a document is never
 //! opened, only measured. What a look costs is bounded too, since
 //! whoever writes the store decides how much there is to walk: the
@@ -34,11 +34,16 @@
 //! The node runs on one thread, so the store is looked at off it: before
 //! a get or a list takes its turn, where it wasn't within a
 //! [`LOOKED_EVERY`], and each [`ROUND`] while anything watches the
-//! kind. A node nobody asks reads nothing. One look is made at a time:
-//! a reader asking while the store is being looked at is answered with
-//! what the look before it found, so no reader waits on a slow store
-//! but the first. A store that can't be read leaves the index as it
-//! stood. The kind is the node's own socket's: the worker socket lists
+//! kind. A node nobody asks reads nothing. A look is made on a thread
+//! of its own, one at a time, so nothing that asks is held to how long
+//! the store takes: the reader whose ask begins one waits on it no
+//! longer than a [`LOOK_WAIT`], as one does that finds the first look
+//! under way, and any other that finds one under way is answered with
+//! what the look before it found. A look under way past that wait
+//! goes on, and the log says so once while looks stay so slow; one
+//! under way [`STALLED_WAITS`] such waits reads as a store that can't
+//! be read until it ends. A store that can't be read leaves the
+//! index as it stood. The kind is the node's own socket's: the worker socket lists
 //! no kind of it, and answers a session that reads the realm by an ask
 //! of its own ([`super::worker`]), a page of records at a time
 //! ([`Hyphae::after`]) or one ([`Hyphae::record`]).
@@ -46,26 +51,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::ops::Bound;
-use std::os::fd::{AsFd, OwnedFd};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
-use rustix::fs::{AtFlags, Dir, DirEntry, FileType, Mode, OFlags};
-use rustix::io::Errno;
-use serde_json::{Value, json};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, watch};
 
-use self::readme::{Quieted, README_READ, Readme, read_readme};
-use super::{Shared, document};
+use self::readme::Quieted;
+#[cfg(test)]
+use self::readme::{README_READ, read_readme};
+use self::walk::{Indexed, MOST, Most, OnDisk, Read, Walk};
+#[cfg(test)]
+use self::walk::{MOST_DOCUMENTS, folder_in, index, stamp_in};
+use super::Shared;
 use crate::daemon;
-use crate::forage;
 use crate::store::Store;
 
 mod readme;
 #[cfg(test)]
 mod tests;
+mod walk;
 
 /// The kind of record that is one quest this machine's store holds.
 pub(super) const KIND: &str = "hypha";
@@ -80,45 +87,24 @@ const ROUND: Duration = Duration::from_secs(5);
 /// after another share a look.
 const LOOKED_EVERY: Duration = Duration::from_secs(1);
 
-/// How long a reader waits on the first look at a store, which holds
-/// nothing to answer it with meanwhile; after it, a reader is answered
-/// with nothing sooner than hold a thread on a store that doesn't
-/// answer.
-const FIRST_WAIT: Duration = Duration::from_secs(5);
+/// How long a reader waits on a look from when it began: the reader
+/// whose ask began it, and one that finds the first look at a store
+/// under way, which holds nothing to answer it with meanwhile. Past
+/// it a reader is answered with what is held, nothing where that is
+/// nothing, sooner than hold a thread on a store that doesn't answer.
+/// A test's readers wait a minute, so a machine too busy to end a
+/// look in five seconds fails none of them as a wrong answer.
+const LOOK_WAIT: Duration = Duration::from_secs(if cfg!(test) { 60 } else { 5 });
 
-/// The most quests held, the first by id: a guard against a store
-/// written wrong, some ten times the 1,676 Joel's held on 1 December.
-const MOST_HELD: usize = 16_384;
+/// How many of its readers' waits a look is under way before what is
+/// held reads as a store that can't be read ([`Reading::Cant`]): a
+/// minute, past which a reader is told to ask again sooner than
+/// answered with what a store that stopped answering held before.
+const STALLED_WAITS: u32 = 12;
 
-/// The most entries of the store a look walks, quests or not, four
-/// times those it holds; a store past it is indexed as far as the walk
-/// reached.
-const MOST_SEEN: usize = 4 * MOST_HELD;
-
-/// The most documents named of one quest, the first by name; how many
-/// more there are is said as `more`.
-const MOST_DOCUMENTS: usize = 128;
-
-/// The most entries of one quest's documents' folders a look walks. A
-/// quest past it names its README and journey alone and says `more` as
-/// this many, since which are first by name can't be known without
-/// walking them all.
-const MOST_WALKED: usize = 4_096;
-
-/// The most documents named across the whole index, the first by
-/// their quests' ids. Every name held is copied for each reader of a
-/// list, so this bounds what a store written wrong weighs on them: some
-/// 8 MB, where each quest's own most would let it reach 200 MB.
-const MOST_NAMED: usize = 4 * MOST_HELD;
-
-/// The most bytes of READMEs one look reads. One changed past it keeps
-/// what was last read of it, and one never read waits, until the next
-/// look, so a look's length isn't its store's writer's to choose.
-const LOOK_READS: u64 = 64 * 1024 * 1024;
-
-/// How many looks made for the worker socket's readers run or wait at
-/// once ([`Hyphae::turn`]); a reader past them is answered with what
-/// is held.
+/// How many of the worker socket's readers wait on a look at once
+/// ([`Hyphae::turn`]); a reader past them is answered with what is
+/// held.
 const LOOKING_AT_ONCE: usize = 2;
 
 /// The most lines a minute the log says of one reader of the index,
@@ -132,307 +118,9 @@ const TOLD_AGAIN: Duration = Duration::from_secs(60);
 /// like a token.
 const QUIETED_NAMED: usize = 8;
 
-/// What a look is held to, each a most of its own, so a test can hold
-/// one to less than the node does.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Most {
-    /// The quests held ([`MOST_HELD`]).
-    held: usize,
-    /// The entries of the store walked ([`MOST_SEEN`]).
-    seen: usize,
-    /// The documents named of one quest ([`MOST_DOCUMENTS`]).
-    documents: usize,
-    /// The entries of one quest's documents' folders walked
-    /// ([`MOST_WALKED`]).
-    walked: usize,
-    /// The documents named across the index ([`MOST_NAMED`]).
-    named: usize,
-    /// The bytes of READMEs read ([`LOOK_READS`]).
-    reads: u64,
-}
-
-/// What the node holds a look to.
-pub(super) const MOST: Most = Most {
-    held: MOST_HELD,
-    seen: MOST_SEEN,
-    documents: MOST_DOCUMENTS,
-    walked: MOST_WALKED,
-    named: MOST_NAMED,
-    reads: LOOK_READS,
-};
-
-/// How long a file is and when it last changed, in nanoseconds since
-/// the epoch.
-type Stamp = (u64, i128);
-
-/// Each quest's README as last read, by the quest's id, with the stamp
-/// it was read at, so one unchanged isn't read again.
-pub(super) type Read = BTreeMap<String, (Stamp, Readme)>;
-
-/// How a folder is opened from the one holding it: as a folder, never
-/// through a link.
-const AS_FOLDER: OFlags = OFlags::RDONLY
-    .union(OFlags::DIRECTORY)
-    .union(OFlags::NOFOLLOW)
-    .union(OFlags::CLOEXEC);
-
-/// Whether `error` says a name isn't what was looked for there: absent,
-/// a link, no folder, or not this account's to read. Any other says
-/// the store can't be read now, which is no word on what it holds.
-fn isnt_there(error: Errno) -> bool {
-    matches!(
-        error,
-        Errno::NOENT
-            | Errno::NOTDIR
-            | Errno::LOOP
-            | Errno::MLINK
-            | Errno::ACCESS
-            | Errno::PERM
-            | Errno::NAMETOOLONG
-    )
-}
-
-/// `found`, or none where it [`isnt_there`].
-fn if_there<T>(found: Result<T, Errno>) -> Result<Option<T>, Errno> {
-    match found {
-        Ok(found) => Ok(Some(found)),
-        Err(error) if isnt_there(error) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// How long the regular file `name` in `folder` is and when it last
-/// changed, looked at without following it; none where it is no
-/// regular file.
-fn stamp_in(folder: &impl AsFd, name: &str) -> Result<Option<Stamp>, Errno> {
-    let stat = if_there(rustix::fs::statat(folder, name, AtFlags::SYMLINK_NOFOLLOW))?;
-    Ok(stat
-        .filter(|stat| FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile)
-        .map(|stat| {
-            let changed =
-                i128::from(stat.st_mtime) * 1_000_000_000 + i128::from(stat.st_mtime_nsec);
-            (u64::try_from(stat.st_size).unwrap_or(0), changed)
-        }))
-}
-
-/// The folder `name` in `folder`, opened never through a link; none
-/// where it is no folder.
-fn folder_in(folder: &impl AsFd, name: &str) -> Result<Option<OwnedFd>, Errno> {
-    if_there(rustix::fs::openat(folder, name, AS_FOLDER, Mode::empty()))
-}
-
-/// The name of `entry` where it is text and names something a folder
-/// holds, which its own `.` and `..` don't.
-fn named(entry: &DirEntry) -> Option<&str> {
-    entry
-        .file_name()
-        .to_str()
-        .ok()
-        .filter(|name| !matches!(*name, "." | ".."))
-}
-
-/// Whether `name` is a plain one that is shaped like no token, as a
-/// quest's folder and a document's file each are named.
-fn names(name: &str) -> bool {
-    forage::is_quest_id(name) && document::shape_of(name).is_none()
-}
-
-/// Names one more document among `named`, which keeps the first `most`
-/// by name: how many it then left out, one or none.
-fn name(named: &mut BTreeMap<String, Stamp>, most: usize, name: String, stamp: Stamp) -> usize {
-    named.insert(name, stamp);
-    usize::from(named.len() > most && named.pop_last().is_some())
-}
-
-/// The documents of the quest in `folder`, by name, each with its
-/// stamp, the first `most` by name, and how many more there are: its
-/// README and journey, and each `.md` file plainly named in its
-/// documents' folders, none through a link. Where those folders hold
-/// more than `most_walked` entries, its README and journey alone, and
-/// that many more.
-fn documents(
-    folder: &impl AsFd,
-    (most, most_walked): (usize, usize),
-) -> Result<(BTreeMap<String, Stamp>, usize), Errno> {
-    let mut own = BTreeMap::new();
-    let mut more = 0;
-    for file in ["README.md", "JOURNEY.md"] {
-        if let Some(stamp) = stamp_in(folder, file)? {
-            more += name(&mut own, most, file.to_owned(), stamp);
-        }
-    }
-    let mut all = own.clone();
-    let mut all_more = more;
-    let mut walked = 0;
-    for kind in forage::DOCUMENTS {
-        let Some(holding) = folder_in(folder, kind)? else {
-            continue;
-        };
-        for entry in Dir::read_from(&holding)? {
-            let entry = entry?;
-            let Some(file) = named(&entry) else {
-                continue;
-            };
-            walked += 1;
-            if walked > most_walked {
-                return Ok((own, more + most_walked));
-            }
-            let plain = file.strip_suffix(".md").is_some_and(names);
-            // Some file systems say nothing of an entry in the listing,
-            // so the name itself is looked at, never followed.
-            let may_be = matches!(entry.file_type(), FileType::RegularFile | FileType::Unknown);
-            if let (true, true, Some(stamp)) = (plain, may_be, stamp_in(&holding, file)?) {
-                all_more += name(&mut all, most, format!("{kind}/{file}"), stamp);
-            }
-        }
-    }
-    Ok((all, all_more))
-}
-
-/// The record of quest `id`, as `readme` and its `documents` say it,
-/// `more` of them left unnamed: heard when the newest of its documents
-/// last changed, or `now`, in milliseconds since the epoch, where one
-/// says it changed later than that.
-fn record(
-    id: &str,
-    readme: &Readme,
-    (documents, more): (&BTreeMap<String, Stamp>, usize),
-    now: i64,
-) -> Value {
-    let heard = documents
-        .values()
-        .filter_map(|(_, changed)| i64::try_from(changed / 1_000_000).ok())
-        .max()
-        .unwrap_or(0)
-        .clamp(0, now);
-    let listed: Vec<Value> = documents
-        .iter()
-        .map(|(name, (size, _))| json!({"name": name, "size": size}))
-        .collect();
-    let mut fields = json!({
-        "id": id,
-        "title": readme.title,
-        "status": readme.status,
-        "priority": readme.priority,
-        "parent": readme.parent,
-        "documents": listed,
-    });
-    // Few quests hold more documents than are named, so most say none.
-    if more > 0 {
-        fields["more"] = json!(more);
-    }
-    daemon::record(KIND, id, heard, fields)
-}
-
-/// What a look at a store found.
-#[derive(Debug, Default)]
-pub(super) struct Indexed {
-    /// The record of each quest held, keyed as the daemon interface
-    /// keys them.
-    pub(super) records: BTreeMap<String, daemon::Record>,
-    /// How many quests past the most held the store holds, among the
-    /// entries walked.
-    pub(super) past: usize,
-    /// Whether the store holds more entries than the most walked.
-    pub(super) cut: bool,
-    /// Each quest whose README, read in this look, says a word shaped
-    /// like a token, which its record leaves unsaid.
-    quieted: Vec<(String, Quieted)>,
-}
-
-/// The plainly named entries of the store opened as `root` that may be
-/// folders, among the first `most` it lists, and whether it holds
-/// more.
-fn seen(root: &impl AsFd, most: usize) -> Result<(BTreeSet<String>, bool), Errno> {
-    let mut ids = BTreeSet::new();
-    let mut walked = 0;
-    for entry in Dir::read_from(root)? {
-        let entry = entry?;
-        let Some(id) = named(&entry) else {
-            continue;
-        };
-        walked += 1;
-        if walked > most {
-            return Ok((ids, true));
-        }
-        let may_be = matches!(entry.file_type(), FileType::Directory | FileType::Unknown);
-        if may_be && names(id) {
-            ids.insert(id.to_owned());
-        }
-    }
-    Ok((ids, false))
-}
-
-/// The record of each quest `store` holds, held to `most`. `read` is
-/// what was read of each README before, and is left as what was read
-/// of each now.
-///
-/// # Errors
-///
-/// When the store is there and can't be read now, which says nothing
-/// of what it holds: `read` is then left as it was.
-pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed> {
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let root = match rustix::fs::open(store, flags, Mode::empty()) {
-        Ok(root) => root,
-        // A store that isn't there holds no quest.
-        Err(Errno::NOENT) => {
-            read.clear();
-            return Ok(Indexed::default());
-        }
-        Err(error) => return Err(error.into()),
-    };
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|since| i64::try_from(since.as_millis()).ok())
-        .unwrap_or(i64::MAX);
-    let (ids, cut) = seen(&root, most.seen)?;
-    let mut found = Indexed {
-        cut,
-        ..Indexed::default()
-    };
-    let mut kept = Read::new();
-    let (mut names_left, mut reads_left) = (most.named, most.reads);
-    for id in ids {
-        let Some(folder) = folder_in(&root, &id)? else {
-            continue;
-        };
-        let Some(stamp) = stamp_in(&folder, "README.md")? else {
-            continue;
-        };
-        // Only the first by id are held, however many the store holds.
-        if found.records.len() == most.held {
-            found.past += 1;
-            continue;
-        }
-        let cost = stamp.0.min(README_READ);
-        let (stamp, readme) = match read.get(&id) {
-            Some((was, readme)) if *was == stamp || cost > reads_left => (*was, readme.clone()),
-            None if cost > reads_left => continue,
-            _ => {
-                reads_left -= cost;
-                let Some(readme) = read_readme(&folder)? else {
-                    continue;
-                };
-                let quieted = readme.unsaid.iter().map(|word| (id.clone(), *word));
-                found.quieted.extend(quieted);
-                (stamp, readme)
-            }
-        };
-        let (documents, more) = documents(&folder, (most.documents.min(names_left), most.walked))?;
-        names_left -= documents.len();
-        let made = record(&id, &readme, (&documents, more), now);
-        found.records.insert(daemon::key(KIND, &id), made.into());
-        kept.insert(id, (stamp, readme));
-    }
-    *read = kept;
-    Ok(found)
-}
-
-/// What the log is told of a store a look found past a most or
-/// couldn't read; none where it is neither.
-fn stands(found: &io::Result<Indexed>) -> Option<String> {
+/// What the log is told of a store a look held to `most` found past
+/// one or couldn't read; none where it is neither.
+fn stands(found: &io::Result<Indexed>, most: &Most) -> Option<String> {
     let found = match found {
         Ok(found) => found,
         Err(error) => {
@@ -443,18 +131,37 @@ fn stands(found: &io::Result<Indexed>) -> Option<String> {
     };
     let cut = found.cut.then(|| {
         format!(
-            "holds more entries than the {MOST_SEEN} the node walks, so it indexes those it \
-             reached"
+            "holds more entries than the {} the node walks, so it indexes those it reached",
+            most.seen
         )
     });
     let past = (found.past > 0).then(|| {
         format!(
-            "holds {} more quests than the {MOST_HELD} the node indexes, so those last by id \
-             are in no list",
-            found.past
+            "holds {} more quests than the {} the node indexes, so those last by id are in no \
+             list",
+            found.past, most.held
         )
     });
-    let said: Vec<String> = cut.into_iter().chain(past).collect();
+    let unread = (found.unread > 0).then(|| {
+        format!(
+            "holds {} quests a look had no bytes left to read the README of, past the {} it \
+             reads, so they are in no list until a later look",
+            found.unread, most.reads
+        )
+    });
+    let unwalked = (found.unwalked > 0).then(|| {
+        format!(
+            "holds {} quests whose folders a look had no entries left to walk, past the {} it \
+             walks, so they name their README and journey alone",
+            found.unwalked, most.walked_in_all
+        )
+    });
+    let said: Vec<String> = cut
+        .into_iter()
+        .chain(past)
+        .chain(unread)
+        .chain(unwalked)
+        .collect();
     (!said.is_empty()).then(|| format!("mycelium: the quest store {}", said.join(", and ")))
 }
 
@@ -487,28 +194,42 @@ pub(super) enum Reading {
     NotYet = 0,
     /// The last look read the store: what is held is what it held.
     Read = 1,
-    /// The last look couldn't read the store, so what is held is what
-    /// an earlier one found, or nothing.
+    /// The last look couldn't read the store, or the one under way
+    /// has been so for [`STALLED_WAITS`] waits, so what is held is
+    /// what an earlier one found, or nothing.
     Cant = 2,
 }
 
-/// The quests this machine's store holds, as last looked at.
-pub(super) struct Hyphae {
+/// What a look reads and leaves, which the node shares with the
+/// thread that makes one.
+struct Kept {
     /// The quest store, if the node has one.
     store: Option<PathBuf>,
-    /// Held through a look, so one is made at a time.
+    /// What a look is held to.
+    most: Most,
+    /// How long a reader waits on a look from when it began.
+    patience: Duration,
+    /// What walks the store for a look.
+    walk: Box<dyn Walk>,
+    /// What a look keeps for the next, and how the one under way
+    /// stands.
     looking: Mutex<Looking>,
+    /// Woken as a look ends.
+    ended: Condvar,
     /// The record of each quest, by its key.
     held: Mutex<BTreeMap<String, daemon::Record>>,
     /// Told as what is held changes.
     told: watch::Sender<u64>,
-    /// Woken as a watch of the kind begins, which looks at once.
-    asked: Notify,
-    /// Whether a look at the store has ended, and what wakes those
-    /// waiting on the first.
-    looked: (Mutex<bool>, Condvar),
     /// How the last look stood to the store, as a [`Reading`].
     read: AtomicU8,
+}
+
+/// The quests this machine's store holds, as last looked at.
+pub(super) struct Hyphae {
+    /// What a look reads and leaves.
+    kept: Arc<Kept>,
+    /// Woken as a watch of the kind begins, which looks at once.
+    asked: Notify,
     /// The turns [`LOOKING_AT_ONCE`] gives out.
     turns: Arc<Semaphore>,
     /// What the log was told of each reader of the index within the
@@ -516,13 +237,27 @@ pub(super) struct Hyphae {
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
 }
 
-/// What a look keeps for the next.
+/// What a look keeps for the next, and how the one under way stands.
 #[derive(Default)]
 struct Looking {
     /// Each README as last read.
     read: Read,
     /// When the last look at the store ended.
     at: Option<Instant>,
+    /// Since when a look is under way, while one is.
+    under_way: Option<Instant>,
+    /// How many looks have ended, by which a reader waiting on one
+    /// knows it from the next.
+    ended: u64,
+    /// Whether the reader whose ask began the look under way waits on
+    /// it still, and so says what it leaves to say.
+    waited: bool,
+    /// Whether the log was told a look outlasted a reader's wait, so
+    /// it is said once while looks stay so slow.
+    slow: bool,
+    /// What looks that ended left the readers that began them to tell
+    /// the log.
+    lines: Vec<String>,
     /// What the log was last told of how the store stands, where it is
     /// past a most or can't be read, so it is said once while it stays
     /// so.
@@ -533,14 +268,37 @@ impl Hyphae {
     /// Nothing looked at yet, the quests to be read from `store`; with
     /// none, no quest is ever held.
     pub(super) fn at(store: Option<PathBuf>) -> Self {
+        Self::held_to(store, MOST, LOOK_WAIT)
+    }
+
+    /// Nothing looked at yet, the quests to be read from `store` by
+    /// looks held to `most`, a reader waiting on one no longer than
+    /// `patience`.
+    fn held_to(store: Option<PathBuf>, most: Most, patience: Duration) -> Self {
+        Self::walked_by(store, (most, patience), Box::new(OnDisk))
+    }
+
+    /// Nothing looked at yet, the quests to be read from `store` by
+    /// looks that `walk` makes, held to `most`, a reader waiting on
+    /// one no longer than `patience`.
+    fn walked_by(
+        store: Option<PathBuf>,
+        (most, patience): (Most, Duration),
+        walk: Box<dyn Walk>,
+    ) -> Self {
         Self {
-            store,
-            looking: Mutex::default(),
-            held: Mutex::default(),
-            told: watch::Sender::new(0),
+            kept: Arc::new(Kept {
+                store,
+                most,
+                patience,
+                walk,
+                looking: Mutex::default(),
+                ended: Condvar::new(),
+                held: Mutex::default(),
+                told: watch::Sender::new(0),
+                read: AtomicU8::new(Reading::NotYet as u8),
+            }),
             asked: Notify::new(),
-            looked: (Mutex::new(false), Condvar::new()),
-            read: AtomicU8::new(Reading::NotYet as u8),
             turns: Arc::new(Semaphore::new(LOOKING_AT_ONCE)),
             told_of: Mutex::default(),
         }
@@ -551,7 +309,7 @@ impl Hyphae {
     /// follows as a change.
     pub(super) fn told(&self) -> watch::Receiver<u64> {
         self.asked.notify_one();
-        self.told.subscribe()
+        self.kept.told.subscribe()
     }
 
     /// The record of each quest held, as last looked at. It reads no
@@ -596,18 +354,19 @@ impl Hyphae {
     /// How what is held stands to the store. A node with no store
     /// holds none, which is read.
     pub(super) fn reading(&self) -> Reading {
-        match self.read.load(Ordering::Relaxed) {
-            _ if self.store.is_none() => Reading::Read,
+        match self.kept.read.load(Ordering::Relaxed) {
+            _ if self.kept.store.is_none() => Reading::Read,
             0 => Reading::NotYet,
             1 => Reading::Read,
             _ => Reading::Cant,
         }
     }
 
-    /// A turn to look at the store for a reader on the worker socket,
-    /// held until the look ends; none while [`LOOKING_AT_ONCE`] are
-    /// out, so readers asking at once hold that many threads and no
-    /// more, and the rest are answered with what is held.
+    /// A turn to wait on a look at the store for a reader on the
+    /// worker socket, held until its wait ends; none while
+    /// [`LOOKING_AT_ONCE`] are out, so readers asking at once hold
+    /// that many threads and no more, and the rest are answered with
+    /// what is held.
     pub(super) fn turn(&self) -> Option<OwnedSemaphorePermit> {
         Arc::clone(&self.turns).try_acquire_owned().ok()
     }
@@ -634,82 +393,52 @@ impl Hyphae {
         said.insert(read.to_owned());
     }
 
-    /// Looks at the store for a reader that asked at `asked`, unless a
-    /// look ended within a [`LOOKED_EVERY`] before, and holds what it
-    /// finds, telling the kind's watchers where that changed. It reads
-    /// the store's folders and the READMEs that changed, so it runs off
-    /// the node's thread. One look is made at a time: a reader that
-    /// finds one under way takes what the look before it found, and
-    /// waits, no longer than a [`FIRST_WAIT`], only where there was
-    /// none before. Where it didn't look since one just had, how long
-    /// until it would.
+    /// Has the store looked at for a reader that asked at `asked`,
+    /// unless a look ended within a [`LOOKED_EVERY`] before, and waits
+    /// on the look no longer than a [`LOOK_WAIT`] from when it began.
+    /// One look is made at a time, on a thread of its own: a reader
+    /// that finds one under way takes what the look before it found,
+    /// and waits on it only where there was none before. Where no
+    /// look was begun since one just ended, how long until one would
+    /// be.
     pub(super) fn ready(&self, asked: Instant) -> Option<Duration> {
-        let store = self.store.as_ref()?;
-        let mut looking = match self.looking.try_lock() {
-            Ok(looking) => looking,
-            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-            Err(TryLockError::WouldBlock) => {
-                self.wait_for_the_first();
+        let store = self.kept.store.as_ref()?;
+        let mut looking = self.looking();
+        let began = looking.under_way.is_none();
+        if began {
+            let fresh_until = looking.at.map(|at| at + LOOKED_EVERY);
+            if let Some(wait) = fresh_until.and_then(|until| until.checked_duration_since(asked))
+                && !wait.is_zero()
+            {
+                return Some(wait.min(LOOKED_EVERY));
+            }
+            if let Err(error) = self.kept.begin(&mut looking, store.clone(), asked) {
+                self.kept.unbegun(looking, &error);
                 return None;
             }
-        };
-        let fresh_until = looking.at.map(|at| at + LOOKED_EVERY);
-        if let Some(wait) = fresh_until.and_then(|until| until.checked_duration_since(asked))
-            && !wait.is_zero()
-        {
-            return Some(wait.min(LOOKED_EVERY));
-        }
-        let began = Instant::now();
-        let found = index(store, &mut looking.read, &MOST);
-        // A look takes as long as its store does, and the next is owed
-        // a second after it ended, not after it was asked for.
-        looking.at = Some(asked + began.elapsed());
-        let stands = stands(&found);
-        if let Some(line) = &stands
-            && looking.said.as_ref() != Some(line)
-        {
-            said!("{line}");
-        }
-        looking.said = stands;
-        let Ok(found) = found else {
-            self.read.store(Reading::Cant as u8, Ordering::Relaxed);
-            return self.looked();
-        };
-        if let Some(line) = unsaid(&found.quieted) {
-            said!("{line}");
-        }
-        {
-            let mut held = self.held();
-            // Said while what is held is held shut, so a reader told
-            // it has read finds what this look found.
-            self.read.store(Reading::Read as u8, Ordering::Relaxed);
-            if *held != found.records {
-                *held = found.records;
-                drop(held);
-                self.told.send_modify(|said| *said += 1);
+        } else {
+            // A look that long under way is a store that stopped
+            // answering, which what was held before says nothing of.
+            let stalled = self.kept.patience * STALLED_WAITS;
+            if (looking.under_way).is_some_and(|since| since.elapsed() >= stalled) {
+                let cant = Reading::Cant as u8;
+                self.kept.read.store(cant, Ordering::Relaxed);
+            }
+            if looking.at.is_some() {
+                return None;
             }
         }
-        self.looked()
-    }
-
-    /// Wakes whoever waits on the first look, which has ended.
-    fn looked(&self) -> Option<Duration> {
-        let (looked, first) = &self.looked;
-        *looked.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        first.notify_all();
+        self.kept.wait(looking, began);
         None
     }
 
-    /// Waits for the first look at the store to end, where none has, no
-    /// longer than a [`FIRST_WAIT`].
-    fn wait_for_the_first(&self) {
-        let (looked, first) = &self.looked;
-        let none_yet = looked.lock().unwrap_or_else(PoisonError::into_inner);
-        let _waited = first.wait_timeout_while(none_yet, FIRST_WAIT, |looked| !*looked);
+    /// What a look keeps for the next, held shut.
+    fn looking(&self) -> MutexGuard<'_, Looking> {
+        self.kept.looking()
     }
 
     fn held(&self) -> MutexGuard<'_, BTreeMap<String, daemon::Record>> {
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+        self.kept.held()
     }
 
     /// Keeps the index true to the store while anything watches it: a
@@ -720,7 +449,7 @@ impl Hyphae {
     /// nothing else, so a node nobody asks neither reads nor wakes.
     pub(super) async fn keep(self: Arc<Self>, round: Duration) {
         loop {
-            let begun = if self.told.receiver_count() == 0 {
+            let begun = if self.kept.told.receiver_count() == 0 {
                 self.asked.notified().await;
                 true
             } else {
@@ -729,7 +458,7 @@ impl Hyphae {
                     () = tokio::time::sleep(round) => false,
                 }
             };
-            if !begun && self.told.receiver_count() == 0 {
+            if !begun && self.kept.told.receiver_count() == 0 {
                 continue;
             }
             let hyphae = Arc::clone(&self);
@@ -750,11 +479,168 @@ impl Hyphae {
     }
 }
 
+impl Kept {
+    fn looking(&self) -> MutexGuard<'_, Looking> {
+        self.looking.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn held(&self) -> MutexGuard<'_, BTreeMap<String, daemon::Record>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a look at `store` for a reader that asked at `asked`, on
+    /// a thread of its own.
+    ///
+    /// # Errors
+    ///
+    /// When the machine has no thread to give, so no look began and
+    /// all that is kept stands as it was.
+    fn begin(
+        self: &Arc<Self>,
+        looking: &mut Looking,
+        store: PathBuf,
+        asked: Instant,
+    ) -> io::Result<()> {
+        let kept = Arc::clone(self);
+        std::thread::Builder::new()
+            .name("hyphae-look".to_owned())
+            .spawn(move || kept.look(&store, asked))?;
+        looking.under_way = Some(Instant::now());
+        looking.waited = true;
+        Ok(())
+    }
+
+    /// Says, once while it stays so, that no look could begin for
+    /// `error`, so the index reads as a store that can't be read. The
+    /// next ask tries again.
+    fn unbegun(&self, mut looking: MutexGuard<'_, Looking>, error: &io::Error) {
+        self.read.store(Reading::Cant as u8, Ordering::Relaxed);
+        let line = format!(
+            "mycelium: a look at the quest store couldn't begin, so its index stands as it \
+             was: {error}"
+        );
+        let said = looking.said.replace(line.clone());
+        drop(looking);
+        if said.as_ref() != Some(&line) {
+            said!("{line}");
+        }
+    }
+
+    /// Looks at `store` for a reader that asked at `asked` and holds
+    /// what it finds, telling the kind's watchers where that changed,
+    /// then wakes whoever waits on it. It reads the store's folders
+    /// and the READMEs that changed, so it runs on a thread of its
+    /// own.
+    fn look(&self, store: &Path, asked: Instant) {
+        let began = Instant::now();
+        // What was read of each README goes with the look, which
+        // hands it back as it ends, and is taken here, not as the
+        // look is begun, so one that never begins loses none of it.
+        let mut read = std::mem::take(&mut self.looking().read);
+        // A look that stops is one that couldn't read the store, so
+        // the next is made and nobody waits on this one for good.
+        let walked = || self.walk.index(store, &mut read, &self.most);
+        let found = catch_unwind(AssertUnwindSafe(walked))
+            .unwrap_or_else(|_| Err(io::Error::other("the look stopped")));
+        let mut looking = self.looking();
+        looking.read = read;
+        // A look takes as long as its store does, and the next is owed
+        // a second after it ended, not after it was asked for.
+        looking.at = Some(asked + began.elapsed());
+        looking.under_way = None;
+        looking.ended += 1;
+        looking.slow &= began.elapsed() > self.patience;
+        let stands = stands(&found, &self.most);
+        let mut lines: Vec<String> = stands
+            .iter()
+            .filter(|line| looking.said.as_ref() != Some(*line))
+            .cloned()
+            .collect();
+        looking.said = stands;
+        match found {
+            Err(_) => self.read.store(Reading::Cant as u8, Ordering::Relaxed),
+            Ok(found) => {
+                lines.extend(unsaid(&found.quieted));
+                let mut held = self.held();
+                // Said while what is held is held shut, so a reader
+                // told it has read finds what this look found.
+                self.read.store(Reading::Read as u8, Ordering::Relaxed);
+                if *held != found.records {
+                    *held = found.records;
+                    drop(held);
+                    self.told.send_modify(|said| *said += 1);
+                }
+            }
+        }
+        // The reader that began the look says what it leaves to say,
+        // as it would had it looked itself; one that waits no longer
+        // leaves that to the look.
+        if std::mem::take(&mut looking.waited) {
+            looking.lines.append(&mut lines);
+        }
+        drop(looking);
+        self.ended.notify_all();
+        for line in lines {
+            said!("{line}");
+        }
+    }
+
+    /// Waits on the look under way for a reader, no longer than
+    /// `patience` from when the look began, then says what is the
+    /// reader's to say: what the look left, where this reader `began`
+    /// it, or that it is under way still, once while looks stay so
+    /// slow.
+    fn wait(&self, looking: MutexGuard<'_, Looking>, began: bool) {
+        let awaited = looking.ended + 1;
+        let left = looking.under_way.map_or(Duration::ZERO, |since| {
+            (since + self.patience).saturating_duration_since(Instant::now())
+        });
+        let (mut looking, _) = self
+            .ended
+            .wait_timeout_while(looking, left, |looking| looking.ended < awaited)
+            .unwrap_or_else(PoisonError::into_inner);
+        let lines = if looking.ended >= awaited {
+            if began {
+                std::mem::take(&mut looking.lines)
+            } else {
+                Vec::new()
+            }
+        } else {
+            // The look goes on, and says what it finds itself.
+            looking.waited &= !began;
+            if std::mem::replace(&mut looking.slow, true) {
+                Vec::new()
+            } else {
+                vec![format!(
+                    "mycelium: a look at the quest store is still under way after {:?}, so \
+                     readers are answered with what the look before it found until it ends",
+                    self.patience
+                )]
+            }
+        };
+        drop(looking);
+        for line in lines {
+            said!("{line}");
+        }
+    }
+}
+
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Keeps the index of quests true to the store, a look each
     /// [`ROUND`] while anything watches it ([`Hyphae::keep`]), until the
     /// node ends.
     pub(super) async fn index_hyphae(self) {
         Arc::clone(&self.hyphae).keep(ROUND).await;
+    }
+}
+
+#[cfg(test)]
+impl Hyphae {
+    /// Nothing looked at yet, the quests of `store` to be read by
+    /// looks that `walk` makes in the store's place, so a test holds
+    /// a look open, ends it or stops it as it likes; a reader waits
+    /// on one no longer than `patience`.
+    fn walking(store: PathBuf, patience: Duration, walk: impl Walk + 'static) -> Self {
+        Self::walked_by(Some(store), (MOST, patience), Box::new(walk))
     }
 }
