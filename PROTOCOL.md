@@ -3247,6 +3247,15 @@ it declares no fence on a machine no person works at, and raised
 where its session ran stricter there, so a node carrying a session
 judges the fence it would start in as well.
 
+Its `attended` is `true` where a person works at it and `false`
+where none does, as its node was started (`--unattended`, see The
+Socket): the node alone knows it, and nothing else a machine says
+tells it, not what it costs, when it leaves or who lent it. It is
+absent from a machine only measured and from a node too old to say,
+and absent reads as untold, never as either. It tells a node carrying
+a session there whose the arrival is judged to be: the person's where
+one works, and an agent's where none does.
+
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
 Mac's node does, since pi lifts its own fence on a Mac. It is absent
@@ -5328,7 +5337,8 @@ machine asked is refused, saying so, and so is a carry the person asks
 of it from another machine, since the link's end claims the person on
 their behalf.
 It is a flag on the node's command line rather than a word declared,
-since a file can fail to be read. A
+since a file can fail to be read, and its node says it to its realm
+as its machine's `attended`. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only

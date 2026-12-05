@@ -7367,6 +7367,9 @@ impl<S: Store> Shared<S> {
         // relay's where its agent fence opens nothing
         // ([`Self::relayed_as_an_agents`]).
         here.arrival_fence = self.keeps_an_arrivals_fence().into();
+        // Only how the node was started tells it, so it says so: a node
+        // carrying a session here can't see it another way.
+        here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
         here
     }
