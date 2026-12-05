@@ -86,6 +86,22 @@ impl Places {
     }
 
     /// Names `folder` of shared quest `id`'s scratch for sharing, refusing
+    /// Whether scratch file `shared` of quest `id` is within a git
+    /// clone, the folder shared or one under it: a clone crosses as its
+    /// remote and branch, so no look reads its files and no size rule
+    /// counts them, and none is sent for the asking.
+    fn in_clone(&self, id: &str, shared: &Shared) -> bool {
+        let Some((folders, _)) = shared.path.rsplit_once('/') else {
+            return false;
+        };
+        let mut folder = self.scratch.join(id);
+        shared.place == Place::Scratch
+            && folders.split('/').any(|name| {
+                folder.push(name);
+                folder.join(".git").exists()
+            })
+    }
+
     /// one that may not be named, isn't there, is a git clone, or is too
     /// heavy to cross, saying which.
     pub fn name_scratch(&self, id: &str, folder: &str) -> io::Result<()> {
@@ -522,7 +538,8 @@ pub enum Say {
         /// The file's key.
         file: String,
         /// Where in it to go on from, for a file crossing in pieces; an end
-        /// older than pieces names none, and is sent the file whole.
+        /// older than pieces names none, and is sent the file whole, but
+        /// a worker one over [`WORKER_LARGEST`] from its first piece.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },
@@ -2605,7 +2622,7 @@ impl Exchange {
     /// It was given the quest, so the file is its to read; what kept it
     /// back was the uplink a stray would take, and a session that names
     /// a file needs it. One that is no scratch file this link carries,
-    /// of a quest it wasn't given, or past [`NAMED_KEPT`] on this link,
+    /// as one within a git clone isn't, of a quest it wasn't given, or past [`NAMED_KEPT`] on this link,
     /// is refused, said in the log that many times a link at most. One
     /// named already is said again at the next look and nothing more,
     /// so a worker that never heard of it asks again. An end that is no
@@ -2628,6 +2645,7 @@ impl Exchange {
             let ledger = self.places.ledgers().look(id)?;
             shared_of(key)
                 .filter(|shared| shared.place == Place::Scratch && !gate::withheld(key))
+                .filter(|shared| !self.places.in_clone(id, shared))
                 .is_some_and(|shared| self.quest(id, &ledger).carries(&shared))
         };
         let refused = if !served {
@@ -3681,7 +3699,12 @@ impl Exchange {
         }
         let mut held = self.places.ledgers().hold(id)?;
         let quest = self.quest(id, &held.ledger);
-        let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
+        // One within a git clone is sent no end: a clone crosses as its
+        // remote and branch, so no look said its files, and one read
+        // here for the asking would be entered and said from then on.
+        let Some(shared) = shared_of(key)
+            .filter(|shared| quest.carries(shared) && !self.places.in_clone(id, shared))
+        else {
             return Ok(Vec::new());
         };
         // A record waiting to move aside is never sent as the quest's.

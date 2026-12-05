@@ -989,9 +989,14 @@ starts again, or once the worker asks for it by name. A worker's
 or not, has that file said to it and sent whatever its size while the
 link stands, which the node's log says with the worker and the file.
 A worker's `Want` naming no `at` of any file over 16 MiB, named or
-not, is answered from its first piece, so none is read whole to be
-sent; it is still read whole to be hashed as it starts to cross, as
-any file crossing in pieces is, at most twice a minute.
+not, is answered from its first piece, so none but the record's own
+`.md` and `.log` text, which is read whole for each piece as its
+places are made portable, is read whole to be sent. A file crossing
+in pieces is still read whole to be hashed: as it starts to cross,
+at most twice a minute while its size and time stand, and at each
+`Want` of it while they change. A worker older than `at`, if one is
+linked, is so sent a `Piece` of such a file where it was sent the
+file whole.
 At most 16 paths a link are named so, and one named again is said
 again at the next look. One the link doesn't carry, a file of a quest
 shared only for those under it among them, one of a gate's
@@ -1001,9 +1006,11 @@ nothing is said back to the worker. The ask is the link's alone: a
 link made again withholds the file until it is named again, unless
 the worker has said it holds the file as this end does, which it can
 say once it was named, having the file or not. A wait for the worker
-still names it `withheld` while it crosses. A path within a git clone
-under a shared folder is carried too, though no look says a clone's
-files. No build sends a `Name` yet. Sharing a quest
+still names it `withheld` while it crosses. A file within a git clone
+under a shared folder, or in a shared folder that is one, is sent no
+end for a `Want`, and a `Name` of one is refused as one the link
+doesn't carry: a clone crosses as its remote and branch, so no look
+says its files. No build sends a `Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1174,7 +1181,8 @@ hearing the other end is said at the next look:
 - `{"Holds": {"quest", "files"}}`: each changed file's state.
 - `{"Want": {"quest", "file", "at"}}`: a file whose state is newer
   there, from offset `at`. An end older than `at` names none and is
-  sent the file whole. An end pacing what it shares reads the file once
+  sent the file whole, but a worker one over 16 MiB from its first
+  piece. An end pacing what it shares reads the file once
   all it was asked for before has gone, so what it sends is the file as
   it stands then, and nothing if it no longer shares it. A `Start` or
   a `Carry` such an end asks of the other keeps its place behind a
