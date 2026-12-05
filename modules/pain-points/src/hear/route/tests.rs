@@ -490,7 +490,7 @@ fn a_finding_is_short_carries_links_and_asks_whether_its_owner_is_on_it() {
 
 #[test]
 fn what_a_log_named_reaches_a_send_with_no_control_character() {
-    let cells = cells(SESSIONS);
+    let mut cells = cells(SESSIONS);
     let mut named = pain("s-gone\0", "e\n1", "why", 1);
     named.tools = vec!["ba\0sh".into(), "edit\n2. push".into()];
     named.failed = vec!["ed\u{1b}it".into()];
@@ -504,6 +504,19 @@ fn what_a_log_named_reaches_a_send_with_no_control_character() {
             && said.contains("ba sh, edit 2. push")
             && said.contains("ed it failed"),
         "each name was kept, said with spaces: {said:?}"
+    );
+    // A cell's address is the node's word, read as loosely as a log's.
+    let odd = Cell {
+        address: "ODD\n001".into(),
+        live: true,
+        purpose: None,
+        before: Vec::new(),
+    };
+    cells.insert("s-odd-address".into(), odd);
+    let said = finding(&[&pain("s-odd-address", "e1", "why", 1)], &cells, 0);
+    assert!(
+        said.contains("mycelium:cell/ODD 001#e1"),
+        "a cell's address carried a control character into the send: {said:?}"
     );
 }
 
