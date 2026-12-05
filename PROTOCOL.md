@@ -1760,7 +1760,12 @@ Three seams shape a link:
   build, so two rooms whose builds word it otherwise start none,
   its quest and its session each an id's letters, 64 at most. It
   names the room that asks as the
-  machine left, and the link's key proved that room. It needs this
+  machine left, and the link's key proved that room. A key proves
+  only the machine that dialled, to the end that answers it, so
+  of two rooms the one that dialled can ask the other an arrival
+  and the other can ask it none yet: half of each pair, until a
+  later change takes a room's own dial of the line its maker told
+  it for proof too. It needs this
   machine by name and nothing else, and says no more of its start
   than a carry does but the fence it declares, whether it starts
   strict and its mark as the person's carry, which go on as they
