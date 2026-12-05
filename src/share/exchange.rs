@@ -8782,6 +8782,54 @@ mod tests {
         );
     }
 
+    // The Mac's round, 5 December: the mark was read by its name,
+    // whatever stood there, so a pipe a session left where a mark would
+    // be stopped the look that read it, the quest's ledger held, until
+    // something wrote to it. A mark is read only as the ledger holds
+    // it, a plain file a look found, so a pipe names no machine.
+    #[test]
+    fn a_pipe_where_a_starts_mark_would_be_stops_no_look() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        let bundle = fs::File::create(handover.join("piped.bundle")).expect("made");
+        bundle.set_len(WORKER_LARGEST + 1).expect("sized");
+        let says = r#"{"session":"piped","trees":[{"bundle":"piped.bundle"}]}"#;
+        let done = handover.join("piped.done.json");
+        fs::write(&done, says).expect("written");
+        // Long enough past to stand as read.
+        let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
+        let done = fs::File::options().write(true).open(done).expect("opened");
+        done.set_modified(long_since).expect("timed");
+        let mark = handover.join("piped.started");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&mark)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo made no pipe: {made}");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+
+        let (looked, said) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut near = skiff.exchange(&tern).for_worker();
+            let _ = looked.send(holds_said(&mut near));
+        });
+        let heard = said.recv_timeout(Duration::from_secs(20));
+        // A look held at the pipe is let go, so the test ends either way.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(&mark, flags, rustix::fs::Mode::empty()));
+
+        let heard = heard.expect("the look ends, a pipe where a mark would be");
+        assert!(
+            heard.contains(&format!("scratch/{HANDOVER}/skiff/piped.bundle")),
+            "and the carry's file is sent, a pipe naming no machine: {heard:?}"
+        );
+    }
+
     #[test]
     fn what_is_written_of_a_workers_largest_scratch_file_is_what_the_node_holds() {
         let protocol = include_str!("../../PROTOCOL.md");
