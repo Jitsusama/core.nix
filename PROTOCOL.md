@@ -1024,9 +1024,16 @@ hearing the other end is said at the next look:
   end's `Holds` of the quest is not yet gone, with no file of the
   quest's before it, such a `Run` keeps its place as a `Carry` does
   and sends ahead the quest's shares up to that `Holds`, with any
-  `Shares`: none carries a file's bytes. A `Run` asked just after this
-  end stops sharing its quest may still be taken for it, until the
-  `Shares` saying so is heard.
+  `Shares`: none carries a file's bytes. That `Holds` is not always
+  enough: an end that kept a record of its own of the quest takes the
+  quest for no machine until the first file of this end's record is
+  written there, and a work tree is judged by the quests of the
+  sessions holding it, which the `Run` may not name. A `Run` asked
+  before then runs without its quest's scratch, or is refused the tree
+  and told so. A `Run` asked after this end stops sharing its quest
+  may still be taken for it: the other end goes by its ledger of the
+  quest, and a `Shares` no longer naming the quest takes no machine
+  out of that.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

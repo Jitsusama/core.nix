@@ -40,22 +40,28 @@
 //! Every other ask needs no file to be there: a run or a lend and what
 //! stops one, a steer, an end, what a machine hands another, and an
 //! update or a take, which renew a machine from what its own store
-//! fetches. A run that names a quest needs one thing said, though: the
-//! other end takes the quest only once it has heard this end holds it.
-//! So while that word waits here with no file of the quest's before
-//! it, the run holds its place as a carry does, and sends ahead the
-//! quest's shares up to that word and those that speak of every quest,
-//! none of which carries a file's bytes. Where a file of the quest's
-//! waits first, the other end asked for it knowing this end holds the
-//! quest, and the run goes ahead as one naming no quest does.
-//! Until 5 December 2026 these held their place and sent the
+//! fetches. Until 5 December 2026 these held their place and sent the
 //! files before them at once too, so a session steered every few
 //! seconds sent its link's files at the wire's speed, whatever the pace
 //! had them wait. Now they go ahead of shares, as a message does, and
-//! send none with them: at once where no start or carry waits, and
-//! otherwise once those said before them have gone, so the asks still
-//! go in the order they were said, a steer after the start of the
-//! session it is to.
+//! send none with them: at once where no ask that keeps its place
+//! waits, and otherwise once those said before them have gone, so the
+//! asks still go in the order they were said, a steer after the start
+//! of the session it is to.
+//!
+//! A run that names a quest needs one thing said, though: the other
+//! end takes the quest only for a machine it has heard holds it. So
+//! while that word waits here with no file of the quest's before it,
+//! the run holds its place as a carry does, and sends ahead the
+//! quest's shares up to that word and those that speak of every quest,
+//! none of which carries a file's bytes. Where a file of the quest's
+//! waits first, the other end asked for it knowing this end holds the
+//! quest, and the run goes ahead as one naming no quest does. That
+//! word is not always all the other end waits for: one that kept a
+//! record of its own of the quest takes the quest for no machine until
+//! the first file of this end's record is written there, and a run
+//! asked before then goes without its quest, as it always did. Holding
+//! it for that file would send the file's bytes ahead of their pace.
 //!
 //! A paced end doesn't read a file as it is asked for. It keeps the ask
 //! ([`Outbox::ask`]) and reads the file only once all said before has
@@ -137,15 +143,17 @@ pub(super) struct Outbox {
     overfull: bool,
     /// Whether the pace was given up on, so it is said once.
     gave_up: bool,
-    /// The first of `said` that sends what was said before it ahead of
-    /// its pace ([`Self::pulls`]), where one waits.
+    /// The first of `said` that keeps its place and sends what was said
+    /// before it ahead of its pace ([`Self::pulls`]), where one waits.
     pull: Option<Pull>,
-    /// How many asks that send files ahead were ever kept.
+    /// How many asks that keep their place among what was said were
+    /// ever kept: a start, a carry, or a run behind what this end
+    /// holds of its quest.
     pulls_kept: u64,
     /// How many of them have gone.
     pulls_gone: u64,
-    /// The asks kept that need no file said before them, the first said
-    /// first, each with how many asks that send files ahead had been
+    /// The asks kept that need nothing said before them, the first said
+    /// first, each with how many asks that keep their place had been
     /// kept before it. It goes once that many have gone, ahead of every
     /// share, so the asks go in the order they were said.
     jumps: VecDeque<(u64, Frame)>,
@@ -339,12 +347,12 @@ impl Outbox {
 
     /// What the link does next: sends an ask that needs no file, the
     /// asks said before it gone; or what was said first, once the pace
-    /// lets it go, or at once where a start or a carry waits behind it
-    /// ([`Self::sent_ahead`]); or, with nothing said waiting, reads the
-    /// file asked for first; while none waits, it never comes. It can be
-    /// let go of and asked again, as a loop waiting on other things
-    /// does: what it learned of the first is kept, and nothing is taken
-    /// until it is given.
+    /// lets it go, or at once where an ask that keeps its place sends
+    /// it ahead ([`Self::sent_ahead`]); or, with nothing said waiting,
+    /// reads the file asked for first; while none waits, it never
+    /// comes. It can be let go of and asked again, as a loop waiting on
+    /// other things does: what it learned of the first is kept, and
+    /// nothing is taken until it is given.
     ///
     /// A pace that doesn't answer within [`PACE_ANSWERS_WITHIN`], as
     /// where what it reads to learn whether the person is there is on a
@@ -753,7 +761,7 @@ mod tests {
     const LAGOON: &str = "QEST-20261204-LAGOON";
 
     /// Each ask of the other end that needs nothing said before it,
-    /// one of every kind.
+    /// one of every kind, the run naming no quest.
     fn needing_nothing() -> Vec<Frame> {
         let lend = crate::lend::Lend {
             budget: None,

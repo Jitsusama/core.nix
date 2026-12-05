@@ -2494,8 +2494,9 @@ impl<S: Store> End<S> {
     /// which is asked of its bytes as it goes. Any other ask needs no
     /// file, and goes ahead of the shares that wait, behind only the
     /// asks said before it ([`outbox`]); a run follows the first word
-    /// of what this end holds of its quest, where that still waits. What may go ahead of shares
-    /// as it is heard ([`jumps_shares`]) is sent, not said.
+    /// of what this end holds of its quest, where that still waits.
+    /// What may go ahead of shares as it is heard ([`jumps_shares`])
+    /// is sent, not said.
     async fn say(
         &mut self,
         frame: Frame,
