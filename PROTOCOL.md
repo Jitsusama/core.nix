@@ -8087,8 +8087,14 @@ no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,
 failing where that read fails; where it doesn't, it draws this
-machine's alone and says why on its standard error. The others name no
-realm in what they answer, so they are asked of it only where
+machine's alone and says why on its standard error. A node that
+hasn't answered this machine's whole within four seconds, however
+often a little more of its answer came, or that says more than 16 MiB
+in one line, or that hangs up before its answer or part way through
+it, is told as that, naming the socket, and nothing is drawn; reaching
+the socket is held to no time, and the realm's read after it waits
+four seconds on each read of the socket, not on the whole. The others
+name no realm in what they answer, so they are asked of it only where
 `MYCELIUM_REALM`, which the node tells every program it holds, names
 the realm asked. Where the node was started before it answered these,
 `sessions`, `machines`, `balance` and `place` each fail saying to
