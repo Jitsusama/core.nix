@@ -6521,9 +6521,20 @@ what it shows is raised into that record, as the node's own look every
 two seconds is, and the fence each process began in is remembered
 between looks. So it weighs a bubblewrap below a pi host only where
 the host's record names that session alone; a carry's own look weighs
-it always. A cell is judged by the strictest of what the look shows of
-it, what the node kept of fences seen, and the fence its presence
-names, which can so only raise it. Where one of the three can't be
+it always. Either look reads what stands on and above a cell's
+process too, as the judgement of an asker does, since a pi that is
+itself fenced, as one a fenced session's command started or a room's
+lane is, may name no fence in its environment. A bubblewrap among its
+forebears, being barred from gaining privileges where the node isn't,
+and seeing other mounts than the node each show a fence on it, and it
+is held to the strictest fence of the sessions proved on its
+forebears. A fence so shown is at least the agent fence, and the
+strictest where no session above says which it is: so a room's lane
+is told as strictly fenced whatever level the lane names. Where a
+forebear can't be read, the fence can't be told. A cell is judged by
+the strictest of what the look shows of it, what the node kept of
+fences seen, and the fence its presence names, which can so only
+raise it. Where one of the three can't be
 told, the cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
 cell the look leaves out, for every cell while two presences claim one
