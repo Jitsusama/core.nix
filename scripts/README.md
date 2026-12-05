@@ -3,9 +3,13 @@
 Programs run beside the repository rather than built into the command:
 
 - `merge-gate.sh`: whether a head may merge into main. It must hold main as
-  it is now, and nix-offload's keeper must have kept every Linux check as
-  passed at that very commit. A merge tool runs main's own copy, so a branch
-  can't loosen the gate it's judged by. It also runs main's
+  it is now, and nix-offload's keeper must have kept every check a merge
+  waits for as passed at that very commit: the Linux checks that prove the
+  join, the tests in a debug build among them. The release builds and
+  their tests are left for main, and `merge-gate.sh --after SHA` says
+  whether main there may be taken, by a lock in core.nix or by a node:
+  every Linux check passed at it. A merge tool runs main's own copy, so a
+  branch can't loosen the gate it's judged by. It also runs main's
   `nix/counts.sh` over the head, and refuses a head whose lists of what
   waits hold a line or a count main's don't. The one rise it lets through
   is by a sharper reader the head brings: in a regular Rust file the head

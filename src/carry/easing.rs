@@ -66,6 +66,9 @@ pub struct Eases {
     /// The workers it may carry to, by name: one that says it takes
     /// carries but isn't named here takes none from this node.
     pub onto: BTreeSet<String>,
+    /// How many sessions it carries away within a day, at most
+    /// ([`ease::DAILY`] where it is told no other count).
+    pub daily: usize,
 }
 
 /// What a node read for one look at its sessions.
@@ -243,8 +246,8 @@ pub fn records(
 /// # Errors
 ///
 /// Why, while the folder or a day's file is there but can't be read,
-/// since a restart that took it for none could carry past
-/// [`ease::DAILY`].
+/// since a restart that took it for none could carry past its day's
+/// count.
 pub fn eased_lately(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Moved>, String> {
     let today = now.to_zoned(jiff::tz::TimeZone::UTC).date();
     let from = today.yesterday().unwrap_or(today);
@@ -657,8 +660,11 @@ fn resident(procs: &Path, pid: i32) -> Option<u64> {
 }
 
 /// What a node easing its machine remembers between looks: its watch of
-/// the readings, its history, and what it would have done.
-#[derive(Debug, Default)]
+/// the readings, its history, and what it would have done. A node
+/// builds one only by [`Easing::after`], which takes the day's most;
+/// only a test builds one untold, on a machine's own.
+#[derive(Debug)]
+#[cfg_attr(test, derive(Default))]
 pub struct Easing {
     watch: Watch,
     history: History,
@@ -694,10 +700,14 @@ impl Easing {
     /// each carry its own lines say it made, `eased`
     /// ([`eased_lately`]), but those the record already holds as its
     /// node's: a session is carried to ease at most once within the day
-    /// it stays pinned, so one session is one carry.
+    /// it stays pinned, so one session is one carry. Its looks carry
+    /// away at most `daily` sessions within a day, as the node was told
+    /// ([`History::carries_at_most`]): it is taken here, so that none a
+    /// node runs on is without it.
     #[must_use]
-    pub fn after(kept: &[Kept], eased: Vec<Moved>) -> Self {
+    pub fn after(kept: &[Kept], eased: Vec<Moved>, daily: usize) -> Self {
         let mut history = History::default();
+        history.carries_at_most(daily);
         // By the machine it left, so one about another machine's node
         // hides none of this one's; and only one remembered, so one the
         // record can't say whole hides none either.
@@ -724,9 +734,23 @@ impl Easing {
             }
         }
         Self {
+            watch: Watch::default(),
             history,
-            ..Self::default()
+            asleep: BTreeSet::new(),
+            unwritten: BTreeMap::new(),
+            acts_on_sleep: false,
+            gone: BTreeMap::new(),
+            refused: BTreeMap::new(),
+            on_way_unread: None,
+            said: None,
+            doubt: None,
         }
+    }
+
+    /// How many sessions its looks carry away within a day, at most.
+    #[must_use]
+    pub const fn carries_a_day(&self) -> usize {
+        self.history.daily()
     }
 
     /// Says the node asks the harness to park the sessions its looks
@@ -827,8 +851,8 @@ impl Easing {
     /// machine, where that can be told. `kept_eases` is how many carries
     /// the record of carries says `here`'s node made within the day, as
     /// [`eased`] counts them, or why that can't be told; the larger of
-    /// it and what the node remembers is what counts against
-    /// [`ease::DAILY`], so a record cut short lifts nothing. Where the
+    /// it and what the node remembers is what counts against the day's
+    /// most it was told, so a record cut short lifts nothing. Where the
     /// carries on their way couldn't be read, as [`Easing::on_way`] was
     /// told, that is why it can't be told, though the record can't say
     /// the day's count either, as a carry is held first for one on its
@@ -964,7 +988,7 @@ pub fn acted(line: &mut Value, done: &Result<(), String>) {
 /// day's file would hold more than `holds` bytes with it, unless the line
 /// carries a session, which a restart counts by ([`eased_lately`]). A
 /// line kept after one cut short starts a line of its own. A new day's
-/// file lets go of the days a fortnight before it, as placements do.
+/// file lets go of the days a fortnight before it.
 ///
 /// # Errors
 ///
@@ -2110,7 +2134,7 @@ mod tests {
             eases: true,
         };
         let carried = |eased: Vec<Moved>| {
-            looks(&mut Easing::after(&[], eased), &[cell("s1")])
+            looks(&mut Easing::after(&[], eased, ease::DAILY), &[cell("s1")])
                 .iter()
                 .any(|line| line["choice"] == "carry")
         };
@@ -2118,7 +2142,10 @@ mod tests {
         let deciding = first_carry_ago();
         let first_after = |mins: i64| {
             let eased = vec![moved("s0", deciding + mins)];
-            first_carry(&looks(&mut Easing::after(&[], eased), &[cell("s1")]))
+            first_carry(&looks(
+                &mut Easing::after(&[], eased, ease::DAILY),
+                &[cell("s1")],
+            ))
         };
         assert!(
             first_after(within_cooldown()).is_none_or(|carried| carried < deciding),
@@ -2155,7 +2182,7 @@ mod tests {
             .collect();
         let eased: Vec<Moved> = (0..daily()).map(carry).collect();
         let lines = looks_kept(
-            &mut Easing::after(&kept, eased),
+            &mut Easing::after(&kept, eased, ease::DAILY),
             &[cell("s1")],
             &Ok(ease::DAILY - 1),
         );
@@ -2179,7 +2206,11 @@ mod tests {
             })
             .collect();
         let eased: Vec<Moved> = (0..daily()).map(carry).collect();
-        let lines = looks_kept(&mut Easing::after(&elsewhere, eased), &[cell("s1")], &Ok(0));
+        let lines = looks_kept(
+            &mut Easing::after(&elsewhere, eased, ease::DAILY),
+            &[cell("s1")],
+            &Ok(0),
+        );
         assert_eq!(
             lines.last().expect("a line")["why"],
             json!(full_day()),
@@ -2200,7 +2231,11 @@ mod tests {
             })
             .collect();
         let eased: Vec<Moved> = (0..daily()).map(carry).collect();
-        let lines = looks_kept(&mut Easing::after(&unsaid, eased), &[cell("s1")], &Ok(0));
+        let lines = looks_kept(
+            &mut Easing::after(&unsaid, eased, ease::DAILY),
+            &[cell("s1")],
+            &Ok(0),
+        );
         assert_eq!(
             lines.last().expect("a line")["why"],
             json!(full_day()),
@@ -2310,7 +2345,11 @@ mod tests {
                 eases: true,
             })
             .collect();
-        let lines = looks_kept(&mut Easing::after(&kept, eased), &[cell("s1")], &Ok(0));
+        let lines = looks_kept(
+            &mut Easing::after(&kept, eased, ease::DAILY),
+            &[cell("s1")],
+            &Ok(0),
+        );
         assert!(
             lines.iter().any(|line| line["choice"] == "carry"),
             "three carries said twice are three, not six: {lines:?}"
@@ -2328,7 +2367,11 @@ mod tests {
                 eases: true,
             })
             .collect();
-        let lines = looks_kept(&mut Easing::after(&[], eased), &[cell("s1")], &Ok(0));
+        let lines = looks_kept(
+            &mut Easing::after(&[], eased, ease::DAILY),
+            &[cell("s1")],
+            &Ok(0),
+        );
         assert!(
             lines.iter().all(|line| line["choice"] != "carry"),
             "its own lines remember the day's though the record holds none: {lines:?}"
@@ -2348,7 +2391,7 @@ mod tests {
         };
         let first = |by: &str| {
             first_carry(&looks(
-                &mut Easing::after(&kept(by), Vec::new()),
+                &mut Easing::after(&kept(by), Vec::new(), ease::DAILY),
                 &[cell("s1")],
             ))
         };
@@ -2398,13 +2441,55 @@ mod tests {
                              "from": "skiff", "to": "osprey"}),
             })
             .collect();
-        let lines = looks_kept(&mut Easing::after(&kept, Vec::new()), &[cell("s1")], &Ok(0));
+        let lines = looks_kept(
+            &mut Easing::after(&kept, Vec::new(), ease::DAILY),
+            &[cell("s1")],
+            &Ok(0),
+        );
         assert!(
             lines.iter().all(|line| line["choice"] != "carry"),
             "a day's carries remembered stop the next though the record holds none now: \
              {lines:?}"
         );
         assert_eq!(lines.last().expect("a line")["why"], json!(full_day()));
+        // Told another count as it is built, its looks stop at that one,
+        // past a machine's own or short of it, and the line says it.
+        let told = |daily: usize, carried: usize| {
+            let mut easing = Easing::after(&[], Vec::new(), daily);
+            assert_eq!(easing.carries_a_day(), daily);
+            looks_kept(&mut easing, &[cell("s1")], &Ok(carried))
+        };
+        let stops = |carried: usize, at: usize| {
+            json!(format!(
+                "it carried {carried} sessions within the day, and carries at most {at} a day"
+            ))
+        };
+        for (daily, short) in [(ease::DAILY + 2, ease::DAILY + 1), (2, 1)] {
+            let lines = told(daily, short);
+            assert!(
+                lines.iter().any(|line| line["choice"] == "carry"),
+                "one short of the {daily} it was told, it carries: {lines:?}"
+            );
+            assert_eq!(
+                told(daily, daily).last().expect("a line")["why"],
+                stops(daily, daily)
+            );
+        }
+        assert_eq!(
+            told(0, 0).last().expect("a line")["why"],
+            stops(0, 0),
+            "told none, it carries none"
+        );
+        // Told fewer than its day already holds, as a node started again
+        // with a lower count is, it carries none, by the record or by
+        // what it remembers, and says both numbers.
+        let lines = told(2, 5);
+        assert!(lines.iter().all(|line| line["choice"] != "carry"));
+        assert_eq!(lines.last().expect("a line")["why"], stops(5, 2));
+        let mut after = Easing::after(&kept[..3], Vec::new(), 2);
+        let lines = looks_kept(&mut after, &[cell("s1")], &Ok(0));
+        assert!(lines.iter().all(|line| line["choice"] != "carry"));
+        assert_eq!(lines.last().expect("a line")["why"], stops(3, 2));
     }
 
     #[test]
@@ -2468,12 +2553,14 @@ mod tests {
         );
     }
 
-    /// How many carries a day stops at, to count them by.
+    /// How many carries a day stops at where a node is told no other
+    /// count, to count them by.
     fn daily() -> i64 {
         i64::try_from(ease::DAILY).expect("a day's carries are counted in an i64")
     }
 
-    /// What a look says once a day's carries are made.
+    /// What a look says once a day's carries are made, where a node is
+    /// told no other count.
     fn full_day() -> String {
         let daily = ease::DAILY;
         format!("it carried {daily} sessions within the day, and carries at most {daily} a day")
@@ -2509,8 +2596,11 @@ mod tests {
     /// seeded, so a carry seeded by it is in the past of the look it
     /// holds back, not ahead of it.
     fn first_carry_ago() -> i64 {
-        first_carry(&looks(&mut Easing::after(&[], Vec::new()), &[cell("s1")]))
-            .expect("a carry with nothing seeded")
+        first_carry(&looks(
+            &mut Easing::after(&[], Vec::new(), ease::DAILY),
+            &[cell("s1")],
+        ))
+        .expect("a carry with nothing seeded")
     }
 
     /// Each line `easing` would keep at skiff, looking each minute from 20
@@ -2621,7 +2711,7 @@ mod tests {
             eases: true,
         };
         let carried = |refused: Option<Timestamp>| {
-            let mut easing = Easing::after(&[], vec![going(ago(30))]);
+            let mut easing = Easing::after(&[], vec![going(ago(30))], ease::DAILY);
             if let Some(at) = refused {
                 easing.refused("s0", at);
             }
@@ -2646,7 +2736,7 @@ mod tests {
         let unread = "the carries kept here can't be read (denied), so which of skiff's \
                       carries are on their way can't be told";
         let carried = |on_way: Result<Vec<Moved>, String>| {
-            let mut easing = Easing::after(&[], Vec::new());
+            let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);
             // As the node does before each look, the day's count read.
             easing.on_way(on_way, now());
             looks_kept(&mut easing, &[cell("s1")], &Ok(0))
@@ -2673,7 +2763,7 @@ mod tests {
         let unread = "the carries in carries.jsonl can't be read (denied), so which of \
                       skiff's carries are on their way can't be told";
         let first = first_carry_ago();
-        let mut easing = Easing::after(&[], Vec::new());
+        let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);
         // Unreadable up to the look that would have carried first, and
         // read, with none on its way, from the next on, as the node tells
         // it before each look.
@@ -2709,7 +2799,7 @@ mod tests {
             at,
             eases: true,
         };
-        let mut easing = Easing::after(&[], vec![going(ago(stuck - 1))]);
+        let mut easing = Easing::after(&[], vec![going(ago(stuck - 1))], ease::DAILY);
         easing.refused("s0", ago(stuck - 2));
         easing.refused("s9", ago(stuck + 1));
         // As the node does before each look: one ordered longer ago than
@@ -2933,7 +3023,7 @@ mod tests {
             asleep: false,
             ..cell(id)
         });
-        let lines = looks(&mut Easing::after(&kept, Vec::new()), &waiting);
+        let lines = looks(&mut Easing::after(&kept, Vec::new(), ease::DAILY), &waiting);
         let carried: Vec<&Value> = lines
             .iter()
             .filter(|line| line["choice"] == "carry")

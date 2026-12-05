@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
 # Whether a head may merge into main: it holds main as it is now, and every
-# Linux check passed at that very commit. On 16 November 2026 two changes
-# each passed on their own base, and main stopped compiling once both were
-# in, since nothing proved the head that merged was main as it would be.
+# check a merge waits for passed at that very commit. On 16 November 2026
+# two changes each passed on their own base, and main stopped compiling
+# once both were in, since nothing proved the head that merged was main as
+# it would be.
 #
 #   merge-gate.sh SHA
+#   merge-gate.sh --after SHA
+#
+# A merge waits for the checks that prove the join, and no longer for the
+# release builds and their tests: on 5 December 2026 those took 29 of a
+# train's 32 minutes, rustc building the crate and every test in release
+# twice, while the tests themselves ran in two; the same tests in a debug
+# build took under six. So the release builds are left for main, named as
+# a head merges, and --after says whether main at SHA may be taken, by a
+# lock in core.nix or by a node: SHA is on main, and every Linux check
+# passed there, those left for main among them. Nothing takes a main
+# before that, and a check red there reverts the change it names.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -20,25 +32,35 @@
 # merge says so, and a Mac builds it before core.nix takes it (AGENTS.md).
 set -euo pipefail
 
-sha=${1:?Name the commit to merge: merge-gate.sh SHA}
+after_landing=0
+if [[ ${1:-} == --after ]]; then
+  after_landing=1
+  shift
+fi
+sha=${1:?Name the commit: merge-gate.sh SHA, or merge-gate.sh --after SHA}
 system=x86_64-linux
-# Every check the flake has on Linux; nix/checks.nix fails when this list
-# and the flake's part ways.
+# Every check the flake has on Linux is in one of these two lists;
+# nix/checks.nix fails when they and the flake's part ways. These a merge
+# waits for.
 checks=(
   agents-cargo-goes-through-nix-offload
   counts-name-their-lines
   counts-only-fall
   markdown-is-clean
   merge-gate-holds
-  mycelium
-  mycelium-as-shipped
-  mycelium-needs-no-libraries
   mycelium-passes-clippy
+  mycelium-tests-pass-in-dev
   names-stay-out
   nix-is-clean
   rust-is-formatted
   toml-is-clean
   tree-keeps-its-rules
+)
+# And these are left for main, once it lands.
+after=(
+  mycelium
+  mycelium-as-shipped
+  mycelium-needs-no-libraries
 )
 
 passed=${MERGE_GATE_PASSED:-}
@@ -63,6 +85,47 @@ git fetch -q origin main
 main=$(git rev-parse origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
+fi
+# What the keeper kept as passed at the commit, and which of the checks
+# named aren't among it, left in missing.
+kept=""
+if [[ -r "${passed}/${sha}" ]]; then
+  kept=$(< "${passed}/${sha}")
+fi
+missing=()
+lacking() {
+  local check
+  missing=()
+  for check in "$@"; do
+    if ! grep -qF "\"check\":\"checks.${system}.${check}\"" <<< "${kept}"; then
+      missing+=("checks.${system}.${check}")
+    fi
+  done
+}
+# Whether a Mac built it, said as a merge and a landing both end.
+mac="No Mac built it"
+if grep -qF '"check":"checks.aarch64-darwin.mycelium"' <<< "${kept}"; then
+  mac="a Mac built it"
+fi
+
+if ((after_landing)); then
+  if ! git merge-base --is-ancestor "${sha}" "${main}"; then
+    echo "merge-gate: ${sha:0:12} isn't on main, ${main:0:12}, so it's no landing" \
+      "to take: name a commit main holds." >&2
+    exit 1
+  fi
+  lacking "${checks[@]}" "${after[@]}"
+  if ((${#missing[@]} > 0)); then
+    echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
+      "${missing[*]}. Build them there with nix-offload there . ${missing[*]}" >&2
+    exit 1
+  fi
+  if [[ ${mac} == No* ]]; then
+    mac+=": build checks.aarch64-darwin.mycelium before a Mac takes it"
+  fi
+  echo "merge-gate: ${sha:0:12} is on main and every Linux check passed there," \
+    "those left for main among them, so a lock or a node may take it. ${mac^}."
+  exit 0
 fi
 if ! git merge-base --is-ancestor "${main}" "${sha}"; then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
@@ -178,18 +241,9 @@ fi
 # each risen line put back as main lists it, so no head lists a
 # suppression it adds.
 suppression_list=nix/suppressions-waiting.txt
-# Every check must be kept as passed at the head before any rise is
-# judged, since judging one builds from the head's flake.
-kept=""
-if [[ -r "${passed}/${sha}" ]]; then
-  kept=$(< "${passed}/${sha}")
-fi
-missing=()
-for check in "${checks[@]}"; do
-  if ! grep -qF "\"check\":\"checks.${system}.${check}\"" <<< "${kept}"; then
-    missing+=("checks.${system}.${check}")
-  fi
-done
+# Every check a merge waits for must be kept as passed at the head before
+# any rise is judged, since judging one builds from the head's flake.
+lacking "${checks[@]}"
 if ((${#missing[@]} > 0)); then
   echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
     "${missing[*]}. Build them there with nix-offload there . ${missing[*]}" >&2
@@ -380,11 +434,16 @@ fi
 
 printf '%s' "${let_rise}"
 
-if grep -qF '"check":"checks.aarch64-darwin.mycelium"' <<< "${kept}"; then
-  echo "merge-gate: ${sha:0:12} holds main, every Linux check passed there," \
-    "and a Mac built it."
+if [[ ${mac} == No* ]]; then
+  echo "merge-gate: ${sha:0:12} holds main and every check a merge waits for" \
+    "passed there. No Mac built it: say so in the Validation, and build" \
+    "checks.aarch64-darwin.mycelium before a Mac takes it."
 else
-  echo "merge-gate: ${sha:0:12} holds main and every Linux check passed" \
-    "there. No Mac built it: say so in the Validation, and build" \
-    "checks.aarch64-darwin.mycelium before core.nix takes it."
+  echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
+    "passed there, and a Mac built it."
+fi
+lacking "${after[@]}"
+if ((${#missing[@]} > 0)); then
+  echo "merge-gate: once it's main, build ${missing[*]} there before a lock or a" \
+    "node takes it; merge-gate.sh --after says when they passed."
 fi

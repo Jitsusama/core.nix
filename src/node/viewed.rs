@@ -334,6 +334,7 @@ mod tests {
             on: None,
             needs: Vec::new(),
             cwd: None,
+            model: None,
         }
     }
 
