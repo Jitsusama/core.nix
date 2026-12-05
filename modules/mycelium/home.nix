@@ -668,7 +668,7 @@ in
     { inherit (agentsSocket) assertions; }
     { inherit (gates) assertions; }
     { inherit (senses) assertions; }
-    { inherit (readers) assertions; }
+    { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {

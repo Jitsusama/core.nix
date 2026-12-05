@@ -5,5 +5,7 @@
   repository through a reading that refused it or left it out, and a change still open that
   is no longer shown; says each field in mycelium's words, and leaves unsaid what GitHub's
   answer holds in no shape it reads or errs on; refuses a unit GitHub can't answer in its own
-  words, never GitHub's, while the others are read; and asks a GitHub that can't be asked once
+  words, never GitHub's, while the others are read; asks a GitHub that can't be asked once,
+  and leaves one that is slow inside the minute the reader gives it; names no more failed
+  checks than mycelium keeps; and ends as its help says a reading of each kind does
 ''

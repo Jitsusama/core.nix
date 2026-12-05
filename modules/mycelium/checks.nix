@@ -3459,7 +3459,7 @@ onLinux {
   # round is never a moment early for one.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, or a machine opening no change, or a Mac, has a reader."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -3513,6 +3513,9 @@ onLinux {
           unread = settings: (linux settings).systemd.user;
           hasReader =
             user: user.services ? sense-reader-changes || (user.timers or { }) ? sense-reader-changes;
+          # What the switch says of the hosts an account opens and nothing
+          # reads.
+          warnedOf = account: lib.filter (lib.hasInfix "which no program reads") account.warnings;
         in
         home.systemd.user.sockets ? github-broker
         &&
@@ -3540,13 +3543,31 @@ onLinux {
         && service.Slice == "background.slice"
         # Two realms' nodes to ask and tell, and three programs to run.
         && service.TimeoutStartSec == "315s"
+        # The first round a minute after the account's units start, which
+        # nothing else would begin, and each after from the last one's end.
+        && timers.sense-reader-changes.Timer.OnStartupSec == "1min"
         && timers.sense-reader-changes.Timer.OnUnitInactiveSec == "120s"
+        && timers.sense-reader-changes.Timer.AccuracySec == "1s"
         && timers.sense-reader-changes.Install.WantedBy == [ "timers.target" ]
         && !(services.sense-reader-changes ? Install)
         # Nothing of `changes` open, or another source's units alone.
         && !hasReader (unread both)
         && !hasReader (unread (both // { senses.unfenced = [ "mail/inbox" ]; }))
         && hasReader (unread (both // { senses.fenced = [ "changes/forge" ]; }))
+        # A machine with no node has nobody to ask what its cells sense.
+        && !hasReader (unread {
+          inherit (sensing) senses readers;
+        })
+        # git.example is opened and named with no program, so the switch
+        # says it is unread, and says nothing of a host a program reads, of
+        # a machine with no node, or of a Mac, where no reader runs.
+        && map (lib.hasInfix "changes of git.example to") (warnedOf home) == [ true ]
+        && warnedOf (linux (both // { senses.open = [ "changes/github.com/jsama/tern" ]; })) == [ ]
+        &&
+          warnedOf (linux {
+            inherit (sensing) senses readers;
+          }) == [ ]
+        && warnedOf (mac sensing) == [ ]
         # A Mac runs no reader, so GitHub's program isn't named on one.
         && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
         && !((mac sensing).launchd.agents ? sense-reader-changes)
