@@ -4,7 +4,10 @@
 //! only whoever gated it by hand knew to run them. A lane lands its own
 //! change by what `ready` says, so the tests are held here.
 //!
-//! A pass is a line nix-offload kept for the commit (`passed.rs` there).
+//! A pass is a line nix-offload kept for the commit (`passed.rs` there),
+//! and only the commit being merged counts: round 2 of #8124 found a
+//! pass at an earlier commit of the same change read for a rebased
+//! head, whose tests never ran on what merged.
 //! A test named to run whole is passed by its whole check, built at a
 //! clean tree. One named for the subtests that reach the change is
 //! passed by that too, or by subtests of it sent with `run-subtests`,
@@ -14,16 +17,25 @@
 //! named whole. A timing test runs alone on a quiet machine, so a pass
 //! made on another machine counts: its lines for the commit, copied into
 //! `passed-elsewhere/COMMIT` under the net's state folder, are read
-//! beside this machine's own. Neither file is signed, as nix-offload's
+//! beside this machine's own, the gate's own run among them
+//! (`ready::record_in`). Neither file is signed, as nix-offload's
 //! record isn't where no keeper stands; they keep a lane from forgetting
 //! a test, not from lying about one.
 //!
 //! Main's quarantine list excuses as it does for the net
 //! (`quarantine.rs`). A test it lists whole is named and not held: it
 //! fails without blocking anything, and the whole check keeps no pass
-//! when it does. One it lists by subtests keeps no whole pass while
-//! those fail either, so subtests of it sent with words are its pass:
-//! the lane sends the ones the list doesn't name.
+//! when it does. One it lists by subtests is held as any other is: a
+//! test named whole passes by its whole check alone. Until round 2 of
+//! #8124 one subtest of such a test, sent with any word, passed it,
+//! which was 11 of the 13 VM tests the list named that day; no record
+//! says which subtests a run left out, so none stands for the rest.
+//! Built alone, the whole check keeps no pass while a listed subtest
+//! fails. `changed-checks --build` builds such a test whole and excuses
+//! a failure in the listed subtests alone, as the net judges one, and
+//! nix-offload keeps the test's pass with that run's: the way through
+//! a listed subtest that fails every time, which running the check
+//! alone again never ends.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -94,10 +106,7 @@ pub fn owed(named: &Named, records: &[String], list: &Value) -> Owed {
     let any = |passed: &dyn Fn(&str) -> bool| records.iter().any(|record| passed(record));
     let mut owed = Owed::default();
     for test in &named.whole {
-        let by_subtests = !quarantine::subtests_of(list, test).is_empty();
-        if any(&|record| passed_whole(record, test))
-            || (by_subtests && any(&|record| passed_some(record, test)))
-        {
+        if any(&|record| passed_whole(record, test)) {
             continue;
         }
         if excused.contains(test) {
@@ -127,7 +136,7 @@ pub fn brought(root: &Path, commit: &str) -> PathBuf {
 
 /// What was brought to `root` of passes at `commit` made elsewhere, or
 /// nothing, saying why when a file there doesn't read.
-fn brought_at(root: &Path, commit: &str) -> String {
+pub fn brought_at(root: &Path, commit: &str) -> String {
     let file = brought(root, commit);
     match fs::read_to_string(&file) {
         Ok(lines) => lines,
@@ -179,23 +188,34 @@ pub fn held(
     (!owed.nothing()).then(|| refusal(commit, &owed, root))
 }
 
-/// Whether each VM test the `heard` needs named for `commit` passed, at
-/// it, at one of `passes` or where needs was asked, saying why not
-/// ([`held`]).
-pub fn each_passed(commit: &str, main: &str, passes: &[&str], heard: &Heard) -> bool {
+/// Why `commit` can't merge yet for the tests the `heard` needs named,
+/// by what `kept` gives of a commit's passes and main's quarantine
+/// `list`. Only `commit`'s own passes are asked for: needs may have
+/// been asked at an earlier commit of the same change, whose names
+/// stand, but a pass there ran another tree.
+fn held_at(
+    commit: &str,
+    heard: &Heard,
+    list: &Value,
+    root: &Path,
+    kept: &dyn Fn(&str) -> Vec<String>,
+) -> Option<String> {
+    held(commit, heard.named.as_ref(), &kept(commit), list, root)
+}
+
+/// Whether each VM test the `heard` needs named for `commit` passed at
+/// it, here or brought from another machine, saying why not ([`held`]).
+pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> bool {
     let root = State::from_env().root;
-    let records: Vec<String> = passes
-        .iter()
-        .copied()
-        .chain([commit, heard.head.as_str()])
-        .flat_map(|commit| [super::record(commit), brought_at(&root, commit)])
-        .collect();
     // Main's list, as `needs` reads it, so a branch can't excuse itself.
     let list = quarantine::at(&crate::git, main).unwrap_or_else(|why| {
         eprintln!("merge-net: main's quarantine list doesn't read, so none is excused: {why}");
         Value::Null
     });
-    let held = held(commit, heard.named.as_ref(), &records, &list, &root);
+    // The commit's record holds what was brought beside this machine's own.
+    let held = held_at(commit, heard, &list, &root, &|commit| {
+        vec![super::record(commit)]
+    });
     if let Some(said) = &held {
         eprintln!("merge-net: {said}");
     }
@@ -214,9 +234,10 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
         let _ = write!(
             said,
             " To run whole: {}; run each at a clean tree there with nix-offload there --here \
-             . checks.{SYSTEM}.NAME, which keeps its pass. One that main's quarantine list \
-             names subtests of keeps none while those fail, so send its other subtests with \
-             run-subtests --there NAME WORDS.",
+             . checks.{SYSTEM}.NAME, which keeps its pass. Subtests sent with run-subtests \
+             pass none of these. One that main's quarantine list names subtests of keeps \
+             no pass that way while those fail: changed-checks --build at the clean tree \
+             builds it whole, excuses a failure in those alone and keeps its pass.",
             owed.whole.join(" ")
         );
     }
@@ -338,6 +359,7 @@ mod tests {
             { "test": "vm-passed" },
             { "test": "vm-partly", "subtests": ["test_x"] },
             { "test": "vm-partly-sent", "subtests": ["test_x"] },
+            { "test": "vm-partly-whole", "subtests": ["test_x"] },
         ])
     }
 
@@ -352,6 +374,7 @@ mod tests {
                 "vm-one-subtest",
                 "vm-partly",
                 "vm-partly-sent",
+                "vm-partly-whole",
             ]),
             subtests: Vec::new(),
         };
@@ -361,19 +384,23 @@ mod tests {
             [
                 check("vm-elsewhere"),
                 some("vm-one-subtest", "\"a\""),
+                // Round 2 of #8124: one subtest, here even the other the
+                // list doesn't name, passed a test listed by subtests.
                 some("vm-partly-sent", "\"test_y\""),
+                check("vm-partly-whole"),
             ]
             .concat(),
         ];
         assert_eq!(
             owed(&named, &records, &list()),
             Owed {
-                whole: names(&["vm-unrun", "vm-one-subtest", "vm-partly"]),
+                whole: names(&["vm-unrun", "vm-one-subtest", "vm-partly", "vm-partly-sent"]),
                 subtests: Vec::new(),
                 listed: names(&["vm-flaky"]),
             },
             "a test was held that passed or is excused, or one with neither wasn't: only \
-             one listed whole is excused, and subtests pass only one listed by subtests"
+             one listed whole is excused, and subtests pass no test named whole, one the \
+             list names subtests of included"
         );
         assert_eq!(
             owed(&named, &[], &Value::Null).whole,
@@ -420,6 +447,8 @@ mod tests {
             "0123456789ab ",
             "nix-offload there --here . checks.x86_64-linux.NAME",
             "run-subtests --there NAME WORDS",
+            "changed-checks --build at the clean tree",
+            "excuses a failure in those alone and keeps its pass",
             "passed/COMMIT",
             "/state/passed-elsewhere/0123456789abcdef",
         ] {
@@ -428,6 +457,12 @@ mod tests {
         assert!(
             !said.contains("pattern"),
             "a refusal naming no pattern spoke of one: {said}"
+        );
+        // Round 3 of #8124's follow-up: a listed subtest that fails
+        // every time never passes whole, so the way out isn't a rerun.
+        assert!(
+            !said.contains("run it again"),
+            "the refusal sends a lane to rerun a test that can't pass alone: {said}"
         );
         let patterns = Owed {
             whole: names(&["vm-disk-*"]),
@@ -487,6 +522,52 @@ mod tests {
         assert!(
             said.contains("vm-brought") && !said.contains("vm-here"),
             "the refusal doesn't name the one unpassed test alone: {said}"
+        );
+    }
+
+    #[test]
+    fn only_a_pass_at_the_commit_being_merged_counts() {
+        let heard = Heard {
+            head: "earlier".to_owned(),
+            named: Some(Named {
+                whole: names(&["vm-a"]),
+                subtests: Vec::new(),
+            }),
+        };
+        let root = Path::new("/state");
+        // Round 2 of #8124: needs asked at an earlier commit of the
+        // change, the test passed there, then a rebase: the head merged
+        // on that pass.
+        let passed_before = |commit: &str| match commit {
+            "earlier" => vec![check("vm-a")],
+            _ => Vec::new(),
+        };
+        let said = held_at(
+            "0123456789abcdef",
+            &heard,
+            &Value::Null,
+            root,
+            &passed_before,
+        )
+        .expect("a pass at the commit needs was asked at let a later head merge");
+        assert!(
+            said.contains("vm-a") && said.contains("0123456789ab "),
+            "the refusal doesn't name the test and the head it is owed at: {said}"
+        );
+        let passed_at_it = |commit: &str| match commit {
+            "0123456789abcdef" => vec![String::new(), check("vm-a")],
+            _ => Vec::new(),
+        };
+        assert_eq!(
+            held_at(
+                "0123456789abcdef",
+                &heard,
+                &Value::Null,
+                root,
+                &passed_at_it
+            ),
+            None,
+            "a pass at the head, brought beside this machine's empty record, held it"
         );
     }
 

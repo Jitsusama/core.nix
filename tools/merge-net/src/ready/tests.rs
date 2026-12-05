@@ -126,6 +126,49 @@ fn a_run_that_built_what_it_named_is_ready() {
 }
 
 #[test]
+fn a_gate_run_on_another_machine_counts_once_brought() {
+    let root = std::env::temp_dir().join(format!("merge-net-gate-brought-{}", std::process::id()));
+    let own = root.join("own");
+    let run = "{\"dir\":null,\"printed\":\"changed  b\\n\",\
+               \"run\":[\"--system\",\"x86_64-linux\"]}\n";
+    assert!(
+        !built_there(&record_in(Some(&own), &root, "abc"), &on_main),
+        "a commit no machine's run was kept for read as built"
+    );
+    let brought = passes::brought(&root, "abc");
+    fs::create_dir_all(brought.parent().expect("the file has a folder"))
+        .expect("the folder wasn't made");
+    fs::write(&brought, run).expect("the brought record wasn't written");
+    assert!(
+        built_there(&record_in(Some(&own), &root, "abc"), &on_main),
+        "a gate another machine ran, its record brought here, wasn't counted"
+    );
+    assert!(
+        built_there(&record_in(None, &root, "abc"), &on_main),
+        "a brought gate wasn't counted where this machine keeps no record"
+    );
+    assert!(
+        !built_there(&record_in(Some(&own), &root, "abd"), &on_main),
+        "another commit read the gate brought for this one"
+    );
+    // This machine's own lines stay, each on a line of its own, also
+    // when its file doesn't end one.
+    fs::write(&own, "{\"check\":\"checks.x86_64-linux.b\",\"dir\":null}")
+        .expect("this machine's record wasn't written");
+    let both = record_in(Some(&own), &root, "abc");
+    assert_eq!(
+        both.lines().count(),
+        2,
+        "this machine's line and the brought one ran together: {both}"
+    );
+    assert!(
+        built_there(&both, &on_main),
+        "a brought gate wasn't counted beside this machine's own lines"
+    );
+    fs::remove_dir_all(&root).expect("the folder wasn't cleared");
+}
+
+#[test]
 fn a_run_that_only_named_or_kept_a_base_is_not() {
     let named = "{\"dir\":null,\"printed\":\"\",\
                  \"run\":[\"--name-only\",\"--system\",\"x86_64-linux\"]}\n\
