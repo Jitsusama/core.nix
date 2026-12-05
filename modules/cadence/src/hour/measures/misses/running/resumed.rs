@@ -2,7 +2,7 @@
 //! the hour can wait out a resume before counting quests no cell runs:
 //! the node lists a host's cells again only as each resumes.
 
-use super::hosts::host_unit;
+use super::hosts::host_named;
 use crate::command;
 
 /// How long a host may be reloading before it's taken as stuck rather than
@@ -43,6 +43,14 @@ const PROPERTIES: [&str; 9] = [
 /// `resumed` reads it, or `None` when the hosts couldn't be listed.
 #[must_use]
 pub fn hosts_started(now: i64) -> Option<Vec<i64>> {
+    Some(hosts_resumed(now)?.into_iter().map(|(_, at)| at).collect())
+}
+
+/// The same by each host's name, as its roster and its conversations'
+/// presences name it, for a reader that judges one host's sessions by
+/// that host's resume alone.
+#[must_use]
+pub fn hosts_resumed(now: i64) -> Option<Vec<(String, i64)>> {
     let units = command(
         "systemctl",
         &[
@@ -59,17 +67,17 @@ pub fn hosts_started(now: i64) -> Option<Vec<i64>> {
         units
             .lines()
             .filter_map(|line| {
-                line.split_whitespace()
-                    .next()
-                    .filter(|unit| host_unit(unit))
+                let unit = line.split_whitespace().next()?;
+                Some((unit, host_named(unit)?))
             })
-            .filter_map(|unit| {
+            .filter_map(|(unit, host)| {
                 let mut asked = vec!["--user", "show", "--timestamp=unix"];
                 for property in PROPERTIES {
                     asked.extend(["-p", property]);
                 }
                 asked.push(unit);
-                resumed(&command("systemctl", &asked).ok()?, now)
+                let at = resumed(&command("systemctl", &asked).ok()?, now)?;
+                Some((host.to_owned(), at))
             })
             .collect(),
     )

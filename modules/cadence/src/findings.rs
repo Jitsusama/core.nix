@@ -29,6 +29,7 @@ use crate::{DAY, holders, write_whole};
 
 pub mod gone;
 pub mod hubs;
+pub mod seats;
 pub mod shown;
 
 /// One finding as the ledger keeps it.
