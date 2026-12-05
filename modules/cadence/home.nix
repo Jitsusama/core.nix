@@ -623,7 +623,7 @@ in
       order = 54;
       source = ./Spec.qml;
     };
-    # Asked For, answering "asked" or "promised": what Joel asked for that
+    # Asked For, answering "asked" or "asked for": what Joel asked for that
     # is still open, a row a seat, served by the same daemon as Spec.
     jitsusama.quickshell.launcher.providers.asked = {
       order = 55;

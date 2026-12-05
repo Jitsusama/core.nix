@@ -183,7 +183,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // from the same ledger; one not read whole leaves the misses unjudged.
     // A miss gone from it isn't carried, so the hour after judges the
     // ledger as it then stands rather than finding it gone again for good.
-    let (misses, gone) = measures::ledger(&state_home.join("mission/misses.jsonl"), &kept.open);
+    let (misses, gone) = measures::ledger(&state_home.join(measures::MISSES), &kept.open);
     let whole = gone.as_ref().is_some_and(Vec::is_empty);
     kept.open
         .retain(|open| !gone.as_ref().is_some_and(|gone| gone.contains(open)));
@@ -245,7 +245,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // owner's passed on.
     let reading = Reading::of(&mesh);
     let reached = reaching(&mesh, &reading);
-    let ledger_at = folder.join("findings.jsonl");
+    let ledger_at = folder.join(findings::KEPT);
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
     // (#7315's round, F84). A peek sets nothing aside, which only a read

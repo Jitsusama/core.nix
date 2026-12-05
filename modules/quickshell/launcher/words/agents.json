@@ -191,7 +191,7 @@
       "name": "Asked For",
       "term": "Agents/Asked For",
       "glyph": "agent",
-      "answers": ["asked", "asked for", "promised"]
+      "answers": ["asked", "asked for"]
     },
     {
       "id": "verb:agents:landed:change",

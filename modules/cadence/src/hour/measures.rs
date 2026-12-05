@@ -56,7 +56,7 @@ pub(super) use cells::{UNTAKEN, childless_of};
 pub use locked::read as unlocked;
 pub use misses::asked;
 pub use misses::{
-    BLIND, FINDINGS, HELD, Lives, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
+    BLIND, FINDINGS, HELD, Lives, MISSES, SAID_FIXED, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED,
     checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };

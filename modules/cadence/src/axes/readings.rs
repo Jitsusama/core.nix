@@ -689,7 +689,7 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         machine,
         plans,
         counted,
-        ledger: text(folder.join("findings.jsonl")),
+        ledger: text(folder.join(crate::findings::KEPT)),
         faults: faults::gather(state_home, now),
         network: network::gather(
             state_home,

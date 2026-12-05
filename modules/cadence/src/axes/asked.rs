@@ -65,12 +65,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let kept = folder.join(crate::hour::KEPT);
     let hour = Kept::last(&kept);
     let listed = (kept.exists() && hour.unread.is_none()).then_some(hour.open.as_slice());
-    let (misses, read) = measures::ledger(&state_home.join("mission/misses.jsonl"), &[]);
+    let (misses, read) = measures::ledger(&state_home.join(measures::MISSES), &[]);
     if read.is_none() || torn(&misses) {
         unread(&words, "the misses ledger can't be read whole");
         return Ok(());
     }
-    let ledger = match findings::peek(&folder.join("findings.jsonl")) {
+    let ledger = match findings::peek(&folder.join(findings::KEPT)) {
         Ok(ledger) => ledger,
         Err(why) => {
             unread(&words, &format!("cadence's ledger can't be read: {why}"));

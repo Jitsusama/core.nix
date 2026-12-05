@@ -684,6 +684,10 @@ fn said_in_day(text: &str, now: i64, said: Said, key: &str, says: &str) -> Optio
     })
 }
 
+/// The misses ledger under the state folder, as the orchestrator keeps
+/// it. Named here alone, so each reader takes its name from this module.
+pub const MISSES: &str = "mission/misses.jsonl";
+
 /// Reads the misses ledger at `path`, with which of the misses open last
 /// hour, `was_open` as the card listed them, it no longer holds: a miss
 /// closes on its check and never leaves the ledger, so one gone was cut or

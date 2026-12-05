@@ -1,6 +1,6 @@
 // Asked For in the launcher: what Joel asked the agents for that is
 // still open, one view of it all (WCJQSG, 2026-11-26, d903dead, loop 6).
-// Typing "asked" or "promised" answers with its headline, "4 of 30
+// Typing "asked" or "asked for" answers with its headline, "4 of 30
 // with no one on it", and a row a seat: its quest, how many it has open
 // and, only where true, that it isn't on them. A seat steps into what it
 // has open, each in his own words. Return on one talks to its seat, and
