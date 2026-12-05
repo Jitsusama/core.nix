@@ -73,11 +73,8 @@ pub fn asked(text: &str, seen: Option<Seen<'_>>) -> Vec<Pain> {
                     .find(|(by, _)| *by == owner)
                     .or_else(|| its.first())
             });
-            let told = seen.is_some_and(|seen| {
-                seen.told
-                    .iter()
-                    .any(|told| names.iter().any(|name| *name == told.as_str()))
-            });
+            let told = seen
+                .is_some_and(|seen| seen.told.iter().any(|told| names.contains(&told.as_str())));
             if fix.is_some() && line.is_none() && told {
                 return None;
             }
@@ -142,8 +139,8 @@ mod tests {
     }
 
     /// What the hour kept: those `open` and those `told` fixed.
-    fn seen<'a>(open: &'a [String], told: &'a [String]) -> Option<Seen<'a>> {
-        Some(Seen { open, told })
+    fn seen<'a>(open: &'a [String], told: &'a [String]) -> Seen<'a> {
+        Seen { open, told }
     }
 
     #[test]
@@ -160,7 +157,7 @@ mod tests {
             serde_json::json!({"at": "soon", "what": "no words kept", "owner": ""}),
         ]);
         assert_eq!(
-            asked(&text, seen(&[], &[])),
+            asked(&text, Some(seen(&[], &[]))),
             [
                 Pain {
                     words: "why is it slow?".to_owned(),
@@ -227,7 +224,7 @@ mod tests {
         };
         let held = Some("its check core #1 merged, but a switch waits");
         assert_eq!(
-            of(&asked(&text, seen(&listed, &told))),
+            of(&asked(&text, Some(seen(&listed, &told)))),
             [
                 pain("unmerged", "ABC123", None),
                 pain("merged, not live", "ABC123", held),
@@ -241,12 +238,12 @@ mod tests {
              told fixed, or the hour's reason for holding one was lost"
         );
         assert_eq!(
-            of(&asked(&text, seen(&listed, &[]))).len(),
+            of(&asked(&text, Some(seen(&listed, &[])))).len(),
             8,
             "a pain with a fix named left though the hour told nothing fixed"
         );
         assert_eq!(
-            asked(&text, seen(&listed, &told))[0].fix.as_deref(),
+            asked(&text, Some(seen(&listed, &told)))[0].fix.as_deref(),
             Some("core #1's red case"),
             "the fix named wasn't given on one line"
         );
