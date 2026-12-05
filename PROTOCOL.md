@@ -467,7 +467,8 @@ same code, each line a JSON value:
    each line it keeps as a change, not one read as it starts, a
    minute after keeping it, where every target is a peer's address
    or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
-   sender is no node and the line was stamped within five minutes.
+   sender is no node and the line was stamped within five minutes
+   of the node's clock, before or after.
    Where no link of this node sent it on, no far end is known to
    hold it, and no session standing here, living or parked,
    answers to an address it
@@ -476,10 +477,32 @@ same code, each line a JSON value:
    which it is: no presence anywhere in the realm names it; the
    session known by it here has ended; its session's machine isn't
    in reach; or its session's machine is in reach and no link has
-   sent it there. The line stays kept, and a link still sends it on
-   if a session where it leads comes to answer within the hour. A
-   sender is told at most once a minute, the next telling counting
-   the lines that went untold; a node that can no longer say what
+   sent it there. A line is judged by who stands at the minute, and
+   on one machine nothing marks it as read. So a node's look, each
+   five seconds, notes of every line it watches which addresses a
+   session standing here answers to. Where one stood at any look
+   and none does at the minute, the finding says the session
+   has ended since and may have read the line, and that no session
+   is left to answer it, never that it reached nobody. Where the
+   node can say neither, it tells nobody: of a line whose first
+   look read the presences short or came over ten seconds late,
+   for an address a session known here no longer stands for; and
+   of a line for an address one stood for here, or may have, that
+   a session on a machine in reach now answers to. The line
+   stays kept, and a link still sends it on if a session where it
+   leads comes to answer within the hour. A sender is told at most
+   once a minute by each node, in one finding, and of every line:
+   its lines judged at one look are told together, the finding's
+   `re` the first of them, and those judged within the minute after
+   are held and told together once it is up, whether or not the
+   sender says more. A held line is judged again as it is told, so
+   one a session came to answer meanwhile is told of to nobody. A
+   finding names eight lines, each with its own reasons, and counts
+   the rest, of which it says only that they wait as the first does.
+   A line that ends at two nodes is told of by each. A node
+   watches 1,024 lines at once and paces 256 senders;
+   a line past either is told of to nobody, and the node's log says
+   how many were. A node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
    for fifteen minutes. A line that stays on its machine is never
    told of, nor one a node says itself.

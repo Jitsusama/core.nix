@@ -1,6 +1,9 @@
 //! The tests of a line that reached nobody: its sender is told, a
 //! minute after the node kept it, where no link sent it on and no
 //! session here answers to whom it names, and told why.
+//!
+//! Long because each case stands up a node, or two with a link
+//! between them, and waits out the minute by the paused clock.
 
 use super::*;
 
@@ -18,15 +21,28 @@ fn answers_to(session: &str, address: &str) -> Value {
 /// Sends a line from `from` to each of `to` on `store`'s machine,
 /// answering with its id.
 fn says(store: &Memory, from: &str, to: &[&str]) -> String {
+    says_stamped(store, from, to, 0)
+}
+
+/// As [`says`], its id saying it was sent `ahead` milliseconds after
+/// now.
+fn says_stamped(store: &Memory, from: &str, to: &[&str], ahead: i64) -> String {
+    sends(store, from, to, ahead, None)
+}
+
+/// Sends a line as [`says_stamped`] does, answering the line `re`
+/// where there is one.
+fn sends(store: &Memory, from: &str, to: &[&str], ahead: i64, re: Option<&str>) -> String {
     static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let tail = SAID.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let now = jiff::Timestamp::now();
-    let id = format!("{}-{from}-1-{tail:08x}", now.as_millisecond());
-    store.send_here(
-        &id,
-        json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
-               "text": "are you there?", "pid": 1}),
-    );
+    let id = format!("{}-{from}-1-{tail:08x}", now.as_millisecond() + ahead);
+    let mut body = json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
+                          "text": "are you there?", "pid": 1});
+    if let Some(re) = re {
+        body["re"] = json!(re);
+    }
+    store.send_here(&id, body);
     id
 }
 
@@ -54,6 +70,33 @@ async fn told_once(store: &Memory, id: &str) -> String {
     let told = told(store, id);
     assert_eq!(told.len(), 1, "told once: {told:?}");
     told[0]["text"].as_str().expect("it says words").to_owned()
+}
+
+/// Each thing a node said whose words name the line `id`.
+fn naming(store: &Memory, id: &str) -> Vec<Value> {
+    (store.message_ids(0).iter())
+        .filter_map(|one| store.message(one))
+        .filter(|body| {
+            (body["from"].as_str()).is_some_and(|from| from.starts_with("mycelium@"))
+                && (body["text"].as_str()).is_some_and(|text| text.contains(id))
+        })
+        .collect()
+}
+
+/// Waits for the node to say a line holding `words` in its log, and
+/// answers with it.
+async fn logged(words: &str) -> String {
+    let said = || (crate::lines::said().into_iter()).find(|line| line.contains(words));
+    tokio::time::timeout(A_WHILE, async {
+        loop {
+            if let Some(line) = said() {
+                return line;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the node says {words:?} in its log"))
 }
 
 /// Waits until the node of each of `machines`, its socket under `dir`,
@@ -100,12 +143,16 @@ async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
     started(dir.path(), &["skiff"]).await;
     store.start_here("s-own", answers_to("s-own", "OWN001"), true);
 
+    // The look is exact by the paused clock: due at the minute, and
+    // looked for each five seconds.
     let id = says(&store, "OWN001", &["@NOBODY"]);
-    tokio::time::sleep(Duration::from_secs(50)).await;
+    tokio::time::sleep(Duration::from_secs(59)).await;
     assert!(
         told(&store, &id).is_empty(),
         "nothing is told of a line under a minute old"
     );
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(told(&store, &id).len(), 1, "it is told at the minute");
     let words = told_once(&store, &id).await;
     assert!(
         words.contains(&id) && words.contains("NOBODY"),
@@ -135,12 +182,16 @@ async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
 // Only a line whose every target is a peer's address, that reached
 // none of them, is told: one a session here answers to, living or
 // parked, a group's, the machine's, the node's own and one that
-// reached any of those it names are not. The line said last is told,
-// and each before it was judged before it.
+// reached any of those it names are not. Nor is one the store held
+// as the node started, one answering a line said to the whole
+// machine, which stays on it, or one naming more addresses than a
+// telling does. The line said last is told, and each before it was
+// judged before it.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
+    let kept_before = says(&store, "OWN001", &["@NOBODY"]);
     let _node = skiff(dir.path(), &store);
     started(dir.path(), &["skiff"]).await;
     store.start_here("s-own", answers_to("s-own", "OWN001"), true);
@@ -151,6 +202,7 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     parked["state"] = json!("parked");
     store.start_here("s-doze", parked, false);
 
+    let to_machine = says(&store, "OWN001", &["#machine"]);
     let untold = [
         says(&store, "OWN001", &["@NEAR01"]),
         says(&store, "OWN001", &["@DOZE01"]),
@@ -159,9 +211,12 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
         says(&store, "OWN001", &["@NEAR01", "@NOBODY"]),
         says(&store, "OWN001", &["#harness"]),
         says(&store, "OWN001", &["@NOBODY", "#harness"]),
-        says(&store, "OWN001", &["#machine"]),
         says(&store, "mycelium@skiff", &["@NOBODY"]),
         says(&store, "github@skiff", &["@NOBODY"]),
+        kept_before,
+        sends(&store, "OWN001", &["@NOBODY"], 0, Some(&to_machine)),
+        says(&store, "OWN001", &["@NOBODY"; 17]),
+        to_machine,
     ];
     tokio::time::sleep(Duration::from_secs(5)).await;
     let last = says(&store, "OWN001", &["@NOBODY"]);
@@ -242,41 +297,123 @@ async fn the_sender_is_told_which_it_is() {
     }
 }
 
-// A burst to a dead address is one line a minute for its sender: the
-// rest go untold, and the next thing told says how many did.
+// A burst to a dead address is one finding a minute for its sender,
+// and each line of it is named. A session that asked two seats that
+// had moved was told of the first; the second was only counted, and
+// the count said only if a later line of its also reached nobody, so
+// a sender that had seen the node speak up took its silence for a
+// line delivered. Lines judged at one look are told together, and
+// those judged within the minute after are held and told together
+// once the minute is up, whether or not their sender says more: the
+// first eight by name, the rest as a count.
 #[tokio::test(start_paused = true)]
-async fn a_sender_is_told_once_a_minute_and_how_many_went_untold() {
+async fn a_sender_is_told_once_a_minute_of_every_line_that_reached_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let _node = skiff(dir.path(), &store);
     started(dir.path(), &["skiff"]).await;
 
     let first = says(&store, "OWN001", &["@NOBODY"]);
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let burst = [
-        says(&store, "OWN001", &["@NOBODY"]),
-        says(&store, "OWN001", &["@NOONE1"]),
-    ];
+    let beside = says(&store, "OWN001", &["@NOONE1"]);
     let others = says(&store, "OWN002", &["@NOBODY"]);
-    told_once(&store, &first).await;
+    // Judged ten seconds after the first is told of: ten lines, where
+    // one finding names eight.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let burst: Vec<String> = (0..10)
+        .map(|_| says(&store, "OWN001", &["@NOBODY"]))
+        .collect();
+
+    let words = told_once(&store, &first).await;
+    assert!(
+        words.contains(&beside) && words.contains("@NOONE1: no session is known by that address"),
+        "lines judged at one look are told together: {words}"
+    );
+    assert_eq!(naming(&store, &beside).len(), 1, "in the one finding");
     told_once(&store, &others).await;
-    tokio::time::sleep(Duration::from_secs(20)).await;
+
+    // The look is exact by the paused clock, so the minute is held to
+    // within five seconds either side.
+    tokio::time::sleep(Duration::from_secs(55)).await;
     for id in &burst {
         assert!(
-            told(&store, id).is_empty(),
-            "a second line within the minute goes untold: {id}"
+            naming(&store, id).is_empty(),
+            "a line judged within the minute is held: {id}"
         );
     }
-
-    let later = says(&store, "OWN001", &["@NOBODY"]);
-    let words = told_once(&store, &later).await;
-    assert!(
-        words.contains("2 more of your lines"),
-        "the next thing told says how many went untold: {words}"
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let held = told(&store, &burst[0]);
+    assert_eq!(
+        held.len(),
+        1,
+        "what was held is told once the minute is up, though its sender said no more: {held:?}"
     );
-    for id in &burst {
-        assert!(told(&store, id).is_empty(), "they stay untold: {id}");
+    let words = held[0]["text"].as_str().expect("it says words");
+    for id in &burst[..8] {
+        assert!(words.contains(id), "{id} is named: {words}");
     }
+    for id in &burst[8..] {
+        assert!(!words.contains(id), "{id} is counted: {words}");
+    }
+    // Our round on #988 (F34): what a finding says of the lines after
+    // its first is said of each whatever its own reason, and so says
+    // only that they wait as the first does.
+    assert!(
+        words.contains("These lines of yours wait as it does, each for the reason beside it: "),
+        "the lines named after the first wait as it does: {words}"
+    );
+    assert!(
+        words.contains("2 more of your lines wait as it does since you were last told"),
+        "it says how many it doesn't name, and no more of them: {words}"
+    );
+
+    tokio::time::sleep(Duration::from_secs(180)).await;
+    for id in &burst[..8] {
+        assert_eq!(naming(&store, id).len(), 1, "each is told of once: {id}");
+    }
+}
+
+// The watch holds so many lines at once, and so many senders' last
+// tellings, and a line past either was passed over without a word:
+// the log couldn't tell a line that reached someone from one the
+// node never looked at.
+#[tokio::test(start_paused = true)]
+async fn a_line_passed_over_at_the_most_watched_is_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    // Three past the 1,024 lines watched at once.
+    for _ in 0..1027 {
+        says(&store, "OWN001", &["@NOBODY"]);
+    }
+    let line = logged("were watched").await;
+    assert!(
+        line.contains("3 lines kept while 1024 were watched are told of to nobody"),
+        "it says how many it never looked at: {line}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_telling_dropped_at_the_most_senders_is_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    // Three past the 256 senders whose last telling is kept.
+    let said: Vec<String> = (0..259)
+        .map(|sender| says(&store, &format!("ASK{sender:03}"), &["@NOBODY"]))
+        .collect();
+    let line = logged("senders were told").await;
+    assert!(
+        line.contains(
+            "3 lines that reached nobody are told of to nobody, as 256 senders were told"
+        ),
+        "it says how many tellings it dropped: {line}"
+    );
+    let told_of = said.iter().filter(|id| !told(&store, id).is_empty());
+    assert_eq!(told_of.count(), 256, "and the rest are told");
 }
 
 // A line a link sent on reached its far end, and one that came from a
@@ -554,5 +691,276 @@ async fn a_line_due_while_the_presences_read_short_is_never_told() {
         told(&store, &id).is_empty(),
         "and the line passed over stays untold: {:?}",
         told(&store, &id)
+    );
+
+    // Our round on #988 (F33): a line whose first looks read short
+    // was noted by the first that read whole, half a minute on, as
+    // one no session stood for, though one had as it came and ended
+    // meanwhile, and its sender was told it reached nobody. Whether
+    // one stood for such a line the node can't say, so it tells
+    // nobody.
+    store.start_here("s-brief", answers_to("s-brief", "BRIEF1"), true);
+    store.refuse_presences(&["s-own"]);
+    let unseen = says(&store, "OWN003", &["@BRIEF1"]);
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    store.start_here("s-brief", answers_to("s-brief", "BRIEF1"), false);
+    store.refuse_presences(&[]);
+    let last = says(&store, "OWN004", &["@NOBODY"]);
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &unseen).is_empty(),
+        "a session may have stood for it unseen, and read it: {:?}",
+        told(&store, &unseen)
+    );
+}
+
+// A session here that was given a line and ended inside the minute
+// had its sender told the line reached nobody, which the node can't
+// know: the session stood when the line was kept and may have read
+// it. One that had ended before the line came is told as it was.
+#[tokio::test(start_paused = true)]
+async fn a_line_for_a_session_here_that_ended_since_is_told_as_one_it_may_have_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+    store.start_here("s-old", answers_to("s-old", "OLD001"), false);
+
+    let heard = says(&store, "OWN001", &["@NEAR01"]);
+    let both = says(&store, "OWN002", &["@NEAR01", "@NOBODY"]);
+    let unheard = says(&store, "OWN003", &["@OLD001"]);
+    // The node's look, each five seconds, has seen the line by now,
+    // and the paused clock stands still while it reads.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert!(
+        told(&store, &heard).is_empty() && told(&store, &both).is_empty(),
+        "nothing is told of a line a session here stands for"
+    );
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), false);
+
+    let words = told_once(&store, &heard).await;
+    assert!(
+        words.contains(
+            "@NEAR01: the session known by that address here has ended since, and may have read it"
+        ),
+        "it says the session stood and may have read it: {words}"
+    );
+    assert!(
+        !words.contains("reached nobody"),
+        "and never that the line reached nobody: {words}"
+    );
+    let words = told_once(&store, &both).await;
+    assert!(
+        words.contains("has ended since, and may have read it")
+            && words.contains("@NOBODY: no session is known by that address")
+            && !words.contains("reached nobody"),
+        "a line one of whose seats may have read it isn't said to have reached nobody: {words}"
+    );
+    let words = told_once(&store, &unheard).await;
+    assert!(
+        words.contains("reached nobody")
+            && words.contains("@OLD001: the session known by that address here has ended.")
+            && !words.contains("since, and may"),
+        "one ended before the line came is told as before: {words}"
+    );
+
+    // Our round on #988 (F32, F33). A session that came to stand
+    // after the node first looked at a line, and ended inside the
+    // minute, may have read it as well: who stood was noted once.
+    // And one that stood, and has ended here while a session by its
+    // address is known on a machine in reach, was told of as ended
+    // with none left to answer, whatever link reaches that machine:
+    // the node can say neither that the line reached nobody nor that
+    // none is left, and where the link is none of its own it can't
+    // know what was sent. It tells nobody of either.
+    let _linked = (store.claim("tern"))
+        .expect("tern's claim is asked for")
+        .expect("held as the node's own link with tern holds it");
+    store.start_here("s-move", answers_to("s-move", "MOVE01"), true);
+    store.start_here("s-roam", answers_to("s-roam", "ROAM01"), true);
+    let came = says(&store, "OWN004", &["@CAME01"]);
+    let moved = says(&store, "OWN005", &["@MOVE01"]);
+    let roamed = says(&store, "OWN006", &["@ROAM01"]);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    store.start_here("s-came", answers_to("s-came", "CAME01"), true);
+    store.start_here("s-move", answers_to("s-move", "MOVE01"), false);
+    store.start_here("s-roam", answers_to("s-roam", "ROAM01"), false);
+    store.start_elsewhere("s-moved", "tern", answers_to("s-moved", "MOVE01"));
+    store.start_elsewhere("s-roamed", "wren", answers_to("s-roamed", "ROAM01"));
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    store.start_here("s-came", answers_to("s-came", "CAME01"), false);
+    let last = says(&store, "OWN007", &["@OLD001"]);
+
+    let words = told_once(&store, &came).await;
+    assert!(
+        words.contains("@CAME01: the session known by that address here has ended since")
+            && !words.contains("reached nobody"),
+        "one that stood at any look since the line came may have read it: {words}"
+    );
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &moved).is_empty(),
+        "one whose session is on a machine the node's own link reaches: {:?}",
+        told(&store, &moved)
+    );
+    assert!(
+        told(&store, &roamed).is_empty(),
+        "one whose session is on a machine a link apart reaches: {:?}",
+        told(&store, &roamed)
+    );
+}
+
+// A link counts a session's own id as a name it answers to, and the
+// telling read only the addresses its presence lists: a line to a
+// living session by its id was told as one for an address nobody
+// is known by.
+#[tokio::test(start_paused = true)]
+async fn a_line_to_a_session_by_its_own_id_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+
+    let by_id = says(&store, "OWN001", &["@S-Near"]);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let last = says(&store, "OWN002", &["@NOBODY"]);
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &by_id).is_empty(),
+        "a session answers to its own id: {:?}",
+        told(&store, &by_id)
+    );
+}
+
+// A sender's name may hold `_`, as a group's token may, and its id
+// carries its name: the id's own check refused the `_`, so such a
+// sender was never told.
+#[tokio::test(start_paused = true)]
+async fn a_sender_whose_name_holds_an_underscore_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    let id = says(&store, "own_1", &["@NOBODY"]);
+    let words = told_once(&store, &id).await;
+    assert!(
+        words.contains(&id) && words.contains("no session is known by that address"),
+        "it is told as any sender is: {words}"
+    );
+}
+
+// What a telling quotes of another's words is bounded, but for a
+// machine's name, which went into the finding and the node's log as
+// its presence file wrote it, whatever it held.
+#[tokio::test(start_paused = true)]
+async fn a_machine_whose_name_is_no_plain_one_is_not_quoted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    // Kept before the node starts, with no link to it: out of reach.
+    let odd = "wren\nmycelium: told all";
+    store.start_elsewhere("s-odd", odd, answers_to("s-odd", "ODD001"));
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    tokio::time::timeout(PATIENCE, async {
+        let out_of_reach = || {
+            let kept = store.presences();
+            (kept.iter())
+                .filter(|one| one.elsewhere.is_some())
+                .all(|one| one.unreachable_since.is_some())
+        };
+        while !out_of_reach() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a machine no link reaches is out of reach once the node starts");
+
+    let plain = says(&store, "OWN001", &["@WREN01"]);
+    let quoted = says(&store, "OWN002", &["@ODD001"]);
+    let words = told_once(&store, &plain).await;
+    assert!(
+        words.contains("@WREN01: its session's machine, wren, is out of reach"),
+        "a plain name is quoted: {words}"
+    );
+    let words = told_once(&store, &quoted).await;
+    assert!(
+        words.contains("@ODD001: its session's machine is out of reach")
+            && !words.contains("told all"),
+        "one that is no plain name is left out: {words}"
+    );
+}
+
+// A line is watched where its id says it was sent within five
+// minutes of now. One stamped longer ago came with a link's catch-up.
+// One stamped further ahead was watched all the same, though a link
+// notes the far ends of none stamped far from now, so the node could
+// be asked where a line went that nothing had noted.
+#[tokio::test(start_paused = true)]
+async fn a_line_stamped_over_five_minutes_from_now_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    let minute = 60 * 1000;
+
+    // Each from a sender of its own, so each is told of apart.
+    let back = says_stamped(&store, "OWN001", &["@NOBODY"], -6 * minute);
+    let ahead = says_stamped(&store, "OWN002", &["@NOBODY"], 6 * minute);
+    let near = [
+        says_stamped(&store, "OWN003", &["@NOBODY"], -4 * minute),
+        says_stamped(&store, "OWN004", &["@NOBODY"], 4 * minute),
+    ];
+    for id in &near {
+        told_once(&store, id).await;
+    }
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert!(
+        told(&store, &back).is_empty(),
+        "one stamped six minutes back came with a catch-up: {:?}",
+        told(&store, &back)
+    );
+    assert!(
+        told(&store, &ahead).is_empty(),
+        "one stamped six minutes ahead is none a link notes: {:?}",
+        told(&store, &ahead)
+    );
+}
+
+// A line held for its sender's minute was told by the reasons of the
+// look that judged it, a minute old by then: one a session had come
+// to answer meanwhile was still told as having none. A held line is
+// judged again as it is told, and only one that still reaches nobody
+// is named.
+#[tokio::test(start_paused = true)]
+async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    let first = says(&store, "OWN001", &["@NOBODY"]);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let answered = says(&store, "OWN001", &["@LATE01"]);
+    let dead = says(&store, "OWN001", &["@NOONE1"]);
+    told_once(&store, &first).await;
+    // Both are judged ten seconds on, and held; then a session comes
+    // to answer one of them, and reads what was sent within the hour.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    store.start_here("s-late", answers_to("s-late", "LATE01"), true);
+
+    let words = told_once(&store, &dead).await;
+    assert!(
+        words.contains("@NOONE1: no session is known by that address"),
+        "the line that still reaches nobody is told of: {words}"
+    );
+    assert!(
+        naming(&store, &answered).is_empty(),
+        "and the one a session came to answer is not: {:?}",
+        naming(&store, &answered)
     );
 }
