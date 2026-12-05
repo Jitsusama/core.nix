@@ -62,6 +62,8 @@ struct Held {
     /// Each worker's messages that waited as its link ended, kept for
     /// its next.
     waited: super::waited::Kept,
+    /// What each worker's links left to be watched once they ended.
+    watched: super::left::Watched,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -640,6 +642,14 @@ impl Store for Memory {
         at_least: Option<std::time::Duration>,
     ) -> Vec<super::Waited> {
         self.held().waited.take(machine, at_least)
+    }
+
+    fn watch_left(&self, machine: &str, left: super::Left) -> bool {
+        self.held().watched.hand(machine, left)
+    }
+
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Left> {
+        self.held().watched.take(machine, holds)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {

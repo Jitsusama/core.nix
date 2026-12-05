@@ -26,16 +26,26 @@ pub type Waited = (Instant, String, Value);
 pub(super) struct Kept(Arc<Mutex<BTreeMap<String, Vec<Waited>>>>);
 
 impl Kept {
-    /// Keeps `waited` for `machine`'s next link, in place of any kept
-    /// for it before: one link at a time holds a machine's claim, and
-    /// it took up what was kept as it began.
+    /// Keeps `waited` for `machine`'s next link, beside any kept for
+    /// it already. One link at a time holds a machine's claim and
+    /// takes up what is kept as it begins, but an older link may end
+    /// after the newer began, and what it leaves isn't the newer's to
+    /// write over as it ends in turn. A message kept already is kept
+    /// once, by the earlier time it came, and all are kept oldest
+    /// first.
     pub(super) fn keep(&self, machine: &str, waited: Vec<Waited>) {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if waited.is_empty() {
-            kept.remove(machine);
-        } else {
-            kept.insert(machine.to_owned(), waited);
+            return;
         }
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = kept.entry(machine.to_owned()).or_default();
+        for (came, id, body) in waited {
+            match held.iter_mut().find(|(_, kept, _)| *kept == id) {
+                Some(already) => already.0 = already.0.min(came),
+                None => held.push((came, id, body)),
+            }
+        }
+        held.sort_by_key(|(came, _, _)| *came);
     }
 
     /// Takes what is kept for `machine` that has waited `at_least` so
