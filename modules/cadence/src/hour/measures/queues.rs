@@ -358,7 +358,8 @@ fn gone(last: &str) -> Measure {
 fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     let read = used(text, now);
     let kept_ahead = kept.left.max(kept.away) > Some(now);
-    let by_now = |at: Option<i64>| at.map(|at| at.min(now));
+    // REDMUT
+    let by_now = |at: Option<i64>| at;
     kept.left = by_now(kept.left).max(read.left);
     kept.away = by_now(kept.away).max(read.away);
     let since = *kept.since.insert(by_now(kept.since).unwrap_or(now));
