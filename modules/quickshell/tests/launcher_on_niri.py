@@ -592,6 +592,23 @@ class Shell:
         self.send_chars("A")
         self.launcher_until(lambda shown: shown["mode"] in TYPING)
 
+    def settled(self) -> Json:
+        """Give what the launcher shows once it's shut, or open and holding the keys.
+
+        One still opening says it isn't open yet, and isn't shut either, so it's waited out:
+        read as shut, a close would leave it to open over the next case. What's given is the
+        read that passed, since one made after it may already differ.
+        """
+        passed: list[Json] = []
+
+        def at_rest(shown: Json) -> bool:
+            if shown["keys"] or not (shown["open"] or shown["opening"]):
+                passed.append(shown)
+            return bool(passed)
+
+        self.launcher_until(at_rest)
+        return passed[-1]
+
     def close_launcher(self) -> int:
         """Press Escape until normal is at rest, then close the launcher by :q, as Joel does.
 
@@ -612,7 +629,7 @@ class Shell:
         44 read it open without them (2026-12-05). A key pressed then goes to whatever held
         them, so nothing here moves and the wait after it runs out, as it did once on the net
         (ef1e02f5, the card still up after 30 s with no key taken or dropped). So each key
-        waits until the launcher holds them.
+        waits until the launcher holds them (settled), and is judged by that same read.
         """
 
         def where(shown: Json) -> tuple[object, ...]:
@@ -631,8 +648,7 @@ class Shell:
 
         again = 0
         for _ in range(12):
-            self.launcher_until(lambda shown: not shown["open"] or shown["keys"])
-            was = where(self.showing())
+            was = where(self.settled())
             if not was[0]:
                 return again
             _, mode, _, listing, commanding, pending, dropped = was
