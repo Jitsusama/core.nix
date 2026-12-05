@@ -1,15 +1,16 @@
 # A Diagnosis and Its Plan: The Forest Floor
 
 The Forest Floor is a site of five pages that says where a system falls short
-of its own idea, and orders the changes that would close the gap. Only its
-name is made up here; it is a real site Joel loved, and the design is as it
-was. Its subject is kept, because its world comes from the subject's own name:
-the mycelium, core.nix's own network of working agents (`modules/mycelium`).
-The titles quoted here, and the counts in them, are the site's own as it stood
-on 5 December 2026, and no cell, machine or owner is named. The site holds the
-system to the fungus: where the work still runs through
-a few points, what a mycelium does instead, how he would talk to it, the
-changes in order of importance, and its map redrawn. Its readers are Joel, who
+of its own idea, and orders the changes that would close the gap. Its name
+and its counts are made up here, from a real site Joel loved, and the design
+is as it was. Its subject is kept, because its world comes from the subject's
+own name: the mycelium, core.nix's own network of working agents
+(`modules/mycelium`). The titles quoted here are the site's own but for the
+counts in them: every count here is made up, and no cell, machine or owner is
+named, so nothing below reports how that system stands. The site holds the
+system to the fungus: where the work still runs through a few points, what a
+mycelium does instead, how he would talk to it, the changes in order of
+importance, and its map redrawn. Its readers are Joel, who
 decides from it, and the owners of each part, who build from it. He said of
 it, "i really love the visuals and style ... they are beautiful and the text
 is pretty nice to read", and asked "how can we make everything default to
@@ -93,10 +94,10 @@ with the kit's `.pages` instead:
   <p class="eyebrow">the forest floor<span class="sep">·</span>read saturday
     5 december</p>
   <h1>Today, <em>Still a Funnel.</em></h1>
-  <p class="lede">Twelve counts of where your work system is not yet a
+  <p class="lede">Nine counts of where your work system is not yet a
     mycelium, each with the way to read it again tomorrow.</p>
-  <p class="standing"><span class="glyph" aria-hidden="true"></span>Six
-    messages in ten pass through five cells.</p>
+  <p class="standing"><span class="glyph" aria-hidden="true"></span>Seven
+    messages in ten pass through four cells.</p>
   <p class="stops">
     <span class="stop here"><span class="num">01</span>where it stands</span>
     <a href="model.html"><span class="num">02</span>what a mycelium does</a>
@@ -105,7 +106,7 @@ with the kit's `.pages` instead:
     <a href="map.html"><span class="num">05</span>the map, redrawn</a></p>
 </header>
 <figure class="hero"><svg viewBox="-520 -395 1040 800" role="img"
-  aria-label="One machine in the middle, eighteen others each joined to it
+  aria-label="One machine in the middle, eleven others each joined to it
   by one thread, and three dashed threads from one to its siblings"> ...
 ```
 
@@ -235,7 +236,7 @@ The titles are verdicts, a plain clause and then an italic turn in gold:
 - "Today, *Still a Funnel.*"
 - "Five Habits *of a Fungus.*"
 - "Where You Talk, *a Funnel Forms.*"
-- "Twenty-Three Small Changes, *in Order.*"
+- "Nineteen Small Changes, *in Order.*"
 - "The Map, Redrawn *From Cells.*"
 
 A part's title names who acts: "Software Moves the Work, *Not a Session*", "A

@@ -107,13 +107,17 @@ onLinux {
   };
   # The kit's four parts of a page to read (parts-test.py), drawn from the
   # markup the skill's sites.md shows over the kit as a machine builds it:
-  # the kit holds parts.css without its comments, every property it reads
-  # is one a sheet of the kit sets, a count's number is cut as a title and
-  # its unit as the voice, a count of six digits stays clear of its words,
-  # a pair's label ends with its figure, only the page being read is
-  # underlined, a row's label goes over its words on a phone, and the
-  # skill's pixels, floor and layout probes answer nothing there. The first
-  # four are what a council round found in the sheet on 5 December 2026.
+  # the kit holds parts.css without its comments and it reads no property
+  # by a name no sheet sets; a count's number is cut as a title, its unit
+  # small, slanted and on a line of its own, and a long count's column
+  # grows to hold it; a pair sits level at a desk, stacks on a phone and
+  # its label ends with its figure; the thread numbers its pages apart
+  # from their names, cut as the voice and slanted, each a target tall,
+  # only the one being read underlined; a row's label is beside its words
+  # at a desk and over them on a phone; and the skill's pixels and floor
+  # probes answer nothing there. Every case is refused where the kit's
+  # faces didn't draw. What two council rounds found unheld in the sheet
+  # and in this test, on 5 December 2026.
   the-kits-parts-draw-as-the-skill-shows =
     probed "the-kits-parts-draw-as-the-skill-shows" ./parts-test.py
       {
