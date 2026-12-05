@@ -586,14 +586,18 @@ impl Guard {
                 // of it says nothing of the listing: the whole batch waits a
                 // first hold, and the rest, never tried, is offered again
                 // without the four the delete met, kept by name with those
-                // met before until a try of it takes something.
+                // met before until a try of it ends any other way: taken,
+                // kept or failed, so a rest that can't go, as one a running
+                // program holds by Nix's link, doesn't hold them out until a
+                // listing, and their own holds, doubled at each refusal,
+                // pace them.
                 Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
                     if stale(outcome) {
                         let ended = wall + self.stepped.elapsed().as_secs_f64();
                         let before = self.alive_gave_up.take();
                         let mark = GaveUp::again(before, (wall, ended), given_up);
                         self.alive_gave_up = Some(mark);
-                    } else if *outcome == Outcome::Reclaimed {
+                    } else {
                         self.alive_gave_up = None;
                     }
                 }

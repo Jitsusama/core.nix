@@ -277,7 +277,7 @@ pub struct Guard {
     /// the next listing, which says whether it died.
     revived: BTreeMap<String, (f64, u32)>,
     /// The batch of what Nix called alive giving up at the fourth it met,
-    /// until a try of it takes something or a listing comes: the next try
+    /// until a try of it ends any other way or a listing comes: the next try
     /// waits a first hold, then leaves out what the give-ups met.
     alive_gave_up: Option<revived::GaveUp>,
     /// What held the store at the last look: the processes with temporary

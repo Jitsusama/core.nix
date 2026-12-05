@@ -37,7 +37,8 @@ pub(super) fn batch_name(order: usize, last: Option<usize>) -> String {
 }
 
 /// What the guard keeps of the batch of what Nix called alive giving up at
-/// the fourth it met, until a try of it takes something or a listing comes.
+/// the fourth it met, until a try of it ends any other way or a listing
+/// comes.
 #[derive(Clone, Debug)]
 pub(super) struct GaveUp {
     /// When the step of the last give-up began and ended.

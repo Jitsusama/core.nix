@@ -2286,9 +2286,8 @@ fn gave_up_at_the_fourth(store: &Store) -> GaveUpAtTheFourth {
 fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
     // The fifth, never tried, isn't held with the four as though Nix had
     // refused it: dead since, it goes a first hold on without them, not
-    // twice that. A process ending would set their holds back to the
-    // first, but nearly full it lists the store again too, which forgets
-    // them, so the names alone are pinned where the hold is worked out.
+    // twice that, and however long a rest puts the try off, the four stay
+    // out by name once their own holds end, rather than rejoining it.
     let store = Store::new();
     let GaveUpAtTheFourth {
         mut guard,
@@ -2306,21 +2305,22 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let within = offered(&store, before);
     let rested = !within.contains(&untried_goes);
     assert!(rested, "offered within: {within:?}");
-    // Past the first hold the four stay out while the fifth, never tried,
-    // goes without them.
+    // Past their own holds too, twice the first from the give-up, only
+    // their names keep the four out, and the fifth, never tried, goes
+    // without them; with them, the delete would give up again.
     let before = store.log().len();
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 1000.0), || !untried.exists());
+    ask_after(&store, &mut guard, (theirs, 1900.0), || !untried.exists());
     let goes = [lingers, untried_goes];
     assert_eq!(offered(&store, before), goes, "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
     let before = store.log().len();
     let five = || offered(&store, before).len() >= 5;
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 900.0), five);
+    ask_after(&store, &mut guard, (theirs, 60.0), five);
     let again = offered(&store, before);
     let all = again.len() == 5;
-    assert!(all, "not offered once a try took something: {again:?}");
+    assert!(all, "not offered once a try ended: {again:?}");
     // The batch of them met all four again, the last call naming the fourth.
     let last = format!("delete {fourth}");
     assert_eq!(again.last(), Some(&last), "{again:?}");
