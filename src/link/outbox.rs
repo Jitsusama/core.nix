@@ -31,11 +31,18 @@
 //! they go, so the files after wait them out, whichever link sends
 //! them, once that ask has answered or been given up on: while it asks
 //! after the person, a file asked of the pace meanwhile goes free of
-//! them, and a later one waits them out. What goes early is what was
-//! read for one ask of the other end's: a piece, or a file whole for an
-//! end too old to ask by pieces. A carry names its quest, so only that
+//! them, and a later one waits them out. One the pace had already told
+//! how long it waits keeps that time where a carry sends another
+//! quest's file past it, and the file after it waits those bytes out.
+//! What goes early is what was read for one ask of the other end's: a
+//! piece, or a file whole for an end too old to ask by pieces. A file
+//! asked for and not yet read is not among them: the start or the
+//! carry goes ahead of it. A carry names its quest, so only that
 //! quest's shares go with it, and those that speak of every quest, and
-//! it goes ahead of the other quests', which keep to their pace.
+//! it goes ahead of the other quests', which keep to their pace. A
+//! start names none, so all said before it goes with it: starts asked
+//! every few seconds would still send a link's files at the wire's
+//! speed.
 //!
 //! Every other ask needs no file to be there: a run or a lend and what
 //! stops one, a steer, an end, a quest asked, what a machine hands
@@ -67,7 +74,8 @@
 //! ([`Outbox::ask`]) and reads the file only once all said before has
 //! gone ([`Next::Read`]), so it holds one file's bytes at a time,
 //! however many the other end asks for, and what goes is the file as it
-//! stands as it goes, judged then by what this end shares. Until 4
+//! stood once all said before it had gone, judged then by what this end
+//! shares; its bytes then wait out those sent before them. Until 4
 //! December 2026 it read each as asked and kept the bodies, so how much
 //! it held was the other end's to choose, and a file went as it stood
 //! when asked for, minutes before. A file asked again while its ask or
@@ -427,6 +435,12 @@ impl Outbox {
     /// has it said ([`Pace::says_given_up`]): the file's bytes are
     /// counted without asking after the person and go as that lets
     /// them, rather than wait for good or go uncounted.
+    ///
+    /// An ask of the pace still out as its file went is looked at only
+    /// as this is begun again, never while one call of it waits. The
+    /// link's loop begins it anew each turn and turns each second for
+    /// its look, so such bytes are counted about a second past their
+    /// time at the latest.
     ///
     /// # Errors
     ///

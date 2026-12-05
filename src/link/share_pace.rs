@@ -61,7 +61,8 @@
 //! A file crosses a piece to a frame because the other end asks for it
 //! by place. Which way is the asker's choice: an end that asks for a
 //! file with no place, as one from before pieces does, is sent it whole
-//! in one frame, whatever its size. The frame is counted, so what
+//! in one frame, whatever its size, but a worker, which is sent one
+//! over 16 MiB from its first piece. The frame is counted, so what
 //! follows waits out its bytes, but it isn't split, so it goes as fast
 //! as the link takes it. So the pace holds against an end that asks as
 //! every end since pieces does, and the ends a node links are trusted
@@ -776,10 +777,12 @@ impl Pace {
     /// link whose ask of [`Self::owed`] never came back, whose bytes are
     /// counted all the same. While any ask after the person is out they
     /// are taken as there, however long it has been out: the link gave
-    /// up by its own clock, begun before the ask was. Should that ask
-    /// come back after all it counts them again, which errs toward the
-    /// person; where it comes back saying they are away, what was
-    /// counted at their rate is let go, as at any change of rate.
+    /// up by its own clock, begun before the ask was. Where they were
+    /// last away, that lets go what the away rate was owed, as their
+    /// coming back does. Should that ask come back after all it counts
+    /// them again, which errs toward the person; where it comes back
+    /// saying they are away, what was counted at their rate is let go,
+    /// as at any change of rate.
     pub fn owed_unasked(&self, bytes: u64) -> Duration {
         self.owed_unasked_at(bytes, self.began.elapsed())
     }
