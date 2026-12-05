@@ -33,7 +33,13 @@ pub(in crate::node) struct Readme {
     pub(super) priority: Option<String>,
     /// The quest it sits under, by id.
     pub(super) parent: Option<String>,
+    /// Each of those it wrote and this leaves unsaid, as shaped like a
+    /// token, with the shape.
+    pub(super) unsaid: Vec<Quieted>,
 }
+
+/// A word of a README left unsaid, and the shape of token it has.
+pub(super) type Quieted = (&'static str, &'static str);
 
 /// `said` where it is one plain word, as a status, a priority and a
 /// quest's id each are; anything else says nothing.
@@ -55,9 +61,10 @@ fn title_of(heading: &str) -> Option<String> {
     (!title.is_empty()).then(|| title.to_owned())
 }
 
-/// The first heading among `lines`, as a title: a line opening `# `
-/// after at most three spaces, outside any fenced block, since a shell
-/// comment in one opens the same way and is the README's body.
+/// The first heading among `lines` that makes a title, whole and on
+/// one line: a line opening `# ` after at most three spaces, outside
+/// any fenced block, since a shell comment in one opens the same way
+/// and is the README's body.
 fn heading(lines: impl Iterator<Item = String>) -> Option<String> {
     let mut fenced = None;
     for line in lines {
@@ -72,8 +79,9 @@ fn heading(lines: impl Iterator<Item = String>) -> Option<String> {
             (Some(open), Some(fence)) if open == fence => fenced = None,
             (None, Some(fence)) => fenced = Some(fence),
             (None, None) => {
-                if let Some(title) = text.strip_prefix("# ").and_then(title_of) {
-                    return Some(title);
+                let whole = text.strip_prefix("# ");
+                if let Some(whole) = whole.filter(|whole| title_of(whole).is_some()) {
+                    return Some(forage::one_line(whole));
                 }
             }
             _ => {}
@@ -117,11 +125,20 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     };
     // A README holding a token is kept when it is asked for, so what
     // is listed of it to every reader says none either.
-    let quiet = |said: Option<String>| said.filter(|said| document::shape_of(said).is_none());
+    let mut unsaid = Vec::new();
+    let mut quiet = |word: &'static str, said: Option<String>| {
+        let shape = said.as_deref().and_then(document::shape_of);
+        unsaid.extend(shape.map(|shape| (word, shape)));
+        said.filter(|_| shape.is_none())
+    };
+    // A heading is judged whole, before it is cut: a token the cut
+    // falls in is one still, and what is left of it is most of it.
+    let title = quiet("title", heading(lines)).and_then(|whole| title_of(&whole));
     Ok(Some(Readme {
-        title: quiet(heading(lines)),
-        status: quiet(word(said.remove("status"))),
-        priority: quiet(word(said.remove("priority"))),
-        parent: quiet(word(said.remove("parent"))),
+        title: quiet("title", title),
+        status: quiet("status", word(said.remove("status"))),
+        priority: quiet("priority", word(said.remove("priority"))),
+        parent: quiet("parent", word(said.remove("parent"))),
+        unsaid,
     }))
 }

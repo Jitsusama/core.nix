@@ -5866,14 +5866,40 @@ it, `{"Ok": {"Hypha": {"record", "document"}}}`, on every term the node
 sends one on ([One Document of a Quest](#one-document-of-a-quest)),
 its log naming the asker as the worker's session in its hold. An ask
 naming anything else, a document with no quest, or a quest beside
-`after` is refused, as is one asked after a presence. Who reads is
-judged as a read of the realm is, below, so a strict hold, which
-reads strangers' text, reads no quest: what it reads a stranger may
-be told. While no look has read the store, as where it can't be read,
-the index and a record are refused as ones to ask again, and never
-answered as a store that holds none. The node's log says which hold
-read the index, or which quest's record, never what either held.
-Nothing asked so starts, ends or steers anything.
+`after` is refused, as is one asked after a presence. Nothing asked
+so starts, ends or steers anything.
+
+Who asks is no word of the ask's. It is the process the kernel names
+at the connection's other end, held to the hold this node started it
+in and to the fence this node said it started that hold in, judged as
+a read of the realm is, below, before the node looks at its store or
+reads what was asked. That is all a room's session is proved to be,
+and on it a session in a fenced hold reads every quest its node's
+store holds, the one it works on or not, a document of each on the
+terms above. A strict hold, which reads strangers' text, reads no
+quest: what it reads a stranger may be told. A hold is judged as its
+ask is taken and not again before the answer, since what it is
+answered then it could have asked a moment sooner.
+
+A record the index doesn't hold is refused as
+`this node's index holds no such quest`, the index's word and not the
+store's, which may hold one made since the last look or one the index
+never holds; the ask for a document of it says which. While no look
+at the store has ended, the index and a record are refused as
+`this node hasn't read its quest store yet; ask again`, and where the
+last look couldn't read it, as
+`this node can't read its quest store now; ask again`, whatever an
+earlier look found: never answered as a store that holds none, nor
+with what it held before. Why it can't goes to the node's log alone.
+
+What an asker costs the node is bounded as its answer is. The store
+is looked at off the node's thread, by two looks at once for these
+asks; one that finds both under way is answered with what the look
+before found. The node's log says which hold read the index, or
+which quest's record, never what either held: a line once a minute,
+and of one hold at most sixty-four lines a minute, the next saying
+only that it read more, since whoever asks picks the quest a line
+names.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
@@ -7754,7 +7780,13 @@ null. Nor does a title or any of those three that is shaped like a
 token ([One Document of a Quest](#one-document-of-a-quest)): a README
 holding one is kept when it is asked for, and its record goes to
 every reader of the index and with every answer, a kept one's too, so
-the record says no more of it than the document would. The front
+the record says no more of it than the document would. A heading is
+judged whole, before it is cut. The shapes are a document's, so a
+plain title that reads as one is left unsaid too, as `Basic` before a
+word of twenty letters is; the node's log names the quest, the word
+and the shape when it reads such a README, since a record with no
+title reads as a README with no heading. A folder or a file named as
+a token is no quest and no document. The front
 matter and the heading are looked for in the README's first 1 MiB; a
 README is read again only once its length or time changes. A heading
 is a line opening with `#` and a space, after at most three spaces,

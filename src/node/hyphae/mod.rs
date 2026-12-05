@@ -19,8 +19,9 @@
 //! Every word a record says is the README's own writing, so each is
 //! bounded: a title is drawn on one line and cut, and a status, a
 //! priority or a parent that isn't one plain word says nothing. Nor
-//! does any of the four that is shaped like a token
-//! ([`super::document::shape_of`]): a README holding one is kept when it is
+//! does any of the four that is shaped like a token, nor is a folder
+//! or a file so named a quest or a document
+//! ([`document::shape_of`]): a README holding one is kept when it is
 //! asked for, and its record is listed to every reader, so the record
 //! says no more of it than the document would. A
 //! README is read only as far as [`README_READ`], and only when its
@@ -47,17 +48,17 @@ use std::io;
 use std::ops::Bound;
 use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::fs::{AtFlags, Dir, DirEntry, FileType, Mode, OFlags};
 use rustix::io::Errno;
 use serde_json::{Value, json};
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, watch};
 
-use self::readme::{README_READ, Readme, read_readme};
-use super::Shared;
+use self::readme::{Quieted, README_READ, Readme, read_readme};
+use super::{Shared, document};
 use crate::daemon;
 use crate::forage;
 use crate::store::Store;
@@ -114,6 +115,22 @@ const MOST_NAMED: usize = 4 * MOST_HELD;
 /// what was last read of it, and one never read waits, until the next
 /// look, so a look's length isn't its store's writer's to choose.
 const LOOK_READS: u64 = 64 * 1024 * 1024;
+
+/// How many looks made for the worker socket's readers run or wait at
+/// once ([`Hyphae::turn`]); a reader past them is answered with what
+/// is held.
+const LOOKING_AT_ONCE: usize = 2;
+
+/// The most lines a minute the log says of one reader of the index,
+/// each once ([`Hyphae::told_of`]).
+const TOLD_MOST: usize = 64;
+
+/// How long a line said of a reader is left unsaid after.
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
+
+/// The most quests one look names in the log as saying a word shaped
+/// like a token.
+const QUIETED_NAMED: usize = 8;
 
 /// What a look is held to, each a most of its own, so a test can hold
 /// one to less than the node does.
@@ -214,6 +231,12 @@ fn named(entry: &DirEntry) -> Option<&str> {
         .filter(|name| !matches!(*name, "." | ".."))
 }
 
+/// Whether `name` is a plain one that is shaped like no token, as a
+/// quest's folder and a document's file each are named.
+fn names(name: &str) -> bool {
+    forage::is_quest_id(name) && document::shape_of(name).is_none()
+}
+
 /// Names one more document among `named`, which keeps the first `most`
 /// by name: how many it then left out, one or none.
 fn name(named: &mut BTreeMap<String, Stamp>, most: usize, name: String, stamp: Stamp) -> usize {
@@ -254,7 +277,7 @@ fn documents(
             if walked > most_walked {
                 return Ok((own, more + most_walked));
             }
-            let plain = file.strip_suffix(".md").is_some_and(forage::is_quest_id);
+            let plain = file.strip_suffix(".md").is_some_and(names);
             // Some file systems say nothing of an entry in the listing,
             // so the name itself is looked at, never followed.
             let may_be = matches!(entry.file_type(), FileType::RegularFile | FileType::Unknown);
@@ -312,6 +335,9 @@ pub(super) struct Indexed {
     pub(super) past: usize,
     /// Whether the store holds more entries than the most walked.
     pub(super) cut: bool,
+    /// Each quest whose README, read in this look, says a word shaped
+    /// like a token, which its record leaves unsaid.
+    quieted: Vec<(String, Quieted)>,
 }
 
 /// The plainly named entries of the store opened as `root` that may be
@@ -330,7 +356,7 @@ fn seen(root: &impl AsFd, most: usize) -> Result<(BTreeSet<String>, bool), Errno
             return Ok((ids, true));
         }
         let may_be = matches!(entry.file_type(), FileType::Directory | FileType::Unknown);
-        if may_be && forage::is_quest_id(id) {
+        if may_be && names(id) {
             ids.insert(id.to_owned());
         }
     }
@@ -386,10 +412,12 @@ pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<In
             None if cost > reads_left => continue,
             _ => {
                 reads_left -= cost;
-                match read_readme(&folder)? {
-                    Some(readme) => (stamp, readme),
-                    None => continue,
-                }
+                let Some(readme) = read_readme(&folder)? else {
+                    continue;
+                };
+                let quieted = readme.unsaid.iter().map(|word| (id.clone(), *word));
+                found.quieted.extend(quieted);
+                (stamp, readme)
             }
         };
         let (documents, more) = documents(&folder, (most.documents.min(names_left), most.walked))?;
@@ -430,6 +458,40 @@ fn stands(found: &io::Result<Indexed>) -> Option<String> {
     (!said.is_empty()).then(|| format!("mycelium: the quest store {}", said.join(", and ")))
 }
 
+/// What the log is told of the READMEs a look read that say a word
+/// shaped like a token: which quests' which words, and each shape,
+/// since a record that says no title reads as a README with none.
+fn unsaid(quieted: &[(String, Quieted)]) -> Option<String> {
+    let named: Vec<String> = quieted
+        .iter()
+        .take(QUIETED_NAMED)
+        .map(|(id, (word, shape))| format!("{id}'s {word} ({shape})"))
+        .collect();
+    let more = match quieted.len().saturating_sub(QUIETED_NAMED) {
+        0 => String::new(),
+        more => format!(", and {more} more"),
+    };
+    (!named.is_empty()).then(|| {
+        format!(
+            "mycelium: a quest's README says a word shaped like a token, which its record \
+             leaves unsaid: {}{more}",
+            named.join(", ")
+        )
+    })
+}
+
+/// How what is held stands to the store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reading {
+    /// No look has ended, so nothing held says nothing of the store.
+    NotYet = 0,
+    /// The last look read the store: what is held is what it held.
+    Read = 1,
+    /// The last look couldn't read the store, so what is held is what
+    /// an earlier one found, or nothing.
+    Cant = 2,
+}
+
 /// The quests this machine's store holds, as last looked at.
 pub(super) struct Hyphae {
     /// The quest store, if the node has one.
@@ -445,9 +507,13 @@ pub(super) struct Hyphae {
     /// Whether a look at the store has ended, and what wakes those
     /// waiting on the first.
     looked: (Mutex<bool>, Condvar),
-    /// Whether a look has read the store, so what is held is what it
-    /// held then and not what nothing has yet said.
-    read: AtomicBool,
+    /// How the last look stood to the store, as a [`Reading`].
+    read: AtomicU8,
+    /// The turns [`LOOKING_AT_ONCE`] gives out.
+    turns: Arc<Semaphore>,
+    /// What the log was told of each reader of the index within the
+    /// last minute, and since when.
+    told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
 }
 
 /// What a look keeps for the next.
@@ -474,7 +540,9 @@ impl Hyphae {
             told: watch::Sender::new(0),
             asked: Notify::new(),
             looked: (Mutex::new(false), Condvar::new()),
-            read: AtomicBool::new(false),
+            read: AtomicU8::new(Reading::NotYet as u8),
+            turns: Arc::new(Semaphore::new(LOOKING_AT_ONCE)),
+            told_of: Mutex::default(),
         }
     }
 
@@ -499,23 +567,71 @@ impl Hyphae {
     }
 
     /// The records after the quest `after` by id, or from the first:
-    /// at most `most` of them, and how many more follow those.
-    pub(super) fn after(&self, after: Option<&str>, most: usize) -> (Vec<daemon::Record>, usize) {
+    /// at most `most` of them and `bytes` of them, whole records only
+    /// and the first whatever its length, and how many more follow
+    /// those. No record past the page is copied for it.
+    pub(super) fn after(
+        &self,
+        after: Option<&str>,
+        (most, bytes): (usize, usize),
+    ) -> (Vec<daemon::Record>, usize) {
         let from = after.map_or(Bound::Unbounded, |after| {
             Bound::Excluded(daemon::key(KIND, after))
         });
         let held = self.held();
-        let mut rest = held.range((from, Bound::Unbounded));
-        let page = rest.by_ref().take(most).map(|(_, record)| record.clone());
-        let page: Vec<daemon::Record> = page.collect();
+        let mut rest = held.range((from, Bound::Unbounded)).peekable();
+        let (mut page, mut left) = (Vec::new(), bytes);
+        while let Some((_, record)) = rest.peek() {
+            let length = record.as_str().len();
+            if page.len() == most || (!page.is_empty() && length > left) {
+                break;
+            }
+            left = left.saturating_sub(length);
+            page.push((*record).clone());
+            rest.next();
+        }
         (page, rest.count())
     }
 
-    /// Whether what is held is what a look found: so of a node with no
-    /// store, which holds none, and else once one look has read the
-    /// store. Until then nothing held says nothing of what it holds.
-    pub(super) fn has_read(&self) -> bool {
-        self.store.is_none() || self.read.load(Ordering::Relaxed)
+    /// How what is held stands to the store. A node with no store
+    /// holds none, which is read.
+    pub(super) fn reading(&self) -> Reading {
+        match self.read.load(Ordering::Relaxed) {
+            _ if self.store.is_none() => Reading::Read,
+            0 => Reading::NotYet,
+            1 => Reading::Read,
+            _ => Reading::Cant,
+        }
+    }
+
+    /// A turn to look at the store for a reader on the worker socket,
+    /// held until the look ends; none while [`LOOKING_AT_ONCE`] are
+    /// out, so readers asking at once hold that many threads and no
+    /// more, and the rest are answered with what is held.
+    pub(super) fn turn(&self) -> Option<OwnedSemaphorePermit> {
+        Arc::clone(&self.turns).try_acquire_owned().ok()
+    }
+
+    /// Says on the node's log that `who` `read` of the index: a line
+    /// once a minute, and of one reader at most [`TOLD_MOST`] lines a
+    /// minute, the next saying only that more was read. Whoever asks
+    /// picks the quest a line names, so how long the log grows isn't
+    /// theirs to choose.
+    pub(super) fn told_of(&self, who: &str, read: &str) {
+        let mut told = self.told_of.lock().unwrap_or_else(PoisonError::into_inner);
+        told.retain(|_, (since, _)| since.elapsed() < TOLD_AGAIN);
+        let (_, said) = told
+            .entry(who.to_owned())
+            .or_insert_with(|| (Instant::now(), BTreeSet::new()));
+        if said.len() > TOLD_MOST || said.contains(read) {
+            return;
+        }
+        if said.len() == TOLD_MOST {
+            said!("{who} read more of the quests than the log names in a minute");
+        } else {
+            said!("{who} {read}");
+        }
+        said.insert(read.to_owned());
     }
 
     /// Looks at the store for a reader that asked at `asked`, unless a
@@ -555,17 +671,29 @@ impl Hyphae {
             said!("{line}");
         }
         looking.said = stands;
-        if let Ok(found) = found {
+        let Ok(found) = found else {
+            self.read.store(Reading::Cant as u8, Ordering::Relaxed);
+            return self.looked();
+        };
+        if let Some(line) = unsaid(&found.quieted) {
+            said!("{line}");
+        }
+        {
             let mut held = self.held();
             // Said while what is held is held shut, so a reader told
             // it has read finds what this look found.
-            self.read.store(true, Ordering::Relaxed);
+            self.read.store(Reading::Read as u8, Ordering::Relaxed);
             if *held != found.records {
                 *held = found.records;
                 drop(held);
                 self.told.send_modify(|said| *said += 1);
             }
         }
+        self.looked()
+    }
+
+    /// Wakes whoever waits on the first look, which has ended.
+    fn looked(&self) -> Option<Duration> {
         let (looked, first) = &self.looked;
         *looked.lock().unwrap_or_else(PoisonError::into_inner) = true;
         first.notify_all();
