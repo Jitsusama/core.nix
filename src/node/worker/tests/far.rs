@@ -596,7 +596,8 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     let (index, disk) = faulty(store.clone());
     disk.fault(OSPREY, Step::Folder, Errno::IO);
     let index = Arc::new(index);
-    room.documents = Arc::new(document::Documents::of(Some(store), Arc::clone(&index)));
+    let documents = document::Documents::of(Some(store.clone()), Arc::clone(&index));
+    room.documents = Arc::new(documents);
     room.hyphae = Arc::clone(&index);
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
     let (mut lines, _writing) = dialled(&room, &carry).await;
@@ -629,14 +630,33 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
 
     // It is let go at the first look that reads its folder again.
     disk.mend();
-    let later = Instant::now() + Duration::from_secs(60);
-    tokio::task::spawn_blocking(move || index.ready(later))
-        .await
-        .expect("the look's run");
-    let read = asking(&room, ask).await.expect("the reader's run");
+    let began = Instant::now();
+    let look = |minutes: u64| {
+        let (index, asked) = (
+            Arc::clone(&index),
+            began + Duration::from_secs(60 * minutes),
+        );
+        tokio::task::spawn_blocking(move || index.ready(asked))
+    };
+    look(1).await.expect("the look's run");
+    let read = asking(&room, ask.clone()).await.expect("the reader's run");
     assert_eq!(
         read["Ok"]["Hypha"]["record"]["title"],
         json!("Osprey, Here"),
         "this node's own record of it, asked of no machine: {read}"
+    );
+    // And where that look finds no quest in the folder, the index
+    // holds none of it: left out once more, its README gone when
+    // the folder next reads.
+    disk.fault(OSPREY, Step::Folder, Errno::STALE);
+    look(2).await.expect("the look's run");
+    fs::remove_file(store.join(OSPREY).join("README.md")).expect("its README gone");
+    disk.mend();
+    look(3).await.expect("the look's run");
+    let unheld = asking(&alone, ask).await.expect("the reader's run");
+    assert_eq!(
+        unheld,
+        json!({"Err": "this node's index holds no such quest"}),
+        "one let go is no longer a store that can't be read"
     );
 }
