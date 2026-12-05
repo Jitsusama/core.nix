@@ -2,8 +2,8 @@
 //! two asks gone unanswered in a step speak for the manager, so the
 //! writers after them aren't each made to wait it out, yet none is put
 //! off for good. Past those two, a step makes at most two more owed
-//! asks that go unanswered or whose thaw fails short of the manager's
-//! reply, as such a thaw may have waited out its patience too; owed
+//! asks that go unanswered or whose thaw fails short of a reply on the
+//! bus, as such a thaw may have waited out its patience too; owed
 //! asks spent so before the two silences count toward those two.
 
 use super::runaways::REFREEZE_AFTER;
@@ -30,7 +30,7 @@ pub(super) enum Turn {
 /// order; those of the two writers owed their asks longest, who are
 /// asked whatever goes unanswered, still to be asked; the writers asked
 /// as owed whose asks are yet to be spent; and how many were spent,
-/// going unanswered or with a thaw that erred.
+/// going unanswered or with a thaw that failed short of a reply.
 #[derive(Debug)]
 pub(super) struct Silences {
     units: Vec<String>,
@@ -67,7 +67,7 @@ impl Silences {
     }
 
     /// Notes that the ask of `unit` cost a wait: it went unanswered, or
-    /// its thaw failed short of the manager's reply and so may have run
+    /// its thaw failed short of a reply on the bus and so may have run
     /// out its patience though its question was answered after. An ask
     /// as owed is spent once, whichever comes first.
     pub(super) fn spent(&mut self, unit: &str) {
@@ -105,8 +105,8 @@ pub(super) fn owed_since(memory: &Memory, unit: &str) -> Option<f64> {
 /// those two still to be asked come to fewer than two. So past the
 /// first two silences a step makes two such asks at most however many
 /// writers are frozen, yet an owed writer walked after those two waits
-/// no step behind owed asks answered, thawed or refused at once, which
-/// cost no wait. The rest owed are put off again, each keeping when it
+/// no step behind owed asks answered, thawed or refused by a reply,
+/// which cost no wait. The rest owed are put off again, each keeping when it
 /// was first put off, so no count of units that never answer, nor a
 /// step come late, holds one for good: each put off since, or asked
 /// and put off once more, is served after it.
@@ -306,6 +306,22 @@ mod tests {
     }
 
     #[test]
+    fn an_owed_ask_whose_thaw_and_question_both_fail_is_spent_once() {
+        // In the order a step meets them: the thaw fails short of a
+        // reply, then the question after it goes unanswered. Spent at
+        // each, one ask would use both waits of the step.
+        let mut memory = Memory::default();
+        memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
+        let mut step = silences(2, &[UNIT]);
+        let asked = turn_for(&mut memory, UNIT, &mut step, &at(70.0));
+        assert_eq!(asked, Turn::Owed, "the owed longest not asked");
+        step.spent(UNIT);
+        step.missed(UNIT);
+        assert_eq!(step.owed_spent, 1, "an owed ask spent twice over");
+        assert_eq!(step.units.len(), 3, "its silence uncounted");
+    }
+
+    #[test]
     fn the_two_owed_longest_whose_half_minute_is_out_are_served() {
         let mut memory = Memory {
             frozen: Vec::from([900, 1000, 1100, 1200, 1300].map(writer)),
@@ -414,10 +430,22 @@ mod tests {
 
     /// A service manager whose every thaw fails, by its own reply when it
     /// `replies` and else by running out its patience, which answers
-    /// after for each writer but those `silent`, saying it's frozen.
+    /// after for each writer but those `silent`, saying it's frozen; and,
+    /// as a session does, whether its last call failed by a reply.
     struct Slow {
         replies: bool,
         silent: &'static [u32],
+        replied: bool,
+    }
+
+    impl Slow {
+        fn new(replies: bool, silent: &'static [u32]) -> Self {
+            Self {
+                replies,
+                silent,
+                replied: false,
+            }
+        }
     }
 
     impl crate::freeze::Freeze for Slow {
@@ -430,14 +458,22 @@ mod tests {
         }
 
         fn thaw(&mut self, _: &str) -> Result<(), String> {
-            Err("Timeout was reached".to_owned())
+            self.replied = self.replies;
+            let why = if self.replies {
+                "Unit busy"
+            } else {
+                "Timeout was reached"
+            };
+            Err(why.to_owned())
         }
 
         fn replied(&self) -> bool {
-            self.replies
+            self.replied
         }
 
         fn frozen(&mut self, scope: &str) -> Result<bool, String> {
+            // An answer, or a connection lost, is no reply refused.
+            self.replied = false;
             if self.silent.iter().any(|&pid| unit(pid) == scope) {
                 return Err("Connection reset by peer".to_owned());
             }
@@ -502,8 +538,8 @@ mod tests {
     }
 
     #[test]
-    fn an_owed_thaw_that_errs_spends_a_wait_as_a_silence_does() {
-        // A thaw that fails short of the manager's reply may have waited
+    fn an_owed_thaw_that_times_out_spends_a_wait_as_a_silence_does() {
+        // A thaw that fails short of a reply on the bus may have waited
         // out its patience though its question is answered after, so
         // counted as answered, every owed writer would be asked past the
         // first two silences, each waiting it out.
@@ -514,16 +550,17 @@ mod tests {
         assert_eq!(next, told, "the other owed longest not asked");
         let owed = Some(&PutOff::Owed(10.0));
         let third = memory.put_off.get(&unit(1100));
-        assert_eq!(third, owed, "asked past two thaws that erred");
+        assert_eq!(third, owed, "asked past two thaws timed out");
         let fourth = memory.put_off.get(&unit(1200));
-        assert_eq!(fourth, owed, "asked past two thaws that erred");
+        assert_eq!(fourth, owed, "asked past two thaws timed out");
     }
 
     #[test]
     fn an_owed_thaw_the_manager_refuses_spends_no_wait() {
-        // A refusal is the manager's reply, which comes at once, as for a
-        // unit it no longer has; counted as a wait, two such would put
-        // off every other owed writer though the step waited nothing.
+        // A refusal is a reply, as for a unit the manager no longer has,
+        // which comes within the patience; counted as a wait, two such
+        // would put off every other owed writer though neither waited it
+        // out.
         let memory = four_owed_thawed(true);
         let told = Some(&PutOff::Told);
         let third = memory.put_off.get(&unit(1100));
@@ -544,7 +581,7 @@ mod tests {
             memory.put_off.insert(unit(pid), PutOff::Owed(10.0));
         }
         let silent = &[700, 800];
-        thawed(&mut Slow { replies, silent }, &mut memory, 100.0);
+        thawed(&mut Slow::new(replies, silent), &mut memory, 100.0);
         memory
     }
 
@@ -565,11 +602,7 @@ mod tests {
             memory.put_off.insert(unit(pid), PutOff::Owed(since));
         }
         memory.thaws_refused.insert(unit(900), (90.0, 2));
-        let mut slow = Slow {
-            replies: false,
-            silent: &[700, 800, 1000],
-        };
-        thawed(&mut slow, &mut memory, 100.0);
+        thawed(&mut Slow::new(false, &[700, 800, 1000]), &mut memory, 100.0);
         let paced = memory.put_off.get(UNIT);
         assert_eq!(paced, Some(&PutOff::Owed(10.0)), "asked within its minute");
         let last = memory.put_off.get(&unit(1100));

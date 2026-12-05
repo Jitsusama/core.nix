@@ -652,10 +652,18 @@ nix flake update core
 
 A machine whose account imports `lock-follows` opens core.nix's lock pull
 requests by itself: every 15 minutes it compares the mycelium rev main locks
-with mycelium's main, and once main is behind it opens a draft pull request
-locking mycelium alone at the newest, closing the one it replaces. It never
-merges, so each lock still lands through review and the checks. Its inputs
-are `jitsusama.lock-follows.inputs`, and each run adds a line to
+with the commit mycelium's green branch names, the newest whose checks all
+passed, and once main is behind it opens a pull request locking mycelium
+alone there, ready for the merge train, which lands it once its checks pass
+with no person reading it. While one of its own is open ready it opens no
+other, and closing one by hand declines only that rev. One opened over two
+hours ago, or one main's lock moved under, is said stuck: the run fails,
+with a line on stderr naming it, every quarter hour until it lands or is
+closed. Setting
+`jitsusama.lock-follows.ready = false` puts a person back before each lands.
+Its inputs are `jitsusama.lock-follows.inputs`,
+the branch `jitsusama.lock-follows.green` (null follows the newest), and
+each run adds a line to
 `runs.jsonl` in its state folder.
 
 [1]: ../examples/

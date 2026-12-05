@@ -92,11 +92,7 @@ fn a_pain_in_a_cell_kept_apart_is_never_the_keepers_carried_though_a_ledger_quot
         "the budget sheet is broken again",
     )];
     let place = apart_place("quoted-apart", &said);
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-    )
-    .expect("a ledger");
+    place.carrying("the budget sheet is broken again");
     let (_, sent) = run(&place, CELLS, true);
     assert!(
         place.heard().iter().all(|h| !h.carried),
@@ -460,11 +456,7 @@ fn carried_while_none_apart(name: &str) -> Place {
     let place = apart_place(name, &said);
     run(&place, CELLS, false);
     routed(&place, r#""apart":[]"#);
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-    )
-    .expect("a ledger");
+    place.carrying("the budget sheet is broken again");
     run(&place, CELLS, false);
     assert!(
         place

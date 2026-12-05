@@ -19,7 +19,10 @@
 # said in a cell routes.json's `apart` names goes to that cell alone, and
 # to no one once it has ended; the ledgers' keeper never hears of it. A
 # build older than `apart` refuses a routes.json naming it, so take it out
-# before rolling back. It reads the asks and misses ledgers, and writes
+# before rolling back. The keeper routes.json names is sent no note of a
+# pain an owner was sent, and is asked only to steer one heard too late
+# for its owner; a `told` key there is still taken and read for nothing.
+# It reads the misses ledger, never the asks list beside it, and writes
 # into the misses ledger a line for each pain it sent but those kept
 # apart, with his words, kept until its fix runs, and into the
 # harness's needs folder a need for each pain put to a hub, holding the
