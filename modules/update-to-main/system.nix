@@ -2,7 +2,10 @@
 # the machine follows, the system it builds from them, whose signatures
 # count, who may ask, and how to tell the machine is whole after a switch.
 # nixos.nix and darwin.nix add what differs between them and run it as
-# root. src/lib.rs says what it does with an ask.
+# root. src/lib.rs says what it does with an ask. Long because it's one
+# set of options and the one config file they're written to, which the
+# daemon reads whole and refuses on a key it doesn't know, so each option
+# and the line it writes stay together.
 {
   config,
   lib,
