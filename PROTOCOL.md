@@ -6608,9 +6608,10 @@ names of letters by its receptor.
 
 The first source is `changes`, a change under review wherever it is
 hosted. Its unit is `changes/HOST/OWNER/NAME/NUMBER`, the repository
-the unit above it, and a sense of anything beneath a change, or naming
-a field the source has none of, is one it can't answer. Its receptor
-says what a change holds now, a line each:
+the unit above it. A sense of anything beneath a change, of a change
+by no number, naming a field the source has none of, or with a term
+none of whose values its field could hold, is one it can't answer. Its
+receptor says what a change holds now, a line each:
 
 ```json
 {"unit": "changes/git.example/jsama/tern/12",
@@ -6625,7 +6626,7 @@ says what a change holds now, a line each:
 | `draft` | `yes` or `no` |
 | `checks` | `none`, `pending`, `passing` or `failing` |
 | `passing`, `failing`, `pending` | how many checks stand so, a count |
-| `failed` | the names of at most 20 failed checks |
+| `failed` | the names of the failed checks, of which the first 20 as they sort are kept |
 | `review` | `none`, `asked`, `approved` or `changes-asked` |
 | `threads`, `comments` | how many stand unresolved, and how many were said, counts |
 | `conflicts` | `yes`, `no` or `unknown` |
@@ -6638,9 +6639,20 @@ branch, labels, comments and address are no fields, so a receptor has
 no way to say them, and a line that holds any other field, or a value
 its field may not hold, is refused whole: nothing of it is kept, and
 the refusal names the field and never says a value back. A count is a
-number or its digits, below a thousand million. A field a receptor
-leaves out is one it doesn't say at this reading, and stands as it was;
-`ends` is true once the change is merged or closed.
+number or its digits, below a thousand million. A receptor that
+couldn't read a unit may say so as `{"unit": UNIT, "refused": WHY}`,
+which is no line: nothing is kept of it, and its why is never said on.
+
+A field a receptor leaves out is one it doesn't say at this reading,
+and stands as it was, but for the names: a line that says `checks` or
+`failing` and leaves `failed` out says none failed, so a name never
+outlives the failure it was of. `ends` is true once the change is
+merged or closed. Left out, it is taken from `state` where the line
+says one, and a line whose `ends` and `state` disagree is refused.
+
+What is kept is kept one way, however its receptor wrote it, so the
+same state said twice is never read as a change: a time to the second,
+and the names once each in the order they sort.
 
 Each value is kept as a term's value is written, so a sense's terms
 compare with it letter for letter: a count as its digits, a list as
@@ -6648,8 +6660,10 @@ its values. A check's name is a stranger's words. It is cut to its
 first 100 letters, and each letter outside a term's value, a space
 among them, is kept as `_`, as is a `-` it would open with, so
 `build (linux)` is kept as `build_(linux)`. The names are told only to
-a sense that names `failed` in a term, as `on=failed` or
-`failed=lint`; every other sense is told the count `failing` alone.
+a sense that names `failed` in a term: all of them to one that asks
+what changed of them, `on=failed`, and to one that names some,
+`failed=lint`, only those it named. Every other sense is told the
+count `failing` alone.
 
 ### Forages
 
