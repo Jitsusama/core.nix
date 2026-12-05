@@ -20359,6 +20359,259 @@ mod tests {
         );
     }
 
+    /// Runs `machine`'s end of a link over `pipe` as its node does, on
+    /// `store`, sharing `shares`, its machine kept in `dir` and declaring
+    /// that it `costs` money, as a room does, or that it doesn't.
+    fn declaring_end(
+        end: (&Memory, &'static str),
+        pipe: DuplexStream,
+        declaring: (&std::path::Path, bool),
+        shares: Places,
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        end_declaring(end, pipe, declaring, (shares, false))
+    }
+
+    /// [`declaring_end`], of a machine whose way in to the other
+    /// `releases` it or doesn't, as the machine that made it says in
+    /// its hello.
+    fn end_declaring(
+        (store, machine): (&Memory, &'static str),
+        pipe: DuplexStream,
+        (dir, costs): (&std::path::Path, bool),
+        (shares, releases): (Places, bool),
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        std::fs::create_dir_all(dir).expect("its folder");
+        std::fs::write(
+            dir.join("declared.json"),
+            serde_json::to_vec(&declares(costs)).expect("a declaration"),
+        )
+        .expect("what it declares is written");
+        let (store, starting) = (store.clone(), steering(dir));
+        let (reading, writing) = tokio::io::split(pipe);
+        tokio::spawn(async move {
+            let end = Connection {
+                releases,
+                ..connection(reading, writing)
+            };
+            run(store, &member(machine), end, Some(shares), Some(starting)).await
+        })
+    }
+
+    /// Where a machine kept in `dir` keeps quests, with none there yet.
+    fn places_in(dir: &std::path::Path) -> Places {
+        Places {
+            quests: dir.join("quests"),
+            scratch: dir.join("scratch"),
+            home: dir.join("home"),
+            state: dir.join("state"),
+        }
+    }
+
+    /// The ids of `machine`'s living sessions as `store` holds them, in
+    /// their order.
+    fn living_on(store: &Memory, machine: &str) -> Vec<String> {
+        let mut living: Vec<String> = store
+            .presences()
+            .into_iter()
+            .filter(|one| one.lives && one.elsewhere.as_deref() == Some(machine))
+            .map(|one| one.session)
+            .collect();
+        living.sort();
+        living
+    }
+
+    /// A line from the session at `from` to the one at `to`, sent on
+    /// `store`, numbered `n`; what is given back is its id.
+    fn line(store: &Memory, from: &str, to: &str, n: usize) -> String {
+        let id = recent(0, from, n);
+        store.send_here(
+            &id,
+            json!({"id": id, "from": from, "to": [format!("@{to}")], "intent": "fyi",
+                   "text": format!("line {n}")}),
+        );
+        id
+    }
+
+    // Row 30 (259FDF08 1dd9a4c8): two rooms linked to each other carry
+    // their sessions and what one says to another's with no third node
+    // in the path, share no quest, and a room with many lanes tells
+    // another room no more of them than its home would. All three ends
+    // run as a node runs them, none played by hand.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_tells_another_worker_only_the_most_of_its_sessions_and_its_home_all() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let lane = |session: &str| {
+            json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
+                   "state": "listening", "at": jiff::Timestamp::now().to_string()})
+        };
+        let most = stubs::MOST_FROM;
+        let tides: Vec<String> = (0..most + 3).map(|n| format!("tide{n:03}")).collect();
+        for tide in &tides {
+            skiff.start_here(tide, lane(tide), true);
+        }
+        kestrel.start_here("gull01", lane("gull01"), true);
+        let kept = |machine: &str| dir.path().join(machine);
+        // skiff and kestrel each declare a cost, as rooms do; tern, a
+        // lasting machine, declares none, and gave skiff the child.
+        let quests = places_in(&kept("skiff"));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _to_kestrel = declaring_end(
+            (&skiff, "skiff"),
+            near,
+            (&kept("skiff"), true),
+            quests.clone(),
+        );
+        let _kestrel_end = declaring_end(
+            (&kestrel, "kestrel"),
+            far,
+            (&kept("kestrel"), true),
+            places_in(&kept("kestrel")),
+        );
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _to_tern = declaring_end(
+            (&skiff, "skiff"),
+            near,
+            (&kept("skiff"), true),
+            quests.clone(),
+        );
+        let _tern_end = declaring_end(
+            (&tern, "tern"),
+            far,
+            (&kept("tern"), false),
+            top_and_child(&kept("tern"), Some("skiff")),
+        );
+
+        // Sessions cross both ways, and a line and its answer with them.
+        until(&skiff, |store| living_on(store, "kestrel") == ["gull01"]).await;
+        until(&kestrel, |store| living_on(store, "skiff").len() >= most).await;
+        let asked = line(&skiff, "TIDE000", "GULL01", 1);
+        until(&kestrel, |store| store.message(&asked).is_some()).await;
+        let answered = line(&kestrel, "GULL01", "TIDE000", 2);
+        until(&skiff, |store| store.message(&answered).is_some()).await;
+        // The line was sent after every session was, so all kestrel is
+        // told of them it has by now: the first by their ids.
+        assert_eq!(
+            living_on(&kestrel, "skiff"),
+            tides[..most],
+            "a worker is told no more than {most} of another worker's sessions"
+        );
+        // tern, no worker, is told every one, those held back while it
+        // had yet to say what it is among them.
+        until(&tern, |store| living_on(store, "skiff") == tides).await;
+        // So is osprey, the machine that made skiff, though it declares
+        // a cost: the end that made a worker is its home.
+        let osprey = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _to_osprey = declaring_end((&skiff, "skiff"), near, (&kept("skiff"), true), quests);
+        let _osprey_end = end_declaring(
+            (&osprey, "osprey"),
+            far,
+            (&kept("osprey"), true),
+            (places_in(&kept("osprey")), true),
+        );
+        until(&osprey, |store| living_on(store, "skiff") == tides).await;
+
+        // One new, though its id comes first, takes no place from one
+        // kestrel was told.
+        skiff.start_here("aaa000", lane("aaa000"), true);
+        let after = line(&skiff, "TIDE000", "GULL01", 3);
+        until(&kestrel, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            living_on(&kestrel, "skiff"),
+            tides[..most],
+            "a session new here ended none kestrel was told"
+        );
+        // It takes the place of one that ends, ahead of the others left
+        // out, by its id.
+        skiff.start_here("tide010", lane("tide010"), false);
+        until(&kestrel, |store| {
+            living_on(store, "skiff").contains(&"aaa000".to_owned())
+        })
+        .await;
+        let mut told: Vec<String> = tides[..most].to_vec();
+        told.retain(|tide| tide != "tide010");
+        told.insert(0, "aaa000".to_owned());
+        assert_eq!(living_on(&kestrel, "skiff"), told);
+
+        // Nothing of a quest crosses between the two workers: skiff takes
+        // the quest the lasting end gave it, and kestrel, linked with
+        // skiff through as many looks after, takes none of it.
+        let taken = |machine: &str| kept(machine).join("quests").join(CHILD).join("README.md");
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while !taken("skiff").exists() {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(waited.is_ok(), "a worker takes the quest its home gave it");
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !taken("kestrel").exists(),
+            "a worker shared a quest with another worker"
+        );
+    }
+
+    // A link that opens again knows nothing of what the last told, so
+    // it tells by ids alone, and its Have names every session living
+    // here. One the last link told that has no place now ends at the
+    // far end, where it would stand out of reach for as long as the
+    // link does, and past its end here (our council, 5 December 2026).
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_linking_another_again_ends_there_what_it_now_leaves_out() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        let lane = |session: &str| {
+            json!({"session": session, "addresses": [session.to_uppercase()], "groups": [],
+                   "state": "listening", "at": jiff::Timestamp::now().to_string()})
+        };
+        let most = stubs::MOST_FROM;
+        let tides: Vec<String> = (0..most).map(|n| format!("tide{n:03}")).collect();
+        for tide in &tides {
+            skiff.start_here(tide, lane(tide), true);
+        }
+        kestrel.start_here("gull01", lane("gull01"), true);
+        let kept = |machine: &str| dir.path().join(machine);
+        // Each declares a cost, as rooms do.
+        let linked = || {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let end = |store, machine, pipe| {
+                let places = places_in(&kept(machine));
+                declaring_end((store, machine), pipe, (&kept(machine), true), places)
+            };
+            (end(&skiff, "skiff", near), end(&kestrel, "kestrel", far))
+        };
+        let (to_kestrel, kestrel_end) = linked();
+        until(&kestrel, |store| living_on(store, "skiff") == tides).await;
+        // One new, though its id comes first, has no place while every
+        // one told lives.
+        skiff.start_here("aaa000", lane("aaa000"), true);
+        let before = line(&skiff, "TIDE000", "GULL01", 1);
+        until(&kestrel, |store| store.message(&before).is_some()).await;
+        assert_eq!(
+            living_on(&kestrel, "skiff"),
+            tides,
+            "a session new here ended none kestrel was told"
+        );
+        // A link marks its machine out of reach as it leaves, so skiff's
+        // end goes first and kestrel's leaves on its own.
+        to_kestrel.abort();
+        let _ = tokio::time::timeout(PATIENCE, kestrel_end)
+            .await
+            .expect("kestrel's end leaves once skiff's has");
+        let _linked_again = linked();
+        let again = line(&skiff, "TIDE000", "GULL01", 2);
+        until(&kestrel, |store| store.message(&again).is_some()).await;
+        let mut told = tides[..most - 1].to_vec();
+        told.insert(0, "aaa000".to_owned());
+        assert_eq!(
+            living_on(&kestrel, "skiff"),
+            told,
+            "{}, told by the link before and with no place in this one, ended at kestrel",
+            tides[most - 1]
+        );
+    }
+
     // A machine is let go once it says it has handed over. A worker that
     // shares no quest with an end has handed it nothing, so it tells that
     // end nothing of the kind until it shares with it.
