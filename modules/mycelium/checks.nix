@@ -3262,11 +3262,11 @@ onLinux {
   # but root could write the file. A machine opening nothing names no file,
   # and what is no unit by mycelium's grammar is refused as the machine is
   # built: the node would shut the whole table over it, with nothing failing.
-  # Each list stays a list of strings by its type, which a repository built
-  # on core reads before it sets one.
+  # Each list stays an option of its own, a list of strings by its type,
+  # which a repository built on core reads before it sets one.
   mycelium-node-reads-its-senses-from-the-store =
     holds "mycelium-node-reads-its-senses-from-the-store"
-      "A node of a machine opening units to its cells' senses, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding its three lists, one opening nothing is given a file, what mycelium reads as no unit is taken, or a list is no longer typed a list of strings."
+      "A node of a machine opening units to its cells' senses, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding its three lists, one opening nothing is given a file, what mycelium reads as no unit is taken, or a list is no longer an option of its own typed a list of strings."
       (
         let
           opened = {
@@ -3312,18 +3312,19 @@ onLinux {
               && lib.hasPrefix "jitsusama.mycelium.senses names what mycelium reads as no unit" check.message
               && lib.hasInfix ": ${said}. " check.message
             ) (linux (both // { senses.unfenced = [ said ]; })).assertions;
-          # What each list's type says it is, which a repository built on
-          # core reads before setting one.
-          lists =
-            (machine.linux.options.home-manager.users.type.getSubOptions [ ])
-            .jitsusama.mycelium.senses.type.getSubOptions
-              [ ];
+          # The lists as a repository built on core finds them: it sets one
+          # only where it is declared an option under `senses` whose type
+          # says it is a list of strings, so a table declared as one option
+          # would leave that repository's units shut with nothing failing.
+          lists = (machine.linux.options.home-manager.users.type.getSubOptions [ ]).jitsusama.mycelium.senses;
         in
-        lib.all (list: lists.${list}.type.description == "list of string") [
-          "open"
-          "fenced"
-          "unfenced"
-        ]
+        lib.all
+          (list: lib.isOption (lists.${list} or null) && lists.${list}.type.description == "list of string")
+          [
+            "open"
+            "fenced"
+            "unfenced"
+          ]
         && given (linuxWords onLinux.mycelium) == holding "linux"
         && given (linuxWords onLinux.mycelium-other) == holding "linux"
         && given onMac.mycelium.config.ProgramArguments == holding "mac"

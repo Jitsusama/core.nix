@@ -18,43 +18,36 @@ let
     builtins.match "[a-z]{1,16}(/[A-Za-z0-9._][A-Za-z0-9._-]{0,99}){1,8}" said != null
     && builtins.stringLength said <= 256
     && lib.all (part: builtins.match "[.]+" part == null) (lib.splitString "/" said);
-  # Each list is plain strings, which a repository built on core can set
+  # Each list is an option of its own holding plain strings, so a
+  # repository built on core can see that the list is there and set it
   # from a list of its own without core's type; what is no unit is refused
   # below, as the machine is built.
   units =
-    to:
+    to: example:
     lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "The units open to ${to}, each with everything beneath it.";
+      inherit example;
+      description = ''
+        The units of outside sources open to ${to}, in every realm this
+        machine joins: a unit is `source/part/part`, such as a
+        repository's changes as `changes/HOST/OWNER/NAME`, and naming one
+        opens it and everything beneath it. A sense grants no reading, so
+        the list names only what every cell so fenced could read itself.
+        A unit that neither this list nor the others under `senses` name
+        is shut, and so is every unit while none is named. The node reads
+        them as it starts, and no switch restarts a Linux node, so a
+        change holds from its next start. mycelium's PROTOCOL.md says how
+        a cell's fence is judged.
+      '';
     };
   named = cfg.senses.open ++ cfg.senses.fenced ++ cfg.senses.unfenced;
 in
 {
-  options.senses = lib.mkOption {
-    type = lib.types.submodule {
-      options = {
-        open = units "every cell, whatever its fence";
-        fenced = units "a cell that isn't strictly fenced";
-        unfenced = units "a cell in no fence";
-      };
-    };
-    default = { };
-    example = {
-      open = [ "changes/git.example/someone" ];
-      unfenced = [ "changes/forge.example" ];
-    };
-    description = ''
-      The units of outside sources this machine's cells may sense, in every
-      realm it joins: a unit is `source/part/part`, such as a repository's
-      changes as `changes/HOST/OWNER/NAME`, and naming one opens it and
-      everything beneath it. A sense grants no reading, so each list names
-      only what every cell so fenced could read itself. A unit no list
-      names is shut, and so is every unit while none is named. The node
-      reads the table as it starts, and no switch restarts a Linux node,
-      so a change holds from its next start. mycelium's PROTOCOL.md says
-      how a cell's fence is judged.
-    '';
+  options.senses = {
+    open = units "every cell, whatever its fence" [ "changes/git.example/someone" ];
+    fenced = units "a cell that isn't strictly fenced" [ "changes/git.example/someone/tern" ];
+    unfenced = units "a cell in no fence" [ "changes/forge.example" ];
   };
 
   # The person's table from the store, as the stimuli table is: the node
