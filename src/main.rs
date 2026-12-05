@@ -1810,6 +1810,15 @@ struct Sharing {
     /// at 120 or under it is given 30.
     #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
     within: u64,
+    /// Gives `--to`, a worker, a seat on the quest: what a session
+    /// there writes of its record comes home, as with `--write`, and
+    /// it is sent what a worker left the quest only to read is, so
+    /// nothing of its scratch unasked, its handover among it, and no
+    /// attachment over 256 KiB. A machine given the quest with
+    /// `--write` stays given it whole, which the share says; `--write`
+    /// gives a seat the rest, and `--read` takes its writing back.
+    #[arg(long, requires = "to", conflicts_with_all = ["write", "read", "attachments"])]
+    seat: bool,
     #[command(flatten)]
     given: Given,
 }
@@ -1862,8 +1871,11 @@ impl Given {
 enum Gift {
     /// As it stands: to read, or to write where it was given so before.
     Stands,
-    /// To write as well as read.
+    /// To write as well as read, whole.
     Write,
+    /// A seat: to write its record, sent what a reader is, where it
+    /// wasn't given it whole before.
+    Seat,
     /// Only to read, taking back the writing it was given, and the
     /// attachments it was given whole.
     Read,
@@ -1873,7 +1885,8 @@ enum Gift {
 
 /// A share's answer: what its wait found, and as `writing` what stands
 /// of the machine's writing as the share answers, where there is any to
-/// speak of ([`writing_left`]), and as `attachments`, `given` where its
+/// speak of ([`writing_left`]), `seat` of one given a seat and `given`
+/// of one given the quest whole, and as `attachments`, `given` where its
 /// mark says then that it is given the quest's attachments whole.
 #[derive(serde::Serialize)]
 struct Shared<'a> {
@@ -5507,9 +5520,11 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         scratch,
         to,
         within,
+        seat,
         given,
         ..
     } = sharing;
+    let gift = if seat { Gift::Seat } else { given.gift() };
     let (_, membership, shares) = open(here, realm)?;
     let Some(to) = to else {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
@@ -5521,7 +5536,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         (Ok(Reached::refused(&quest, &to, why)), None)
     } else {
         let within = std::time::Duration::from_secs(within);
-        let what = (quest.clone(), scratch, given.gift());
+        let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), within, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
@@ -5539,11 +5554,39 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the machine `to` is marked as writing `quest`, read only where
-/// `to` is one folder's name, so no mark is read outside the gifts'.
+/// Whether the machine `to` is marked as writing `quest`, whole or as a
+/// seat, read only where `to` is one folder's name, so no mark is read
+/// outside the gifts'.
 fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
     let name = std::path::Component::Normal(to.as_ref());
-    Path::new(to).components().eq([name]) && shares.given_to_write(to, quest)
+    let marked = || shares.given_to_write(to, quest) || shares.given_a_seat(to, quest);
+    Path::new(to).components().eq([name]) && marked()
+}
+
+/// Says on stderr what a share that takes no writing back leaves of
+/// the writing it found the machine `to` given of `quest`: one that
+/// names none, that it stays, whole or a seat; and one that asked
+/// `--seat` of a machine given the quest whole, that it stays whole,
+/// a seat being less, with what narrows it. A seat asked of a seat
+/// is said nothing.
+fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
+    let seated = shares.given_a_seat(to, quest);
+    match (gift, seated) {
+        (Gift::Seat, true) => {}
+        (Gift::Seat, false) => tell!(
+            "mycelium: {quest} stays given to {to} to write whole, as it was: --seat \
+             narrows no writing. `mycelium share {quest} --to {to} --wait --read` takes \
+             it back, and --seat after that gives the seat alone"
+        ),
+        (_, true) => tell!(
+            "mycelium: {quest} stays given to {to} as a seat, as it was: a share takes \
+             its writing back only with --read"
+        ),
+        (_, false) => tell!(
+            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
+             the writing back only with --read"
+        ),
+    }
 }
 
 /// Shares `quest` with its `scratch` and gives it to the machine `to` as
@@ -5557,7 +5600,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// them yet, once the quest is shared. A machine given the quest to
 /// write while that sharing waited, as a carry of it does, is left
 /// writing it and given no attachments apart, a writer being sent
-/// them all: [`writing_left`] says so as the share answers.
+/// them all: [`writing_left`] says so as the share answers. `--seat`
+/// gives a seat once the quest is shared, to a machine not given it
+/// whole, and `--write` gives a seat the rest, which the mark's
+/// writer says.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5596,9 +5642,14 @@ fn given_as(
                  machine from now"
             );
         }
-        Gift::Stands if writes_it(shares, to, quest) => tell!(
-            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
-             the writing back only with --read"
+        Gift::Stands | Gift::Seat if writes_it(shares, to, quest) => {
+            writing_stays(shares, (to, quest), gift);
+        }
+        // The seat's mark is written over the attachments', a seat
+        // being sent what a plain reader is.
+        Gift::Seat if shares.given_attachments(to, quest) => tell!(
+            "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
+             given a seat: those over 256 KiB stay on this machine from now"
         ),
         _ => {}
     }
@@ -5631,10 +5682,11 @@ fn given_as(
         return Ok(());
     }
     shares.offer_to(to, quest, scratch)?;
-    if matches!(gift, Gift::Write) {
-        shares.give_to_write(to, quest)?;
+    match gift {
+        Gift::Write => shares.give_to_write(to, quest),
+        Gift::Seat => shares.give_a_seat(to, quest),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// Says on stderr, as a share that offered a quest still shared
@@ -5661,6 +5713,12 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         return;
     }
     let (to, quest) = (&reached.machine, &reached.quest);
+    let seated = writing == Some("seat");
+    let how = if seated {
+        format!("a seat on {quest}")
+    } else {
+        format!("{quest} only to read")
+    };
     let mut node = reached::Node::new(socket.to_owned());
     let linked = match reached.reason {
         Some(Reason::NoNode) => None,
@@ -5673,17 +5731,21 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         .map(|folder| format!("{folder:?}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let writes = "--write sends a worker the scratch, and takes home what it writes of the \
-                  quest's record";
+    let writes = if seated {
+        "--write sends a worker the scratch as well"
+    } else {
+        "--write sends a worker the scratch, and takes home what it writes of the \
+         quest's record"
+    };
     match worker {
         Some((true, _)) => tell!(
-            "mycelium: {to}, a worker, is given {quest} only to read, so it is sent \
+            "mycelium: {to}, a worker, is given {how}, so it is sent \
              nothing of its scratch unasked, and what the answer lists as shared stays \
              on this machine: {folders}. {writes}"
         ),
         Some((false, true)) => {}
         _ => tell!(
-            "mycelium: {to} is given {quest} only to read, and whether it is a worker \
+            "mycelium: {to} is given {how}, and whether it is a worker \
              isn't known here: a worker given a quest so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
@@ -5802,7 +5864,11 @@ fn writing_left(
              --read` takes it back"
         );
     }
-    Some("given")
+    Some(if marks.given_a_seat(to, quest) {
+        "seat"
+    } else {
+        "given"
+    })
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every

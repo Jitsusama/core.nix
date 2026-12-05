@@ -294,7 +294,11 @@ impl Places {
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
     /// machine's copy and otherwise put beside it, never its harness log
-    /// and never a deletion. Giving it again with
+    /// and never a deletion. It is given whole: the worker is sent the
+    /// quest's scratch and each attachment as well, which a carry's
+    /// session starts from, and a worker given a seat
+    /// ([`Self::give_a_seat`]) is given the rest so, which the log
+    /// says. Giving it again with
     /// [`Self::give`] takes the writing back; sharing it again with
     /// [`Self::offer_to`] doesn't.
     ///
@@ -308,14 +312,62 @@ impl Places {
         if may_be_machine(worker) && self.given_to_write(worker, id) {
             return Ok(());
         }
+        // A seat's mark is written over where it stands, for the same
+        // reason, and never without a word of it.
+        if self.given_a_seat(worker, id) {
+            fs::write(self.given_to(worker).join(id), WRITES)?;
+            said!(
+                "{id} is given to {worker} whole from now, where it was given a seat on \
+                 it: it is sent the quest's scratch, its handover among it, and each \
+                 attachment, as a worker given a quest to write is"
+            );
+            return Ok(());
+        }
         self.give(worker, id)?;
         fs::write(self.given_to(worker).join(id), WRITES)
     }
 
-    /// Whether quest `id` was given to worker `worker` to write.
+    /// Whether quest `id` was given to worker `worker` to write, whole
+    /// ([`Self::give_to_write`]): never of one given a seat on it
+    /// ([`Self::given_a_seat`]), which writes its record all the same.
     #[must_use]
     pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
+    }
+
+    /// Gives worker `worker` a seat on quest `id`: what it writes of the
+    /// quest's record comes home as from one given it to write
+    /// ([`Self::give_to_write`]), and it is sent what a worker given the
+    /// quest only to read is, so nothing of its scratch unasked, its
+    /// handover among it, and no attachment past [`READER_LARGEST`]
+    /// ([`home_from_a_reader`]). A session seated on a room to work a
+    /// quest writes its record and needs no carry's handover, which
+    /// held 133 MB on 5 December. One given the quest to write whole
+    /// stays given so, since a seat is less: only [`Self::give`]
+    /// takes that writing back. Giving it again with [`Self::give`]
+    /// takes the seat's writing back too; sharing it again with
+    /// [`Self::offer_to`] doesn't.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::give`], or when the mark can't be written.
+    pub fn give_a_seat(&self, worker: &str, id: &str) -> io::Result<()> {
+        // Either mark is left as it stands, as a writer's is.
+        let stands = self.given_a_seat(worker, id) || self.given_to_write(worker, id);
+        if may_be_machine(worker) && stands {
+            return Ok(());
+        }
+        self.give(worker, id)?;
+        fs::write(self.given_to(worker).join(id), SEATED)
+    }
+
+    /// Whether worker `worker` was given a seat on quest `id`
+    /// ([`Self::give_a_seat`]): never where `worker` can't be a
+    /// machine's name, so no mark is read outside the gifts' folder.
+    #[must_use]
+    pub fn given_a_seat(&self, worker: &str, id: &str) -> bool {
+        let mark = || fs::read(self.given_to(worker).join(id));
+        may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == SEATED)
     }
 
     /// Gives quest `id` to worker `worker` to read, as [`Self::give`]
@@ -588,14 +640,15 @@ impl Places {
     /// it, to a room where a seat may write one. So does one given its
     /// attachments whole ([`Self::give_attachments`]), which a share
     /// that says nothing of them takes back no more than it does
-    /// writing.
+    /// writing, and one given a seat on it ([`Self::give_a_seat`]).
     ///
     /// # Errors
     ///
     /// As [`Self::offer`], or when the gift can't be marked.
     pub fn offer_to(&self, to: &str, quest: &str, scratch: &[String]) -> io::Result<String> {
         let said = self.offer(quest, scratch)?;
-        let stands = |to: &str| self.given_to_write(to, quest) || self.given_attachments(to, quest);
+        let writes = |to: &str| self.given_to_write(to, quest) || self.given_a_seat(to, quest);
+        let stands = |to: &str| writes(to) || self.given_attachments(to, quest);
         if may_be_machine(to) && stands(to) {
             return Ok(said);
         }
@@ -721,6 +774,10 @@ const WRITES: &[u8] = b"write\n";
 /// worker to read with its attachments whole
 /// ([`Places::give_attachments`]).
 const ATTACHED: &[u8] = b"attachments\n";
+
+/// What a quest's mark under `given` holds when its worker was given
+/// a seat on it ([`Places::give_a_seat`]).
+const SEATED: &[u8] = b"seat\n";
 
 /// How many files of a worker's may be staged here in pieces before
 /// each no ask awaits now is dropped ([`Exchange::room_for`]): two
@@ -1857,10 +1914,21 @@ impl Exchange {
     }
 
     /// Whether quest `id` was given to the other end, a worker, to write
-    /// ([`Places::give_to_write`]), so what it writes of the quest's
+    /// ([`Places::give_to_write`]) or as a seat
+    /// ([`Places::give_a_seat`]), so what it writes of the quest's
     /// record is asked for ([`Self::written_by_worker`]) and taken
     /// ([`Self::take_whole`]).
     fn writes(&self, id: &str) -> bool {
+        let to = &self.other;
+        self.worker && (self.places.given_to_write(to, id) || self.places.given_a_seat(to, id))
+    }
+
+    /// Whether quest `id` was given to the other end, a worker, whole
+    /// ([`Places::give_to_write`]), so nothing of it stays home from
+    /// that worker as from one given it only to read
+    /// ([`Self::stays_home`]): a worker given a seat on it
+    /// ([`Places::give_a_seat`]) writes it and is sent what a reader is.
+    fn sent_whole(&self, id: &str) -> bool {
         self.worker && self.places.given_to_write(&self.other, id)
     }
 
@@ -3754,7 +3822,7 @@ impl Exchange {
             if !files.is_empty() || anew {
                 holds.extend(holds_of(&id, files));
             }
-            let reads = self.worker && !self.writes(&id);
+            let reads = self.worker && !self.sent_whole(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
         }
         // Which folders are shared is said first, so the other end carries
@@ -3850,7 +3918,8 @@ impl Exchange {
         // attachments once it is given those whole.
         // They are let go only once the look that says them stands
         // ([`Self::look_quests`]), so a look that fails says them again.
-        let reads = self.worker && !self.writes(id);
+        // A worker given a seat is left what a reader is.
+        let reads = self.worker && !self.sent_whole(id);
         let attached = reads && self.places.given_attachments(&self.other, id);
         let given = self.home.get_mut(id).map(|home| {
             if reads {
@@ -3961,7 +4030,7 @@ impl Exchange {
     /// ([`Self::stays_home`]).
     fn unsent(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         self.withheld_for_size(id, quest, ledger, key)
-            || self.worker && !self.writes(id) && self.stays_home(id, quest, ledger, key)
+            || self.worker && !self.sent_whole(id) && self.stays_home(id, quest, ledger, key)
     }
 
     /// Keeps file `key` of quest `id`, asked for and sent nothing, with
@@ -3979,17 +4048,22 @@ impl Exchange {
     fn asked_at_home(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) {
         let stands = |entry: &Entry| entry.hash.is_some();
         if self.worker
-            && !self.writes(id)
+            && !self.sent_whole(id)
             && ledger.files.get(key).is_some_and(stands)
             && self.stays_home(id, quest, ledger, key)
         {
+            let (how, whole) = if self.writes(id) {
+                ("a seat on the quest", "to write whole")
+            } else {
+                ("the quest only to read", "to write")
+            };
             let kept = self.home.entry(id.to_owned()).or_default();
             kept.keys.insert(key.to_owned());
             if !std::mem::replace(&mut kept.asked, true) {
                 said!(
-                    "{} of {}, asked for by {}, a worker given the quest only to read, \
+                    "{} of {}, asked for by {}, a worker given {how}, \
                      is not sent it, nor is any other it asks for that stays home from \
-                     a reader, of which no more is said: given the quest to write, it \
+                     a reader, of which no more is said: given the quest {whole}, it \
                      is said each",
                     crate::declared::controls_escaped(key),
                     crate::declared::controls_escaped(id),
@@ -4029,6 +4103,11 @@ impl Exchange {
         if home.is_empty() {
             return said;
         }
+        let (how, whole) = if self.writes(id) {
+            ("a seat on it", "to write whole")
+        } else {
+            ("it only to read", "to write")
+        };
         let kept = self.home.entry(id.to_owned()).or_default();
         kept.keys.extend(home.keys().cloned());
         if kept.logged.replace(attached) != Some(attached) {
@@ -4046,8 +4125,8 @@ impl Exchange {
             };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read, as does each that joins them, unsaid: {kinds}; given it \
-                 to write, it is said them as any worker is",
+                 {how}, as does each that joins them, unsaid: {kinds}; given it \
+                 {whole}, it is said them as any worker is",
                 home.len(),
                 crate::declared::controls_escaped(id),
                 home.keys().filter_map(length).sum::<u64>(),
@@ -12800,6 +12879,79 @@ mod tests {
         );
         let said = holds_said(&mut near);
         assert!(said.is_empty(), "and said them at no look after: {said:?}");
+    }
+
+    // On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
+    // given it only to read, so nothing its seat wrote of the record
+    // came home; the one gift that takes a worker's writing home was
+    // the carry's, which sends the handover with it, 133 MB of one
+    // that day up the home line. A seat's gift takes home what the
+    // worker writes of the record and sends it what a reader is sent:
+    // neither the handover nor an attachment past 256 KiB. A share
+    // that says nothing of writing leaves it, and given the quest to
+    // write whole, the worker is sent the rest.
+    #[test]
+    fn a_share_that_seats_gives_writing_and_sends_no_handover() {
+        let (skiff, _) = read_by_tern(&[("note.md", 6)]);
+        let large = gallery(&skiff, 1, false);
+        let mark = skiff.places.given_to("tern").join(QUEST);
+        fs::write(&mark, "seat\n").expect("marked");
+        let tern = Machine::new("tern");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        let note = handed("note.md");
+
+        let before = crate::lines::said().len();
+        talk(&mut near, &mut far);
+        assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
+        let handover = tern.places.scratch.join(QUEST).join(HANDOVER);
+        assert!(
+            !handover.join("skiff/note.md").exists()
+                && !tern.places.record(QUEST).join("attachments").exists(),
+            "a seat is sent neither the handover nor a large attachment"
+        );
+        assert!(
+            sent(&mut near, &large).is_empty() && sent(&mut near, &note).is_empty(),
+            "nor is either sent when asked"
+        );
+        let told = stay_home_said(before);
+        assert!(
+            matches!(told.as_slice(), [line] if line.contains("a worker given a seat on it")),
+            "the log says once what stays home from a seat, as a seat: {told:?}"
+        );
+
+        tern.write("README.md", "# Given, then written on tern\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&skiff, QUEST).as_deref(),
+            Some("# Given, then written on tern\n"),
+            "what the seat wrote of the record comes home"
+        );
+
+        skiff
+            .places
+            .offer_to("tern", QUEST, &[])
+            .expect("shared again");
+        assert_eq!(
+            fs::read(&mark).expect("a mark"),
+            b"seat\n",
+            "a share that says nothing of writing leaves the seat"
+        );
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write whole");
+        assert_eq!(
+            fs::read(&mark).expect("a mark"),
+            b"write\n",
+            "given to write as a carry gives it, the seat is given the quest whole"
+        );
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(&large) && said.contains(&note),
+            "and is said what stayed home: {said:?}"
+        );
     }
 
     // On 5 December each of five rooms that only read

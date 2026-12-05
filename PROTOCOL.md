@@ -2123,7 +2123,29 @@ shares the quest, so one refused or held up after has taken it back
 all the same, and what the worker wrote that this machine hadn't
 taken by then comes no longer. The share's answer says which stands,
 as `writing`, and a share with neither flag that finds a machine
-writing says on stderr that it leaves it so. A
+writing says on stderr that it leaves it so. A worker given a quest
+to write so is given it whole, its scratch and each attachment with
+its record, as a carried session starts from its handover. `--seat`
+in `--write`'s place gives it a seat: its mark in `given` holds the
+one line `seat`, ended as a line is, what it writes of the quest's
+record is taken as a writer's is, and it is sent what a worker left
+to read is, as the rest of this paragraph says of one, so a session
+seated there to work the quest writes its record home and is sent
+no handover. `--seat` is taken with none of `--write`, `--read` and
+`--attachments`, and its mark is written over one that gave the
+machine the attachments whole, which stderr says. A share that says
+nothing of writing leaves a seat
+as it leaves a writer, saying so on stderr, and `--read` takes its
+writing back the same way. A machine given the quest whole stays
+given so by a `--seat`, which never narrows a writing: stderr says
+that it stands and that `--read` takes it back. `--write`, and a
+carry of the quest to that machine, give a seat the rest: the mark
+is written over where it stands, never empty between, a line on
+stderr says the quest is given whole from then, and the worker is
+said what stayed home at the next look that stands. A build from
+before the seat's mark reads it as a reader's, takes nothing that
+worker writes, and writes it empty at its next share to that
+machine. A
 worker given a quest, but not to write, reads it, and is sent
 nothing of the quest's scratch, its handover or a folder named,
 which holds the carries of the seats that write it and what they
@@ -2147,6 +2169,8 @@ that is no worker, nothing, since it is sent the scratch whatever
 its mark; and where the node says neither or doesn't answer, what
 a worker would be left without. It says too that `--write` sends
 a worker the scratch and takes home what it writes of the record.
+Of a machine given a seat it says the same, as a seat, and that
+`--write` sends the scratch as well.
 A share refused, or of a quest stopped or ended, says none of it.
 A file of over 16 MiB
 that stays home so is judged by this rule alone, and the log says
@@ -2155,7 +2179,8 @@ stay home and their bytes in all at the first look that leaves one
 home, and nothing of those that join them later, until the link
 ends, says the quest to that worker no longer, or has said them to
 it, given the quest to write, or given its attachments where those
-were all that stayed. Given the quest to write, as a carry
+were all that stayed. Of a worker given a seat the line says so,
+in place of that it only reads. Given the quest to write, as a carry
 and a lane's start give a seat its own quest, the worker is said
 each of them at the next look that stands, as any worker given it
 to write is, so one of over 16 MiB that no carry names is withheld
@@ -3060,9 +3085,11 @@ the quest was offered:
 
 Either line says too what stands of the machine's writing as the
 share answers, as `writing`, where there is any to speak of: `given`
-where the machine's mark says then that it writes the quest, whether
-this share gave it so, one before it did, a carry did, or another
-gave it again while this one waited; and `taken-back` where this
+where the machine's mark says then that it writes the quest whole,
+whether this share gave it so, one before it did, a carry did, or
+another gave it again while this one waited; `seat` where the mark
+says then that it is given a seat, by this share's `--seat` or one
+before it; and `taken-back` where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.
 One held up that asked `--write` or `--attachments` ends as it
