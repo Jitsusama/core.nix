@@ -30,6 +30,11 @@ area, each a module of `tests.rs` that shares its helpers:
   over the link it dialled, answers as it started it, and refuses a lend
   for another quest, one asked wrongly, or one where it borrows from no
   machine.
+- `omni.rs`: what a worker's message carries for its harness alone.
+  One `omni` object, kept as said within its bounds, in bytes and
+  in how deep it nests; nothing in it is read as the message's own,
+  and one that is no object or past a bound refuses the message,
+  saying nothing it held.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
