@@ -250,7 +250,10 @@ fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
     const BELOW: &str = "QEST-20261116-BELOW1";
     const UNREAD: &str = "QEST-20261116-UNREAD";
     const UNDER_IT: &str = "QEST-20261116-UNDRIT";
-    const THEIRS: &str = "QEST-20261116-THEIRS";
+    const MIDWAY: &str = "QEST-20261116-MIDWAY";
+    const MARKED: &str = "QEST-20261116-MARKED";
+    const LOWER: &str = "QEST-20261116-LOWER1";
+    const LOWEST: &str = "QEST-20261116-LOWEST";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let places = kept(dir.path());
     let reached = |id: &str| reaches(&places, "tern", id);
@@ -287,12 +290,18 @@ fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
         !reached(UNREAD) && !reached(UNDER_IT),
         "a mark that can't be read is one"
     );
-    // A README a worker wrote reaches nothing, whatever it says of the
-    // mark: here it says no word for its documents.
-    quest(&places, THEIRS, Some(GIVEN));
-    let mut held = places.ledgers().hold(THEIRS).expect("its ledger held");
-    let theirs = held.ledger.written.entry("osprey".to_owned()).or_default();
-    theirs.insert("README.md".to_owned(), 1);
-    held.keep().expect("its ledger kept");
-    assert!(!reached(THEIRS), "a worker's README is no word on the mark");
+    // Every quest between is read for its mark, not the nearest alone:
+    // a marked quest stands neither next to the quest given nor next to
+    // the one asked for.
+    quest(&places, MIDWAY, Some(GIVEN));
+    written(
+        MARKED,
+        format!("---\nparent: {MIDWAY}\ndocuments: home\n---\n"),
+    );
+    quest(&places, LOWER, Some(MARKED));
+    quest(&places, LOWEST, Some(LOWER));
+    assert!(
+        reached(MIDWAY) && !reached(MARKED) && !reached(LOWER) && !reached(LOWEST),
+        "nothing is reached through a marked quest, however far under it or the quest given"
+    );
 }
