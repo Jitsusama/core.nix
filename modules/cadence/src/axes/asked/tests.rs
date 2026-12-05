@@ -386,6 +386,45 @@ fn a_must_wears_the_failed_mark_only_past_an_outside_time() {
     );
 }
 
+/// What a must copies is its session's own text, which no row showed:
+/// at #8246's head he copied a key he couldn't read, line breaks and
+/// all (its round, F14).
+#[test]
+fn a_must_shows_the_key_it_copies_on_one_line_and_copies_nothing_where_it_has_none() {
+    let filed = "filed by HOLDER with `cadence owe`, with no outside time";
+    let ledger = [
+        entry("docs:\n  note", "HOLDER", filed, NOON),
+        entry(" ", "HOLDER", filed, NOON),
+    ];
+    let (rows, _) = shown(&open(Vec::new(), &ledger, NOON), &["HOLDER"], &[], &[]);
+    let talk = json!({"key": "verb:agent:talk", "ask": {"ask": "talk", "address": "HOLDER"}});
+    let owner = json!({"label": "owner", "value": "HOLDER"});
+    let read = |row: &Value| {
+        (
+            row["key"].clone(),
+            row["acts"].clone(),
+            row["drawer"]["nerd"].clone(),
+        )
+    };
+    assert_eq!(
+        [read(&rows[1]), read(&rows[2])],
+        [
+            (
+                json!("row:asked:HOLDER:must:docs: note"),
+                json!([talk, {"key": "verb:copy", "copy": "docs: note"}]),
+                json!([owner, {"label": "key", "value": "docs: note"}]),
+            ),
+            (
+                json!("row:asked:HOLDER:must:"),
+                json!([talk]),
+                json!([owner]),
+            ),
+        ],
+        "a must's drawer didn't show the key it copies, on one line, or one with no key \
+         copied nothing for him to say"
+    );
+}
+
 /// A session chooses the owner it files a must under, as it chooses its
 /// key: at #8227's merged head a must filed under a seat his order
 /// covers led the list at that seat's rank (its light round, F37, F46).
@@ -430,6 +469,7 @@ fn no_owner_as_written_lands_on_another_rows_key() {
     let said = vec![
         pain("HOLDER", 5, "his"),
         pain("holder:5", 6, "an owner written as a row inside a seat"),
+        pain("holder%3A5", 9, "an owner written as that seat's own key"),
         pain("none", 7, "an owner written as nobody"),
         pain("", 8, "nobody answers this"),
     ];
@@ -440,6 +480,8 @@ fn no_owner_as_written_lands_on_another_rows_key() {
         served,
         [
             "row:asked:HOLDER",
+            "row:asked:HOLDER%253A5",
+            "row:asked:HOLDER%253A5:9",
             "row:asked:HOLDER%3A5",
             "row:asked:HOLDER%3A5:6",
             "row:asked:HOLDER:5",
@@ -448,7 +490,8 @@ fn no_owner_as_written_lands_on_another_rows_key() {
             "row:asked:none",
             "row:asked:none:8",
         ],
-        "an owner holding a colon, or the word none, took another row's key"
+        "an owner holding a colon, a seat's key as written, or the word none, took \
+         another row's key"
     );
 }
 
