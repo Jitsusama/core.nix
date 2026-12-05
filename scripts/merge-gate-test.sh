@@ -4,9 +4,8 @@
 # at it, and one that doesn't hold main, or lacks such a check there, or
 # raises a count that only falls, is refused, saying why; and main may be
 # taken once the checks left for it passed there too. A rise in what
-# waits has cases of
-# its own, in merge-gate-rise-test.sh, and the merge train its own, in
-# merge-train-test.sh.
+# waits has cases of its own, in merge-gate-rise-test.sh, and the merge
+# train its own, in merge-train-test.sh.
 #
 #   merge-gate-test.sh GATE COUNTS
 set -euo pipefail
