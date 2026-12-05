@@ -29,6 +29,7 @@ use crate::{DAY, holders, write_whole};
 
 pub mod gone;
 pub mod hubs;
+pub mod order;
 pub mod shown;
 
 /// One finding as the ledger keeps it.
@@ -502,7 +503,8 @@ pub(crate) mod tests {
     /// The lines late findings give with no hub standing, as every late
     /// finding was told before hubs, no owner answering.
     pub(crate) fn late(ledger: &mut [Entry], now: i64) -> Vec<String> {
-        hubs::put_late(ledger, &[], |_| true, |_| true, |_| false, now).1
+        let (_, lines) = hubs::put_late(ledger, &[], |_| true, |_| true, |_| false, now);
+        lines.into_iter().map(|l| l.text).collect()
     }
 
     pub(crate) fn found(key: &str) -> Finding {

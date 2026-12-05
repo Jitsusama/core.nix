@@ -21,6 +21,7 @@ use jiff::tz::TimeZone;
 use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
+use crate::findings::order::{self, Place};
 use crate::findings::{gone, hubs};
 use crate::gate;
 use crate::health;
@@ -35,11 +36,13 @@ use crate::{DAY, command, message, write_whole};
 /// Whom the day is told to: the orchestrator its note, each owner its
 /// findings by the prefix of their keys, and the watcher what no owner has.
 /// None of them given, as when Joel types it, the note is only printed.
+/// What no hub takes is said highest in Joel's `order` first.
 #[derive(Default)]
 pub struct Told {
     pub orchestrator: Option<String>,
     pub watcher: Option<String>,
     pub owners: BTreeMap<String, String>,
+    pub order: Vec<Place>,
 }
 
 /// Reads, keeps and judges the day that ends at `now`, brings the ledger
@@ -101,7 +104,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     // A typed run tells nobody, so it marks nobody told or late.
     let sending = told.orchestrator.is_some();
     let (late, put) = if sending {
-        put_late(&mesh, &mut ledger, state_home, running, now)
+        put_late(&mesh, &mut ledger, state_home, &told.order, running, now)
     } else {
         (Vec::new(), Vec::new())
     };
@@ -180,13 +183,15 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
 
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
-/// orchestrator of those no hub took, and those put; an owner with no
-/// session to answer, as `gone` reads it, is on nothing. With no node to
-/// ask, every late finding is a line, and the journal says why.
+/// orchestrator of those no hub took, highest in `order` first, and those
+/// put; an owner with no session to answer, as `gone` reads it, is on
+/// nothing. With no node to ask, every late finding is a line, and the
+/// journal says why.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
+    order: &[Place],
     running: impl Fn(&mesh::Presence) -> bool,
     now: i64,
 ) -> (Vec<String>, Vec<hubs::Put>) {
@@ -227,7 +232,7 @@ fn put_late(
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, at_work, at_work, now);
-    (late, put)
+    (order::ranked(late, order), put)
 }
 
 /// The days kept before the one ending at `now`: the newest `BEFORE` that

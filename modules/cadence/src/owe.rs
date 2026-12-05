@@ -743,7 +743,10 @@ mod tests {
     fn a_must_isnt_told_to_the_owner_who_filed_it_and_is_said_once_past_its_time() {
         // Filed two days before its time, it's checked a day after.
         let said = |ledger: &mut Vec<Entry>, runs: bool, now: i64| {
-            findings::hubs::put_late(ledger, &[], |_| true, |_| true, |a| runs && a == "S", now).1
+            let answers = |a: &str| runs && a == "S";
+            let (_, lines) =
+                findings::hubs::put_late(ledger, &[], |_| true, |_| true, answers, now);
+            lines.into_iter().map(|l| l.text).collect::<Vec<_>>()
         };
         let filed = || {
             let mut ledger = Vec::new();

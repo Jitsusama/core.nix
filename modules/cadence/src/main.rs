@@ -251,6 +251,10 @@ fn day(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
                 let (prefix, address) = v.split_once('=').unwrap_or_default();
                 told.owners.insert(prefix.to_owned(), address.to_owned());
             }
+            // Each a place in Joel's order, highest first, as given.
+            ("--place", Some(v)) if findings::order::Place::parse(&v).is_some() => {
+                told.order.extend(findings::order::Place::parse(&v));
+            }
             _ => {
                 return Err(wrongly(
                     "day",

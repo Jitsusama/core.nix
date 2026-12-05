@@ -31,6 +31,15 @@ pub struct Put {
     pub fit: String,
 }
 
+/// A line for the orchestrator of a finding no hub took: what it says,
+/// and the key and owner it's of, if one, so Joel's order can rank it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Late {
+    pub key: Option<String>,
+    pub owner: Option<String>,
+    pub text: String,
+}
+
 /// The hub whose subject `entry` is of, standing while its cell does,
 /// and the holder it names that `takes` work and hasn't had it, nor
 /// holds it now, holding the fewest of `held`:
@@ -80,7 +89,7 @@ pub fn put_late(
     takes: impl Fn(&str) -> bool,
     answers: impl Fn(&str) -> bool,
     now: i64,
-) -> (Vec<Put>, Vec<String>) {
+) -> (Vec<Put>, Vec<Late>) {
     let mut held: BTreeMap<String, usize> = BTreeMap::new();
     for owner in ledger
         .iter()
@@ -150,26 +159,40 @@ pub fn put_late(
             drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
-        let said = if entry.said_past.is_some() {
-            "Past its outside time"
-        } else {
-            "Not on it"
-        };
-        lines.push(format!(
+        lines.push(said_late(entry));
+    }
+    if dragged > 0 {
+        let with: Vec<String> = drags.into_iter().collect();
+        lines.push(Late {
+            key: None,
+            owner: None,
+            text: format!(
+                "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
+                with.join(", ")
+            ),
+        });
+    }
+    (put, lines)
+}
+
+/// The orchestrator's line for `entry`, gone late with no hub to take it:
+/// past its outside time, should it be, else not on it.
+fn said_late(entry: &Entry) -> Late {
+    let said = if entry.said_past.is_some() {
+        "Past its outside time"
+    } else {
+        "Not on it"
+    };
+    Late {
+        key: Some(entry.key.clone()),
+        owner: entry.owner.clone(),
+        text: format!(
             "{said}: {}, open since {}, with {}",
             entry.words,
             entry.first,
             owner_said(entry.owner.as_deref())
-        ));
+        ),
     }
-    if dragged > 0 {
-        let with: Vec<String> = drags.into_iter().collect();
-        lines.push(format!(
-            "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
-            with.join(", ")
-        ));
-    }
-    (put, lines)
 }
 
 /// When `entry`'s owner was to have answered by: its window, or for a
@@ -236,6 +259,19 @@ mod tests {
     use super::*;
     use crate::findings::tests::{day, found};
     use crate::findings::{tell, update};
+
+    /// What [`super::put_late`] puts, and the text of each line it says.
+    fn put_late(
+        ledger: &mut [Entry],
+        hubs: &[Hub],
+        stands: impl Fn(&str) -> bool,
+        takes: impl Fn(&str) -> bool,
+        answers: impl Fn(&str) -> bool,
+        now: i64,
+    ) -> (Vec<Put>, Vec<String>) {
+        let (put, lines) = super::put_late(ledger, hubs, stands, takes, answers, now);
+        (put, lines.into_iter().map(|l| l.text).collect())
+    }
 
     fn owners() -> BTreeMap<String, String> {
         [("crashes".to_owned(), "A".to_owned())].into()
