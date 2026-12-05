@@ -25,8 +25,8 @@ printf '%s\n' "# Waiting." "src/old.rs 1" > nix/suppressions-waiting.txt
 git add nix src
 first=$(commit first)
 git push -q origin HEAD:main
-# Main moves on once, and a head on it has every check passed there, so
-# the gate would merge it.
+# Main moves on once, and a head on it has every check a merge waits
+# for passed there, so the gate would merge it.
 git checkout -q -b other "${first}"
 moved=$(commit moved)
 git push -q origin HEAD:main
@@ -444,8 +444,18 @@ points refs/heads/main "${base}" "a train refused leaves main where it was"
 points "refs/heads/train/${tip:0:12}" "${tip}" \
   "a train refused keeps its branch, to build and land again"
 
+# The tip as a builder leaves it: the checks a merge waits for passed
+# there and those left for main never ran. It lands, and the landing
+# names each one left, so main's builder knows what to build there.
 pass "${tip}"
-rode goes "main is now ${tip:0:12}" "a train every check passed at lands" land "${tip}"
+rode goes "main is now ${tip:0:12}" \
+  "a train every check a merge waits for passed at lands" land "${tip}"
+left="checks.x86_64-linux.mycelium checks.x86_64-linux.mycelium-as-shipped"
+left+=" checks.x86_64-linux.mycelium-needs-no-libraries"
+if [[ ${said} != *"once it's main, build ${left} there before a lock or a node takes it"* ]]; then
+  echo "FAIL a train landed without the checks left for main names them: ${said}" >&2
+  failed=1
+fi
 if [[ ${said} != *"none of its 3 merges signed"* ]]; then
   echo "FAIL landing a train says whether its merges are signed: ${said}" >&2
   failed=1

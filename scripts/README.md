@@ -8,9 +8,12 @@ Programs run beside the repository rather than built into the command:
   join, the tests in a debug build among them. The release builds and
   their tests are left for main, and `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
-  every Linux check passed at it. A merge tool runs main's own copy, so a
-  branch can't loosen the gate it's judged by. It also runs main's
-  `nix/counts.sh` over the head, and refuses a head whose lists of what
+  every Linux check passed at it. `merge-gate.sh --asks` names each check
+  a merge waits for, and `--asks --after` each one left for main, so a
+  builder asks the gate rather than keep a list. A merge tool runs main's
+  own copy, so a branch can't loosen the gate it's judged by. It also
+  runs main's `nix/counts.sh` over the head, and refuses a head whose
+  lists of what
   waits hold a line or a count main's don't. The one rise it lets through
   is by a sharper reader the head brings: in a regular Rust file the head
   leaves as main has it, by the lines that reader names in its check
