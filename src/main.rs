@@ -4704,6 +4704,15 @@ fn worker_socket_for_reads(
     worker.map(PathBuf::from)
 }
 
+/// Whether a node's socket owned by the account `node` is passed over
+/// for the worker socket it was told, owned by the account `worker`,
+/// by a process of the account `me`; an owner is none where its
+/// socket couldn't be read.
+fn own_socket_passed_over(worker: Option<u32>, node: Option<u32>, me: u32) -> bool {
+    let _ = (worker, node, me);
+    false
+}
+
 /// Whether `realm` is the one this process was `told` it is held in. A
 /// worker socket is of the node that holds the process, which told it
 /// its realm with the socket, and the sessions and machines it answers
@@ -6406,6 +6415,35 @@ mod tests {
             super::worker_socket_for_reads(false, &absent, worker()),
             None,
             "a node's own socket is asked where it stands"
+        );
+    }
+
+    // On a room every lane is one account, whose runtime folder is
+    // where a node's socket is looked for, and its node is another's:
+    // a socket any lane put there would be asked by every lane in the
+    // node's place. So a node's socket the asker's own account owns is
+    // passed over where the worker socket it was told is another's.
+    #[test]
+    fn a_socket_of_the_askers_own_account_is_passed_over_for_anothers_worker_socket() {
+        assert!(
+            super::own_socket_passed_over(Some(990), Some(1001), 1001),
+            "a lane's own socket, where the node told it is another account's"
+        );
+        assert!(
+            !super::own_socket_passed_over(Some(1001), Some(1001), 1001),
+            "at home the node is the asker's own account, and its socket is asked"
+        );
+        assert!(
+            !super::own_socket_passed_over(Some(990), Some(990), 1001),
+            "a node's socket of the node's own account is asked"
+        );
+        assert!(
+            !super::own_socket_passed_over(None, Some(1001), 1001),
+            "a worker socket that can't be read is passed nothing over for"
+        );
+        assert!(
+            !super::own_socket_passed_over(Some(990), None, 1001),
+            "a node's socket that can't be read is no one's to pass over"
         );
     }
 
