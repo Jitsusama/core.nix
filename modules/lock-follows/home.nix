@@ -1,8 +1,11 @@
 # Keeps core's lock on the inputs named following their upstreams by
-# itself: every 15 minutes, lock-follows (lock-follows.sh) opens a draft
-# pull request moving each to its upstream's newest commit, once main's
-# lock is behind, and closes the one it replaces. It never merges, so each
-# still lands through review and the checks a lock change runs. Cadence's
+# itself: every 15 minutes, lock-follows (lock-follows.sh) opens a pull
+# request moving each to the commit its upstream's green branch names,
+# the newest whose checks all passed, once main's lock is behind, and
+# closes the one it replaces. It opens it ready, for the merge train that
+# boards each by itself, and leaves an open one 40 minutes before a newer
+# replaces it. It never merges, so each still lands through review and
+# the checks a lock change runs. Cadence's
 # mycelium-to-lock measure bars the wait at an hour, and a bump by hand
 # waits on someone noticing.
 #
@@ -63,6 +66,25 @@ in
       type = lib.types.strMatching "[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*";
       default = "lock-follows";
     };
+    green = lib.mkOption {
+      description = ''
+        The ref of each followed input's upstream naming its newest
+        commit whose checks all passed, moved forward only by its owner:
+        that commit is locked, rather than the upstream's newest, while
+        it's on the branch flake.lock follows. Null follows the newest.
+      '';
+      type = lib.types.nullOr (lib.types.strMatching "refs/.+");
+      default = "refs/heads/green";
+    };
+    ready = lib.mkOption {
+      description = ''
+        Whether each pull request opens ready for review, for a merge train
+        that boards each new one by itself, rather than as a draft. One of
+        its own open is then left 40 minutes before a newer replaces it.
+      '';
+      type = lib.types.bool;
+      default = true;
+    };
     prCommand = lib.mkOption {
       description = ''
         The command pull requests are listed, opened, commented on and
@@ -102,8 +124,13 @@ in
             "${state}/runs.jsonl"
             "--pr"
             cfg.prCommand
-            "--"
           ]
+          ++ lib.optionals (cfg.green != null) [
+            "--green"
+            cfg.green
+          ]
+          ++ lib.optional cfg.ready "--ready"
+          ++ [ "--" ]
           ++ cfg.inputs
         );
         Environment = [ "PATH=${path}" ];

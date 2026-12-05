@@ -5,7 +5,8 @@
 # are stand-ins. gh keeps its pull requests in a JSON file, opens one only
 # for a branch origin has, and closes one whose branch is deleted, as
 # GitHub does; nix's `flake update INPUT` locks INPUT at what upstream's
-# HEAD is, touching nothing else. Fourteen cases: up to date does
+# HEAD is, and `flake lock --override-input INPUT REF` at REF's rev,
+# touching nothing else. Twenty cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -23,7 +24,13 @@
 # declining nothing; a failed close leaves the older open, its branch
 # kept; a refused delete leaves the olders closed, their branches kept,
 # and says so; a failed listing of pull requests exits 75; a failed
-# fetch exits 75 and writes its line.
+# fetch exits 75 and writes its line. Then, given a green ref and
+# --ready: the ref missing, off the branch followed, or at main's lock,
+# does nothing; a newer one, with one of its own opened a minute ago,
+# waits on it; that one open 41 minutes, it opens ready, locking the
+# green commit, not upstream's newest, saying the move in full on a
+# line of its own, and replaces its own olders, ready or draft; and with
+# that one open does nothing.
 #
 #   lock-follows-test.sh LOCK-FOLLOWS
 set -euo pipefail
@@ -61,10 +68,10 @@ list)
     echo "gh stand-in: couldn't list the pull requests" >&2
     exit 1
   fi
-  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft" ]; then
+  if [ "\$*" = "pr list --state open --limit 100 --json number,headRefName,url,isCrossRepository,isDraft,createdAt" ]; then
     jq -c 'map(select(.state == "open")
       | {number, headRefName, url, isCrossRepository: (.isCrossRepository // false),
-        isDraft: .draft})' "\$prs"
+        isDraft: .draft, createdAt: (.createdAt // "2000-01-01T00:00:00Z")})' "\$prs"
   elif [ "\$#" = 8 ] && [ "\$3 \$4 \$5 \$7 \$8" = "--state closed --head --json number,isCrossRepository" ]; then
     jq -c --arg head "\$6" 'map(select(.state == "closed" and .headRefName == \$head)
       | {number, isCrossRepository: (.isCrossRepository // false)})' "\$prs"
@@ -74,7 +81,14 @@ list)
   fi
   ;;
 create)
-  [ "\$3 \$4 \$5 \$6 \$8" = "--draft --base main --head --title" ] ||
+  # Opened as a draft, or ready when no --draft is given.
+  draft=false
+  if [ "\$3" = --draft ]; then
+    draft=true
+  else
+    set -- "\$1" "\$2" --ready "\${@:3}"
+  fi
+  [ "\$4 \$5 \$6 \$8" = "--base main --head --title" ] ||
     { echo "gh stand-in: opened by \$*" >&2; exit 1; }
   # A create fails once while its flag stands, as GitHub's can.
   if [ -e $here/create-fails ]; then
@@ -87,9 +101,11 @@ create)
     { echo "gh stand-in: origin has no branch \$7" >&2; exit 1; }
   number=\$((\$(jq length "\$prs") + 1))
   jq --argjson number "\$number" --arg head "\$7" --arg title "\$9" \
-    --rawfile body "\${11}" \
+    --rawfile body "\${11}" --argjson draft "\$draft" \
+    --arg created "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '. + [{number: \$number, headRefName: \$head, title: \$title, body: \$body,
-      draft: true, state: "open", url: "https://example.com/pull/\(\$number)"}]' \
+      draft: \$draft, createdAt: \$created, state: "open",
+      url: "https://example.com/pull/\(\$number)"}]' \
     "\$prs" >"\$prs.new"
   mv "\$prs.new" "\$prs"
   echo "Creating draft pull request for \$7 into main"
@@ -129,6 +145,15 @@ EOF
 cat >"$bin/nix" <<EOF
 #!$BASH
 set -euo pipefail
+# \`flake lock --override-input INPUT github:OWNER/REPO/REV\` locks INPUT
+# at REV, touching nothing else.
+if [ "\$#" = 5 ] && [ "\$1 \$2 \$3" = "flake lock --override-input" ]; then
+  node=\$(jq -r --arg input "\$4" '.nodes.root.inputs[\$input]' flake.lock)
+  jq --arg node "\$node" --arg rev "\${5##*/}" '.nodes[\$node].locked.rev = \$rev' \\
+    flake.lock >flake.lock.new
+  mv flake.lock.new flake.lock
+  exit 0
+fi
 [ "\$#" = 3 ] && [ "\$1 \$2" = "flake update" ] ||
   { echo "nix stand-in: asked \$*" >&2; exit 1; }
 node=\$(jq -r --arg input "\$3" '.nodes.root.inputs[\$input]' flake.lock)
@@ -200,13 +225,15 @@ fail() {
 
 # Runs lock-follows once for mycelium, and checks it ended as wanted and
 # its run added one line, which it printed, saying what it did.
+# Each run takes the flags in flags, none until the green cases.
+flags=()
 run() {
   local case=$1 want=$2 did=$3 ended=0 before=0 after=0 told said
   if [ -e "$record" ]; then
     before=$(wc -l <"$record")
   fi
   "$program" --checkout "$checkout" --repository "$here/origin.git" \
-    --prefix lock-follows --record "$record" mycelium >"$here/said" 2>"$here/told" || ended=$?
+    --prefix lock-follows --record "$record" "${flags[@]}" mycelium >"$here/said" 2>"$here/told" || ended=$?
   told=$(<"$here/told")
   if [ "$ended" != "$want" ]; then
     fail "$case: ended $ended, wanted $want: $told"
@@ -618,6 +645,91 @@ if [ "$step" != "fetching origin" ]; then
   fail "a failed fetch: its line doesn't say it failed fetching: $line"
 fi
 mv "$here/gone.git" "$here/origin.git"
+
+# From here each run follows upstream's green ref and opens ready.
+flags=(--green refs/heads/green --ready)
+
+run "no green ref" 0 no-green
+counted
+if [ "$count" != "11 6" ]; then
+  fail "no green ref: it opened or closed one: $count"
+fi
+
+# Green names a commit off the branch flake.lock follows.
+git -C "$upstream" checkout --quiet -b side
+git -C "$upstream" commit --quiet --allow-empty --message "a change off main"
+git -C "$upstream" branch --quiet green
+git -C "$upstream" checkout --quiet main
+
+run "green off the branch" 0 off-the-branch
+counted
+if [ "$count" != "11 6" ]; then
+  fail "green off the branch: it opened or closed one: $count"
+fi
+
+# Green names what main locks.
+git -C "$upstream" branch --quiet --force green "$first"
+
+run "green at main's lock" 0 up-to-date
+counted
+if [ "$count" != "11 6" ]; then
+  fail "green at main's lock: it opened or closed one: $count"
+fi
+
+# Green moves to a newer main than the lock's, with main past it, while
+# one of its own opened a minute ago is open.
+git -C "$upstream" commit --quiet --allow-empty --message "a green change"
+greened=$(git -C "$upstream" rev-parse HEAD)
+git -C "$upstream" commit --quiet --allow-empty --message "a change past green"
+git -C "$upstream" branch --quiet --force green "$greened"
+jq --arg at "$(date -u -d '-1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
+  'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
+mv "$prs.new" "$prs"
+
+run "green, one of its own open a minute" 0 waiting
+counted
+said=$(jq -r .pr <<<"$line")
+if [ "$count" != "11 6" ] || [ "$said" != https://example.com/pull/11 ]; then
+  fail "green, one of its own open a minute: it didn't wait on #11 alone: $count $line"
+fi
+
+# That one has been open 41 minutes.
+jq --arg at "$(date -u -d '-41 minutes' +%Y-%m-%dT%H:%M:%SZ)" \
+  'map(if .number == 11 then .createdAt = $at else . end)' "$prs" >"$prs.new"
+mv "$prs.new" "$prs"
+green_branch="lock-follows/mycelium-${greened:0:8}"
+
+run "green" 0 opened
+pr=$(jq -c '.[11] // {}' "$prs")
+shape=$(jq -r '"\(.headRefName) \(.draft) \(.state)"' <<<"$pr")
+if [ "$shape" != "$green_branch false open" ]; then
+  fail "green: it didn't open one ready from $green_branch: $pr"
+fi
+locked=$(git -C "$here/origin.git" show "$green_branch:flake.lock")
+rev=$(jq -r .nodes.mycelium.locked.rev <<<"$locked")
+if [ "$rev" != "$greened" ]; then
+  fail "green: it locked $rev, not green's $greened"
+fi
+body=$(jq -r .body <<<"$pr")
+if [[ $body != *$'\n'"mycelium: $first..$greened"$'\n'* ]] || [[ $body != *"its upstream's newest green."* ]]; then
+  fail "green: its body doesn't say the move in full on a line of its own, as green: $body"
+fi
+words=$(git -C "$here/origin.git" log --format=%B -1 "$green_branch")
+if [[ $words != *"to ${greened:0:8}, its upstream's newest green."* ]]; then
+  fail "green: its commit doesn't say it locks the newest green: $words"
+fi
+states=$(jq -r '[.[] | select(.number == 6 or .number == 11) | .state] | join(" ")' "$prs")
+outcome
+if [ "$states" != "closed closed" ] || [ "$done_with" != '"[6,11] [] []"' ]; then
+  fail "green: it didn't replace its own older ones, ready or draft: $states $line"
+fi
+
+run "green, its one open" 0 open-already
+counted
+if [ "$count" != "12 5" ]; then
+  fail "green, its one open: it opened or closed one: $count"
+fi
+flags=()
 
 asked=$(grep -cv '^gh pr \(list\|create\|comment\|close\) ' "$here/gh-said" || true)
 if [ "$asked" != 0 ]; then

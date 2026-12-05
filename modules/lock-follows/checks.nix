@@ -27,8 +27,12 @@ onLinux {
   # create ends it non-zero, and the next run opens on the branch already
   # pushed, a fork's closed draft of that name declining nothing; a
   # failed close leaves the older open, its branch kept; a refused delete
-  # leaves the olders closed, their branches kept, and says so; and a
-  # failed listing or fetch ends it with 75, its line written.
+  # leaves the olders closed, their branches kept, and says so; a
+  # failed listing or fetch ends it with 75, its line written; and given
+  # a green ref it does nothing while the ref is missing, off the branch
+  # followed or no newer than main's lock, opens ready locking the green
+  # commit with the move in full on a line of its own, waits 40 minutes
+  # on one of its own open, then replaces its own, ready or draft.
   lock-follows-opens-one-change-per-rev =
     pkgs.runCommandLocal "lock-follows-opens-one-change-per-rev"
       {
@@ -47,7 +51,8 @@ onLinux {
 
   # An account importing lock-follows runs it every 15 minutes in the
   # background, catching up on a quarter slept through, stopped after 10
-  # minutes, for mycelium alone unless it names more; one naming no input
+  # minutes, for mycelium alone unless it names more, following its
+  # upstream's green branch with ready pull requests; one naming no input
   # is refused.
   lock-follows-runs-every-quarter-hour =
     let
@@ -72,13 +77,15 @@ onLinux {
         ) home.assertions;
     in
     holds "lock-follows-runs-every-quarter-hour"
-      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past 10 minutes, follows more than mycelium by default, or takes no input unrefused."
+      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past 10 minutes, follows more than mycelium by default, follows other than its green branch with ready pull requests by default, or takes no input unrefused."
       (
         timer.OnCalendar == "*:0/15"
         && timer.Persistent
         && service.Slice == "background.slice"
         && service.TimeoutStartSec == "10min"
-        && lib.all (lib.hasSuffix " -- mycelium") (lib.toList service.ExecStart)
+        && lib.all (lib.hasSuffix " --green refs/heads/green --ready -- mycelium") (
+          lib.toList service.ExecStart
+        )
         && !refused followed
         && refused (importing {
           jitsusama.lock-follows.inputs = [ ];

@@ -21,6 +21,18 @@
 # opening it, and is left as taken when it holds anything else. It never
 # pushes over a branch, and never merges.
 #
+# Given --green REF, it follows the commit upstream's REF names rather
+# than its newest: a branch its owner moves forward to each main whose
+# checks all passed. That commit is locked only while it's on the branch
+# flake.lock follows and newer than what main locks, and is locked by
+# `nix flake lock --override-input`, so flake.lock's original stays as it
+# was. Given --ready, its pull request opens ready for review rather than
+# as a draft, for a merge train that boards each new one by itself; one
+# open at a time, an open one of its own for the input, of any rev, is
+# left to its train for 40 minutes before a newer replaces it, as each
+# replacing restarts the train's checks. Each body says the move on a line
+# of its own, INPUT: FROM..TO, both in full.
+#
 # Each input's run adds one JSON line to the record, and prints it: when,
 # the input, the rev locked, upstream's, and what it did. A failure writes
 # its line too, naming the step it failed at, and ends the run, so the
@@ -53,10 +65,18 @@ FLAGS
   --pr COMMAND       the command PRs are listed, opened,
                      commented on and closed with, taking
                      gh's words (gh)
+  --green REF        follow the commit upstream's REF
+                     names, while it's on the followed
+                     branch and newer than main's lock
+  --ready            open each PR ready, not a draft, and
+                     leave an open one 40 minutes before
+                     replacing it
 
 EXIT
   0   each input locked at upstream's newest, a PR open,
-      its rev declined, or its branch taken by others
+      its rev declined, or its branch taken by others;
+      with --green, also REF missing, off the followed
+      branch, or no newer than main's lock
   1   a step failed, named in its line
   64  asked wrongly
   75  origin, its PRs or upstream couldn't be read, or
@@ -83,18 +103,25 @@ repository=''
 prefix=''
 record=''
 pr=gh
+green=''
+ready=false
 while [ "$#" -gt 0 ]; do
   case $1 in
-  --checkout | --repository | --prefix | --record | --pr)
+  --checkout | --repository | --prefix | --record | --pr | --green)
     [ "$#" -ge 2 ] || asked_wrongly "needs a value after $1"
     case $1 in
     --checkout) checkout=$2 ;;
     --repository) repository=$2 ;;
     --prefix) prefix=$2 ;;
     --record) record=$2 ;;
+    --green) green=$2 ;;
     *) pr=$2 ;;
     esac
     shift 2
+    ;;
+  --ready)
+    ready=true
+    shift
     ;;
   --)
     shift
@@ -109,6 +136,16 @@ done
 [ -n "$prefix" ] || asked_wrongly "needs --prefix"
 [ -n "$record" ] || asked_wrongly "needs --record"
 [ "$#" -gt 0 ] || asked_wrongly "needs an input to follow"
+case $green in
+'' | refs/*) ;;
+*) asked_wrongly "takes a full ref after --green, as refs/heads/green" ;;
+esac
+# What the lock commit says the rev is: upstream's newest, or the newest
+# its green ref names.
+newest=newest
+if [ -n "$green" ]; then
+  newest='newest green'
+fi
 
 # Adds the input's line to the record and prints it: what it did, and an
 # object of anything more to say.
@@ -146,10 +183,11 @@ ended() {
 }
 
 # The message of the tool's lock commit moving INPUT from FROM to REV,
-# each said by its first eight hex digits.
+# each said by its first eight hex digits, REV upstream's NEWEST: newest,
+# or newest green.
 message() {
-  printf 'build(%s): lock %s %s\n\nMoves %s from %s to %s, its upstream'"'"'s newest.\n' \
-    "$1" "$1" "${3:0:8}" "$1" "${2:0:8}" "${3:0:8}"
+  printf 'build(%s): lock %s %s\n\nMoves %s from %s to %s, its upstream'"'"'s %s.\n' \
+    "$1" "$1" "${3:0:8}" "$1" "${2:0:8}" "${3:0:8}" "$4"
 }
 
 # Whether origin's BRANCH holds the tool's own lock commit for INPUT at
@@ -159,11 +197,12 @@ message() {
 # main may have moved on since: one commit, on one of main's, its tree
 # the parent's but for flake.lock, that lock the parent's with only
 # INPUT's node moved to a rev starting REV, as the branch's name and
-# subject say, and its message the tool's two lines. Anything else is
+# subject say, and its message the tool's two lines, from a run with
+# --green or without. Anything else is
 # someone's work, an amend of the lock, the tree or the message too, and
 # is never closed, deleted or pushed over.
 ours() {
-  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from wanted words
+  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words
   git fetch --quiet origin "refs/heads/$branch" || return 75
   theirs=$(git rev-parse FETCH_HEAD) || return 75
   parents=$(git show --no-patch --format=%P "$theirs") || return 0
@@ -188,9 +227,9 @@ ours() {
       and ($was | .nodes[$node].locked += ($locked | with_entries(select(.key
         | IN("rev", "narHash", "lastModified", "revCount"))))) == $now' \
     >/dev/null || return 0
-  wanted=$(message "$input" "$from" "$rev")
   words=$(git show --no-patch --format=%B "$theirs") || return 0
-  if [ "$words" = "$wanted" ]; then
+  if [ "$words" = "$(message "$input" "$from" "$rev" newest)" ] ||
+    [ "$words" = "$(message "$input" "$from" "$rev" 'newest green')" ]; then
     echo "$theirs"
   fi
 }
@@ -254,6 +293,32 @@ for input in "$@"; do
     exit 78
   fi
 
+  if [ -n "$green" ]; then
+    step='reading the green ref'
+    heads=$(git ls-remote -- "$source" "$green") || exit 75
+    greened=$(awk -v ref="$green" '$2 == ref { print $1 }' <<<"$heads")
+    if [ -z "$greened" ]; then
+      missing=$(jq -cn --arg green "$green" '{green: $green}')
+      said no-green "$missing"
+      continue
+    fi
+    step='fetching upstream'
+    git fetch --quiet -- "$source" "+$ref:refs/lock-follows/$input" \
+      "+$green:refs/lock-follows/$input-green" || exit 75
+    # Its owner's word that it passed is about a commit on the branch
+    # followed; anything else isn't followed, nor one main's lock holds.
+    if ! git merge-base --is-ancestor "$greened" "refs/lock-follows/$input"; then
+      off=$(jq -cn --arg green "$green" --arg rev "$greened" '{green: $green, rev: $rev}')
+      said off-the-branch "$off"
+      continue
+    fi
+    upstream=$greened
+    if [ -n "$locked" ] && git merge-base --is-ancestor "$upstream" "$locked" 2>/dev/null; then
+      said up-to-date '{}'
+      continue
+    fi
+  fi
+
   if [ "$upstream" = "$locked" ]; then
     said up-to-date '{}'
     continue
@@ -263,7 +328,7 @@ for input in "$@"; do
   branch=$prefix/$input-$short
   step='listing pull requests'
   listed=$("$pr" pr list --state open --limit 100 \
-    --json number,headRefName,url,isCrossRepository,isDraft) || exit 75
+    --json number,headRefName,url,isCrossRepository,isDraft,createdAt) || exit 75
   # Only branches on this repository are the tool's: a fork's pull
   # request may carry the same branch name.
   open=$(jq -c 'map(select(.isCrossRepository | not))' <<<"$listed")
@@ -308,29 +373,49 @@ for input in "$@"; do
   # digits, so an input whose name extends this one with a dash isn't
   # caught. One marked ready is someone's word that it's to land, and is
   # left open: merge-net's train boards no draft, and marks what it
-  # boards with no label. Each is replaced only while its branch holds
+  # boards with no label. Given --ready, its own open ready, so each of
+  # those is an older too. Each is replaced only while its branch holds
   # the tool's own commit, read here, before the body names it.
   step='reading the older branches'
-  drafts=$(jq -r --arg stem "$prefix/$input-" --arg branch "$branch" \
-    '.[] | select(.isDraft
+  drafts=$(jq -r --arg stem "$prefix/$input-" --arg branch "$branch" --argjson ready "$ready" \
+    '.[] | select((.isDraft or $ready)
         and (.headRefName | startswith($stem))
         and (.headRefName | ltrimstr($stem) | test("^[0-9a-f]{8}$"))
         and .headRefName != $branch)
-      | "\(.number) \(.headRefName)"' <<<"$open")
+      | "\(.number) \(.headRefName) \((.createdAt // "1970-01-01T00:00:00Z") | fromdateiso8601) \(.url)"' <<<"$open")
   replaced=''
-  while read -r number older_branch; do
+  young=''
+  now=$(date +%s)
+  while read -r number older_branch created url; do
     if [ -n "$number" ]; then
       theirs=$(ours "$older_branch" "$input" "${older_branch#"$prefix/$input-"}")
       if [ -n "$theirs" ]; then
         replaced+="$number $older_branch $theirs"$'\n'
+        # Opened ready, one of its own is its train's for 40 minutes, as
+        # replacing it sooner would restart the train's checks.
+        if [ "$ready" = true ] && [ -z "$young" ] && ((created > now - 2400)); then
+          young=$url
+        fi
       fi
     fi
   done <<<"$drafts"
+  if [ -n "$young" ]; then
+    young=$(jq -cn --arg pr "$young" '{pr: $pr}')
+    said waiting "$young"
+    continue
+  fi
 
   if [ -z "$pushed" ]; then
     step='updating the lock'
     git checkout --quiet --force -B "$branch" origin/main
-    nix flake update "$input"
+    if [ -n "$green" ]; then
+      pinned=$(jq -r --arg node "$node" --arg rev "$upstream" '.nodes[$node].original
+        | if .type == "github" then "github:\(.owner)/\(.repo)/\($rev)"
+          else "git+\(.url)?rev=\($rev)" end' <<<"$lock")
+      nix flake lock --override-input "$input" "$pinned"
+    else
+      nix flake update "$input"
+    fi
     now=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' flake.lock)
     if [ "$now" != "$upstream" ]; then
       echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: upstream moved" >&2
@@ -338,7 +423,7 @@ for input in "$@"; do
     fi
 
     step='committing'
-    words=$(message "$input" "$locked" "$upstream")
+    words=$(message "$input" "$locked" "$upstream" "$newest")
     git commit --quiet --message "$words" -- flake.lock
     step='pushing'
     # Only where origin has no such branch, leased so, as one standing is
@@ -366,7 +451,9 @@ for input in "$@"; do
     merges="- none listed: $short isn't after ${locked:0:8} in upstream's history"
   fi
   {
-    echo "Moves \`$input\` from \`${locked:0:8}\` to \`$short\`, its upstream's newest."
+    echo "Moves \`$input\` from \`${locked:0:8}\` to \`$short\`, its upstream's $newest."
+    echo
+    echo "$input: $locked..$upstream"
     echo
     echo "Upstream's merges between them, newest first:"
     echo
@@ -382,7 +469,11 @@ for input in "$@"; do
   } >"$body"
 
   step='opening the pull request'
-  created=$("$pr" pr create --draft --base main --head "$branch" \
+  opening=(pr create)
+  if [ "$ready" = false ]; then
+    opening+=(--draft)
+  fi
+  created=$("$pr" "${opening[@]}" --base main --head "$branch" \
     --title "Lock ${input^} $short" --body-file "$body")
   opened=${created##*$'\n'}
 
