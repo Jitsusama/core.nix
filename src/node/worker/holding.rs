@@ -57,7 +57,8 @@ pub(super) struct Told {
     at: Option<usize>,
     /// The session's own word, to show: its first characters, as
     /// many as a word is shown in, or what it said as JSON writes it,
-    /// cut likewise, where that was no word.
+    /// cut likewise, where that was no word; with each control and
+    /// format character escaped, as a line of the log has them.
     group: String,
     /// Why it doesn't count.
     why: String,
@@ -137,13 +138,13 @@ impl Holding {
     }
 }
 
-/// The session `presence` is of, and what it hears, if it names one.
+/// The holding alone of what [`judged`] gives, for a test.
 #[cfg(test)]
 pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
     judged(presence).map(|(holding, _)| holding)
 }
 
-/// The session `presence` is of, and what it hears ([`holding_of`]),
+/// The session `presence` is of and what it hears, if it names one,
 /// with what it lists as groups that don't count.
 pub(super) fn judged(presence: &Value) -> Result<(Holding, Uncounted), String> {
     let session = presence
@@ -196,17 +197,23 @@ impl Uncounted {
     /// and keeps it to be shown and told while few are.
     fn add(&mut self, at: Option<usize>, said: &Value, why: Why) {
         self.count += 1;
+        // Past what is told, one more costs its count alone, however
+        // long the session made it or the list.
+        if self.told.len() >= MOST_TOLD {
+            return;
+        }
         let cut = |word: &str| word.chars().take(GROUP_SHOWN).collect::<String>();
-        let written = said.to_string();
         let why = why.said();
         if self.shown.len() < DROPPED_SHOWN {
             // The log itself keeps it to one line.
-            self.shown.push(format!("{} ({why})", cut(&written)));
+            self.shown
+                .push(format!("{} ({why})", cut(&said.to_string())));
         }
-        if self.told.len() < MOST_TOLD {
-            let group = cut(said.as_str().unwrap_or(&written));
-            self.told.push(Told { at, group, why });
-        }
+        let word = said.as_str().map_or_else(|| cut(&said.to_string()), cut);
+        // Escaped as the log escapes it, since a harness shows it to
+        // a person and may read its socket by more than newlines.
+        let group = crate::declared::controls_escaped(&word);
+        self.told.push(Told { at, group, why });
     }
 }
 
