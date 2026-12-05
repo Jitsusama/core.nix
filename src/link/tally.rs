@@ -525,6 +525,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::HandedOver => "HandedOver",
         Frame::Carries { .. } => "Carries",
         Frame::Hands(_) => "Hands",
+        Frame::Ways { .. } => "Ways",
     }
 }
 

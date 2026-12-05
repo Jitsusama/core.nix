@@ -65,6 +65,19 @@ impl Table {
             .and_then(|()| fs::read(file).map_err(|error| error.to_string()))
             .and_then(|text| {
                 serde_json::from_slice::<Written>(&text).map_err(|error| error.to_string())
+            })
+            .and_then(|written| {
+                // A receptor of `changes`, or of a source a table of
+                // senses says, counts nothing for its person, so the
+                // table names none of them.
+                match written
+                    .say
+                    .iter()
+                    .find(|each| Source::named(each.name()).is_none())
+                {
+                    Some(source) => Err(format!("{} is no source that speaks", source.name())),
+                    None => Ok(written),
+                }
             });
         match taken {
             Ok(written) => (Self { say: written.say }, None),
@@ -95,11 +108,19 @@ pub fn cell(source: Source, machine: &str) -> String {
 /// Whether `from` names a receptor cell, of any machine, or could be read
 /// as one: what only a receptor's own node may say as. The part before the
 /// `@` counts as a source's name with its case, digits, punctuation and
-/// spaces set aside, so `GitHub@kestrel` or `git-hub@kestrel` is one. A
-/// name holding anything outside ASCII, anywhere, is one too, since a
-/// look-alike such as a Cyrillic `і` or a full-width `＠` would read as
-/// the cell to whoever hears it. The pi harness's `readsAsReceptor` is
-/// this rule, case for case, so the two must change together.
+/// spaces set aside, so `GitHub@kestrel` or `git-hub@kestrel` is one.
+/// A source is any a receptor may be of ([`Source::of`]): one of the
+/// seven, `changes`, or whatever a table of senses could say, which is
+/// any 1 to 16 letters. So every `NAME@MACHINE` of so few letters is a
+/// receptor's, but the two the node itself speaks as, `mycelium` and
+/// `node`, which no source goes by; a session speaks as its address,
+/// which holds no `@`. A receptor of `changes` or of a table's source
+/// never speaks, and this is what keeps anyone else from speaking as
+/// its cell. A name holding anything outside ASCII, anywhere, is one
+/// too, since a look-alike such as a Cyrillic `і` or a full-width `＠`
+/// would read as the cell to whoever hears it. The pi harness's
+/// `readsAsReceptor` is this rule, case for case, so the two must
+/// change together.
 #[must_use]
 pub fn speaks_as_receptor(from: &str) -> bool {
     !from.is_ascii()
@@ -109,7 +130,7 @@ pub fn speaks_as_receptor(from: &str) -> bool {
                 .filter(char::is_ascii_alphabetic)
                 .map(|c| c.to_ascii_lowercase())
                 .collect();
-            Source::named(&letters).is_some()
+            Source::of(&letters).is_some()
         })
 }
 
@@ -128,7 +149,9 @@ impl Signals {
     /// by `table`, at `now`. A receptor first seen says nothing, so a node
     /// that starts doesn't say what was already there. One whose count
     /// climbed says how far, once its last word is [`QUIET_FOR`] behind;
-    /// until then the climb waits, compared from what was last said.
+    /// until then the climb waits, compared from what was last said. A
+    /// receptor of `changes` or of a source a table says counts nothing
+    /// for its person and never signals, so nothing is kept of one.
     pub fn after(
         &mut self,
         receptors: &BTreeMap<Source, Record>,
@@ -138,6 +161,9 @@ impl Signals {
     ) -> Vec<Draft> {
         let mut drafts = Vec::new();
         for (source, record) in receptors {
+            if matches!(source, Source::Said(_)) {
+                continue;
+            }
             let asked = record.counts.addressed;
             let Some(was) = self.from.insert(*source, asked) else {
                 continue;
@@ -343,6 +369,7 @@ mod tests {
         for text in [
             r#"{"say": ["github"], "loudness": 11}"#,
             r#"{"say": ["fax"]}"#,
+            r#"{"say": ["github", "changes"]}"#,
             "not json",
         ] {
             fs::write(&file, text).expect("written");
@@ -385,6 +412,42 @@ mod tests {
                 "{name:?} was taken as a receptor's cell"
             );
         }
+    }
+
+    #[test]
+    fn a_name_a_said_source_s_receptor_could_bear_is_a_receptors_and_never_signals() {
+        for name in [
+            "changes@kestrel",
+            "threads@skiff",
+            "Thre-ads@skiff",
+            "CHANGES 2@kestrel",
+            "jsama@kestrel",
+        ] {
+            assert!(
+                speaks_as_receptor(name),
+                "{name:?} could be a receptor's cell, which never speaks, so nobody else may \
+                 speak as it"
+            );
+        }
+        for name in ["mycelium@kestrel", "node@skiff", "@4S6QRI", "threads"] {
+            assert!(
+                !speaks_as_receptor(name),
+                "{name:?} was taken as a receptor's cell"
+            );
+        }
+        let threads = Source::of("threads").expect("a receptor's source");
+        let mut held = github(1);
+        let mut record = held[&Source::Github].clone();
+        record.source = threads;
+        held.insert(threads, record);
+        let mut signals = Signals::default();
+        let now = at("2026-11-16T14:05:00Z");
+        signals.after(&held, &loud(), "kestrel", now);
+        assert_eq!(
+            signals.from.keys().collect::<Vec<_>>(),
+            [&Source::Github],
+            "nothing is kept of a receptor that never signals, however many are planted"
+        );
     }
 
     #[test]

@@ -90,7 +90,14 @@ pub const WORKER_SOCKET_SHUT: &str =
 pub const TAKING_FAILED: &str = "what was found couldn't be taken";
 
 /// The longest a source's name may be.
-const LONGEST_SOURCE: usize = 16;
+pub(crate) const LONGEST_SOURCE: usize = 16;
+
+/// The names no source goes by, though a unit could open with each:
+/// `sensed`, under which what cells are told rests beside the
+/// receptors' records, and `mycelium` and `node`, which the node itself
+/// speaks as, so a receptor of either would be a cell named as its
+/// node is. No table says one and no receptor is of one.
+pub const NOT_SOURCES: [&str; 3] = ["sensed", "mycelium", "node"];
 
 /// The most parts a unit's path may hold after its source.
 const DEEPEST: usize = 8;

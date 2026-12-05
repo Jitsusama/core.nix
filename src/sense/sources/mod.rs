@@ -287,8 +287,10 @@ impl Sources {
     /// # Errors
     ///
     /// When there are more than [`MOST_SOURCES`], a name isn't a
-    /// unit's source or is said twice, or is `changes`, which is the
-    /// node's own; when a source has no shape of unit or more than
+    /// unit's source or is said twice, is `changes`, which is the
+    /// node's own, or is one no source goes by
+    /// ([`NOT_SOURCES`](super::NOT_SOURCES)); when a source has no
+    /// shape of unit or more than
     /// [`MOST_SHAPES`], a shape no level or more than a path holds, or
     /// a level that is neither `id`, `stamp` nor a list of words; when
     /// it has no field or more than [`MOST_FIELDS`], a field not named
@@ -316,6 +318,12 @@ impl Sources {
             if name == changes::SOURCE {
                 return Err(format!(
                     "`sources` says {name}, which is the node's own and no table's to say"
+                ));
+            }
+            if super::NOT_SOURCES.contains(&name.as_str()) {
+                return Err(format!(
+                    "`sources` says {name}, which no receptor can be of: it is where what cells \
+                     are told rests, or a name the node itself speaks as"
                 ));
             }
             let source = source_of(&name, source)?;

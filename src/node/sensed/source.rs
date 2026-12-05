@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::MOST_UNITS;
+use super::{MOST_UNITS, Tray};
 use crate::sense::changes::{self, Fields, Said};
 use crate::sense::{Open, Sense, Sources, Unit};
 
@@ -14,6 +14,22 @@ use crate::sense::{Open, Sense, Sources, Unit};
 /// program's, so they are counted apart, and neither a reader that
 /// says much nor a busy day of changes takes the other's room.
 pub(super) const MOST_SAID: usize = MOST_UNITS / 2;
+
+impl Tray {
+    /// Whether the table the node read as it started says `source`;
+    /// not until it has read it.
+    pub(in crate::node) fn says(&self, source: &str) -> bool {
+        self.open
+            .get()
+            .is_some_and(|open| open.sources().says(source))
+    }
+
+    /// Whether the node has read its table, after which what it says
+    /// stands for as long as the node runs.
+    pub(in crate::node) fn is_opened(&self) -> bool {
+        self.open.get().is_some()
+    }
+}
 
 /// How the lines of one source are read.
 pub(super) enum Reads<'a> {
