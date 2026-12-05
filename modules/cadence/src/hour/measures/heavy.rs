@@ -546,7 +546,8 @@ pub fn heavy(
             record.torn
         ));
     }
-    let judged = !record.strange && !unsure;
+    // REDMUT
+    let judged = !record.strange && !unsure && realms.unlaid(&this).is_none();
     notes.extend(realms.unlaid(&this));
     if !away.is_empty() {
         notes.push(format!(
