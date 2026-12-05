@@ -88,6 +88,19 @@
         && marks service.ExecStopPost
       );
 
+  # Everything that asks whether Joel is away reads the mark, and only
+  # swayidle-away writes it. One that died while the mark was down saw no
+  # key or touch from then on, so until the next one heard a key Joel read
+  # as away at the machine, and for good where none started. So once it
+  # has ended the mark is put up unless it ended cleanly, as a switch's
+  # restart ends it, or the session went with it (watcher-ended-test.sh).
+  a-watcher-that-died-leaves-someone-marked =
+    pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
+        touch $out
+      '';
+
   # What happens as Joel steps away asks logind nothing, so no hold of
   # logind's lock against going idle stops the lock: the swayidle that hears
   # logind has no timeouts, and swayidle-away is given no logind event, which
