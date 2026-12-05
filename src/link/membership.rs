@@ -7,7 +7,14 @@
 //! over keys of their own, membership is where a realm's enrolled keys are
 //! checked, behind the same trait.
 
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::{fs, io, process};
+
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
+
+use crate::store::folders::safe;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
 pub const VERSION: u32 = 1;
@@ -154,6 +161,161 @@ pub trait Membership: Send + Sync + 'static {
     fn proves(&self) -> bool {
         false
     }
+
+    /// Why the end this membership admitted is admitted no longer, if
+    /// it isn't, for a link that stands to end saying it. None is
+    /// turned away once admitted, unless the membership says so.
+    fn withdrawn(&self) -> Option<String> {
+        None
+    }
+}
+
+/// The most minutes a machine is held off at one word, so a hold a
+/// hand forgot ends by itself within the half hour.
+pub const HELD_OFF_MOST: u32 = 30;
+
+/// The machines this one holds off for a while: a file a machine, by
+/// its name, in a folder of the node's own, holding the time its hold
+/// ends as RFC 3339 says it to the second. A time that has passed,
+/// that doesn't read or that is further off than any word could have
+/// set holds nothing, so no file there outlasts [`HELD_OFF_MOST`]
+/// minutes, whoever wrote it, and a hold ends by itself through any
+/// restart.
+#[derive(Debug, Clone)]
+pub struct HeldOff(pub PathBuf);
+
+impl HeldOff {
+    /// Until when `machine` is held off as of `now`, if it is.
+    #[must_use]
+    pub fn until(&self, machine: &str, now: Timestamp) -> Option<Timestamp> {
+        let kept = fs::read_to_string(self.0.join(safe(machine).ok()?)).ok()?;
+        let until: Timestamp = kept.trim().parse().ok()?;
+        (now < until && until <= furthest(now)?).then_some(until)
+    }
+
+    /// Holds `machine` off for `minutes` from `now`, whatever it was
+    /// held for before: answers until when it was, if it was, and
+    /// until when it is.
+    ///
+    /// # Errors
+    ///
+    /// When `minutes` are none or more than [`HELD_OFF_MOST`], the
+    /// name is none a machine goes by, or the hold can't be written.
+    pub fn hold(
+        &self,
+        machine: &str,
+        minutes: u32,
+        now: Timestamp,
+    ) -> io::Result<(Option<Timestamp>, Timestamp)> {
+        if minutes == 0 || minutes > HELD_OFF_MOST {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "a machine is held off for 1 to {HELD_OFF_MOST} minutes at a word, and \
+                     {minutes} were asked"
+                ),
+            ));
+        }
+        let file = self.0.join(safe(machine)?);
+        let stood = self.until(machine, now);
+        let until = Timestamp::from_second(now.as_second() + i64::from(minutes) * 60)
+            .map_err(io::Error::other)?;
+        fs::create_dir_all(&self.0)?;
+        // Written whole beside it and moved over, so no hello reads
+        // half a time; a name no machine goes by, so none is held by it.
+        let staged = self.0.join(format!(".{machine}.{}", process::id()));
+        fs::write(&staged, format!("{until}\n"))
+            .and_then(|()| fs::rename(&staged, &file))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&staged);
+            })?;
+        Ok((stood, until))
+    }
+
+    /// Holds `machine` off no longer: answers until when it was held,
+    /// if it was.
+    ///
+    /// # Errors
+    ///
+    /// When the name is none a machine goes by, or its hold can't be
+    /// taken away.
+    pub fn end(&self, machine: &str, now: Timestamp) -> io::Result<Option<Timestamp>> {
+        let file = self.0.join(safe(machine)?);
+        let stood = self.until(machine, now);
+        match fs::remove_file(file) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(stood),
+        }
+    }
+}
+
+/// The furthest off a hold set at `now` ends.
+fn furthest(now: Timestamp) -> Option<Timestamp> {
+    now.checked_add(SignedDuration::from_mins(i64::from(HELD_OFF_MOST)))
+        .ok()
+}
+
+/// A membership that admits what `by` admits but for a machine held
+/// off ([`HeldOff`]), which it refuses in words saying until when, and
+/// which withdraws the machine it admitted once that is held off.
+/// Each is one link's: a clone has admitted none yet.
+#[derive(Debug)]
+pub struct Holding<M> {
+    by: M,
+    holds: HeldOff,
+    admitted: OnceLock<String>,
+}
+
+impl<M> Holding<M> {
+    /// What `by` admits, less each machine `holds` holds off.
+    pub const fn new(by: M, holds: HeldOff) -> Self {
+        Self {
+            by,
+            holds,
+            admitted: OnceLock::new(),
+        }
+    }
+}
+
+impl<M: Clone> Clone for Holding<M> {
+    fn clone(&self) -> Self {
+        Self::new(self.by.clone(), self.holds.clone())
+    }
+}
+
+impl<M: Membership> Holding<M> {
+    /// Why `machine` is refused as of now, if it is held off.
+    fn held_off(&self, machine: &str) -> Option<String> {
+        let until = self.holds.until(machine, Timestamp::now())?;
+        Some(format!(
+            "{machine} is held off until {until} by a word said on {} (mycelium hold-off)",
+            self.by.hello().machine
+        ))
+    }
+}
+
+impl<M: Membership> Membership for Holding<M> {
+    fn hello(&self) -> Hello {
+        self.by.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.by.admit(other)?;
+        if let Some(why) = self.held_off(&other.machine) {
+            return Err(why);
+        }
+        // The first admitted is the link's other end.
+        let _ = self.admitted.set(other.machine.clone());
+        Ok(())
+    }
+
+    fn proves(&self) -> bool {
+        self.by.proves()
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.held_off(self.admitted.get()?)
+    }
 }
 
 /// A realm: every machine of the same realm, speaking the same version,
@@ -255,6 +417,10 @@ impl<M: Membership> Membership for Proven<M> {
 
     fn proves(&self) -> bool {
         true
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.by.withdrawn()
     }
 }
 
