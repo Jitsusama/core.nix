@@ -23,12 +23,12 @@ Nothing on it acts on the network.
   was made by none the map draws and talked with none in the last day
   stands with the others like it, under Alone, with no ring at their
   middle since they stand round nothing.
-- **The node seldom says who made a cell.** It says it of a cell
+- **A making is only what the node says is one.** It says it of a cell
   started through its book of starts, and a forage here says which cell
-  a cell's purpose split from. Of most cells it says only which
-  orchestrator started them, which is the cell's quest again under
-  another name, and the map never draws that as a making. Now counts how
-  the cells stand, and of how many the node names a maker.
+  a cell's purpose split from. Of another cell it may say only which
+  orchestrator started it, which is the cell's quest again under another
+  name, and the map never draws that as a making. Now counts how the
+  cells stand, and of how many the node names a maker.
 - **Machines stand to one side, when asked for.** `m` shows them in
   columns beside the map: each machine's mark is its name in a hairline
   box, with how busy it is under it; the box is dashed while the machine
