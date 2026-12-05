@@ -469,14 +469,15 @@ async fn a_node_tells_a_session_that_asks_what_it_tidies() {
 /// What a node over `store`, its sockets under `dir`, answers a
 /// session that asks what it tidies on the connection that holds its
 /// presence, once one that opens a connection with the ask is refused
-/// in words of its own and one that names it bare in an old node's.
+/// in words of its own, one that names it bare in an old node's and
+/// one that names anything in it as naming what the ask can't hold.
 async fn told_what_it_tidies(store: &impl crate::store::Store, dir: &Path) -> Value {
     let socket = dir.join("mycelium").join("work.sock");
     let worker = dir.join("worker").join("socket");
     let (stop, node) = alone_with(store, &socket, worker_beside(dir, own_uid()));
     let answered = tokio::task::spawn_blocking(move || {
         let asked = json!({"Tidies": {}});
-        let mut first = Client::connect(&worker);
+        let mut first = Client::connect(&worker).patient(PATIENCE);
         let refused = first.ask(&asked);
         let why = refused["Err"].as_str().unwrap_or_default();
         assert!(
@@ -484,15 +485,22 @@ async fn told_what_it_tidies(store: &impl crate::store::Store, dir: &Path) -> Va
             "one that opens a connection is refused in words of its own: {refused}"
         );
 
-        let mut present = Client::connect(&worker);
+        let mut present = Client::connect(&worker).patient(PATIENCE);
         let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(taken, json!({"Ok": "Present"}));
-        let bare = present.ask(&json!("Tidies"));
+        let unbraced = present.ask(&json!("Tidies"));
         assert!(
-            bare["Err"]
+            unbraced["Err"]
                 .as_str()
                 .is_some_and(|why| why.contains("not an ask")),
-            "an ask that isn't `{{\"Tidies\": {{}}}}` names no kind: {bare}"
+            "an ask that isn't `{{\"Tidies\": {{}}}}` names no kind: {unbraced}"
+        );
+        // The yes is of the node's own folder, so one that names
+        // another, or anything, isn't told it as though it had been read.
+        let naming = present.ask(&json!({"Tidies": {"folder": "/elsewhere"}}));
+        assert!(
+            (naming["Err"].as_str()).is_some_and(|why| why.contains("names nothing")),
+            "an ask that names anything is refused: {naming}"
         );
         present.ask(&asked)
     })
