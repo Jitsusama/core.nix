@@ -29,6 +29,8 @@ mod finished;
 mod footprint;
 #[cfg(target_os = "linux")]
 mod freezer;
+#[cfg(target_os = "linux")]
+mod freezer_thaw;
 mod garbage;
 mod garbage_delete;
 mod generations;

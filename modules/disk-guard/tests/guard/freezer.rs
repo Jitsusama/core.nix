@@ -1,6 +1,6 @@
 use disk_guard::desktop::patient;
 use disk_guard::dial::Dialler;
-use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
+use disk_guard::freezer::{Freeze, Freezer, Session};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -24,7 +24,7 @@ pub(crate) struct Told {
     busy: Arc<Mutex<u32>>,
     cancels: Arc<Mutex<u32>>,
     pub(crate) thaws_refused: Arc<Mutex<u32>>,
-    thaw_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+    pub(crate) thaw_held: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
 }
 
 /// A freeze refused, named as systemd names it.
@@ -51,7 +51,7 @@ fn took(count: &Mutex<u32>) -> bool {
 }
 
 impl Told {
-    fn calls(&self) -> Vec<String> {
+    pub(crate) fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
     }
 }
@@ -218,16 +218,16 @@ impl Unit {
 
 /// The longest the fake holds a call the test holds, far past the
 /// guard's patience.
-const HELD_AT_MOST: Duration = Duration::from_secs(30);
+pub(crate) const HELD_AT_MOST: Duration = Duration::from_secs(30);
 
 /// The longest a call waiting on a held dial takes on an idle host: the
 /// guard's patience of 2 s, and a second for the rest of the call. A dial
 /// waited on without bound takes the fake's hold, which a busy host's
 /// bound is held short of.
-const HELD_CALL: Duration = Duration::from_secs(3);
+pub(crate) const HELD_CALL: Duration = Duration::from_secs(3);
 
 /// A freezer talking to a fake manager that knows `units` by name.
-fn freezer(units: &[&'static str]) -> (Freezer, Told) {
+pub(crate) fn freezer(units: &[&'static str]) -> (Freezer, Told) {
     let (connection, told) = manager(units);
     (Freezer::new(connection), told)
 }
@@ -272,7 +272,7 @@ fn no_redial() -> zbus::Result<Connection> {
 }
 
 /// A dial's failure, saying `why`.
-fn failure(why: &str) -> zbus::Error {
+pub(crate) fn failure(why: &str) -> zbus::Error {
     zbus::Error::Failure(why.to_owned())
 }
 
@@ -282,7 +282,7 @@ fn refusal() -> zbus::Error {
 }
 
 /// A dial that refuses, as one dialled when a test expects none.
-fn refused() -> zbus::Result<Connection> {
+pub(crate) fn refused() -> zbus::Result<Connection> {
     Err(refusal())
 }
 
@@ -301,7 +301,7 @@ pub(crate) fn once(connection: Connection) -> Dial {
 /// dials, each test's own, so no two tests share one, and word as its
 /// first dial answers, so a test makes the call that takes it up once
 /// that answer is on its way, rather than calling until one does.
-fn held_dial(
+pub(crate) fn held_dial(
     held: mpsc::Receiver<()>,
     first: zbus::Result<Connection>,
     then: impl Fn() -> zbus::Result<Connection> + Send + Sync + 'static,
@@ -325,7 +325,7 @@ fn held_dial(
 /// Waits for a held dial the test let go to answer. What is left is the
 /// moment between its answer and its thread's handing it on, which the
 /// call that takes it up waits on within its patience.
-fn let_go(answered: &mpsc::Receiver<()>) {
+pub(crate) fn let_go(answered: &mpsc::Receiver<()>) {
     let heard = answered.recv_timeout(HELD_AT_MOST);
     heard.expect("a dial let go never answered");
 }
@@ -559,18 +559,6 @@ fn a_kept_dial_that_failed_is_named_when_the_fresh_one_outlasts_the_patience_too
 }
 
 #[test]
-fn thawing_all_thaws_every_scope_the_guard_made_and_says_which() {
-    let other = "disk-guard-freeze-20.scope";
-    let (freezer, told) = freezer(&[UNIT, other]);
-    freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
-    freezer.freeze(other, &[20], "cp, filling /").unwrap();
-    assert_eq!(thaw_all(&freezer).unwrap().thawed, [UNIT, other]);
-    let calls = told.calls();
-    assert!(calls.contains(&format!("thaw {UNIT}")), "{calls:?}");
-    assert!(calls.contains(&format!("thaw {other}")), "{calls:?}");
-}
-
-#[test]
 fn a_dial_that_failed_at_once_is_named_when_the_next_outlasts_the_patience() {
     // The dial before is the last that failed, whether it was kept or
     // failed within its call, so its word is the one said.
@@ -658,93 +646,6 @@ fn a_kept_dial_that_ends_without_an_answer_is_named_after() {
     drop(still);
 }
 
-/// How long a slow bus takes to answer its dial: past the guard's
-/// patience, and short of a command's patiences by more than a busy
-/// host's lateness.
-const SLOW_DIAL: Duration = Duration::from_secs(3);
-
-#[test]
-fn a_thaw_waits_on_a_bus_slower_than_one_patience() {
-    // Nothing takes up a dial a command gave up on, so a command waits
-    // on its one dial a few patiences, and a bus slow to shake hands on a
-    // nearly full machine still thaws.
-    let (connection, told) = manager(&[UNIT]);
-    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
-    let answers = once(connection);
-    let slow = move || {
-        std::thread::sleep(SLOW_DIAL);
-        answers()
-    };
-    let thawing = thaw_by(slow).expect("a bus slower than a patience not waited on");
-    assert_eq!(thawing.thawed, [UNIT]);
-    assert_eq!(told.calls(), [format!("thaw {UNIT}")]);
-}
-
-#[test]
-fn a_thaw_whose_dial_fails_at_once_says_why_without_dialling_again() {
-    let (dial, dialled) = failing();
-    let why = thaw_by(dial).expect_err("a dial that failed connected");
-    let said = "the session bus's dial failed: the bus went";
-    assert!(why.ends_with(said), "not why it failed: {why}");
-    let dials = dialled.load(Ordering::SeqCst);
-    assert_eq!(dials, 1, "a failed dial dialled again");
-}
-
-#[test]
-fn a_thaw_asks_every_scope_past_one_refused_and_says_which() {
-    // A scope may go between the list and its thaw, refused as no such
-    // unit; those after it are still asked, or each retry would stop there.
-    let other = "disk-guard-freeze-20.scope";
-    let (freezer, told) = freezer(&[UNIT, other]);
-    freezer.freeze(UNIT, &[10], "dd, filling /").unwrap();
-    freezer.freeze(other, &[20], "cp, filling /").unwrap();
-    *told.thaws_refused.lock().unwrap() = 1;
-    let thawing = thaw_all(&freezer).expect("a manager that listed its scopes unasked");
-    assert_eq!(thawing.thawed, [other], "the scope after one refused");
-    let [(unit, why)] = &thawing.unthawed[..] else {
-        panic!("not the one refused said: {:?}", thawing.unthawed);
-    };
-    assert_eq!(unit, UNIT, "not the scope refused");
-    assert!(why.contains("not loaded"), "not why it was refused: {why}");
-}
-
-#[test]
-fn a_command_gives_up_on_a_dial_held_past_its_patiences() {
-    let (still, stays) = mpsc::channel();
-    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
-    let mut dialler = Dialler::new("the session bus", held);
-    let Err(why) = dialler.connect_within(2) else {
-        panic!("a dial held past its patiences connected");
-    };
-    let said = "the session bus didn't connect within 2 patiences of 2 s";
-    assert_eq!(why, said, "not given up on as held");
-    let dials = holds.load(Ordering::SeqCst);
-    assert_eq!(dials, 1, "a dial under way dialled again");
-    drop(still);
-}
-
-/// A thaw's five patiences of two seconds, which a busy host only adds to.
-const THAW_PATIENCES: Duration = Duration::from_secs(10);
-
-#[test]
-fn a_thaw_gives_up_on_a_dial_held_past_its_five_patiences() {
-    let (still, stays) = mpsc::channel();
-    let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
-    let timed = Timed::start().short_of(HELD_AT_MOST);
-    let Err(why) = thaw_by(held) else {
-        panic!("a thaw over a held dial thawed");
-    };
-    let said = "the session bus didn't connect within 5 patiences of 2 s";
-    assert_eq!(why, said, "not given up on after five patiences");
-    let waited = timed.elapsed();
-    assert!(waited >= THAW_PATIENCES, "given up early: {waited:?}");
-    let room = THAW_PATIENCES + HELD_CALL;
-    assert!(timed.within(room), "given up late: {}", timed.said(room));
-    let dials = holds.load(Ordering::SeqCst);
-    assert_eq!(dials, 1, "a dial under way dialled again");
-    drop(still);
-}
-
 #[test]
 fn a_connect_forgets_the_failure_before_it() {
     let (still, stays) = mpsc::channel();
@@ -769,7 +670,7 @@ fn a_connect_forgets_the_failure_before_it() {
 
 /// A dial that fails at once, as a bus gone would, with a count of its
 /// dials.
-fn failing() -> (Dial, Arc<AtomicU32>) {
+pub(crate) fn failing() -> (Dial, Arc<AtomicU32>) {
     let dials = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&dials);
     let dial: Dial = Box::new(move || {

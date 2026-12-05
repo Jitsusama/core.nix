@@ -330,9 +330,8 @@ pub fn thaw_over(
     if thawing.unthawed.is_empty() {
         return thawed(&thawing.thawed, context, out);
     }
-    // The manager was asked and answered, so the scopes it thawed are
-    // said, and those it didn't with why. One that outlasted its patience
-    // may yet thaw, so the failure says each wasn't thawed when asked.
+    // The manager answered every ask, so the scopes it thawed are said,
+    // and those it refused and still calls frozen with its refusal.
     if !context.format().is_json() {
         for unit in &thawing.thawed {
             writeln!(out, "Thawed {unit}.").map_err(failed)?;
@@ -341,8 +340,10 @@ pub fn thaw_over(
     Err(unthawed(&thawing))
 }
 
-/// The failure of a thaw the manager answered but didn't carry out for
-/// every scope: how many of how many, each with why, and those thawed.
+/// The failure of a thaw the manager answered but refused for a scope
+/// it still calls frozen: how many of those asked, each with its
+/// refusal, and those thawed. A refusal may be of a moment, as one
+/// asked while a freeze is under way, so it suggests the thaw again.
 #[cfg(target_os = "linux")]
 fn unthawed(thawing: &crate::freezer::Thawing) -> Failure {
     let (missed, of) = (
@@ -357,7 +358,7 @@ fn unthawed(thawing: &crate::freezer::Thawing) -> Failure {
     if !thawing.thawed.is_empty() {
         why.push(format!("thawed {}", thawing.thawed.join(", ")));
     }
-    let what = format!("{missed} of {of} frozen scopes not thawed when asked");
+    let what = format!("{missed} of {of} scopes still frozen");
     Failure::new(Exit::Failed, what)
         .because(why.join("; "))
         .try_this("disk-guard thaw")

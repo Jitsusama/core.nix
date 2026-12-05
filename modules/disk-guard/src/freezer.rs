@@ -68,8 +68,7 @@ type Listed = (
 pub const COMMAND_PATIENCES: u32 = 5;
 
 /// What a thaw came to: the scopes thawed, in order, and each the
-/// manager didn't thaw with why. One that outlasted its patience is
-/// among the second, though systemd may yet thaw it.
+/// manager refused to thaw and still calls frozen, with its refusal.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Thawing {
     pub thawed: Vec<String>,
@@ -86,9 +85,15 @@ pub fn thaw_by(
     thaw_all(&freezer).map_err(|error| error.to_string())
 }
 
-/// Thaws every scope the guard made, in order, saying which. Each is
-/// asked whatever came of those before it, so one the manager refuses
-/// keeps none sorted after it frozen, on this thaw or the next.
+/// Thaws every scope the guard made, in order, saying which. A refusal
+/// by reply is the manager's word on one scope, so those after it are
+/// still asked, and one refused keeps none sorted after it frozen, on
+/// this thaw or the next; one the manager no longer has, or calls
+/// running, was refused but isn't frozen, so it's no miss. Anything
+/// short of a reply is the manager's silence, never one scope's, and
+/// each ask after it would wait out a patience too, so it ends the thaw
+/// as one the manager couldn't be asked, as the daemon's walk stops at
+/// its first unanswered ask.
 pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
     let mut units = freezer.ours()?;
     units.sort();
@@ -96,7 +101,14 @@ pub fn thaw_all(freezer: &Freezer) -> zbus::Result<Thawing> {
     for unit in units {
         match freezer.thaw(&unit) {
             Ok(()) => thawing.thawed.push(unit),
-            Err(error) => thawing.unthawed.push((unit, error.to_string())),
+            Err(refused @ zbus::Error::MethodError(..)) => match freezer.frozen(&unit) {
+                Ok(false) => {}
+                Ok(true) | Err(zbus::Error::MethodError(..)) => {
+                    thawing.unthawed.push((unit, refused.to_string()));
+                }
+                Err(silence) => return Err(silence),
+            },
+            Err(silence) => return Err(silence),
         }
     }
     Ok(thawing)
