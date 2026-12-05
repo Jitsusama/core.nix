@@ -12463,6 +12463,136 @@ mod tests {
         );
     }
 
+    /// The quest's ledger on `skiff`, as the JSON it is kept as.
+    fn ledger_kept(skiff: &Machine) -> (PathBuf, serde_json::Value) {
+        let ledger = skiff.places.state.join("shared");
+        let ledger = ledger.join(format!("{QUEST}.json"));
+        let read = fs::read(&ledger).expect("the quest's ledger");
+        (ledger, serde_json::from_slice(&read).expect("read"))
+    }
+
+    /// Has `skiff`'s ledger of the quest count `written` as what tern
+    /// wrote of its record, by path, and its record hold a file of
+    /// `held` bytes, nothing written in it, as `attachments/big.bin`.
+    fn tern_wrote(skiff: &Machine, held: u64, written: &serde_json::Value) {
+        let big = skiff.places.quests.join(QUEST).join("attachments/big.bin");
+        fs::create_dir_all(big.parent().expect("a file has a folder")).expect("made");
+        let sized = fs::File::create(big).and_then(|file| file.set_len(held));
+        sized.expect("a file of that length");
+        let (ledger, mut kept) = ledger_kept(skiff);
+        kept["written"] = serde_json::json!({"tern": written});
+        fs::write(ledger, kept.to_string()).expect("written");
+    }
+
+    /// Has `near` take tern's file `name` of the quest's attachments,
+    /// holding `text`.
+    fn tern_sends(near: &mut Exchange, name: &str, text: &str) {
+        let key = format!("record/attachments/{name}");
+        let (said, body) = (terns(text, 1), Some(text.as_bytes()));
+        near.take_file(QUEST, &key, &said, body, None)
+            .expect("the worker's file is heard");
+    }
+
+    // Our council on the first cut, 5 December: nothing held that a
+    // file taken out of the record makes room, the only way back for an
+    // honest worker at its bound, and what was forgotten so was kept
+    // nowhere, so every file refused after walked all the worker wrote
+    // again.
+    #[test]
+    fn a_workers_file_taken_out_of_the_record_makes_room() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let most = 1_u64 << 30;
+        let wrote = serde_json::json!({
+            "attachments/big.bin": most - (1 << 20),
+            "attachments/gone.bin": most,
+        });
+        tern_wrote(&skiff, most - (1 << 20), &wrote);
+
+        tern_sends(&mut near, "fits.txt", &"f".repeat(1 << 19));
+        tern_sends(&mut near, "past.txt", &"p".repeat(1 << 20));
+
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/fits.txt"),
+                length("attachments/past.txt")
+            ),
+            (Some(1 << 19), None),
+            "one that fits once a file here no longer is forgotten is taken, one past isn't"
+        );
+        let (_, kept) = ledger_kept(&skiff);
+        let counted = &kept["written"]["tern"];
+        assert!(
+            counted.get("attachments/gone.bin").is_none()
+                && counted.get("attachments/fits.txt").is_some(),
+            "and the ledger is kept so: {counted}"
+        );
+    }
+
+    // Our council on the first cut too: a copy already beside that
+    // begins with what the worker sends holds it, so nothing is
+    // written, yet it was counted down to the shorter body's length. A
+    // worker sent a file's first byte to count sixteen mebibytes as four
+    // kibibytes, and so wrote past its bound many times over.
+    #[test]
+    fn a_copy_beside_counts_as_long_as_it_stands_whatever_the_worker_sends_after() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        skiff.write("attachments/notes.txt", "this machine's own\n");
+        near.watch.hear_anything();
+        near.look().expect("looks");
+        let long = "b".repeat(1 << 16);
+
+        tern_sends(&mut near, "notes.txt", &long);
+        tern_sends(&mut near, "notes.txt", "b");
+
+        let beside = theirs_beside("attachments/notes.txt", "tern");
+        assert_eq!(
+            skiff.read(&beside).map(|text| text.len()),
+            Some(1 << 16),
+            "the worker's copy stands beside, as long as it was"
+        );
+        let (_, kept) = ledger_kept(&skiff);
+        let counted = kept["written"]["tern"][beside.as_str()].as_u64();
+        assert!(
+            counted.is_some_and(|counted| counted >= 1 << 16),
+            "and counts for as much, not for the shorter body: {counted:?}"
+        );
+    }
+
+    // Our council on the first cut too: a file counted four kibibytes
+    // at least, but the folders its path made counted nothing, so one
+    // empty file under a path a thousand folders deep cost a worker
+    // four kibibytes of its bound and this disk a thousand folders.
+    #[test]
+    fn each_folder_a_workers_path_names_counts_toward_its_bound() {
+        let (skiff, _tern, mut near, _far) = lent("tern", "# A Quest\n", &journey_of(&[]));
+        let held = (1_u64 << 30) - (16 << 10);
+        let wrote = serde_json::json!({"attachments/big.bin": held});
+        tern_wrote(&skiff, held, &wrote);
+
+        tern_sends(&mut near, "flat.txt", "f");
+        tern_sends(&mut near, "a/b/c/deep.txt", "d");
+
+        let length = |name: &str| skiff.read(name).map(|text| text.len());
+        assert_eq!(
+            (
+                length("attachments/flat.txt"),
+                length("attachments/a/b/c/deep.txt")
+            ),
+            (Some(1), None),
+            "a small file in a folder there is taken, one as small down three more isn't"
+        );
+        assert!(
+            !skiff
+                .places
+                .quests
+                .join(QUEST)
+                .join("attachments/a")
+                .exists(),
+            "and no folder of its path is made"
+        );
+    }
+
     // F18 too: a README's sessions are joined each against every other,
     // so a worker's README of many thousands held the quest's ledger for
     // as long as the worker cared to make it. Where either copy is past
