@@ -625,3 +625,11 @@ pub fn withheld(key: &str) -> bool {
     }
     false
 }
+
+/// Whether `key` is one of the gates' or lends' files a worker is
+/// served, all those not [`withheld`]: its ask waits on the result, so
+/// one is sent a worker whatever else of a quest's handover stays home.
+#[must_use]
+pub fn served(key: &str) -> bool {
+    (key.starts_with(GATES) || key.starts_with(LENDS)) && !withheld(key)
+}

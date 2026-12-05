@@ -1440,7 +1440,9 @@ a link a process on this machine makes between that check and the read
 or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
-leaves there what the other machine needs to start. A worker is sent no
+leaves there what the other machine needs to start; a worker given
+the quest only to read is sent none of it, as said below. A worker is
+sent no
 scratch file over 16 MiB but one a carry it may yet need names: a file
 in `handover/<machine>/` that a done file beside it,
 `<session>.done.json`, says is its session's file or the bundle or patch
@@ -1529,7 +1531,21 @@ said `above` carries no mark, so it never stops.
 A worker is served only the quests given to it, and nothing it writes
 of one is taken, unless it was given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
-again to that machine without `--write` takes the writing back. Of a
+again to that machine without `--write` takes the writing back. A
+worker given a quest, but not to write, reads it, and is sent
+nothing of the quest's handover, which holds the carries of the seats
+that write it, and no attachment larger than 256 KiB, the source's
+`READER_LARGEST`: neither is said at a look nor sent for a `Want`.
+Three such files are sent it all the same: a gate's or a lend's file
+a worker is served, since its ask waits on the result; a scratch
+file it asked for by `Name`; and one it has said it holds as this
+end does. The node's log says once a link, for each quest given so,
+how many of its files stay home and their bytes in all, at the first
+look that leaves one home. Given the quest to write, as a carry and
+a lane's start give a seat its own quest, the worker is said each of
+them at the next look. What it held of them before stays there as it
+was, neither taken away nor kept up, so an attachment that grows
+past the bound once it has crossed is a stale copy there. Of a
 quest given to write, the files of its record the worker holds other
 than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
@@ -2228,8 +2244,9 @@ the quest was offered:
   carries of the seats that write the quest, and what a reader reads
   of its attachments, a brief, a rows file or a map, is smaller.
   Every other file is counted for it as for any worker. The link
-  sends such a worker both kinds all the same, so its wait may end
-  before they have crossed;
+  sends such a worker neither kind, but a gate's or a lend's file,
+  one it named and one it holds already, and the wait leaves those
+  out with the rest;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the

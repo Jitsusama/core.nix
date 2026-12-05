@@ -963,6 +963,11 @@ pub struct Exchange {
     /// beside it, so it is said once, and said to the worker once a
     /// carry names it ([`Self::withholds_large`]).
     too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
+    /// The files of each quest that stay home from the other end, a
+    /// worker given the quest only to read ([`Self::leaves_home`]), so
+    /// the log says once a link how many do, and each is said once the
+    /// quest is given it to write.
+    home: BTreeMap<String, BTreeSet<String>>,
     /// The gates' files of each quest the other end, a worker, sent here
     /// on this link, each with its hash, until a look finds one, and
     /// enters that the worker holds it where it is as it was sent
@@ -1362,6 +1367,7 @@ impl Exchange {
             pieces,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
+            home: BTreeMap::new(),
             sent_here: BTreeMap::new(),
             by_name: BTreeMap::new(),
             named_refused: 0,
@@ -3372,6 +3378,11 @@ impl Exchange {
                 .get(key)
                 .is_some_and(|entry| entry.hash.is_some())
         });
+        // What stayed home from a worker given the quest only to read
+        // is said once it is given the quest to write.
+        let reads = self.worker && !self.writes(id);
+        let given = (!reads).then(|| self.home.remove(id)).flatten();
+        let given = given.unwrap_or_default();
         let states: BTreeMap<String, State> = match changed {
             None => ledger.states(),
             Some(changed) => {
@@ -3395,18 +3406,90 @@ impl Exchange {
                     .iter()
                     .chain(again)
                     .chain(&marked)
+                    .chain(&given)
                     .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
                     .collect()
             }
         };
         self.too_large.insert(id.to_owned(), large);
         let worker = self.worker;
-        states
+        let said = states
             .into_iter()
             .filter(|(key, _)| shared_of(key).is_some_and(|shared| carried.carries(&shared)))
             .filter(|(key, _)| !worker || !gate::withheld(key))
             .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key))
-            .collect()
+            .collect();
+        if reads {
+            self.leaves_home(id, carried, ledger, said)
+        } else {
+            said
+        }
+    }
+
+    /// Whether file `key` of quest `id` stays home from the other end, a
+    /// worker given the quest only to read, as one such a worker has no
+    /// use for ([`home_from_a_reader`]): anything of the quest's
+    /// handover, and an attachment past [`READER_LARGEST`]. Three are
+    /// sent it all the same: a gate's or a lend's file a worker is
+    /// served, since its ask waits on the result; one it asked for by
+    /// name ([`Self::hear_name`]); and one it said it holds as this end
+    /// does, which it is told is held here as any other.
+    fn stays_home(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        home_from_a_reader(quest, ledger, key)
+            && !gate::served(key)
+            && !self
+                .by_name
+                .get(id)
+                .is_some_and(|named| named.contains(key))
+            && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Whether file `key` of quest `id` is sent the other end for no
+    /// ask: one withheld for its size ([`Self::withheld_for_size`]) or
+    /// that stays home from a worker given the quest only to read
+    /// ([`Self::stays_home`]).
+    fn unsent(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        self.withheld_for_size(id, quest, ledger, key)
+            || self.worker && !self.writes(id) && self.stays_home(id, quest, ledger, key)
+    }
+
+    /// What is left of `said`, the files of quest `id` about to be said
+    /// to a worker given it only to read, without those that stay home
+    /// from it ([`Self::stays_home`]). The log says how many do and
+    /// their bytes, once a link for as long as the quest is given so,
+    /// so a seat that lacks one can see why.
+    fn leaves_home(
+        &mut self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        said: BTreeMap<String, State>,
+    ) -> BTreeMap<String, State> {
+        let (home, said): (BTreeMap<_, _>, BTreeMap<_, _>) = said
+            .into_iter()
+            .partition(|(key, _)| self.stays_home(id, quest, ledger, key));
+        if home.is_empty() {
+            return said;
+        }
+        if !self.home.contains_key(id) {
+            let length = |key: &String| {
+                let seen = ledger.files.get(key).and_then(|entry| entry.seen);
+                let seen = seen.or_else(|| quest.seen_of(&shared_of(key)?).ok().flatten());
+                seen.map(|seen| seen.len)
+            };
+            said!(
+                "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
+                 it only to read: its handover, and each attachment of over \
+                 {READER_LARGEST} bytes; given it to write, it is sent them",
+                home.len(),
+                crate::declared::controls_escaped(id),
+                home.keys().filter_map(length).sum::<u64>(),
+                self.other,
+            );
+        }
+        let kept = self.home.entry(id.to_owned()).or_default();
+        kept.extend(home.into_keys());
+        said
     }
 
     /// Enters in quest `id`'s ledger that the other end, a worker, holds
@@ -3640,6 +3723,7 @@ impl Exchange {
     fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
         self.too_large.remove(id);
+        self.home.remove(id);
         self.sent_here.remove(id);
         self.by_name.remove(id);
         self.looked_at.remove(id);
@@ -4749,8 +4833,9 @@ impl Exchange {
             return Ok(Vec::new());
         }
         // A worker is sent no large scratch file no carry names, asked
-        // for or not, so one that grew since it was said stops crossing.
-        if self.withheld_for_size(id, &quest, &held.ledger, key) {
+        // for or not, so one that grew since it was said stops crossing,
+        // and one given the quest only to read none that stays home.
+        if self.unsent(id, &quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
         // A worker is sent one over the largest it may send home in
