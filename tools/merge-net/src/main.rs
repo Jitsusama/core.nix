@@ -5,7 +5,8 @@
 //! new head it asks changed-checks which checks moved since the last head
 //! whose checks all passed, and runs each of them, the VM tests last,
 //! through `nix-offload there`, which sends it to the builders, twelve at
-//! once, as bulk where nix-offload takes it, so sessions' runs go first. A
+//! once or the count `MERGE_NET_AT_ONCE` says in its environment, as bulk
+//! where nix-offload takes it, so sessions' runs go first. A
 //! test that fails twice at a commit fails for real: the net finds which
 //! merge broke it, holds switching on it (`hold.json`), reverts it through
 //! a PR merged on its own checks, and writes a finding for its owner. A
@@ -155,8 +156,11 @@ fn watching(
     once: bool,
     follow: Option<PathBuf>,
 ) -> Result<ExitCode, String> {
-    let state = State::from_env();
+    let mut state = State::from_env();
     state.make()?;
+    // Taken before anything runs, and said in the net's own log.
+    watch::take_count(&mut state);
+    let state = state;
     // The train starts as, and follows, the build the watch follows, not
     // whichever build asked for it. A watch that can't say so still
     // watches: the train then starts as the asker's build, as before.
@@ -558,7 +562,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
 }
 
 /// Say where the net is: the head it last passed, what it looked at last,
-/// any hold, and how many findings it has written.
+/// any hold, how many findings it has written, and the count it last
+/// started at with what was wrong with the one its environment said.
 fn status() -> ExitCode {
     let state = State::from_env();
     let (passed, seen) = state.heads();
@@ -581,6 +586,11 @@ fn status() -> ExitCode {
         "findings {findings}, in {}",
         state.root.join("findings").display()
     );
+    match state.count() {
+        Some((count, Some(wrong))) => println!("at once {count}, as {wrong}"),
+        Some((count, None)) => println!("at once {count}"),
+        None => {}
+    }
     if state.paused() {
         println!("paused");
     }

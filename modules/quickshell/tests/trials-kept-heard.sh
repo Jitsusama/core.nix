@@ -2,8 +2,8 @@
 # Reads what the shell said running tests/trials-kept.qml with reports off, given as $1: a
 # slow key's line says how many letters were typed, a slow step's keeps its arrow, a slow
 # key of the launcher's own, as page down, says it whole, a key heard late after its press
-# says how late, and no line names the row the letters found. Every case is read, so one
-# failing doesn't hide another.
+# says how late, an arrow's says what its move spent, and no line names the row the letters
+# found. Every case is read, so one failing doesn't hide another.
 set -euo pipefail
 said=$1
 failed=0
@@ -24,6 +24,8 @@ if ! grep -aqE '"down" took 45 ms to its frame, 2 ms searching.*, heard 37 ms af
   echo "a key heard late, timed from its press, isn't said as it should be"
   failed=1
 fi
+# What an arrow's move spent, said where a search's parts would be.
+heard "an arrow's move" 'ms searching (1 placing its ground; 0 rows built, 0 made), then'
 
 if grep -aF 'Harbour' "$said"; then
   echo "a line names the row with reports off"

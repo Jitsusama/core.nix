@@ -85,7 +85,9 @@ Scope {
     // and saying the row it took by `stepKey` where that's the launcher's
     // own place or a program (Presented.timedShown), and a key that's the
     // launcher's `own`, an arrow or a vi move, said whole, so what's slow
-    // can be read as Joel types. Nothing asked for, such as a password, is
+    // can be read as Joel types, an arrow whose move took long with what
+    // the move spent in place of a search's parts (`frame.moved`,
+    // launcher/Arrowed.js). Nothing asked for, such as a password, is
     // ever timed.
     function timed(searched, drawn, parts, typed, frame, step, own, stepKey) {
         trial = Trials.timed(trial, { searched, drawn, heard: frame?.heardLate ?? 0,
@@ -102,7 +104,7 @@ Scope {
                         : ""}`
                     + `${parts.waited
                         ? `, waiting ${parts.waited} on answers${Trials.behindSaid(parts)}`
-                        : ""})` : "")
+                        : ""})` : frame?.moved ?? "")
                 + (frame ? `, then ${frame.waiting} waiting for its frame and ${frame.drawing}`
                     + " drawing it" + Thread.drawingApart(frame) + collecting(frame, drawn)
                     + framesBeforeSaid(frame)

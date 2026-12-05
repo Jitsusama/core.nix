@@ -4,7 +4,14 @@
 # aside, and the net catches what they would have, and what a branch built
 # before its rebase missed. It keeps its state, its logs and
 # its own checkout in ~/.local/state/net, so it carries on across restarts
-# and reboots, and it starts nothing while the machine is held.
+# and reboots, and it starts nothing while the machine is held. It runs
+# twelve VM tests at once in a round, or the count a machine sets as
+# MERGE_NET_AT_ONCE in the service's environment, where the machine has
+# room for fewer; with the quick look, the searches and what settles
+# beside a round it may run 20 at once at three and 88 at twelve, which
+# its log says as it starts (docs/testing.md). It reads the count as it
+# starts, so a changed one takes a restart of the unit, which a switch
+# doesn't do.
 #
 # It runs git, gh, nix and nix-offload as the account does, with the
 # account's settings, so its commits are signed as the account's are and

@@ -70,6 +70,7 @@ import "ModeMarks.js" as ModeMarks
 import "Reading.js" as Reading
 import "SetWords.js" as SetWords
 import "CommandBinding.js" as CommandBinding
+import "launcher/Arrowed.js" as Arrowed
 import "launcher/Catalogue.js" as Catalogue
 import "launcher/Member.js" as Member
 import "launcher/Parts.js" as Parts
@@ -7918,7 +7919,7 @@ Scope {
             step: stepped === true ? typed : "", own: stepped === "own",
             stepKey: stepped === true ? String(stepKey ?? "") : "",
             searched: Date.now() - began, thread: Thread.spent(thread, threadNow()),
-            parts: searchParts, begun: null,
+            parts: searchParts, moved: stepped === "own" ? moving.said : null, begun: null,
             rendered: null, pressed: pressed > 0 ? pressed : heard, stamped: pressed > 0,
             heard, done: KeyTimes.now() }]);
         keysPressed.push(pressed > 0 ? pressed : null);
@@ -8034,6 +8035,10 @@ Scope {
                 Awaited.framesTimed(surface.FramePresentation.framesBegun,
                     frame => surface.FramePresentation.timesOf(frame)), answersWaitedFor);
         Report.say(`key framed ${newest.text}`);
+        // Which parts of its move an arrow timed, as its key carried them to
+        // its frame, for a case to hold the launcher to timing each.
+        if (newest.moved)
+            Report.say(`arrow moved ${newest.moved.parts}`);
         keyCollecting = Heap.collected() - newest.collected;
         // Pressed into an idle collection, a key may have waited for one of
         // its slices before it was heard, which its share above doesn't count.
@@ -8060,6 +8065,8 @@ Scope {
                 pressed: felt.pressed,
                 waiting: Math.round(newest.begun - newest.done),
                 drawing: Math.round(shown - newest.begun),
+                // What an arrow's move spent, where it took long (Arrowed.js).
+                moved: newest.moved?.said ?? "",
                 collecting: Math.round(keyCollecting),
                 idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, newest.pressed)),
                 thread: newest.thread,
@@ -8219,11 +8226,24 @@ Scope {
         lettersResting.stop();
         // What the drawer it selects is timed from, as the key is.
         movingFrom = pressed > 0 ? pressed : heard;
+        const move = Arrowed.begun(KeyTimes.now(), tallies(), rowsBuilt);
+        moving.move = move;
         current = to;
+        moving.move = null;
         movingFrom = 0;
+        moving.said = { parts: Arrowed.reported(move), said: Arrowed.said(move, KeyTimes.now(),
+            () => ({ made: tallies(), built: rowsBuilt })) };
         keyTimed(arrow, began, heard, pressed, collected, "own", thread);
     }
     property real movingFrom: 0
+    // The arrow's move under way, which the handlers its write wakes time
+    // their parts into (onCurrentChanged, onSelectedChanged), and what the
+    // last one spent, which its key carries to its frame: the parts it
+    // timed and what its line says of them (Arrowed.js). The write was one
+    // number, and Joel's held \u2193 took 110 to 153 ms of it at home with
+    // nothing to say where (2026-12-05). Plain, so setting it wakes no
+    // binding.
+    readonly property var moving: ({ move: null, said: null })
 
     // Vim's operators over the rows (QueryKeys.js reads them, Operators.js
     // says what each does to a row): d does each row's ending action, as
@@ -8931,13 +8951,17 @@ Scope {
             return;
         }
         currentWas = current;
+        const placing = KeyTimes.now();
         list.pick();
+        const showing = KeyTimes.now();
+        Arrowed.spent(moving.move, "placing", placing, showing);
         // A step back out's search selects its first row, or the line,
         // after keep() has laid the rows out at the row it lands on:
         // showing that one would scroll to the list's top and lay them out
         // there too, and reselect stands the row it lands on anyway.
         if (current >= 0 && backTo === null)
             list.reveal(current);
+        Arrowed.spent(moving.move, "showing", showing, KeyTimes.now());
     }
 
     // The rest of the selected name from where what's typed starts a word in
@@ -10275,6 +10299,7 @@ Scope {
         onTriggered: root.restsOn = root.open ? root.selected : null
     }
     onSelectedChanged: {
+        const following = KeyTimes.now();
         selectionMoved();
         // A row its daemon tells again while its drawer is still to follow,
         // or still to come, is selected anew with no key being handled, and
@@ -10327,6 +10352,7 @@ Scope {
         } else if (prompt.keyHeld) {
             afterFrame(drawerWaits);
         }
+        Arrowed.spent(moving.move, "following", following, KeyTimes.now());
     }
     // While letters rest or an arrow's held, the drawer out names the row
     // selected by only its name and kind, its body empty until it's made:

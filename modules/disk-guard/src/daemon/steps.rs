@@ -77,6 +77,7 @@ impl Guard {
             failed: None,
             passing: None,
             saved_at: None,
+            save_refused: None,
             written: None,
             beaten: Arc::default(),
             resumed: false,
@@ -129,6 +130,8 @@ impl Guard {
             stop: Box::new(|| false),
             writers: Writers::default(),
             unfrozen_looked: None,
+            scopes_due: Some((f64::NEG_INFINITY, 0.0)),
+            scopes_refused: None,
             unread: (0, None),
             damaged,
             kept: Vec::new(),
@@ -316,6 +319,7 @@ impl Guard {
             self.passes(tick, &due)?;
         }
         let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
+        self.adopt_own_scopes(tick);
         self.runaways(tick);
         // A freeze, a failed one or a thaw is saved at once, and at each step
         // after until a save lands: a guard restarted before then would never
@@ -330,12 +334,33 @@ impl Guard {
         // again at the next: the status isn't on the disk that refuses, so a
         // writer just frozen shows there at once, and the desktop, told only
         // of a step that ends well, hears of the freeze.
-        if (passed || forgot || unsaved)
-            && let Err(error) = self.save_all(tick.wall)
-        {
-            say!("disk-guard: {error}");
+        if passed || forgot || unsaved {
+            self.saved_or_told(tick.wall);
         }
         self.write_status(tick.wall)
+    }
+
+    /// Saves everything, or tells of the refusal and leaves it to be tried
+    /// again at the next step, whatever asked for it. A refusal is told of
+    /// once until its reason changes, and its end once: a disk that keeps
+    /// refusing would otherwise put the same line in the log every step,
+    /// and nothing would say when the record reached it.
+    fn saved_or_told(&mut self, wall: f64) {
+        match self.save_all(wall) {
+            Ok(()) => {
+                if self.save_refused.take().is_some() {
+                    say!("disk-guard: saved again after refusals");
+                }
+            }
+            Err(error) => {
+                self.saved_at = None;
+                let said = error.to_string();
+                if self.save_refused.as_ref() != Some(&said) {
+                    say!("disk-guard: {said}");
+                }
+                self.save_refused = Some(said);
+            }
+        }
     }
 
     /// Saves the memory, what uses each source and the answers, and the
