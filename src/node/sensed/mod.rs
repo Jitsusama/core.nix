@@ -1,7 +1,9 @@
 //! The tray: what each cell of this machine is told of what it senses.
 //!
 //! A receptor says what the changes under its source's cover hold now
-//! ([`Tray::found`]). The tray keeps what each holds, tells which
+//! ([`Tray::found`]), or the units of a source the machine's table
+//! says ([`Sources`](crate::sense::Sources)), each line held to its
+//! source. The tray keeps what each holds, tells which
 //! fields moved since it was last said, and cuts that for every sense
 //! that takes it into the sense's own record. A record is read only by
 //! the cell that holds its sense ([`Tray::of`]), so a cell is told of a
@@ -46,6 +48,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use self::source::{Reads, shown, told_of};
 use super::asker::{self, Proof};
 use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
@@ -65,7 +68,7 @@ const LARGEST: u64 = 16 << 20;
 /// this many the one told longest ago goes.
 const MOST_TOLD: usize = 50;
 
-/// The most changes held at once, across every source and cell.
+/// The most changes held at once, across every cell.
 const MOST_UNITS: usize = 4096;
 
 /// How long what a change holds is kept with no receptor saying it
@@ -169,7 +172,7 @@ impl Record {
                     seq,
                     at: at.to_owned(),
                     changed: BTreeSet::new(),
-                    fields: changes::shown(&kept.fields, sense),
+                    fields: told_of(unit, &kept.fields, sense),
                 };
                 record.told.insert(unit.clone(), told);
             }
@@ -208,7 +211,7 @@ impl Record {
         let mut moved = false;
         // What a cell is told changed is cut to the fields it is shown,
         // so a change of names it isn't shown is no word to it.
-        let fields = changes::shown(&event.fields, sense);
+        let fields = told_of(unit, &event.fields, sense);
         let changed: BTreeSet<String> = event
             .changed
             .iter()
@@ -257,7 +260,7 @@ impl Record {
                     "seq": told.seq,
                     "at": told.at,
                     "changed": told.changed,
-                    "fields": shown(&told.fields),
+                    "fields": shown(unit, &told.fields),
                 })
             })
             .collect();
@@ -271,20 +274,6 @@ impl Record {
             "told": told,
         })
     }
-}
-
-/// `fields` as a record or the file at rest says them: a list where
-/// the field holds one, and otherwise its one value.
-fn shown(fields: &Fields) -> Value {
-    let shown = fields.iter().map(|(field, held)| {
-        let value = if field == changes::FAILED {
-            json!(held)
-        } else {
-            json!(held.first())
-        };
-        (field.clone(), value)
-    });
-    Value::Object(shown.collect())
 }
 
 /// Who reads a cell's tray.
@@ -325,6 +314,9 @@ struct Held {
     /// The count records are numbered by.
     seq: u64,
     units: BTreeMap<Unit, Kept>,
+    /// What rested of a source a table says, told to no cell until
+    /// the node's table is read and judges it ([`Tray::opened`]).
+    unjudged: BTreeMap<Unit, Kept>,
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
@@ -377,9 +369,20 @@ impl Tray {
     }
 
     /// Takes `open` as the person's table of open units, the one the
-    /// node read as it started: the first given stands.
+    /// node read as it started: the first given stands. What rested
+    /// of a source the table says was read by its shape alone and
+    /// held apart, the table not yet known, so here it is kept where
+    /// this table would take it and let go where it wouldn't.
     pub(super) fn opened(&self, open: &Open) {
-        self.open.get_or_init(|| open.clone());
+        if self.open.set(open.clone()).is_err() {
+            return;
+        }
+        let mut held = self.lock();
+        let unjudged = std::mem::take(&mut held.unjudged);
+        let (rested, known) = (unjudged.len(), held.units.len());
+        let keeps = |(unit, kept): &(Unit, Kept)| open.sources().keeps(unit, &kept.fields);
+        held.units.extend(unjudged.into_iter().filter(keeps));
+        held.unrested |= held.units.len() != known + rested;
     }
 
     /// The count the newest record moved at.
@@ -446,7 +449,7 @@ impl Tray {
         }
     }
 
-    /// Takes `lines`, what a receptor of `source` said its changes hold
+    /// Takes `lines`, what a receptor of `source` said its units hold
     /// at `now` (milliseconds since the epoch): each of a unit some
     /// sense here is of is kept, and where it moved, every sense that
     /// takes it is told. A line that is none of the source's is refused
@@ -454,15 +457,11 @@ impl Tray {
     ///
     /// # Errors
     ///
-    /// When `source` is one this node keeps nothing of, or more lines
-    /// are said at once than [`changes::MOST_AT_ONCE`].
+    /// When `source` is one this node keeps nothing of, neither
+    /// `changes` nor one the table it read says, or more lines are
+    /// said at once than [`changes::MOST_AT_ONCE`].
     pub(super) fn found(&self, source: &str, lines: &[Value], now: i64) -> Result<Found, String> {
-        if source != changes::SOURCE {
-            return Err(format!(
-                "this node keeps what a receptor finds of {} alone",
-                changes::SOURCE
-            ));
-        }
+        let reads = Reads::of(source, self.open.get())?;
         if lines.len() > changes::MOST_AT_ONCE {
             return Err(format!(
                 "at most {} lines are taken at once",
@@ -479,10 +478,10 @@ impl Tray {
             unrested,
             ..
         } = &mut *held;
-        let mut full = false;
+        let (mut room, mut full) = (reads.room(units.keys()), false);
         let before = *seq;
         for line in lines {
-            let said = match changes::said(line) {
+            let said = match reads.line(line) {
                 Ok(said) => said,
                 Err(why) => {
                     found.refuse(why);
@@ -508,17 +507,16 @@ impl Tray {
                 }
                 continue;
             }
-            if was.is_none() && units.len() >= MOST_UNITS && !full {
+            if was.is_none() && room == 0 && !full {
                 // Those no sense is of any longer go first, once a saying.
                 units.retain(|unit, _| records.values().any(|record| record.senses(unit)));
-                full = true;
+                (room, full) = (reads.room(units.keys()), true);
             }
-            if was.is_none() && units.len() >= MOST_UNITS {
-                found.refuse(format!(
-                    "{MOST_UNITS} changes are held, the most a node holds"
-                ));
+            if was.is_none() && room == 0 {
+                found.refuse(reads.full());
                 continue;
             }
+            room -= usize::from(was.is_none());
             found.moved += 1;
             let event = Event {
                 unit: Some(said.unit.clone()),
@@ -627,19 +625,7 @@ impl Tray {
                 return Ok(());
             }
             held.unrested = false;
-            let units: Vec<Value> = held
-                .units
-                .iter()
-                .map(|(unit, kept)| {
-                    json!({
-                        "unit": unit.to_string(),
-                        "fields": shown(&kept.fields),
-                        "ends": kept.ended,
-                        "said": kept.said,
-                    })
-                })
-                .collect();
-            json!({"seq": held.seq, "units": units, "lanes": held.lanes}).to_string()
+            rest::resting(&held)
         };
         let written = rest::written(file, resting.as_bytes());
         if written.is_err() {
@@ -795,6 +781,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 
 mod lanes;
 mod rest;
+mod source;
 #[cfg(test)]
 mod tests;
 mod wait;

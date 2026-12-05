@@ -300,8 +300,10 @@ pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Sessi
 /// What the cell at `address`, judged by `fence`, is taken to sense of
 /// what it `asked`: each sense whose unit `open` opens to a cell so
 /// fenced. A sense of any other unit is refused by its id, saying so,
-/// as is one of a change that its source can never answer
-/// ([`changes::answers`]), so no cell waits on it.
+/// as is one that its source can never answer, a change
+/// ([`changes::answers`]) or a unit of a source the table says
+/// ([`Sources::answers`](crate::sense::Sources::answers)), so no cell
+/// waits on it.
 pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
     let mut cell = Cell {
         address: address.to_owned(),
@@ -311,7 +313,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
         if open.opens(unit, fence.kind()) {
-            match unanswered(&wanted) {
+            match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
                 Some(why) => cell.refused.push(Refused { id: wanted.id, why }),
             }
@@ -331,12 +333,14 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
 }
 
 /// Why the source of what `wanted` senses can never answer it, where
-/// it is a source this node knows the fields of.
-fn unanswered(wanted: &Wanted) -> Option<String> {
+/// it is a source this node knows the fields of: its own, or one the
+/// table `open` says.
+fn unanswered(wanted: &Wanted, open: &Open) -> Option<String> {
     let sense = &wanted.sense;
-    (sense.unit().source() == changes::SOURCE)
-        .then(|| changes::answers(sense).err())
-        .flatten()
+    if sense.unit().source() == changes::SOURCE {
+        return changes::answers(sense).err();
+    }
+    open.sources().answers(sense)?.err()
 }
 
 /// What each cell among `sessions` running on `here` is taken to sense,
@@ -927,7 +931,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if sensing(&sessions, &self.machine).is_empty() {
             return Ok(BTreeMap::new());
         }
-        if *open == Open::shut() {
+        if open.opens_nothing() {
             return Ok(shut(&sessions, &self.machine));
         }
         let claims: Vec<asker::Claim> = standing
@@ -2045,6 +2049,64 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_sense_of_a_source_the_table_says_is_held_to_what_that_source_answers() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = table_in(folder.path());
+        let text = json!({
+            "open": [TERN, "threads/harbour", "vault/pages"],
+            "sources": {"threads": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp", "replies": "count"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &declarers());
+        assert_eq!(why, None, "a table saying a source is taken");
+        let said = [
+            "threads/harbour/rooms/C0123ABCD on=latest",
+            "threads/harbour/rooms/general",
+            "threads/harbour/rooms/C0123ABCD on=title",
+            "threads/harbour/rooms/C0123ABCD replies=many",
+            "threads/harbour",
+            "vault/pages/12 on=title",
+        ];
+        let session = cell("AAAAAA", "skiff", "idle", &said);
+        let asked = sense::asked(&session.presence);
+        let cell = taken_by(asked, "AAAAAA", &open, Fence::Told(Kind::Strict));
+        assert_eq!(
+            units(&cell),
+            [
+                "threads/harbour/rooms/C0123ABCD",
+                "threads/harbour",
+                "vault/pages/12"
+            ],
+            "one its source could answer is taken, as is one of a source nothing is known of"
+        );
+        let refused: Vec<(&str, &str)> = cell
+            .refused
+            .iter()
+            .map(|refused| (&refused.id[..], &refused.why[..]))
+            .collect();
+        assert_eq!(
+            refused,
+            [
+                (
+                    "sense@1",
+                    "threads holds no such unit: this machine's table says how its units are \
+                     shaped"
+                ),
+                ("sense@2", "threads has no field title"),
+                (
+                    "sense@3",
+                    "the field replies of threads holds a count, and its term names none it \
+                     could"
+                ),
+            ],
+            "and one a said source can never answer is refused by its id, saying why"
+        );
+    }
+
     #[tokio::test]
     async fn a_cell_reads_what_it_is_told_and_no_other_session_does() {
         use crate::wire::Response;
@@ -2801,6 +2863,44 @@ mod tests {
             shared.fences.strictest("aaaaaa"),
             Ok(Kind::None),
             "and no look was made: the fence its process began in was never seen"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_table_that_says_a_source_and_opens_no_unit_refuses_every_sense_without_a_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({"sources": {"threads": {
+            "units": [[["harbour"], ["rooms"], "id"]],
+            "fields": {"latest": "stamp"},
+        }}});
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        assert_eq!(
+            why, None,
+            "a table that says a source and opens none is taken"
+        );
+        assert!(open.sources().says("threads"), "and says its source");
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
+        let room = "threads/harbour/rooms/C0123ABCD";
+        let body = presence("AAAAAA", Some(owner), &[room]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "nothing is taken");
+        assert_eq!(
+            crate::lines::said(),
+            [format!(
+                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {room} isn't open on this \
+                 machine, where no unit is open"
+            )],
+            "each sense is refused as under a table that says nothing"
+        );
+        assert_eq!(
+            shared.fences.strictest("aaaaaa"),
+            Ok(Kind::None),
+            "and no look was made, a source said opening nothing"
         );
     }
 
