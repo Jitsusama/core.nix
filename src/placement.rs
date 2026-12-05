@@ -4338,6 +4338,18 @@ pub(crate) mod tests {
             ["tern"],
             "kestrel, the person's own, is tighter than tern and is no room to fill"
         );
+        let mut free = machine("kestrel", "linux", 16, &[]);
+        free.held_for = HeldFor::Agents;
+        assert_eq!(
+            drawn(
+                &needing(Vec::new()),
+                &[free, rented("wren", 48), rented("tern", 20)],
+                &Kits::default(),
+                &Weights::STARTING,
+            ),
+            ["tern"],
+            "nor is a room held for agents that costs nothing, which nothing lets go"
+        );
         assert_eq!(
             among(&[own("kestrel", 47), rented("wren", 48), rented("tern", 16)]),
             ["kestrel", "wren"],
@@ -4377,13 +4389,13 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_moves_on_from_a_paid_machine_after_four_starts_it_has_not_shown() {
-        let mut realm = [large("wren", 48), large("tern", 24)];
+        let mut realm = [large("wren", 48), large("tern", 24), large("kestrel", 36)];
         let mut starts = Starts::default();
         assert_eq!(
             burst(&realm, &mut starts, now(), 10).concat(),
-            "tern".repeat(4) + &"wren".repeat(6),
-            "four to the tightest, four to the next, and once none is left that has shown \
-             its starts, to the one with the most room, as before"
+            "tern".repeat(4) + &"kestrel".repeat(4) + &"wren".repeat(2),
+            "four to the tightest, four to the next tightest, which isn't the one with \
+             the most room, and then to the one left"
         );
         realm[1].room.as_mut().expect("a room").said_at = "2026-10-29T06:01:15Z".to_owned();
         let later = "2026-10-29T06:01:20Z".parse().expect("a time");
