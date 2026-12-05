@@ -3505,7 +3505,12 @@ impl<S: Store> End<S> {
                 self.put_unkept().await;
                 self.send_presence(writing).await
             }
-            Change::Rescan => self.catch_up(writing).await,
+            // What a watch lost may have been a change in presence,
+            // so the names held are read as at one before the rest.
+            Change::Rescan => {
+                self.names_back(writing).await?;
+                self.catch_up(writing).await
+            }
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
             // A word held back owes a carry, so it is judged again as the
@@ -5460,11 +5465,13 @@ impl<S: Store> End<S> {
     /// as ever, by the same settled reading, so a name still taken stays
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
-    /// change the store tells as one in presence, and a lane's own
-    /// keeping without a name is told so. A change told only as a
-    /// rescan, as the folders' store tells what its watch lost, runs
-    /// none of this, so that time is then read at the next change in
-    /// presence told.
+    /// change the store tells as one in presence, a lane's own
+    /// keeping without a name among them, and at each it tells only
+    /// as a rescan, as the folders' store tells what its watch lost,
+    /// since that may have been a holder's machine marked out of
+    /// reach, and at the look that finds the time read last has
+    /// come. Where presence moves through every reading made, the
+    /// time stands as last read, and the move brings another pass.
     async fn names_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
