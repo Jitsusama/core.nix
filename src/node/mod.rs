@@ -8641,9 +8641,12 @@ impl<S: Store> Shared<S> {
             } else {
                 std::collections::BTreeSet::new()
             };
+            // An ask of where naming cores, a run's need alone, asks
+            // where a run would go, so it is weighed as that run is.
+            let run = counts == Counts::Run || (counts == Counts::Never && names_cores(work));
             // The most sessions a machine holds guards its workers' homes,
             // which a run takes none of; its load still weighs it.
-            if counts != Counts::Run {
+            if !run {
                 refused.extend(placement::full_keeping(
                     &machines,
                     &holding(&sessions),
@@ -8654,7 +8657,7 @@ impl<S: Store> Shared<S> {
             }
             let unkept = inner.kits.hear(&machines, now);
             // A run is no start kept, so it fills no room.
-            let decide = if counts == Counts::Run {
+            let decide = if run {
                 placement::decide_run
             } else {
                 placement::decide_newest
@@ -16651,14 +16654,20 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
         })
 }
 
+/// Whether `work` names cores, needed or preferred: a run's need alone,
+/// so work naming them is a run's.
+fn names_cores(work: &Work) -> bool {
+    let mut named = work.needs.iter().chain(&work.prefers);
+    named.any(|need| matches!(need, Need::Cores(_)))
+}
+
 /// The refusal of `work` that starts a session and names cores, needed
 /// or preferred, at every door that places one: asked, placed for an
 /// asker that starts it itself, relayed, or weighed ahead. Cores are
 /// read of the runs a queue says it has in hand, a record a session
 /// writes, which may move a run and never where a session starts.
 fn start_names_cores(work: &Work) -> Option<String> {
-    let mut named = work.needs.iter().chain(&work.prefers);
-    named.any(|need| matches!(need, Need::Cores(_))).then(|| {
+    names_cores(work).then(|| {
         "cores are a run's need, read of what a machine's queue says it has in hand: a \
              start names none"
             .to_owned()
