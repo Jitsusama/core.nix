@@ -23480,11 +23480,10 @@ mod tests {
 
     // A machine known only by what it said it is was looked for in
     // a listing of the claims, which left out a record that doesn't
-    // read and answered none where the claims can't be listed: its
-    // name then read as new, and was pinned and kept under a second
-    // way (the re-read on #1019, F47 and F50).
+    // read: its name then read as new, and was pinned and kept under
+    // a second way (the re-read on #1019, F47 and F50).
     #[test]
-    fn a_name_known_by_its_record_alone_stays_known_where_that_cant_be_read() {
+    fn a_name_known_by_its_record_alone_stays_known_where_that_doesnt_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let claims = dir.path().join("claims");
         let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
@@ -23508,23 +23507,66 @@ mod tests {
         assert!(why.contains("another way in reaches"), "it says why: {why}");
         assert_eq!(named, None, "gull was pinned all the same");
         assert_eq!(folders.named_over("lent-link room-3"), None);
+    }
 
-        // Root lists past a mode, so only another account sees the
-        // claims go unlisted.
+    /// What a second way in is answered that says tern, known by its
+    /// record alone and kept under a first way, while the claims stand
+    /// at `mode`, with the name its way pinned; none as root, which
+    /// reads past a mode.
+    fn tern_said_with_the_claims_at(mode: u32) -> Option<(Result<(), String>, Option<String>)> {
         if rustix::process::geteuid().is_root() {
-            return;
+            return None;
         }
-        let mode = |mode: u32| {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let claims = dir.path().join("claims");
+        let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
+            .expect("the folders open");
+        pinned(
+            &folders,
+            Some(&OnceLock::new()),
+            Some("lent-link room-1"),
+            "tern",
+        )
+        .expect("a name new to the store is pinned");
+        folders
+            .put_machine(&facts::measure("tern", &facts::Sources::nowhere()))
+            .expect("it said what it is");
+        let set = |mode: u32| {
             let mode = std::os::unix::fs::PermissionsExt::from_mode(mode);
             std::fs::set_permissions(&claims, mode).expect("the claims' mode set");
         };
-        mode(0o300);
-        let unlisted = said_over("lent-link room-3", "tern");
-        mode(0o700);
-        let (refused, named) = unlisted;
-        refused.expect_err("a machine known by its record was let in anew, the claims unlisted");
-        assert_eq!(named, None, "tern was pinned all the same");
+        set(mode);
+        let named = OnceLock::new();
+        let refused = pinned(&folders, Some(&named), Some("lent-link room-3"), "tern");
+        set(0o700);
         assert_eq!(folders.named_over("lent-link room-3"), None);
+        Some((refused.map_err(|why| why.to_string()), named.get().cloned()))
+    }
+
+    // The same where the claims can't be listed: its record is still
+    // found by its name (the round on the mend, 000080 F3, F9, F22).
+    #[test]
+    fn a_name_known_by_its_record_alone_stays_known_where_the_claims_cant_be_listed() {
+        let Some((refused, named)) = tern_said_with_the_claims_at(0o300) else {
+            return;
+        };
+        let why =
+            refused.expect_err("a machine known by its record was let in, the claims unlisted");
+        assert!(why.contains("a machine that said what it is"), "{why}");
+        assert_eq!(named, None, "tern was pinned all the same");
+    }
+
+    // And where a record can't even be looked for, the claims closed
+    // to this account, the name is held as a machine's (000080 F1, F7,
+    // F14 and F19; a case of its own by 000083 F30).
+    #[test]
+    fn a_name_is_held_known_where_its_record_cant_be_looked_for() {
+        let Some((refused, named)) = tern_said_with_the_claims_at(0o000) else {
+            return;
+        };
+        let why = refused.expect_err("a name that can't be looked for was let in as new");
+        assert!(why.contains("which can't be told"), "it says why: {why}");
+        assert_eq!(named, None, "tern was pinned all the same");
     }
 
     // The name a given way in pinned lived in memory alone, so a node
