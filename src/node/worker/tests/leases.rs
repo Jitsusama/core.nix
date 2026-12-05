@@ -405,13 +405,101 @@ async fn a_hands_holding_is_left_and_leases_are_kept_60_times_a_minute() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+/// What another than the node leaves over a session's presence.
+#[derive(Clone, Copy, Debug)]
+enum Over {
+    /// A process here that isn't the one its number names now, as a
+    /// fenced harness names its own by its fence's number.
+    Ended,
+    /// A process here that lives.
+    Lives,
+    /// Another machine, carrying the session.
+    Carried,
+    /// A holder's park of the session, to start it again.
+    Parked,
+    /// A park left from before this boot, which no holder starts.
+    ParkedBefore,
+    /// A pi host's wake of the session, whose pi hasn't named itself.
+    Woken,
+    /// Nothing that reads.
+    Unread,
+    /// Nothing at all.
+    Gone,
+    /// What the store can't open or read.
+    Shut,
+}
+
+/// The presence of `session` as a pi host here leaves it, having
+/// woken it now, until its pi names itself.
+fn woken(session: &str) -> Value {
+    let mut left = presence(session, "7WRKR1");
+    left["hosted"] = json!({});
+    left["at"] = json!(jiff::Timestamp::now().to_string());
+    left
+}
+
+/// Says the leases of 01b2, which `present` holds and which holds
+/// none, under each thing `over` leaves over its presence, where
+/// `held` reads what stands. A fenced session's harness writes the
+/// presence itself a moment before the node does, naming a process
+/// the node doesn't see. What another left over a presence the node
+/// holds takes nothing from it while it stands for no session, holds
+/// no presence or is gone, so leases said then are kept.
+fn under_anothers_word(
+    present: &mut Client,
+    held: &impl Fn(&str) -> Option<Value>,
+    over: &impl Fn(&str, Over),
+) {
+    let (first, second) = (lease("mycelium:src/a.rs"), lease("mycelium:src/b.rs"));
+    let own = |leases: &[Value]| json!({"session": "01b2", "leases": leases});
+    let said = std::slice::from_ref(&first);
+    // Nor does a park from before this boot take anything, where
+    // the machine names its boot.
+    if crate::store::folders::boot_id().is_some() {
+        over("01b2", Over::ParkedBefore);
+        let answer = present.ask(&leases(said));
+        assert_eq!(answer, json!({"Ok": "Leased"}), "over an old park");
+        assert_eq!(held("01b2"), Some(own(said)), "over an old park");
+    }
+    let given_way = [Over::Gone, Over::Ended, Over::Unread];
+    for (what, kept) in given_way.into_iter().zip([&second, &first, &second]) {
+        over("01b2", what);
+        let kept = std::slice::from_ref(kept);
+        let answer = present.ask(&leases(kept));
+        assert_eq!(answer, json!({"Ok": "Leased"}), "over {what:?}");
+        assert_eq!(held("01b2"), Some(own(kept)), "over {what:?}");
+    }
+    // One that stands for a session another holds still refuses,
+    // as does one a holder parked or a pi host woke, and what was
+    // kept stands.
+    let kept = own(std::slice::from_ref(&second));
+    for what in [Over::Lives, Over::Carried, Over::Parked, Over::Woken] {
+        over("01b2", what);
+        let refused = present.ask(&leases(said));
+        assert!(
+            refuses(&refused, "isn't this node's own"),
+            "over {what:?}: {refused}"
+        );
+        assert_eq!(held("01b2"), Some(kept.clone()), "over {what:?}");
+    }
+    // One the store can't open or read says nothing of whose the
+    // session is, so nothing is kept on its word: the ask says
+    // why, and what was kept stands.
+    over("01b2", Over::Shut);
+    let refused = present.ask(&leases(said));
+    assert!(refuses(&refused, "couldn't be read"), "{refused}");
+    assert_eq!(held("01b2"), Some(kept), "over what can't be read");
+}
+
 /// Runs the rules of a session's own holding over `store`, through a
 /// node's worker socket, where `stand` puts a holding under a
-/// session as another writer would and `held` reads what stands.
+/// session as another writer would, `held` reads what stands and
+/// `over` leaves another's word over a session's presence.
 async fn own_rules<S: Store>(
     store: S,
     stand: impl Fn(&str, Value) + Send + 'static,
     held: impl Fn(&str) -> Option<Value> + Send + 'static,
+    over: impl Fn(&str, Over) + Send + 'static,
 ) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
@@ -446,6 +534,50 @@ async fn own_rules<S: Store>(
         let mut present = present_as(&worker, "01b2", "7WRKR1");
         assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
         assert_eq!(held("01b2"), None);
+        under_anothers_word(&mut present, &held, &over);
+        // A presence said under one that lives is refused, and the
+        // node's hold of the session ends with it: what it kept goes.
+        // A presence is judged by what the store last read, and it
+        // reads what another left once it is told of it, so each
+        // presence said here waits on that reading.
+        over("01b2", Over::Lives);
+        comes("the store never read the one that lives", || {
+            let read = store.presences();
+            let mut its = read.iter().filter(|kept| kept.session == "01b2");
+            its.any(|kept| kept.lives && kept.elsewhere.is_none())
+        });
+        let again = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        let refused = present.ask(&again);
+        assert!(refuses(&refused, "isn't kept"), "{refused}");
+        assert_eq!(held("01b2"), None, "let go as the hold ended");
+        // A session the node holds no presence of is none of its own,
+        // whatever is left where its presence would be: one whose
+        // hold ended so, one let go as its connection closed, and one
+        // it never held.
+        drop(present_as(&worker, "01d4", "7WRKR4"));
+        gone(&store, "01d4");
+        for session in ["01b2", "01d4", "01e5"] {
+            for what in [Over::Ended, Over::Unread] {
+                over(session, what);
+                let refused = store.put_own_leases(session, said);
+                assert!(
+                    refused.is_err_and(|why| why.to_string().contains("isn't this node's own")),
+                    "{session} over {what:?}"
+                );
+                assert_eq!(held(session), None, "{session} over {what:?}");
+            }
+        }
+        // The session's next presence, over one that gives way, is
+        // the node's own again.
+        over("01b2", Over::Ended);
+        comes("the store never read the one that gives way", || {
+            let read = store.presences();
+            !read.iter().any(|kept| kept.session == "01b2" && kept.lives)
+        });
+        assert_eq!(present.ask(&again), json!({"Ok": "Present"}));
+        assert_eq!(present.ask(&leases(said)), json!({"Ok": "Leased"}));
+        assert_eq!(present.ask(&leases(&[])), json!({"Ok": "Leased"}));
+        assert_eq!(held("01b2"), None);
         // A hand's, or one naming another session, is neither written
         // over nor taken away.
         for anothers in [
@@ -475,19 +607,49 @@ async fn own_rules<S: Store>(
 #[tokio::test]
 async fn each_store_keeps_a_sessions_own_holding_by_the_same_rules() {
     let fake = Memory::default();
-    let (standing, reading) = (fake.clone(), fake.clone());
+    let (standing, reading, others) = (fake.clone(), fake.clone(), fake.clone());
     // The rules stand a holding under one session alone, so the one
     // the fake keeps is that session's, whatever session it names.
     own_rules(
         fake,
         move |session, holding| standing.hold_here(session, holding),
         move |_| reading.holdings().into_iter().next(),
+        move |session, what| {
+            let mut left = presence(session, "7WRKR1");
+            left["owner"] = json!({"pid": 1});
+            let shut = [session];
+            let shut = matches!(what, Over::Shut).then_some(&shut[..]);
+            others.refuse_presences(shut.unwrap_or_default());
+            match what {
+                Over::Ended => others.start_here(session, left, false),
+                Over::Lives => others.start_here(session, left, true),
+                Over::Parked | Over::ParkedBefore => {
+                    left["state"] = json!("parked");
+                    if matches!(what, Over::ParkedBefore) {
+                        left["owner"]["bootId"] = json!("an-earlier-boot");
+                    }
+                    others.start_here(session, left, false);
+                }
+                Over::Woken => others.start_here(session, woken(session), false),
+                Over::Carried | Over::Unread | Over::Gone => {
+                    others.start_elsewhere(session, "tern", left);
+                }
+                Over::Shut => {}
+            }
+            // The fake keeps nothing it can't read, so its machine
+            // lets the presence go and none is left.
+            if matches!(what, Over::Unread | Over::Gone) {
+                let let_go = others.remove_presence(session, "tern");
+                let_go.expect("the presence is let go");
+            }
+        },
     )
     .await;
 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mesh = dir.path().join("mesh");
     let folders = Folders::open(&mesh, &dir.path().join("claims")).expect("the folders open");
+    let presences = mesh.join("presence");
     let file = move |session: &str| mesh.join("leases").join(format!("{session}.json"));
     let written = file.clone();
     own_rules(
@@ -496,6 +658,57 @@ async fn each_store_keeps_a_sessions_own_holding_by_the_same_rules() {
             std::fs::write(written(session), holding.to_string()).expect("a holding is written");
         },
         move |session| serde_json::from_slice(&std::fs::read(file(session)).ok()?).ok(),
+        move |session, what| {
+            let boot = crate::store::folders::boot_id();
+            // The test's parent, which is of its account and outlives it.
+            let parent = std::os::unix::process::parent_id();
+            // Only Linux tells when a process began; elsewhere the
+            // number is one no process has.
+            let ended = if cfg!(target_os = "linux") {
+                parent
+            } else {
+                0x3fff_fff0
+            };
+            let mut left = presence(session, "7WRKR1");
+            let not_running = json!({"pid": ended, "bootId": boot, "startTicks": 1});
+            match what {
+                Over::Ended => left["owner"] = not_running,
+                Over::Lives => left["owner"] = json!({"pid": parent, "bootId": boot}),
+                Over::Carried => left["machine"] = json!("tern"),
+                Over::Parked | Over::ParkedBefore => {
+                    left["owner"] = not_running;
+                    left["state"] = json!("parked");
+                    if matches!(what, Over::ParkedBefore) {
+                        left["owner"]["bootId"] = json!("an-earlier-boot");
+                    }
+                }
+                Over::Woken => left = woken(session),
+                Over::Unread | Over::Gone | Over::Shut => {}
+            }
+            let left = match what {
+                Over::Unread => "{".to_owned(),
+                _ => left.to_string(),
+            };
+            // Staged and renamed in, as a harness writes it, so each
+            // is a new file whatever its length and the tick it lands
+            // in; a folder there is what the store can't read.
+            let file = presences.join(format!("{session}.json"));
+            let _ = std::fs::remove_dir(&file);
+            match what {
+                Over::Gone => {
+                    let _ = std::fs::remove_file(&file);
+                }
+                Over::Shut => {
+                    let _ = std::fs::remove_file(&file);
+                    std::fs::create_dir(&file).expect("a folder in the file's place");
+                }
+                _ => {
+                    let staged = presences.join(format!(".{session}.json.tmp"));
+                    std::fs::write(&staged, left).expect("a presence is staged");
+                    std::fs::rename(&staged, &file).expect("a presence is written");
+                }
+            }
+        },
     )
     .await;
 }

@@ -12,6 +12,8 @@ use crate::link::membership::{Membership as _, Realm};
 use crate::sense::{Refused, Wanted};
 use crate::store::memory::Memory;
 
+mod rest;
+
 const TERN: &str = "changes/git.example/jsama/tern";
 
 /// A cell at `address` sensing each of `said`, by ids of their place.

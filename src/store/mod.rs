@@ -307,6 +307,17 @@ pub(crate) fn not_the_nodes(session: &str) -> io::Error {
     )
 }
 
+/// The refusal of leases for `session`, whose presence here the store
+/// couldn't open or read for `error`, so that it says nothing of
+/// whose the session is.
+#[must_use]
+pub(crate) fn presence_unread(session: &str, error: &io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!("the presence of {session} here couldn't be read: {error}"),
+    )
+}
+
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
     /// Each change, in the order it was seen.
@@ -703,9 +714,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Where the session's presence here isn't the node's own, since
-    /// it speaks for no session another process or machine holds, or
-    /// the holding that stands is a hand's or names another session
+    /// Where the node holds no presence of the session, or the file
+    /// over the one it holds stands for a session another process or
+    /// machine holds, since it speaks for none of theirs: a file that
+    /// doesn't read, or that another wrote and stands for no session,
+    /// takes nothing from what the node holds. Or the holding that
+    /// stands is a hand's or names another session
     /// ([`anothers_holding`]), or it can't be written.
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()>;
 

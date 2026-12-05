@@ -40,6 +40,12 @@ struct Opened {
 struct Held {
     messages: BTreeMap<String, Value>,
     presences: BTreeMap<String, Presence>,
+    /// The sessions the node holds a presence of, whatever is written
+    /// over one since: kept for the node's leases alone, where the
+    /// folders keep what it wrote of each and stand it in a reading
+    /// too, and shared with a store opened apart, where the folders'
+    /// is each opening's own.
+    own: BTreeSet<String>,
     /// The presences of sessions elsewhere let go, the latest for each
     /// session and machine kept for good, since memory holds no times to
     /// let them go by.
@@ -448,6 +454,13 @@ impl Memory {
         self.held().messages.insert(id.to_owned(), body);
     }
 
+    /// Marks `session`, which `machine` carried here, out of reach as
+    /// [`Store::mark_unreachable`] does, without telling anyone, as a
+    /// mark a watch missed.
+    pub fn miss_unreachable(&self, session: &str, machine: &str, since: i64, seen: Option<i64>) {
+        self.held().unreachable(session, machine, since, seen);
+    }
+
     /// Says a watch may have missed something, as one that overflowed
     /// does.
     pub fn overflow(&self) {
@@ -476,6 +489,30 @@ impl Held {
         }
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
+    }
+
+    /// Marks `session`, which `machine` carried here, out of reach
+    /// since `since`, as seen at `seen`, telling nobody, and says
+    /// whether a mark was written.
+    fn unreachable(&mut self, session: &str, machine: &str, since: i64, seen: Option<i64>) -> bool {
+        if self.carries(session, machine)
+            && let Some(presence) = self.presences.get_mut(session)
+            && presence.body.get("unreachableSeen").is_none()
+            // A mark kept as it stands writes nothing, as in the folders.
+            && (seen.is_some() || presence.unreachable_since.is_none())
+        {
+            let since = *presence.unreachable_since.get_or_insert(since);
+            // As the folders mark it, in the presence too, where easing
+            // reads how long a lane has been out of reach.
+            if let Some(fields) = Arc::make_mut(&mut presence.body).as_object_mut() {
+                fields.insert("unreachableSince".to_owned(), Value::from(since));
+                if let Some(seen) = seen {
+                    fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
+                }
+            }
+            return true;
+        }
+        false
     }
 
     /// Marks `machine` a worker or not, telling nobody, and says whether
@@ -544,6 +581,15 @@ impl Held {
                     _ => true,
                 }
         })
+    }
+
+    /// Whether what is kept of `session` stands for one, as the folders
+    /// judge a file: another machine's, or this machine's living and
+    /// not said ended, parked in this boot, or woken.
+    fn stands(&self, session: &str) -> bool {
+        (self.presences.contains_key(session) && !self.ended_here(session))
+            || self.parked_here(session)
+            || self.woken_here(session)
     }
 
     /// Whether `session` is one a pi host here woke whose pi hasn't named
@@ -906,21 +952,7 @@ impl Store for Memory {
         seen: Option<i64>,
     ) -> io::Result<()> {
         let mut held = self.held();
-        if held.carries(session, machine)
-            && let Some(presence) = held.presences.get_mut(session)
-            && presence.body.get("unreachableSeen").is_none()
-            // A mark kept as it stands writes nothing, as in the folders.
-            && (seen.is_some() || presence.unreachable_since.is_none())
-        {
-            let since = *presence.unreachable_since.get_or_insert(since);
-            // As the folders mark it, in the presence too, where easing
-            // reads how long a lane has been out of reach.
-            if let Some(fields) = Arc::make_mut(&mut presence.body).as_object_mut() {
-                fields.insert("unreachableSince".to_owned(), Value::from(since));
-                if let Some(seen) = seen {
-                    fields.insert("unreachableSeen".to_owned(), Value::from(seen.max(since)));
-                }
-            }
+        if held.unreachable(session, machine, since, seen) {
             held.tell(&Change::Presence);
         }
         Ok(())
@@ -961,11 +993,10 @@ impl Store for Memory {
         // this machine's another process holds, living, parked or woken.
         if let Some(was) = held.presences.get(session)
             && was.body.pointer("/owner/pid").and_then(Value::as_i64) != Some(mine)
-            && (was.elsewhere.is_some()
-                || was.lives
-                || was.body.get("state").and_then(Value::as_str) == Some("parked")
-                || held.woken_here(session))
+            && held.stands(session)
         {
+            // The node's hold of it ends with this, as the folders' does.
+            held.own.remove(session);
             return Err(super::refused_as_anothers(
                 "a session another process or machine holds".to_owned(),
             ));
@@ -1002,12 +1033,14 @@ impl Store for Memory {
                 unreachable_since: None,
             },
         );
+        held.own.insert(session.to_owned());
         held.tell(&Change::Presence);
         Ok(())
     }
 
     fn remove_own_presence(&self, session: &str) -> io::Result<()> {
         let mut held = self.held();
+        held.own.remove(session);
         let mine = i64::from(std::process::id());
         let owned = held.presences.get(session).is_some_and(|was| {
             was.elsewhere.is_none()
@@ -1087,10 +1120,23 @@ impl Store for Memory {
     fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
         let mut held = self.held();
         let mine = i64::from(std::process::id());
-        let owned = held.presences.get(session).is_some_and(|was| {
-            was.elsewhere.is_none()
-                && was.body.pointer("/owner/pid").and_then(Value::as_i64) == Some(mine)
-        });
+        // As the folders judge it: one the store can't read says
+        // nothing of whose the session is.
+        if held.own.contains(session) && held.unread.contains(session) {
+            let refused = io::Error::from(io::ErrorKind::PermissionDenied);
+            return Err(super::presence_unread(session, &refused));
+        }
+        // The node holds the session, and what is kept over its
+        // presence is its own, or nothing that reads, or another's
+        // that stands for no session.
+        let owned = held.own.contains(session)
+            && held.presences.get(session).is_none_or(|was| {
+                if was.body.pointer("/owner/pid").and_then(Value::as_i64) == Some(mine) {
+                    was.elsewhere.is_none()
+                } else {
+                    !held.stands(session)
+                }
+            });
         if !owned {
             return Err(super::not_the_nodes(session));
         }
