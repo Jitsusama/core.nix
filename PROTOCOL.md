@@ -2332,6 +2332,20 @@ told a small count after a day of only saying may carry none at
 first. A build older than the flag refuses it and ends, so name it
 only once every build the machine may start, one it is pointed back
 to included, knows it.
+A node told `--eases-onto-file FILE` carries only onto the machines
+the file names, a name a line past blank lines and those opening `#`,
+each as a worker named by `--eases-onto` is, and onto no other,
+the person's own among them: so a machine lent to work sheds onto
+the others lent as it is, and is told which as they come and go. The
+file is read at each look, and trusted as the links file is: it is
+refused where it isn't a plain file, another user than the node's or
+root owns it, or its group or anyone may write it. While it can't be
+read, or names no machine, the node carries nowhere. Its log says
+what the file names, or why nothing is carried, whenever that
+changes. What a look keeps still reads the realm whole. Write the
+file whole by renaming, since a look may read one part-way written,
+which only leaves machines out until the next. An older build
+refuses this flag as it does that one.
 A session moved
 by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac

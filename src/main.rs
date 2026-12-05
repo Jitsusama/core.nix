@@ -3045,6 +3045,18 @@ struct EasesAsked {
     /// need no naming; unnamed, no worker takes a carry from it.
     #[arg(long, value_name = "MACHINE", requires = "eases")]
     eases_onto: Vec<String>,
+    /// A file of the only machines `--eases` may carry to, a name a
+    /// line, read at each look, so a machine lent to work sheds onto
+    /// the others lent as it is as they come and go, and never onto
+    /// the person's own: one it names is carried to as a worker named
+    /// by `--eases-onto` is, and no other machine is. It is refused as
+    /// `--vias-file` is where it isn't a plain file, another user owns
+    /// it, or its group or anyone may write it; then, as while it
+    /// can't be read or names no machine, nothing is carried. The
+    /// node's log says what it names whenever that changes. Write it
+    /// whole by renaming.
+    #[arg(long, value_name = "FILE", requires = "eases")]
+    eases_onto_file: Option<PathBuf>,
     /// Ask the harness to park the sessions `--eases` chooses to put to
     /// sleep, each by a file named for it in this folder, the harness's
     /// own, which parks one only once it is idle and its own rule holds;
@@ -3142,8 +3154,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
-    let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
-    let demand = node.demand()?;
+    let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
     let builders = builders::Given {
@@ -3205,6 +3216,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         builders,
         placements: Some(mycelium::placements::Log::at(state.join("placements"))),
         health: node.health_socket,
+        eases_onto: node.easing.eases_onto_file.clone(),
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
