@@ -29,8 +29,9 @@ fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
         );
         let _ = ended.send((returned, since.elapsed()));
     });
-    // Well short of the bound health ends by, and long for a busy builder.
-    let took = waited.recv_timeout(within + Duration::from_secs(1));
+    // Long enough for a loaded builder, short of a hang: a whole system's
+    // build at load 55 left this thread unscheduled past a second's wait.
+    let took = waited.recv_timeout(within + Duration::from_secs(30));
     assert!(
         took.as_ref()
             .is_ok_and(|(returned, took)| !returned && *took >= within),
