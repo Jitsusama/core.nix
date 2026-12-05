@@ -16,6 +16,10 @@
 //! restarted it before it heard. While one runs, its latest line is kept
 //! in another, so a program can tell an update is running, which an ask
 //! over the socket doesn't show in the process list.
+//!
+//! Long because a quarter of it is the tests of how an ask's words are read
+//! and which running update an ask joins, each pinning a private reader
+//! here: split, an ask's words and the tests that read them would sit apart.
 
 use crate::config::Config;
 use crate::follows::Followed;
