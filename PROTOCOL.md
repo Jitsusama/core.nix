@@ -5927,7 +5927,14 @@ as the node drops it, what is left of the group is sent `KILL`. Each
 want runs once for the node's life under each address and machine its
 session asks from, however often its presence is said again, but for
 one taken back with its room; a session asking again raises a new
-want. A session is known by its id,
+want. A room names its own sessions and wants, so one ask a session,
+by its address on its machine, and four a machine are before the
+person at once, each until its command has gone: a want past either
+isn't put, its session is answered `unasked` saying why, the log says
+so once, and it is asked for no more, so its session asks with a new
+want once it has room. One kept out only by an ask told to stop, as
+a want is that its session raises as it lowers its last, waits until
+that has gone and is put then. A session is known by its id,
 which it keeps where it is carried, whatever address it lands under,
 and one saying no id is taken for no other. A node holds one presence
 of a session, so it sees it on one machine at a time, and a stub's
