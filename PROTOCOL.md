@@ -1399,7 +1399,36 @@ hearing the other end is said at the next look:
   ended at an end and the other says it ended there too, or no longer
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
-  again, its record left as it is. An end that names it live after
+  again, its record left as it is. Where the README that ended it is
+  one a worker given the quest to write wrote, taken as its writing
+  is or merged with the one here, over a README here that didn't say
+  the quest ended, the end stops
+  sharing it the same but takes none of its scratch away, and the log
+  says whose writing ended it and, where there is scratch, where it
+  is kept: a worker may end a quest it was given to write, never have
+  that machine's files of it swept at its word. Whose writing ended
+  it is kept in the quest's ledger before that README is written, so
+  an end started again between the two keeps the scratch still. A
+  README that is no text says nothing of the quest's end, and a
+  worker's that is no text isn't taken, which the log says. Whose
+  end it is is forgotten as a worker's README saying the quest live
+  is taken, and at the first look that reads the README here as
+  text saying it live, never one that finds none or can't read it,
+  so a quest a person sets live again and ends after such a look is
+  swept as any is, while one set live and ended between two looks
+  is kept as the worker's end; a README a worker writes of a quest
+  already ended here that says it ended still changes nothing of
+  whose end it is. It goes with the ledger as the share
+  stops, so a quest shared again while its README still says it
+  ended is swept as one a person ended: by a person, as a quest above
+  one shared or carried, or by a frame of the worker's taken as the
+  share stops. Each link looks on its own, so the ended README
+  crosses on to another machine sharing the quest wherever its link
+  looks before the worker's stops the share, which a worker that
+  never says what it shares puts off as long as it likes; that
+  machine, hearing the quest ended from a machine of the person's,
+  still takes its own scratch away.
+  An end that names it live after
   that brings it back, as reopening it there does, unless its README's
   changes are this machine's alone: one only this machine wrote, as a
   laptop away while the quest ended holds, is no newer than the one
