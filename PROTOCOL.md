@@ -7636,14 +7636,19 @@ alone: whether its source has the fields it names is judged where
 senses are answered.
 
 A receptor is asked to read the cover of what its machine's cells want
-of its source: each wanted unit that no other wanted unit holds, once.
-So a unit two cells want is read once, a repository wanted whole is
-read once for every change wanted beneath it, and two changes are
-never widened to their repository. A receptor is told the cover alone,
-never which cell wants what. The cover is taken only over senses
-already judged open to their cells, as below: a sense of a shut unit
-is refused before it, so it neither adds a unit to what is read nor
-stands in for an open one beneath it.
+of its source: each wanted unit, once. So a unit two cells want is
+read once, and two changes are never widened to their repository. No
+unit is left out for a wider one that holds it, since what a wider
+unit's reading holds is its reader's to know and not the node's: a
+repository is read as its open changes, or refused as holding too
+many, and a unit wider still may be one no reader reads. So a change
+wanted by its number is read by it though its repository is wanted
+whole, and one cell's wide sense never costs another its narrow one. A
+reader that knows one of its readings answers another unit may skip
+that one itself. A receptor is told the cover alone, never which cell
+wants what. The cover is taken only over senses already judged open to
+their cells, as below: a sense of a shut unit is refused before it, so
+it adds no unit to what is read.
 
 A sense grants no reading: whether a cell may be told of a unit is its
 person's word, never its own, kept as the stimuli table is in a file
@@ -7753,7 +7758,7 @@ that and nothing of a fence.
 The cover of what is taken is held under the kind `wanted`, a record a
 unit, `{"key": "wanted:<unit>", "kind": "wanted", "heard", "unit"}`,
 `heard` being when the unit first stood in the cover. A record names
-no cell, and goes once no taken sense needs its unit read. The kind is
+no cell, and goes once no taken sense is of its unit. The kind is
 the node's own socket's alone: the worker socket doesn't list it, so no
 agent in a fence reads what the machine's cells want, and a room's lane
 reads only the units, where its node was started to say them (The
@@ -7817,8 +7822,10 @@ is kept and a misspelt one reads as one nothing is wanted of.
 
 Each unit is read by the grammar again before any is printed, and what
 is printed is the cover of what the node said, so what a receptor is
-handed to read holds a unit's letters and no others, no unit twice and
-none beneath another.
+handed to read holds a unit's letters and no others, and no unit
+twice. A node of a build that left out each unit a wider one holds
+says fewer, which is printed as it was said; and a command of such a
+build leaves them out of what a later node says.
 
 A build before this one refuses `--senses` and holds no `wanted`, so
 the flag is given only to a node of this build or a later one, and a
@@ -7962,19 +7969,30 @@ and again. The node keeps the wait: it proves who asks once, as the
 wait begins, and from then on reads by that session's own records, so
 a cell that takes the address later is told nothing through it.
 Another cell's record moving tells it nothing. One session waits by
-four asks at once and a fifth is refused; an asker that hangs up
-leaves its wait. A wait is an ask of its own to the node, so one of a
-build that can't wait refuses it and the command ends 69: were it a
-word more on a plain read, such a node would answer at once, which
-reads as nothing having moved, and a caller that waits again would
-ask on and on.
+four asks at once and a fifth is refused, as the person's own login
+does on each cell it looks at, counted apart from the cell's own; an
+asker that hangs up leaves its wait. A wait is an ask of its own to
+the node, so one of a build that can't wait refuses it and the command
+ends 69: were it a word more on a plain read, such a node would answer
+at once, which reads as nothing having moved, and a caller that waits
+again would ask on and on.
 
-The node answers only the session that is that cell: the one proved
-to ask, as the session a run's work trees stand in is proved, whose
+The node answers the session that is that cell: the one proved to
+ask, as the session a run's work trees stand in is proved, whose
 presence here goes by that address. An address is no secret, so naming
-one proves nothing, and any other asker is told why it holds none and
-nothing of the cell; the command then ends 77. It ends 69 where no
-node answers, or one of a build before this does.
+one proves nothing, and any other session, and any agent's process
+that is none, is told why it holds none and nothing of the cell; the
+command then ends 77. It ends 69 where no node answers, or one of a
+build before this does.
+
+The person's own login reads any cell's tray on its machine, as it
+alone says what a receptor found: run from a terminal, `mycelium
+sensed --cell ADDRESS` prints every record cut for that address,
+of a unit open to some fences only too, and nothing where no cell
+here senses by it. The person is told as any ask of theirs is, by the
+process that asks being in no agent's unit and below no pi, so on a
+machine no person works on, where every asker is an agent's, only the
+cell reads its tray.
 
 A harness's own tool asks as its host's own child, below no
 pi-spawner, and names its session in `PI_SESSION_ID`. Where this node
