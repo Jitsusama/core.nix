@@ -808,7 +808,8 @@ Three seams shape a link:
   a stub of it told to other machines goes with the link and comes
   back with the session's presence. A session returns by a presence
   of it that this node keeps, whole or without a name another session
-  holds, said since its end, or by a `Have` naming it as living. A
+  holds, said since its end, or, while the link that heard its end
+  stands, by a `Have` naming it as living. A
   presence refused is no return; one held back to judge again is
   none until it is kept, and while it waits its session's end isn't
   carried out. Until then the session's record stands, so its id,
@@ -818,7 +819,8 @@ Three seams shape a link:
   is carried out at the first look after, up to a second on. One
   that can't be carried out stays held and is tried again 2, 4 and
   then every 8 looks on, which this node's log says as it first
-  fails and as it clears. Ends held as the link ends outlive it:
+  fails and as it clears; one the link left is tried so for ten
+  minutes. Ends held as the link ends outlive it:
   each is carried out at its time, counted as before, unless its
   session has said its presence again by then or a link with the
   machine stands then, which holds each session its `Have` doesn't
@@ -828,17 +830,25 @@ Three seams shape a link:
   of a machine out of reach, for the worker's next `Have`. A session
   that returns after its end was carried out at its time went and
   came back, and this node's log says how long that took and how far
-  past the hold it was, for ten minutes after; a node gone more than
-  15 seconds with its link standing, or 31 with it dropped, has its
-  sessions' next try past the hold. The sessions a `Have` left out
-  are said in one line once the last is settled. While an end is
+  past the hold it was, for ten minutes after, where the link that
+  carried the end out hears the return. An end carried out with no
+  link standing is named in the log as it goes, and its session's
+  return is a new presence to the next link. A node gone more than
+  15 seconds has its sessions' next try past the hold of an end it
+  said; one whose link dropped with it, having said no end, has its
+  sessions held from its next link's `Have`, so their next try is
+  past the hold only where it was gone more than 31 seconds. The
+  sessions a `Have` left out are said in one line once the last is
+  settled, or as the link ends, with how many were still held then.
+  While an end is
   held its session stands, so another worker's presence of that
   session, as one carried from the one to the other says, waits and
   is kept once the first one's goes, rather than dropped for the id
   it shares. It waits 45 seconds at most from when it is first said,
   so the first worker's end may come up to 24 seconds after it; said
   again past that it is let go as it comes, unsaid, while the
-  session stands so. A presence of a session standing through a
+  session stands so, whatever ends the worker says of it between. A
+  presence of a session standing through a
   machine that is no worker never waits. A message of its is kept
   only when it
   names as its sender a session it holds a presence for now, by an
