@@ -92,7 +92,10 @@ pub(super) fn thaw(
                     let answer = freeze.frozen(&frozen.unit);
                     answered(memory, &frozen.unit, &answer, tick);
                     if answer == Ok(false) {
-                        (false, Outcome::Kept("thawed already".to_owned()))
+                        // The refusal is the only sign a thaw was tried, if
+                        // systemd's word proves wrong.
+                        let refused = format!("not frozen, though its thaw was refused: {why}");
+                        (false, Outcome::Kept(refused))
                     } else {
                         (true, Outcome::Failed(why))
                     }
@@ -206,7 +209,9 @@ const RELIST_LONGEST: f64 = 600.0;
 /// would see it and nothing would thaw it. A writer a freeze left behind
 /// is left to its own look a minute on, and a scope whose own writer is
 /// gone to a thaw by hand, as there's nothing to name it by. Fails when
-/// a scope couldn't be listed or asked after, to be looked at again.
+/// a scope couldn't be listed or asked after, to be looked at again: at
+/// the first unanswered ask, as each would wait out the manager's
+/// patience, and what's taken up by then is skipped by the next look.
 fn adopt_the_unrecorded(
     freeze: &mut dyn crate::freeze::Freeze,
     memory: &mut Memory,
@@ -214,7 +219,6 @@ fn adopt_the_unrecorded(
     watched: &BTreeMap<u64, Watched>,
     wall: f64,
 ) -> Result<(), String> {
-    let mut failed = None;
     let mut samples = None;
     for unit in freeze.ours()? {
         let Some(pid) = crate::freeze::pid_of(&unit) else {
@@ -226,10 +230,7 @@ fn adopt_the_unrecorded(
         match freeze.frozen(&unit) {
             Ok(true) => {}
             Ok(false) => continue,
-            Err(error) => {
-                failed = Some(format!("asking after {unit}: {error}"));
-                continue;
-            }
+            Err(error) => return Err(format!("asking after {unit}: {error}")),
         }
         let seen = samples.get_or_insert_with(|| writers::sample(processes));
         let inside = format!("/{unit}");
@@ -253,7 +254,7 @@ fn adopt_the_unrecorded(
             .frozen
             .push(taken_as_frozen(processes, watched, unit, sample, wall));
     }
-    failed.map_or(Ok(()), Err)
+    Ok(())
 }
 
 /// The record of `sample`, frozen in `unit`: its disk the fullest it has a
@@ -459,14 +460,17 @@ impl Guard {
         let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, processes, watched, tick.wall);
         let Err(error) = adopted else {
             self.scopes_due = None;
+            if self.scopes_refused.take().is_some() {
+                say!("disk-guard: looked at its own frozen scopes after failures");
+            }
             return;
         };
-        if self.scopes_refused.as_ref() != Some(&error) {
-            say!("disk-guard: looking for its own frozen scopes: {error}; looked at again");
-        }
-        self.scopes_refused = Some(error);
         let waited = self.scopes_due.map_or(0.0, |(_, wait)| wait);
         let wait = (2.0 * waited).clamp(RELIST_FIRST, RELIST_LONGEST);
+        if self.scopes_refused.as_ref() != Some(&error) {
+            say!("disk-guard: looking for its own frozen scopes: {error}; again in {wait:.0} s");
+        }
+        self.scopes_refused = Some(error);
         self.scopes_due = Some((tick.monotonic + wait, wait));
     }
 

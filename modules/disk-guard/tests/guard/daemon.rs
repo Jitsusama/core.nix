@@ -3969,6 +3969,8 @@ struct Manager {
     unanswering: std::sync::Arc<std::sync::atomic::AtomicU32>,
     /// Whether it fails to list the guard's scopes.
     unlisting: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// How many times it was asked to list them.
+    listings: std::sync::Arc<std::sync::atomic::AtomicU32>,
     /// The units it froze and hasn't thawed.
     held: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// The guard's scopes it has running, listed beside those it holds.
@@ -4032,7 +4034,9 @@ impl disk_guard::freezer::Freeze for Manager {
     }
 
     fn ours(&mut self) -> Result<Vec<String>, String> {
-        if self.unlisting.load(std::sync::atomic::Ordering::Relaxed) {
+        let relaxed = std::sync::atomic::Ordering::Relaxed;
+        self.listings.fetch_add(1, relaxed);
+        if self.unlisting.load(relaxed) {
             return Err("Connection reset by peer".to_owned());
         }
         let held = self.held.lock().unwrap().clone();
@@ -4409,7 +4413,7 @@ fn a_writer_frozen_with_no_record_is_taken_as_frozen_by_the_next_guard() {
 }
 
 #[test]
-fn a_failed_look_at_the_guards_own_scopes_is_tried_again_ten_minutes_on() {
+fn a_failed_look_at_the_guards_own_scopes_is_tried_again_a_minute_on_then_longer() {
     // A guard a switch restarts as systemd is away for a moment must still
     // take up the writer nothing remembers, a while on.
     let home = Home::new();
@@ -4421,22 +4425,82 @@ fn a_failed_look_at_the_guards_own_scopes_is_tried_again_ten_minutes_on() {
     guard.freeze_with(Box::new(manager.clone()));
     let relaxed = std::sync::atomic::Ordering::Relaxed;
     manager.unlisting.store(true, relaxed);
-    let mut taken_at = |seconds: f64| {
-        guard.step(&resting(seconds), &CALM).unwrap();
-        home.status()["frozen"][0]["unit"].clone()
+    let listings = &manager.listings;
+    listings.store(0, relaxed);
+    let mut looks_by = |stepped: Tick| {
+        guard.step(&stepped, &CALM).unwrap();
+        listings.load(relaxed)
     };
-    // Each wait twice the last, from a minute up to ten.
-    for seconds in [0.0, 60.0, 180.0, 420.0, 900.0] {
-        assert!(taken_at(seconds).is_null(), "taken though unlisted");
+    assert_eq!(looks_by(resting(0.0)), 1, "never looked");
+    // Each wait twice the last, from a minute up to ten, on a clock that
+    // a wall clock set forward doesn't move.
+    let ahead = Tick {
+        wall: wall() + 100.0,
+        monotonic: 3659.0,
+        ..tick()
+    };
+    assert_eq!(looks_by(ahead), 1, "looked again as the wall clock moved");
+    let looks = [
+        (60.0, 2),
+        (179.0, 2),
+        (180.0, 3),
+        (419.0, 3),
+        (420.0, 4),
+        (899.0, 4),
+        (900.0, 5),
+        (1499.0, 5),
+    ];
+    for (seconds, expected) in looks {
+        let looked = looks_by(resting(seconds));
+        assert_eq!(looked, expected, "looks at {seconds} s");
     }
     // Listed, but the scope unanswered.
     manager.unlisting.store(false, relaxed);
     manager.unanswering.store(1, relaxed);
-    assert!(taken_at(1499.0).is_null(), "looked within ten minutes");
-    assert!(taken_at(1500.0).is_null(), "taken though unanswered");
-    assert!(taken_at(2099.0).is_null(), "looked again too soon");
-    let unit = taken_at(2100.0);
-    assert_eq!(unit, "disk-guard-freeze-700.scope", "never looked again");
+    let taken = |home: &Home| home.status()["frozen"][0]["unit"].clone();
+    assert_eq!(looks_by(resting(1500.0)), 6, "not looked at ten minutes");
+    assert!(taken(&home).is_null(), "taken though unanswered");
+    assert_eq!(looks_by(resting(2099.0)), 6, "looked again too soon");
+    assert_eq!(looks_by(resting(2100.0)), 7, "never looked again");
+    let unit = taken(&home);
+    assert_eq!(unit, "disk-guard-freeze-700.scope", "not taken");
+}
+
+#[test]
+fn an_unanswered_writer_on_a_disk_with_room_is_asked_a_minute_on_and_thawed() {
+    // With room a refused thaw is followed by a question, and a manager
+    // that's away would have both wait out its patience at every step.
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    manager.thaw_fails.store(true, relaxed);
+    manager.unanswering.store(2, relaxed);
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    let mut thaws_by = |stepped: Tick| {
+        roomy.step(&stepped, &CALM).unwrap();
+        let calls = manager.calls();
+        calls.iter().filter(|call| call.starts_with("thaw")).count()
+    };
+    assert_eq!(thaws_by(resting(40.0)), 1, "never thawed");
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "let go though unanswered: {frozen}");
+    // Within the minute, however the wall clock moves.
+    let ahead = Tick {
+        wall: wall() + 140.0,
+        monotonic: 3685.0,
+        ..tick()
+    };
+    assert_eq!(thaws_by(resting(45.0)), 1, "thawed again too soon");
+    assert_eq!(thaws_by(ahead), 1, "thawed again as the wall clock moved");
+    let left = manager.unanswering.load(relaxed);
+    assert_eq!(left, 1, "asked again within the minute");
+    // The manager back, the thaw lands a minute on.
+    manager.thaw_fails.store(false, relaxed);
+    assert_eq!(thaws_by(resting(100.0)), 2, "not thawed a minute on");
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen, &serde_json::json!([]), "kept once thawed: {frozen}");
 }
 
 #[test]
@@ -4462,12 +4526,14 @@ fn a_writer_systemd_wont_say_is_frozen_is_kept_and_asked_a_minute_on() {
     assert_eq!(unanswering.load(relaxed), 998, "asked within the minute");
     // Saved, as five minutes on, and never spared.
     guard.step(&resting(340.0), &CALM).unwrap();
+    assert_eq!(unanswering.load(relaxed), 997, "not asked again");
     let memory = home.memory();
     assert_eq!(memory["frozen"][0]["pid"], 700, "let go: {memory}");
     assert_eq!(memory["spared"], serde_json::json!([]), "spared: {memory}");
     // A guard started with room thaws it from the record, asking nothing.
     drop(guard);
     thawed_with_room(&home, &manager);
+    assert_eq!(unanswering.load(relaxed), 997, "asked though recorded");
 }
 
 #[test]
