@@ -2320,6 +2320,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
             "end a start for its ended starter's orchestrator",
         ),
         Asked::End { .. } => (said.ends, "end held sessions"),
+        Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
     };
     (!carries).then_some(cannot)
 }
@@ -4334,6 +4335,16 @@ impl<S: Store> End<S> {
                 checked,
             },
             Asked::End { held, by } => Frame::End { ask: id, held, by },
+            Asked::Hypha {
+                quest,
+                document,
+                by,
+            } => Frame::Hypha {
+                ask: id,
+                quest,
+                document,
+                by,
+            },
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };

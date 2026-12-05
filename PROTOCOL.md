@@ -883,8 +883,18 @@ same code, each line a JSON value:
     `{"Kept": "Long"}` with its record, and a record past it alone
     is refused. The answering end waits 25 seconds on its node, and
     an ask the node holds past that keeps its turn until the node
-    lets go. It is sent only to an end saying `hyphae`, so an end too
-    old to know that word is never sent the frame.
+    lets go.
+    An end asks it for its own node, and only of an end saying
+    `hyphae`: one too old to know that word is never sent the frame,
+    and the node's asker is told that machine's mycelium is too old
+    to answer a quest asked of it. The asking end waits 40 seconds
+    for the answer, the 25 the answering end gives its node and the
+    crossing of the longest line over a slow link, and then tells
+    its asker the machine didn't answer; an answer that crosses
+    later is dropped. It takes a quest's answer or a refusal, and
+    tells its asker of any other answer that no quest is answered
+    so. The ask needs no file to be there, so it goes ahead of the
+    shares this end has yet to send, as a steer does.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -909,8 +919,8 @@ that skip.
 
 Only one link joins two machines, and whichever dialled first holds it,
 so each end carries what its own node asks of the other machine: starts,
-steers, updates, carries, ends and lends, and runs and takes from the
-dialling end only. The
+steers, updates, carries, ends, lends and quests, and runs and takes
+from the dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
 connection to its node's socket (see The Socket), asked again every
@@ -2070,7 +2080,7 @@ hearing the other end is said at the next look:
   after. A `Carry` sends only its own quest's shares so, with any
   `Shares`, and goes ahead of the other quests'. Whatever else it asks,
   a `Run` or a `Lend` and the `Unrun` or `Unlend` that stops one, a
-  `Steer`, an `Update`, a `Take`, an `End` or a `Hands`, needs no file
+  `Steer`, an `Update`, a `Take`, an `End`, a `Hypha` or a `Hands`, needs no file
   to be there: it goes ahead of the shares not yet gone and sends none
   with it, behind only an ask kept before it, and but for a `Run` the
   end that hears it takes it ahead of the shares it has still to take

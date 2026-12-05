@@ -7,6 +7,9 @@
 //! Mac keeps the model token. A steer, which is only a file written into
 //! a session's inbox, the far end writes itself, and an end of a session
 //! held there, which only signals its holder, it does itself too.
+//!
+//! Long because it holds both halves of an ask, what this machine's node
+//! asks and what the other end's is answered, beside the tests of each.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -28,6 +31,12 @@ use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started};
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long a quest asked of another machine has to be answered: the
+/// 25 seconds the answering end gives its node, and the crossing of an
+/// answer of up to 320 KiB in one line, which takes 4 to 10 seconds
+/// over the slowest link (20JEF4 22906402).
+const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(40);
 
 /// How long a start asked of another machine has to be answered: its
 /// holder has ten seconds to hold, and the link carries the rest. On
@@ -144,6 +153,13 @@ pub(super) enum Asked {
     /// End the session held there as `held` for good, as `by` asks, who
     /// this machine's node judged.
     End { held: String, by: Asker },
+    /// Answer the quest `quest` that machine's node holds, its record
+    /// and its `document` where one is named, for `by`, in its words.
+    Hypha {
+        quest: String,
+        document: Option<String>,
+        by: String,
+    },
 }
 
 /// Something asked of another machine, and where its answer goes.
@@ -371,6 +387,31 @@ impl Asks {
                 "{why}; it went to the link, so it may still end there"
             )),
             Err(unsent) => Err(unsent.into()),
+        }
+    }
+
+    /// Asks `machine` for the quest `quest` its node holds, its record
+    /// alone or with its `document`, for `by`, through the link reaching
+    /// it, answering as that end does, or why no answer came. Only a
+    /// quest's answer is taken: the node's asker reads it as one.
+    pub async fn hypha(
+        &self,
+        machine: &str,
+        quest: &str,
+        document: Option<&str>,
+        by: &str,
+    ) -> Reply {
+        let asked = Asked::Hypha {
+            quest: quest.to_owned(),
+            document: document.map(str::to_owned),
+            by: by.to_owned(),
+        };
+        let within = Some(QUEST_ANSWERED_WITHIN);
+        match self.send(machine, asked, within).await?? {
+            answer @ Response::Hypha(_) => Ok(answer),
+            _ => Err(format!(
+                "{machine} answered a quest's ask as no quest is answered"
+            )),
         }
     }
 
@@ -817,18 +858,5 @@ mod tests {
             Err("kestrel didn't answer within 40s".to_owned()),
             "and its asker is told so"
         );
-    }
-}
-
-impl Asks {
-    /// Asks `machine` for a quest: nothing yet.
-    pub async fn hypha(
-        &self,
-        _machine: &str,
-        _quest: &str,
-        _document: Option<&str>,
-        _by: &str,
-    ) -> Reply {
-        Err("no quest is asked of another machine yet".to_owned())
     }
 }

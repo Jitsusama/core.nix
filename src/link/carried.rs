@@ -79,6 +79,12 @@ enum Carried {
         by: crate::hold::end::Asker,
     },
     Lend(Lend),
+    Hypha {
+        quest: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+        by: String,
+    },
 }
 
 impl Carried {
@@ -96,6 +102,15 @@ impl Carried {
             Asked::Update => Self::Update,
             Asked::Carry { quest, to, checked } => Self::Carry { quest, to, checked },
             Asked::End { held, by } => Self::End { held, by },
+            Asked::Hypha {
+                quest,
+                document,
+                by,
+            } => Self::Hypha {
+                quest,
+                document,
+                by,
+            },
             Asked::Lend(lend, answers) => return Ok((Self::Lend(lend), Some(answers))),
             Asked::Run(..) => {
                 return Err("it dialled this machine, and a run goes only where this \
@@ -131,6 +146,15 @@ impl Carried {
             Self::Update => Asked::Update,
             Self::Carry { quest, to, checked } => Asked::Carry { quest, to, checked },
             Self::End { held, by } => Asked::End { held, by },
+            Self::Hypha {
+                quest,
+                document,
+                by,
+            } => Asked::Hypha {
+                quest,
+                document,
+                by,
+            },
             Self::Lend(lend) => {
                 let (sending, answers) = mpsc::channel(BACKLOG);
                 return (Asked::Lend(lend, sending), Some(answers));
