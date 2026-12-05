@@ -266,9 +266,10 @@ pub struct Guard {
     /// Kept until the guard restarts, as a switch restarts it.
     refused: BTreeSet<String>,
     /// The store's dead paths Nix called alive since the listing, which a
-    /// batch holding them would only have refused again: a revived path of
-    /// a GiB let small garbage through a rest beside it each time it was
-    /// offered. Kept until the next listing, which says whether they died.
+    /// batch holding them pays nothing for while they live: a revived path
+    /// of a GiB let small garbage through a rest beside it each time it was
+    /// offered. Kept until the next listing, which says whether they died;
+    /// they're offered meanwhile all the same, so a dead one still goes.
     revived: BTreeSet<String>,
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
@@ -528,10 +529,15 @@ mod tests {
     #[test]
     fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
         // An account reads any answer but waiting as its garbage taken, and
-        // the guard's own passes go on past garbage the rest keeps.
+        // the guard's own passes go on past garbage the rest keeps; past a
+        // rest only for little, an account's goes on too.
         let rested = Deletes {
             rested: true,
             ..Deletes::default()
+        };
+        let little = Deletes {
+            little: true,
+            ..rested
         };
         let short = [
             End::Exhausted,
@@ -549,6 +555,7 @@ mod tests {
             assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
             assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
             assert!(!ends_waiting(end, ask, unrested, &none), "kept: {end:?}");
+            assert!(!ends_waiting(end, ask, little, &none), "little: {end:?}");
             for why in [Why::Reach, Why::Garbage] {
                 assert!(!ends_waiting(end, why, rested, &none), "{why:?}: {end:?}");
             }

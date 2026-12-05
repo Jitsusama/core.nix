@@ -16,7 +16,7 @@ use crate::plan::{Candidate, Class};
 use crate::pool::pool;
 use crate::survey::{Action, Offer, named};
 use crate::{dedupe, garbage, generations, state};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
@@ -482,11 +482,8 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
-        // What came alive holds back what it refers to as a root does, as
-        // Nix would refuse that too.
-        roots.extend(self.revived.iter().cloned());
         let held = listing.held_back(&roots);
-        let batches = listing.batches(
+        let mut batches = listing.batches(
             |dead| {
                 !held.contains(dead.path.as_str())
                     && !self.refused.contains(&dead.path)
@@ -499,7 +496,31 @@ impl Guard {
             garbage.budget.of(space.total),
             MOST_PER_BATCH,
         );
+        self.alive_pays_nothing(listing, &mut batches);
         (batches, running.links)
+    }
+
+    /// Sizes each batch without what Nix called alive since the listing,
+    /// and the dead paths that refers to, which it refuses while that
+    /// lives: a path of a GiB come alive let small garbage through a rest
+    /// for little beside it each time it was offered. They stay in their
+    /// batches, so each goes as soon as it dies, rather than waiting on a
+    /// listing that may be an hour off or failing.
+    fn alive_pays_nothing(&self, listing: &Listing, batches: &mut [Batch]) {
+        if self.revived.is_empty() {
+            return;
+        }
+        let revived: HashSet<String> = self.revived.iter().cloned().collect();
+        let alive = listing.held_back(&revived);
+        let sizes: HashMap<&str, u64> = (listing.dead.iter())
+            .filter(|dead| alive.contains(dead.path.as_str()))
+            .map(|dead| (dead.path.as_str(), dead.size))
+            .collect();
+        for batch in batches {
+            let paths = batch.paths.iter();
+            let unpaid: u64 = paths.filter_map(|path| sizes.get(path.as_str())).sum();
+            batch.size = batch.size.saturating_sub(unpaid);
+        }
     }
 
     /// What Nix's garbage offers: the listing's batches in the policy's

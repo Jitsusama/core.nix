@@ -2073,10 +2073,11 @@ fn nearly_full_a_delete_that_takes_too_little_rests_the_next_four_times_as_long(
 }
 
 #[test]
-fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() {
-    // The account's guard reads any other answer as the store's garbage
-    // taken, and would go on to dearer files of its own while that garbage
-    // sat in the rest.
+fn nearly_full_an_ask_goes_on_past_garbage_a_rest_for_little_keeps() {
+    // Answered waiting, the account's guard took none of its own files for
+    // as long as the rest ran, up to half an hour, on the disk that needed
+    // them: its garbage frees so little that what else it holds is what
+    // the disk needs, as the system guard's own reach goes on to.
     let store = Store::new();
     let held = store.dead("aaa-held.drv", 10.0 * DAY, 4096);
     let free = store.dead("bbb-free", 10.0 * DAY, 4096);
@@ -2087,7 +2088,7 @@ fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() 
     store.step_until(&mut guard, |_| !free.exists());
     fs::remove_file(&root).unwrap();
     let asking = store.spoken_for(&mut guard, Duration::ZERO);
-    let (_ours, theirs) = UnixStream::pair().unwrap();
+    let (mut ours, theirs) = UnixStream::pair().unwrap();
     asking
         .send((
             store.root.join("store"),
@@ -2102,12 +2103,15 @@ fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() 
         store.log()
     );
     assert_eq!(deletes(&store), 1, "{:?}", store.log());
-    let passes = store.passes();
-    assert_eq!(
-        passes.last().map(|pass| pass["end"].clone()),
-        Some(serde_json::json!("waiting")),
-        "{passes:?}"
+    let mut reply = String::new();
+    ours.read_to_string(&mut reply).unwrap();
+    assert!(
+        !reply.contains(disk_guard::pass::WAITING) && !reply.contains("Error"),
+        "an ask was held at a rest for little: {reply}"
     );
+    let passes = store.passes();
+    let ended = passes.last().map(|pass| pass["end"].clone());
+    assert_ne!(ended, Some(serde_json::json!("waiting")), "{passes:?}");
 }
 
 /// A moment a second after the last pass ended, by the journal, inside
@@ -2133,10 +2137,10 @@ fn step_in_rest(store: &Store, guard: &mut Guard) {
 }
 
 #[test]
-fn nearly_full_a_batch_come_alive_is_credited_none_of_its_size_nor_offered_again() {
-    // A path of a GiB that came alive since the listing was credited
-    // whole, and ended every rest for little beside it, so small garbage
-    // went back to back as on 4 December.
+fn nearly_full_a_path_come_alive_pays_nothing_beside_small_garbage() {
+    // A path of a GiB that came alive since the listing sized its batch
+    // past every rest for little, so small garbage went back to back beside
+    // it as on 4 December.
     let store = Store::new();
     let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
     fs::write(alive.join("alive"), "").unwrap();
@@ -2164,6 +2168,47 @@ fn nearly_full_a_batch_come_alive_is_credited_none_of_its_size_nor_offered_again
 }
 
 #[test]
+fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
+    // Held out of every batch until a listing, it and all it refers to
+    // waited on one an hour off, or failing, on a disk that needed them.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    fs::write(alive.join("alive"), "").unwrap();
+    fs::write(store.root.join("listing-stale"), "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    fs::remove_file(alive.join("alive")).unwrap();
+    // An account's ask offers the store's garbage at once, as any pass does.
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    let (_ours, theirs) = UnixStream::pair().unwrap();
+    let asked = store.root.join("store");
+    let ask = (asked, Band::NearlyFull, Responder::new(theirs));
+    asking.send(ask).unwrap();
+    step_past_rest(&store, &mut guard);
+    assert!(
+        !alive.exists(),
+        "a path come alive and dead again stayed: {:?}",
+        store.log()
+    );
+    assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
+}
+
+/// Steps `guard` past the longest rest for little after the last pass.
+fn step_past_rest(store: &Store, guard: &mut Guard) {
+    let at = Tick {
+        wall: in_rest(store).wall + disk_guard::band::UNPAID_LONGEST_REST,
+        ..tick()
+    };
+    for _ in 0..10 {
+        guard.step(&at, &CALM).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
 fn nearly_full_garbage_of_a_gib_starts_the_garbages_own_pass_through_a_rest_for_little() {
     // A switch can let tens of GiB go while a rest after a delete of
     // kilobytes runs, and that isn't the little the rest is for.
@@ -2185,6 +2230,9 @@ fn nearly_full_garbage_of_a_gib_starts_the_garbages_own_pass_through_a_rest_for_
         store.log()
     );
     assert_eq!(deletes(&store), before + 1, "{:?}", store.log());
+    let passes = store.passes();
+    let why = passes.last().map(|pass| pass["why"].clone());
+    assert_eq!(why, Some(serde_json::json!("garbage")), "{passes:?}");
 }
 
 #[test]

@@ -545,9 +545,13 @@ or launchd, and [`home.nix`][2] the account's.
   or come alive whole, leaves it as it was and only ever lengthens it, as
   Nix refuses a live path in moments; a pass on another disk says nothing
   of the store's garbage. The store's disk measured in any other band
-  ends it, between passes too. A path Nix calls alive is in no batch
-  again until the next listing, as Nix would only refuse it, and a GiB of
-  it would otherwise carry small garbage through the rest each time. A
+  ends it, between passes too. A path Nix calls alive, and what it refers
+  to, pays nothing in its batch's size until the next listing, as Nix
+  refuses it while it lives, and a GiB of it would otherwise carry small
+  garbage through the rest each time; it's offered all the same, so it
+  goes once it dies. The rest follows the last delete that took
+  something, not a refusal after it, and a pass where Nix ran no delete
+  judges nothing. A
   batch sized at a GiB or more goes whatever the rest, in any pass and
   for the garbage's own pass to start, whoever asked. Garbage kept for
   the rest doesn't end a pass reaching for room, which goes on to what
@@ -555,7 +559,9 @@ or launchd, and [`home.nix`][2] the account's.
   writer still does. An account's ask whose pass took none of its
   garbage, keeping some for the rest, is answered `waiting` however the
   pass ended short of reaching, since the account reads any other answer
-  as its garbage taken.
+  as its garbage taken; the journal and status keep how it really ended.
+  A rest only for deletes that took too little makes no ask wait: the
+  account goes on to its own files, as this guard's reach does.
   Critically full, or forecast to be, no delete rests. A
   batch runs at most half an hour over all its Nix runs, and keeps the
   paths it deleted when stopped, as Nix deletes each in turn. It expires

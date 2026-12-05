@@ -7,13 +7,19 @@
 /// after it, and nearly full too once the last took too little.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Deletes {
-    /// How long the last delete Nix ran this pass took, in seconds: the
-    /// one a rest follows, as a pass nearly full runs them back to back
-    /// and a sum of those would hold the next for hours.
+    /// How long the last delete Nix ran this pass took, in seconds, or
+    /// the last that took something once one had: the one a rest follows,
+    /// as a pass nearly full runs them back to back and a sum of those
+    /// would hold the next for hours, and a refusal in moments after one
+    /// that took for minutes would cut it to seconds.
     pub last: Option<f64>,
     /// Whether garbage was kept for the rest after the last delete, so an
     /// account's ask that took none is answered waiting.
     pub rested: bool,
+    /// Whether that rest was only for deletes that took too little nearly
+    /// full, which an account's ask goes on past as this guard's own reach
+    /// does: what else it takes is what the disk needs.
+    pub little: bool,
     /// Whether garbage was kept for another process writing Nix's
     /// database, which ends a pass reaching for room whatever spaced it:
     /// the garbage waits for a lock, not for having taken too little.
