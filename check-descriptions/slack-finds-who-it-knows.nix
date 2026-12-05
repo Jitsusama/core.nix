@@ -21,5 +21,10 @@
   where it is, who said it and its first words, the messages around one oldest first, and
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
-  that it knows no channel by a name not yet held
+  that it knows no channel by a name not yet held; and reads for the cells that sense Slack
+  only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
+  thread's with its count of replies and what waits on Joel with where, asking Slack nothing
+  while nothing is wanted, with no word of a message planted in the stand-in Slack, of who
+  said it or of its channel's name in any file the daemon or its mycelium wrote, the journal
+  among them
 ''

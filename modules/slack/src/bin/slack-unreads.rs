@@ -30,6 +30,13 @@
 //! Each round that says what's unread also says Slack's receptor to the
 //! realm's mycelium node, when the service declares one (lib's
 //! `receptor`): counts, and each change a waiting message links to.
+//! And where the service declares the workspace's word, it then asks the
+//! node which units of Slack its cells sense, reads those and no others,
+//! and hands the node what each holds now, a stamp, a count and ids
+//! alone (lib's `sense`), so a cell waiting on a thread is told as it
+//! moves and asks Slack nothing itself. While Slack refuses the sign-in
+//! or can't be reached nothing is read for a cell, and the receptor says
+//! itself failing.
 //!
 //! Run by systemd, it tells its watchdog after each ask, so one that hangs
 //! is restarted; a count said "ok" never outlives the program that read
@@ -56,6 +63,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use slack_people::messages::Messages;
 use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
+use slack_people::sense::{self, Sense};
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
 };
@@ -153,6 +161,13 @@ fn serve(
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
     let mut receptor = Telling::declared();
+    let mut sense = Sense::from_env();
+    if sense.is_none() {
+        eprintln!(
+            "<5>cells' senses of Slack aren't read: the machine doesn't declare a mycelium, \
+             a realm and the workspace's word whole"
+        );
+    }
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -219,6 +234,14 @@ fn serve(
             daemon.say(Some(said), checked);
             if let Some(receptor) = &mut receptor {
                 receptor.say(said, checked);
+            }
+            if let Some(sense) = &mut sense
+                && sense::may_ask(&slack, said)
+            {
+                // The round before it may have run long, and this one
+                // waits on the node and on Slack again.
+                alive();
+                sense.round(&slack, &account, said, &mut std::io::stderr());
             }
         }
         alive();

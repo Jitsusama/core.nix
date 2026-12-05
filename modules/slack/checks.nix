@@ -32,7 +32,14 @@ onLinux {
   # held until it's said done, read in Slack, its history read once, and a
   # search says each message found and what's around one, Slack too busy
   # told apart, and a channel's notice is said a post or a thread's reply
-  # by the channel's history. A step-in holds Write in Slack's place,
+  # by the channel's history. For the cells that sense Slack it asks a
+  # stand-in mycelium what they want, reads only that, a channel's newest
+  # stamp, a thread's with its count of replies, and what waits on Joel
+  # from what it already read, and hands it on; with nothing wanted it asks
+  # Slack nothing; and a message is planted in the stand-in Slack, held by
+  # the daemon and served to the shell, and no word of it, of who said it
+  # or of its channel's name may show in any file the daemon or its
+  # mycelium wrote, its journal among them. A step-in holds Write in Slack's place,
   # looking in Slack, until Slack answers, or no one at this address once
   # it finds nobody; Reply in Slack leads while Joel owes an answer, and a
   # conversation waits on whoever owes the other. A stand-in on the
@@ -82,6 +89,43 @@ onLinux {
         # Handed the launcher's vocabulary, its rows are said in it.
         && lib.any (lib.hasPrefix "LAUNCHER_WORDS=/nix/store/") (lib.toList unit.Service.Environment)
         && lib.any (lib.hasSuffix "-slack-sign-in") (lib.toList unit.Service.Environment)
+      );
+  # The daemon reads Slack for cells only where the machine says both a
+  # realm and the workspace's word: it is then told its mycelium, the
+  # realm and the word, and not the receptor's hosts and owners, which a
+  # machine declares apart. With the word and no realm, or a realm and no
+  # word, it is told none of them, so it asks no node and reads nothing
+  # for a cell.
+  slack-senses-only-a-workspace-the-machine-says =
+    let
+      told =
+        settings:
+        lib.toList
+          (account (bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.sharedModules = [ self.homeModules.slack ];
+              home-manager.users.someone.jitsusama = settings;
+            }
+          ])).systemd.user.services.slack-unreads.Service.Environment;
+      sensing = told {
+        mycelium.realm = "harbour";
+        slack.senseWorkspace = "acme";
+      };
+      wordless = told { mycelium.realm = "harbour"; };
+      realmless = told { slack.senseWorkspace = "acme"; };
+      names = prefix: lib.any (lib.hasPrefix prefix);
+      silent = environment: !(names "MYCELIUM" environment) && !(names "SLACK_SENSE_" environment);
+    in
+    holds "slack-senses-only-a-workspace-the-machine-says"
+      "slack-unreads isn't told its workspace, node and realm together, or is told one alone."
+      (
+        lib.elem "SLACK_SENSE_WORKSPACE=acme" sensing
+        && lib.elem "MYCELIUM_REALM=harbour" sensing
+        && names "MYCELIUM=/nix/store/" sensing
+        && !(names "SLACK_RECEPTOR_" sensing)
+        && silent wordless
+        && silent realmless
       );
   # A Slack message's one row, held or found, SlackMessage.js's, run in
   # Qt's own engine (tests/slack-message.qml).

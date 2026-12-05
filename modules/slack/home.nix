@@ -11,6 +11,14 @@
 # owner/name#N, on the hosts and of the owners declared here alone
 # (src/receptor.rs). A machine declaring no realm, host or owner says
 # nothing.
+#
+# And it reads Slack for the realm's cells that sense it, where the machine
+# says the workspace's word (senseWorkspace): each round it asks the node
+# which channels, threads and mentions cells want, reads those with the
+# sign-in it already holds, and hands the node a stamp, a count and ids,
+# never a message's words (src/sense.rs). So no cell holds a Slack sign-in
+# or asks Slack anything to wait on a thread, and a channel a cell comes to
+# want needs no line here. A machine saying no word reads nothing for cells.
 {
   mycelium,
   people,
@@ -38,18 +46,26 @@ let
   # said in (src/rows.rs), and slack-people's facts of someone
   # (src/person.rs).
   words = pkgs.writeText "words.json" (builtins.toJSON config.jitsusama.quickshell.launcher.words);
-  inherit (config.jitsusama.slack) receptorHosts receptorOwners;
+  inherit (config.jitsusama.slack) receptorHosts receptorOwners senseWorkspace;
   realm = config.jitsusama.mycelium.realm or null;
+  says = realm != null && receptorHosts != [ ] && receptorOwners != { };
+  senses = realm != null && senseWorkspace != null;
   # Every realm's owners are given, so an owner declared for two is named
   # in neither, joined by ';' into one word, since systemd splits an
   # unquoted item at whitespace, as repos' receptor gives them.
   owned = name: owners: "${name}=${lib.concatStringsSep "," owners}";
-  receptor = lib.optionals (realm != null && receptorHosts != [ ] && receptorOwners != { }) [
-    "MYCELIUM=${lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default}"
-    "MYCELIUM_REALM=${realm}"
-    "SLACK_RECEPTOR_HOSTS=${lib.concatStringsSep "," receptorHosts}"
-    "SLACK_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
-  ];
+  # The node is named once, to whichever of the two the machine declares:
+  # each is off without its own words, so one never starts the other.
+  receptor =
+    lib.optionals (says || senses) [
+      "MYCELIUM=${lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default}"
+      "MYCELIUM_REALM=${realm}"
+    ]
+    ++ lib.optionals says [
+      "SLACK_RECEPTOR_HOSTS=${lib.concatStringsSep "," receptorHosts}"
+      "SLACK_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
+    ]
+    ++ lib.optional senses "SLACK_SENSE_WORKSPACE=${senseWorkspace}";
   word = lib.types.strMatching "[A-Za-z0-9._-]+";
 in
 {
@@ -74,6 +90,21 @@ in
       The owners whose changes each realm's Slack receptor names, by
       realm; mycelium is told them too, and takes no other owner's change.
       An owner listed under two realms is named in neither.
+    '';
+  };
+
+  options.jitsusama.slack.senseWorkspace = lib.mkOption {
+    # A unit's part, as mycelium takes one, and as src/sense.rs does.
+    type = lib.types.nullOr (lib.types.strMatching "[a-z0-9][a-z0-9-]*");
+    default = null;
+    example = "acme";
+    description = ''
+      The word this machine gives the Slack workspace it is signed in to,
+      the second part of every unit cells sense of it, as
+      `slack/acme/channels/C0123`. With it and a realm, the Slack daemon
+      reads for the realm's cells what they sense of Slack, and only that;
+      the realm's table of senses must say the source and open its units
+      too. None by default, and with none nothing is read for a cell.
     '';
   };
 

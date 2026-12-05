@@ -1,7 +1,9 @@
 # slack-people and slack-unreads, built from this directory, their tests run
 # as they build. Their rows take the form every daemon's do (../ready-rows),
 # and slack-unreads serves them as every daemon does (../daemon-serve) and
-# says Slack's receptor as every daemon does (../receptor-say); both
+# says Slack's receptor as every daemon does (../receptor-say), and reads
+# what cells sense of Slack by the reader's own units and its way of
+# running mycelium (../mycelium/sense-reader); both
 # take their shape from the terminal kit (../terminal-kit), and the keyring's
 # sign-in is run as every reader's is (./sign-in-program). So the source is
 # cut from the modules folder holding them all, and built from this one.
@@ -26,6 +28,8 @@ rustPlatform.buildRustPackage rec {
       ./tests/words.json
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
+      ../mycelium/sense-reader/Cargo.toml
+      ../mycelium/sense-reader/src
       ../ready-rows/Cargo.toml
       ../ready-rows/src
       ../receptor-say/Cargo.toml
@@ -42,7 +46,7 @@ rustPlatform.buildRustPackage rec {
   # systemd-socket-activate, handing it the socket it answers on.
   nativeCheckInputs = [ systemd ];
   meta = {
-    description = "Says who Slack knows by an address, and what in Slack wants Joel, only reading";
+    description = "Says who Slack knows by an address, what in Slack wants Joel and what cells sense of it, only reading";
     license = lib.licenses.mit;
     mainProgram = "slack-people";
     platforms = lib.platforms.linux;
