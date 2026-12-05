@@ -101,6 +101,62 @@ pub struct Room {
     /// [`Room::cpu_minute`] is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub io_full_minute: Option<f64>,
+    /// The heavy runs its queue has in hand, as its harness's record
+    /// says them: unknown from a harness too old to say them, from a
+    /// machine with no queue's record read, or from a node too old to
+    /// pass them on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_hand: Option<InHand>,
+}
+
+/// The heavy runs a queue has in hand, as its harness's record says
+/// them: what the machine carries and is asked to, which what it would
+/// start now doesn't say. A harness's own count, passed on as it is
+/// said and judged by nothing here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InHand {
+    /// The heavy runs running now, of every kind.
+    pub running: u32,
+    /// Those asked and not yet started.
+    pub waiting: u32,
+    /// The cores the runs running said they use.
+    pub cores: Cores,
+    /// The cores the runs waiting said they will, where its harness
+    /// says them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_cores: Option<Cores>,
+    /// The runs it turned away of late for want of cores, left out
+    /// while there is none or its harness turns none away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turned_away: Option<TurnedAway>,
+}
+
+/// The cores some runs said they use, summed, and how many of those
+/// runs said none: the sum is all of theirs only where none said none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cores {
+    /// The sum of what was said.
+    pub said: u32,
+    /// How many runs said none.
+    pub unsaid: u32,
+}
+
+/// The runs a queue turned away of late rather than hold in line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnedAway {
+    /// How many.
+    pub runs: u32,
+    /// The cores they asked, summed.
+    pub cores: u32,
+}
+
+/// What is read of a queue's record another account keeps ([`told`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Told {
+    /// What its queue would start now.
+    pub takes: Takes,
+    /// The heavy runs it has in hand, where it says them.
+    pub in_hand: Option<InHand>,
 }
 
 /// A limit of the queue's that a machine can be past.
@@ -174,7 +230,7 @@ const TOLD_AT_MOST: u64 = 64 * 1024;
 /// tell any of these from a queue nobody keeps by what the room takes.
 /// The line says where in the record it stopped reading and never what
 /// it read there, which is a session's to write.
-pub fn told(queue: &Path, now: i64) -> Result<Option<Takes>, String> {
+pub fn told(queue: &Path, now: i64) -> Result<Option<Told>, String> {
     #[derive(Deserialize)]
     struct Shape {
         v: u64,
@@ -225,9 +281,12 @@ pub fn told(queue: &Path, now: i64) -> Result<Option<Takes>, String> {
     if now.saturating_sub(heartbeat).saturating_abs() >= UNKEPT_SECONDS {
         return Ok(None);
     }
-    Ok(Some(Takes {
-        builds: room.builds,
-        vm_tests: room.vms,
+    Ok(Some(Told {
+        takes: Takes {
+            builds: room.builds,
+            vm_tests: room.vms,
+        },
+        in_hand: None,
     }))
 }
 
@@ -366,6 +425,7 @@ fn said(record: &[u8], now: i64) -> Option<Room> {
         cpu_minute: None,
         memory_full_minute: None,
         io_full_minute: None,
+        in_hand: None,
     })
 }
 
@@ -495,6 +555,7 @@ fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Opti
         cpu_minute: stalled_over(cpu, "avg60="),
         memory_full_minute: stalled_all_over(memory, "avg60="),
         io_full_minute: stalled_all_over(io, "avg60="),
+        in_hand: None,
     })
 }
 
@@ -656,6 +717,7 @@ mod tests {
                 cpu_minute: None,
                 memory_full_minute: None,
                 io_full_minute: None,
+                in_hand: None,
             }),
             "its free memory in bytes, its pressure, what it would start, and \
              the limits it is past that this build knows"
@@ -665,6 +727,174 @@ mod tests {
             said(&older, KEPT_AT).and_then(|room| room.over),
             None,
             "a queue that doesn't say its limits leaves them unknown"
+        );
+    }
+
+    /// A record as a harness that counts its runs writes it: two builds
+    /// and a VM test running, two runs waiting and three turned away.
+    fn counting(heartbeat: i64) -> serde_json::Value {
+        let mut record = older(1, heartbeat);
+        record["room"] = serde_json::json!({
+            "vms": 1,
+            "builds": 8,
+            "running": {"build": 2, "vm-test": 1},
+            "waiting": 2,
+            "runningCores": {"said": 26, "unsaid": 1},
+            "waitingCores": {"said": 8, "unsaid": 1},
+            "turnedAway": {"runs": 3, "cores": 72}
+        });
+        record
+    }
+
+    /// What [`counting`] says of its runs.
+    const COUNTED: InHand = InHand {
+        running: 3,
+        waiting: 2,
+        cores: Cores {
+            said: 26,
+            unsaid: 1,
+        },
+        waiting_cores: Some(Cores { said: 8, unsaid: 1 }),
+        turned_away: Some(TurnedAway { runs: 3, cores: 72 }),
+    };
+
+    #[test]
+    fn a_kept_queue_says_the_heavy_runs_it_has_in_hand() {
+        let kept = counting(KEPT_AT).to_string().into_bytes();
+        let room = said(&kept, KEPT_AT + 30).expect("a room");
+        assert_eq!(
+            room.in_hand,
+            Some(COUNTED),
+            "its runs of every kind summed, those waiting, the cores each lot \
+             said and what it turned away"
+        );
+        let on_the_wire = serde_json::to_value(&room).expect("a room is json");
+        assert_eq!(
+            on_the_wire["in_hand"],
+            serde_json::json!({
+                "running": 3,
+                "waiting": 2,
+                "cores": {"said": 26, "unsaid": 1},
+                "waiting_cores": {"said": 8, "unsaid": 1},
+                "turned_away": {"runs": 3, "cores": 72}
+            }),
+            "said to another node by these names"
+        );
+        let heard: Room = serde_json::from_value(on_the_wire).expect("a room reads");
+        assert_eq!(heard.in_hand, Some(COUNTED), "and heard as said");
+    }
+
+    #[test]
+    fn a_queue_says_only_the_runs_in_hand_its_harness_counts() {
+        let in_hand = |room: serde_json::Value| {
+            let mut record = counting(KEPT_AT);
+            record["room"] = room;
+            said(&record.to_string().into_bytes(), KEPT_AT).and_then(|room| room.in_hand)
+        };
+        assert_eq!(
+            in_hand(serde_json::json!({
+                "vms": 1, "builds": 8,
+                "running": {}, "waiting": 0,
+                "runningCores": {"said": 0, "unsaid": 0}
+            })),
+            Some(InHand {
+                running: 0,
+                waiting: 0,
+                cores: Cores { said: 0, unsaid: 0 },
+                waiting_cores: None,
+                turned_away: None,
+            }),
+            "an idle machine says none in hand, and a harness that says no cores \
+             waiting and turns nothing away leaves those out"
+        );
+        let room = said(&older(1, KEPT_AT).to_string().into_bytes(), KEPT_AT);
+        assert_eq!(
+            room.map(|room| (room.takes.builds, room.in_hand)),
+            Some((8, None)),
+            "a harness too old to count its runs says nothing of them, which is \
+             not none, and its room is read as before"
+        );
+        assert_eq!(
+            in_hand(serde_json::json!({
+                "vms": 1, "builds": 8,
+                "running": {"build": 2}, "waiting": 2
+            })),
+            None,
+            "nor is a count of runs with no cores beside it one to pack by"
+        );
+    }
+
+    #[test]
+    fn runs_in_hand_that_are_no_counts_are_left_out_and_the_room_still_read() {
+        let room_with = |part: &str, value: serde_json::Value| {
+            let mut record = counting(KEPT_AT);
+            record["room"][part] = value;
+            said(&record.to_string().into_bytes(), KEPT_AT)
+        };
+        for (part, value) in [
+            ("running", serde_json::json!({"build": -1})),
+            ("running", serde_json::json!("many")),
+            ("waiting", serde_json::json!(2.5)),
+            (
+                "runningCores",
+                serde_json::json!({"said": 1e99, "unsaid": 0}),
+            ),
+        ] {
+            let room = room_with(part, value.clone()).expect("a room still");
+            assert_eq!(
+                (room.takes.builds, room.in_hand),
+                (8, None),
+                "a {part} of {value} is no count, so no runs in hand are said"
+            );
+        }
+        for (part, value) in [
+            ("waitingCores", serde_json::json!({"said": "8"})),
+            ("turnedAway", serde_json::json!([3, 72])),
+        ] {
+            let in_hand = room_with(part, value.clone())
+                .and_then(|room| room.in_hand)
+                .expect("the runs in hand still");
+            assert_eq!(
+                (in_hand.running, in_hand.cores.said),
+                (3, 26),
+                "a {part} of {value} is left out alone"
+            );
+            assert!(
+                in_hand.waiting_cores.is_none() || in_hand.turned_away.is_none(),
+                "and it is the part that is left out"
+            );
+        }
+        let mut most = counting(KEPT_AT);
+        most["room"]["running"] = serde_json::json!({"build": u32::MAX, "vm-test": 7});
+        assert_eq!(
+            said(&most.to_string().into_bytes(), KEPT_AT)
+                .and_then(|room| room.in_hand)
+                .map(|in_hand| in_hand.running),
+            Some(u32::MAX),
+            "kinds that sum past what a count holds say the most it holds"
+        );
+    }
+
+    #[test]
+    fn a_record_another_account_keeps_says_its_runs_in_hand_too() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let file = home.path().join("queue.json");
+        fs::write(&file, counting(KEPT_AT).to_string()).expect("kept");
+        assert_eq!(
+            told(&file, KEPT_AT + 30),
+            Ok(Some(Told {
+                takes: Takes {
+                    builds: 8,
+                    vm_tests: 1,
+                },
+                in_hand: Some(COUNTED),
+            })),
+            "what its queue would start now, and the runs it has in hand"
+        );
+        assert_eq!(
+            told(&file, KEPT_AT + UNKEPT_SECONDS),
+            Ok(None),
+            "and neither from one nobody keeps"
         );
     }
 
