@@ -8787,7 +8787,12 @@ the kind holds it, and the document, one of those below. An ask that
 names no document, `{"Hypha": {"quest": "QEST-20261116-KESTRL"}}`,
 is answered by the quest's record alone, `{"Ok": {"Hypha":
 {"record"}}}`, and is refused, given its turn and said in the log as
-one that names a document is. A room's session asks for a document
+one that names a document is. A `document` said as null names none,
+and nor does one under a key the socket doesn't know, which is
+skipped as in every ask: an answer holds a `document` only where one
+was asked for, so its asker tells which it was answered. A node from
+before 5 December 2026 refuses an ask that names none, as one it
+can't read. A room's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
 
@@ -8824,8 +8829,9 @@ one is asked for:
   was looked at leads nowhere. A document past the 128 a hypha names
   can't be asked for.
 - A quest whose README's front matter says `documents: home` keeps
-  its documents home: whatever is asked of it, a document it names or
-  not, is answered `{"Kept": "Home"}` with its record alone. The
+  its documents home: whatever document is asked of it, one it names
+  or not, is answered `{"Kept": "Home"}` with its record, and its
+  record asked alone is answered as any quest's is. The
   front matter is found where the index finds it, and the mark is
   looked for in each of its lines as written, through no reader of
   YAML, which would pass over a key written another way than it

@@ -165,7 +165,7 @@ impl Documents {
             ));
             return Err(SLOW.to_owned());
         };
-        read.map_err(|error| format!("the read of a document stopped: {error}"))?
+        read.map_err(|error| format!("the read of {what} stopped: {error}"))?
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked for
@@ -756,8 +756,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// The document `name` of the quest `quest`, as `asker` asked this
-    /// node for it, whichever way it asked: every term a document is
-    /// sent on is held here, behind them all.
+    /// node for it by a way other than its own socket: every term a
+    /// document is sent on is held in [`Documents::asked`], behind
+    /// this and [`Self::hypha`] alike.
     ///
     /// # Errors
     ///
