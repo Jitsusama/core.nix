@@ -1941,11 +1941,17 @@ quest's attachments whole: each past the bound that stayed home is
 said it at the next look that stands and sent when asked, as one
 that changes is from then, and the scratch stays home all the same,
 which is then all the log's line counts and names. That line is
-said again at the first look that leaves a file home once the
-attachments are given or taken back, as it names which kinds stay.
-A look reads the mark once, so one written as it runs is the next
-look's, and an ask is judged by the mark as it then stands. No
-command writes that mark yet. A share to that
+said again at the first look that leaves a file home with the
+attachments given where the last look that left one home had them
+not, or the other way, as it names which kinds stay: given and
+taken back with no look leaving a file home between, it is not
+said again, unless the attachments were all that stayed. A look
+reads once whether the attachments are given, so a mark written
+as it runs can't split what that look leaves home. Whether the
+quest is given to write it reads apart, before, so a mark written
+between the two is taken at that look as it stood at each, and at
+the next as it stands. An ask is judged by the mark as it then
+stands. No command writes that mark yet. A share to that
 machine that says nothing of writing leaves it, as it leaves
 writing, and so does one with `--read`, which takes back only
 writing. One with `--write`, and a carry to that machine, writes

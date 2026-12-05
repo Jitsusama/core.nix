@@ -3643,9 +3643,10 @@ impl Exchange {
         // What stays home from a reader is judged first, so the log
         // says of none of it that it is withheld for its size, or no
         // longer withheld, while it stays home all the same.
-        // The mark is read once a look, above, so what the look lets
-        // go is what it says: one written as the look runs is the next
-        // look's.
+        // Whether the attachments are given is read once a look,
+        // above, so what the look lets go is what it says: a mark
+        // written as the look runs is the next look's. Whether the
+        // quest is given to write is read apart, before it.
         let said = if reads {
             self.leaves_home(id, carried, ledger, said, attached)
         } else {
@@ -3675,7 +3676,7 @@ impl Exchange {
     /// Whether file `key` of quest `id` stays home as
     /// [`Self::stays_home`] says, the worker being given the quest's
     /// attachments whole or not as `attached` says, for a look, which
-    /// reads that mark once for all it says.
+    /// reads whether they are given once for all it says.
     fn stays_home_from(
         &self,
         id: &str,
