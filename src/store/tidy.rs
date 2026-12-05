@@ -559,6 +559,11 @@ mod tests {
         let dashed = "1795000000000-HOLD-07-1-0000000a";
         assert_eq!(stamped(&format!("{dashed}.json")), Some((dashed, sent)));
         assert_eq!(sender(dashed), Some("HOLD-07"), "a sender may hold a dash");
+        // As a node mints its own, and a harness's marker then holds.
+        let minted = "1795000000000-mycelium@skiff_wren_1795000000-2643-a9c449f2";
+        assert_eq!(stamped(&format!("{minted}.json")), Some((minted, sent)));
+        let node = Some("mycelium@skiff_wren_1795000000");
+        assert_eq!(sender(minted), node, "a node's sender holds @ and _");
         for (name, why) in [
             (
                 "1795000000000-OWN001-1-0000000a.old.json",
@@ -571,6 +576,11 @@ mod tests {
                 "1795000000000-OWN001-one-0000000a.json",
                 "a process unnumbered",
             ),
+            (
+                "1795000000000-OWN001-4294967296-0000000a.json",
+                "a process past any a machine numbers",
+            ),
+            ("1795000000000-OWN001-+1-0000000a.json", "a signed process"),
             ("179500000000-OWN001-1-0000000a.json", "twelve digits"),
             (
                 "0001795000000-OWN001-1-0000000a.json",

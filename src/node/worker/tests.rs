@@ -221,6 +221,8 @@ fn an_id_is_read_in_the_mesh_shape_alone() {
         "17--42-ab1",
         "17-A-42-a/b",
         "17-A-x-ab",
+        "+17-7WRKR1-42-ab1",
+        "17-7WRKR1-+42-ab1",
     ] {
         assert_eq!(id_parts(unlike), None, "{unlike} was read as an id");
     }
