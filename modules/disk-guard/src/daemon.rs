@@ -668,16 +668,22 @@ mod tests {
         }
         // Four met in a give-up's step from 100 s to 110 s, their holds set
         // back to the first by a root leaving, beside one it never tried,
-        // due since 900 s, and one refused at 500 s.
+        // due since before the step, and one refused at 600 s.
         let met = ["a", "b", "c", "d"].map(|path| (path.to_owned(), (109.0, 0)));
-        let others = [("e".to_owned(), (0.0, 0)), ("f".to_owned(), (500.0, 0))];
+        let others = [("e".to_owned(), (-1000.0, 0)), ("f".to_owned(), (600.0, 0))];
         let revived: BTreeMap<_, _> = met.into_iter().chain(others).collect();
+        let every = ["a", "b", "c", "d", "e", "f"];
+        let in_step = held(&revived, 100.0);
+        assert_eq!(in_step, every, "tried in the give-up's own step");
         let all = held(&revived, 1009.0);
-        assert_eq!(all, ["a", "b", "c", "d", "e", "f"], "tried in a first hold");
+        assert_eq!(all, every, "tried in a first hold");
         let four = held(&revived, 1450.0);
-        assert_eq!(four, ["a", "b", "c", "d"], "the four met tried again first");
+        let own = ["a", "b", "c", "d", "f"];
+        assert_eq!(four, own, "the four met, or one in its own hold, tried");
         let none = held(&revived, 1911.0);
         assert!(none.is_empty(), "held past a second hold: {none:?}");
+        let set_back = held(&revived, 50.0);
+        assert_eq!(set_back, own, "held past their own holds before the step");
     }
 
     fn walked(seconds: f64) -> Walked {

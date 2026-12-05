@@ -38,12 +38,14 @@ pub(super) fn batch_name(order: usize, last: Option<usize>) -> String {
 
 /// The paths of `revived` still held out at `now`, `gave_up` being when the
 /// step whose batch of them gave up began and ended: each within its own
-/// hold, and for a first hold after that step every one, so the batch
-/// costs four looks for roots a hold at most, as when its every path was
-/// held. For a second, those the step met stay out, so the try between
-/// reaches what it never did, however a root leaving set their holds
-/// back; then they go as their holds allow, waiting on no other path. A
-/// clock set back ends both early, leaving each path its own hold.
+/// hold, and from that step's start to a first hold after its end every
+/// one, so neither the step's own later tries nor any after cost more than
+/// four looks for roots a hold, as when its every path was held. For a
+/// second, those the step met stay out, so the try between reaches what
+/// it never did, however a root leaving set their holds back; then they
+/// go as their holds allow, waiting on no other path. A clock set back
+/// before the step leaves each path its own hold until it passes the step
+/// again, as the mark stays until a listing.
 pub(super) fn held_at(
     revived: &BTreeMap<String, (f64, u32)>,
     gave_up: Option<(f64, f64)>,
@@ -51,8 +53,8 @@ pub(super) fn held_at(
 ) -> Vec<&String> {
     let holding = move |&(at, again): &(f64, u32)| now - at < revived_hold(again);
     let out = |alive: &(f64, u32)| match gave_up {
-        Some((_, ended)) if (0.0..REVIVED_HOLD).contains(&(now - ended)) => true,
-        Some((began, ended)) if (0.0..2.0 * REVIVED_HOLD).contains(&(now - ended)) => {
+        Some((began, ended)) if (began..ended + REVIVED_HOLD).contains(&now) => true,
+        Some((began, ended)) if (began..ended + 2.0 * REVIVED_HOLD).contains(&now) => {
             (began..=ended).contains(&alive.0) || holding(alive)
         }
         _ => holding(alive),
