@@ -9,6 +9,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 
 use super::*;
+use crate::share::exchange::Begun;
 
 /// The log's line for tern's ask for `quest`'s record, for `by`, as
 /// far as why this machine can't say tern reaches it.
@@ -196,12 +197,22 @@ async fn a_mark_unread_is_said_once_a_minute_whoever_asks_on_a_count_of_its_own(
     );
 }
 
+/// The log's line for tern's ask for `quest`'s record, for `by`, as
+/// far as which of the workers' marks of quests they began couldn't
+/// be looked at: `mark`, as it lies under this machine's state.
+fn unlooked(quest: &str, by: &str, mark: &str) -> String {
+    format!(
+        "{}a worker's mark of a quest it began can't be looked at: {mark}: ",
+        cant_say(quest, by)
+    )
+}
+
 // KP0L6A fc9e046d, on what our council's round 000036 left: a quest a
 // worker began is here by that worker's word alone and anchors
 // nothing under it, and the mark that says so was looked at only for
 // whether it is there. One this machine couldn't look at read as no
-// mark, so the quest under it was answered: the one reach that failed
-// open on a fault of this machine's own disk.
+// mark, so the quest under it was answered: a reach that failed open
+// on a fault of this machine's own disk.
 #[tokio::test]
 async fn a_begun_mark_this_machine_cant_look_at_reaches_nothing_and_the_log_says_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -215,6 +226,7 @@ async fn a_begun_mark_this_machine_cant_look_at_reaches_nothing_and_the_log_says
     // Workers' marks that name other quests, and a file among their
     // folders that is none, are all read: no mark of these quests.
     fs::create_dir_all(begun.join("osprey")).expect("a worker's marks");
+    fs::create_dir_all(begun.join("kestrel")).expect("another worker's marks");
     fs::write(begun.join("osprey").join(STRANGER), "").expect("a mark of another quest");
     fs::write(begun.join("stray"), "").expect("a file that is no worker's folder");
     assert!(reaches(&places, "tern", DEEPER), "reached as before");
@@ -224,40 +236,137 @@ async fn a_begun_mark_this_machine_cant_look_at_reaches_nothing_and_the_log_says
     symlink(UNDER, &mark).expect("a mark linked to itself");
     assert!(!places.begun(UNDER), "the share reads it as it did: none");
     refused(asking, DEEPER, by).await;
-    fs::remove_file(&mark).expect("the link taken away");
+    // A mark found is the answer whatever else failed, whichever of
+    // the two workers' folders is listed first.
+    for (unread, found) in [("osprey", "kestrel"), ("kestrel", "osprey")] {
+        let (unread, found) = (
+            begun.join(unread).join(UNDER),
+            begun.join(found).join(UNDER),
+        );
+        fs::remove_file(&mark).ok();
+        fs::remove_file(&found).ok();
+        symlink(UNDER, &unread).expect("one worker's mark linked to itself");
+        fs::write(&found, "").expect("and another's that reads");
+        assert!(
+            places.begun(UNDER) && !reaches(&places, "tern", DEEPER),
+            "a mark that reads beside one that doesn't is a mark, to the share too"
+        );
+        fs::remove_file(&unread).expect("the link taken away");
+        fs::remove_file(&found).expect("and the mark");
+    }
     assert!(
         reaches(&places, "tern", DEEPER),
-        "and reached once it reads"
+        "and reached once every mark reads"
     );
-    // The marks of every worker can't be listed: a file where their
-    // folders are kept.
-    fs::remove_dir_all(&begun).expect("the marks taken away");
-    fs::write(&begun, "").expect("a file in their place");
-    refused(asking, DEEPER, by).await;
     // The quest tern was given is its own by the gift, whatever a
     // worker began.
+    symlink(UNDER, &mark).expect("the mark linked to itself again");
     assert!(reaches(&places, "tern", GIVEN), "the quest given stands");
     assert!(
         asks.try_recv().is_err(),
-        "the node is asked for neither refused"
+        "the node is asked for none refused"
     );
 
     let lines = told();
-    let between = format!(
-        "{}whether a worker began {UNDER} can't be read: ",
-        cant_say(DEEPER, by)
-    );
-    let asked = format!(
-        "{}whether a worker began {DEEPER} can't be read: ",
-        cant_say(DEEPER, by)
-    );
-    assert_eq!(lines.len(), 2, "a line a mark: {lines:?}");
+    let said = unlooked(DEEPER, by, &format!("begun/osprey/{UNDER}"));
     assert!(
-        lines[0].starts_with(&between) && lines[0].ends_with(REFUSED),
-        "the log says which mark couldn't be looked at: {lines:?}"
+        lines.len() == 1 && lines[0].starts_with(&said) && lines[0].ends_with(REFUSED),
+        "the log says which mark couldn't be looked at, and why: {lines:?}"
+    );
+}
+
+// Our council's round 000053: where the fault is in the listing and in
+// no one mark, the why named the quest asked for, which is the asker's
+// word. So one folder that couldn't be listed was said once for each
+// id an end chose, and could fill the ten lines a minute kept for
+// marks unread ahead of another mark's.
+#[tokio::test]
+async fn begun_marks_that_cant_be_listed_are_one_mark_whichever_quest_is_asked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = answering_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let asking = (&answering, socket.as_path(), &places);
+    let by = "5e551011";
+    let begun = places.state.join("begun");
+
+    // One worker's folder of marks that can't be looked into: a link
+    // to itself. Every quest that isn't given to tern is refused by
+    // it, one held nowhere here among them, and it is said once.
+    fs::create_dir_all(&begun).expect("the workers' marks");
+    symlink("osprey", begun.join("osprey")).expect("a worker's folder linked to itself");
+    for quest in [DEEPER, UNDER, ABSENT] {
+        refused(asking, quest, by).await;
+    }
+    let lines = told();
+    let said = unlooked(DEEPER, by, "begun/osprey");
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(&said) && lines[0].ends_with(REFUSED),
+        "a folder of marks unread is one mark, named for itself: {lines:?}"
+    );
+
+    // The marks of every worker can't be listed: a file where their
+    // folders are kept. It is another mark, and one again.
+    fs::remove_file(begun.join("osprey")).expect("the link taken away");
+    assert!(reaches(&places, "tern", DEEPER), "reached once it reads");
+    fs::remove_dir_all(&begun).expect("the marks taken away");
+    fs::write(&begun, "").expect("a file in their place");
+    for quest in [UNDER, DEEPER, ABSENT] {
+        refused(asking, quest, by).await;
+    }
+    assert!(reaches(&places, "tern", GIVEN), "the quest given stands");
+    assert!(
+        asks.try_recv().is_err(),
+        "the node is asked for none refused"
+    );
+    let lines = told();
+    let said = unlooked(UNDER, by, "begun");
+    assert!(
+        lines.len() == 2 && lines[1].starts_with(&said) && lines[1].ends_with(REFUSED),
+        "marks that can't be listed are one mark, named for themselves: {lines:?}"
+    );
+}
+
+// Our council's round 000053: the reach looks at the mark twice, and
+// the walk's look was the only one a test met with a mark unread. The
+// other is the one the mark is for: a quest a worker began is given
+// to it, so the mark alone keeps it from anchoring what names it.
+#[tokio::test]
+async fn a_quest_tern_began_whose_mark_cant_be_looked_at_anchors_nothing_that_names_it() {
+    const BEGUN: &str = "QEST-20261116-BEGUN1";
+    const NAMES: &str = "QEST-20261116-NAMES1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = answering_node(&socket, "what the plan says");
+    let answering = Answering::new();
+    let asking = (&answering, socket.as_path(), &places);
+    let by = "5e551011";
+
+    assert!(matches!(places.begin_for("tern", BEGUN), Ok(Begun::Taken)));
+    quest(&places, BEGUN, Some(GIVEN));
+    quest(&places, NAMES, Some(BEGUN));
+    assert!(
+        reaches(&places, "tern", BEGUN) && !reaches(&places, "tern", NAMES),
+        "the quest tern began is its own, and anchors nothing that names it"
+    );
+    // Its mark is one no account opens: a link to itself.
+    let mark = places.state.join("begun").join("tern").join(BEGUN);
+    fs::remove_file(&mark).expect("the mark taken away");
+    symlink(BEGUN, &mark).expect("and linked to itself");
+    refused(asking, NAMES, by).await;
+    assert!(
+        reaches(&places, "tern", BEGUN),
+        "the quest it began is its own by the gift still"
     );
     assert!(
-        lines[1].starts_with(&asked) && lines[1].ends_with(REFUSED),
-        "and where none of them could be listed, the first asked for: {lines:?}"
+        asks.try_recv().is_err(),
+        "the node is asked for none refused"
+    );
+
+    let lines = told();
+    let said = unlooked(NAMES, by, &format!("begun/tern/{BEGUN}"));
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(&said) && lines[0].ends_with(REFUSED),
+        "the log says which mark couldn't be looked at, and why: {lines:?}"
     );
 }
