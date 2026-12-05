@@ -912,9 +912,27 @@ impl Ledgers {
             return Ok(None);
         }
         let mark = self.unshared_mark(quest);
-        let kept = fs::read(&mark)
-            .ok()
-            .and_then(|text| serde_json::from_slice(&text).ok());
+        // An empty mark held no ledger. One that holds something no
+        // ledger can be read from is said, since the share then starts
+        // every file at nothing.
+        let unread = |why: &dyn std::fmt::Display| {
+            said!(
+                "what {quest}'s ledger held as a person stopped sharing it can't be read \
+                 ({why}), so its share starts again from nothing: a file changed here \
+                 since may be written over by another machine's copy of what it was"
+            );
+        };
+        let kept = match fs::read(&mark) {
+            Ok(text) if text.is_empty() => None,
+            Ok(text) => serde_json::from_slice(&text)
+                .map_err(|error| unread(&error))
+                .ok(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => {
+                unread(&error);
+                None
+            }
+        };
         match fs::remove_file(mark) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(kept),

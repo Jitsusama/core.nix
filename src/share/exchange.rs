@@ -281,8 +281,12 @@ impl Places {
             // hold a share heard from another machine judges it under;
             // never one above it, shared below for its README alone.
             // It starts again from the ledger the stop kept, less what
-            // was taken away here since.
-            if let Some(kept) = ledgers.share_anew(quest)? {
+            // was taken away here since, but its README from what its
+            // share last stopped at: shared since as a quest above, its
+            // README moved on past what the mark holds.
+            let kept = ledgers.share_anew(quest)?;
+            ledgers.start_from_stopped(quest, &mut held.ledger);
+            if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
                 let here = |key: &str| {
                     let seen = shared_of(key).map(|shared| was.seen_of(&shared));
@@ -291,11 +295,6 @@ impl Places {
                 held.ledger.resume(kept, here);
             }
             held.ledger.above = false;
-            // One shared again after it stopped here starts its README
-            // from what it stood at then, so a change made since is newer
-            // than the end at every machine that kept it, where a ledger
-            // begun at nothing would have it older.
-            ledgers.start_from_stopped(quest, &mut held.ledger);
             held.keep()?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
@@ -2332,16 +2331,14 @@ impl Exchange {
     /// scratch and clones the other end's last Shares named: neither is
     /// said again until it changes. A quest that can't be taken up is
     /// judged again as its Holds is heard. One shared here already, as
-    /// one shared by name is, takes up no scratch so: its ledger names
-    /// what it shared as the person stopped it, and a folder taken up
-    /// as new would move this machine's aside for the few files the
-    /// other end said since.
+    /// one shared by name is, takes up only the folders its ledger
+    /// doesn't name: those it shared as the person stopped it are its
+    /// own still ([`Ledger::resume`]), never moved aside as new for the
+    /// few files the other end said since.
     fn lifted(&mut self, id: &str) -> BTreeMap<String, State> {
         let files = self.stopped_holds.remove(id).unwrap_or_default();
         self.stopped_said.remove(id);
-        let shared = self.places.ledgers().shares(id);
         if matches!(self.take_up(id, &files), Ok(true))
-            && !shared
             && let Err(error) = self.take_up_scratch(id)
         {
             self.refuse_holding(id, &error, BTreeMap::new());
@@ -2917,6 +2914,13 @@ impl Exchange {
             drop(held);
             self.say_stopped(id);
             return Ok(false);
+        }
+        // One shared here while this waited for its ledger, as a share
+        // by name holds it from the lift of a person's stop until the
+        // ledger it starts from is kept, is that share's: taken up over
+        // it, this machine's record would wait to move aside.
+        if ledgers.shares(id) {
+            return Ok(true);
         }
         held.ledger.above = above;
         held.ledger.aside = self.places.record(id).exists();

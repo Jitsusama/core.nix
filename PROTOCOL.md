@@ -1051,9 +1051,15 @@ it stood, and a share by name starts from it again: each file there
 at the hash and version it had, so one changed there while the quest
 was unshared is newer than what any machine holds of it and crosses,
 and the scratch folders and clones it shared, so none is moved aside
-as new. A file taken away there meanwhile is left out, so it is no
+as new. Its README starts from what its share last stopped at,
+which is newer than the mark's where the quest was shared since as
+one above. A file taken away there meanwhile is left out, so it is no
 deletion to the machines sharing the quest and comes back from one
-that holds it; what the other machines held is said by each again.
+that holds it, and one written at its path after starts at nothing,
+so a machine's older copy stands over it; what the other machines
+held is said by each again. A mark that holds something no ledger
+can be read from is said in the log, and the share starts every file
+at nothing.
 A ledger the stop left behind that is no quest above's, as one cut
 short between its mark and the ledger's going leaves, is ended at a
 link's next look, which the log says, the mark holding it from then.
@@ -1063,7 +1069,9 @@ the other end said it holds of the quest while the mark stands is
 kept by the link, whether the quest is untaken or shared as one
 above, up to 10,000 files and while the other end names the quest,
 and heard at the first look after the mark is lifted, where a quest
-not shared here yet is taken up as that end shares it. So a link
+not shared here yet is taken up as that end shares it, and the
+scratch folders that end names that the quest's ledger doesn't. So a
+link
 made while the mark stood brings all that end holds as the mark
 lifts, and one that stood through the stop brings what that end
 said since, the rest as it is said again: as a file changes there
