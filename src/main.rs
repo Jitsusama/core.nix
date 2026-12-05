@@ -2699,7 +2699,7 @@ fn receptor_source(said: &str) -> Result<String, String> {
         .ok_or_else(|| {
             "a receptor is of slack, mail, calendar, calls, reviews, github, messages or \
              changes, or of a source its node's table of senses says, 1 to 16 lowercase \
-             letters, and never of the name the tray rests under"
+             letters, and never of sensed, mycelium or node, which no source goes by"
                 .to_owned()
         })
 }
@@ -2722,8 +2722,17 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     let source = Source::of(&said.source)
         .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
     let state: State = word("state", &said.state)?;
-    let keeps_none =
-        |what: &str| asked_wrongly_by(format!("the {} receptor keeps no {what}", source.name()));
+    let keeps_none = |what: &str| {
+        asked_wrongly_by(match source {
+            // `changes` is one of these, and "keeps no changes" of it
+            // would read as its reading none.
+            Source::Said(_) => format!(
+                "a receptor of {} names no {what}: it feeds no cell an item",
+                source.name()
+            ),
+            _ => format!("the {} receptor keeps no {what}", source.name()),
+        })
+    };
     if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }

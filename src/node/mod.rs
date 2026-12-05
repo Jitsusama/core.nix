@@ -4165,7 +4165,13 @@ struct Said {
     sessions: watch::Sender<u64>,
     machines: watch::Sender<u64>,
     messages: watch::Sender<u64>,
+    /// Told as the receptors' files change, which is what signalling
+    /// and feeding wait on.
     receptors: watch::Sender<u64>,
+    /// Told as the receptors' records may have changed: as their files
+    /// do, as the node reads its table, and as what cells want of a
+    /// source moves, which their watchers hear and nothing else does.
+    served: watch::Sender<u64>,
     forages: watch::Sender<u64>,
     /// Told as a receptor feeds a cell, or a feeding leaves the records.
     fed: watch::Sender<u64>,
@@ -4187,6 +4193,7 @@ impl Default for Said {
             machines: watch::Sender::new(0),
             messages: watch::Sender::new(0),
             receptors: watch::Sender::new(0),
+            served: watch::Sender::new(0),
             forages: watch::Sender::new(0),
             fed: watch::Sender::new(0),
             cells: watch::Sender::new(0),
@@ -4233,9 +4240,17 @@ impl Said {
     }
 
     /// Tells the watches of the receptors, and of the cells, that the
-    /// receptors changed.
+    /// receptors changed, and what signals and feeds from them.
     fn receptors_moved(&self) {
         self.receptors.send_modify(|said| *said += 1);
+        self.wanted_moved();
+    }
+
+    /// Tells the watches of the receptors, and of the cells, that what
+    /// is wanted of a receptor's source moved, which its record says
+    /// and its file doesn't: so nothing that waits on the files wakes.
+    fn wanted_moved(&self) {
+        self.served.send_modify(|said| *said += 1);
         self.cells.send_modify(|said| *said += 1);
     }
 }
@@ -4618,7 +4633,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND => Some(self.said.ended.subscribe()),
-            receptor::KIND => Some(self.said.receptors.subscribe()),
+            // A receptor's record changes with its file, with the table's
+            // reading, and with what cells want of its source.
+            receptor::KIND => Some(self.said.served.subscribe()),
             BUILDER => Some(self.builders.told()),
             forage::KIND => Some(self.said.forages.subscribe()),
             // A cell's purpose shows with its next murmur.
@@ -7596,13 +7613,20 @@ impl<S: Store> Shared<S> {
         making(&holding, &standing)
     }
 
-    /// This machine's receptors as the daemon interface holds them.
+    /// This machine's receptors as the daemon interface holds them:
+    /// those the node serves ([`Sensing::keeps`]), each saying how many
+    /// units are wanted of it where the node knows
+    /// ([`Sensing::wanted_of`]). One left out is said in the log, once.
     fn receptor_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let held = self
+        let mut held = self
             .receptors
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
+        for line in self.sensing.left_out(held.keys()) {
+            said!("{line}");
+        }
+        held.retain(|source, _| self.sensing.keeps(source));
         receptor::records(&held, &self.machine, |source| {
             self.sensing.wanted_of(source)
         })

@@ -66,6 +66,10 @@ const LARGEST_FILE: u64 = 4096;
 /// the source it would be named for.
 pub(crate) const RESTED: &str = "sensed.json";
 
+/// The most receptors of `changes` and of sources a table says that a
+/// node holds: each source a table may say, and `changes`.
+const MOST_SAID: usize = crate::sense::sources::MOST_SOURCES + 1;
+
 /// The name of a source a table of senses says, or of `changes`: 1 to
 /// 16 lowercase letters, as a unit opens with, held in place so a
 /// [`Source`] stays one that is copied.
@@ -79,15 +83,13 @@ pub struct Name {
 
 impl Name {
     /// The most letters a source's name has, as a unit's does.
-    const LONGEST: usize = 16;
+    const LONGEST: usize = crate::sense::LONGEST_SOURCE;
 
-    /// `name` held, or none where it is no source's name.
+    /// `name` held, or none where it is no source's name: the one rule
+    /// a unit's source is read by ([`crate::sense::source`]), so a
+    /// receptor is of what a unit may open with and of nothing else.
     fn of(name: &str) -> Option<Self> {
-        let fits = (1..=Self::LONGEST).contains(&name.len())
-            && name.bytes().all(|letter| letter.is_ascii_lowercase());
-        if !fits {
-            return None;
-        }
+        crate::sense::source(name).ok()?;
         let mut letters = [0; Self::LONGEST];
         letters
             .get_mut(..name.len())?
@@ -197,13 +199,16 @@ impl Source {
 
     /// The source `name` names: one of the seven, or else `changes` or
     /// any name a table of senses could say, 1 to 16 lowercase letters.
-    /// None where it is neither, or is the name the tray rests under
-    /// ([`RESTED`]), whose file a record of it would be written over.
-    /// Whether this node's table says it isn't asked here: the node
-    /// asks that as it serves the record ([`records`]).
+    /// None where it is neither, or is a name no source goes by
+    /// ([`NOT_SOURCES`](crate::sense::NOT_SOURCES)): the one the tray
+    /// rests under ([`RESTED`]), whose file a record of it would be
+    /// written over, and those the node itself speaks as, whose
+    /// receptor would be a cell named as its node is. Whether this
+    /// node's table says it isn't asked here: the node asks that as it
+    /// serves the record ([`records`]).
     #[must_use]
     pub fn of(name: &str) -> Option<Self> {
-        if RESTED.strip_suffix(".json") == Some(name) {
+        if RESTED.strip_suffix(".json") == Some(name) || crate::sense::NOT_SOURCES.contains(&name) {
             return None;
         }
         Self::named(name).or_else(|| Name::of(name).map(Self::Said))
@@ -649,7 +654,11 @@ fn started_as_libproc_says(_pid: u32) -> Option<u64> {
 /// of `now`: one whose process is gone reads `off`, and one late past
 /// three of its rounds `failing`. A file of another realm, a malformed
 /// one or one being written is left out, and a folder that is a link is
-/// left unread.
+/// left unread. Of `changes` and the sources a table could say, no more
+/// are held than a node could ever serve, [`MOST_SAID`], the first by
+/// name: any name of a source's letters is a file's, so without a bound
+/// whatever writes to the folder could have the node hold, judge and
+/// tell of as many as there are names.
 pub fn judged(
     folder: &Path,
     realm: &str,
@@ -662,7 +671,7 @@ pub fn judged(
     let Ok(files) = rustix::fs::Dir::read_from(&opened) else {
         return BTreeMap::new();
     };
-    files
+    let mut held: BTreeMap<Source, Record> = files
         .flatten()
         .filter_map(|entry| entry.file_name().to_str().ok().map(str::to_owned))
         .filter(|name| {
@@ -676,14 +685,26 @@ pub fn judged(
             record.state = judged_state(&record, now, living);
             (record.source, record)
         })
-        .collect()
+        .collect();
+    let past: Vec<Source> = held
+        .keys()
+        .filter(|source| matches!(source, Source::Said(_)))
+        .skip(MOST_SAID)
+        .copied()
+        .collect();
+    for source in past {
+        held.remove(&source);
+    }
+    held
 }
 
 /// The daemon interface's records of `receptors`, those of `machine`, by
 /// key, each heard when it last read its source, and each saying how
-/// many units are `wanted` of its source: the node's own count, which
-/// no receptor's file can say. A receptor of a source `wanted` knows
-/// none of, as one this node's table doesn't say, is left out.
+/// many units are `wanted` of its source where `wanted` says a count:
+/// the node's own, which no receptor's file can say. Where it says
+/// none, the node knowing none, the record says no count rather than
+/// that no cell wants it. Which receptors are served at all is the
+/// caller's to say, by the ones it gives.
 #[must_use]
 pub fn records(
     receptors: &BTreeMap<Source, Record>,
@@ -692,17 +713,18 @@ pub fn records(
 ) -> BTreeMap<String, Value> {
     receptors
         .values()
-        .filter_map(|record| {
-            let wanted = wanted(&record.source)?;
+        .map(|record| {
             let mut fields = serde_json::to_value(record).unwrap_or_default();
             fields["machine"] = machine.into();
-            fields["wanted"] = wanted.into();
+            if let Some(wanted) = wanted(&record.source) {
+                fields["wanted"] = wanted.into();
+            }
             let id = record.source.name();
             let heard = record.read_at.as_millisecond();
-            Some((
+            (
                 crate::daemon::key(KIND, id),
                 crate::daemon::record(KIND, id, heard, fields),
-            ))
+            )
         })
         .collect()
 }
@@ -925,7 +947,7 @@ mod tests {
             write(&folder, "work", of(name)).expect("written");
         }
         let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
-        let held: Vec<&str> = read.keys().map(|each| each.name()).collect();
+        let held: Vec<&str> = read.keys().map(Source::name).collect();
         let kept: Vec<&str> = std::iter::once("slack")
             .chain(names.iter().take(most).map(|name| &name[..]))
             .collect();

@@ -407,6 +407,12 @@ pub(super) struct Sensing {
     /// Why what the tray rested as wasn't taken up again, where it
     /// wasn't, said as gathering starts.
     unrested: Option<String>,
+    /// Told as what a receptor's record says is wanted of it may have
+    /// moved: the cover, or whether the node knows it at all.
+    counted: watch::Sender<u64>,
+    /// The receptors said left out, of sources this node keeps none
+    /// of, so each is said once for as long as it stays.
+    left_out: Mutex<BTreeSet<receptor::Source>>,
 }
 
 #[derive(Default)]
@@ -428,6 +434,10 @@ struct Held {
     behind: bool,
     /// When gatherings began to stop, where the last one did.
     stopped: Option<i64>,
+    /// Whether the cover is what a gathering found: not before the
+    /// first is kept, nor once they have stopped for a
+    /// [`STOOD_AT_MOST`], when what cells want is no longer known.
+    gathered: bool,
 }
 
 /// The lines some senses have added to the node's log within the time
@@ -495,6 +505,8 @@ impl Sensing {
             pace: Pace::default(),
             tray: Tray::at(None).0,
             unrested: None,
+            counted: watch::Sender::new(0),
+            left_out: Mutex::default(),
         }
     }
 
@@ -517,6 +529,11 @@ impl Sensing {
     /// Told as the cover changes.
     pub(super) fn told(&self) -> watch::Receiver<u64> {
         self.told.subscribe()
+    }
+
+    /// Told as what [`Self::wanted_of`] says may have moved.
+    pub(super) fn counted(&self) -> watch::Receiver<u64> {
+        self.counted.subscribe()
     }
 
     /// The cover as the daemon interface holds it: a record a unit,
@@ -548,7 +565,9 @@ impl Sensing {
     /// with `why` escaped and cut to [`LONGEST_WHY`] bytes, and not
     /// again until one is kept. Once they have stopped for a
     /// [`STOOD_AT_MOST`] every sense is lowered, which is said once, so
-    /// a cell whose fence rose meanwhile doesn't go on sensing.
+    /// a cell whose fence rose meanwhile doesn't go on sensing; and
+    /// from then no count is said of what cells want, with or without
+    /// a sense to lower, since none is known until a gathering is kept.
     pub(super) fn stopped(&self, why: &str, now: i64) -> Vec<String> {
         let mut held = self.lock();
         held.behind = true;
@@ -560,16 +579,21 @@ impl Sensing {
                 cut(why, LONGEST_WHY)
             )];
         };
-        if (0..STOOD_AT_MOST).contains(&now.saturating_sub(since)) || held.cells.is_empty() {
+        if (0..STOOD_AT_MOST).contains(&now.saturating_sub(since)) {
             return Vec::new();
         }
+        let counted = std::mem::take(&mut held.gathered);
+        let sensing = !held.cells.is_empty();
         held.cells.clear();
-        self.tray.stand(&held.cells, now);
+        if sensing {
+            self.tray.stand(&held.cells, now);
+        }
         let covered = !held.cover.is_empty();
         held.cover.clear();
         drop(held);
-        if covered {
-            self.told.send_modify(|said| *said += 1);
+        self.tell(covered, counted);
+        if !sensing {
+            return Vec::new();
         }
         vec![
             "mycelium: gatherings of senses have stopped for a minute, so every sense is \
@@ -607,8 +631,10 @@ impl Sensing {
             waits,
             behind,
             stopped,
+            gathered,
         } = &mut *held;
         *stopped = None;
+        let first = !std::mem::replace(gathered, true);
         all.turn(now, pace.within);
         for said in paced.values_mut() {
             said.turn(now, pace.within);
@@ -701,31 +727,85 @@ impl Sensing {
         *was = cells;
         self.tray.stand(was, now);
         drop(held);
+        self.tell(changed, changed || first);
+        lines
+    }
+
+    /// Tells the cover's watchers where it `changed`, and those of
+    /// what receptors' records count where what is `counted` moved:
+    /// with the cover, and as a count comes to be known.
+    fn tell(&self, changed: bool, counted: bool) {
         if changed {
             self.told.send_modify(|said| *said += 1);
         }
+        if counted {
+            self.counted.send_modify(|said| *said += 1);
+        }
+    }
+
+    /// Whether this node serves a receptor of `source`: of each of the
+    /// seven that count for a person, of `changes`, and of a source
+    /// the table read as the node started says, not until it has read
+    /// it.
+    pub(super) fn keeps(&self, source: &receptor::Source) -> bool {
+        match source {
+            receptor::Source::Said(name) => {
+                name.as_str() == changes::SOURCE || self.tray.says(name.as_str())
+            }
+            _ => true,
+        }
+    }
+
+    /// What to say of the receptors `held` that this node serves none
+    /// of ([`Self::keeps`]): a line each, once for as long as it is
+    /// held, and none until the table is read, before which nothing is
+    /// left out for good. A reader started for a source its node's
+    /// table doesn't say would else run unseen, its rounds made and
+    /// its cell nowhere.
+    pub(super) fn left_out<'a>(
+        &self,
+        held: impl Iterator<Item = &'a receptor::Source>,
+    ) -> Vec<String> {
+        if !self.tray.is_opened() {
+            return Vec::new();
+        }
+        let out: BTreeSet<receptor::Source> =
+            held.filter(|source| !self.keeps(source)).copied().collect();
+        let mut said = self.left_out.lock().unwrap_or_else(PoisonError::into_inner);
+        let lines = out
+            .difference(&said)
+            .map(|source| {
+                format!(
+                    "mycelium: a receptor says the source {}, which the table of senses read \
+                     here doesn't say, so it is in no record, cell or network",
+                    source.name()
+                )
+            })
+            .collect();
+        *said = out;
         lines
     }
 
     /// How many units of the cover are of `source`, for its receptor's
     /// record to say: what cells of this machine want of it, counted
-    /// here and never said by the receptor. None where this node keeps
-    /// no receptor of it: a source that is neither one of the seven
-    /// that count for a person, nor `changes`, nor one the table read
-    /// as the node started says.
+    /// here and never said by the receptor. None where the node knows
+    /// no count, which isn't that no cell wants it: of a source no
+    /// sense is read for, being neither `changes` nor one the table
+    /// read as the node started says, as most of the seven that count
+    /// for a person are; before a gathering is kept; and once
+    /// gatherings have stopped for a [`STOOD_AT_MOST`].
     pub(super) fn wanted_of(&self, source: &receptor::Source) -> Option<usize> {
         let name = source.name();
-        let kept = match source {
-            receptor::Source::Said(_) => name == changes::SOURCE || self.tray.says(name),
-            _ => true,
-        };
-        let wanted = |held: &Held| {
+        if name != changes::SOURCE && !self.tray.says(name) {
+            return None;
+        }
+        let held = self.lock();
+        held.gathered.then(|| {
             held.cover
                 .keys()
                 .filter(|unit| unit.source() == name)
                 .count()
-        };
-        kept.then(|| wanted(&self.lock()))
+        })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -917,7 +997,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         now: i64,
         judge: impl FnOnce() -> Judged + Send + 'static,
     ) {
-        let covered = self.sensing.told();
+        let counted = self.sensing.counted();
         let lines = match tokio::task::spawn_blocking(judge).await {
             Ok(Ok(cells)) => self.sensing.keep(cells, now),
             Ok(Err(why)) => self.sensing.stopped(why, now),
@@ -927,9 +1007,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             said!("{line}");
         }
         // Each receptor's record says how many units are wanted of it,
-        // so the records moved where the cover did.
-        if covered.has_changed().unwrap_or(false) {
-            self.said.receptors_moved();
+        // so the records moved where that did; the receptors' files
+        // didn't, so neither signalling nor feeding is woken.
+        if counted.has_changed().unwrap_or(false) {
+            self.said.wanted_moved();
         }
         self.rest_tray().await;
     }

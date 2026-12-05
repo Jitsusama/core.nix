@@ -23,6 +23,12 @@ impl Tray {
             .get()
             .is_some_and(|open| open.sources().says(source))
     }
+
+    /// Whether the node has read its table, after which what it says
+    /// stands for as long as the node runs.
+    pub(in crate::node) fn is_opened(&self) -> bool {
+        self.open.get().is_some()
+    }
 }
 
 /// How the lines of one source are read.
