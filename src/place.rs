@@ -443,10 +443,16 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// record names no realm, as a write cut short by a reset left one room's,
 /// so it is settled afresh. The record is written aside, synced and
 /// renamed into place under a lock, so no cut leaves it empty again and
-/// two first settles can't each take a realm of their own.
+/// two first settles can't each take a realm of their own. A realm
+/// settled already is only read, so a command that changes nothing writes
+/// nothing, and one run where the state is closed to writing still reads.
 pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
     use std::io::Write as _;
 
+    let marker = state.join("realm");
+    if !held_realm(&marker)?.is_empty() {
+        return joined_realm(state, realm);
+    }
     fs::create_dir_all(state)?;
     // A file of its own, since the rename replaces the record's.
     let settling = fs::OpenOptions::new()
@@ -455,7 +461,6 @@ pub fn settle_realm(state: &Path, realm: &str) -> io::Result<()> {
         .write(true)
         .open(state.join(".realm.lock"))?;
     settling.lock()?;
-    let marker = state.join("realm");
     match held_realm(&marker)?.as_str() {
         "" => {
             let staged = state.join(".realm.staged");
