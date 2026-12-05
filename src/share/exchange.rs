@@ -8711,6 +8711,18 @@ mod tests {
             holds_said(&mut near).iter().any(|key| key == CORPUS),
             "though asked again it is said again, for a worker that never heard"
         );
+        // Read whole it would be held in memory whatever its size.
+        let whole = near
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: CORPUS.to_owned(),
+                at: None,
+            })
+            .expect("skiff hears it asked");
+        assert!(
+            matches!(whole.as_slice(), [Say::Piece { at: 0, .. }]),
+            "one asked for naming no place in it crosses from its first piece"
+        );
     }
 
     // A worker names what it likes, so what a link keeps of its asks is
