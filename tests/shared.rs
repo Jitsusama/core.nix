@@ -618,3 +618,57 @@ fn a_read_that_couldnt_take_the_writing_back_is_told_of_no_other_giving_it() {
         "and nothing of another giving it, nor of a command that takes it back: {stderr}"
     );
 }
+
+// Council 000097: a worker given a quest only to read is sent nothing
+// of its scratch, so a share that named a folder for a machine it left
+// to read answered held, listing the folder, having sent none of it,
+// and only the node's log said so. The share says it on stderr, with
+// what sends the folder; one that names no folder, or leaves the
+// machine writing, says nothing of it.
+#[test]
+fn a_share_naming_a_folder_for_a_machine_left_to_read_says_a_worker_is_sent_none_of_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let notes = home
+        .join("k/pi/agentic-harness.pi/quest-workspace")
+        .join(QUEST)
+        .join("notes");
+    fs::create_dir_all(&notes).expect("its notes made");
+    fs::write(notes.join("plan.md"), "plan\n").expect("a note written");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let said = |more: &[&str]| {
+        let (ran, line) = share(home, &[&to_skiff[..], more].concat());
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        String::from_utf8_lossy(&ran.stderr).into_owned()
+    };
+    let stays = "is sent nothing of its scratch";
+
+    let stderr = said(&[]);
+    assert!(
+        !stderr.contains(stays),
+        "a share naming no folder says nothing of it: {stderr}"
+    );
+    for gift in [&[][..], &["--read"]] {
+        let stderr = said(&[&["--scratch", "notes"], gift].concat());
+        let reads = format!("skiff is given {QUEST} only to read");
+        assert!(
+            stderr.contains(&reads) && stderr.contains(stays),
+            "one naming a folder says a worker left to read is sent none: {stderr}"
+        );
+        assert!(
+            stderr.contains("notes included") && stderr.contains("--write gives it"),
+            "naming the folder and what sends it: {stderr}"
+        );
+    }
+    let stderr = said(&["--scratch", "notes", "--write"]);
+    assert!(
+        !stderr.contains(stays),
+        "one that gives the quest to write says nothing of it: {stderr}"
+    );
+    let stderr = said(&["--scratch", "notes"]);
+    assert!(
+        !stderr.contains(stays),
+        "nor does one that leaves the machine writing: {stderr}"
+    );
+}
