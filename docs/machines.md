@@ -216,6 +216,29 @@ the call check's caution that a peer went unheard, is no reason it's
 busy. A machine's own command that explains itself there sets it; what
 one that can't tell says is kept either way.
 
+On NixOS a switch the follower asked for waits, once built, while someone
+is at the machine, for 45 minutes at most, since a switch may restart what
+they're typing into. With `switchesWhileHere`, it reads what the switch
+would stop or restart first: the system's half by the new system's own
+`switch-to-configuration dry-activate`, each account's by sd-switch's dry
+run between its home-manager generations. It waits only while that names
+a unit in `spares`, by a glob of its name, or in `sparesSlices`, or one of
+`waitsWhile`'s commands says so. A list it can't read whole waits, as one
+naming them would: a tool that fails or runs out of time, words from
+either tool it doesn't know, an account it can't find. A list is kept a
+minute and read again after, since what a switch restarts depends on what
+runs, and the journal says each list it read and the rule it went by once.
+The read runs the new system's dry activation as root before the switch,
+so a pause asked during the wait is seen only after it:
+
+```nix
+jitsusama.update-to-main.switchesWhileHere = {
+  enable = true;
+  spares = [ "niri.service" "pipewire*" "NetworkManager*" ];
+  sparesSlices = [ "app.slice" ];
+};
+```
+
 A repository whose host signs nothing is followed by what the host names
 instead. With `hosted` set, root asks the host for main over TLS with a
 token the account's `token` command prints, reads that commit's objects from

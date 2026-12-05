@@ -46,6 +46,19 @@ let
     ]).config.systemd.user.services.update-to-main-follows.serviceConfig;
   refusesOnAMac =
     why: lib.filter (refusal: refusal.why == why) followed.jitsusama.update-to-main.refuseWhile;
+  # A NixOS machine whose switches go with someone there when they
+  # restart nothing it spares.
+  whileHere =
+    (bareNixos [
+      self.nixosModules.update-to-main
+      settings
+      {
+        jitsusama.update-to-main.switchesWhileHere = {
+          enable = true;
+          spares = [ "niri.service" ];
+        };
+      }
+    ]).config.jitsusama.update-to-main.refuseWhile;
   # What a Mac's daemon reads of each, from the config it serves by.
   servesOnAMac =
     why:
@@ -222,6 +235,55 @@ in
         $BASH ${./mac-room-test.sh} ${./mac-room.sh}
         touch $out
       '';
+  # Someone at the machine holds a switch the follower asked for only
+  # while what it would stop or restart, read whole beforehand in the
+  # system's half and each account's, names a unit spared by name or
+  # slice, or one of its own checks says wait; everything it can't read
+  # whole waits; nobody there, it reads nothing; a list is kept a minute
+  # and said to the journal once (while-here-test.sh). The script a
+  # machine runs is the one tested with its path filled in, and the
+  # settings it's given hold the keys it reads.
+  update-to-main-reads-what-a-switch-stops =
+    let
+      inherit ((lib.findFirst (refusal: refusal.why == "someone is at the machine") null whileHere))
+        command
+        ;
+      script = builtins.elemAt command 1;
+      given = builtins.elemAt command 2;
+    in
+    pkgs.runCommandLocal "update-to-main-reads-what-a-switch-stops"
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.util-linux
+        ];
+      }
+      ''
+        $BASH ${./while-here-given.sh} ${./while-here-test.sh} ${./while-here.sh} ${script} ${given}
+        touch $out
+      '';
+  # With switchesWhileHere, the wait for someone at the machine is
+  # while-here.sh's, its why kept, still bounded at 45 minutes; without
+  # it, the marks alone hold the switch, by one script and no why.
+  update-to-main-switches-while-here-by-what-it-stops =
+    holds "update-to-main-switches-while-here-by-what-it-stops"
+      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why; or one with it off does."
+      (
+        lib.any (
+          refusal:
+          refusal.why == "someone is at the machine" && lib.length refusal.command == 1 && !refusal.saysWhy
+        ) nixos.jitsusama.update-to-main.refuseWhile
+        && lib.any (
+          refusal:
+          refusal.why == "someone is at the machine"
+          && refusal.followerWaits
+          && refusal.followerWaitsAtMost == 45 * 60
+          && refusal.saysWhy
+          && lib.hasSuffix "/bin/bash" (lib.head refusal.command)
+          && lib.hasSuffix "while-here.sh" (builtins.elemAt refusal.command 1)
+          && lib.hasSuffix "update-to-main-while-here.json" (builtins.elemAt refusal.command 2)
+        ) whileHere
+      );
   # launchd gives a job 256 open files unless it says otherwise, and git
   # opens every pack it reads: on 16 November a Mac's update failed with
   # "Could not read" an object, its main's checkout holding about 489

@@ -8,16 +8,23 @@
 //! three moments, each reading only the commands meant for it: as an ask
 //! comes and before a switch (`now`), as the follower's ask comes, before
 //! anything is fetched (`at_the_ask`), and while a built switch the
-//! follower asked for waits for nobody at the machine (`quiet`).
+//! follower asked for waits for nobody at the machine (`quiet`). There
+//! each command is told the system that would switch, as
+//! `UPDATE_TO_MAIN_SYSTEM` in its environment, so it can judge what the
+//! switch would stop or restart rather than only whether someone is here.
 
 use crate::config::{Busy, Config, Says};
 use crate::run;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Where a command a switch waits on finds the system that would switch.
+pub const SYSTEM: &str = "UPDATE_TO_MAIN_SYSTEM";
 
 /// How long a busy command has to answer before it counts as busy.
 const BUSY_WITHIN: Duration = Duration::from_secs(30);
@@ -56,7 +63,7 @@ pub fn now(config: &Config) -> Option<String> {
         .refuse_while
         .iter()
         .filter(|busy| !busy.follower_waits && !busy.refuses_the_ask_alone)
-        .find_map(is_busy)
+        .find_map(|busy| is_busy(busy, None))
 }
 
 /// What the machine is busy with as an ask the follower alone made comes,
@@ -78,7 +85,7 @@ pub fn at_the_ask(config: &Config, following: &dyn Fn() -> bool) -> Option<Strin
     }
     // A person who joined while the check ran builds too.
     checks
-        .find_map(|busy| refused_for_at_most(config, busy, is_busy(busy)))
+        .find_map(|busy| refused_for_at_most(config, busy, is_busy(busy, None)))
         .filter(|_| following())
 }
 
@@ -144,8 +151,9 @@ fn refused_for_at_most(config: &Config, busy: &Busy, why: Option<String>) -> Opt
 /// keys holds it for 45 minutes and an open launcher the whole hour. A
 /// person asking meanwhile, or a stop, ends the wait at once, but for what
 /// every ask waits on: on 12 November a switch Joel's orchestrator asked for
-/// restarted the shell while he typed into it, and the line was lost.
-pub fn quiet(config: &Config, following: &dyn Fn() -> bool) -> Option<String> {
+/// restarted the shell while he typed into it, and the line was lost. Each
+/// command is told `system`, the one that would switch.
+pub fn quiet(config: &Config, following: &dyn Fn() -> bool, system: &Path) -> Option<String> {
     let began = Instant::now();
     let mut said = None;
     while !run::stopping() {
@@ -161,7 +169,7 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool) -> Option<String> {
                         .follower_waits_at_most
                         .is_none_or(|most| waited < Duration::from_secs(most))
             })
-            .find_map(is_busy)
+            .find_map(|busy| is_busy(busy, Some(system)))
         else {
             if said.is_some() {
                 eprintln!("the switch waited {} s, and goes", waited.as_secs());
@@ -182,10 +190,16 @@ pub fn quiet(config: &Config, following: &dyn Fn() -> bool) -> Option<String> {
     None
 }
 
-fn is_busy(busy: &Busy) -> Option<String> {
+/// What `busy` says the machine is busy with, if anything, telling it the
+/// system that would switch, when there is one.
+fn is_busy(busy: &Busy, system: Option<&Path>) -> Option<String> {
     let (program, args) = busy.command.split_first()?;
     let unsure = |why: String| Some(format!("it can't tell whether {}: {why}", busy.why));
-    let mut child = match Command::new(program)
+    let mut command = Command::new(program);
+    if let Some(system) = system {
+        command.env(SYSTEM, system);
+    }
+    let mut child = match command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
