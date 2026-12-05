@@ -6,8 +6,11 @@
 # A reader is sense-reader (sense-reader/src/lib.rs): each round it asks
 # every realm's node what its cells sense of the source, runs the programs
 # named here for each host that holds some of it, and hands each node what
-# they found. GitHub's program is built in (changes-github/src/lib.rs),
-# wherever the machine has the broker it asks GitHub through.
+# they found, and then says to each how it stands as the source's
+# receptor (sense-reader/src/stand.rs), so the reader is a cell on
+# mycelium's networks whose record says how many units are wanted of it.
+# GitHub's program is built in (changes-github/src/lib.rs), wherever the
+# machine has the broker it asks GitHub through.
 {
   config,
   lib,
@@ -48,10 +51,11 @@ let
     lib.filter (name: name != null) (lib.mapAttrsToList (_: host: host.credential) changes.hosts)
   );
   programs = lib.concatLists (lib.mapAttrsToList (_: host: host.programs) changes.hosts);
-  # The longest a round can take: a node has 15 s to say what is wanted
-  # and 30 s to take what was found, and a program a minute and a few
-  # seconds to be stopped (sense-reader/src/round.rs and run.rs).
-  longest = 30 + 45 * lib.length realms + 65 * lib.length programs;
+  # The longest a round can take: a node has 15 s to say what is wanted,
+  # 30 s to take what was found and 30 s to take how the reader stands,
+  # and a program a minute and a few seconds to be stopped
+  # (sense-reader/src/round.rs and run.rs).
+  longest = 30 + 75 * lib.length realms + 65 * lib.length programs;
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only
   # dots and not opening with `-`; the name a machine gives one is lowercase.
@@ -173,6 +177,13 @@ in
             "--realm"
             realm
           ]) realms
+          # How often its rounds are made, which it says itself the
+          # source's receptor by: a node marks one failing once it is
+          # three rounds late.
+          ++ [
+            "--every"
+            (toString changes.every)
+          ]
         );
         # When each host was last read, and a folder a host for its
         # programs' own marks, for the account alone.

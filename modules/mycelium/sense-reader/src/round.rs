@@ -17,6 +17,11 @@
 //! stopped at its time, read none, whatever it printed. A host whose
 //! every program read none is said unread, and so ends the round failed,
 //! once the rest is done.
+//!
+//! Last, where it was told what keeps its rounds coming, the reader says
+//! to every realm how it stands as the source's receptor (stand.rs): a
+//! realm whose node can't be told is said so, and the round is no
+//! shorter for it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
@@ -31,6 +36,7 @@ use crate::hosts::{Host, Told};
 use crate::line::{Line, Read};
 use crate::marks::{self, Marks};
 use crate::run::{Ran, run};
+use crate::stand::{self, Kept, State, Unsaid};
 use crate::unit::Unit;
 
 /// The most of what mycelium said that is said on, in bytes.
@@ -44,7 +50,7 @@ pub struct Patience {
     pub asking: Duration,
     /// One program reading its host.
     pub reading: Duration,
-    /// A node taking what was found.
+    /// A node taking what was found, or how the reader stands.
     pub saying: Duration,
 }
 
@@ -76,6 +82,9 @@ pub struct Round<'a> {
     /// The time, in seconds since the epoch.
     pub now: u64,
     pub patience: Patience,
+    /// What keeps its rounds coming, where it says itself as the
+    /// source's receptor; none says nothing of itself.
+    pub kept: Option<Kept>,
 }
 
 /// How a round went.
@@ -91,6 +100,9 @@ pub struct Outcome {
     pub unread: Vec<String>,
     /// The realms whose nodes didn't take all that was found for them.
     pub untaken: Vec<String>,
+    /// The realms that weren't told how the reader stands, which leaves
+    /// a round no shorter.
+    pub unsaid: Vec<String>,
 }
 
 impl Outcome {
@@ -146,7 +158,13 @@ impl Round<'_> {
                 continue;
             }
             let taken = self
-                .mycelium(realm, "found", lines.into_bytes(), self.patience.saying)
+                .mycelium(
+                    realm,
+                    "found",
+                    &[],
+                    lines.into_bytes(),
+                    self.patience.saying,
+                )
                 .and_then(|ran| {
                     if ended_well(&ran) {
                         Ok(())
@@ -161,7 +179,79 @@ impl Round<'_> {
                 outcome.untaken.push((*realm).to_owned());
             }
         }
+        if let Some(kept) = self.kept {
+            self.stand(kept, &wants, &mut outcome, &mut notes);
+        }
         outcome
+    }
+
+    /// Says to every realm how the reader stands as the source's
+    /// receptor after this round, a refusal noted only where it is news.
+    fn stand(
+        &self,
+        kept: Kept,
+        wants: &BTreeMap<&str, Vec<Unit>>,
+        outcome: &mut Outcome,
+        notes: &mut Notes,
+    ) {
+        let file = stand::file(self.state);
+        let mut unsaid = Unsaid::read(&file);
+        let before = unsaid.clone();
+        let (every, keeper) = (kept.every.max(1).to_string(), kept.keeper.to_string());
+        for realm in self.realms {
+            let state = Self::state(realm, wants, outcome).word();
+            let words = ["--state", state, "--every", &every, "--pid", &keeper];
+            let told = self
+                .mycelium(realm, "say", &words, Vec::new(), self.patience.saying)
+                .and_then(|ran| {
+                    if ended_well(&ran) {
+                        Ok(())
+                    } else {
+                        Err(said_on(&ran))
+                    }
+                });
+            match told {
+                Ok(()) => unsaid.told(realm),
+                Err(why) => {
+                    if unsaid.refused(realm, &why) {
+                        notes.say(format_args!(
+                            "the {realm} realm's node wasn't told how the reader stands, and \
+                             this is said once: {why}"
+                        ));
+                    }
+                    outcome.unsaid.push(realm.clone());
+                }
+            }
+        }
+        unsaid.keep_only(|realm| self.realms.iter().any(|named| named == realm));
+        if unsaid != before
+            && let Err(why) = unsaid.keep(&file)
+        {
+            notes.say(format_args!("{} couldn't be kept: {why}", file.display()));
+        }
+    }
+
+    /// How `realm`'s part of the round went, by what ends a round short:
+    /// failing where its node didn't answer or take what was found, or
+    /// something it wants is of a host that was read none of; quiet
+    /// where it wants nothing. A host not due this round counts as
+    /// read, its last failure having been said the round it was tried,
+    /// and so does one nothing reads, which the switch warns of.
+    fn state(realm: &str, wants: &BTreeMap<&str, Vec<Unit>>, outcome: &Outcome) -> State {
+        let Some(wanted) = wants.get(realm) else {
+            return State::Failing;
+        };
+        if wanted.is_empty() {
+            return State::Quiet;
+        }
+        let unread = |host: &str| outcome.unread.iter().any(|unread| unread == host);
+        let short = outcome.untaken.iter().any(|untaken| untaken == realm)
+            || wanted.iter().any(|unit| unread(unit.host()));
+        if short {
+            State::Failing
+        } else {
+            State::Reading
+        }
     }
 
     /// What each host due a read says of what every realm wants, each
@@ -221,7 +311,7 @@ impl Round<'_> {
     /// What `realm`'s node says its cells want of the source, or why it
     /// said nothing.
     fn wants(&self, realm: &str) -> Result<Vec<Unit>, String> {
-        let ran = self.mycelium(realm, "wants", Vec::new(), self.patience.asking)?;
+        let ran = self.mycelium(realm, "wants", &[], Vec::new(), self.patience.asking)?;
         if !ended_well(&ran) {
             return Err(said_on(&ran));
         }
@@ -236,18 +326,21 @@ impl Round<'_> {
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,
-    /// `input` on its input. It holds no credential, so it is handed
-    /// none of the reader's, nor the folder they are in.
+    /// `words` after it and `input` on its input. It holds no
+    /// credential, so it is handed none of the reader's, nor the folder
+    /// they are in.
     fn mycelium(
         &self,
         realm: &str,
         act: &str,
+        words: &[&str],
         input: Vec<u8>,
         within: Duration,
     ) -> Result<Ran, String> {
         let mut command = Command::new(self.mycelium);
         command
             .args(["--realm", realm, "receptors", act, self.source])
+            .args(words)
             .env_remove("CREDENTIALS_DIRECTORY")
             .env_remove("CREDENTIAL_FILE");
         run(&mut command, input, within, true)

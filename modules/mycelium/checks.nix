@@ -4104,6 +4104,8 @@ onLinux {
             "home"
             "--realm"
             "other"
+            "--every"
+            "120"
           ]
         &&
           hosts."github.com".programs == [
@@ -4115,8 +4117,9 @@ onLinux {
         && service.StateDirectory == "sense-reader/changes"
         && service.StateDirectoryMode == "0700"
         && service.Slice == "background.slice"
-        # Two realms' nodes to ask and tell, and three programs to run.
-        && service.TimeoutStartSec == "315s"
+        # Two realms' nodes to ask, hand what was found and tell how the
+        # reader stands, and three programs to run.
+        && service.TimeoutStartSec == "375s"
         # The first round a minute after the account's units start, which
         # nothing else would begin, and each after from the last one's end.
         && timers.sense-reader-changes.Timer.OnStartupSec == "1min"
@@ -5463,6 +5466,10 @@ onLinux {
   # between the realm and the source are written here as round.rs writes
   # them, and sense-reader's own rounds hold round.rs to the same ones
   # (its tests/round.rs), so one that changes there is changed here.
+  # What the reader says of itself (`receptors say`, its stand.rs) isn't
+  # held here: a mycelium from before a receptor could be of `changes`
+  # refuses those words, which leaves a round no shorter, so the reader
+  # may be ahead of the locked mycelium in them.
   mycelium-takes-the-changes-reader-s-words =
     let
       mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);

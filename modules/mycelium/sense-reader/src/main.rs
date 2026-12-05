@@ -2,7 +2,7 @@
 //! that sense it (the library says how).
 //!
 //! Usage: `sense-reader SOURCE --hosts FILE --mycelium PROGRAM --realm
-//! REALM`
+//! REALM [--every SECONDS]`
 //!
 //! Its unit starts it on a timer (../readers.nix), with the folder it
 //! keeps its marks in as `STATE_DIRECTORY` and the credentials systemd
@@ -21,11 +21,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use sense_reader::hosts::Told;
 use sense_reader::round::{Patience, Round};
+use sense_reader::stand::Kept;
 use sense_reader::unit::is_source;
 use terminal_kit::{Exit, Failure, Help, flags};
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 3] = ["--hosts", "--mycelium", "--realm"];
+const FLAGS: [&str; 4] = ["--hosts", "--mycelium", "--realm", "--every"];
 
 fn help() -> Help {
     Help::new(
@@ -45,6 +46,10 @@ fn help() -> Help {
         "--realm REALM",
         "a realm whose node is asked, given once for each",
     )
+    .option(
+        "--every SECONDS",
+        "how often its rounds are made, which it then says itself the source's receptor by",
+    )
     .example(
         "sense-reader changes --hosts hosts.json --mycelium /bin/mycelium --realm home",
         "one round for the home realm's cells",
@@ -63,13 +68,14 @@ fn help() -> Help {
     )
 }
 
-/// What the line asks: the source, the hosts' file, mycelium and the
-/// realms.
+/// What the line asks: the source, the hosts' file, mycelium, the
+/// realms, and how often its rounds are made, where it was told.
 struct Asked {
     source: String,
     hosts: PathBuf,
     mycelium: PathBuf,
     realms: Vec<String>,
+    every: Option<u64>,
 }
 
 /// A usage failure saying `what` was wrong with the line.
@@ -79,6 +85,7 @@ fn wrongly(what: impl Into<String>) -> Failure {
 
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let (mut source, mut hosts, mut mycelium, mut realms) = (None, None, None, Vec::new());
+    let mut every = None;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         if !arg.starts_with('-') {
@@ -96,6 +103,10 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         match arg.as_str() {
             "--hosts" => hosts = Some(PathBuf::from(value)),
             "--mycelium" => mycelium = Some(PathBuf::from(value)),
+            "--every" => {
+                let seconds = value.parse().ok().filter(|&seconds: &u64| seconds > 0);
+                every = Some(seconds.ok_or_else(|| wrongly("--every is a count of seconds"))?);
+            }
             _ => realms.push(value.clone()),
         }
     }
@@ -115,6 +126,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         hosts: hosts.ok_or_else(|| wrongly("sense-reader needs --hosts"))?,
         mycelium,
         realms,
+        every,
     })
 }
 
@@ -150,6 +162,12 @@ fn round(asked: &Asked) -> Result<(), Failure> {
         credentials: credentials.as_deref().map(Path::new),
         now,
         patience: Patience::default(),
+        // A round's own process ends with it, so the one that keeps the
+        // rounds coming is its parent, the manager whose timer starts it.
+        kept: asked.every.map(|every| Kept {
+            every,
+            keeper: std::os::unix::process::parent_id(),
+        }),
     }
     .make(&mut io::stderr().lock());
     if outcome.answered.is_empty() {

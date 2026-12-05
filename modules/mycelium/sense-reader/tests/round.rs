@@ -11,11 +11,13 @@ use common::executable;
 
 use sense_reader::hosts::{Host, Told};
 use sense_reader::round::{Outcome, Patience, Round};
+use sense_reader::stand::Kept;
 use serde_json::{Value, json};
 
 /// A mycelium that answers `wants` from `wants-REALM` beside it, failing
-/// where there's none, and keeps what it's handed to `found-REALM`,
-/// refusing a line where `refuses-REALM` is there.
+/// where there's none, keeps what it's handed to `found-REALM`,
+/// refusing a line where `refuses-REALM` is there, and takes how a
+/// receptor stands unless `deaf-REALM` is there, which it then says.
 const MYCELIUM: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 echo "$*" >> "$here/asked"
@@ -28,6 +30,9 @@ found)
     cat > "$here/found-$2"
     echo "moved 1, same 0, unwanted 0, refused 0"
     [ ! -f "$here/refuses-$2" ] || { echo "a line named a field it has none of" >&2; exit 1; }
+    ;;
+say)
+    [ ! -f "$here/deaf-$2" ] || { cat "$here/deaf-$2" >&2; exit 2; }
     ;;
 esac
 "#;
@@ -50,6 +55,9 @@ struct Machine {
     /// How long a program may take: the reader's own patience, unless a
     /// case is of a program that never ends.
     reading: Duration,
+    /// What keeps its rounds coming, where a case is of the reader
+    /// saying itself.
+    kept: Option<Kept>,
 }
 
 impl Machine {
@@ -63,6 +71,7 @@ impl Machine {
                 hosts: std::collections::BTreeMap::new(),
             },
             reading: Patience::default().reading,
+            kept: None,
         }
     }
 
@@ -115,6 +124,7 @@ impl Machine {
                 reading: self.reading,
                 ..Patience::default()
             },
+            kept: self.kept,
         }
         .make(&mut notes);
         (outcome, String::from_utf8(notes).expect("notes are text"))
@@ -608,4 +618,144 @@ fn what_a_program_refuses_and_a_host_nothing_reads_are_said_and_handed_to_no_nod
             git = git.display()
         )
     );
+}
+
+/// What the stand-in mycelium was asked to say of the reader, a line a
+/// saying as its arguments stood.
+fn sayings(machine: &Machine) -> Vec<String> {
+    machine
+        .text("asked")
+        .lines()
+        .filter(|line| line.contains(" receptors say "))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn a_reader_told_what_keeps_its_rounds_says_each_realm_how_it_stands() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 90,
+        keeper: 4242,
+    });
+    machine.wants("read", &[TERN]);
+    machine.wants("idle", &[]);
+    machine.wants("shut", &[TERN]);
+    machine.wants("lost", &["changes/down.example/a/b/1"]);
+    fs::write(machine.at("refuses-shut"), "").expect("shut's node is made to refuse");
+    let git = machine.program(
+        "git",
+        &[holds("changes/git.example/jsama/tern/12", &json!({}))],
+        0,
+    );
+    let down = machine.program("down", &[], 69);
+    machine.reads("git.example", vec![git], None);
+    machine.reads("down.example", vec![down], None);
+
+    let (outcome, _) = machine.round(&["read", "idle", "shut", "lost", "away"], 1000);
+
+    let says = |realm: &str, state: &str| {
+        format!("--realm {realm} receptors say changes --state {state} --every 90 --pid 4242")
+    };
+    assert_eq!(
+        sayings(&machine),
+        [
+            says("read", "reading"),
+            says("idle", "quiet"),
+            says("shut", "failing"),
+            says("lost", "failing"),
+            says("away", "failing"),
+        ],
+        "what was wanted and read, nothing wanted, found but not taken, wanted of a host read \
+         none of, and a node that didn't answer"
+    );
+    assert_eq!(outcome.unsaid, names(&[]), "every node took the saying");
+    assert!(
+        !machine.at("state/unsaid.json").exists(),
+        "so nothing is kept of a refusal"
+    );
+}
+
+#[test]
+fn a_host_not_due_or_that_nothing_reads_leaves_the_reader_reading() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 60,
+        keeper: 7,
+    });
+    machine.wants("home", &[TERN, "changes/unread.example/a/b/1"]);
+    let git = machine.program("git", &[], 0);
+    machine.reads("git.example", vec![git], None);
+
+    machine.round(&["home"], 1000);
+    machine.round(&["home"], 1030);
+
+    let reading = "--realm home receptors say changes --state reading --every 60 --pid 7";
+    assert_eq!(sayings(&machine), [reading, reading]);
+}
+
+#[test]
+fn a_reader_told_nothing_of_its_rounds_says_nothing_of_itself() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN]);
+    let git = machine.program("git", &[], 0);
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(sayings(&machine), names(&[]));
+    assert_eq!(outcome.unsaid, names(&[]));
+    assert_eq!(notes, "");
+}
+
+#[test]
+fn a_node_that_won_t_be_told_is_said_once_and_the_round_is_no_shorter() {
+    let mut machine = Machine::new();
+    machine.kept = Some(Kept {
+        every: 60,
+        keeper: 7,
+    });
+    machine.wants("home", &[TERN]);
+    machine.wants("work", &[TERN]);
+    let git = machine.program("git", &[], 0);
+    machine.reads("git.example", vec![git], None);
+    let deaf = machine.at("deaf-home");
+    fs::write(&deaf, "changes is no source a receptor is of\n").expect("home's node is deaf");
+    let said = "sense-reader: the home realm's node wasn't told how the reader stands, and this \
+                is said once: it ended 2: changes is no source a receptor is of\n";
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+    assert_eq!(outcome.unsaid, names(&["home"]));
+    assert_eq!(outcome.short(), None, "the round read all it was asked to");
+    assert_eq!(notes, said);
+    assert_eq!(
+        sayings(&machine).len(),
+        2,
+        "the other realm's node is still told"
+    );
+
+    let (outcome, notes) = machine.round(&["home", "work"], 2000);
+    assert_eq!(outcome.unsaid, names(&["home"]), "it is asked every round");
+    assert_eq!(notes, "", "and its refusal said the once");
+
+    fs::write(&deaf, "no node answers\n").expect("home's node refuses otherwise");
+    let (_, notes) = machine.round(&["home", "work"], 3000);
+    assert_eq!(
+        notes,
+        "sense-reader: the home realm's node wasn't told how the reader stands, and this is \
+         said once: it ended 2: no node answers\n",
+        "another reason is news"
+    );
+
+    fs::remove_file(&deaf).expect("home's node hears again");
+    let (outcome, notes) = machine.round(&["home", "work"], 4000);
+    assert_eq!((outcome.unsaid, notes), (names(&[]), String::new()));
+    assert!(
+        !machine.at("state/unsaid.json").exists(),
+        "a node told leaves no refusal kept"
+    );
+
+    fs::write(&deaf, "changes is no source a receptor is of\n").expect("home's node is deaf");
+    let (_, notes) = machine.round(&["home", "work"], 5000);
+    assert_eq!(notes, said, "and its next refusal is news again");
 }

@@ -15,7 +15,8 @@ use serde_json::json;
 
 /// A mycelium whose node says the cells sense one repository of each of
 /// two hosts, where `answers` is beside it, and takes whatever it's
-/// handed. It keeps beside it what it was given of credentials.
+/// handed. It keeps beside it what it was given of credentials, and
+/// how it was asked to say the reader stands.
 const MYCELIUM: &str = r#"#!/bin/sh
 echo "${CREDENTIAL_FILE-none} ${CREDENTIALS_DIRECTORY-none}" > "$0.given"
 case "$4" in
@@ -26,6 +27,9 @@ wants)
     ;;
 found)
     cat > /dev/null
+    ;;
+say)
+    echo "$*" > "$0.said"
     ;;
 esac
 "#;
@@ -182,4 +186,36 @@ fn a_program_is_handed_its_host_s_credential_and_nothing_of_the_reader_s_own() {
         "none none",
         "mycelium, which reads no host, is handed none either"
     );
+}
+
+#[test]
+fn told_how_often_its_rounds_are_made_it_says_itself_by_the_process_that_started_it() {
+    let machine = Machine::new(0, 0);
+    let (code, said) = ends(machine.command().args(["--every", "90"]));
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(
+        fs::read_to_string(machine.at("mycelium.said")).expect("the reader said itself"),
+        format!(
+            "--realm home receptors say changes --state reading --every 90 --pid {}\n",
+            std::process::id()
+        ),
+        "the process that keeps its rounds coming is the one that started it"
+    );
+}
+
+#[test]
+fn told_nothing_of_its_rounds_it_says_nothing_of_itself() {
+    let machine = Machine::new(0, 0);
+    let (code, said) = ends(&mut machine.command());
+    assert_eq!(code, Some(0), "{said}");
+    assert!(!machine.at("mycelium.said").exists());
+}
+
+#[test]
+fn a_count_of_seconds_that_is_none_ends_it_as_misused() {
+    let machine = Machine::new(0, 0);
+    for every in ["0", "-5", "often"] {
+        let (code, said) = ends(machine.command().args(["--every", every]));
+        assert_eq!(code, Some(64), "--every {every}: {said}");
+    }
 }
