@@ -44,6 +44,9 @@ const PLAN: &str = "plans/PLAN-20261116-HOVERS.md";
 /// What its README says.
 const README: &str = "# Kestrels Hover\n\nThey hover, and\tdive.\n";
 
+/// What the second's README says, with what a terminal would follow.
+const STEERS: &str = "# Dives\u{1b}[2J\n\u{202e}fast\n";
+
 /// The first quest's record, as a node's index holds it.
 fn kestrl() -> Value {
     json!({
@@ -106,9 +109,27 @@ fn taken(asked: &Mutex<Vec<String>>) -> Vec<String> {
     std::mem::take(&mut *asked.lock().expect("what was asked"))
 }
 
+/// A socket at `path` that says `said` to each connection once it has
+/// asked a line, and hangs up.
+fn saying(path: &Path, said: Vec<u8>) {
+    let listener = UnixListener::bind(path).expect("a socket");
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut asked = String::new();
+            let _ = BufReader::new(&stream).read_line(&mut asked);
+            // A reader that stopped short hung up on the rest.
+            let _ = stream.write_all(&said);
+        }
+    });
+}
+
 /// What a machine's node answers on its own socket: the daemon
-/// interface's hello and its list of the `hypha` kind, and one quest
-/// asked by its id, whose plan it keeps for a reason no build knows yet.
+/// interface's hello and its list of the `hypha` kind, and either
+/// quest asked by its id: the first's plan kept for a reason no build
+/// knows yet, and of the second a README a terminal would follow, a
+/// document kept for each reason a build knows, and one it answers
+/// nothing of.
 fn node(asked: &Value) -> Value {
     if let Some(ask) = asked["ask"].as_str() {
         let id = asked["id"].clone();
@@ -123,15 +144,21 @@ fn node(asked: &Value) -> Value {
         };
     }
     let named = &asked["Hypha"];
-    if named["quest"] != KESTRL {
-        return json!({"Err": "this machine holds no such quest"});
-    }
+    let (record, readme) = match named["quest"].as_str() {
+        Some(KESTRL) => (kestrl(), README),
+        Some(OSPREY) => (osprey(), STEERS),
+        _ => return json!({"Err": "this machine holds no such quest"}),
+    };
     let document = match named["document"].as_str() {
-        None => return json!({"Ok": {"Hypha": {"record": kestrl()}}}),
-        Some("README.md") => json!({"Said": README}),
+        None | Some("plans/unsaid.md") => {
+            return json!({"Ok": {"Hypha": {"record": record}}});
+        }
+        Some("README.md") => json!({"Said": readme}),
+        Some("plans/token.md") => json!({"Kept": "Token"}),
+        Some("plans/long.md") => json!({"Kept": "Long"}),
         Some(_) => json!({"Kept": "Elsewhere"}),
     };
-    json!({"Ok": {"Hypha": {"record": kestrl(), "document": document}}})
+    json!({"Ok": {"Hypha": {"record": record, "document": document}}})
 }
 
 /// What a room's node answers on its worker socket: a page of one
@@ -410,16 +437,156 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
     );
 }
 
-/// What `mycelium hyphae` and `words` printed, asked of the node whose
-/// folders are under `home`, and whether it succeeded.
-fn of_its_node(home: &Path, words: &[&str]) -> (bool, String) {
+/// What a person is told where `ran` failed as a command does that
+/// said why: its exit is one, as a panic's isn't, and it printed
+/// nothing.
+fn told(ran: &Output) -> String {
+    let told = String::from_utf8_lossy(&ran.stderr).into_owned();
+    assert_eq!(ran.status.code(), Some(1), "it fails in words: {told}");
+    assert!(ran.stdout.is_empty(), "and prints nothing: {ran:?}");
+    told
+}
+
+// The word's own round (F1, F11, F38): a line that was JSON and no object
+// panicked the command, one cut short read as no JSON, and nothing
+// held what a person is told of a node that answers wrongly.
+#[test]
+fn an_answer_that_is_none_fails_in_words() {
+    let home = tempfile::tempdir().expect("a home");
+    let long = vec![b'x'; 4 * 1024 * 1024 + 2];
+    let older = br#"{"Err": "not an ask of the worker socket: unknown variant `Hyphae`"}"#;
+    let cases: [(&[u8], &str); 9] = [
+        (b"[]\n", "as none is answered"),
+        (b"\"busy\"\n", "as none is answered"),
+        (b"7\n", "as none is answered"),
+        (b"{\"Ok\": {\"Sessions\": []}}\n", "as none is answered"),
+        (b"no JSON\n", "answered no JSON"),
+        (b"", "hung up before it answered"),
+        (b"{\"Ok\": {\"Hyphae\": {\"records\": [", "hung up part way"),
+        (&long, "said more than"),
+        (older, "through its worker socket: restart it"),
+    ];
+    for (at, (said, why)) in cases.iter().enumerate() {
+        let socket = home.path().join(format!("{at}.sock"));
+        let mut said = said.to_vec();
+        if at == 8 {
+            said.push(b'\n');
+        }
+        saying(&socket, said);
+        let (ran, _) = on_a_room(home.path(), &socket, &["list", "-o", "json"]);
+        let told = told(&ran);
+        assert!(told.contains(why), "case {at} is told {why}: {told}");
+    }
+
+    // A machine's older node knows no such request, and says so as
+    // its own socket does.
+    let socket = home.path().join("older.sock");
+    let older = br#"{"Err": "not a request: unknown variant `Hypha`, expected `Send`"}"#;
+    saying(&socket, [&older[..], b"\n"].concat());
+    let (ran, _) = on_a_machine(home.path(), &socket, &["show", KESTRL]);
+    let told = told(&ran);
+    assert!(
+        told.contains("restart it") && !told.contains("worker socket"),
+        "a machine's older node is said to be one, and no room's: {told}"
+    );
+}
+
+// The word's own round (F3, F17, F21, F30): only the first quest was shown to
+// a person, so nothing held that a record's words are escaped, that
+// its parent and what it holds more of are said, that a document goes
+// into a pipe whole, or what is said of one kept for a known reason.
+#[test]
+fn a_person_is_shown_a_quest_with_nothing_that_steers() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket, node);
+
+    let (ran, printed) = on_a_machine(home.path(), &socket, &["show", OSPREY]);
+    assert!(ran.status.success(), "it shows the quest: {ran:?}");
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            &format!("{OSPREY}  Ospreys \\u{{1b}}[2JDive"),
+            &format!("status paused  parent {KESTRL}"),
+            "README.md  80 bytes",
+            "and 2 more documents",
+        ],
+        "its title escaped, what it says and no priority it doesn't"
+    );
+
+    let (ran, _) = on_a_machine(home.path(), &socket, &["show", OSPREY, "README.md"]);
+    assert!(ran.status.success(), "it reads the document: {ran:?}");
+    assert_eq!(
+        ran.stdout,
+        STEERS.as_bytes(),
+        "into a pipe a document is whole, each byte as it was written"
+    );
+
+    for (name, why) in [
+        ("plans/token.md", "it holds something shaped like a token"),
+        ("plans/long.md", "it is longer than an answer may be"),
+        ("plans/unsaid.md", "and nothing of plans/unsaid.md"),
+        ("plans/a\u{1b}[2Jb.md", "plans/a\\u{1b}[2Jb.md of"),
+    ] {
+        let (ran, _) = on_a_machine(home.path(), &socket, &["show", OSPREY, name]);
+        let told = told(&ran);
+        assert!(told.contains(why), "{name:?} is told {why}: {told}");
+        assert!(!told.contains('\u{1b}'), "and nothing steers: {told:?}");
+    }
+}
+
+// The word's own round (F7, F37): a machine listed from after any word at
+// all, where a room's node refuses what is no quest's id, and said the
+// node lists no quest where it lists none after the one named.
+#[test]
+fn a_machine_lists_from_after_a_quests_id_as_a_room_does() {
+    let (home, socket) = home();
+    let asked = stand_in(&socket, node);
+
+    let (ran, _) = on_a_machine(home.path(), &socket, &["list", "--after", "../x"]);
+    let told = told(&ran);
+    assert!(
+        told.contains("the index is listed from after a quest's id"),
+        "in the words a room's node refuses it in: {told}"
+    );
+    assert_eq!(taken(&asked), [""; 0], "and the node is asked nothing");
+
+    let (ran, printed) = on_a_machine(home.path(), &socket, &["list", "--after", OSPREY]);
+    assert!(ran.status.success(), "none after the last is no failure");
+    assert_eq!(
+        printed,
+        format!("The node lists no quest after {OSPREY}.\n"),
+        "and is said as none after it, not as none at all"
+    );
+}
+
+// The word's own round (F15): nothing held that the word is one that asks a
+// worker socket, so a session held in another realm than it asked was
+// told nothing of the socket it was told.
+#[test]
+fn a_session_held_in_another_realm_is_told_its_worker_socket_wasnt_asked() {
+    let (home, socket) = home();
+    let asked = stand_in(&socket, worker);
+    let ran = room::roomed(home.path(), &socket, "home", &["hyphae", "list"], "");
+    let told = told(&ran);
+    let unasked = format!("the worker socket at {} wasn't asked", socket.display());
+    assert!(
+        told.contains("no node answers at") && told.contains(&unasked),
+        "no node of the realm asked, and why its own wasn't: {told}"
+    );
+    assert_eq!(taken(&asked), [""; 0], "which was asked nothing");
+}
+
+/// What `mycelium hyphae` and `words` did, asked of the node whose
+/// folders are under `home`, with what it printed.
+fn of_its_node(home: &Path, words: &[&str]) -> (Output, String) {
     let mut args = vec!["hyphae"];
     args.extend(words);
     let ran = process::mycelium(home, &args)
         .output()
         .expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
-    (ran.status.success(), printed)
+    (ran, printed)
 }
 
 // The stand-ins answer as this repository's tests of a node say one
@@ -450,11 +617,14 @@ fn a_node_the_command_starts_answers_the_word_itself() {
     let socket = home.join("r").join("mycelium").join("work.sock");
     process::made(&home.join("r"), &socket, PATIENCE);
 
-    // The node looks at its store as it is first asked, so it is asked
-    // until that look has ended.
+    // The node looks at its store as it is first asked and waits five
+    // seconds on that look, past which it lists what it held before,
+    // which is nothing: so on a machine too busy to look in five it
+    // is asked until that look has ended.
     let deadline = Instant::now() + PATIENCE;
     let page = loop {
         let (listed, printed) = of_its_node(home, &["list", "-o", "json"]);
+        let listed = listed.status.success();
         let page = if listed { line(&printed) } else { Value::Null };
         if page["records"]
             .as_array()
@@ -491,7 +661,7 @@ fn a_node_the_command_starts_answers_the_word_itself() {
     assert_eq!(names, ["README.md", PLAN], "each document it names");
 
     let (shown, printed) = of_its_node(home, &["show", KESTRL, "-o", "json"]);
-    assert!(shown, "the node shows its quest");
+    assert!(shown.status.success(), "the node shows its quest");
     let answer = line(&printed);
     assert_eq!(
         (&answer["record"]["id"], answer.get("document")),
@@ -500,10 +670,13 @@ fn a_node_the_command_starts_answers_the_word_itself() {
     );
 
     let (read, printed) = of_its_node(home, &["show", KESTRL, PLAN]);
-    assert!(read, "the node sends its plan");
+    assert!(read.status.success(), "the node sends its plan");
     assert_eq!(printed, "# Hovers\n\nInto the wind.\n", "whole");
 
-    let (held, printed) = of_its_node(home, &["show", OSPREY]);
-    assert!(!held, "a quest the node doesn't hold fails");
-    assert_eq!(printed, "", "and prints nothing");
+    let (held, _) = of_its_node(home, &["show", OSPREY]);
+    let told = told(&held);
+    assert!(
+        told.contains("no such quest"),
+        "a quest the node doesn't hold fails as one it doesn't hold: {told}"
+    );
 }
