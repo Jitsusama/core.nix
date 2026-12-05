@@ -345,16 +345,50 @@ fn in_hand(record: &[u8]) -> Option<InHand> {
                 .and_then(|queue| read(&queue.room.written))
         }};
     }
-    let kinds: std::collections::BTreeMap<String, u32> = part!("running")?;
+    let Summed(running) = part!("running")?;
     Some(InHand {
-        running: kinds
-            .values()
-            .fold(0, |sum, runs| sum.saturating_add(*runs)),
+        running,
         waiting: part!("waiting")?,
         cores: part!("runningCores")?,
         waiting_cores: part!("waitingCores"),
         turned_away: part!("turnedAway"),
     })
+}
+
+/// The runs of every kind in a record's `running`, summed, as many as
+/// a count holds at most. A kind named twice is no sum: a map would
+/// keep the last of them, and which was meant nobody can tell.
+struct Summed(u32);
+
+impl<'de> Deserialize<'de> for Summed {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Kinds;
+
+        impl<'de> serde::de::Visitor<'de> for Kinds {
+            type Value = Summed;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a count of runs for each kind, each kind named once")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut kinds: A,
+            ) -> Result<Summed, A::Error> {
+                let mut seen = BTreeSet::new();
+                let mut sum = 0_u32;
+                while let Some((kind, runs)) = kinds.next_entry::<String, u32>()? {
+                    if !seen.insert(kind) {
+                        return Err(serde::de::Error::custom("a kind of run named twice"));
+                    }
+                    sum = sum.saturating_add(runs);
+                }
+                Ok(Summed(sum))
+            }
+        }
+
+        deserializer.deserialize_map(Kinds)
+    }
 }
 
 /// The whole of the plain file at `path`, where it is one of
