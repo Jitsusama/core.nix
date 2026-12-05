@@ -30786,13 +30786,17 @@ mod tests {
             ),
         ] {
             let asked = vec![arrival("tern", "skiff", "s1")];
-            let (answers, handed) = arrivals_asked_of_skiff(&told, (proven, false), asked).await;
+            let (answers, handed, marked) =
+                arrivals_asked_as(true, &told, (proven, false), asked).await;
             assert_eq!(
                 answers,
                 vec![Err(format!("skiff starts no arrival for tern: {why}"))],
                 "refused by what skiff was told: {told:?}"
             );
             assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+            // The mark lets tern's files of the quest cross, so it is
+            // made on the maker's word and never ahead of it.
+            assert!(!marked, "nor is its handover marked: {told:?}");
         }
         // A room that is skiff's own worker by its way in is no sibling:
         // it is refused the arrival as it is any start, told carry or

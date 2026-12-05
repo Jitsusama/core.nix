@@ -2935,7 +2935,7 @@ mod tests {
         let mut longest = siblings("s1", None);
         longest.command[6] = "s".repeat(64);
         assert_eq!(asked_of_skiff(&longest), Ok(("s".repeat(64), None)));
-        let cases: [(&str, Altered); 10] = [
+        let cases: [(&str, Altered); 11] = [
             (reworded, |start| start.command[7].push('!')),
             (reworded, |start| start.command.push("more".to_owned())),
             (reworded, |start| start.command[2].push_str("; true")),
@@ -2946,6 +2946,7 @@ mod tests {
             }),
             (unlettered, |start| start.command[4] = "QEST 1".to_owned()),
             (unlettered, |start| start.command[6] = "s".repeat(65)),
+            (unlettered, |start| start.command[4] = "Q".repeat(65)),
             (
                 "it isn't asked under a name, by which one asked again joins its start",
                 |start| start.once = None,
