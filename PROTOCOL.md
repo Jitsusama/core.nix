@@ -5677,7 +5677,11 @@ hasn't passed,
 one whose harness note in `job-workflow/running/<session>.json` lists
 a job and names as `owner` a pi still running as `started`, or one
 whose presence lists what it `waits` on. Leases and notes are read on
-the node's own machine only. Its cells are
+the node's own machine only. A note that can't be read counts its
+session as waiting on a job, whatever pi wrote it and for as long as
+it stays: one that can't be opened, isn't JSON, is a link or no plain
+file, or holds over a mebibyte; and while the notes' folder is there
+but can't be opened, no lane is told. Its cells are
 its `started_by` and its `owner`, each where it reads as an address.
 The node tells only a cell running as a session on its own machine,
 so a start relayed and booked on two machines is told once, and an
