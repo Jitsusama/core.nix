@@ -561,7 +561,7 @@ impl Real {
             .stderr(file(&log)?)
             .status()
             .map_err(|error| format!("running changed-checks: {error}"))?;
-        if untaken(checked.code()) {
+        if checked_nothing(checked.code(), lines_of(&log)) {
             return Err(format!("{UNCHECKED}, {}", log.display()));
         }
         if !checked.success() {
@@ -779,6 +779,25 @@ pub fn unfetched(log: impl IntoIterator<Item = impl AsRef<str>>, commit: &str) -
         line.contains("while fetching the input") && line.contains(commit)
     })
 }
+
+/// Whether a build's log says nix couldn't open its store, so nothing was
+/// built: on 5 December a room's store took 64 connections at once, the
+/// net's catching up went past that, and 23 runs the store never let in
+/// were read as failures, one of them as a merge to revert. A build's own
+/// lines come with its name before them, so only nix's own are read.
+pub fn unopened(log: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
+    log.into_iter()
+        .any(|line| line.as_ref().starts_with(STORE_SHUT))
+}
+
+/// Whether a changed-checks run that ended `code` with `log` checked
+/// nothing: no builder took it, or the store never let it in.
+fn checked_nothing(code: Option<i32>, log: impl IntoIterator<Item = impl AsRef<str>>) -> bool {
+    untaken(code) || (code != Some(0) && unopened(log))
+}
+
+/// How nix's own line begins when its store wouldn't take a connection.
+const STORE_SHUT: &str = "error: cannot open connection to remote store";
 
 /// A log's lines, read one at a time and ended as `str::lines` ends them,
 /// what isn't UTF-8 in them replaced, and none for a log that can't be
@@ -1186,9 +1205,13 @@ fn ended(
 ) -> Option<i32> {
     loop {
         match child.try_wait() {
-            // A run whose builder couldn't fetch the commit's source ran
-            // nothing, so it's sent again like one no builder took.
-            Ok(Some(status)) if !status.success() && unfetched(lines_of(log), commit) => {
+            // A run whose builder couldn't fetch the commit's source, or
+            // whose store wouldn't take its connection, ran nothing, so
+            // it's sent again like one no builder took.
+            Ok(Some(status))
+                if !status.success()
+                    && (unfetched(lines_of(log), commit) || unopened(lines_of(log))) =>
+            {
                 return Some(UNSENT);
             }
             Ok(Some(status)) => return status.code(),
@@ -1956,6 +1979,87 @@ mod tests {
             !unfetched("error: builder failed with exit code 1".lines(), commit),
             "a builder that failed was taken as a fetch that failed"
         );
+    }
+
+    #[test]
+    fn a_store_that_refused_the_connection_is_no_failure() {
+        for refusal in [
+            "write of 16 bytes: Broken pipe",
+            "read of 32768 bytes: Connection reset by peer",
+        ] {
+            let log = format!(
+                "nix-offload: no builder is lent, so this builds here\n\
+                 error: cannot open connection to remote store \
+                 'unix:///run/nix-untrusted/worker.sock': error: {refusal}\n"
+            );
+            assert!(
+                unopened(log.lines()),
+                "a store that refused the connection ({refusal}) was taken as the check's failure"
+            );
+        }
+        assert!(
+            !unopened(
+                "a-check> error: cannot open connection to remote store 'daemon': refused".lines()
+            ),
+            "a build's own line about a store was taken as nix's, which built nothing"
+        );
+        assert!(
+            !unopened("error: builder failed with exit code 1".lines()),
+            "a builder that failed was taken as a store that refused the connection"
+        );
+    }
+
+    #[test]
+    fn a_reverts_checks_the_store_never_let_in_checked_nothing() {
+        let shut = "error: cannot open connection to remote store \
+                    'unix:///run/nix-untrusted/worker.sock': error: write of 16 bytes: Broken pipe";
+        assert!(
+            checked_nothing(Some(1), shut.lines()),
+            "checks the store never let in were read as the revert's own failing"
+        );
+        assert!(
+            checked_nothing(Some(UNSENT), "".lines()),
+            "checks no builder took were read as run"
+        );
+        assert!(
+            !checked_nothing(Some(1), "error: builder failed with exit code 1".lines()),
+            "checks that failed were read as never run"
+        );
+        assert!(
+            !checked_nothing(Some(0), shut.lines()),
+            "checks that passed were read as never run"
+        );
+    }
+
+    #[test]
+    fn a_run_whose_store_refused_the_connection_is_sent_again() {
+        let dir = std::env::temp_dir().join(format!("net-unopened-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("the test's folder is made");
+        let log = dir.join("log");
+        let commit = "df45383375c37fbbfb1cee0afa8943ff123e4ac6";
+        let ending = |words: &str| {
+            fs::write(&log, words).expect("the log is written");
+            let child = Command::new("sh")
+                .args(["-c", "exit 1"])
+                .spawn()
+                .expect("sh starts");
+            let mut clock = Clock::new(&log, Instant::now());
+            ended(child, &mut clock, commit, &log, &|| false)
+        };
+        assert_eq!(
+            ending(
+                "error: cannot open connection to remote store \
+                 'unix:///run/nix-untrusted/worker.sock': error: write of 16 bytes: Broken pipe\n"
+            ),
+            Some(UNSENT),
+            "a run the store never let in was read as the check failing"
+        );
+        assert_eq!(
+            ending("a-check> assertion failed\nerror: builder failed with exit code 1\n"),
+            Some(1),
+            "a check that failed was read as one the store never let in"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
