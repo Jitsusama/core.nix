@@ -990,6 +990,22 @@ struct Node {
     /// without the node starting again.
     #[arg(long)]
     ssh_file: Option<PathBuf>,
+    /// This machine's own way, as a file of one line only root or the
+    /// node's account writes: `NAME ADDRESS KIND KEY KIND KEY`, its
+    /// name, the address it is dialled at in numbers, the key its
+    /// links are let in by and the key its host answers with, each as
+    /// SSH writes a key's kind and the key. Read again every 30
+    /// seconds. PROTOCOL.md says what a node does with it.
+    #[arg(long, value_name = "FILE")]
+    way: Option<PathBuf>,
+    /// Where the node writes every way it holds, this machine's own
+    /// and each it keeps of another, a line each under a line saying
+    /// which machine it heard it from and when: what keeps this
+    /// machine's links and its let-in keys reads it, and judges each
+    /// way itself. Written whole, and again only where the ways
+    /// changed.
+    #[arg(long, value_name = "FILE")]
+    ways: Option<PathBuf>,
     /// How many seconds a link whose way in turned this machine away
     /// waits before it is dialled once more, and again after each such
     /// try is refused. Unnamed, as on a person's machine, a refusal
@@ -3984,6 +4000,23 @@ struct Told {
     held: PathBuf,
 }
 
+/// What the node of `machine` is told of the ways it keeps under
+/// `state`, where it is told its own way in `own` or to write those it
+/// holds to `told`: told neither, it keeps none.
+fn ways_given(
+    own: Option<PathBuf>,
+    told: Option<PathBuf>,
+    state: &Path,
+    machine: &str,
+) -> Option<link::ways::Given> {
+    (own.is_some() || told.is_some()).then(|| link::ways::Given {
+        machine: machine.to_owned(),
+        own,
+        folder: state.join("ways"),
+        told,
+    })
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -4079,6 +4112,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         );
         starter.kit = Some(checked);
     }
+    let ways = ways_given(node.way, node.ways, &state, &machine);
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
         let bound = bound_where_it_serves(&socket, former.as_deref())?;
@@ -4087,6 +4121,10 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         on_trial_at_start(builds, &store, socket.clone())?;
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
+        if let Some(ways) = ways {
+            // Kept for as long as the node runs, as its probing is.
+            tokio::spawn(link::ways::keep(ways));
+        }
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
         node::run(store, membership, discovery, given, bound, stop).await
     });
