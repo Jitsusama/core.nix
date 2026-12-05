@@ -24775,7 +24775,7 @@ esac
             worker: Some(Worker {
                 socket: dir.join("worker").join("socket"),
                 uid: rustix::process::getuid().as_raw(),
-                says_wanted: false,
+                senses: false,
             }),
             ..given_beside(&socket, None, Some(sharing))
         };
@@ -36450,7 +36450,7 @@ esac
             worker: Some(Worker {
                 socket: worker.clone(),
                 uid,
-                says_wanted: false,
+                senses: false,
             }),
             ..bare(dir.path().join("steer"), Some(holds))
         };
@@ -36535,7 +36535,7 @@ esac
             let said = serve_workers(Some(Worker {
                 socket: socket.clone(),
                 uid: own + 1,
-                says_wanted: false,
+                senses: false,
             }))
             .map(|served| served.map(|(worker, _)| worker))
             .expect_err("it isn't served");

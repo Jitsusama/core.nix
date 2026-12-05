@@ -20,8 +20,8 @@ const SKIFF: &str = "changes/git.example/jsama/skiff/3";
 
 /// A node in `dir` whose table opens both repositories to every cell,
 /// serving this account on a worker socket that says the cover only
-/// where `says_wanted`, as its start line would.
-fn sensing_beside(dir: &Path, says_wanted: bool) -> Given {
+/// where it `senses`, as its start line would.
+fn sensing_beside(dir: &Path, senses: bool) -> Given {
     let table = dir.join("senses.json");
     let open = [
         "changes/git.example/jsama/tern",
@@ -35,7 +35,7 @@ fn sensing_beside(dir: &Path, says_wanted: bool) -> Given {
         worker: Some(Worker {
             socket: dir.join("worker").join("socket"),
             uid: own_uid(),
-            says_wanted,
+            senses,
         }),
         senses: Some(table),
         ..bare(dir.join("steer"), None)

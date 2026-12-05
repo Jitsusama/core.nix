@@ -1137,15 +1137,18 @@ struct Node {
     /// of any other is refused.
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
-    /// Lets `--worker-socket` say what this machine's cells want of
-    /// outside sources: the units, and nothing of which cell wants
-    /// one, to any process of the worker's account, as a room's
-    /// reader asks them with `receptors wants`. Given only where
-    /// every session of that account may know them, as on a room;
-    /// without it the worker socket refuses the ask, whatever is said
-    /// to it.
+    /// Opens `--worker-socket` to what this machine's cells sense of
+    /// outside sources, as a room needs, where nothing but the node
+    /// opens the node's own socket. It says the units they want, and
+    /// nothing of which cell wants one, to any process of the
+    /// worker's account, as a room's reader asks them with
+    /// `receptors wants`; takes what that reader found, marked as
+    /// that account's word; and says a lane what its own cell was
+    /// told. Given only where every session of that account may know
+    /// and say them, as on a room; without it the worker socket
+    /// refuses each, whatever is said to it.
     #[arg(long, requires = "worker_socket")]
-    worker_says_wanted: bool,
+    worker_senses: bool,
     /// The program, by its absolute path, that answers the gates the
     /// workers `--answers-for` names ask of this machine, and the lends
     /// those `--lends-for` names ask: the one start a worker may ask, run
@@ -3185,16 +3188,12 @@ fn settles_kept(state: &Path, realm: &str) -> Settles {
 
 /// The worker socket the node serves on, answering only `uid`, where it
 /// was given both; clap asks for each with the other. It says the
-/// cover only where the node's start line `says_wanted`.
-fn worker_given(
-    socket: Option<PathBuf>,
-    uid: Option<u32>,
-    says_wanted: bool,
-) -> Option<node::Worker> {
+/// cover only where the node's start line says it `senses`.
+fn worker_given(socket: Option<PathBuf>, uid: Option<u32>, senses: bool) -> Option<node::Worker> {
     socket.zip(uid).map(|(socket, uid)| node::Worker {
         socket,
         uid,
-        says_wanted,
+        senses,
     })
 }
 
@@ -3446,7 +3445,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
-        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_says_wanted),
+        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_senses),
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),
@@ -6689,18 +6688,19 @@ mod tests {
         );
     }
 
-    // HBZALA's ruling (ccb5e827): a worker socket says what its
-    // machine's cells want only where the node's own start line says
-    // so, which is where a room's image writes it and no lane can.
+    // HBZALA's rulings (ccb5e827, a0bb7772): a worker socket says what
+    // its machine's cells want, takes what a reader found and says a
+    // lane its tray only where the node's own start line says so,
+    // which is where a room's image writes it and no lane can. The
+    // one word is named for all it opens, and its older name, which
+    // named the cover alone, opens nothing.
     #[test]
-    fn a_node_says_the_cover_to_workers_only_where_its_start_line_says_so() {
+    fn a_node_opens_what_cells_sense_to_workers_only_where_its_start_line_says_so() {
         let node = |words: &[&str]| {
             Command::try_parse_from([["mycelium", "node"].as_slice(), words].concat())
         };
         assert_eq!(
-            node(&["--worker-says-wanted"])
-                .err()
-                .map(|error| error.kind()),
+            node(&["--worker-senses"]).err().map(|error| error.kind()),
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "a node with no worker socket has none to say it on"
         );
@@ -6711,12 +6711,19 @@ mod tests {
             "1001",
         ];
         assert!(
-            node(&[served.as_slice(), &["--worker-says-wanted"]].concat()).is_ok(),
+            node(&[served.as_slice(), &["--worker-senses"]].concat()).is_ok(),
             "one that serves workers may be started to"
+        );
+        assert_eq!(
+            node(&[served.as_slice(), &["--worker-says-wanted"]].concat())
+                .err()
+                .map(|error| error.kind()),
+            Some(clap::error::ErrorKind::UnknownArgument),
+            "the name that said the cover alone is no word of a node's"
         );
         let says = |started_to| {
             super::worker_given(Some("/run/work/socket".into()), Some(1001), started_to)
-                .map(|worker| worker.says_wanted)
+                .map(|worker| worker.senses)
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");

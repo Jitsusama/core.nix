@@ -13,7 +13,9 @@
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
 //! started looser than strict on a room, the realm ([`reads`]). A
 //! node started to say so says what its cells want of outside sources
-//! as well ([`wanted`]), as a room's reader asks it.
+//! as well ([`wanted`]), as a room's reader asks it, takes what that
+//! reader found and says a lane what its own cell was told
+//! ([`sensed`]).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -91,6 +93,16 @@ enum Asked {
     /// its own, answered only by a node started to say it. It names
     /// nothing, so nothing said narrows or widens what is answered.
     Wanted(serde_json::Map<String, Value>),
+    /// What a room's reader found of a source, on a connection of its
+    /// own that more of the same may follow, taken only by a node
+    /// started to ([`sensed`]).
+    Found(sensed::Found),
+    /// What the cell at an address was told of what it senses, as the
+    /// first and only ask of a connection of its own, for the hold
+    /// that runs that cell.
+    Sensed(sensed::Read),
+    /// As `Sensed`, held open until a record of the cell's own moves.
+    SensedWithin(sensed::Read),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -396,8 +408,10 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
         Ok(Asked::Wanted(named)) => {
-            let reply = wanted::here(&shared, answers.wanted, &named);
-            let _ = write(&mut writing, &reply).await;
+            let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
+        }
+        Ok(asked @ (Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_))) => {
+            sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
         }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
@@ -461,6 +475,9 @@ impl<S: Store> Present<'_, S> {
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
+                    Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
+                        Err("what cells sense is asked on a connection of its own".to_owned())
+                    }
                     Ok(Asked::Sprout(_) | Asked::Lend(_) | Asked::AgainOwn(_)) => {
                         Err("a sprout, lend or naming asks a connection of its own".to_owned())
                     }
@@ -708,6 +725,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod sensed;
 mod socket;
 mod sprout;
 mod wanted;

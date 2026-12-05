@@ -40,6 +40,11 @@ area, each a module of `tests.rs` that shares its helpers:
   answers, and steers nothing; a strict hold, one whose fence the node
   never said, and one beside its node's own account read their own
   machine's cells alone.
+- `sensed.rs`: what cells sense, as a room asks it. A reader says what
+  it found and a lane reads what its own cell was told, at once or
+  waiting, only where the node's start line opens it; every unit so
+  told is marked as the worker account's word, and a process in no
+  hold reads no cell's tray.
 - `tidy.rs`: the node's own tidy of the mesh's messages. Where it
   serves workers it moves each message six hours old into its day's
   folder, a standing hold and its thread staying at the top, and lets

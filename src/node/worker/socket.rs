@@ -21,9 +21,11 @@ pub struct Worker {
     pub uid: u32,
     /// Whether it says what this machine's cells want of outside
     /// sources, the cover, to any process of that account, as a room's
-    /// reader asks it (`wanted`): the word of whoever started
-    /// the node, on its own start line, and of nothing said to it.
-    pub says_wanted: bool,
+    /// reader asks it (`wanted`), takes what that reader found and
+    /// says a lane what its own cell was told (`sensed`): the word of
+    /// whoever started the node, on its own start line, and of nothing
+    /// said to it.
+    pub senses: bool,
 }
 
 impl Worker {
@@ -48,14 +50,15 @@ impl Worker {
     }
 }
 
-/// Whom a worker socket answers, and whether it says them the cover.
+/// Whom a worker socket answers, and whether it opens what cells
+/// sense to them.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::node) struct Answers {
     /// The account whose processes it answers.
     pub(super) uid: u32,
-    /// Whether its node was started to say what its cells want
-    /// ([`Worker::says_wanted`]).
-    pub(super) wanted: bool,
+    /// Whether its node was started to take and say what its cells
+    /// sense ([`Worker::senses`]).
+    pub(super) senses: bool,
 }
 
 /// The worker socket, bound, with whom it answers.
@@ -94,7 +97,7 @@ pub(in crate::node) fn bind(worker: &Worker) -> io::Result<Listening> {
         },
         answers: Answers {
             uid: worker.uid,
-            wanted: worker.says_wanted,
+            senses: worker.senses,
         },
     })
 }

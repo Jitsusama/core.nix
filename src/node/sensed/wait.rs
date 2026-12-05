@@ -114,17 +114,24 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         after: u64,
         wait: u32,
     ) -> Reply {
-        let reader = match self.reader(&cell).await? {
-            Ok(reader) => reader,
-            Err(why) => return Ok(Response::Unheld(why)),
-        };
+        match self.reader(&cell).await? {
+            Ok(reader) => self.waited(&reader, &cell, after, wait).await,
+            Err(why) => Ok(Response::Unheld(why)),
+        }
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// The wait of `reader`, told already, on the tray of the cell at
+    /// `cell`, as [`Self::sensed_within`] holds one.
+    pub(super) async fn waited(&self, reader: &Reader, cell: &str, after: u64, wait: u32) -> Reply {
         let tray = &self.sensing.tray;
-        let _waiting = tray.wait(&reader)?;
+        let _waiting = tray.wait(reader)?;
         let mut told = tray.told.subscribe();
         let within = Duration::from_secs(u64::from(wait.min(LONGEST_WAIT)));
         let until = tokio::time::Instant::now() + within;
         loop {
-            let records = tray.read(&reader, &cell, after);
+            let records = tray.read(reader, cell, after);
             if !records.is_empty() {
                 return Ok(Response::Sensed(records));
             }

@@ -6770,7 +6770,7 @@ machine's cells want of outside sources, as a room's reader asks it
 where it has no node socket: `{"Ok": {"Wanted": {"units": [...]}}}`,
 each unit of the cover as it is written, and nothing of which cell
 wants one, what it waits for, or anything else a presence holds. Only a
-node started with `--worker-says-wanted` answers it. That is the word
+node started with `--worker-senses` answers it. That is the word
 of whoever wrote the node's start line and of nothing said on the
 socket: a node started without it refuses the ask whatever it names, so
 a home node, whose worker socket an agent in a fence reaches, never
@@ -6782,6 +6782,61 @@ lanes are all the one account. It names nothing, and one naming
 anything is refused, as is one asked after a presence. The node's log
 says that the cover was read, at most once a minute, never what it
 held.
+
+A node started with `--worker-senses` also takes and says what its
+cells sense on the worker socket, each ask answered as the node's own
+socket answers it ([Receptors](#receptors)), since on a
+room neither a reader nor a lane opens that one. A node started
+without it refuses the three asks below before anything said is
+weighed, as it refuses the cover.
+
+`{"Found": {"source", "lines"}}`, a connection's first ask, says what
+a reader found, answered `{"Ok": {"Found": {"moved", "same",
+"unwanted", "refused", "why"}}}`. It is taken from any process of the
+worker's account, in a hold or in none, by the bounds any saying has
+and no others: of `changes` alone, 1,024 lines a saying, only of units
+the cover holds, each field as its source says one. More sayings may
+follow on the connection, eight in all, twice what a node holds; a
+ninth, or any other ask after the first, is refused and closes it.
+What is said this way is the word of the worker's account, which every
+lane of a room runs as, and never the source's own. So before the
+first such line is read the node marks its tray as one lanes say into,
+and from then on every record read, and every unit it tells, carries
+`"by": "worker"`, to every reader, whichever saying it holds: how a
+record stands, ended or not, is that account's word as much as what a
+unit holds, and a sense the node itself refused is marked with the
+rest, the mark being the tray's. It rests in `sensed.json` as
+`"lanes": true`, and nothing said to the node clears it, so a node
+that starts again marks on. It goes only as that file does. Where a
+person puts the file away while the node is down, or the node can't
+take it up as it starts, what changes held goes with the mark. Where
+a build from before the mark is started over the file, it writes the
+file again without it, and a newer build then tells what that one
+kept unmarked until the worker's account next says what it found:
+no sooner than its next reading that holds a line, since a reading
+that holds none is never said. A cell told so takes it as a pointer
+to read the source by its own reach, never as proof of what the
+source holds.
+
+`{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
+"within"}}`, each a connection's first and only ask, read what the
+cell at that address was told, at once or waiting: `{"Ok": {"Sensed":
+[...]}}`. Who reads is told by the kernel's word and the node's own
+records, never the ask's. The asking process must run in one hold kept
+here, whatever fence that hold was started in, and be told from any
+that took its number since it connected, so one whose start the node
+couldn't read is refused; the session read is the one whose presence
+the node stamped with that hold's wake and that goes by the address
+asked. Which session a hold runs is that hold's own word, as is the
+address its presence goes by, so it reads its own
+records of units the table opens to every cell, and of senses refused,
+and none of a unit open to some fences only. Any other asker, a reader
+in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
+nothing of the cell. A wait is held as the node's own socket holds
+one, four a session and an hour at most, and ends as its asker hangs
+up; one that names no `within` is refused. The node's log says that
+the worker's account said what was found, and which hold read, at
+most once a minute each, never what either held.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
@@ -8533,7 +8588,11 @@ process that asks: a service of the person's account that is no
 agent's unit is one. A cell's word of what a change holds is never
 taken, since it would be told to other cells as the source's; on a
 machine no person works on every process is an agent's, so nothing is
-taken there. `changes` is the one source a node keeps anything of.
+taken there on the node's own socket. A room's node, started with
+`--worker-senses`, takes them of its worker's account on the worker
+socket in its place, each unit so told marked as that account's word
+([The Worker Socket](#the-worker-socket)). `changes` is the one source
+a node keeps anything of.
 
 A line of a unit no sense here is of is dropped. One that is none of
 its source's is refused whole and the rest are still taken. The
@@ -8588,6 +8647,11 @@ every record, and one that reads a `seq` below the one it holds reads
 on from that.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
+On a node whose worker socket was ever said what a reader found, each
+record, and each unit it tells, also carries `"by": "worker"`: how it
+stands and what it holds are then the word of the worker's account,
+any lane's, and a pointer to read the source by, never proof of what
+the source holds.
 
 `--wait SECONDS` waits for a record of the cell's own to move after
 that count, an hour at most, and prints nothing where none did, so a
@@ -8643,7 +8707,10 @@ receptor's own record is: through the folder opened as itself, made
 new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither
 written through nor followed nor waited on. No cell, sense or record
-rests there. A node
+rests there. Whether the worker's account ever said into the tray
+rests beside them, as `"lanes": true`, which nothing said to the node
+clears and which goes only as the file does
+([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
 receptor's lines, so nothing else is taken from that file. Nothing of
