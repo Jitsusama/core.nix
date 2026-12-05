@@ -6582,7 +6582,15 @@ nothing else, serves each `<ADDRESS>/replies/<id>.jsonl` as one record,
 its id `<ADDRESS>/<id>`, holding its `address`, its `id` and its
 `lines`: each whole line of JSON in the order written, a line still
 being written left for the next read. Only each inbox's newest 20 talks
-are served. The inboxes are watched to any depth, so a talk is heard as
+are served, and beside them up to 20 more that are still open: no
+stage has ended them and they were written within the day a link
+follows one for, the newest first among the 100 written before those
+20. So the person's acts, which open talks as their words do, push a
+talk waiting on its answer out of what is served only past those
+bounds, and one just answered, the newest written, is served still.
+An open talk is not served once 120 or more are written after it in
+its inbox, or once 20 newer than it, past the newest 20, are open
+too. The inboxes are watched to any depth, so a talk is heard as
 its session writes each line, in an inbox made since.
 
 ### Receptors

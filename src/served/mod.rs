@@ -40,15 +40,22 @@ const AGAIN_AFTER: Duration = Duration::from_secs(60);
 /// burst of writes is read once.
 const SETTLED_AFTER: Duration = Duration::from_millis(20);
 
-/// How many of each inbox's talks are served, the newest, as a launcher
-/// shows a session's latest talks rather than every one it was ever told.
+/// How many of each inbox's talks are served whatever their state, the
+/// newest, as a launcher shows a session's latest talks rather than
+/// every one it was ever told; those still open are served beside them
+/// ([`OPEN_EACH`]).
 pub const TALKS_EACH: usize = 20;
 
-/// How many talks still open are served of each inbox beside its newest.
+/// How many talks still open ([`still_open`]) are served of each inbox
+/// beside its newest [`TALKS_EACH`], the newest first, so the person's
+/// acts, which open talks as their words do, push a talk waiting on
+/// its answer out of what is served only past this bound and
+/// [`JUDGED_EACH`].
 pub const OPEN_EACH: usize = 20;
 
 /// How many of an inbox's talks written before its newest are read to
-/// tell whether they are still open.
+/// tell whether they are still open, so what one read costs is bounded
+/// however many talks an inbox holds.
 const JUDGED_EACH: usize = 100;
 
 /// Where one kind's records are kept, as the node serves them.
@@ -334,10 +341,12 @@ fn read_there(kind: &str, source: &Source) -> Read {
     }
 }
 
-/// Reads the newest [`TALKS_EACH`] talks of each inbox in `inboxes`, each
-/// one record keyed `<ADDRESS>/<id>` of its address, its id and its whole
-/// lines, in the order they were written; a line still being written is
-/// left for the next read, and one that isn't JSON is passed over.
+/// Reads the newest [`TALKS_EACH`] talks of each inbox in `inboxes`,
+/// and beside them the newest [`OPEN_EACH`] still open among the
+/// [`JUDGED_EACH`] written before those. Each is one record keyed
+/// `<ADDRESS>/<id>` of its address, its id and its whole lines, in the
+/// order they were written; a line still being written is left for the
+/// next read, and one that isn't JSON is passed over.
 fn read_talks(kind: &str, inboxes: &Path) -> Read {
     let addresses = match fs::read_dir(inboxes) {
         Ok(addresses) => addresses,
@@ -370,7 +379,13 @@ fn read_talks(kind: &str, inboxes: &Path) -> Read {
             })
             .collect();
         talks.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| other.1.cmp(&one.1)));
-        for (heard, id, path) in talks.into_iter().take(TALKS_EACH) {
+        let older = talks.split_off(talks.len().min(TALKS_EACH));
+        let open = older
+            .into_iter()
+            .take(JUDGED_EACH)
+            .filter(|(heard, _, path)| still_open(path, *heard))
+            .take(OPEN_EACH);
+        for (heard, id, path) in talks.into_iter().chain(open) {
             // One removed since it was listed is no longer a talk.
             let Ok(text) = fs::read_to_string(&path) else {
                 continue;
@@ -384,6 +399,20 @@ fn read_talks(kind: &str, inboxes: &Path) -> Read {
         }
     }
     read
+}
+
+/// Whether the talk in `path`, last written at `heard`, is still open:
+/// no stage has ended it, and it was written within the time a link
+/// follows one for ([`crate::steer::FOLLOWED_FOR`]) and not after now,
+/// as a link judges one it can read. One that can't be read is as one
+/// ended.
+fn still_open(path: &Path, heard: i64) -> bool {
+    let now = UNIX_EPOCH.elapsed().map_or(0, |now| now.as_millis());
+    let age = u128::try_from(heard)
+        .ok()
+        .and_then(|heard| now.checked_sub(heard));
+    age.is_some_and(|age| age < crate::steer::FOLLOWED_FOR.as_millis())
+        && fs::read_to_string(path).is_ok_and(|text| !crate::steer::ends(&text))
 }
 
 /// Each whole line of JSON in `text`, in the order written: a line still
