@@ -16242,7 +16242,8 @@ enum Handed {
 /// A node borrowing from none refuses it. One whose lender no link
 /// reaches, or whose link ends before anything of the lend is said,
 /// asks it again, as long as [`LENDER_AWAITED_MOST`], before refusing
-/// it as unavailable; one the link took but its lender never answered
+/// it as unavailable, saying that its lender was stopping where any
+/// ask heard so; one the link took but its lender never answered
 /// is refused at once, since asking again might lend it twice. A client
 /// that hangs up lets the lend go.
 async fn hand_on_lend<S: Store>(
@@ -16271,6 +16272,9 @@ async fn hand_on_lend<S: Store>(
         }
     }
     let until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
+    // Whether its lender refused the lend as stopping, at an ask before
+    // this one.
+    let mut stopped = false;
     loop {
         let why = match shared.asks.lend(&lender, lend.clone()).await {
             Ok(answers) => match lent_on(answers, &mut lines, &mut writing).await {
@@ -16283,11 +16287,18 @@ async fn hand_on_lend<S: Store>(
                 return;
             }
         };
-        let (every, why) = asking_again(&why, &lender);
+        let (every, told) = asking_again(&why, &lender);
+        let stopping = why == STOPPING;
         if tokio::time::Instant::now() + every > until {
-            let _ = write(&mut writing, &refused(503, why)).await;
+            let told = if stopped && !stopping {
+                stopped_and_lent_nothing(&lender, &why)
+            } else {
+                told
+            };
+            let _ = write(&mut writing, &refused(503, told)).await;
             return;
         }
+        stopped |= stopping;
         tokio::select! {
             () = tokio::time::sleep(every) => {}
             // A client that hung up waits for nothing.
@@ -16313,6 +16324,24 @@ fn asking_again(why: &str, lender: &str) -> (Duration, String) {
         let why = format!("{why}, and no link to it stood within {LENDER_AWAITED_MOST:?}");
         (LENDER_ASKED_EVERY, why)
     }
+}
+
+/// What pi is told of a lend its `lender` refused as stopping, where the
+/// wait then ended on an ask that found `last` instead, as it does once
+/// a stopping lender's link has gone: a lender's stop takes its links
+/// with it well within the wait, so this is how one not back in time
+/// most often ends. Pi hears of the stop all the same, and that this
+/// machine's own node runs on, beside what the last ask found, rather
+/// than only that no link stood, which one had. It says what this node
+/// saw and no more: that its lender said so and lent nothing in the
+/// lend's own wait, never how long the stop ran or that no link stood
+/// between, neither of which it knows.
+fn stopped_and_lent_nothing(lender: &str, last: &str) -> String {
+    format!(
+        "{lender}, the machine this one borrows from, said its node was stopping and lent \
+         nothing within {LENDER_AWAITED_MOST:?} of this lend's first ask: {last}; this \
+         machine's own node runs on, so ask again"
+    )
 }
 
 /// Writes what a lend's lender `answers` a line each until it ends, its
@@ -31039,6 +31068,10 @@ esac
         assert_eq!(heard, answered, "and is said whole");
     }
 
+    /// What pi is told of a lend whose lender, osprey, no link reached at
+    /// any ask of it, with no word of a stop: none was heard.
+    const NO_LINK_STOOD: &str = "no link reaches osprey now, and no link to it stood within 1s";
+
     /// What a client hears first of `lend`, handed on by skiff's node,
     /// which holds what osprey handed it but has no link to osprey.
     async fn handed_on(shared: &Shared<Memory>, lend: Lend) -> Lent {
@@ -31096,7 +31129,7 @@ esac
 
         let borrowed = handed_on(&shared, lend(Some("models"))).await;
         assert!(
-            matches!(&borrowed, Lent::Refused { status: 503, why } if why.contains("no link")),
+            matches!(&borrowed, Lent::Refused { status: 503, why } if why == NO_LINK_STOOD),
             "a budget not handed is borrowed from osprey, which no link reaches: {borrowed:?}"
         );
         crate::lend::lender::cut(&own, &crate::lend::lender::Cut::Machine("skiff".to_owned()))
@@ -31156,7 +31189,7 @@ esac
         };
         let borrowed = handed_on(&shared, lend).await;
         assert!(
-            matches!(&borrowed, Lent::Refused { status: 503, why } if why.contains("no link")),
+            matches!(&borrowed, Lent::Refused { status: 503, why } if why == NO_LINK_STOOD),
             "a state folder at fault borrows from osprey, which no link reaches: {borrowed:?}"
         );
     }
@@ -31205,6 +31238,172 @@ esac
             "it may be asked again, saying why: {outcome:?}"
         );
         assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
+        a_stopping_lender_is_asked_again_until_the_wait_is_over().await;
+        a_stopping_lender_back_within_the_wait_lends().await;
+    }
+
+    /// Skiff's node as it borrows from osprey, with no link to it yet.
+    fn borrowing_from_osprey() -> Shared<Memory> {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let node = (membership.hello(), "/nowhere/node".into());
+        Shared::of(Memory::default(), node, given, to_dial).0
+    }
+
+    /// A lend as pi asks one, and a lender's refusal of one as stopping.
+    fn asked_and_refused_as_stopping() -> (Lend, Lent) {
+        let lend = Lend {
+            budget: Some("pier".to_owned()),
+            method: "POST".to_owned(),
+            path: "/push".to_owned(),
+            headers: vec![("x-asked".to_owned(), "once".to_owned())],
+            body: "a body".to_owned(),
+        };
+        let stopping = Lent::Refused {
+            status: 503,
+            why: STOPPING.to_owned(),
+        };
+        (lend, stopping)
+    }
+
+    /// Shows a lend that osprey, the lender, refuses as stopping handed
+    /// on by skiff's node from end to end, on a clock that waits on
+    /// nothing: asked again whole at a stopping lender's pace until the
+    /// wait is over, then refused to pi naming osprey as the machine
+    /// whose node stopped. It pauses the clock for whatever its caller
+    /// runs after it.
+    async fn a_stopping_lender_is_asked_again_until_the_wait_is_over() {
+        tokio::time::pause();
+        let (lend, stopping) = asked_and_refused_as_stopping();
+        let shared = borrowing_from_osprey();
+        // More refusals than the wait has room for, and then no link, so
+        // a wait that never ended would fail here rather than hang.
+        let asked_of = shared.asks.lending_as("osprey", vec![vec![stopping]; 8]);
+        let asked = tokio::time::Instant::now();
+        let said = tokio::time::timeout(PATIENCE, handed_on(&shared, lend.clone()))
+            .await
+            .expect("the wait ends");
+        let waited = asked.elapsed();
+        let Lent::Refused { status, why } = said else {
+            panic!("a stopping lender lends nothing: {said:?}");
+        };
+        assert_eq!(status, 503, "{why}");
+        assert_eq!(
+            why,
+            asking_again(STOPPING, "osprey").1,
+            "pi hears whose node stopped, and that its own runs on"
+        );
+        assert!(why.starts_with("osprey, the machine"), "{why}");
+        let twice = LENDER_STOPPING_ASKED_EVERY * 2;
+        assert!(
+            (twice..twice + Duration::from_millis(10)).contains(&waited),
+            "it is asked again twice, each a stopping lender's pace on: {waited:?}"
+        );
+        let lends = asked_of.lock().expect("what it was asked").clone();
+        assert_eq!(lends, vec![lend; 3], "each ask sends the lend whole");
+    }
+
+    /// Shows a lend that osprey refused as stopping lent once osprey is
+    /// back within the wait, on a clock already paused, pi hearing its
+    /// head first and nothing of the refusal before it: over a link that
+    /// stood throughout, and over one that went with osprey's node, as a
+    /// stopping lender's does, and stood again two asks on.
+    async fn a_stopping_lender_back_within_the_wait_lends() {
+        let (lend, stopping) = asked_and_refused_as_stopping();
+        let head = Lent::Head {
+            status: 200,
+            headers: Vec::new(),
+        };
+        let answer = vec![head.clone(), Lent::Done];
+        let shared = borrowing_from_osprey();
+        let stood = vec![vec![stopping.clone()], answer.clone()];
+        let asked_of = shared.asks.lending_as("osprey", stood);
+        let said = tokio::time::timeout(PATIENCE, handed_on(&shared, lend.clone()))
+            .await
+            .expect("it is lent");
+        assert_eq!(said, head, "pi hears nothing of the refusal before it");
+        let lends = asked_of.lock().expect("what it was asked").clone();
+        assert_eq!(lends, vec![lend.clone(); 2], "the same lend is asked again");
+
+        let shared = borrowing_from_osprey();
+        let stopped = shared.asks.lending_as("osprey", vec![vec![stopping]]);
+        // Its link stands again between the ask that finds none and the
+        // next, half a pace on.
+        let back = async {
+            tokio::time::sleep(LENDER_STOPPING_ASKED_EVERY + LENDER_ASKED_EVERY / 2).await;
+            shared.asks.lending_as("osprey", vec![answer])
+        };
+        let asked = tokio::time::Instant::now();
+        let handing = tokio::time::timeout(PATIENCE, handed_on(&shared, lend.clone()));
+        let (said, back) = tokio::join!(handing, back);
+        let waited = asked.elapsed();
+        assert_eq!(
+            said.expect("it is lent"),
+            head,
+            "one whose link went and stood again lends, with no word of its stop"
+        );
+        let twice = LENDER_STOPPING_ASKED_EVERY + LENDER_ASKED_EVERY;
+        assert!(
+            (twice..twice + Duration::from_millis(10)).contains(&waited),
+            "it is asked on with no link, at that pace, and lent at the next ask: {waited:?}"
+        );
+        let before = stopped.lock().expect("what it was asked").clone();
+        let after = back.lock().expect("what it was asked").clone();
+        assert_eq!(
+            (before, after),
+            (vec![lend.clone()], vec![lend]),
+            "the link that went took the lend once, and the one back the same lend"
+        );
+    }
+
+    // Council 000065: a lender stopping its node lets its lends end for
+    // a minute and its links go with it, inside the two minutes its
+    // borrower waits, so the last ask of one not back in time finds no
+    // link. Pi was then told only that no link stood, though one had,
+    // with no word of the stop it was told of or that its own node runs
+    // on, which PROTOCOL.md says it hears.
+    #[tokio::test(start_paused = true)]
+    async fn a_lend_whose_stopping_lender_goes_is_refused_as_its_lenders_stop() {
+        let (lend, stopping) = asked_and_refused_as_stopping();
+        let shared = borrowing_from_osprey();
+        let asked_of = shared.asks.lending_as("osprey", vec![vec![stopping]]);
+        let asked = tokio::time::Instant::now();
+        let said = tokio::time::timeout(PATIENCE, handed_on(&shared, lend.clone()))
+            .await
+            .expect("the wait ends");
+        let waited = asked.elapsed();
+        let Lent::Refused { status, why } = said else {
+            panic!("a lender no link reaches lends nothing: {said:?}");
+        };
+        assert_eq!(status, 503, "{why}");
+        assert_eq!(
+            why,
+            "osprey, the machine this one borrows from, said its node was stopping and lent \
+             nothing within 1s of this lend's first ask: no link reaches osprey now; this \
+             machine's own node runs on, so ask again",
+            "pi hears whose node stopped, that its own runs on, and what the last ask found"
+        );
+        // Asked at the stop, a stopping lender's pace on, and twice more
+        // with no link, after which another ask would pass the wait.
+        let whole = LENDER_STOPPING_ASKED_EVERY + LENDER_ASKED_EVERY * 2;
+        assert!(
+            (whole..whole + Duration::from_millis(10)).contains(&waited),
+            "it waits the lend's own wait out for a link to stand again, and no longer: \
+             {waited:?}"
+        );
+        let lends = asked_of.lock().expect("what it was asked").clone();
+        assert_eq!(
+            lends,
+            vec![lend],
+            "its link took the lend whole before it went"
+        );
     }
 
     #[test]

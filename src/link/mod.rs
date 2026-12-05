@@ -62,6 +62,8 @@ mod patch;
 pub mod refused;
 mod runs;
 pub mod share_pace;
+#[cfg(test)]
+mod stand_in;
 mod started;
 pub mod starts;
 pub mod steers;
