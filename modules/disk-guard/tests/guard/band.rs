@@ -224,7 +224,33 @@ fn the_rest_runs_from_the_last_deletes_end_and_a_pass_without_one_moves_it_not()
         ..pass_on(ELSEWHERE, Band::Healthy, None, 200.0)
     };
     rest.after(none);
-    assert!(rest.resting(107.9), "a pass with no delete moved the rest");
+    assert!(rest.resting(107.9), "a pass with no delete cut the rest");
+    assert!(!rest.resting(108.0), "a pass with no delete lengthened it");
+}
+
+#[test]
+fn deletes_that_took_nothing_only_ever_lengthen_the_rest() {
+    // Nix refuses a batch come alive whole in moments, and a rest timed
+    // from that would let the small garbage go back to back.
+    let mut rest = DeleteRest::default();
+    rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 100.0));
+    let refused = |ended| PassDeletes {
+        last: Some(0.5),
+        ..pass_on(STORE, Band::NearlyFull, None, ended)
+    };
+    rest.after(refused(101.0));
+    assert!(rest.resting(107.9), "a delete taking nothing cut it");
+    assert!(!rest.resting(108.0), "held past the rest it had");
+    rest.after(refused(107.0));
+    assert!(rest.resting(108.9), "a later end was cut short");
+    assert!(!rest.resting(109.0), "held past four times the last");
+    // One that took something times the rest afresh, shorter or not.
+    rest.after(PassDeletes {
+        last: Some(0.1),
+        ..pass_on(STORE, Band::NearlyFull, Some(4096), 107.5)
+    });
+    assert!(rest.resting(107.8), "a delete that took some rested not");
+    assert!(!rest.resting(108.0), "one taking some kept the old end");
 }
 
 #[test]
@@ -233,11 +259,17 @@ fn the_stores_disk_measured_short_of_nearly_full_ends_a_rest_for_little_between_
     // otherwise arrive at nearly full already resting.
     let mut rest = DeleteRest::default();
     rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 100.0));
-    rest.measured(Band::NearlyFull);
+    rest.measured(Some(STORE), STORE, Band::NearlyFull);
     assert!(rest.unpaid(), "nearly full ended it");
-    rest.measured(Band::CriticallyFull);
+    for band in [Band::Healthy, Band::Filling, Band::CriticallyFull] {
+        rest.measured(Some(STORE), ELSEWHERE, band);
+        assert!(rest.unpaid(), "another disk measured {band:?} ended it");
+        rest.measured(None, STORE, band);
+        assert!(rest.unpaid(), "{band:?} with the store unknown ended it");
+    }
+    rest.measured(Some(STORE), STORE, Band::CriticallyFull);
     assert!(!rest.unpaid(), "critically full kept it");
     rest.after(pass_on(STORE, Band::NearlyFull, Some(4096), 200.0));
-    rest.measured(Band::Filling);
+    rest.measured(Some(STORE), STORE, Band::Filling);
     assert!(!rest.unpaid(), "filling kept it");
 }

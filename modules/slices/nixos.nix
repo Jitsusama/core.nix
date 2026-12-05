@@ -685,7 +685,9 @@ in
     # and the apps and Joel's desktop session, whose pages can't leave it
     # either, would then find no room to swap and wait on reclaim. Still
     # the sessions' share has no ceiling (MemoryZSwapMax), here, on a unit
-    # above or on one in it, which session-memory-is-protected holds: before
+    # above or on one in it, which session-memory-is-protected holds of
+    # what the graphical role's machine declares, not of what a package
+    # ships or a program sets as it runs (its comment says what): before
     # it stores each folio, zswap_store asks obj_cgroup_may_zswap, which
     # walks from the folio's cgroup to the root. It passes a ceiling of
     # infinity, and refuses at one of 0 without reading anything; at any

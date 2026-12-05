@@ -71,6 +71,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     ) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
+        say_unkept(none.is_some(), base);
         gated::keep(&head, began, gated::Asked::Nothing, none.as_ref());
         return Ok(ExitCode::SUCCESS);
     }
@@ -91,6 +92,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .filter(|test| moved.as_ref().is_none_or(|moved| moved.contains(test)))
         .collect();
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owning));
+    say_unkept(named.is_some(), base);
     gated::keep(&head, began, asked, named.as_ref());
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
@@ -127,6 +129,9 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     println!("run these VM tests whole before merging, since they moved from {base}:");
     for test in &found.tests {
         println!("{}", rules::named(test, &list));
+    }
+    if let Some(said) = listed_by_subtests(&found.tests, &list) {
+        println!("{said}");
     }
     if known.is_none() {
         println!("(the names are patterns: no list of the checks was found to match them against)");
@@ -186,6 +191,47 @@ fn the_heads(
         (Ok(base), Ok(main)) if base == main
     );
     (clean && mains).then_some(named)
+}
+
+/// What `needs` says of an answer against `base` that `kept` no names
+/// for the head. Round 2 of #8124: it said nothing, so a lane learned
+/// that its answer held no test only from `ready`'s refusal, after
+/// running them.
+fn unkept(kept: bool, base: &str) -> Option<String> {
+    (!kept).then(|| {
+        format!(
+            "this answer isn't kept as the head's, since the tree holds edits or {base} \
+             isn't origin's main: ready holds a pass against none of it, and refuses the \
+             head until merge-net needs is asked at a clean tree against origin's main"
+        )
+    })
+}
+
+/// What `needs` adds when a test it names whole is one main's
+/// quarantine `list` names subtests of: how its pass is kept. Round 1
+/// of #8135: the test's own line says a failure in those alone blocks
+/// nothing, which holds only for a run that reads the list, so a lane
+/// that built the check alone learned otherwise from `ready`.
+fn listed_by_subtests(tests: &[String], list: &serde_json::Value) -> Option<String> {
+    tests
+        .iter()
+        .any(|test| {
+            !crate::quarantine::whole(list).contains(test)
+                && !crate::quarantine::subtests_of(list, test).is_empty()
+        })
+        .then(|| {
+            "(a quarantined test's failure in the subtests named blocks nothing where \
+             changed-checks --build builds it, which keeps its pass; built alone it keeps \
+             none while they fail, and ready holds the head)"
+                .to_owned()
+        })
+}
+
+/// Say [`unkept`] where it speaks.
+fn say_unkept(kept: bool, base: &str) {
+    if let Some(said) = unkept(kept, base) {
+        eprintln!("merge-net: {said}");
+    }
 }
 
 /// Whether `needs` may answer no without asking changed-checks which VM
@@ -366,6 +412,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {
+        let list = serde_json::json!([
+            { "test": "vm-a", "reason": "r1", "owner_pr": 7, "subtests": ["test_p"] },
+            { "test": "vm-b", "reason": "r2", "owner_pr": 8 },
+        ]);
+        let names = |tests: &[&str]| -> Vec<String> {
+            tests.iter().map(|test| (*test).to_owned()).collect()
+        };
+        let said = listed_by_subtests(&names(&["vm-c", "vm-a"]), &list)
+            .expect("a test main lists by subtests was named with no word on its pass");
+        for part in ["changed-checks --build", "built alone it keeps none"] {
+            assert!(said.contains(part), "the word lacks {part:?}: {said}");
+        }
+        assert_eq!(
+            listed_by_subtests(&names(&["vm-b", "vm-c"]), &list),
+            None,
+            "a test listed whole, or not at all, was spoken of as one listed by subtests"
+        );
+    }
+
+    #[test]
     fn an_owning_test_is_named_with_the_commands_that_run_its_subtests() {
         // On 15 November a session ran each owning test as named, with no
         // words, and each only listed its subtests and passed.
@@ -436,6 +503,16 @@ mod tests {
             kept(false, "origin/main"),
             None,
             "an answer of a tree with edits kept names for the head"
+        );
+        assert_eq!(
+            unkept(true, "origin/main"),
+            None,
+            "an answer kept as the head's was said not to be"
+        );
+        let said = unkept(false, "some-base").expect("an answer not kept was said in silence");
+        assert!(
+            said.contains("some-base") && said.contains("asked at a clean tree"),
+            "the words don't name the base and what ends it: {said}"
         );
         for base in [first.as_str(), "no-such-ref"] {
             assert_eq!(

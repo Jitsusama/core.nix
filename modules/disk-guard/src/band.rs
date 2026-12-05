@@ -151,12 +151,13 @@ impl DeleteRest {
         self.until.is_some_and(|until| now < until)
     }
 
-    /// The store's disk measured `band`, between passes too: any band but
-    /// nearly full ends a rest for little, so a disk that dips and fills
-    /// again with no pass meanwhile doesn't arrive at nearly full already
-    /// resting.
-    pub fn measured(&mut self, band: Band) {
-        if band != Band::NearlyFull {
+    /// The disk `device` measured `band`, between passes too: on the
+    /// store's disk, `store`, any band but nearly full ends a rest for
+    /// little, so a disk that dips and fills again with no pass meanwhile
+    /// doesn't arrive at nearly full already resting. Another disk's band
+    /// says nothing of the store's garbage.
+    pub fn measured(&mut self, store: Option<u64>, device: u64, band: Band) {
+        if store == Some(device) && band != Band::NearlyFull {
             self.unpaid = false;
         }
     }
@@ -166,8 +167,11 @@ impl DeleteRest {
     /// another disk says nothing of the store's garbage, and its band would
     /// end the rest within minutes on a machine whose store is a volume of
     /// its own. The rest after its last delete runs from its end as
-    /// [`delete_rest`] says. Gives the rest for little as it begins, which
-    /// the guard says once, as [`rest_begins`] has it.
+    /// [`delete_rest`] says, but deletes that took nothing only ever
+    /// lengthen it: Nix refusing a batch whole as come alive takes moments,
+    /// and a rest timed from that would let the small garbage go back to
+    /// back again. Gives the rest for little as it begins, which the guard
+    /// says once, as [`rest_begins`] has it.
     pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
         let was = self.unpaid;
         if pass.store == Some(pass.device) {
@@ -175,7 +179,11 @@ impl DeleteRest {
         }
         let took = pass.last?;
         let rest = delete_rest(took, self.unpaid);
-        self.until = Some(pass.ended + rest);
+        let until = pass.ended + rest;
+        self.until = match (pass.listed, self.until) {
+            (None, Some(running)) => Some(running.max(until)),
+            _ => Some(until),
+        };
         // Only a listed size turns the flag on, so a rest begun has one.
         let listed = pass.listed.filter(|_| rest_begins(was, self.unpaid))?;
         Some(RestBegun { listed, took, rest })

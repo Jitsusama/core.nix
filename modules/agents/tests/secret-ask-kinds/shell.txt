@@ -1,0 +1,4 @@
+// A stand-in for the shell's modules/quickshell/Waiting.js, which the
+// agents daemon's checks read (secret-ask-kind.nix): the kind as the
+// stand-in node spells it. No .js, so no linter reads it as the shell's.
+const SECRET_ASK = "stood-in";

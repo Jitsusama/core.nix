@@ -201,7 +201,8 @@ fn asked_of_owner(what: &str, held: &str) -> String {
         format!(
             "cadence hour: a miss Joel found himself is yours: {what}. Its check, {held}, so \
              it stays open, and Joel isn't told it's fixed, until this machine runs it. \
-             Please reply with when it will."
+             It stays yours while your session takes turns, taken in his order of \
+             importance and never by a date; half a day with none tells the orchestrator."
         )
     } else if held.is_empty() {
         format!(
@@ -254,13 +255,16 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                 Some((name, merged)) if merged.contains(UNRUN) => format!(
                     "cadence hour: a finding in #v2-symbiosis open past a day is yours: \
                      {}. Its fix, {merged}, so it stays open until this machine runs it. \
-                     Please reply with when it will. {closes}",
+                     It stays yours while your session takes turns, taken in his order of \
+                     importance and never by a date; half a day with none tells the \
+                     orchestrator. {closes}",
                     quoted(name)
                 ),
                 _ => format!(
                     "cadence hour: a finding in #v2-symbiosis open past a day, with no fix \
-                     running here, is yours: {}. Please reply with its cause and fix \
-                     within a day, or why it can't move. {closes}",
+                     running here, is yours: {}. Please reply with its cause and fix, \
+                     taking it in his order of importance and never by a date, or why it \
+                     can't move. {closes}",
                     quoted(what)
                 ),
             };
@@ -439,8 +443,8 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
                     text: format!(
                         "cadence hour: {is} {says}, and these of \
                          its {things} are yours: {files}. Please reply with their cause and fix \
-                         within a day, or why they can't move. It closes by itself once \
-                         {closes}."
+                         in his order of importance, never by a date, or why they can't move. \
+                         It closes by itself once {closes}."
                     ),
                     owner,
                 }
@@ -460,9 +464,9 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: {yours}, {says}. Please reply with \
-             its cause and fix within a day, or why it can't move. It closes by itself once \
-             its figure is back in."
+            "cadence hour: {yours}, {says}. Please reply with its cause and fix in \
+             his order of importance, never by a date, or why it can't move. It closes by \
+             itself once its figure is back in."
         ),
         says,
     }]
@@ -504,8 +508,8 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
         owner: m.owner.clone(),
         text: format!(
             "cadence hour: {what} is past its ceiling, {says}.{causes} Please reply \
-             with its tested cause, its fix and when it lands. It closes by itself once its \
-             figure is back in."
+             with its tested cause and its fix, taking it in his order of importance and \
+             never by a date. It closes by itself once its figure is back in."
         ),
         says,
         names: Vec::new(),
@@ -632,7 +636,8 @@ fn causes_asked(m: &Measure) -> Vec<Filed> {
                 says: format!("a cause found again and again, yours: \"{class}\", {found}"),
                 text: format!(
                     "cadence hour: a cause is found again and again, and it is yours: \
-                     \"{class}\", {found}. Please reply within a day with the one fix that \
+                     \"{class}\", {found}. Please reply, in his order of importance and \
+                     never by a date, with the one fix that \
                      stops it at its root, such as a check that refuses it or a shared piece \
                      every change uses, or why it can't have one. Once it lands, name it with \
                      `cadence owe --done {done} 'FIX'`, and it stays closed for the week its \
@@ -723,7 +728,8 @@ fn untested_asked(m: &Measure, says: &str) -> Vec<Filed> {
                 text: format!(
                     "cadence hour: {says}, and these misses are yours: {misses}. Each needs \
                      a test that fails if it comes back, merged where its repository's own \
-                     checks run it. Please name each within a day with `pain-points test \
+                     checks run it. Please name each, in his order of importance and never \
+                     by a date, with `pain-points test \
                      --miss AT --test \"REPO PATH NAME\"`, AT being the miss's time as the \
                      ledger has it, or reply why it can't have one. It closes by itself once \
                      cadence finds each test where it runs."
@@ -751,19 +757,21 @@ fn miss_named(line: &str) -> String {
 
 /// The worst queue's ask, in Joel's terms for a queue (20 November): what
 /// it protects, whether the work could go without it, and a change weighed
-/// against others, with its date.
+/// against others, never a date, kept its owner's while their session
+/// takes turns.
 fn queue_asked(m: &Measure, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: the worst queue today is yours, {says}. Please reply within a day \
-             with what it protects, whether the work could go without it, and the change that \
-             keeps the protection without the wait, weighed against at least two designs \
-             beside the obvious one, with its date. It closes by itself once its p90 is back \
-             in, and goes late to the orchestrator only after a week, as its change takes its \
-             time."
+            "cadence hour: the worst queue today is yours, {says}. Please reply, in his \
+             order of importance and never by a date, with what it protects, whether the work \
+             could go without it, and the change that keeps the protection without the wait, \
+             weighed against at least two designs beside the obvious one. It closes by itself \
+             once its p90 is back in, and stays yours while your session takes turns; only \
+             half a day with none tells the orchestrator, and then not before a week, as its \
+             change takes its time."
         ),
         says,
     }
@@ -1549,13 +1557,15 @@ pub fn file_asking(
                 key: one.key,
                 axis: m.class.name().to_owned(),
                 owner: one.owner.clone(),
-                // A queue's ask is answered by a change weighed against
-                // others, which takes longer than a day to land.
-                due: now
-                    + match m.class {
+                // The time its owner has to answer before the day judges
+                // whether they're on it; a queue's ask is answered by a
+                // change weighed against others, which takes longer.
+                due: Some(
+                    now + match m.class {
                         Class::Queues => QUEUE_DUE,
                         _ => DAY,
                     },
+                ),
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
@@ -1662,7 +1672,7 @@ pub fn ask_claims(
                 // A claim's ask closes by its age a day after it was
                 // filed, so its due is only ever reached with no hour run
                 // for a week.
-                due: now + RULED_DUE,
+                due: Some(now + RULED_DUE),
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
@@ -1710,6 +1720,26 @@ mod tests {
         told
     }
 
+    /// Asserts each of the hour's asks in `told` puts its line in Joel's
+    /// order of importance and asks for no date, since a date only says
+    /// when one may rest (Joel, 4 December).
+    fn assert_ordered(told: &[(String, String)]) {
+        let dated = [
+            "within a day",
+            "when it will",
+            "with its date",
+            "by tomorrow",
+            "new date",
+            "when it lands",
+        ];
+        for (to, text) in told {
+            assert!(
+                text.contains("order of importance") && !dated.iter().any(|d| text.contains(d)),
+                "the ask of {to} asked for a date, or not in his order: {text}"
+            );
+        }
+    }
+
     #[test]
     fn a_miss_cadence_cant_see_running_isnt_put_to_its_owner() {
         let mut m = measure("misses", Class::Miss, 1.0, Some(0.0));
@@ -1736,9 +1766,11 @@ mod tests {
             filed[0]
                 .text
                 .contains("core #5800 merged, but the pi hosts don't load it yet")
-                && filed[0].text.contains("when it will")
+                && filed[0]
+                    .text
+                    .contains("stays yours while your session takes turns")
                 && !filed[0].text.contains("Which check"),
-            "its owner was asked for a check again, or not when it will run: {}",
+            "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
         );
     }
@@ -1764,6 +1796,7 @@ mod tests {
             ["OWNER", "WALKS"],
             "the drag still leads, and the worst queue is asked"
         );
+        assert_ordered(&told);
         // Each ask the hour files says the hour filed it, from which
         // measure, not that its owner typed `cadence owe`.
         let evidence: Vec<&str> = ledger.iter().map(|e| e.evidence.as_str()).collect();
@@ -1780,7 +1813,11 @@ mod tests {
                 .contains("what it protects, whether the work could go without it")
                 && told[1]
                     .1
-                    .contains("two designs beside the obvious one, with its date"),
+                    .contains("two designs beside the obvious one. It closes by itself")
+                && told[1]
+                    .1
+                    .contains("stays yours while your session takes turns")
+                && !told[1].1.contains("its date"),
             "asked in Joel's terms: {}",
             told[1].1
         );
@@ -2136,6 +2173,7 @@ mod tests {
             ["OWNER", "BBBBBB", "AAAAAA"],
             "a class of cause wasn't asked of its own owner beside what leads"
         );
+        assert_ordered(&told);
         assert!(
             told[1].1.contains("\"racy test\", on 4 changes") && !told[1].1.contains("stale"),
             "an owner heard of a class not theirs, or not quoted as a sender's words: {}",
@@ -3015,6 +3053,7 @@ mod tests {
         let told = file(&mut ledger, &[idle.clone()], "2026-11-17", 1000);
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(owners, ["ORCH", "PARENT"], "each cell's owner is told");
+        assert_ordered(&told);
         assert!(
             told[0]
                 .1
@@ -3359,6 +3398,7 @@ mod tests {
             "the ask names neither its causes nor what it wants: {}",
             asked[0].1
         );
+        assert_ordered(&[asked[0].clone()]);
         assert!(
             file(&mut ledger, &hour, "2026-11-26", 4600)
                 .iter()
@@ -3469,6 +3509,7 @@ mod tests {
         ];
         let mut ledger = Vec::new();
         let told = file(&mut ledger, &[lead, untested.clone()], "2026-11-24", 1000);
+        assert_ordered(&told);
         let asked: Vec<&(String, String)> = told
             .iter()
             .filter(|(_, text)| text.contains("pain-points test"))
@@ -3569,6 +3610,7 @@ mod tests {
             ["OWNER", "A2VLJN"],
             "a finding's owner wasn't filed while slips led the drag"
         );
+        assert_ordered(&told);
         assert!(
             told[1]
                 .1
@@ -3587,12 +3629,15 @@ mod tests {
              it · A2VLJN"
         )];
         let told = file(&mut Vec::new(), &[waits], "2026-11-21", 1000);
+        assert_ordered(&told);
         assert!(
             told.len() == 1
                 && told[0]
                     .1
                     .contains("is yours: \"ab12 from IKQ63G: the slots\". Its fix, core ")
-                && told[0].1.contains("when it will")
+                && told[0]
+                    .1
+                    .contains("stays yours while your session takes turns")
                 && !told[0].1.contains("cause and fix"),
             "a finding whose fix waits on a switch asked its owner for a fix again: {told:?}"
         );
@@ -4032,7 +4077,7 @@ mod tests {
             "the ask fell due within a week, so a weekend asleep could mark it late before an \
              hour closed it"
         );
-        let late = format!("Late: {}, open since 26 Nov, with T6E7X6", filed.words);
+        let late = format!("Not on it: {}, open since 26 Nov, with T6E7X6", filed.words);
         assert_eq!(
             ruled::unbacked(&late),
             None,

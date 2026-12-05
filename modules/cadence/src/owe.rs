@@ -1,16 +1,21 @@
-//! `cadence owe`: a dated must a quest files in the loop's ledger itself,
-//! such as a known exposure and the date it closes by, so the loop's axes
-//! read it beside cadence's own findings. No day's read finds one, so
-//! `cadence day` never closes it; its owner does, with `--done`. The owner
+//! `cadence owe`: a must a quest files in the loop's ledger itself, such
+//! as a known exposure, so the loop's axes read it beside cadence's own
+//! findings. It carries no date of its owner's: Joel works by order of
+//! importance, not dates (4 December), so a must is its owner's while
+//! their session takes turns; only an outside time it must beat, a
+//! lender's stop or an expiry,
+//! is given with `--due`, and filing again without one keeps it. No
+//! day's read finds one, so `cadence day` never closes it; its owner
+//! does, with `--done`. The owner
 //! of a finding of cadence's own says what fixed it the same way, with the
 //! change or why it's expected after its key, and it closes once its
-//! figure is back two days, never on its figure alone. Past its
-//! date the orchestrator hears of it once, as of any finding, and its
-//! owner, who filed it, is told nothing. On 12 November the security
-//! owner asked for a way to file its plan's musts this way. Long because
-//! its cases are over half of it: each way a must is filed, closed alone
-//! or under a prefix, refused or held by its fix is pinned beside the code
-//! that reads it.
+//! figure is back two days, never on its figure alone. Once its owner
+//! isn't on it, or its outside time passes, the orchestrator hears of it
+//! once, as of any finding, and its owner, who filed it, is told
+//! nothing. On 12 November the security owner asked for a way to file its
+//! plan's musts this way. Long because its cases are over half of it:
+//! each way a must is filed, closed alone or under a prefix, refused or
+//! held by its fix is pinned beside the code that reads it.
 
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -21,13 +26,14 @@ use crate::findings::shown::{How, Said, Shown, Word};
 use crate::findings::{self, Entry};
 use crate::{failed, folders, hour, wrongly};
 
-/// A must as its owner files it, due at a time in seconds since the epoch.
+/// A must as its owner files it, with the outside time it must beat, in
+/// seconds since the epoch, when it has one.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Owed {
     pub key: String,
     pub axis: String,
     pub owner: String,
-    pub due: i64,
+    pub due: Option<i64>,
     pub says: String,
     pub kind: String,
 }
@@ -73,7 +79,7 @@ pub fn parse(mut args: impl Iterator<Item = String>, zone: &TimeZone) -> Result<
         key,
         axis: axis.ok_or("it needs --axis")?,
         owner: owner.ok_or("it needs --owner")?,
-        due: due.ok_or("it needs --due")?,
+        due,
         says: says.ok_or("it needs --says")?,
         kind,
     }))
@@ -90,15 +96,38 @@ fn due_at(when: &str, zone: &TimeZone) -> Result<i64, String> {
 /// Files `owed` in `ledger` on `date`, at `now`, as its owner filed it
 /// with `cadence owe`, as [`file`] does.
 pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
-    let evidence = format!("filed by {} with `cadence owe`", owed.owner);
+    let evidence = match owed.due {
+        None => format!("{}{NO_OUTSIDE}", filed_by(&owed.owner)),
+        Some(_) => filed_by(&owed.owner),
+    };
     file(ledger, owed, evidence, date, now);
+}
+
+/// How a must filed with no outside time to beat ends its evidence. One
+/// filed before musts could go without ends with no mark, as every one
+/// then had a `--due`, so it keeps that time as one to beat.
+const NO_OUTSIDE: &str = ", with no outside time";
+
+/// Whether `entry` is a must its owner filed with an outside time to
+/// beat, so its `due` is that time rather than when it was filed.
+#[must_use]
+pub fn beats_an_outside_time(entry: &Entry) -> bool {
+    entry.kind.is_some() && entry.evidence.ends_with(" with `cadence owe`")
+}
+
+/// What a must `owner` filed with `cadence owe` says it was filed by.
+fn filed_by(owner: &str) -> String {
+    format!("filed by {owner} with `cadence owe`")
 }
 
 /// Files `owed` in `ledger` on `date`, at `now`, with `evidence` saying who
 /// filed it, since the hour files asks its owners never typed: a must
-/// already open under its key takes the new date and words, so filing
-/// again moves it, and is said late again should its new date pass.
+/// already open under its key takes the new words and outside time, and
+/// is said again should its owner leave it or that time pass.
 pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, now: i64) {
+    // One with no outside time is answered as it's filed, so the day judges
+    // it by its owner being on it alone.
+    let due = owed.due.unwrap_or(now);
     let fell_when = format!("its owner's `cadence owe --done {}`", owed.key);
     // A finding of cadence's own under the key stays as it is, so a must
     // filed over it can't close it without its owner's word of the fix.
@@ -106,13 +135,20 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         .iter_mut()
         .find(|e| e.open && e.key == owed.key && e.kind.is_some())
     {
-        entry.late = entry.late && entry.due == owed.due;
+        // Filed again with no outside time, one it had stays, so new
+        // words never drop a time it must beat.
+        let kept = owed.due.is_none() && beats_an_outside_time(entry);
+        let due = if kept { entry.due } else { due };
+        entry.late = entry.late && entry.due == due;
         entry.axis = owed.axis;
         entry.owner = Some(owed.owner);
-        entry.due = owed.due;
+        entry.due = due;
         entry.words = owed.says;
         entry.kind = Some(owed.kind);
-        entry.evidence = evidence;
+        entry.evidence = match evidence.strip_suffix(NO_OUTSIDE) {
+            Some(filed) if kept => filed.to_owned(),
+            _ => evidence,
+        };
         entry.fell_when = fell_when;
         date.clone_into(&mut entry.last);
         entry.last_to = now;
@@ -134,11 +170,12 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         entry.kind = Some(owed.kind);
         entry.reopened += 1;
         entry.late = false;
+        entry.said_past = None;
         entry.told = Some(date.to_owned());
         date.clone_into(&mut entry.first);
         entry.axis = owed.axis;
         entry.owner = Some(owed.owner);
-        entry.due = owed.due;
+        entry.due = due;
         entry.words = owed.says;
         entry.evidence = evidence;
         entry.fell_when = fell_when;
@@ -165,7 +202,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         first: date.to_owned(),
         last: date.to_owned(),
         last_to: now,
-        due: owed.due,
+        due,
         words: owed.says,
         axis: owed.axis,
         evidence,
@@ -185,6 +222,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         red: false,
         closed: None,
         moved: None,
+        said_past: None,
         shown: Shown::default(),
     });
 }
@@ -530,7 +568,7 @@ mod tests {
             key: key.to_owned(),
             axis: "security".to_owned(),
             owner: "S".to_owned(),
-            due,
+            due: Some(due),
             says: format!("{key} is still open"),
             kind: "hole".to_owned(),
         }
@@ -555,7 +593,7 @@ mod tests {
                 key: "security:s2".to_owned(),
                 axis: "security".to_owned(),
                 owner: "S".to_owned(),
-                due: DUE,
+                due: Some(DUE),
                 says: "s2 open".to_owned(),
                 kind: "must".to_owned(),
             })),
@@ -586,6 +624,85 @@ mod tests {
                 fix: Some("core #6000 and core #6001".to_owned()),
             }),
             "--done didn't read what fixed it after the key"
+        );
+    }
+
+    /// A date of the owner's own is no target (Joel, 4 December), so a
+    /// must needs none, and one filed with none is answered as it's filed;
+    /// only an outside time it must beat is kept as one.
+    #[test]
+    fn a_must_with_no_outside_time_is_filed_as_its_owner_on_it_now() {
+        let words = [
+            "security:s2",
+            "--axis",
+            "security",
+            "--owner",
+            "S",
+            "--says",
+            "s2 open",
+        ];
+        let Ok(Asked::Owe(must)) = asked(&words) else {
+            panic!("a must with no --due wasn't read: {:?}", asked(&words));
+        };
+        assert_eq!(must.due, None, "a must with no --due was given a date");
+        let mut ledger = Vec::new();
+        owe(&mut ledger, must, "d1", DAY);
+        owe(&mut ledger, owed("security:s3", DUE), "d1", DAY);
+        assert_eq!(
+            ledger
+                .iter()
+                .map(|e| (e.due, e.evidence.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (DAY, "filed by S with `cadence owe`, with no outside time"),
+                (DUE, "filed by S with `cadence owe`"),
+            ],
+            "a must with no outside time wasn't its owner's from now, or one with one \
+             didn't keep it apart"
+        );
+        let read: Vec<bool> = ledger.iter().map(beats_an_outside_time).collect();
+        assert_eq!(
+            read,
+            [false, true],
+            "a must wasn't read back with the outside time it was filed with, or none"
+        );
+        // One filed before musts could go without carries no mark, as each
+        // had a --due then, so its time stays one to beat; the hour's asks
+        // have none.
+        let mut legacy = ledger[1].clone();
+        "filed by T with `cadence owe`".clone_into(&mut legacy.evidence);
+        let mut hours = ledger[1].clone();
+        "filed by cadence's hour from its slips measure".clone_into(&mut hours.evidence);
+        assert_eq!(
+            (
+                beats_an_outside_time(&legacy),
+                beats_an_outside_time(&hours)
+            ),
+            (true, false),
+            "a must filed before, or an ask the hour filed, was misread"
+        );
+    }
+
+    #[test]
+    fn filing_a_must_again_with_no_outside_time_keeps_the_one_it_had() {
+        let mut ledger = Vec::new();
+        owe(&mut ledger, owed("security:s2", DUE), "d1", DAY);
+        let again = Owed {
+            due: None,
+            says: "s2 still open".to_owned(),
+            ..owed("security:s2", DUE)
+        };
+        owe(&mut ledger, again, "d2", 2 * DAY);
+        assert_eq!(
+            (
+                ledger.len(),
+                ledger[0].due,
+                ledger[0].last_to,
+                beats_an_outside_time(&ledger[0]),
+                ledger[0].words.as_str(),
+            ),
+            (1, DUE, 2 * DAY, true, "s2 still open"),
+            "a must filed again with no --due dropped its outside time, or not as filed again"
         );
     }
 
@@ -670,24 +787,38 @@ mod tests {
     }
 
     #[test]
-    fn a_must_isnt_told_to_the_owner_who_filed_it_and_is_late_once_past_its_date() {
-        let mut ledger = Vec::new();
-        owe(&mut ledger, owed("security:s2", DUE), "d1", DAY);
+    fn a_must_isnt_told_to_the_owner_who_filed_it_and_is_said_once_past_its_time() {
+        // Filed two days before its time, it's checked a day after.
+        let said = |ledger: &mut Vec<Entry>, runs: bool, now: i64| {
+            findings::hubs::put_late(ledger, &[], |_| true, |_| true, |a| runs && a == "S", now).1
+        };
+        let filed = || {
+            let mut ledger = Vec::new();
+            owe(&mut ledger, owed("security:s2", DUE), "d1", DUE - 2 * DAY);
+            ledger
+        };
+        let mut idle = filed();
+        assert_eq!(
+            said(&mut idle, false, DUE - DAY / 2),
+            vec!["Not on it: security:s2 is still open, open since d1, with S"],
+            "a must whose owner's session is gone wasn't said before its time"
+        );
+        let mut ledger = filed();
         assert!(
             findings::tell(&mut ledger, "d1", Some("W")).is_empty(),
             "a must was told to the owner who filed it"
         );
         assert!(
-            late(&mut ledger, DUE).is_empty(),
-            "a must at its date was late"
+            said(&mut ledger, true, DUE - DAY / 2).is_empty(),
+            "a must before its time, its owner on it, was said"
         );
         assert_eq!(
-            late(&mut ledger, DUE + 1),
-            vec!["Late: security:s2 is still open, open since d1, with S"],
-            "a must past its date wasn't said late with its owner"
+            said(&mut ledger, true, DUE + 1),
+            vec!["Past its outside time: security:s2 is still open, open since d1, with S"],
+            "a must past its outside time wasn't said as past it, with its owner"
         );
         assert!(
-            late(&mut ledger, DUE + 2).is_empty(),
+            said(&mut ledger, true, DUE + 2).is_empty(),
             "a late must was said twice"
         );
     }
@@ -715,6 +846,25 @@ mod tests {
         );
     }
 
+    /// One said not on it, filed again, is said again should its owner
+    /// still not be on it: filing it again clears what was said.
+    #[test]
+    fn a_must_said_not_on_it_and_filed_again_is_said_again() {
+        let mut ledger = Vec::new();
+        let dateless = || Owed {
+            due: None,
+            ..owed("security:s3", DUE)
+        };
+        owe(&mut ledger, dateless(), "d1", DAY);
+        let first = late(&mut ledger, DAY + 1);
+        owe(&mut ledger, dateless(), "d2", 2 * DAY);
+        assert_eq!(
+            (first.len(), late(&mut ledger, 2 * DAY + 1).len()),
+            (1, 1),
+            "a must its owner isn't on wasn't said, or wasn't said again once filed again"
+        );
+    }
+
     /// A miss's ask and a queue's are drags as a measure's are, so a
     /// repeat of any of them is counted on its own line.
     #[test]
@@ -731,6 +881,9 @@ mod tests {
             let mut ledger = Vec::new();
             owe(&mut ledger, drag(), "d1", DAY);
             ledger[0].late = true;
+            // Said past the very time it's filed again with, so only
+            // forgetting it on reopening can say it again.
+            ledger[0].said_past = Some(DUE + 3 * DAY);
             ledger[0].put_to = vec!["S".to_owned()];
             let said = done(&mut ledger, key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
             assert_eq!(
@@ -743,7 +896,7 @@ mod tests {
                 "{key} closed by its owner didn't keep when, or the fix named"
             );
             let again = Owed {
-                due: DUE + 3 * DAY,
+                due: Some(DUE + 3 * DAY),
                 says: format!("{key} is back"),
                 owner: "T".to_owned(),
                 ..drag()
@@ -776,8 +929,8 @@ mod tests {
                 "{key} reopened with a new owner still named the old: {entry:?}"
             );
             assert!(
-                !entry.late && entry.put_to.is_empty(),
-                "{key} reopened still read as late from its closed run: {entry:?}"
+                !entry.late && entry.said_past.is_none() && entry.put_to.is_empty(),
+                "{key} reopened still read as late or past its time from its closed run: {entry:?}"
             );
         }
     }

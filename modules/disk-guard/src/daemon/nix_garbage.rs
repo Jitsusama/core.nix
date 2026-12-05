@@ -1,5 +1,6 @@
 //! Nix's garbage, generations and store deduplication as the guard runs
-//! them: when a listing is due, how deletes rest, and the store's floor.
+//! them: when a listing is due, when the garbage's own pass goes, and the
+//! store's floor.
 
 use super::hearing::spoken_for;
 use super::{GARBAGE, Guard, held_off};
@@ -166,6 +167,7 @@ impl Guard {
                 }
                 self.collect = true;
                 self.stale_listing = false;
+                self.revived.clear();
                 if self.batches(&listing, now).iter().any(|batch| !batch.kept) {
                     self.upkeep_due();
                 }
@@ -480,6 +482,9 @@ impl Guard {
         let mut roots = crate::garbage::temp_roots(&self.config.nix.temp_roots);
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
+        // What came alive holds back what it refers to as a root does, as
+        // Nix would refuse that too.
+        roots.extend(self.revived.iter().cloned());
         let held = listing.held_back(&roots);
         let batches = listing.batches(
             |dead| {

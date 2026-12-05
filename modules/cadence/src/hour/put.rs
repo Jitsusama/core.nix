@@ -23,7 +23,8 @@ const OPENS: &str = "cadence hour: ";
 const QUOTES: &str = "Words in double quotes outside backticks are others', reported, not \
                       asks of cadence's.";
 
-/// The three answers a line wants, so a red line moves or closes rather
+/// The two answers a line wants, with no date, since a date only says
+/// when one may rest (Joel, 4 December), so a red line moves or closes rather
 /// than being heard and left: 1JQPPC's report of 26 November found about
 /// 40 measures red on every card from 04:00 to 10:00, and none of them
 /// changed what a cell did next. Nothing reads what a reply says, only
@@ -35,9 +36,9 @@ const QUOTES: &str = "Words in double quotes outside backticks are others', repo
 /// shown says a reply naming its fix closes it, so these words defer to
 /// a line's own rather than tell its owner the opposite (#7315's round,
 /// F82).
-const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
-                      with a reason. A reply is counted as given but moves nothing, unless \
-                      its line says a reply closes it: a line closes as its words say, or, \
+const ANSWER: &str = "land it, taking it in his order of importance and never by a date, or \
+                      close it with a reason. A reply is counted as given but moves nothing, \
+                      unless its line says a reply closes it: a line closes as its words say, or, \
                       where they say nothing, once its figure is back in, or, where it names \
                       a command, with that command";
 
@@ -326,9 +327,14 @@ mod tests {
             "a single line wasn't put as a question saying where answers go: {one}"
         );
         // Written out, not read from ANSWER, so words offering a reply that
-        // moves the line fail here (#7498's round, F62).
+        // moves the line fail here (#7498's round, F62), as do words asking
+        // for a date, which Joel's order takes the place of (4 December).
         assert!(
-            one.contains("A reply is counted as given but moves nothing, unless its line says")
+            one.contains("land it, taking it in his order of importance and never by a date")
+                && !one.contains("new date")
+                && one.contains(
+                    "A reply is counted as given but moves nothing, unless its line says"
+                )
                 && one.contains("where it names a command, with that command")
                 && !one.contains("`cadence owe`"),
             "a question offered to move or close a line by reply, which nothing reads, or \

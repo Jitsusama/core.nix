@@ -1,0 +1,8 @@
+// A stand-in for the shell's modules/quickshell/Waiting.js, which the
+// agents daemon's checks read (secret-ask-kind.nix): the kind declared
+// again, as another, inside the function that reads it.
+const SECRET_ASK = "stood-in";
+function asksJoel(wants) {
+    const SECRET_ASK = "other";
+    return wants.kind !== SECRET_ASK;
+}

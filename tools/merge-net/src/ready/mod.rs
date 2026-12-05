@@ -331,11 +331,34 @@ pub fn record_of(commit: &str) -> Option<PathBuf> {
     Some(offload_state()?.join("passed").join(commit))
 }
 
-/// What nix-offload kept as passed at `commit`, or nothing.
-pub fn record(commit: &str) -> String {
-    record_of(commit)
+/// What passed at `commit`: nix-offload's lines for it in `own`, then
+/// those brought from another machine under the net's state at `root`
+/// (`passes.rs`), each on a line of its own. Until 5 December only the
+/// VM tests' passes were read from what was brought, so a gate counted
+/// only on the machine that merged, and every gate a seat was asked
+/// for waited its turn on that seat's one machine. A changed-checks run
+/// another machine kept for the commit counts as one kept here does.
+pub fn record_in(own: Option<&Path>, root: &Path, commit: &str) -> String {
+    let own = own
         .and_then(|file| fs::read_to_string(file).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let brought = passes::brought_at(root, commit);
+    let between = if own.is_empty() || own.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{own}{between}{brought}")
+}
+
+/// What passed at `commit`, here or brought from another machine, or
+/// nothing ([`record_in`]).
+pub fn record(commit: &str) -> String {
+    record_in(
+        record_of(commit).as_deref(),
+        &crate::state::State::from_env().root,
+        commit,
+    )
 }
 
 #[cfg(test)]

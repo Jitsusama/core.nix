@@ -45,9 +45,9 @@ pub fn boards(
         // A rider's tests are held as a lone merge's are: the train's run
         // checks the merged tree, not the VM tests needs named.
         passed: &|| {
-            heard().as_ref().is_some_and(|heard| {
-                crate::ready::passes::each_passed(commit, main, &[checked], heard)
-            })
+            heard()
+                .as_ref()
+                .is_some_and(|heard| crate::ready::passes::each_passed(commit, main, heard))
         },
         // Marked as may_merge marks it, before the hold that would keep it.
         held: &|| {

@@ -373,7 +373,7 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 /// was asked of it, and refuse it until then.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     if let Some(heard) = needs_heard(commit, main, passes, files) {
-        if !ready::passes::each_passed(commit, main, passes, &heard) {
+        if !ready::passes::each_passed(commit, main, &heard) {
             return ExitCode::FAILURE;
         }
         mark_skipped_macs(commit, passes);
@@ -547,8 +547,12 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
         ready::Before::Unchecked => eprintln!(
             "merge-net: no changed-checks run that built what it named passed at {}, or at \
              an earlier commit of the same change; run changed-checks there, committed so \
-             it's sent, and merge again",
-            short(commit)
+             it's sent, and merge again. Where another machine ran it, copy that machine's \
+             record of the commit (passed/COMMIT in nix-offload's state folder) into {}, \
+             making the folder, ask merge-net needs here, which reads what that run named, \
+             and merge again",
+            short(commit),
+            ready::passes::brought(&State::from_env().root, commit).display()
         ),
     }
     Ok(ExitCode::FAILURE)

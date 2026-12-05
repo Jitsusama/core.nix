@@ -227,13 +227,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // it as by any other; a miss already held isn't held twice.
     measures::held(&misses, &mut measures, &kept.open);
     let said = measures::said(&misses, &TimeZone::system());
-    let (mut card, mut next) = compose(
-        &clock(now),
-        &measures,
-        &kept,
-        &said,
-        &format!("{} tomorrow", clock(now + DAY)),
-    );
+    let (mut card, mut next) = compose(&clock(now), &measures, &kept, &said);
     after_card(&mut card, &kept, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     // The card is written before the journal is told where it is kept,
