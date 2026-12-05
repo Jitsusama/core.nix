@@ -4435,8 +4435,9 @@ impl Exchange {
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
     /// here is taken up only as [`Self::brings_back`] says, the log
-    /// told why not at the first Holds of it on this link and at each
-    /// that names its README, and one a
+    /// told why not at the first Holds of it on this link that brings
+    /// none back and at each that names its README, as one joined to
+    /// a Holds kept back that named it does, and one a
     /// person stopped sharing here ([`Ledgers::unshared`]) only as a
     /// quest above others, for its README, and only where this machine
     /// holds no record of it, until it is shared here by name: judged
@@ -4454,8 +4455,9 @@ impl Exchange {
             && let Err(why) = self.brings_back(id, files)
         {
             // A Holds naming no README is some of a quest said in
-            // several, or of files changed since: the one that named
-            // it was judged by it, and said, so this says no more.
+            // several, or of files changed since: where one of the
+            // quest brought none back on this link before, that one
+            // said why, so this says no more.
             let first = self.ended_said.insert(id.to_owned());
             if first || files.contains_key(README) {
                 said!(
