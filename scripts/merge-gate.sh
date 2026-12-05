@@ -16,7 +16,14 @@
 # a head merges, and --after says whether main at SHA may be taken, by a
 # lock in core.nix or by a node: SHA is on main, and every Linux check
 # passed there, those left for main among them. Nothing takes a main
-# before that, and a check red there reverts the change it names.
+# before that, and a check red there reverts the change it names. The yes
+# is for main as it stood at SHA and all it held, so it covers every
+# landing before it; a rider's own head, which a train's merge puts under
+# main, never was main and gets none. Ask main's own copy, as a merge
+# does, so the lists are main's:
+#
+#   git fetch -q origin main &&
+#     git show origin/main:scripts/merge-gate.sh | bash -s -- --after SHA
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -29,15 +36,22 @@
 # keeper writes it: its folder where the machine runs a keeper, else the
 # account's own. MERGE_GATE_PASSED names another folder, for this gate's
 # tests. A Mac's build is said, never asked: where no Mac answered, the
-# merge says so, and a Mac builds it before core.nix takes it (AGENTS.md).
+# merge says so, and a Mac builds it before a Mac takes it (AGENTS.md).
 set -euo pipefail
 
+# What is asked is said one way only: a word out of place, or a commit not
+# named whole, asks nothing rather than the weaker question.
+usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
 after_landing=0
 if [[ ${1:-} == --after ]]; then
   after_landing=1
   shift
 fi
-sha=${1:?Name the commit: merge-gate.sh SHA, or merge-gate.sh --after SHA}
+if (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
+  echo "merge-gate: ${usage}" >&2
+  exit 1
+fi
+sha=$1
 system=x86_64-linux
 # Every check the flake has on Linux is in one of these two lists;
 # nix/checks.nix fails when they and the flake's part ways. These a merge
@@ -103,9 +117,9 @@ lacking() {
   done
 }
 # Whether a Mac built it, said as a merge and a landing both end.
-mac="No Mac built it"
+mac=0
 if grep -qF '"check":"checks.aarch64-darwin.mycelium"' <<< "${kept}"; then
-  mac="a Mac built it"
+  mac=1
 fi
 
 if ((after_landing)); then
@@ -114,17 +128,30 @@ if ((after_landing)); then
       "to take: name a commit main holds." >&2
     exit 1
   fi
+  # Main moves only to a train's tip or a head that held it, so every
+  # main there was is on its line of first parents, and a rider's own
+  # head, a merge's second parent, isn't.
+  stood=$(git rev-list --first-parent "${main}")
+  if ! grep -qxF "${sha}" <<< "${stood}"; then
+    echo "merge-gate: main never stood at ${sha:0:12}, which a merge put under" \
+      "it, so it's no landing to take: name the commit main moved to." >&2
+    exit 1
+  fi
   lacking "${checks[@]}" "${after[@]}"
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
-      "${missing[*]}. Build them there with nix-offload there . ${missing[*]}" >&2
+      "${missing[*]}. Build them at that commit, as nix-offload there" \
+      "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
     exit 1
   fi
-  if [[ ${mac} == No* ]]; then
-    mac+=": build checks.aarch64-darwin.mycelium before a Mac takes it"
+  said="merge-gate: main as it stood at ${sha:0:12}, and all it held, passed"
+  said+=" every Linux check, those left for main among them, so a lock or a"
+  if ((mac)); then
+    echo "${said} node may take it, and a Mac built it."
+  else
+    echo "${said} node may take it. No Mac built it, so no Mac takes it until" \
+      "checks.aarch64-darwin.mycelium is built there."
   fi
-  echo "merge-gate: ${sha:0:12} is on main and every Linux check passed there," \
-    "those left for main among them, so a lock or a node may take it. ${mac^}."
   exit 0
 fi
 if ! git merge-base --is-ancestor "${main}" "${sha}"; then
@@ -434,13 +461,13 @@ fi
 
 printf '%s' "${let_rise}"
 
-if [[ ${mac} == No* ]]; then
+if ((mac)); then
+  echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
+    "passed there, and a Mac built it."
+else
   echo "merge-gate: ${sha:0:12} holds main and every check a merge waits for" \
     "passed there. No Mac built it: say so in the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
-else
-  echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
-    "passed there, and a Mac built it."
 fi
 lacking "${after[@]}"
 if ((${#missing[@]} > 0)); then
