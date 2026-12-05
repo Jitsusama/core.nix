@@ -94,6 +94,7 @@ mod reads;
 mod runs;
 #[cfg(test)]
 mod scratch;
+mod sent;
 mod there;
 mod turn;
 mod whole;
@@ -109,6 +110,7 @@ use checks::Derivations;
 use evaluating::{derivations, evaluated, names, pure};
 use quarantine::Held;
 use runs::Run;
+use sent::Went;
 use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Exit, Failure, Pen, flags};
 
@@ -118,10 +120,6 @@ const REPOSITORY: &str = "https://github.com/Jitsusama/core.nix";
 
 /// The base a run compares with unless told otherwise.
 const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
-
-/// What `nix-offload there --changed` exits with when nowhere else took the
-/// run, so it runs here.
-const NOT_TAKEN: i32 = 75;
 
 /// What nix-offload ends a run with when no builder answered while a
 /// lender runs, so nothing was evaluated anywhere.
@@ -288,10 +286,18 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     if !untracked.is_empty() {
         eprintln!("changed-checks: Nix doesn't read files git doesn't know:\n{untracked}");
     }
-    match elsewhere(options, &root, &base, &system).map_err(broke)? {
-        Some(0) => return Ok(()),
-        Some(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
-        None => {}
+    match sent::elsewhere(options, &root, &base, &system).map_err(broke)? {
+        Went::Ended(0) => return Ok(()),
+        Went::Ended(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
+        Went::TurnedAway => {
+            return Err(Failure::new(
+                Exit::TryAgain,
+                "this machine builds for itself and turned the run away, so nothing was run \
+                 here",
+            )
+            .because("take it where nix-offload said, above"));
+        }
+        Went::Nowhere => {}
     }
     // Asked to, or the far side's run, which runs where it was sent.
     let here = options.here || env::var_os(HERE).is_some();
@@ -374,16 +380,18 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
     let system = busiest_system(&format!("git+file://{root}"))?;
     let options = Options::parse(std::iter::once("--keep-base".to_owned()))
         .map_err(|failure| failure.what)?;
-    Ok(match elsewhere(&options, &root, head, &system)? {
-        Some(0) => true,
+    Ok(match sent::elsewhere(&options, &root, head, &system)? {
+        Went::Ended(0) => true,
         // No builder answered while a lender runs, as when a switch
         // replaces one, or a builder the keep is counted on lacks its
-        // record: either is sent again in minutes.
-        Some(UNANSWERED) => false,
-        Some(_) => return Err("the far side's run failed".to_owned()),
+        // record: either is sent again in minutes. So is a machine that
+        // builds for itself, having waited its longest for a turn and
+        // given up.
+        Went::Ended(UNANSWERED) | Went::TurnedAway => false,
+        Went::Ended(_) => return Err("the far side's run failed".to_owned()),
         // Not sent at all, for a reason that holds as long as the head
         // does, so it waits as long as a failure.
-        None => return Err("it wasn't sent to a builder".to_owned()),
+        Went::Nowhere => return Err("it wasn't sent to a builder".to_owned()),
     })
 }
 
@@ -415,109 +423,6 @@ fn this_system() -> String {
         os => os,
     };
     format!("{}-{os}", std::env::consts::ARCH)
-}
-
-/// The run sent to another machine by `nix-offload there --changed`, its
-/// exit, or none when it runs here: asked to, already the far side's, a
-/// base whose merge base origin's main doesn't hold, a nix-offload that
-/// doesn't take it, edits not yet in a commit, or nowhere that took it. A
-/// run that only keeps a base is never worth a builder of its own, so it
-/// goes only to one that stands, and needs a nix-offload that takes
-/// `--never-ask`.
-fn elsewhere(
-    options: &Options,
-    root: &str,
-    base: &str,
-    system: &str,
-) -> Result<Option<u8>, String> {
-    if options.here || env::var_os(HERE).is_some() {
-        return Ok(None);
-    }
-    // The far side fetches origin's main, so it has any commit main holds,
-    // and the merge base is what the comparison starts from either way.
-    let holds = Command::new("git")
-        .args(["-C", root, "merge-base", "--is-ancestor", base, ORIGIN_MAIN])
-        .status()
-        .is_ok_and(|status| status.success());
-    if options.base != ORIGIN_MAIN && !holds {
-        eprintln!(
-            "changed-checks: origin's main doesn't hold {}, so the run isn't sent",
-            base.get(..12).unwrap_or(base)
-        );
-        return Ok(None);
-    }
-    let takes = Command::new("nix-offload")
-        .args(["there", "--takes"])
-        .stderr(std::process::Stdio::null())
-        .output();
-    let wanted: &[&str] = if options.keep_base {
-        &["changed", "never-ask"]
-    } else {
-        &["changed"]
-    };
-    let words = match &takes {
-        Ok(takes) if takes.status.success() => String::from_utf8_lossy(&takes.stdout).into_owned(),
-        _ => String::new(),
-    };
-    let takes_it = wanted
-        .iter()
-        .all(|word| words.lines().any(|line| line == *word));
-    if !takes_it {
-        eprintln!("changed-checks: this machine's nix-offload doesn't take the run");
-        return Ok(None);
-    }
-    // The far side checks a commit, so edits not yet in one would be passed
-    // over for the last commit's checks.
-    if clean_commit()?.is_none() {
-        eprintln!("changed-checks: uncommitted changes aren't sent; commit to send the run");
-        return Ok(None);
-    }
-    // A base is given as its merge base's commit, which a ref named only
-    // here, such as a branch, wouldn't be on the far side.
-    let mut given = Vec::new();
-    let mut each = options.given.iter();
-    while let Some(word) = each.next() {
-        // Going first is asked of nix-offload, never of the far side's run.
-        if word == "--first" {
-            continue;
-        }
-        given.push(word.clone());
-        if word == "--base" {
-            each.next();
-            given.push(base.to_owned());
-        }
-    }
-    let cgroup = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
-    let first = match first::first(options.first, &words, &cgroup) {
-        first::First::Yes => true,
-        first::First::No => false,
-        first::First::Refused(why) => {
-            eprintln!("changed-checks: {why}");
-            false
-        }
-    };
-    // The far side may be another system, which would name its own.
-    if options.system.is_none() {
-        given.extend(["--system".to_owned(), system.to_owned()]);
-    }
-    eprintln!("changed-checks: sending the run elsewhere; --here runs it on this machine");
-    let status = Command::new("nix-offload")
-        .arg("there")
-        .args(options.keep_base.then_some("--never-ask"))
-        .args(first.then_some("--first"))
-        .arg("--changed")
-        .args(&given)
-        .current_dir(root)
-        .status()
-        .map_err(|error| format!("running nix-offload: {error}"))?;
-    Ok(match status.code() {
-        Some(NOT_TAKEN) => {
-            eprintln!("changed-checks: no builder took the run");
-            None
-        }
-        Some(code) => Some(u8::try_from(code).unwrap_or(1)),
-        None => Some(1),
-    })
 }
 
 /// Compare the working tree's checks with the base's, noting in the run

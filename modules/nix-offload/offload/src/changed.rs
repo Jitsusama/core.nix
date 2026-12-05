@@ -85,6 +85,12 @@ pub fn evaluating_longest() -> Duration {
 /// sends itself on, and so the far side's slices treat it as other work.
 const HERE: &str = "CHANGED_CHECKS_HERE=1 WORK_RUNS_ELSEWHERE=1";
 
+/// What starts the far side's changed-checks without the folder its
+/// shell's checkout goes under ([`UNDER`]), which the shell alone reads:
+/// handed on, a run that changed-checks or a build of its started would
+/// keep its files there.
+const UNHANDED: &str = "env -u NIX_OFFLOAD_CHECKOUTS";
+
 /// The folder a checkout is made under, as the shell that makes it reads
 /// it: `/tmp`, unless the shell was given another, as one run on a
 /// machine that builds for itself is (`itself::CHECKOUTS`), whose
@@ -196,7 +202,7 @@ pub fn sending(
     };
     Sending {
         command: format!(
-            "{checkout}{told}{HERE} {first}{} {}",
+            "{checkout}{told}{HERE} {first}{UNHANDED} {} {}",
             own.map_or_else(|| "nix run .#changed-checks --".to_owned(), there::quoted),
             words.join(" ")
         ),

@@ -384,6 +384,42 @@ mod tests {
     }
 
     #[test]
+    fn a_lock_let_through_stands_as_its_input_whatever_its_nodes_key() {
+        // #8100's council, F27, F34, F42 and F48: Nix keys the root's
+        // mycelium `mycelium_2` once another input locks a mycelium of its
+        // own, and the lock then stood as `lock:mycelium_2`, an area no
+        // line of must-run.txt names, so it merged with no VM test asked.
+        let keyed_apart = |rev: &str| {
+            serde_json::json!({
+                "nodes": {
+                    "root": { "inputs": { "mycelium": "mycelium_2", "tool": "tool" } },
+                    "mycelium": { "locked": { "rev": "the tool's own" } },
+                    "mycelium_2": { "locked": { "rev": rev } },
+                    "tool": { "locked": { "rev": "t" }, "inputs": { "mycelium": "mycelium" } },
+                },
+                "root": "root",
+                "version": 7,
+            })
+            .to_string()
+        };
+        let (left, said) = lock_decided(
+            vec![lock::LOCK.to_owned()],
+            side(keyed_apart("a"), Some("mycelium\n")),
+            side(keyed_apart("b"), Some("mycelium\n")),
+        );
+        assert_eq!(
+            left,
+            vec![rules::lock_of("mycelium")],
+            "a lock let through didn't stand as the input the root names: {said:?}"
+        );
+        assert!(
+            said.as_deref()
+                .is_some_and(|said| !said.contains("mycelium_2")),
+            "it names the node's key, which no list holds: {said:?}"
+        );
+    }
+
+    #[test]
     fn a_lock_moving_only_mycelium_still_runs_the_window_test_first() {
         // On 4 December mycelium 966b4e1c merged with every VM test left
         // for the net, which then failed the test of a session moving
@@ -403,14 +439,27 @@ mod tests {
             vec![window],
             "a mycelium lock doesn't run the window test alone before it merges"
         );
+        // #8100's council, F29 and F33: with no gate's record the answer
+        // was the same whatever the lock left. A gate that passed at the
+        // head leaves one, and before 4 December `needs` then said no at
+        // once, the lock's input touching no area.
         assert!(
             !nothing_asked(
                 &[],
                 &rules::first(&rules::areas(), &left, None, None),
-                None,
+                Some(""),
                 true
             ),
-            "a mycelium lock answered no before asking what moved"
+            "a mycelium lock with a passed gate's record answered no, its input touching no area"
+        );
+        assert!(
+            nothing_asked(
+                &[],
+                &rules::first(&rules::areas(), &[], None, None),
+                Some(""),
+                true
+            ),
+            "a lock leaving nothing, with a passed gate's record, should still answer no at once"
         );
     }
 
