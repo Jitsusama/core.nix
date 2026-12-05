@@ -4625,6 +4625,9 @@ words hold one of `words` in any case, needs each of `needs`. Folders
 are judged within home as it is on disk too, through any link home is
 reached by, and home itself names no work. A rule not in the shape
 this build reads is left out, and the node's log says which and why.
+A rule naming `cores`, here or in `prefers_in`, is left out so: cores
+are a run's need, and a sprout naming them would be refused as it
+starts (below), in words naming no rule.
 Only a sprout placement chooses for gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
@@ -4900,8 +4903,9 @@ be turned away there, and one placed without it is no more likely to
 be taken.
 
 A machine hasn't said where it says no cores; where its room says no
-runs in hand, or wasn't said in the last three minutes; where a run
-running said no cores and the machine counts no cores busy, as one
+runs in hand, or wasn't said within three minutes of now, either way,
+so one dated ahead by a clock that runs fast is still heard; where a
+run running said no cores and the machine counts no cores busy, as one
 does that declares its cores, says no share, or says one measured more
 than three minutes from now or at no time it says; or where a run
 waiting said none, or its harness doesn't say what those waiting said.
@@ -4910,9 +4914,10 @@ goes first to a machine known to have the cores, and otherwise where
 it would with none named, a machine known to lack them ranking with
 one that hasn't said. A machine out of reach or stopped is passed for
 that alone, whatever its room last said of its cores, so work that may
-wait still waits for it, unless no return gives it them: it lacks a
-count past all its cores, and hasn't said where it says no cores or
-its room last said no runs in hand. No machine is made for cores: an
+wait still waits for it, unless no return gives it them: it hasn't
+said where it says no cores or its room last said no runs in hand,
+whatever count is asked, and otherwise lacks a count past all its
+cores. No machine is made for cores: an
 offer hasn't said, since the machine made of it says no runs in hand.
 A count of none, or one that is no whole number, is refused as it is
 read by the node, and `--need cores=` refuses one written in anything

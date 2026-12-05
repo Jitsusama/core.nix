@@ -356,7 +356,8 @@ pub struct NeedsIn {
     /// says, each standing on its own rather than inside a longer word.
     #[serde(default)]
     pub words: Vec<String>,
-    /// What such work needs.
+    /// What such work needs, no cores among it ([`no_cores`]).
+    #[serde(deserialize_with = "no_cores")]
     pub needs: Vec<Need>,
 }
 
@@ -578,10 +579,28 @@ fn preferences_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Pre
     listed(said, "prefers_in")
 }
 
+/// What a rule says its work needs or would rather, read only where it
+/// names no cores. Cores are a run's need, and a rule is of work that
+/// starts a session, which is refused wherever it names them
+/// (PROTOCOL.md, "Placement"): read whole, the rule would have every
+/// sprout it matches refused at its start in words naming neither the
+/// rule nor its folder, so it is left out here instead, said with its
+/// place in the list as any rule not read is.
+fn no_cores<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Need>, D::Error> {
+    let named = Vec::<Need>::deserialize(said)?;
+    if named.iter().any(|need| matches!(need, Need::Cores(_))) {
+        return Err(serde::de::Error::custom(
+            "cores are a run's need, and a rule is of work that starts a session, which \
+             names none",
+        ));
+    }
+    Ok(named)
+}
+
 /// What a rule of what work would rather prefers, read only where it
-/// prefers something.
+/// prefers something and no cores ([`no_cores`]).
 fn some_preferred<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Need>, D::Error> {
-    let prefers = Vec::<Need>::deserialize(said)?;
+    let prefers = no_cores(said)?;
     if prefers.is_empty() {
         return Err(serde::de::Error::custom(
             "a rule preferring nothing is no preference",

@@ -2146,10 +2146,10 @@ fn cores_of(machine: &Machine) -> Option<u32> {
 }
 
 /// Whether `machine`, away now, could have `asked` of its cores free
-/// once it is back: not where it has fewer in all, unknown where it
-/// says no cores or its room last said no runs in hand, as it then
-/// never may, and otherwise it could, whatever its room last said of
-/// them.
+/// once it is back: unknown where it says no cores or its room last
+/// said no runs in hand, as it then never may, whatever count is asked;
+/// not where it has fewer in all; and otherwise it could, whatever its
+/// room last said of them.
 fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
     let cores = cores_of(machine)?;
     machine.room.as_ref()?.in_hand?;
@@ -2158,7 +2158,9 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
 
 /// How many of `machine`'s cores are busy as of `now`, counted whole as
 /// a queue counts its load, so part of a busy core takes none: the share
-/// busy of those it shows. None where it says no share, or one that is
+/// busy of those it shows, one below none read as none busy, since a
+/// share is a peer's word and less than none would give back cores its
+/// runs said. None where it says no share, or one that is
 /// no number, where it shows no cores, or where the share was measured
 /// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
 /// either way, or at no time it says. None too of a machine that
@@ -2175,7 +2177,7 @@ fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
         return None;
     }
     let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
-    Some((busy * f64::from(machine.cpu.cores?)).floor())
+    Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
 /// Whether a machine `declared` so reaches `network`: always, as its
