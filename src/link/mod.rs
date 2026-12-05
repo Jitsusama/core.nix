@@ -6988,8 +6988,9 @@ mod tests {
         .await;
         assert!(
             waited.is_ok(),
-            "{} didn't come to hold {text:?} within {PATIENCE:?}",
-            path.display()
+            "{} didn't come to hold {:?} within {PATIENCE:?}",
+            path.display(),
+            text.chars().take(80).collect::<String>()
         );
     }
 
@@ -7417,11 +7418,13 @@ mod tests {
         taking.abort();
         let _ = giving.await;
         let _ = taking.await;
-        // What skiff's link to tern kept, once tern holds `file` saying
-        // `text` and its end has gone.
-        let kept_once_tern_holds = async |file: PathBuf, text: String| {
+        // What skiff's link to tern kept, once tern holds each of
+        // `files` saying its text and its end has gone.
+        let kept_once_tern_holds = async |files: &[(PathBuf, &str)]| {
             let (passing, reaching) = with_worker(&tern, "tern");
-            until_file(&file, &text).await;
+            for (file, text) in files {
+                until_file(file, text).await;
+            }
             reaching.abort();
             let _ended = tokio::time::timeout(PATIENCE, passing)
                 .await
@@ -7431,7 +7434,7 @@ mod tests {
         };
         // Kestrel is a worker skiff has heard of by now, and the README
         // is skiff's own: no worker changed it.
-        let tally = kept_once_tern_holds(readme("tern"), "# Given\n".to_owned()).await;
+        let tally = kept_once_tern_holds(&[(readme("tern"), "# Given\n")]).await;
         assert!(
             tally["kinds"]["Share"]["bytes"]
                 .as_u64()
@@ -7443,26 +7446,40 @@ mod tests {
             None,
             "what skiff wrote itself is not sent between workers: {tally}"
         );
+        // Round judge-20261205T045916367-000050 (F1): nothing read off
+        // a running link that it counted at all.
+        assert_eq!(
+            tally["worker"], true,
+            "a link to a worker says it counted, where it counted none: {tally}"
+        );
 
-        // More than three pieces, so it crosses a piece to a frame.
+        // Four pieces, so it crosses a piece to a frame, and a file
+        // short enough to cross whole (the same round, F3).
         let begun = "begun on kestrel\n".repeat(12_000);
-        let notes = |machine: &str| readme(machine).with_file_name("attachments/notes.md");
-        std::fs::create_dir_all(notes("kestrel").parent().expect("a folder")).expect("made");
-        std::fs::write(notes("kestrel"), &begun).expect("its notes begun");
+        let short = "begun short on kestrel\n";
+        let notes =
+            |machine: &str, file: &str| readme(machine).with_file_name("attachments").join(file);
+        std::fs::create_dir_all(notes("kestrel", "")).expect("made");
+        std::fs::write(notes("kestrel", "notes.md"), &begun).expect("its notes begun");
+        std::fs::write(notes("kestrel", "short.md"), short).expect("its short notes begun");
         shared("kestrel");
 
         let _with_kestrel = with_worker(&kestrel, "kestrel");
-        let tally = kept_once_tern_holds(notes("tern"), begun.clone()).await;
+        let tally = kept_once_tern_holds(&[
+            (notes("tern", "notes.md"), &begun),
+            (notes("tern", "short.md"), short),
+        ])
+        .await;
         let between = &tally["between"]["Share"];
-        assert!(
-            between["bytes"]
-                .as_u64()
-                .is_some_and(|bytes| usize::try_from(bytes).is_ok_and(|bytes| bytes >= begun.len())),
-            "the link says it sent every byte of another worker's file on to a worker: {tally}"
+        assert_eq!(
+            between["frames"], 5,
+            "each of the four pieces and the file that crossed whole counted: {tally}"
         );
+        // A piece's bytes cross as base64, four for every three.
+        let least = (begun.len().div_ceil(3) + short.len().div_ceil(3)) * 4;
         assert!(
-            between["frames"].as_u64().is_some_and(|frames| frames > 1),
-            "each piece of it counted: {tally}"
+            between["bytes"].as_u64() >= u64::try_from(least).ok(),
+            "the link says it sent every byte of a worker's files on, {least} at least: {tally}"
         );
     }
 
@@ -8365,6 +8382,77 @@ mod tests {
         assert!(
             bytes(&to_tern["passed"]["Presence"]) > 0 && to_tern.get("between").is_none(),
             "what goes to a peer is passed on, and never between workers: {to_tern}"
+        );
+        assert!(
+            to_kestrel["worker"] == true && to_tern.get("worker").is_none(),
+            "only a worker's link says it counted: {to_kestrel} {to_tern}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_counts_a_session_between_workers_only_while_a_worker_has_it() {
+        // Proves what moves of a session counts as between workers by
+        // whose the session is as each change goes, not whose it was
+        // first: skiff tells kestrel, a worker, of a session living on
+        // wren, another worker, which then stands as tern's, a peer's,
+        // as wren's once more, and at last as skiff's own, its fence
+        // moving each time. Only the fence that moved while a worker
+        // had it, and its coming back to one, count. Round
+        // judge-20261205T045916367-000050 (F2) found nothing that
+        // followed a session past its first presence. A link says
+        // whose a session has become only as it next looks over what
+        // it holds, ten seconds on, so the clock here is the test's.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel) = (Memory::default(), Memory::default());
+        skiff.mark_worker("wren", true);
+        let body = |fence: &str| json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": [], "fence": fence});
+        let told = |fence: &'static str, from: Option<&'static str>| {
+            until(&kestrel, move |store| {
+                store.presences().iter().any(|presence| {
+                    presence.session == "wren01"
+                        && presence.body["fence"] == fence
+                        && presence
+                            .body
+                            .get(stubs::RELAYED_FROM)
+                            .and_then(Value::as_str)
+                            == from
+                })
+            })
+        };
+        skiff.start_elsewhere("wren01", "wren", body("none"));
+        let (to_kestrel, kestrel_end) = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        told("none", Some("wren")).await;
+        skiff.start_elsewhere("wren01", "wren", body("strict"));
+        told("strict", Some("wren")).await;
+        // To a peer, and a fence moved while the peer has it.
+        skiff.start_elsewhere("wren01", "tern", body("strict"));
+        told("strict", Some("tern")).await;
+        skiff.start_elsewhere("wren01", "tern", body("none"));
+        told("none", Some("tern")).await;
+        // Back to the worker, then skiff's own, and a fence moved then.
+        skiff.start_elsewhere("wren01", "wren", body("none"));
+        told("none", Some("wren")).await;
+        skiff.start_here("wren01", body("none"), true);
+        told("none", None).await;
+        skiff.start_here("wren01", body("strict"), true);
+        told("strict", None).await;
+
+        kestrel_end.abort();
+        let _ended = tokio::time::timeout(PATIENCE, to_kestrel)
+            .await
+            .expect("skiff's end ends");
+        let kept = skiff.tally("kestrel").expect("the link kept a tally");
+        let kept = serde_json::to_value(&kept).expect("a tally writes");
+        let frames = |counts: &Value| {
+            ["Presence", "Patch"]
+                .map(|kind| counts[kind]["frames"].as_u64().unwrap_or_default())
+                .iter()
+                .sum::<u64>()
+        };
+        assert_eq!(
+            (frames(&kept["kinds"]), frames(&kept["between"])),
+            (7, 3),
+            "of the seven times the session was told, three were of a worker's: {kept}"
         );
     }
 

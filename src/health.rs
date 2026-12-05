@@ -750,6 +750,17 @@ mod tests {
                 tallied: |machine: &str| Some(kept(machine)),
             },
         );
+        let named: Vec<&str> = line["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|link| link["machine"].as_str())
+            .collect();
+        assert_eq!(
+            named,
+            ["kestrel", "osprey", "tern", "wren"],
+            "links by name"
+        );
         assert_eq!(
             line["links"][0]["sent"]["betweenWorkers"],
             json!({
@@ -764,7 +775,7 @@ mod tests {
         assert_eq!(
             line["links"][1]["sent"]["betweenWorkers"],
             json!({"frames": 0, "bytes": 0, "kinds": {}}),
-            "a worker's link that sent nothing of another worker's says none went: {line}"
+            "a worker's link that counted nothing of another worker's says none: {line}"
         );
         assert_eq!(
             line["links"][2]["sent"].get("betweenWorkers"),
@@ -783,6 +794,46 @@ mod tests {
             }),
             "the line sums what the links sent between workers: {line}"
         );
+    }
+
+    // Round judge-20261205T045916367-000050 (F1): nothing read the
+    // line's own sum where a worker's link had counted none.
+    #[test]
+    fn a_line_sums_a_workers_link_that_counted_nothing_between_workers_as_none() {
+        let machines = ["skiff", "osprey", "tern"].map(|name| machine(name, Readiness::Ready));
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let kept = |worker: bool| -> Tally {
+            let shares = json!({"Share": {"frames": 2, "bytes": 8_000}});
+            serde_json::from_value(json!({"since": 5, "kinds": shares, "worker": worker}))
+                .expect("a tally")
+        };
+        // What the line sums as sent between workers where `workers`
+        // are the links whose far end is one.
+        let summed = |workers: &[&str]| {
+            let line = line(
+                &read,
+                &Kept {
+                    ended: |_: &str| 0,
+                    refused: |_: &str| None,
+                    linked: |_: &str| None,
+                    tallied: |machine: &str| Some(kept(workers.contains(&machine))),
+                },
+            );
+            line["sent"].get("betweenWorkers").cloned()
+        };
+        assert_eq!(
+            summed(&["osprey"]),
+            Some(json!({"frames": 0, "bytes": 0, "kinds": {}})),
+            "a worker's link that counted none and a peer's sum to none counted"
+        );
+        assert_eq!(summed(&[]), None, "and peers' links alone to nothing said");
     }
 
     #[test]
