@@ -837,18 +837,20 @@ pub async fn hold(
                 // Only a parked program woken resumes; one restarting
                 // never stopped.
                 let mut resuming = None;
+                let mut woke = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
-                    let woke = told.before(woken_within(parked, &terminal, &files, again));
+                    let waking = told.before(woken_within(parked, &terminal, &files, again));
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
-                    let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
+                    let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
                     else {
                         break 'held (status, files.marked_for(0));
                     };
+                    woke = woken;
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
-                    resuming = woken.then(|| Resuming::at(Instant::now()));
+                    resuming = woken.map(|_| Resuming::at(Instant::now()));
                     shown.started();
                     shown.show(FOCUS_OFF);
                 }
@@ -859,6 +861,23 @@ pub async fn hold(
                 // later start; the one named for it wins.
                 let its_own = named(&files.naming);
                 command = named(&files.chosen).or(its_own).unwrap_or(command);
+                // A word that woke it waits its turn, as a first start does,
+                // so a word to every session starts a few at a time.
+                if woke == Some(Woke::Word)
+                    && let Some(node) = holding.node
+                    && let Some(session) = turn::resumed(&command)
+                {
+                    let waited = told.before(its_turn(node, &session, &terminal, &shown, &files));
+                    if joining_until(waited, &socket, &mut joined, &serving)
+                        .await
+                        .is_none()
+                    {
+                        break 'held (status, files.marked_for(0));
+                    }
+                    if let Some(resuming) = &mut resuming {
+                        resuming.finished("turn");
+                    }
+                }
                 // Heard from before it starts, so its first drawing is.
                 let drawn = shown.drew.subscribe();
                 let started = start(&command, terminal.size());
@@ -957,16 +976,21 @@ fn keeps(holding: &Holding<'_>, ended: &Outcome) {
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed
 /// in a joined window starts it now, each window joining meanwhile told
-/// that it waits, and every window told once it is reopening.
+/// that it waits, and every window told once it is reopening. Only a key
+/// starts it sooner: a wake file or a steer is a word sent to it, and a
+/// word to every session would start them all at once.
 async fn its_turn(node: &Path, session: &str, terminal: &Terminal, shown: &Shown, files: &Files) {
-    let parked = terminal.parks();
+    let mut parked = terminal.parks();
     shown.says(WAITING_LINE);
     tokio::select! {
         () = turn::wait(node, session) => {}
-        () = woken(parked, terminal, &files.waking, &files.steering) => {}
+        _ = parked.wait_for(|parked| !*parked) => {}
     }
     // Its turn may have come while it watched for a key.
     terminal.parked.send_replace(false);
+    // A wake written as it waited is spent with its turn: left there, it
+    // would read as the program's own at its next park, and restart it.
+    let _ = fs::remove_file(&files.waking);
     shown.says(REOPENING_LINE);
 }
 
@@ -1116,23 +1140,22 @@ fn stands_parked(record: &Record, shown: &Shown, line: &'static [u8]) {
 
 /// Waits as [`woken`] does, or until `after` has passed, if given: a
 /// program whose pi host is gone tries again by itself, as the host may
-/// be back. Whether it was woken, rather than trying again by itself,
+/// be back. What woke it, or nothing where it tries again by itself,
 /// which is no resume.
 async fn woken_within(
     parked: watch::Receiver<bool>,
     terminal: &Terminal,
     files: &Files,
     after: Option<Duration>,
-) -> bool {
+) -> Option<Woke> {
     let Some(after) = after else {
-        woken(parked, terminal, &files.waking, &files.steering).await;
-        return true;
+        return Some(woken(parked, terminal, &files.waking, &files.steering).await);
     };
     tokio::select! {
-        () = woken(parked, terminal, &files.waking, &files.steering) => true,
+        woke = woken(parked, terminal, &files.waking, &files.steering) => Some(woke),
         () = tokio::time::sleep(after) => {
             terminal.parked.send_replace(false);
-            false
+            None
         }
     }
 }
@@ -1372,13 +1395,14 @@ async fn joining_until<T, Serving: Future<Output = ()> + Send + 'static>(
 /// Waits while the program is `parked`, as [`Terminal::parks`] answered,
 /// until a key is typed in a joined terminal, the file `waking` appears,
 /// or a steer that wakes it lands in an inbox it named in `steering`,
-/// then spends the wake. A key typed since it parked wakes it at once.
+/// then spends the wake, answering which it was. A key typed since it
+/// parked wakes it at once, and counts as the key however else it woke.
 async fn woken(
     mut parked: watch::Receiver<bool>,
     terminal: &Terminal,
     waking: &Path,
     steering: &Path,
-) {
+) -> Woke {
     let steers = Steers::read(steering);
     let (mut watching, mut heard) = steers
         .as_ref()
@@ -1407,10 +1431,25 @@ async fn woken(
             }
         }
     }
-    terminal.parked.send_replace(false);
+    let woke = if terminal.parked.send_replace(false) {
+        Woke::Word
+    } else {
+        Woke::Key
+    };
     // The wake is spent once it has woken the program. One that can't be
     // taken away would only wake it again at its next park.
     let _ = fs::remove_file(waking);
+    woke
+}
+
+/// What woke a parked program.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Woke {
+    /// A key typed in a joined window, which starts it now.
+    Key,
+    /// Its wake file, or a steer landing in an inbox it named: a word
+    /// sent to it, which waits its turn where its node gives turns.
+    Word,
 }
 
 /// What the watch of a parked program's inboxes hears next; never, for a
@@ -3706,6 +3745,202 @@ mod tests {
         // The key that started it is spent, as a parked program's wake is.
         window.types("echo typed $((6 * 7))\r").await;
         window.sees("typed 42").await;
+    }
+
+    /// A stand-in node giving turns as a test adds places: each ask is
+    /// counted and waits for a place.
+    struct Turnstile {
+        asked: Arc<AtomicUsize>,
+        places: Arc<tokio::sync::Semaphore>,
+    }
+
+    /// A [`Turnstile`] at `socket`, with no place to give yet.
+    fn turnstile(socket: &Path) -> Turnstile {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node's socket binds");
+        let turnstile = Turnstile {
+            asked: Arc::default(),
+            places: Arc::new(tokio::sync::Semaphore::new(0)),
+        };
+        let (asked, places) = (turnstile.asked.clone(), turnstile.places.clone());
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                tokio::spawn(gives_a_turn(stream, asked.clone(), places.clone()));
+            }
+        });
+        turnstile
+    }
+
+    /// Answers the ask on `stream` once a place is free for it. A holder
+    /// that stops waiting hangs up, and takes no place.
+    async fn gives_a_turn(
+        stream: UnixStream,
+        asked: Arc<AtomicUsize>,
+        places: Arc<tokio::sync::Semaphore>,
+    ) {
+        use tokio::io::AsyncBufReadExt;
+        let (reading, mut writing) = stream.into_split();
+        let mut lines = tokio::io::BufReader::new(reading).lines();
+        if !matches!(lines.next_line().await, Ok(Some(_))) {
+            return;
+        }
+        asked.fetch_add(1, Ordering::SeqCst);
+        tokio::select! {
+            place = places.acquire() => {
+                if let Ok(place) = place {
+                    place.forget();
+                    let _ = writing.write_all(b"{\"Ok\":\"Turn\"}\n").await;
+                }
+            }
+            _ = lines.next_line() => {}
+        }
+    }
+
+    /// Whether the one program held in `dir` runs, rather than being
+    /// parked or waiting its turn.
+    fn runs_in(dir: &Path) -> bool {
+        listed(dir).first().is_some_and(|one| !one.parked)
+    }
+
+    /// Waits until `count` of the programs held in `dirs` run.
+    async fn run_in(dirs: &[PathBuf], count: usize) {
+        let mut look = tokio::time::interval(Duration::from_millis(20));
+        tokio::time::timeout(PATIENCE, async {
+            while dirs.iter().filter(|dir| runs_in(dir)).count() != count {
+                look.tick().await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("{count} of them never ran at once"));
+    }
+
+    // 5 December: a word sent to every session woke 11 to 16 parked pi
+    // at once, three times over, and the machine's load reached 70 to 78.
+    #[tokio::test]
+    async fn parked_programs_woken_together_each_wait_their_turn_and_a_key_starts_one_now() {
+        // Two more than a node lets through at once.
+        const WOKEN: usize = 6;
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let node = root.path().join("work.sock");
+        let turns = turnstile(&node);
+        let mut dirs = Vec::new();
+        let mut windows = Vec::new();
+        let mut holders = Vec::new();
+        for at in 0..WOKEN {
+            let folder = root.path().join(at.to_string());
+            fs::create_dir(&folder).expect("its folder is made");
+            let (dir, held, holder) = holding_in(
+                &folder,
+                Vec::new(),
+                Given(Vec::new()),
+                vec!["sh".to_owned()],
+                Some(node.clone()),
+            )
+            .await;
+            let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+            // It names what resumes it as it parks, as a pi does.
+            window
+                .types(&format!(
+                    concat!(
+                        r#"printf '%s' '["sh","-c","echo resumed-$1; exec sh","--session","s-{}"]'"#,
+                        " > \"$MYCELIUM_AGAIN\"; exit 75\r",
+                    ),
+                    at
+                ))
+                .await;
+            window.sees("Parked").await;
+            dirs.push(dir);
+            windows.push(window);
+            holders.push((held, holder));
+        }
+        for (dir, (held, _)) in dirs.iter().zip(&holders) {
+            fs::write(wake(dir, &held.id), b"{}").expect("its wake is written");
+        }
+
+        // Each asks its node before it starts.
+        let mut look = tokio::time::interval(Duration::from_millis(20));
+        tokio::time::timeout(PATIENCE, async {
+            while turns.asked.load(Ordering::SeqCst) < WOKEN {
+                assert!(
+                    !dirs.iter().any(|dir| runs_in(dir)),
+                    "a woken program started before it asked its node for a turn"
+                );
+                look.tick().await;
+            }
+        })
+        .await
+        .expect("each woken program asks its node for a turn");
+
+        // Only those given a turn start, however long the rest wait.
+        turns.places.add_permits(WOKEN - 2);
+        run_in(&dirs, WOKEN - 2).await;
+        tokio::time::sleep(WAKE_LOOK * 2).await;
+        let waiting: Vec<usize> = (0..WOKEN).filter(|at| !runs_in(&dirs[*at])).collect();
+        assert_eq!(waiting.len(), 2, "two still wait their turn: {waiting:?}");
+        let turned = (0..WOKEN)
+            .find(|at| !waiting.contains(at))
+            .expect("one was given its turn");
+        windows[turned].sees(&format!("resumed-s-{turned}")).await;
+        // Its wait is a step of its resume, as a first start's is.
+        let kept = resumes_kept(&root.path().join(turned.to_string()), 1).await;
+        assert_eq!(
+            (kept[0].act, kept[0].subject.clone()),
+            (Act::Resume, format!("s-{turned}")),
+            "{kept:?}"
+        );
+        assert_eq!(steps_of(&kept[0]), ["turn", "start", "drawn"], "{kept:?}");
+
+        // A key typed in a window starts its program now, with no turn.
+        let keyed = waiting[0];
+        windows[keyed].sees("Waiting its turn").await;
+        windows[keyed].types("x").await;
+        windows[keyed].sees(&format!("resumed-s-{keyed}")).await;
+        run_in(&dirs, WOKEN - 1).await;
+        assert!(!runs_in(&dirs[waiting[1]]), "the last still waits");
+
+        // The one a key started left the queue, so the next place is the
+        // last one's.
+        turns.places.add_permits(1);
+        run_in(&dirs, WOKEN).await;
+        windows[waiting[1]]
+            .sees(&format!("resumed-s-{}", waiting[1]))
+            .await;
+        for (dir, (held, _)) in dirs.iter().zip(&holders) {
+            assert!(
+                !wake(dir, &held.id).exists(),
+                "each wake is spent once its program started"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_wake_file_starts_no_program_waiting_its_first_turn() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let node = root.path().join("work.sock");
+        let (go, _asked) = stand_in_node(&node);
+        let (dir, held, _holder) = holding_in(
+            root.path(),
+            Vec::new(),
+            Given(Vec::new()),
+            resuming(),
+            Some(node),
+        )
+        .await;
+        let mut window = Joined::join(socket(&dir, &held.id), FIRST_SIZE, None);
+        window.sees("Waiting its turn").await;
+
+        // Nothing says a holder looked and let it be, so the wake is
+        // given three of the holder's looks to start it, and mustn't.
+        let waking = wake(&dir, &held.id);
+        fs::write(&waking, b"{}").expect("the wake is written");
+        tokio::time::sleep(WAKE_LOOK * 3).await;
+        assert!(!runs_in(&dir), "a wake starts nothing before its turn");
+
+        let _ = go.send(());
+        window.sees("resumed-01a1-ab").await;
+        assert!(
+            !waking.exists(),
+            "the wake is spent with its turn, so its next park is no restart"
+        );
     }
 
     #[tokio::test]
