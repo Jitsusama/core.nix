@@ -31,7 +31,9 @@
 //! it answers this room for is that machine's to say, by its own
 //! record of what it gave the room, and never this node's. A node
 //! that hangs from no machine answers as before, that its index holds
-//! no such quest.
+//! no such quest. Only an id shaped as a quest's, and a document named
+//! as an index could list one, is asked of it, and the log names a
+//! quest only once that machine has answered for it.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -40,11 +42,12 @@ use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
 use super::super::hyphae::{Hyphae, KIND, Reading};
-use super::super::{Shared, write};
+use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::daemon;
 use crate::forage;
+use crate::share::ledger;
 use crate::store::Store;
 use crate::wire::Response;
 
@@ -150,11 +153,32 @@ async fn lender_of<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<A
     let Some(lender) = shared.lends_from.clone() else {
         return Ok(None);
     };
-    if !forage::is_quest_id(quest) {
+    // A word shaped as no quest's id is one that machine reaches
+    // nothing by, so it never hears it: this node refuses it as it
+    // always did.
+    if !ledger::is_quest(quest) {
         return Ok(None);
     }
     looked(&shared.hyphae).await?;
     Ok(shared.hyphae.record(quest).is_none().then_some(lender))
+}
+
+/// Whether `name` is a plain one shaped like no token, as an index
+/// names a quest's folder and a document's file.
+fn names(name: &str) -> bool {
+    forage::is_quest_id(name) && document::shape_of(name).is_none()
+}
+
+/// Whether `name` is one an index could list a document under: a
+/// quest's README or journey, or a plainly named `.md` file in one of
+/// its folders of documents. Anything else no record names, so no
+/// machine is asked for it.
+fn names_a_document(name: &str) -> bool {
+    let plain = |file: &str| file.strip_suffix(".md").is_some_and(names);
+    matches!(name, "README.md" | "JOURNEY.md")
+        || name
+            .split_once('/')
+            .is_some_and(|(kind, file)| forage::DOCUMENTS.contains(&kind) && plain(file))
 }
 
 /// What `lender`, the machine this node hangs from, answers for the
@@ -163,31 +187,39 @@ async fn lender_of<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<A
 /// Its answer is taken only as the quest's own, by its record's key;
 /// what it refuses, and what this node or its link refuses for it, is
 /// said as what came of asking it. As many are asked at once as the
-/// index gives turns for ([`Hyphae::asking`]), and the rest are told
-/// to ask again. The log says which hold asked for which quest, as it
-/// does of a read here.
+/// index gives turns for ([`Hyphae::asking`]); one past them waits
+/// its turn, and is told to ask again where none comes. The log says
+/// which hold read which quest of that machine once it has answered,
+/// and of one it refused only that one was, since its asker made the
+/// name.
 async fn elsewhere<S: Store>(
     shared: &Shared<S>,
     (lender, held): (&str, &str),
     quest: &str,
     document: Option<&str>,
 ) -> Reply {
-    let Some(_turn) = shared.hyphae.asking() else {
+    if document.is_some_and(|name| !names_a_document(name)) {
+        return Err("no quest's hypha names a document so".to_owned());
+    }
+    let Some(_turn) = shared.hyphae.asking().await else {
         return Err(format!(
             "this node is asking {lender} for as many quests as it asks at once; ask again"
         ));
     };
     let by = session_in(held);
-    let read = match document {
-        Some(_) => format!("asked {lender} for a document of {quest}"),
-        None => format!("asked {lender} for the record of {quest}"),
-    };
-    shared.hyphae.told_of(&by, &read);
     let unheld = |why: &str| {
-        format!("this node holds no {quest} and asked {lender}, the machine it hangs from: {why}")
+        let refused = format!("asked {lender} for a quest and was refused");
+        shared.hyphae.told_of(&by, &refused);
+        // The index's word and not the store's, which may hold a quest
+        // the index doesn't.
+        format!(
+            "this node's index holds no {quest}, so it asked {lender}, the machine it hangs \
+             from: {why}"
+        )
     };
     let answer = match shared.asks.hypha(lender, quest, document, &by).await {
         Ok(Response::Hypha(answer)) => *answer,
+        // No other answer is taken for a quest's ask, and why is said.
         Ok(_) => return Err(unheld(&format!("{lender} answered no quest"))),
         Err(why) => return Err(unheld(&why)),
     };
@@ -198,6 +230,11 @@ async fn elsewhere<S: Store>(
             "{lender} answered another quest than was asked"
         )));
     }
+    let read = match document {
+        Some(_) => format!("read a document of {quest} from {lender}"),
+        None => format!("read {lender}'s record of {quest}"),
+    };
+    shared.hyphae.told_of(&by, &read);
     Ok(Said::Hypha {
         record: answer.record,
         document: answer.document,
