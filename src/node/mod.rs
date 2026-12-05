@@ -16360,10 +16360,6 @@ fn refused_named(work: &Work, misses: &[Miss], key: &str) -> Option<String> {
         })
 }
 
-/// Runs what a client asks, writing where it runs and then what it says as
-/// it goes, each line written before the next is taken, so a client that
-/// reads slowly slows the run. A client that hangs up, or says anything
-/// more, stops it.
 /// The refusal of `work` that starts a session and names cores, needed
 /// or preferred, at every door that places one: asked, placed for an
 /// asker that starts it itself, relayed, or weighed ahead. Cores are
@@ -16378,6 +16374,10 @@ fn start_names_cores(work: &Work) -> Option<String> {
     })
 }
 
+/// Runs what a client asks, writing where it runs and then what it says as
+/// it goes, each line written before the next is taken, so a client that
+/// reads slowly slows the run. A client that hangs up, or says anything
+/// more, stops it.
 async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,
