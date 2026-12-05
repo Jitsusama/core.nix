@@ -27778,6 +27778,21 @@ mod tests {
             Some(json!({CHILD: ["wren"]})),
             "what it shares is said again as a quest's set changes, whole"
         );
+        // A quest the room is newly served is said with its set, in
+        // the look that first says the quest (our council 000055, F44).
+        home.offer(TOP, &[]).expect("the quest above shared too");
+        home.give("osprey", TOP).expect("and given to osprey");
+        let says = made.look().expect("it looks");
+        let newly = says.iter().find(|say| matches!(say, Say::Shares { .. }));
+        let newly = serde_json::to_value(newly.expect("a quest newly served is said"));
+        assert_eq!(
+            newly.expect("what it shares is JSON")["Shares"]["given"],
+            json!({CHILD: ["wren"], TOP: ["osprey"]}),
+            "with the machines given it, and no ten looks later"
+        );
+        home.take_back("osprey", TOP).expect("taken back");
+        assert_eq!(given_said(&mut made), Some(json!({CHILD: ["wren"]})));
+        let before = crate::lines::said().len();
         // More than the most a quest are given it: the first by name.
         for room in 0..MOST_NAMED_GIVEN + 2 {
             (home.give(&format!("room-{room:02}"), CHILD)).expect("given to a room");
@@ -27789,6 +27804,17 @@ mod tests {
                 && names[0] == "room-00"
                 && !names.contains(&json!("wren")),
             "no more than the most a quest are named, the first by name: {names:?}"
+        );
+        // The cut is said once a link, however often it is looked at.
+        assert_eq!(given_said(&mut made), None, "the same set, looked at again");
+        let cut: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("is told the first 32 by name"))
+            .cloned()
+            .collect();
+        assert!(
+            cut.len() == 1 && cut[0].contains(CHILD) && cut[0].contains("35 machines beside tern"),
+            "the log says once that not every machine was named: {cut:?}"
         );
 
         // An end whose way in releases no machine made none, and a
@@ -27805,6 +27831,14 @@ mod tests {
             given_said(&mut made),
             Some(Value::Null),
             "nor one given alone"
+        );
+        // A machine made for the person is served every quest, and is
+        // no worker: it is named none (our council 000055, F41).
+        let mut person = exchange_with(home, &skiff, &tern, false);
+        assert_eq!(
+            given_said(&mut person),
+            Some(Value::Null),
+            "a machine made that is no worker is named no other"
         );
     }
 
@@ -27850,15 +27884,18 @@ mod tests {
             "a name its maker leaves out is taken out, and no word but this one"
         );
 
-        // What is no machine's mesh name, the room itself, a quest its
-        // maker doesn't say it shares, and names past the most a quest.
+        // What is no machine's mesh name, the room itself, the end
+        // that says so, a quest its maker doesn't say it shares, and
+        // names past the most a quest; said twice over.
         let before = crate::lines::said().len();
         let mut many: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
             .map(|room| format!("room-{room:02}"))
             .collect();
-        many.extend(["../wren", "os.prey", "-wren", "", "tern"].map(str::to_owned));
-        let heard = maker.hear(shares_naming(&json!({CHILD: many, OTHER: ["wren"]})));
-        heard.expect("heard");
+        many.extend(["../wren", "os.prey", "-wren", "", "tern", "skiff"].map(str::to_owned));
+        for _ in 0..2 {
+            let heard = maker.hear(shares_naming(&json!({CHILD: many, OTHER: ["wren"]})));
+            heard.expect("heard");
+        }
         let rooms = std::fs::read_dir(room.state.join("siblings")).expect("the siblings kept");
         let rooms: Vec<String> = rooms
             .map(|room| room.expect("a sibling").file_name())
@@ -27869,6 +27906,7 @@ mod tests {
             rooms.len() == MOST_NAMED_GIVEN
                 && rooms.iter().all(|name| name.starts_with("room-"))
                 && !kept("room-32")
+                && !kept("skiff")
                 && !sibling_mark(&room, "wren", OTHER).exists()
                 && !room.state.join("wren").exists(),
             "only machines' mesh names are kept, the most a quest, of quests it shares: {rooms:?}"
@@ -27879,8 +27917,12 @@ mod tests {
             .cloned()
             .collect();
         assert!(
-            said.len() == 1 && said[0].contains("skiff") && said[0].contains(CHILD),
-            "and the log says once what wasn't kept: {said:?}"
+            said.len() == 1
+                && said[0].contains("skiff")
+                && said[0].contains(CHILD)
+                && said[0].contains("isn't kept whole: 6 are no")
+                && said[0].contains("and 2 are past the 32 a quest"),
+            "and the log says once a link what wasn't kept: {said:?}"
         );
 
         // Its maker says its shares with no such word, as one too old
@@ -27889,6 +27931,116 @@ mod tests {
         assert!(
             !kept("room-00") && !kept("wren") && carry.exists(),
             "a maker that names none leaves none kept"
+        );
+
+        // A quest named as no quest is, in what it shares and in who
+        // was given it alike, is a folder nowhere (council 000055, F43).
+        let stray = json!({"quests": [CHILD, "../../stray"], "given": {"../../stray": ["wren"]}});
+        let stray = serde_json::from_value(json!({ "Shares": stray }));
+        maker
+            .hear(stray.expect("what an end shares"))
+            .expect("heard");
+        assert!(
+            !room.state.join("stray").exists() && !room.state.join("siblings/wren").exists(),
+            "a name that is no quest's id is kept nowhere"
+        );
+    }
+
+    // Our council 000055 (F38, F46): one mark that couldn't be taken
+    // out ended the keeping there, so every name after it that the
+    // maker had left out stood, and no new one was written; and the
+    // walk that takes marks out followed a link out of the folder.
+    #[test]
+    fn a_sibling_mark_that_cant_be_taken_out_stops_no_other_and_no_link_is_followed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = places_in(&dir.path().join("tern"));
+        let kept = |machine: &str| sibling_mark(&room, machine, CHILD).exists();
+        let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
+        let mut maker = exchange_with(room.clone(), &tern, &skiff, false);
+        let first = ["kestrel", "osprey", "room-01", "room-02", "room-03", "wren"];
+        maker
+            .hear(shares_naming(&json!({CHILD: first})))
+            .expect("heard");
+        assert!(first.iter().all(|name| kept(name)), "each is kept");
+        // Osprey's mark is no file now, so it can't be taken out, and
+        // a link among the machines leads to a folder laid out alike.
+        let stuck = sibling_mark(&room, "osprey", CHILD);
+        std::fs::remove_file(&stuck).expect("the mark taken away");
+        std::fs::create_dir_all(stuck.join("stuck")).expect("a folder that holds one put there");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(outside.join(CHILD)).expect("a folder elsewhere");
+        std::fs::write(outside.join(CHILD).join("given"), "").expect("a file named as a mark is");
+        let link = room.state.join("siblings").join("linked");
+        std::os::unix::fs::symlink(&outside, link).expect("a link among the machines");
+
+        let before = crate::lines::said().len();
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["room-04"]})));
+        heard.expect("heard");
+        let left: Vec<&str> = first.iter().copied().filter(|name| kept(name)).collect();
+        assert_eq!(
+            left,
+            ["osprey"],
+            "every mark that can be taken out is, whichever couldn't"
+        );
+        assert!(kept("room-04"), "and a name newly said is written still");
+        assert!(
+            outside.join(CHILD).join("given").exists(),
+            "nothing a link leads to is taken away"
+        );
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("couldn't be kept as said"))
+            .cloned()
+            .collect();
+        assert!(
+            said.len() == 1 && said[0].contains("skiff"),
+            "and the log says that what is kept isn't as said: {said:?}"
+        );
+    }
+
+    // Our council 000055 (F40): the tests above hand the exchange its
+    // two hellos, so nothing held that a link as it runs tells the
+    // exchange which end made the other: with that undone no end named
+    // a sibling to any room, and every test passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_running_link_names_siblings_to_a_room_its_end_made_and_to_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        // Skiff gave the child to osprey as well, in each.
+        let places = |name: &str| {
+            let places = dir.path().join(name);
+            let given = places.join("skiff/state/given/osprey");
+            std::fs::create_dir_all(&given).expect("osprey's marks");
+            std::fs::write(given.join(CHILD), "").expect("the child given to osprey");
+            places
+        };
+        let siblings = |places: &std::path::Path| places.join("kestrel/state/siblings");
+        let (made, unmade) = (places("made"), places("unmade"));
+        let taken = [
+            skiff_linked_as(&made, None, true, MadeFor::AnAgent),
+            skiff_linked_as(&unmade, Some(&declares(false)), true, MadeFor::NoOne),
+        ];
+        let told = siblings(&made).join("osprey").join(CHILD).join("given");
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while !(taken.iter().all(|readme| readme.exists()) && told.exists()) {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "a room skiff made takes the child and keeps that osprey was given it ({}), as \
+             each of the others takes it: {:?}",
+            told.exists(),
+            taken
+                .iter()
+                .map(|readme| readme.exists())
+                .collect::<Vec<_>>()
+        );
+        // The links began together and look as often.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !siblings(&unmade).exists(),
+            "an end that made no machine names none, and none is kept"
         );
     }
 
@@ -27908,27 +28060,48 @@ mod tests {
         let before = crate::lines::said().len();
         // Wren's way in releases nothing, and kestrel's hello says it
         // does while this end's says so too: neither made the room.
+        // Heron's hello says it does, as skiff's did before it (our
+        // council 000055, F35): the room was made once, by the first
+        // end that said so, and keeps that machine's word alone.
         let wren = exchange_with(room.clone(), &tern, &hello_of("wren", false), false);
         let both = (hello_of("tern", true), hello_of("kestrel", true));
         let kestrel = exchange_with(room.clone(), &both.0, &both.1, false);
-        for mut sibling in [wren, kestrel] {
+        let heron = exchange_with(room.clone(), &tern, &hello_of("heron", true), false);
+        for mut sibling in [wren, kestrel, heron] {
             for _ in 0..2 {
-                let heard = sibling.hear(shares_naming(&json!({CHILD: ["wren", "kestrel"]})));
-                heard.expect("heard");
+                let named = json!({CHILD: ["wren", "kestrel", "heron"]});
+                sibling.hear(shares_naming(&named)).expect("heard");
             }
         }
         assert!(
-            kept("osprey") && !kept("wren") && !kept("kestrel"),
+            kept("osprey") && !kept("wren") && !kept("kestrel") && !kept("heron"),
             "what its maker said stands, and a sibling's word adds and takes nothing"
         );
+        // The end that made it is believed again when it links again.
+        let mut maker = exchange_with(room.clone(), &tern, &hello_of("skiff", true), false);
+        let heard = maker.hear(shares_naming(&json!({CHILD: ["wren"]})));
+        heard.expect("heard");
+        assert!(kept("wren") && !kept("osprey"), "its maker's word, anew");
         let said: Vec<String> = crate::lines::said()[before..]
             .iter()
             .filter(|line| line.contains("didn't make"))
             .cloned()
             .collect();
         assert!(
-            said.len() == 2 && said[0].contains("wren") && said[1].contains("kestrel"),
+            said.len() == 3
+                && said[0].contains("wren")
+                && said[1].contains("kestrel")
+                && said[2].contains("heron"),
             "and it is said once a link: {said:?}"
+        );
+        let another: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("says it made this machine"))
+            .cloned()
+            .collect();
+        assert!(
+            another.len() == 1 && another[0].contains("heron") && another[0].contains("skiff"),
+            "and the log says whose word the room keeps, as the link opens: {another:?}"
         );
     }
 
