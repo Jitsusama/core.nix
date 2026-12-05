@@ -1,10 +1,13 @@
 //! A node given `--eases-carries-a-day`: it says, once it eases, how
 //! many sessions it carries away in a day at most, and one told a
 //! number that is none ends at once, naming the flag, rather than
-//! running on a day's count it wasn't told.
+//! running on a day's count it wasn't told. And a node given
+//! `--eases-onto-file`: it says the machines the file names, the only
+//! ones it carries onto, or that it carries nowhere where the file
+//! can't be trusted.
 
 use std::fs;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;
 use std::process::{Child, ExitStatus};
 use std::sync::mpsc;
@@ -180,4 +183,80 @@ fn a_node_told_carries_a_day_that_are_no_count_ends_naming_the_flag() {
             "the node made its socket's folder before it read what it was told"
         );
     }
+}
+
+/// A file of the machines a node eases onto, saying `names`, kept in
+/// `home` under `mode`.
+fn onto_file(home: &Path, names: &str, mode: u32) -> std::path::PathBuf {
+    let file = home.join("eases-onto");
+    fs::write(&file, names).expect("the file is written");
+    fs::set_permissions(&file, fs::Permissions::from_mode(mode)).expect("its mode is set");
+    file
+}
+
+#[test]
+fn a_node_told_a_file_of_where_it_eases_onto_says_the_machines_it_names() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let file = onto_file(
+        home,
+        "# the rooms beside this one\ntern\n\n heron \n",
+        0o644,
+    );
+    let named = file.to_str().expect("a path in words");
+    let (mut node, said) = node_told(home, &["--eases", "--eases-onto-file", named]);
+    // The line is the witness that what the file names reached where it
+    // chooses: no look here is over long enough to carry, so nothing
+    // else shows where one would go.
+    says(
+        &mut node,
+        &said,
+        &format!(
+            "to ease its machine this node carries only onto the machines {named} names: \
+             heron, tern"
+        ),
+    );
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+}
+
+#[test]
+fn a_node_whose_file_of_where_it_eases_onto_cant_be_trusted_carries_nowhere() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    // Anyone in its group could name a machine in it.
+    let file = onto_file(home, "tern\n", 0o664);
+    let named = file.to_str().expect("a path in words");
+    let (mut node, said) = node_told(home, &["--eases", "--eases-onto-file", named]);
+    says(
+        &mut node,
+        &said,
+        &format!(
+            "to ease its machine this node carries nowhere: {named} can't be read (its group \
+             or anyone may write it)"
+        ),
+    );
+    // It runs on, since what it can't read only keeps its carries here.
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+}
+
+#[test]
+fn a_node_told_where_it_eases_onto_that_doesnt_ease_ends_naming_the_flag() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let args = &["--eases-onto-file", "/nowhere/eases-onto"][..];
+    let (mut node, said) = node_told(home, args);
+    let status = ended(&mut node, args, &said);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert_eq!(
+        status.code(),
+        Some(64),
+        "the node ran, or ended as no wrong ask does: {said}"
+    );
+    assert!(
+        said.replace("--eases-onto-file", "").contains("--eases")
+            && !said.contains("unexpected argument"),
+        "the node didn't name --eases as the flag it lacks: {said}"
+    );
 }

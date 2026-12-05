@@ -20,11 +20,13 @@
 mod ends;
 pub(crate) mod folder;
 pub mod folders;
+mod left;
 #[cfg(test)]
 pub mod memory;
 mod reading;
 mod waited;
 
+pub use left::{Ended, Leavings};
 pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -99,16 +101,38 @@ pub struct Reading {
     pub id: u64,
     /// Every presence held, this machine's and others'.
     pub presences: Vec<Presence>,
+    /// Whether it holds every presence there was to read. One that
+    /// came up short says nothing of the sessions it leaves out: each
+    /// may stand as it did. A reading is short where the folder, its
+    /// listing or the look at a file failed, or where a file still
+    /// there wasn't read for a cause that may pass with nothing about
+    /// it changed, such as a want of descriptors. A file gone, one
+    /// refused for what it is and one this account may not open leave
+    /// it whole: each is read as no presence, the last two until the
+    /// file changes.
+    pub whole: bool,
 }
 
 impl Reading {
-    /// A reading of `presences`, numbered apart from every other.
+    /// A reading of `presences`, all there were to read, numbered apart
+    /// from every other.
     #[must_use]
     pub fn new(presences: Vec<Presence>) -> Self {
         static READ: AtomicU64 = AtomicU64::new(0);
         Self {
             id: READ.fetch_add(1, Ordering::Relaxed),
             presences,
+            whole: true,
+        }
+    }
+
+    /// A reading of `presences` that came up short of what there was to
+    /// read, numbered as [`Self::new`] numbers one.
+    #[must_use]
+    pub fn short(presences: Vec<Presence>) -> Self {
+        Self {
+            whole: false,
+            ..Self::new(presences)
         }
     }
 }
@@ -277,7 +301,12 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Keeps `waited`, a worker's messages that waited for their
     /// sender's presence as its link ended, for `machine`'s next link,
-    /// in place of any kept for it before. They are kept in memory
+    /// beside any kept for it already. Links take turns at a
+    /// machine's claim and each takes up all that is kept as it
+    /// begins, so none is kept as a link ends today: the adding
+    /// guards the order links end in, should that change ([`waited`]).
+    /// One kept already is kept once, by the time it first came. They
+    /// are kept in memory
     /// alone, so a node that stops keeps none ([`waited`]), and by
     /// this store as it was opened and each copy of it: a store
     /// opened again over the same folders finds none of them, so the
@@ -290,6 +319,20 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// where none is given. What is taken is kept no more, so each is
     /// judged by one taker.
     fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
+
+    /// Hands `leavings`, what a link with `machine` left to be
+    /// watched once it ended, to the one watch the machine has
+    /// ([`left`]), and says whether none runs: the caller then starts
+    /// it, or what was handed is never looked at. Kept in memory, by
+    /// this store as it was opened and each copy of it, as what
+    /// waited is ([`Self::keep_waited`]).
+    #[must_use = "where it says no watch runs, the caller starts one"]
+    fn hand_left(&self, machine: &str, leavings: Leavings) -> bool;
+
+    /// What links handed `machine`'s watch since it last took. None
+    /// once nothing was and the watch `holds` nothing more: the watch
+    /// is then over, and what a link next leaves starts another.
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Leavings>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.
