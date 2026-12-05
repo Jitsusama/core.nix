@@ -106,10 +106,11 @@ pub(super) const MOST_ASKED: usize = 65_536;
 /// honest end's asks, a few dozen of under 200 bytes, come nowhere
 /// near it, and what is asked past it is let go as past the count.
 /// It bounds what the outbox keeps and nothing before it. Neither how
-/// long a line read off the link may be nor how many frames read wait
-/// their turn here is bounded yet, both where the link reads its
+/// long a line after a link's first may be nor how many frames read
+/// wait their turn here is bounded yet, both where the link reads its
 /// frames, so an end can still have this one hold as much there, by
-/// a line that never ends or by asks sent faster than they are taken.
+/// a line after its hello that never ends or by asks sent faster than
+/// they are taken.
 const MOST_ASKED_BYTES: usize = 16 * 1024 * 1024;
 
 /// How long the pace is waited on to say how long a file's bytes wait:

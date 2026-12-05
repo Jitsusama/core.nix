@@ -466,7 +466,7 @@ pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
 /// rather than holding it; one with no time at all can't be told. Such a
 /// mark is seen by the next start, so a lane let go meanwhile may count
 /// again from then for what is left of the hour.
-fn seen_out_of_reach(presence: &Value, now: i64) -> Option<i64> {
+pub(crate) fn seen_out_of_reach(presence: &Value, now: i64) -> Option<i64> {
     let earlier = presence.get("unreachableSeenFor").and_then(Value::as_i64);
     match presence.get("unreachableSeen").and_then(Value::as_i64) {
         Some(seen) => Some(

@@ -439,18 +439,26 @@ impl Files {
     }
 
     /// Whether an end asked for was marked for the run of `pid`, or for
-    /// none, as one parked or waiting for its turn runs, where `pid` is 0,
-    /// taking the mark away either way: one naming another run was left
-    /// from it, or planted, and says nothing of this one.
+    /// none, as one parked or waiting for its turn runs, where `pid` is 0.
+    /// A mark naming another run was left from it, or planted, says
+    /// nothing of this one and is taken away. One naming this run stays
+    /// until these files go, after the hold's record: the node reads it
+    /// as the program hangs up, which is as the holder takes the
+    /// program's end, and a mark gone by then would have the node keep
+    /// the session for a hold that starts nothing again. The holder ends
+    /// once it reads its run's mark, so none is read twice as two ends.
     fn marked_for(&self, pid: u32) -> bool {
         let said = super::read_small(&self.ending);
-        let _ = fs::remove_file(&self.ending);
         let run = if pid == 0 {
             String::new()
         } else {
             pid.to_string()
         };
-        said.is_some_and(|said| said.trim() == run)
+        let ours = said.is_some_and(|said| said.trim() == run);
+        if !ours {
+            let _ = fs::remove_file(&self.ending);
+        }
+        ours
     }
 
     /// Takes every file away, as each says nothing once the program is
@@ -5757,6 +5765,33 @@ mod tests {
             .expect("it reads")
             .expect("how it ended is kept");
         assert_eq!(kept.how(), "exited 3", "{kept:?}");
+    }
+
+    // The node reads the mark as the program's connection to it
+    // closes, to tell a program its hold starts again from one that
+    // was asked to end. The holder took the mark away as it read it,
+    // which is as the program ends too, so which of the two read it
+    // first was chance, and the node that lost left the session
+    // standing for a hold that was ending (the round on the change
+    // that had the node read it, 5 December 2026). A mark that names
+    // the run stays until the holder's files go, after its record.
+    #[test]
+    fn a_mark_of_this_run_stays_until_the_holders_files_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let marked = ending(dir.path(), "marked1");
+        let files = Files::fresh(dir.path(), "marked1");
+        for (said, run) in [("77", 77), ("", 0)] {
+            fs::write(&marked, said).expect("the mark is written");
+            assert!(files.marked_for(run), "it names run {run}");
+            assert!(marked.exists(), "and stays for whoever reads it next");
+        }
+        fs::write(&marked, "78").expect("a mark another run left");
+        assert!(!files.marked_for(77), "another run's says nothing of this");
+        assert!(!marked.exists(), "and is taken away");
+        fs::write(&marked, "77").expect("the mark is written");
+        assert!(files.marked_for(77), "it names the run");
+        drop(files);
+        assert!(!marked.exists(), "it goes with the holder's files");
     }
 
     /// Whether `id` is listed as held in `dir`.

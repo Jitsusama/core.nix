@@ -107,6 +107,16 @@ const STALLED_WAITS: u32 = 12;
 /// held.
 const LOOKING_AT_ONCE: usize = 2;
 
+/// How many quests this node asks of the machine it hangs from at
+/// once ([`Hyphae::asking`]): as many as that machine's link answers
+/// at once, so a room's sessions never hold more of it than it gives.
+const ASKING_AT_ONCE: usize = 2;
+
+/// How long an ask past [`ASKING_AT_ONCE`] waits for a turn, in the
+/// order it came, before it is told to ask again: as long as an ask
+/// for a document waits for its own. A test's node gives it less.
+const ASKING_WAIT: Duration = Duration::from_secs(if cfg!(test) { 4 } else { 10 });
+
 /// The most lines a minute the log says of one reader of the index,
 /// each once ([`Hyphae::told_of`]).
 const TOLD_MOST: usize = 64;
@@ -232,6 +242,8 @@ pub(super) struct Hyphae {
     asked: Notify,
     /// The turns [`LOOKING_AT_ONCE`] gives out.
     turns: Arc<Semaphore>,
+    /// The turns [`ASKING_AT_ONCE`] gives out.
+    asking: Arc<Semaphore>,
     /// What the log was told of each reader of the index within the
     /// last minute, and since when.
     told_of: Mutex<BTreeMap<String, (Instant, BTreeSet<String>)>>,
@@ -300,6 +312,7 @@ impl Hyphae {
             }),
             asked: Notify::new(),
             turns: Arc::new(Semaphore::new(LOOKING_AT_ONCE)),
+            asking: Arc::new(Semaphore::new(ASKING_AT_ONCE)),
             told_of: Mutex::default(),
         }
     }
@@ -369,6 +382,17 @@ impl Hyphae {
     /// what is held.
     pub(super) fn turn(&self) -> Option<OwnedSemaphorePermit> {
         Arc::clone(&self.turns).try_acquire_owned().ok()
+    }
+
+    /// A turn to ask the machine this node hangs from for a quest it
+    /// doesn't hold, held until that machine answers or the wait on
+    /// it ends. While [`ASKING_AT_ONCE`] are out it is waited for,
+    /// each asker in the order it came, so one asking again and
+    /// again takes no turn ahead of another's; none where none came
+    /// within [`ASKING_WAIT`].
+    pub(super) async fn asking(&self) -> Option<OwnedSemaphorePermit> {
+        let turn = Arc::clone(&self.asking).acquire_owned();
+        tokio::time::timeout(ASKING_WAIT, turn).await.ok()?.ok()
     }
 
     /// Says on the node's log that `who` `read` of the index: a line

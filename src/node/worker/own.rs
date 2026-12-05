@@ -1,12 +1,13 @@
 //! What a worker's session may do with the hold it runs in, which the
 //! node finds by the kernel's word for the asking process and never by
 //! anything the session says: name it, so its presence says which hold
-//! it is, end it, and name the program it starts with next.
+//! it is, end it, name the program it starts with next, and take that
+//! naming back.
 
 use std::path::Path;
 
 use super::super::Shared;
-use super::{Processes, Reply, Said, reads};
+use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
 use crate::store::Store;
 
@@ -17,6 +18,13 @@ const COMMAND_MOST: usize = 8192;
 /// The most words a command named for a hold may be: its bytes bound
 /// no number of empty ones.
 const WORDS_MOST: usize = 64;
+
+/// What a naming at once writes as its hold's wake ([`mark`]): a mark
+/// of its own, which neither a steer nor a naming from outside
+/// ([`crate::hold::name_next`]) writes, so taking the naming back
+/// ([`take_back`]) leaves a wake another wrote. A holder reads only
+/// that a wake stands, never what it holds.
+const OWN: &[u8] = b"{\"named\":\"own\"}\n";
 
 /// The program a session names for the hold it runs in to start with
 /// next, as a program allowed into its held folder writes the file
@@ -57,8 +65,14 @@ impl Naming {
     /// launcher at all, whose named command would start as the
     /// holder's account; and one it says is strict may have been
     /// started looser, its session saying strict since, so a command
-    /// named for it would start within the looser launcher. Any process
-    /// below the hold's program may ask, as any may end it. The process
+    /// named for it would start within the looser launcher. And that
+    /// launcher was chosen for pi, so a command that isn't pi
+    /// reopening a session and nothing more is refused
+    /// ([`reopens_a_session`]): any process below the hold's program
+    /// may ask, as any may end it, and the node can't hold the asker
+    /// to the hold's own pi; the session and the model it names are
+    /// its asker's choice. A naming that fails leaves none half made
+    /// ([`Self::written`]). The process
     /// judged is the one that connected only where
     /// it started when that one did, read again once its hold is found,
     /// so one that took a dead asker's number names no other hold's
@@ -95,12 +109,7 @@ impl Naming {
             );
         }
         let id = hold_of(held, pid, processes)?;
-        if started.is_none() || super::super::started_at(Some(pid), processes) != started {
-            return Err(
-                "the process that asked can't be told from one that took its number since"
-                    .to_owned(),
-            );
-        }
+        still_the_asker((pid, started), processes)?;
         match said(&id)? {
             Some(Kind::Fence) => {}
             Some(Kind::Strict) => {
@@ -117,34 +126,236 @@ impl Naming {
                 ));
             }
         }
-        let write = || -> std::io::Result<()> {
-            let body = serde_json::to_vec(&self.command).map_err(std::io::Error::other)?;
-            let writing = held.join(format!(".{id}.again"));
-            std::fs::write(&writing, body)?;
-            std::fs::rename(&writing, crate::hold::again(held, &id))?;
-            if self.at_once {
-                std::fs::write(crate::hold::wake(held, &id), b"{\"named\":true}\n")?;
-            }
-            Ok(())
-        };
-        write().map_err(|error| format!("{id}'s next program couldn't be named: {error}"))?;
+        if !reopens_a_session(&self.command) {
+            return Err(NOT_PI.to_owned());
+        }
+        if let Err(error) = self.written(held, &id) {
+            said!("{id}, held here, couldn't be named its next program: {error}");
+            return Err(format!("{id}'s next program couldn't be named: {error}"));
+        }
         said!("{id}, held here, starts next with a program the worker's session in it named");
         Ok(Said::Named { held: id })
     }
+
+    /// Writes this naming for the hold `id` kept in `held`: its again
+    /// file, whole, and then its wake where it starts at once. One
+    /// that fails leaves none half made. Before its again file is in
+    /// place it has changed nothing a holder reads, so an earlier
+    /// naming stands as it was answered. After, the earlier one is
+    /// written over already, so where its wake can't be written the
+    /// whole naming is taken back ([`take_back`]): its asker, told it
+    /// wasn't named, goes on as one that named nothing, and the log
+    /// says that it was taken back, or that it couldn't be. Each file
+    /// is staged under a name the hold has one of, which no two
+    /// namings write at once: a naming runs whole, never yielding, on
+    /// the node's one thread.
+    fn written(&self, held: &Path, id: &str) -> std::io::Result<()> {
+        let body = serde_json::to_vec(&self.command).map_err(std::io::Error::other)?;
+        let writing = held.join(format!(".{id}.again"));
+        let placed = std::fs::write(&writing, body)
+            .and_then(|()| std::fs::rename(&writing, crate::hold::again(held, id)));
+        if let Err(error) = placed {
+            let _ = std::fs::remove_file(&writing);
+            return Err(error);
+        }
+        if !self.at_once {
+            return Ok(());
+        }
+        mark(held, id, &crate::hold::wake(held, id)).inspect_err(|_| match take_back(held, id) {
+            Ok(_) => {
+                said!("{id}'s naming, its wake unwritten, was taken back whole, any before it too");
+            }
+            Err(error) => said!(
+                "{id}'s naming, its wake unwritten, couldn't be taken back, so what it \
+                 named may stand: {error}"
+            ),
+        })
+    }
 }
 
-/// What a connection whose first ask is `naming` is answered: the
-/// hold `client` runs in named its next program, or why it isn't
-/// ([`Naming::name`]), by what this node said of the fence it started
-/// that hold in ([`reads::nodes_word`]).
+/// Why a command that isn't pi reopening a session is named for none.
+const NOT_PI: &str = "a command named for a hold is pi, --session and a session's bare id, \
+                      then at most the model it runs (--model, --models, --provider, \
+                      --thinking, each with one word): what the hold starts within was \
+                      chosen for that program and no other";
+
+/// The flags a session named again may be given after its id, each
+/// with one word: they choose its model, and nothing pi loads, reads
+/// or opens. The model is its asker's choice, as the session is.
+const MODEL_FLAGS: [&str; 4] = ["--model", "--models", "--provider", "--thinking"];
+
+/// The one of [`MODEL_FLAGS`] whose word lists models, by name or by
+/// pattern, so it alone holds `,`, between them, and `*`.
+const LISTS_MODELS: &str = "--models";
+
+/// Whether `command` is pi, named bare, reopening one session and doing
+/// nothing more: `pi --session` and the session's bare id, of letters,
+/// digits, `-` and `_`, then any number of pairs of a flag that
+/// chooses its model ([`MODEL_FLAGS`]) and one word, a provider's or
+/// a model's name and never a path or an address: of letters, digits
+/// and `._-/:`, opening with none of `-`, `/` and `.`, and holding
+/// neither `..` nor `//`. Where it lists models ([`LISTS_MODELS`])
+/// it is such names parted by `,`, each judged so by itself, and
+/// each may hold `*`. An
+/// extension (`-e`), approving its own asks (`-a`), a prompt, a
+/// session by its log's path, a shell or `env` before it, or pi by a
+/// path each loads or runs what its asker chose within what the hold's
+/// launcher was chosen to bound pi alone in. It is judged whole and
+/// never against the hold's record, whose command a sprout or a
+/// harness's spawn opens with `sh` or `env`.
+fn reopens_a_session(command: &[String]) -> bool {
+    let [program, flag, session, model @ ..] = command else {
+        return false;
+    };
+    let of = |word: &str, also: &[u8]| {
+        !word.is_empty()
+            && word
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || also.contains(&byte))
+    };
+    let name = |word: &str, also: &[u8]| {
+        of(word, also)
+            && !word.starts_with(['-', '/', '.'])
+            && !word.contains("..")
+            && !word.contains("//")
+    };
+    let named = |flag: &str, word: &str| {
+        if flag == LISTS_MODELS {
+            word.split(',').all(|one| name(one, b"._-/:*"))
+        } else {
+            name(word, b"._-/:")
+        }
+    };
+    program == "pi"
+        && flag == "--session"
+        && of(session, b"-_")
+        && !session.starts_with('-')
+        && model.as_chunks::<2>().1.is_empty()
+        && model
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
+}
+
+/// Writes the node's mark ([`OWN`]) at `path`, whole, for the hold
+/// `id` kept in `held`, unless a file stands there already. One that
+/// stands is another's word, as a wake a steer wrote is: it does what
+/// the mark would, and stays another's, which a taking back leaves
+/// ([`take_back`]).
+fn mark(held: &Path, id: &str, path: &Path) -> std::io::Result<()> {
+    let staged = held.join(format!(".{id}.named"));
+    let linked = std::fs::write(&staged, OWN).and_then(|()| std::fs::hard_link(&staged, path));
+    let _ = std::fs::remove_file(&staged);
+    match linked {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Takes away what a naming wrote for the hold `id` kept in `held`,
+/// answering which of it went: its wake, only where it holds the
+/// node's mark ([`mark`]), and then the again file. The wake goes
+/// first, so a run that parks meanwhile isn't started again with a
+/// program taken back.
+fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
+    let gone = |path: &Path| match std::fs::remove_file(path) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    };
+    let mut taken = Vec::new();
+    let wake = crate::hold::wake(held, id);
+    let own = crate::hold::read_small(&wake).is_some_and(|said| said.as_bytes() == OWN);
+    if own && gone(&wake)? {
+        taken.push("its wake");
+    }
+    if gone(&crate::hold::again(held, id))? {
+        taken.push("its named program");
+    }
+    Ok(taken)
+}
+
+/// What a connection whose first ask is `asked` of its own hold's next
+/// program is answered. Asked `AgainOwn`, the hold `client` runs in
+/// named its next program, or why it isn't ([`Naming::name`]), by what
+/// this node said of the fence it started that hold in
+/// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
+/// back ([`unnamed`]). It takes the ask whole, since the connection's
+/// one reader has no line to spare for an arm each.
 pub(super) fn named<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
-    naming: &Naming,
+    asked: &Asked,
 ) -> Reply {
-    let said = |held: &str| reads::nodes_word(shared, held);
-    let apart = shared.starts_apart;
-    naming.name(&shared.held, client, &shared.processes, apart, &said)
+    match asked {
+        Asked::AgainOwn(naming) => {
+            let said = |held: &str| reads::nodes_word(shared, held);
+            let apart = shared.starts_apart;
+            naming.name(&shared.held, client, &shared.processes, apart, &said)
+        }
+        Asked::UnnameOwn {} => unnamed(shared, client),
+        _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
+    }
+}
+
+/// That the process `pid` is still the one that connected, which
+/// `started` when it did: read again once its hold is found, so one
+/// that took a dead asker's number is judged for no other's hold.
+fn still_the_asker(
+    (pid, started): (i32, Option<u64>),
+    processes: &Processes,
+) -> Result<(), String> {
+    if started.is_none() || super::super::started_at(Some(pid), processes) != started {
+        return Err(
+            "the process that asked can't be told from one that took its number since".to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// What a connection whose first ask takes back its own hold's naming
+/// is answered ([`named`]): the again file the hold `client` runs in
+/// was named ([`Naming::name`]), and the wake a naming at once wrote
+/// beside it, are taken away, so the program's next exit ends or
+/// parks as it would have had it named nothing ([`take_back`]). A seat
+/// whose quit failed after it named itself asks it, since the run it
+/// named for goes on. A wake another wrote, a program's own word that
+/// it parks and a command named from outside are left, each being
+/// another's word. Taking back loosens
+/// nothing, so it is asked of a hold this node says is strict too,
+/// which may have been named while it was looser. One the node said
+/// no fence of is named none this way, and may be one whose program
+/// writes its own again file, so none is taken back for it; nor where
+/// this node's sessions run as its own account. Its log says what
+/// went.
+fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+    if !shared.starts_apart {
+        return Err(
+            "this node's sessions run as its own account, where it names no hold's next \
+             program, so it takes none back: its program takes away the file \
+             MYCELIUM_AGAIN names"
+                .to_owned(),
+        );
+    }
+    let held = &shared.held;
+    let id = hold_of(held, client.0, &shared.processes)?;
+    still_the_asker(client, &shared.processes)?;
+    if matches!(reads::nodes_word(shared, &id)?, None | Some(Kind::None)) {
+        return Err(format!(
+            "this node said no fence it started {id} in, so it named it none to take back"
+        ));
+    }
+    let taken = take_back(held, &id).map_err(|error| {
+        said!("{id}, held here, couldn't have what was named for it taken back: {error}");
+        format!("{id}'s named program couldn't be taken back: {error}")
+    })?;
+    let taken = match taken.as_slice() {
+        [] => "nothing, none standing".to_owned(),
+        taken => taken.join(", "),
+    };
+    said!("{id}, held here, had what the worker's session in it named taken back: {taken}");
+    Ok(Said::Unnamed { held: id })
 }
 
 /// What a connection whose first ask is an end of its own hold is

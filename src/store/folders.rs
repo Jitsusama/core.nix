@@ -1817,6 +1817,22 @@ impl Store for Folders {
         machines
     }
 
+    fn machine_said(&self, machine: &str) -> io::Result<bool> {
+        // A name no record is kept by is no machine's.
+        let Ok(name) = safe(machine) else {
+            return Ok(false);
+        };
+        let record = self.claims.join(format!("{name}{SAID}"));
+        match fs::symlink_metadata(&record) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", record.display()),
+            )),
+        }
+    }
+
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {
         let file = format!("{}{SAID}", safe(&machine.name)?);
         // The mark moves first, so a watch the record's write wakes reads

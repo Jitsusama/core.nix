@@ -26,11 +26,11 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
             serde_json::from_slice(&fs::read(held.join(file)).ok()?).ok()
         };
         let mut first = client_of(&room);
-        let said = first.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "/s/one"]}}));
+        let said = first.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}}));
         assert_eq!(said, json!({"Ok": {"Named": {"held": "5e551011"}}}));
         assert_eq!(
             named("5e551011.again"),
-            Some(json!(["pi", "--session", "/s/one"])),
+            Some(json!(["pi", "--session", "01a2-ab"])),
             "as the program's own word, which one named from outside wins over"
         );
         assert!(
@@ -46,9 +46,14 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
         let own = "a sprout, lend or naming asks a connection of its own";
         assert_eq!(said, json!({"Err": own}), "after a presence it names none");
         let mut later = client_of(&room);
-        let said = later.ask(&json!({"AgainOwn": {"command": ["pi"], "at_once": true}}));
+        let later_names = json!(["pi", "--session", "01a2-cd"]);
+        let said = later.ask(&json!({"AgainOwn": {"command": later_names, "at_once": true}}));
         assert_eq!(said, json!({"Ok": {"Named": {"held": "5e551011"}}}));
-        assert_eq!(named("5e551011.again"), Some(json!(["pi"])), "the later");
+        assert_eq!(
+            named("5e551011.again"),
+            Some(later_names.clone()),
+            "the later"
+        );
         assert!(
             held.join("5e551011.wake").exists(),
             "said to start at once, its wake stands for its next park"
@@ -73,9 +78,15 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
         // A field it doesn't know is refused, so `at_once` written
         // wrongly never reads as a naming that parks.
         let mut misspelt = client_of(&room);
-        let refused = misspelt.ask(&json!({"AgainOwn": {"command": ["sh"], "atonce": true}}));
-        assert!(refused.get("Err").is_some(), "refused: {refused}");
-        assert_eq!(named("5e551011.again"), Some(json!(["pi"])), "as it was");
+        let wrongly = json!({"command": ["pi", "--session", "01a2-ef"], "atonce": true});
+        let refused = misspelt.ask(&json!({"AgainOwn": wrongly}));
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("atonce")),
+            "refused for the field it doesn't know: {refused}"
+        );
+        assert_eq!(named("5e551011.again"), Some(later_names), "as it was");
     })
     .await
     .expect("the worker's run");
@@ -188,4 +199,462 @@ async fn a_process_below_no_hold_names_no_next_program() {
     })
     .await
     .expect("the worker's run");
+}
+
+/// What a naming at once writes as its hold's wake.
+const OWN: &str = "{\"named\":\"own\"}\n";
+
+/// What a naming from outside writes as a parked hold's wake
+/// ([`crate::hold::name_next`]).
+const OUTSIDE: &str = "{\"named\":true}\n";
+
+/// What a model's flag may not be given after the session `id`: each
+/// a word that isn't a name, under the flag that lists models too,
+/// where each name of its list is judged by itself.
+fn words_that_name_no_model(id: &str) -> Vec<Value> {
+    let mut rows = vec![
+        json!(["pi", "--session", id, "--model"]),
+        json!(["pi", "--session", id, "--model", "a*"]),
+        json!(["pi", "--session", id, "--provider", "a,b"]),
+        json!(["pi", "--session", id, "--thinking", "*"]),
+        json!(["pi", "--session", id, "--provider", "https://host/v1"]),
+        json!(["pi", "--session", id, "--model", "m", "-e", "x.ts"]),
+    ];
+    let no_name = [
+        "-e",
+        "/etc/passwd",
+        "./x",
+        "a/../b",
+        "a//b",
+        "a b",
+        "@x",
+        "",
+    ];
+    for flag in ["--model", "--models"] {
+        rows.extend(no_name.map(|word| json!(["pi", "--session", id, flag, word])));
+    }
+    let no_list = [
+        "a,/etc/*", "a,-e", "a,./x", "a,b/../c", "a,b//c", "a,,b", "a,",
+    ];
+    rows.extend(no_list.map(|word| json!(["pi", "--session", id, "--models", word])));
+    rows
+}
+
+// KP0L6A (8c1a365e), #919's owed screen: any process below the hold's
+// program may ask, and the node can't hold it to the hold's own pi, so
+// on a room a fenced process named `sh -c`, or pi with an extension
+// of its choosing, for what starts within a launcher chosen for pi.
+// It is judged whole, never against the hold's record, which a sprout
+// or a harness's spawn opens with `sh` or `env` (council 000069).
+#[tokio::test]
+async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room_below(dir.path(), Some("\"fence\""), Some(4242));
+    let held = room.held.clone();
+    tokio::task::spawn_blocking(move || {
+        // The hold is a sprout's, as a room's lanes are.
+        let record = held.join("5e551011.json");
+        let mut kept: Value =
+            serde_json::from_slice(&fs::read(&record).expect("its record")).expect("it is JSON");
+        kept["command"] = json!(crate::sprout::command("hello", None));
+        fs::write(&record, kept.to_string()).expect("its record is written");
+        let why = "a command named for a hold is pi, --session and a session's bare id, then \
+                   at most the model it runs (--model, --models, --provider, --thinking, \
+                   each with one word): what the hold starts within was chosen for that \
+                   program and no other";
+        let id = "01a24583-8364-767f-b626-0b2e14c90f66";
+        let mut rows = vec![
+            json!(["sh", "-c", "id"]),
+            json!(["env", "sh", "-c", "id"]),
+            json!(["env", "pi", "--session", id]),
+            json!(["/usr/bin/pi", "--session", id]),
+            json!(["pi2", "--session", id]),
+            json!(["pi"]),
+            json!(["pi", "-c"]),
+            json!(["pi", "--session"]),
+            json!(["pi", "-c", id]),
+            json!(["pi", "-e", "x"]),
+            json!(["pi", "--extension", "x"]),
+            json!(["pi", "--session-id", id]),
+            json!(["pi", "--model", "m"]),
+            json!(["pi", "--session", ""]),
+            json!(["pi", "--session", "-e"]),
+            json!(["pi", "--session", "/s/one.jsonl"]),
+            json!(["pi", "--session", "one.jsonl"]),
+            json!(["pi", "--session", "s/one"]),
+            json!(["pi", "--session", id, "hello"]),
+            json!(["pi", "--session", id, "-a"]),
+            json!(["pi", "--session", id, "-e", "x.ts"]),
+            json!(["pi", "--session", id, "--extension", "x.ts"]),
+        ];
+        rows.extend(words_that_name_no_model(id));
+        for rest in rows {
+            let mut other = client_of(&room);
+            let ask = json!({"AgainOwn": {"command": rest, "at_once": true}});
+            assert_eq!(other.ask(&ask), json!({"Err": why}), "{rest}");
+            for file in ["5e551011.again", "5e551011.wake"] {
+                assert!(!held.join(file).exists(), "{file} isn't written: {rest}");
+            }
+        }
+        // What a seat names: its session's id and the model it began
+        // with, whatever its hold's record opens with.
+        let seat = json!([
+            "pi",
+            "--session",
+            id,
+            "--model",
+            "anthropic/claude_fable-5.2",
+            "--models",
+            "anthropic/*,openai/gpt-5:high",
+            "--provider",
+            "anthropic",
+            "--thinking",
+            "high",
+        ]);
+        let mut rightful = client_of(&room);
+        let named = rightful.ask(&json!({"AgainOwn": {"command": seat, "at_once": true}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let written: Option<Value> = fs::read(held.join("5e551011.again"))
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok());
+        assert_eq!(written, Some(seat), "as it named it, word for word");
+        let mut plain = client_of(&room);
+        let named = plain.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "one_2"]}}));
+        assert!(named.get("Ok").is_some(), "an id of its own shape: {named}");
+        let levelled = json!(["pi", "--session", id, "--model", "openai/gpt-5:high"]);
+        let mut level = client_of(&room);
+        let named = level.ask(&json!({"AgainOwn": {"command": levelled}}));
+        assert!(named.get("Ok").is_some(), "a model at a level: {named}");
+        let patterns = json!(["pi", "--session", id, "--models", "*sonnet*,a/b"]);
+        let mut listing = client_of(&room);
+        let named = listing.ask(&json!({"AgainOwn": {"command": patterns}}));
+        assert!(named.get("Ok").is_some(), "patterns in a list: {named}");
+    })
+    .await
+    .expect("the worker's run");
+}
+
+// KP0L6A (8c1a365e): nothing took a naming back, so a seat whose quit
+// failed after it named itself to start at once ran on with its next
+// exit, however far off, read as a park that starts it again.
+#[tokio::test]
+async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room_below(dir.path(), Some("\"fence\""), Some(4242));
+    let held = room.held.clone();
+    tokio::task::spawn_blocking(move || {
+        let said = |file: &str| fs::read_to_string(held.join(file)).ok();
+        let names =
+            json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"], "at_once": true}});
+        let unnamed = json!({"Ok": {"Unnamed": {"held": "5e551011"}}});
+        let mut naming = client_of(&room);
+        assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
+        // One named from outside, and all another hold was named.
+        fs::write(held.join("5e551011.next"), "[\"pi\"]").expect("one is named from outside");
+        for file in ["b0b0d1ce.again", "b0b0d1ce.wake", "b0b0d1ce.parked"] {
+            fs::write(held.join(file), OWN).expect("the other hold's is written");
+        }
+        assert_eq!(
+            (said("5e551011.wake").as_deref(), said(".5e551011.named")),
+            (Some(OWN), None),
+            "its wake holds the node's mark, and nothing it was written through is left"
+        );
+        let mut taking = client_of(&room);
+        assert_eq!(taking.ask(&json!({"UnnameOwn": {}})), unnamed);
+        for file in ["5e551011.again", "5e551011.wake"] {
+            assert_eq!(said(file), None, "{file} is taken back");
+        }
+        assert_eq!(
+            said("5e551011.next").as_deref(),
+            Some("[\"pi\"]"),
+            "one named from outside stands"
+        );
+        for file in ["b0b0d1ce.again", "b0b0d1ce.wake", "b0b0d1ce.parked"] {
+            assert_eq!(said(file).as_deref(), Some(OWN), "{file} is another hold's");
+        }
+        // Asked again with nothing named, it is answered the same, and
+        // of its asker's own hold whatever the ask goes on to say.
+        let mut again = client_of(&room);
+        let others = json!({"UnnameOwn": {"held": "b0b0d1ce"}});
+        assert_eq!(again.ask(&others), unnamed);
+        for file in ["b0b0d1ce.again", "b0b0d1ce.wake", "b0b0d1ce.parked"] {
+            assert_eq!(said(file).as_deref(), Some(OWN), "{file} stands still");
+        }
+        // It asks a connection of its own, as a naming does.
+        let mut present = client_of(&room);
+        let told = present.ask(&json!({"Presence": {"presence": presence("01c3", "7WRKR1")}}));
+        assert_eq!(told, json!({"Ok": "Present"}));
+        let refused = present.ask(&json!({"UnnameOwn": {}}));
+        let own = "a sprout, lend or naming asks a connection of its own";
+        assert_eq!(
+            refused,
+            json!({"Err": own}),
+            "after a presence it takes none"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    // The node's log says which of the two went, each time.
+    let went: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter_map(|line| {
+            line.split_once(" named taken back: ")
+                .map(|(_, went)| went.to_owned())
+        })
+        .collect();
+    assert_eq!(
+        went,
+        ["its wake, its named program", "nothing, none standing"]
+    );
+}
+
+// Council 000069: each word beside a naming is judged by whose it is,
+// on its own, and a wake that stood before the naming stays another's.
+#[tokio::test]
+async fn a_taking_back_leaves_each_word_that_is_anothers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room_below(dir.path(), Some("\"fence\""), Some(4242));
+    let held = room.held.clone();
+    tokio::task::spawn_blocking(move || {
+        let said = |file: &str| fs::read_to_string(held.join(file)).ok();
+        let names =
+            json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"], "at_once": true}});
+        let unnamed = json!({"Ok": {"Unnamed": {"held": "5e551011"}}});
+        let (wake, parked) = ("5e551011.wake", "5e551011.parked");
+        // What a naming from outside leaves a parked hold, written by
+        // the one that names it so, isn't the node's mark.
+        let record = held.join("5e551011.json");
+        let stood = fs::read(&record).expect("its record");
+        let mut kept: Value = serde_json::from_slice(&stood).expect("it is JSON");
+        kept["parked"] = json!(true);
+        fs::write(&record, kept.to_string()).expect("it is said parked");
+        let roused = crate::hold::name_next(&held, "5e551011", &["pi".to_owned()]);
+        assert!(roused.is_ok_and(|roused| roused), "named from outside");
+        assert_eq!(said(wake).as_deref(), Some(OUTSIDE), "as one from outside");
+        assert_ne!(OUTSIDE, OWN, "which the node's mark is told from");
+        fs::write(&record, stood).expect("its record as it stood");
+        for file in [wake, "5e551011.next"] {
+            fs::remove_file(held.join(file)).expect("what it left goes");
+        }
+        // Before the naming, after it, and each word alone: the wake
+        // as another writes it, and the program's own word that it
+        // parks, which a taking back never touches.
+        for (before, wakes, parks) in [
+            (true, Some("{\"steered\":1}"), None),
+            (true, Some(OUTSIDE), None),
+            (true, None, Some("")),
+            (false, Some("{}"), None),
+            (false, Some(OUTSIDE), None),
+            (false, None, Some("")),
+            (false, Some("{}"), Some("")),
+        ] {
+            let anothers = || {
+                for (file, body) in [(wake, wakes), (parked, parks)] {
+                    if let Some(body) = body {
+                        fs::write(held.join(file), body).expect("another writes it");
+                    }
+                }
+            };
+            if before {
+                anothers();
+            }
+            let mut naming = client_of(&room);
+            assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
+            if !before {
+                anothers();
+            }
+            let mut taking = client_of(&room);
+            assert_eq!(taking.ask(&json!({"UnnameOwn": {}})), unnamed);
+            let case = format!("before {before}, wake {wakes:?}, parked {parks:?}");
+            assert_eq!(said("5e551011.again"), None, "what it named goes: {case}");
+            assert_eq!(said(wake).as_deref(), wakes, "another's wake alone: {case}");
+            assert_eq!(said(parked).as_deref(), parks, "its own word alone: {case}");
+            for file in [wake, parked] {
+                let _ = fs::remove_file(held.join(file));
+            }
+        }
+        // A file that can't be taken away is said, and its wake is
+        // gone by then all the same.
+        let mut naming = client_of(&room);
+        assert!(naming.ask(&names).get("Ok").is_some(), "it is named");
+        fs::remove_file(held.join("5e551011.again")).expect("its again file goes");
+        fs::create_dir(held.join("5e551011.again")).expect("and a folder stands there");
+        let mut taking = client_of(&room);
+        let refused = taking.ask(&json!({"UnnameOwn": {}}));
+        let why = "5e551011's named program couldn't be taken back";
+        assert!(
+            refused["Err"]
+                .as_str()
+                .is_some_and(|told| told.starts_with(why)),
+            "what couldn't be taken away is said: {refused}"
+        );
+        assert_eq!(said(wake), None, "its wake went first");
+    })
+    .await
+    .expect("the worker's run");
+    // Its log says which went each of the seven times: the again file
+    // alone where the wake was another's, and the wake with it in the
+    // two that left it none; and the one that couldn't go.
+    let said = crate::lines::said();
+    let went = |what: &str| said.iter().filter(|line| line.ends_with(what)).count();
+    assert_eq!(went(" named taken back: its named program"), 5, "{said:?}");
+    let both = " named taken back: its wake, its named program";
+    assert_eq!(went(both), 2, "{said:?}");
+    let couldnt = "5e551011, held here, couldn't have what was named for it taken back: ";
+    assert!(
+        said.iter().any(|line| line.starts_with(couldnt)),
+        "{said:?}"
+    );
+}
+
+// Council 000078: a naming that failed took back whatever stood, an
+// earlier naming answered Ok with it, and nothing asked that one
+// failing once its again file was in place leaves none half made.
+#[tokio::test]
+async fn a_naming_that_fails_leaves_none_half_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room_below(dir.path(), Some("\"fence\""), Some(4242));
+    let held = room.held.clone();
+    tokio::task::spawn_blocking(move || {
+        let said = |file: &str| fs::read_to_string(held.join(file)).ok();
+        let names = |session: &str| json!({"AgainOwn": {"command": ["pi", "--session", session], "at_once": true}});
+        let failed = |answered: &Value| {
+            let why = "5e551011's next program couldn't be named";
+            answered["Err"]
+                .as_str()
+                .is_some_and(|told| told.starts_with(why))
+        };
+        let mut first = client_of(&room);
+        assert!(first.ask(&names("01a2-ab")).get("Ok").is_some(), "named");
+        let earlier = said("5e551011.again");
+        // One that can't stage its again file has changed nothing a
+        // holder reads, so the earlier naming stands as it was answered.
+        fs::create_dir(held.join(".5e551011.again")).expect("a folder where it stages");
+        let mut second = client_of(&room);
+        let answered = second.ask(&names("01a2-cd"));
+        assert!(failed(&answered), "it says it named none: {answered}");
+        assert_eq!(
+            (said("5e551011.again"), said("5e551011.wake").as_deref()),
+            (earlier, Some(OWN)),
+            "the earlier naming and its wake stand"
+        );
+        fs::remove_dir(held.join(".5e551011.again")).expect("the folder goes");
+        // One whose wake can't be written has its again file in place
+        // by then, over the earlier one's: the whole is taken back.
+        fs::create_dir(held.join(".5e551011.named")).expect("a folder where its wake stages");
+        let mut third = client_of(&room);
+        let answered = third.ask(&names("01a2-ef"));
+        assert!(failed(&answered), "it says it named none: {answered}");
+        assert_eq!(
+            (said("5e551011.again"), said("5e551011.wake")),
+            (None, None),
+            "nothing named stands, so its next park starts no program taken back"
+        );
+        fs::remove_dir(held.join(".5e551011.named")).expect("the folder goes");
+        // One staged whole that can't be put in place leaves nothing
+        // it staged, and no wake.
+        fs::create_dir(held.join("5e551011.again")).expect("a folder where it is placed");
+        let mut fourth = client_of(&room);
+        let answered = fourth.ask(&names("01a2-ab"));
+        assert!(failed(&answered), "it says it named none: {answered}");
+        assert!(
+            !held.join(".5e551011.again").exists() && !held.join("5e551011.wake").exists(),
+            "what it staged is gone, and no wake is written"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    // Each is said on the node's log, and that the one whose again
+    // file was in place was taken back whole.
+    let said = crate::lines::said();
+    let couldnt = "5e551011, held here, couldn't be named its next program: ";
+    let failed = said.iter().filter(|line| line.starts_with(couldnt));
+    assert_eq!(failed.count(), 3, "{said:?}");
+    let whole = "5e551011's naming, its wake unwritten, was taken back whole, any before it too";
+    assert_eq!(
+        said.iter().filter(|line| *line == whole).count(),
+        1,
+        "{said:?}"
+    );
+}
+
+// Taking back loosens nothing, so it is asked of a hold its node says
+// is strict too, which may have been named while looser; but only by
+// a process the node can place in one hold it started in a fence, on
+// a node that names programs at all.
+#[tokio::test]
+async fn a_naming_is_taken_back_only_for_a_process_its_node_places_in_a_hold() {
+    let named = ["5e551011.again", "5e551011.wake"];
+    let since = "the process that asked can't be told from one that took its number since";
+    for (said, program, apart, unread, why) in [
+        (Some("\"strict\""), Some(4242), true, false, None),
+        (Some("\"fence\""), Some(4242), true, false, None),
+        (
+            None,
+            Some(4242),
+            true,
+            false,
+            Some("this node said no fence it started 5e551011 in"),
+        ),
+        (
+            Some("\"none\""),
+            Some(4242),
+            true,
+            false,
+            Some("this node said no fence it started 5e551011 in"),
+        ),
+        (
+            None,
+            None,
+            true,
+            false,
+            Some("this process runs in no hold here"),
+        ),
+        (None, Some(4242), true, true, Some(since)),
+        (
+            Some("\"fence\""),
+            Some(4242),
+            false,
+            false,
+            Some("this node's sessions run as its own account"),
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_below(dir.path(), said, program);
+        room.starts_apart = apart;
+        if unread {
+            let pid = std::process::id().to_string();
+            fs::remove_file(dir.path().join("proc").join(pid).join("stat"))
+                .expect("when it started is said no more");
+        }
+        let held = room.held.clone();
+        for file in named {
+            fs::write(held.join(file), OWN).expect("it is written as one named at once");
+        }
+        tokio::task::spawn_blocking(move || {
+            let mut taking = client_of(&room);
+            let answered = taking.ask(&json!({"UnnameOwn": {}}));
+            let told = answered["Err"].as_str();
+            match why {
+                Some(why) => assert!(
+                    told.is_some_and(|told| told.starts_with(why)),
+                    "refused, {why}: {answered}"
+                ),
+                None => assert_eq!(
+                    answered,
+                    json!({"Ok": {"Unnamed": {"held": "5e551011"}}}),
+                    "taken back in the fence {said:?}"
+                ),
+            }
+            for file in named {
+                assert_eq!(
+                    held.join(file).exists(),
+                    why.is_some(),
+                    "{file} stands only where it is refused: {answered}"
+                );
+            }
+        })
+        .await
+        .expect("the worker's run");
+    }
 }

@@ -17,6 +17,7 @@ use super::*;
 use crate::wire::Hypha;
 
 mod reach;
+mod unread;
 
 /// How long a test waits on what must come.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -97,6 +98,12 @@ fn kept(dir: &Path) -> Places {
     places.give("tern", GIVEN).expect("given to tern");
     places.give("osprey", OSPREYS).expect("given to osprey");
     places
+}
+
+/// Whether `other` reaches `quest` by the marks in `places`: the
+/// link's own word, less why not.
+fn reaches(places: &Places, other: &str, quest: &str) -> bool {
+    super::reaches(places, other, quest).is_ok()
 }
 
 /// The answers a link gives, as they come.
