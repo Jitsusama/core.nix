@@ -1210,14 +1210,20 @@ hearing the other end is said at the next look:
   whose end it is. It goes with the ledger as the share
   stops, so a quest shared again while its README still says it
   ended is swept as one a person ended: by a person, or as a quest
-  above one shared or carried. Nothing else an end hears shares a
-  quest again that a link stopped the moment before: a file, a
-  piece, a Holds or a Want is judged holding the quest's ledger, and
-  one that finds it gone is let be, nothing of it written, kept or
-  answered, since a ledger kept anew would share the quest again with
-  nothing of what the stop took, whose end it was among it. Only the
-  taking up of a quest the other end shares starts a ledger, and no
-  worker's word takes one up. Each link looks on its own, so the
+  above one shared or carried. A file, a file's last piece or a Want
+  shares no quest again that a link stopped the moment before: each
+  is judged holding the quest's ledger, and one that finds it gone
+  is let be, nothing of it written into the quest, kept or answered,
+  since a ledger kept anew would share the quest again with nothing
+  of what the stop took, whose end it was among it. All the link
+  asked of that quest is forgotten then, so none of it is asked in
+  its turn or waited on. An earlier piece is judged with nothing
+  held, so one may be staged as the share stops, where it stays
+  until the link's staged pieces are dropped. Only the taking up of
+  a quest starts a ledger, as a Shares or a Holds from a machine of
+  the person's does, and a worker's word does only where a file it
+  was given to write was refused here and is heard again. Each link
+  looks on its own, so the
   ended README
   crosses on to another machine sharing the quest wherever its link
   looks before the worker's stops the share, which a worker that

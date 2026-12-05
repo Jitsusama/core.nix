@@ -3409,17 +3409,27 @@ impl Exchange {
         self.wanted.keys().filter(|(quest, _)| quest == id).count()
     }
 
+    /// Forgets all this link asked of quest `id` and would ask in its
+    /// turn, so none of it is waited on ([`Self::waited_on`]): the link
+    /// whose look stops a share forgets it there ([`Self::stop`]), and
+    /// every other link here, as it finds the quest shared no longer.
+    fn asks_none(&mut self, id: &str) {
+        self.to_want.remove(id);
+        self.wanted.retain(|(quest, _), _| quest != id);
+        self.unanswered.retain(|(quest, _)| quest != id);
+    }
+
     /// Asks the other end for the next of quest `id`'s files this end
     /// lacks, as many as leave [`ASKED_AT_ONCE`] of them asked and not yet
     /// taken.
     fn ask_more(&mut self, id: &str) -> Vec<Say> {
         // A worker is asked only what it was given to write: once the
         // writing is taken back, what it would send is refused as it
-        // comes, so none of it is asked or waited on any longer.
-        if self.worker && !self.writes(id) {
-            self.to_want.remove(id);
-            self.wanted.retain(|(quest, _), _| quest != id);
-            self.unanswered.retain(|(quest, _)| quest != id);
+        // comes, so none of it is asked or waited on any longer. Nor is
+        // any of a quest shared here no longer, which another link's
+        // look may have stopped: its files are let be as they come.
+        if (self.worker && !self.writes(id)) || !self.places.ledgers().shares(id) {
+            self.asks_none(id);
             return Vec::new();
         }
         let asked = self.asked_of(id);
@@ -3535,7 +3545,10 @@ impl Exchange {
 
     /// Sends a file the other end asked for, as this end holds it now.
     fn want(&mut self, id: &str, key: &str, at: Option<u64>) -> io::Result<Vec<Say>> {
-        if !is_quest(id) {
+        // Asked first with nothing held, so an ask of a quest never
+        // shared here takes no lock and leaves no lock's file behind,
+        // and again holding the ledger, so no stop comes between.
+        if !is_quest(id) || !self.places.ledgers().shares(id) {
             return Ok(Vec::new());
         }
         let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
@@ -3698,9 +3711,15 @@ impl Exchange {
             return Ok(Vec::new());
         };
         let file = (id.to_owned(), key.to_owned());
+        // A piece of a quest shared here no longer is let be, with all
+        // this link asked of the quest, so none of it is waited on.
+        if !self.places.ledgers().shares(id) {
+            self.asks_none(id);
+            return Ok(Vec::new());
+        }
         // One doubted twice under this hash isn't asked again by a late
         // piece of it, as it isn't by its other end's word.
-        if !self.places.ledgers().shares(id) || self.is_untrue(&file, theirs) {
+        if self.is_untrue(&file, theirs) {
             return Ok(Vec::new());
         }
         // One asked under a hash and sent under what isn't one is passed
@@ -3774,7 +3793,10 @@ impl Exchange {
         body: Option<&str>,
         mode: Option<u32>,
     ) -> io::Result<Vec<Say>> {
+        // One of a quest shared here no longer is let be, with all this
+        // link asked of the quest, so none of it is waited on.
         if !self.places.ledgers().shares(id) {
+            self.asks_none(id);
             return Ok(Vec::new());
         }
         let body = body

@@ -908,9 +908,14 @@ impl Ledgers {
     /// the moment before is then let be, where a ledger held anew and
     /// kept would share it again with nothing of what the stop took.
     /// Asked with the ledger held, so no stop comes between.
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be held, or whether it is there can't be
+    /// told, which is never read as a quest shared no longer.
     pub fn hold_shared(&self, quest: &str) -> io::Result<Option<Held>> {
         let held = self.hold(quest)?;
-        Ok(held.path.exists().then_some(held))
+        Ok(held.path.try_exists()?.then_some(held))
     }
 }
 
