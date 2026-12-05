@@ -36,7 +36,9 @@
 # reading it. While one of its own for the input is open ready, of any
 # rev, it opens no other and says it waits: that one is the train's until
 # it merges or is closed, as replacing it would throw away the train's
-# work on it. Its own drafts are replaced as before. Each body says the
+# work on it. One moving the lock from a rev other than main's now can't
+# land, and is replaced as its own drafts are; one open ready over two
+# hours is said stuck, and fails the run. Each body says the
 # move on a line of its own, INPUT: FROM..TO, both in full.
 #
 # Each input's run adds one JSON line to the record, and prints it: when,
@@ -84,9 +86,11 @@ EXIT
       its rev declined, or its branch taken by others;
       with --green, also REF missing, off the followed
       branch's line, or not after main's lock; with
-      --ready, also one of its own open ready
-  1   a step failed, named in its line, or the lock
-      nix wrote moved more than the input's rev
+      --ready, also one of its own open ready, under
+      two hours
+  1   a step failed, named in its line; the lock nix
+      wrote moved more than the input's rev; or one of
+      its own has been open ready over two hours
   64  asked wrongly
   75  origin, its PRs or upstream couldn't be read, or
       upstream moved; tried next run
@@ -224,7 +228,8 @@ moved_only() {
 # someone's work, an amend of the lock, the tree or the message too, and
 # is never closed, deleted or pushed over.
 ours() {
-  local branch=$1 input=$2 rev=$3 theirs parents changed was now node from words plain as_green moved
+  local branch=$1 input=$2 rev=$3
+  local theirs parents changed was now node from words plain as_green moved
   git fetch --quiet origin "refs/heads/$branch" || return 75
   theirs=$(git rev-parse FETCH_HEAD) || return 75
   parents=$(git show --no-patch --format=%P "$theirs") || return 0
@@ -265,6 +270,7 @@ locked=''
 upstream=''
 step=''
 written=0
+stuck=0
 trap ended EXIT
 
 for input in "$@"; do
@@ -337,7 +343,7 @@ for input in "$@"; do
     # it is up to date, and a lock git can't find behind green, being off
     # that line or unknown here, is left as it is, saying so, rather than
     # moved sideways.
-    if [ -n "$locked" ] && ! git merge-base --is-ancestor "$locked" "$upstream"; then
+    if ! git merge-base --is-ancestor "$locked" "$upstream"; then
       if git merge-base --is-ancestor "$upstream" "$locked"; then
         said up-to-date '{}'
       else
@@ -403,7 +409,9 @@ for input in "$@"; do
   # caught. One marked ready is someone's word that it's to land, and is
   # left open: merge-net's train boards no draft, and marks what it
   # boards with no label. Given --ready, one of its own open ready is its
-  # train's, and while one is, no other opens. Each is replaced, or
+  # train's, and while one is, no other opens, unless it moves the lock
+  # from a rev other than main's now: main's lock moved under it, so it
+  # can't land, and is replaced as a draft is. Each is replaced, or
   # waited on, only while its branch holds the tool's own commit, read
   # here, before the body names it.
   step='reading the older branches'
@@ -415,22 +423,40 @@ for input in "$@"; do
       | "\(.number) \(.headRefName) \(.isDraft) \(.url)"' <<<"$open")
   replaced=''
   riding=''
+  riding_since=''
   while read -r number older_branch draft url; do
     if [ -n "$number" ]; then
       theirs=$(ours "$older_branch" "$input" "${older_branch#"$prefix/$input-"}")
       if [ -z "$theirs" ]; then
         continue
       fi
-      if [ "$draft" = true ]; then
+      from=''
+      if [ "$draft" != true ]; then
+        below=$(git show "$theirs^:flake.lock")
+        from=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' <<<"$below")
+      fi
+      if [ "$draft" = true ] || [ "$from" != "$locked" ]; then
         replaced+="$number $older_branch $theirs"$'\n'
       elif [ -z "$riding" ]; then
         riding=$url
+        riding_since=$(git show --no-patch --format=%ct "$theirs")
       fi
     fi
   done <<<"$olders"
+  # A wait past two hours is one no train is going to end: its gate went
+  # red, most likely, and nobody closed it. It still opens no other, but
+  # says it's stuck, and the run ends 1 once every input has had its
+  # turn, so the unit fails where someone looks.
   if [ -n "$riding" ]; then
-    riding=$(jq -cn --arg pr "$riding" '{pr: $pr}')
-    said waiting "$riding"
+    now=$(date +%s)
+    if ((now - riding_since > 7200)); then
+      riding=$(jq -cn --arg pr "$riding" --argjson since "$riding_since" '{pr: $pr, since: $since}')
+      said stuck "$riding"
+      stuck=1
+    else
+      riding=$(jq -cn --arg pr "$riding" '{pr: $pr}')
+      said waiting "$riding"
+    fi
     continue
   fi
 
@@ -448,7 +474,9 @@ for input in "$@"; do
     now=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' flake.lock)
     if [ "$now" != "$upstream" ]; then
       if [ -n "$green" ]; then
-        echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: nix didn't take the rev" >&2
+        echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream:" \
+          "nix didn't take the rev" >&2
+        exit 1
       else
         echo "✕ lock-follows locked $input at ${now:-nothing}, not $upstream: upstream moved" >&2
       fi
@@ -508,7 +536,8 @@ for input in "$@"; do
     done <<<"$replaced"
     echo
     if [ "$ready" = true ]; then
-      echo "Opened ready by lock-follows for the merge train, which lands it once its checks pass; lock-follows itself never merges."
+      echo "Opened ready by lock-follows for the merge train, which lands it once its"
+      echo "checks pass with no person reading it; lock-follows itself never merges."
     else
       echo "Opened by lock-follows, which never merges."
     fi
@@ -554,3 +583,8 @@ for input in "$@"; do
     --argjson left "$left" '{pr: $pr, closed: $closed, closedBranchKept: $kept, leftOpen: $left}')
   said opened "$outcome"
 done
+
+# A stuck wait fails the run, once every input has had its turn.
+if [ "$stuck" != 0 ]; then
+  exit 1
+fi

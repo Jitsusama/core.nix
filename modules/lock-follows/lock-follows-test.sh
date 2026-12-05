@@ -7,7 +7,10 @@
 # GitHub does; nix's `flake update INPUT` locks INPUT at what upstream's
 # HEAD is, and `flake lock --override-input mycelium REF` at REF's rev,
 # touching nothing else, for REF github:Jitsusama/mycelium/ and a rev in
-# full alone. Twenty-six cases: up to date does
+# full alone. Long because every case runs on the state the cases before
+# it left, the pull requests, branches and locks one run leaves being
+# what the next is about, so split it would repeat that state in each
+# part. Twenty-seven cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -28,14 +31,15 @@
 # fetch exits 75 and writes its line. Then, given a green ref and
 # --ready: the ref missing, off the branch followed, merged into it from
 # the side, at main's lock or behind it, does nothing, as does a newer
-# one while main's lock is off upstream's main; a newer one, with one of
-# its own marked ready open, waits on it; that one closed, it opens
-# ready, locking the green commit, not upstream's newest, saying the
-# move in full on a line of its own, keeping the lock's original, and
-# replaces its own older draft; with that one open it does nothing, and
-# with green moved on it waits on that one, its own green commit; and
-# when nix moves more than the rev, it stops before pushing, naming the
-# step, then opens once nix moves the rev alone.
+# one while main's lock is off upstream's main; a newer one opens ready,
+# locking the green commit, not upstream's newest, saying the move in
+# full on a line of its own, and replaces its own older draft and its
+# own ready one that moves the lock from a rev main no longer locks;
+# with that one open it does nothing; with green moved on it waits on
+# that one, its own green commit, and once it has stood three hours says
+# it's stuck and ends 1; a hand moving main's lock under it, it replaces
+# that one; and when nix moves more than the rev, it stops before
+# pushing, naming the step, then opens once nix moves the rev alone.
 #
 #   lock-follows-test.sh LOCK-FOLLOWS
 set -euo pipefail
@@ -737,21 +741,10 @@ if [ "$count" != "11 6" ] || [ -n "$at" ]; then
   fail "green, main's lock off the branch: it opened or pushed one: $count $at"
 fi
 
-# Main's lock is back on upstream's main, behind green, and #6, one of
-# its own marked ready, is open.
+# Main's lock is back on upstream's main, behind green. #6, one of its
+# own marked ready, moves the lock from upstream's first, which main no
+# longer locks, so it can't land.
 main_locks "$second"
-
-run "green, one of its own ready" 0 waiting
-counted
-said=$(jq -r .pr <<<"$line")
-if [ "$count" != "11 6" ] || [ "$said" != https://example.com/pull/6 ]; then
-  fail "green, one of its own ready: it didn't wait on #6 alone: $count $line"
-fi
-
-# That one is closed by hand.
-jq 'map(if .number == 6 then .state = "closed" | .closedBy = "hand" else . end)' \
-  "$prs" >"$prs.new"
-mv "$prs.new" "$prs"
 
 run "green" 0 opened
 pr=$(jq -c '.[11] // {}' "$prs")
@@ -783,8 +776,8 @@ if [[ $words != *"to ${greened:0:8}, its upstream's newest green."* ]]; then
 fi
 outcome
 counted
-if [ "$count" != "12 5" ] || [ "$done_with" != '"[11] [] []"' ]; then
-  fail "green: it didn't replace its own older draft alone: $count $line"
+if [ "$count" != "12 5" ] || [ "$done_with" != '"[6,11] [] []"' ]; then
+  fail "green: it didn't replace its own older draft and the one that can't land: $count $line"
 fi
 
 run "green, its one open" 0 open-already
@@ -804,8 +797,41 @@ if [ "$count" != "12 5" ] || [ "$said" != https://example.com/pull/12 ]; then
   fail "green moved, its own ready open: it didn't wait on #12 alone: $count $line"
 fi
 
-# #12 is closed by hand, and nix writes more than the rev.
-jq 'map(if .number == 12 then .state = "closed" | .closedBy = "hand" else . end)' \
+# #12 has stood three hours, as one whose gate went red and nobody
+# closed: its commit is made again, the same but for its time.
+riding=$(git -C "$here/origin.git" rev-parse "$green_branch")
+riding_tree=$(git -C "$here/origin.git" rev-parse "$riding^{tree}")
+riding_parent=$(git -C "$here/origin.git" rev-parse "$riding^")
+riding_words=$(git -C "$here/origin.git" log --format=%B -1 "$riding")
+then="@$(($(date +%s) - 10800)) +0000"
+aged=$(GIT_COMMITTER_DATE=$then git -C "$here/origin.git" commit-tree "$riding_tree" \
+  -p "$riding_parent" -m "$riding_words")
+git -C "$here/origin.git" update-ref "refs/heads/$green_branch" "$aged"
+
+run "green moved, its own ready stuck" 1 stuck
+counted
+said=$(jq -r .pr <<<"$line")
+if [ "$count" != "12 5" ] || [ "$said" != https://example.com/pull/12 ]; then
+  fail "green moved, its own ready stuck: it didn't say #12 alone is stuck: $count $line"
+fi
+
+# A hand moves main's lock to #12's rev, so #12 can't land.
+main_locks "$greened"
+
+run "green, its own ready under a hand's lock" 0 opened
+outcome
+counted
+head_of "$past_branch"
+if [ "$count" != "13 5" ] || [ -z "$at" ] || [ "$done_with" != '"[12] [] []"' ]; then
+  fail "green, its own ready under a hand's lock: it didn't replace #12 from $past_branch: $count $line"
+fi
+
+# #13 is closed by hand, green moves on, and nix writes more than the rev.
+git -C "$upstream" commit --quiet --allow-empty --message "a change past that"
+beyond=$(git -C "$upstream" rev-parse HEAD)
+git -C "$upstream" branch --quiet --force green "$beyond"
+beyond_branch="lock-follows/mycelium-${beyond:0:8}"
+jq 'map(if .number == 13 then .state = "closed" | .closedBy = "hand" else . end)' \
   "$prs" >"$prs.new"
 mv "$prs.new" "$prs"
 touch "$here/original-moves"
@@ -813,17 +839,17 @@ touch "$here/original-moves"
 run "nix moved more than the rev" 1 failed
 step=$(jq -r .step <<<"$line")
 counted
-head_of "$past_branch"
-if [ "$step" != "checking the lock" ] || [ "$count" != "12 4" ] || [ -n "$at" ]; then
+head_of "$beyond_branch"
+if [ "$step" != "checking the lock" ] || [ "$count" != "13 4" ] || [ -n "$at" ]; then
   fail "nix moved more than the rev: it didn't stop before pushing, naming the step: $count $at $line"
 fi
 rm "$here/original-moves"
 
 run "green, after nix moved more" 0 opened
 counted
-head_of "$past_branch"
-if [ "$count" != "13 5" ] || [ -z "$at" ]; then
-  fail "green, after nix moved more: it didn't open one from $past_branch: $count $line"
+head_of "$beyond_branch"
+if [ "$count" != "14 5" ] || [ -z "$at" ]; then
+  fail "green, after nix moved more: it didn't open one from $beyond_branch: $count $line"
 fi
 flags=()
 
