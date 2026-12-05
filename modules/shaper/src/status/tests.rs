@@ -191,6 +191,7 @@ fn held() -> LinkStatus {
         lanes: Some(shared(12, 3)),
         room: Some(81_000),
         agents: crate::classes::agents::Said::default(),
+        sent: None,
     }
 }
 
@@ -540,5 +541,50 @@ fn no_tins_read_is_said_rather_than_headed() {
         lines,
         ["  sent: tc showed no tins"],
         "a table with no rows was headed"
+    );
+}
+
+/// What a program with no session parses of a link's entry in
+/// `status.json`: the totals under `sent`, by the names it reads, a class
+/// the link has no queue under left out, and no `sent` at all before the
+/// first read.
+#[test]
+fn a_link_s_sent_totals_are_written_as_a_reader_parses_them() {
+    use crate::classes::sent::Sent;
+    let written = |sent| serde_json::to_value(LinkStatus { sent, ..held() });
+    let lanes = Sent {
+        all: 25_000,
+        joel: Some(6_000),
+        vpn: Some(8_000),
+        agents: Some(2_000),
+        nodes: Some(9_000),
+    };
+    assert_eq!(
+        written(Some(lanes)).ok().map(|link| link["sent"].clone()),
+        Some(serde_json::json!({
+            "all": 25_000, "joel": 6_000, "vpn": 8_000, "agents": 2_000, "nodes": 9_000
+        })),
+        "the totals weren't written under the names a reader parses"
+    );
+    let bare = Sent {
+        all: 700,
+        ..Sent::default()
+    };
+    assert_eq!(
+        written(Some(bare)).ok().map(|link| link["sent"].clone()),
+        Some(serde_json::json!({ "all": 700 })),
+        "a class the link has no queue under was written"
+    );
+    assert_eq!(
+        written(None).ok().map(|link| link.get("sent").is_none()),
+        Some(true),
+        "totals were written before any read"
+    );
+    let read: Result<LinkStatus, _> =
+        serde_json::from_value(written(Some(bare)).unwrap_or_default());
+    assert_eq!(
+        read.ok().and_then(|link| link.sent),
+        Some(bare),
+        "a status written with totals didn't read back with them"
     );
 }
