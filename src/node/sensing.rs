@@ -12,12 +12,21 @@
 //! is judged by ([`fenced`]) is the strictest of what its presence
 //! claims, what its process shows at this gathering and the strictest
 //! it was ever seen in; where any of the three can't be told, it is
-//! judged as strictly fenced. The look is made again at every
-//! gathering and nothing of it is kept, so a presence that names a
-//! session another process owns, or one two presences claim, is never
-//! judged by an earlier look. Only a session running on this machine is
-//! gathered: a cell elsewhere is its own node's, and one that ended or
-//! parked holds nothing.
+//! judged as strictly fenced, and its refusals say which. The look is
+//! made again at every gathering, so a presence that names a session
+//! another process owns, or one two presences claim, is never judged by
+//! an earlier look; a fence it shows is raised into the node's record
+//! of fences seen, as the node's own look every two seconds is, and
+//! the fence each process began in is remembered between looks, since
+//! a process's environment never changes.
+//!
+//! What is judged and what is looked at are one reading of the store:
+//! the presences it read as this machine's own. The senses judged are
+//! those of the very presence a claim was made from, so a file that
+//! says it runs here, or one the node's state still holds after its
+//! file went, is never judged by a look made of another. Only a session
+//! running on this machine is gathered: a cell elsewhere is its own
+//! node's, and one that ended or parked holds nothing.
 //!
 //! What the cells are taken to want is held as its cover alone, under
 //! the kind [`KIND`]: the units a receptor must read, naming no cell.
@@ -31,10 +40,12 @@
 //!
 //! The node reads no source and holds no credential here. It gathers as
 //! the sessions change and at most once a [`GATHERED_EVERY`]. The node
-//! runs on one thread, so its loop is held only to copy the sessions
-//! that say a want and to keep what was gathered: the look at their
-//! processes, the reading of their senses and the judging run on a
-//! thread of their own. A presence is read from a file of at most 8 MiB
+//! runs on one thread, so its loop is held only to keep what was
+//! gathered: the reading of the presences, the look at their processes
+//! and the judging run on a thread of their own, and no look is made
+//! where no cell says a sense or no unit is open. A gathering that
+//! stops there changes nothing held, says so, and is made again. A
+//! presence is read from a file of at most 8 MiB
 //! (`store::folder`), parsed once each time it changes, and gathering
 //! walks its `wanting` list whole but reads only the first 32 wants of
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
@@ -86,6 +97,20 @@ pub(super) enum Fence {
     Untold(&'static str),
 }
 
+/// Why a fence is untold where a presence names one that is none.
+const UNREAD_CLAIM: &str = "its presence names a fence that is none";
+
+/// Why a fence is untold where the look left its session out: who owns
+/// it isn't proved, another presence claims a session here twice, or
+/// the machine can't say when a process started.
+const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
+
+/// Why a fence is untold where the record of fences seen can't be read.
+const UNSEEN: &str = "what was kept of the fences seen here can't be read";
+
+/// Why a fence is untold where no unit is open, so none was looked for.
+const SHUT: &str = "no unit is open here, so no fence was looked for";
+
 impl Fence {
     /// The fence its cell is held to.
     fn kind(self) -> Kind {
@@ -96,42 +121,29 @@ impl Fence {
     }
 }
 
-/// Why a fence is untold where a presence names one that is none.
-#[cfg(test)]
-const UNREAD_CLAIM: &str = "its presence names a fence that is none";
-
-/// Why a fence is untold where the look left its session out.
-#[cfg(test)]
-const UNSHOWN: &str = "the look at this machine's processes didn't tell it";
-
-/// Why a fence is untold where the record of fences seen can't be read.
-#[cfg(test)]
-const UNSEEN: &str = "what was kept of the fences seen here can't be read";
-
 /// The fence the cell of `presence` is judged by: the strictest of what
 /// its presence claims, what its process has `shown` at this look and
 /// the strictest it was ever `seen` in. A claim can only raise it, being
 /// the cell's own word, and one that can't be read is no fence told.
 /// Untold too where the look didn't tell its process, or what was seen
 /// of it can't be read: a cell never seen fenced reads as unfenced in
-/// what was seen, so that alone never opens anything.
+/// what was seen, so that alone never opens anything. The first of the
+/// three that can't be told is the why.
 pub(super) fn fenced(presence: &Value, shown: Option<Kind>, seen: Option<Kind>) -> Fence {
     let claimed = match presence.get("fence") {
         None | Some(Value::Null) => Some(Kind::None),
         Some(claim) => serde_json::from_value::<Kind>(claim.clone()).ok(),
     };
-    match (claimed, shown, seen) {
-        (Some(claimed), Some(shown), Some(seen)) => Fence::Told(claimed.max(shown).max(seen)),
-        _ => Fence::Untold(""),
-    }
-}
-
-/// The sessions on `here` that `standing` describes, a store's reading
-/// of the presences. Not gathered from yet.
-#[cfg(test)]
-pub(super) fn standing_here(standing: &[store::Presence], here: &str) -> Vec<Session> {
-    let _ = (standing, here);
-    Vec::new()
+    let Some(claimed) = claimed else {
+        return Fence::Untold(UNREAD_CLAIM);
+    };
+    let Some(shown) = shown else {
+        return Fence::Untold(UNSHOWN);
+    };
+    let Some(seen) = seen else {
+        return Fence::Untold(UNSEEN);
+    };
+    Fence::Told(claimed.max(shown).max(seen))
 }
 
 /// What one cell is taken to sense, and what of its saying isn't taken.
@@ -149,6 +161,23 @@ pub(super) struct Cell {
 /// this machine.
 fn gathered_here(session: &Session, here: &str) -> bool {
     session.machine == here && matches!(session.state, State::Busy | State::Idle)
+}
+
+/// The sessions on `here` that `standing` describes, a store's reading
+/// of the presences: each the store read as this machine's own that
+/// says any want. One the store read as another machine's is left out
+/// whatever machine its own words name, since no claim is made from it
+/// and so no look is of it.
+pub(super) fn standing_here(standing: &[store::Presence], here: &str) -> Vec<Session> {
+    standing
+        .iter()
+        .filter(|presence| presence.elsewhere.is_none())
+        .filter(|presence| {
+            let wanting = presence.body.get("wanting").and_then(Value::as_array);
+            wanting.is_some_and(|wanting| !wanting.is_empty())
+        })
+        .filter_map(|presence| crate::mesh::session(presence, here))
+        .collect()
 }
 
 /// The sessions among `sessions` running on `here` that say any sense,
@@ -181,9 +210,9 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
             Fence::Told(kind) => {
                 format!("{unit} isn't open on this machine to a cell that runs {kind}")
             }
-            Fence::Untold(_) => {
-                format!("{unit} isn't open on this machine to a cell whose fence can't be told")
-            }
+            Fence::Untold(untold) => format!(
+                "{unit} isn't open on this machine to a cell whose fence can't be told: {untold}"
+            ),
         };
         cell.refused.push(Refused { id: wanted.id, why });
     }
@@ -211,6 +240,18 @@ pub(super) fn gathered(
                 seen.get(&session.id).copied(),
             );
             let cell = taken_by(asked, &session.address, open, fence);
+            (session.id.clone(), cell)
+        })
+        .collect()
+}
+
+/// What each of `sessions` is refused where no unit is open, with no
+/// look made: every sense, saying so.
+pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
+    sensing(sessions, here)
+        .into_iter()
+        .map(|(session, asked)| {
+            let cell = taken_by(asked, &session.address, &Open::shut(), Fence::Untold(SHUT));
             (session.id.clone(), cell)
         })
         .collect()
@@ -284,18 +325,23 @@ impl Sensing {
             .collect()
     }
 
-    /// The line saying a gathering stopped before it judged anything.
-    /// Not said yet.
-    #[cfg(test)]
-    pub(super) fn stopped(&self, why: &str) -> String {
-        let _ = (self, why);
-        String::new()
-    }
-
-    /// Whether a cell's change of senses waits to be taken, having said
-    /// all it may for now.
+    /// Whether a gathering is to be made again though no presence moved:
+    /// a cell's change of senses waits to be taken, having said all it
+    /// may for now, or the last gathering stopped.
     fn behind(&self) -> bool {
         self.lock().behind
+    }
+
+    /// The line saying a gathering stopped before it judged anything,
+    /// as `why` tells it. What is held stands as it was, since a
+    /// gathering that judged nothing says nothing of what cells sense,
+    /// and it is made again.
+    pub(super) fn stopped(&self, why: &str) -> String {
+        self.lock().behind = true;
+        format!(
+            "mycelium: a gathering of senses stopped, so they stand as they were: {}",
+            escaped(why)
+        )
     }
 
     /// Holds `cells`, each by its session, as what is sensed at `now`
@@ -472,55 +518,60 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// One gathering: each running cell of this machine that says a
     /// sense, judged against `open` by its fence, then held, with what
-    /// moved said in the log. Only the sessions here that say a want
-    /// are copied out of the node's state, and they are read and judged
-    /// on a thread of their own, after one look at what each one's
-    /// process shows of its fence. A gathering that fails there holds
-    /// nothing, so every sense is lowered until the next.
+    /// moved said in the log. The reading, the look and the judging run
+    /// on a thread of their own ([`Self::senses_judged`]). A gathering
+    /// that stops there changes nothing held, says so, and is made
+    /// again: it judged nothing, so it lowers nothing.
     pub(super) async fn gather_senses_once(&self, open: &Open) {
-        let sessions: Vec<Session> = self
-            .lock()
-            .state
-            .each_session()
-            .filter(|session| gathered_here(session, &self.machine))
-            .filter(|session| {
-                let wanting = session.presence.get("wanting").and_then(Value::as_array);
-                wanting.is_some_and(|wanting| !wanting.is_empty())
-            })
-            .cloned()
-            .collect();
-        let cells = if sessions.is_empty() {
-            BTreeMap::new()
-        } else {
-            let seen: BTreeMap<String, Kind> = sessions
-                .iter()
-                .filter_map(|session| {
-                    let seen = self.fences.strictest(&session.id).ok()?;
-                    Some((session.id.clone(), seen))
-                })
-                .collect();
-            let (claims, processes, hosts, logs) = (
-                self.claims(),
-                self.processes.clone(),
-                self.hosts.clone(),
-                self.logs.clone(),
-            );
-            let (began, open, here) = (
-                Arc::clone(&self.sensing.began),
-                open.clone(),
-                self.machine.clone(),
-            );
-            tokio::task::spawn_blocking(move || {
-                let shown = asker::shown_fences(&claims, &processes, &hosts, &logs, &began);
-                gathered(&sessions, &here, &open, &shown, &seen)
-            })
-            .await
-            .unwrap_or_default()
+        let (shared, table) = (self.clone(), open.clone());
+        let judged = tokio::task::spawn_blocking(move || shared.senses_judged(&table)).await;
+        let lines = match judged {
+            Ok(cells) => {
+                let now = jiff::Timestamp::now().as_millisecond();
+                self.sensing.keep(cells, now)
+            }
+            Err(error) => vec![self.sensing.stopped(&error.to_string())],
         };
-        let now = jiff::Timestamp::now().as_millisecond();
-        for line in self.sensing.keep(cells, now) {
+        for line in lines {
             said!("{line}");
         }
+    }
+
+    /// What each cell of this machine is taken to sense, by its session,
+    /// from one reading of the store: the presences it read as this
+    /// machine's own are the ones judged and the ones the claims are
+    /// made from, so no cell is judged by a look made of another's
+    /// presence. The look is made once for them all, and only where a
+    /// cell says a sense and a unit is open; what it shows is raised
+    /// into the fences seen before they are read, so a fence shown now
+    /// still counts at the next gathering. It reads files and
+    /// processes, so it runs off the node's thread.
+    fn senses_judged(&self, open: &Open) -> BTreeMap<String, Cell> {
+        let standing = self.standing();
+        let sessions = standing_here(&standing, &self.machine);
+        if sensing(&sessions, &self.machine).is_empty() {
+            return BTreeMap::new();
+        }
+        if *open == Open::shut() {
+            return shut(&sessions, &self.machine);
+        }
+        let claims: Vec<asker::Claim> = standing
+            .iter()
+            .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
+            .collect();
+        let began = &self.sensing.began;
+        let shown = asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
+        if self.fences.raise(&shown) {
+            self.said.sessions.send_modify(|said| *said += 1);
+        }
+        let seen: BTreeMap<String, Kind> = sessions
+            .iter()
+            .filter_map(|session| {
+                let seen = self.fences.strictest(&session.id).ok()?;
+                Some((session.id.clone(), seen))
+            })
+            .collect();
+        gathered(&sessions, &self.machine, open, &shown, &seen)
     }
 }
 
