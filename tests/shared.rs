@@ -510,6 +510,10 @@ fn a_read_that_took_nothing_says_a_writing_given_as_it_waited() {
         .expect("the share answers");
     asked.join().expect("the share ended");
     assert_eq!(line["writing"], "given", "given since: {line}");
+    assert!(
+        !ran.status.success() && line["reason"] == "no-node",
+        "it ends by what its wait found, no node there: {line}"
+    );
     let stderr = String::from_utf8_lossy(&ran.stderr);
     assert!(
         !stderr.contains("only to read from now"),
@@ -580,4 +584,37 @@ fn a_share_held_up_before_its_wait_says_so_by_its_bound() {
     let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
     assert_eq!(line["reason"], "no-node", "let go, it is shared: {line}");
     assert_eq!(line["files"], 1, "{line}");
+}
+
+// Council 000090: a --read that found a writing and couldn't take it
+// back answered that it stands and why, and was then told on stderr
+// that another gave the writing since and that the command it had just
+// run takes it back: no other gave it, and that command had just failed.
+#[test]
+fn a_read_that_couldnt_take_the_writing_back_is_told_of_no_other_giving_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    fs::set_permissions(&mark, fs::Permissions::from_mode(0o444)).expect("its mark kept");
+    let (ran, line) = share(home, &[&to_skiff[..], &["--read"]].concat());
+    if fs::read(&mark).expect("its mark").is_empty() {
+        // Root writes past a mode, so only another account is kept out.
+        return;
+    }
+
+    assert_eq!(line["writing"], "given", "it writes still: {line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        stderr.contains("couldn't be taken back"),
+        "stderr says why it stands: {stderr}"
+    );
+    assert!(
+        !stderr.contains("gave it since") && !stderr.contains("takes it back"),
+        "and nothing of another giving it, nor of a command that takes it back: {stderr}"
+    );
 }
