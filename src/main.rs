@@ -173,7 +173,9 @@ enum Action {
     /// Its record is kept the same on each and written on any, with the
     /// folders of its scratch named, and its handover whenever it is
     /// there. A machine that held its own copy of either moves it aside
-    /// first. With `--to` and `--wait`, it returns once that machine holds
+    /// first. A worker given the quest only to read, as `--to` gives
+    /// it without `--write`, is sent none of its scratch and no
+    /// attachment over 256 KiB. With `--to` and `--wait`, it returns once that machine holds
     /// it, printing a JSON line, `{"quest", "machine", "held", ...}`.
     #[command(
         after_help = "Example:\n  mycelium share QEST-20261112-HARBOR --scratch notes \
@@ -1705,15 +1707,16 @@ struct Sharing {
     quest: String,
     /// A folder of the quest's scratch to share too, such as `notes`;
     /// none is shared unless named, but its handover, and one holding
-    /// more than 10,000 files or 1 GiB is refused.
+    /// more than 10,000 files or 1 GiB is refused. A worker given the
+    /// quest only to read is sent none of it, which the share says.
     #[arg(long)]
     scratch: Vec<String>,
     /// The machine to wait for, by name.
     #[arg(long, requires = "wait")]
     to: Option<String>,
-    /// Waits until `--to` holds the quest's record and named scratch, and
-    /// the READMEs above it, at this machine's versions, failing past
-    /// `--within`.
+    /// Waits until `--to` holds what it is sent of the quest's record
+    /// and named scratch, and the READMEs above it, at this machine's
+    /// versions, failing past `--within`.
     #[arg(long, requires = "to")]
     wait: bool,
     /// How many seconds to wait at most. Past 120, a linked
@@ -5321,7 +5324,9 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// needs no ledger, so a share refused or held up after has taken it
 /// back all the same: `took` is set as it is, to whether it could be,
 /// and one that can't take it back fails saying it stands. Writing
-/// taken back, or left by a share that named none, is said on stderr.
+/// taken back, or left by a share that named none, is said on stderr,
+/// as is a `scratch` named for a machine left only to read, which,
+/// where it is a worker, is sent none of it.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5355,6 +5360,17 @@ fn given_as(
     shares.offer_to(to, quest, scratch)?;
     if matches!(gift, Gift::Write) {
         shares.give_to_write(to, quest)?;
+    }
+    // Whether `to` is a worker is the node's to know, so it is said of
+    // one: a machine of the person's is sent the scratch whatever its
+    // mark.
+    if !scratch.is_empty() && !writes_it(shares, to, quest) {
+        tell!(
+            "mycelium: {to} is given {quest} only to read, and a worker given a quest \
+             so is sent nothing of its scratch, {} included, but a file it asks for by \
+             name: --write gives it the scratch too",
+            scratch.join(", ")
+        );
     }
     Ok(())
 }
