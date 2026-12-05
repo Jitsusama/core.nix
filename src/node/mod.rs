@@ -24340,6 +24340,76 @@ esac
         );
     }
 
+    // KP0L6A b07715eb, toward packing: a room's carried session keeps
+    // its hold here until the machine it went to holds it. Its harness
+    // marks the hold parked as it leaves (XL4N3E 4c0686c8), and the
+    // node lets that hold go only once the session is seen running
+    // there; nothing ended it before, so a room kept every such hold.
+    #[tokio::test]
+    async fn a_room_lets_a_carried_sessions_parked_hold_go_once_it_runs_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let held = held_of(&socket);
+        fs::create_dir_all(&held).expect("its folders");
+        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        let (holder, _program) = holds_for_real(&held, "5e551011");
+        let woken = json!({"wake": hold::wake(&held, "5e551011")});
+        let shared = easing_skiff_with(&socket, &["remote"], &woken, &harbour_quests()).await;
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "a room's node carries its session");
+        let line: Value = serde_json::from_str(
+            fs::read_to_string(socket.with_file_name("carries.jsonl"))
+                .expect("the carry is kept")
+                .trim_end(),
+        )
+        .expect("one JSON line");
+        assert_eq!(line["held"], json!("5e551011"), "kept with its hold here");
+
+        // Parked and gone from here, but not yet seen where it went.
+        let running = hold::held(&held).pop().expect("its hold stands");
+        let says = |parked: bool| {
+            let mut record = running.clone();
+            (record.parked, record.pid) = (parked, if parked { 0 } else { running.pid });
+            let record = serde_json::to_vec(&record).expect("a record");
+            fs::write(held.join("5e551011.json"), record).expect("its record is written");
+        };
+        let looks = || async {
+            shared.read_sessions();
+            shared.settle_carries();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        };
+        says(true);
+        let store = shared.store.clone();
+        store.start_here("s-harbour", json!({"session": "s-harbour"}), false);
+        looks().await;
+        assert!(runs(holder), "its hold is kept until it is held there");
+        // Seen there while its program runs here again, as one woken
+        // does: only a hold that stands parked is let go.
+        says(false);
+        let there = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
+                           "at": jiff::Timestamp::now().to_string()});
+        store.start_elsewhere("s-harbour", "tern", there);
+        looks().await;
+        assert!(
+            runs(holder),
+            "a hold whose program runs is never ended for a carry"
+        );
+
+        says(true);
+        shared.read_sessions();
+        shared.settle_carries();
+        let gone = async {
+            while runs(holder) || !hold::held(&held).is_empty() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, gone)
+            .await
+            .expect("its hold here is let go once it runs on tern");
+    }
+
     #[tokio::test]
     async fn a_node_makes_what_it_chose_only_where_it_is_run_to() {
         let dir = tempfile::tempdir().expect("a temporary folder");
