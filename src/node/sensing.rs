@@ -2146,11 +2146,6 @@ mod tests {
             [json!(null); 0],
             "after a count, as a cell reads its own"
         );
-        assert_eq!(
-            said(shared.sensed("CCCCCC".to_owned(), 0).await),
-            [json!(null); 0],
-            "and an address no cell here senses by holds nothing"
-        );
         let unheld = |read: crate::wire::Reply| match read {
             Ok(Response::Unheld(why)) => why,
             other => panic!("told it holds none: {other:?}"),
@@ -2165,6 +2160,84 @@ mod tests {
         (shared.client, shared.client_started) = (Some(70), None);
         let unattended = unheld(shared.sensed("AAAAAA".to_owned(), 0).await);
         assert!(unattended.contains("no session"), "{unattended}");
+    }
+
+    // Council 000001 of #934 (F1, F8): the person is told as a run's
+    // asker is, fence marks and all. A fenced agent's command that
+    // left its pi's line stands in the person's own unit below no pi,
+    // and would else read every cell's tray, of units shut to its
+    // fence too.
+    #[tokio::test]
+    async fn a_fenced_process_that_left_its_pi_reads_no_cells_tray_as_the_person() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let tern = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        shared.gather_senses_once(&open).await;
+        // In a terminal's unit, started by the machine itself, and
+        // barred from gaining privileges as a fence bars what it runs.
+        runs_in(dir.path(), 72, TERMINAL);
+        let status = dir.path().join("proc").join("72").join("status");
+        fs::write(status, "Name:\tsh\nPPid:\t1\nNoNewPrivs:\t1\n").expect("its status");
+        (shared.client, shared.client_started) = (Some(72), None);
+        for read in [
+            shared.sensed("AAAAAA".to_owned(), 0).await,
+            shared.sensed_within("AAAAAA".to_owned(), 0, 30).await,
+        ] {
+            let Ok(Response::Unheld(why)) = read else {
+                panic!("a fenced process is no person's login: {read:?}");
+            };
+            assert!(why.contains("no session"), "{why}");
+        }
+        // A session's own claim above the asker tells it an agent's
+        // too, whatever unit it stands in.
+        runs_in(dir.path(), 73, TERMINAL);
+        let status = dir.path().join("proc").join("73").join("status");
+        fs::write(status, format!("Name:\tsh\nPPid:\t{}\n", one.0)).expect("its status");
+        (shared.client, shared.client_started) = (Some(73), None);
+        let read = shared.sensed("BBBBBB".to_owned(), 0).await;
+        assert!(
+            matches!(read, Ok(Response::Unheld(_))),
+            "a process below a session is that session's, never the person: {read:?}"
+        );
+    }
+
+    // The same council (F2, F9, F17, F21, F22): the person's waits are
+    // counted a cell, so an address no cell here senses by is told so
+    // at once, and can neither wait an hour for nothing nor be a count
+    // of its own for every string asked.
+    #[tokio::test(start_paused = true)]
+    async fn the_person_is_told_at_once_of_an_address_no_cell_here_senses_by() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let (open, _) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let tern = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&tern]), true);
+        shared.gather_senses_once(&open).await;
+        runs_in(dir.path(), 70, TERMINAL);
+        (shared.client, shared.client_started) = (Some(70), None);
+        for mistyped in ["AAAAAB", "aaaaaa", ""] {
+            let read = shared.sensed(mistyped.to_owned(), 0).await;
+            let Ok(Response::Unheld(why)) = read else {
+                panic!("{mistyped:?} is no cell here, which is said: {read:?}");
+            };
+            assert!(why.contains("no cell of this machine senses by"), "{why}");
+            let waiting = shared.sensed_within(mistyped.to_owned(), 0, 3600);
+            let waited = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+            assert!(
+                matches!(waited, Ok(Ok(Response::Unheld(_)))),
+                "and a wait on it is answered at once, holding no place: {waited:?}"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
