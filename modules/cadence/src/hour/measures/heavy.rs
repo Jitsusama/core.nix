@@ -226,7 +226,8 @@ fn worded_away(what: &str) -> bool {
         return false;
     };
     let flags = rest.split(" -- ").next().unwrap_or_default();
-    !flags.split_whitespace().any(|word| word == "--here") && !goes_on(rest)
+    // REDMUT
+    flags.split_whitespace().any(|word| word == "--there") && !goes_on(rest)
 }
 
 /// Whether a shell would run more than one command of `words`: they
