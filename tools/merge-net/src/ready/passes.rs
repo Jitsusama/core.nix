@@ -17,7 +17,8 @@
 //! named whole. A timing test runs alone on a quiet machine, so a pass
 //! made on another machine counts: its lines for the commit, copied into
 //! `passed-elsewhere/COMMIT` under the net's state folder, are read
-//! beside this machine's own. Neither file is signed, as nix-offload's
+//! beside this machine's own, the gate's own run among them
+//! (`ready::record_in`). Neither file is signed, as nix-offload's
 //! record isn't where no keeper stands; they keep a lane from forgetting
 //! a test, not from lying about one.
 //!
@@ -135,7 +136,7 @@ pub fn brought(root: &Path, commit: &str) -> PathBuf {
 
 /// What was brought to `root` of passes at `commit` made elsewhere, or
 /// nothing, saying why when a file there doesn't read.
-fn brought_at(root: &Path, commit: &str) -> String {
+pub fn brought_at(root: &Path, commit: &str) -> String {
     let file = brought(root, commit);
     match fs::read_to_string(&file) {
         Ok(lines) => lines,
@@ -211,8 +212,9 @@ pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> bool {
         eprintln!("merge-net: main's quarantine list doesn't read, so none is excused: {why}");
         Value::Null
     });
+    // The commit's record holds what was brought beside this machine's own.
     let held = held_at(commit, heard, &list, &root, &|commit| {
-        vec![super::record(commit), brought_at(&root, commit)]
+        vec![super::record(commit)]
     });
     if let Some(said) = &held {
         eprintln!("merge-net: {said}");

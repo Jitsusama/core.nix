@@ -255,7 +255,11 @@ pass is held against: after any other, `ready` says to ask again. A
 pass made on another machine counts once that machine's lines for the
 commit, from nix-offload's record of what passed, are copied into
 `passed-elsewhere/COMMIT` under the net's state folder, since a timing
-test runs alone on a quiet machine. A test main's quarantine list names
+test runs alone on a quiet machine. The gate's own run counts the same
+way: a machine that merges reads another's changed-checks run from the
+lines brought there, and `needs`, asked on the machine that merges,
+reads what that run named, so a gate needn't wait its turn on the one
+machine that merges. A test main's quarantine list names
 whole is said and not held; one it names subtests of is held as any
 other. Built alone it keeps no whole pass while those fail;
 `changed-checks --build` at the clean tree builds it whole, excuses a
