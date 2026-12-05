@@ -1680,9 +1680,14 @@ mod tests {
         let hour = std::time::Duration::from_secs(3600);
         let me = std::process::id();
         let staged = |source: &str, pid: u32| format!(".{source}.items.json.{pid}");
-        let stopped = planted(state.path(), &staged("github", me + 1), hour);
-        let at_work = planted(state.path(), &staged("github", me + 2), hour / 3600);
+        // Either side of the ten minutes a staged name stands for.
+        let stopped = planted(state.path(), &staged("github", me + 1), hour * 11 / 60);
+        let at_work = planted(state.path(), &staged("github", me + 2), hour * 9 / 60);
+        // Staged for a file this write isn't of, by either writer of
+        // the folder.
         let anothers = planted(state.path(), &staged("slack", me + 1), hour);
+        let a_records = planted(state.path(), &format!(".calls.{}", me + 1), hour);
+        let kept = planted(state.path(), "slack.items.json", hour);
         let unstaged = planted(state.path(), ".github.items.json.kept", hour);
         write(
             state.path(),
@@ -1692,12 +1697,20 @@ mod tests {
             at(NOW),
         )
         .expect("written");
-        assert!(!stopped.exists(), "a name staged an hour ago was left");
-        assert!(at_work.exists(), "a name staged a second ago was taken");
         assert!(
-            anothers.exists(),
-            "another receptor's staged name was taken"
+            !stopped.exists(),
+            "a name staged eleven minutes ago was left"
         );
+        assert!(at_work.exists(), "a name staged nine minutes ago was taken");
+        assert!(
+            !anothers.exists(),
+            "a name staged long ago for another's items was left"
+        );
+        assert!(
+            !a_records.exists(),
+            "a name staged long ago for a record was left"
+        );
+        assert!(kept.exists(), "a kept file was taken");
         assert!(unstaged.exists(), "a name no writer stages was taken");
         assert_eq!(
             read(state.path(), Source::Github, "work", at(NOW)),
@@ -1713,7 +1726,7 @@ mod tests {
         let held = file(state.path(), Source::Github);
         fs::create_dir_all(&held).expect("made");
         fs::write(held.join("kept"), "").expect("written");
-        write(
+        let refused = write(
             state.path(),
             Source::Github,
             "work",
@@ -1721,6 +1734,8 @@ mod tests {
             at(NOW),
         )
         .expect_err("written over a folder");
+        // The rename's own refusal, so the write got as far as staging.
+        assert_eq!(refused.kind(), io::ErrorKind::IsADirectory, "{refused}");
         let left: Vec<_> = fs::read_dir(state.path())
             .expect("listed")
             .flatten()

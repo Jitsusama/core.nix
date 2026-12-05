@@ -1018,25 +1018,94 @@ mod tests {
         path
     }
 
+    /// `path` itself, a link or a folder too, made to read as last
+    /// written in 1970.
+    fn long_ago(path: &Path) {
+        let then = rustix::fs::Timespec {
+            tv_sec: 1,
+            tv_nsec: 0,
+        };
+        let times = rustix::fs::Timestamps {
+            last_access: then,
+            last_modification: then,
+        };
+        rustix::fs::utimensat(rustix::fs::CWD, path, &times, AtFlags::SYMLINK_NOFOLLOW)
+            .expect("aged");
+    }
+
     #[test]
     fn a_write_takes_the_names_writers_stopped_long_ago_staged_and_no_other() {
         let state = tempfile::tempdir().expect("a folder");
         let folder = folder(state.path());
         fs::create_dir_all(&folder).expect("made");
-        let hour = Duration::from_secs(3600);
+        let minute = Duration::from_secs(60);
         let me = std::process::id();
-        let stopped = planted(&folder, &format!(".slack.{}", me + 1), hour);
-        let at_work = planted(&folder, &format!(".slack.{}", me + 2), hour / 3600);
-        let anothers = planted(&folder, &format!(".mail.{}", me + 1), hour);
-        let its_items = planted(&folder, &format!(".slack.items.json.{}", me + 1), hour);
-        write(&folder, "work", slack()).expect("written");
-        assert!(!stopped.exists(), "a name staged an hour ago was left");
-        assert!(at_work.exists(), "a name staged a second ago was taken");
-        assert!(
-            anothers.exists(),
-            "another receptor's staged name was taken"
+        // Either side of the ten minutes a staged name stands for.
+        let stopped = planted(&folder, &format!(".slack.{}", me + 1), 11 * minute);
+        let at_work = planted(&folder, &format!(".slack.{}", me + 2), 9 * minute);
+        // Staged for a file this write isn't of: a source no longer
+        // read is never written again to take its own.
+        let anothers = planted(&folder, &format!(".mail.{}", me + 1), 60 * minute);
+        let its_items = planted(
+            &folder,
+            &format!(".slack.items.json.{}", me + 1),
+            60 * minute,
         );
-        assert!(its_items.exists(), "a name staged for its items was taken");
+        // No staged name: a kept file, and a dot-name ending in no
+        // process's number.
+        let kept = planted(&folder, "mail.json", 60 * minute);
+        let unstaged = planted(&folder, ".slack.kept", 60 * minute);
+        // A link at a staged name, to a file outside the folder.
+        let elsewhere = planted(state.path(), "elsewhere", 60 * minute);
+        let linked = folder.join(format!(".slack.{}", me + 3));
+        std::os::unix::fs::symlink(&elsewhere, &linked).expect("linked");
+        long_ago(&linked);
+        // A folder at one, which no writer makes.
+        let a_folder = folder.join(format!(".slack.{}", me + 4));
+        fs::create_dir(&a_folder).expect("made");
+        long_ago(&a_folder);
+        // One written an hour ahead of this clock, as after a clock set
+        // back.
+        let ahead = planted(&folder, &format!(".slack.{}", me + 5), Duration::ZERO);
+        let now = fs::metadata(&ahead)
+            .and_then(|file| file.modified())
+            .expect("read");
+        fs::File::options()
+            .write(true)
+            .open(&ahead)
+            .and_then(|file| file.set_modified(now + 60 * minute))
+            .expect("set ahead");
+
+        write(&folder, "work", slack()).expect("written");
+        assert!(
+            !stopped.exists(),
+            "a name staged eleven minutes ago was left"
+        );
+        assert!(at_work.exists(), "a name staged nine minutes ago was taken");
+        assert!(
+            !anothers.exists(),
+            "a name staged long ago for another file was left"
+        );
+        assert!(
+            !its_items.exists(),
+            "a name staged long ago for its items was left"
+        );
+        assert!(kept.exists(), "a kept file was taken");
+        assert!(unstaged.exists(), "a name no writer stages was taken");
+        assert!(
+            fs::symlink_metadata(&linked).is_err(),
+            "a link staged long ago was left"
+        );
+        assert_eq!(
+            fs::read_to_string(&elsewhere).expect("there"),
+            "half",
+            "what a staged link named was touched"
+        );
+        assert!(a_folder.is_dir(), "a folder at a staged name was taken");
+        assert!(
+            ahead.exists(),
+            "a name written ahead of the clock was taken"
+        );
         let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
         assert_eq!(read.get(&Source::Slack), Some(&slack()));
     }
@@ -1050,7 +1119,9 @@ mod tests {
         let held = folder.join("slack.json");
         fs::create_dir_all(&held).expect("made");
         fs::write(held.join("kept"), "").expect("written");
-        write(&folder, "work", slack()).expect_err("written over a folder");
+        let refused = write(&folder, "work", slack()).expect_err("written over a folder");
+        // The rename's own refusal, so the write got as far as staging.
+        assert_eq!(refused.kind(), io::ErrorKind::IsADirectory, "{refused}");
         let left: Vec<_> = fs::read_dir(&folder)
             .expect("listed")
             .flatten()
