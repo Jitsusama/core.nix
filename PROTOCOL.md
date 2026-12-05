@@ -3936,15 +3936,25 @@ from `MemAvailable` in `/proc/meminfo`, `pressure` from
 `/proc/pressure`, `takes` of none, and `over` judged by the node's own
 lines, `memory` from memory pressure 10 and `cpu` from processor
 pressure 70. These are the readings of the kernel the node runs on, so a
-node in a container says its host's. Where the node is told of a
-queue's record another account keeps, as a room's worker does, the room
+node in a container says its host's. A node is told of a queue's
+record another account keeps, as a room's worker keeps one, by
+`mycelium node --queue-record FILE`, the file named whole from the
+root or the node refuses to start. A build from before the flag
+refuses it, so a unit names the file as `MYCELIUM_QUEUE_RECORD` in
+the node's environment instead, which such a build reads past; a
+node given it there starts itself again with it as the flag and
+without the variable, as with a key below, so nothing the node starts
+is told of the record. Either left empty tells the node of none.
+Where it is told of one, the room
 is still its kernel's and only `takes` is the record's, of none where
 nobody keeps it: the record is a session's word, so its memory,
 pressure and limits are never read. Such a record is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
 either way. One that isn't there, can't be read, is no record or is of
-another shape takes none too. A node told of such a record no longer reads its
+another shape takes none too, and the node says why in its log, once
+when that begins or changes and once when the record reads again. A
+node told of such a record no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
 Untold, the room is `null` where its own login's record is of another
