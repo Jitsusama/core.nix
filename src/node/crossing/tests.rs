@@ -80,6 +80,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         declared: "/nowhere/declared.json".into(),
         receptors: None,
         stimuli: None,
+        senses: None,
         builders: crate::builders::Given::default(),
         placements: None,
         health: None,
