@@ -17,8 +17,12 @@
 //! when theirs began to: such a machine takes another that says none,
 //! as it did before, and from the first that says one never one that
 //! doesn't.
+//!
+//! A build's revision is read only once nix found the build signed:
+//! until then the file is anyone's, and could be a link to anything.
 
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// How far past this machine's clock a build's revision may be: a
@@ -53,6 +57,35 @@ pub const HARNESS: Floor = Floor {
     holds: "the harness's profile names",
     unsaid_after_unsaid: true,
 };
+
+/// The harness `profile` names, through its links, which a take of
+/// the harness at `path` is held against: none where there is no
+/// profile, as on a machine that never took a harness, which has none
+/// to go back from.
+///
+/// # Errors
+///
+/// When there is a profile and what it names can't be found, so nothing
+/// says what the take would go back from.
+pub fn named_by(profile: &Path, path: &Path) -> Result<Option<PathBuf>, String> {
+    let absent = |error: &std::io::Error| error.kind() == ErrorKind::NotFound;
+    match std::fs::canonicalize(profile) {
+        Ok(named) => Ok(Some(named)),
+        Err(_)
+            if profile
+                .symlink_metadata()
+                .is_err_and(|error| absent(&error)) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(format!(
+            "{} names a harness that can't be found ({error}), so {} can't be held against \
+             it and isn't taken",
+            profile.display(),
+            path.display()
+        )),
+    }
+}
 
 /// This machine's clock, in the whole seconds a revision counts.
 pub fn now() -> u64 {

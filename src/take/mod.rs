@@ -444,16 +444,13 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     match take.kind {
         Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
-            let linked = std::fs::canonicalize(given.harness.profiles.join(harness::NAME)).ok();
-            let floor = || floored::HARNESS.passes(&take.path, linked.as_deref(), floored::now());
-            // Refused before nix is asked wherever the store holds it
-            // already; one it lacks says its revision only once fetched.
-            if take.path.exists() {
-                floor()?;
-            }
+            let profile = given.harness.profiles.join(harness::NAME);
+            let linked = floored::named_by(&profile, &take.path)?;
             // What its unit takes it by, so root takes the build signed.
             let described = fetched(given, &take.path, None, None).await?;
-            floor()?;
+            // Read only now: until nix found it signed, what the path
+            // holds is anyone's, the file its revision is said in too.
+            floored::HARNESS.passes(&take.path, linked.as_deref(), floored::now())?;
             let hash = harness::hash_said(&take.path, &described)?;
             harness::ask(&given.harness, &take.path, &hash).await?;
             let taken = Taken::now(take, TOOK, None);

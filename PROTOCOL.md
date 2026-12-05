@@ -6180,12 +6180,24 @@ day past the machine's own clock, is refused. One that says none is
 refused only where the harness the profile names says one: a machine
 whose harness says none, as every harness did before any said its
 time, takes another that says none as it did before, and from the
-first it takes that says one, never one that doesn't. The refusal
-comes before nix is asked to fetch the path wherever the store holds
-it already; a path the store lacks says its revision only once
-fetched, so it is refused then, before nix describes it and before
-the unit is asked. The unit itself holds no floor: it starts
-whatever the profile names, and only a take moves the profile.
+first it takes that says one, never one that doesn't. A machine with
+no such profile never took a harness, so its first is held to its
+clock alone; one whose profile names a harness that can't be found
+takes none, since nothing says what a take would go back from, until
+the profile is mended by hand. The node reads a harness's revision
+only once nix has fetched the path and found it signed, the store
+holding it already or not, since until then the file is anyone's: the
+refusal comes after that and before the unit is asked. The node's
+takes of a harness come one at a time, each waiting on its unit, so
+none moves the profile under another's floor. The unit itself holds
+no floor: it starts whatever the profile names, and a hand that moves
+the profile on the machine, as root may, is held to none.
+
+A harness that passed the floor and is wrong all the same has no way
+back by a take, as the floor refuses the harness before it. The way
+on is a newer harness, built from a commit that undoes the fault,
+which every machine takes as it takes any; the way back is root's, on
+the machine, moving the profile to an earlier generation.
 
 The floor refuses the build before a bad one, so the way back from a
 build that passed its trial and is wrong all the same is by hand, on
