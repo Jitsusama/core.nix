@@ -24920,6 +24920,66 @@ mod tests {
         until_file(&talk, "{\"done\":true}\n").await;
     }
 
+    // While the writing failed in as many talks as a link counts it
+    // for, one more cleared every count, so each of the others was
+    // asked for at the very next look, its wait forgotten (the second
+    // round on the change that tells a room's talks only where they
+    // are wanted, 000090 F33).
+    #[tokio::test(start_paused = true)]
+    async fn a_talk_past_those_counted_unwritten_ends_no_others_wait() {
+        // Root writes past a mode.
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        let inboxes = kept.join("inboxes");
+        let named = |n: usize| format!("WR{n:04}");
+        let unwritable =
+            <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o400);
+        for n in 1..=UNFOLLOWED_MOST + 1 {
+            steer::open_talk(&inboxes, &named(n), "t1").expect("its talk opened");
+            let talk = steer::replies(&inboxes, &named(n), "t1").expect("a talk");
+            std::fs::set_permissions(&talk, unwritable.clone()).expect("its mode set");
+        }
+        let room = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
+        heard_until(&mut lines, again).await;
+
+        // Each of as many as are counted fails to write three times
+        // running, so its next ask waits four looks; then one more
+        // fails once.
+        let began = tokio::time::Instant::now();
+        let mut said = Vec::new();
+        for _ in 0..3 {
+            said.extend((1..=UNFOLLOWED_MOST).map(|n| replied(&named(n), 0, "{\"a\":1}\n")));
+        }
+        let last = named(UNFOLLOWED_MOST + 1);
+        said.push(replied(&last, 0, "{\"a\":1}\n"));
+        says(&mut writing, &said).await;
+        let heard = heard_until(&mut lines, again).await;
+        assert!(
+            talks_told(&heard) == [[last]] && began.elapsed() < 4 * LOOK_EVERY,
+            "only the one more is asked for while the others wait: {:?} in, {:?}",
+            began.elapsed(),
+            talks_told(&heard)
+        );
+        // The others are asked for as their wait is up, but for the
+        // one the one more took the place of, which waits for the
+        // next link.
+        let heard = heard_until(&mut lines, again).await;
+        let told = talks_told(&heard);
+        assert!(
+            told.len() == 1
+                && told[0].len() == UNFOLLOWED_MOST - 1
+                && !told[0].contains(&named(1))
+                && began.elapsed() >= 4 * LOOK_EVERY,
+            "the others are asked for once their own wait is up: {:?} in, {told:?}",
+            began.elapsed()
+        );
+    }
+
     // A reading that failed outright ended the link from a look at
     // the talks a worker is asked for, where a reply that came by one
     // is only dropped: the link was made again to meet the same

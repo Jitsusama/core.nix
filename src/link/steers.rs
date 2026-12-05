@@ -5,6 +5,9 @@
 //! no more of a talk than [`steer::READ_MOST`]. The other end says which
 //! talks it still follows each time a link starts, so a talk carries on
 //! across a dropped link.
+//!
+//! Long because its tests, two thirds of it, each write a talk's file
+//! and walk the looks that carry it.
 
 use std::collections::HashMap;
 use std::io;
@@ -502,6 +505,109 @@ mod tests {
             .open(path)
             .and_then(|mut file| file.write_all(more))
             .expect("added");
+    }
+
+    /// What a look of `following` carries, as each talk's lines.
+    fn looked(following: &mut Following) -> Vec<String> {
+        let looked = following.look();
+        looked.into_iter().map(|replies| replies.lines).collect()
+    }
+
+    /// How many bytes `written` is.
+    fn bytes(written: &str) -> u64 {
+        u64::try_from(written.len()).expect("a count of bytes")
+    }
+
+    // The round on the join of the change that tells a room's talks
+    // only where they are wanted (000094 F1, the owner's go on it): a
+    // talk the other end asked for again, its copy short, was followed
+    // as one no stage had ended though this end's file held the stage
+    // before where it asked from, and so was looked at each second
+    // until a later stage or a day with nothing written.
+    #[test]
+    fn a_talk_named_from_past_the_stage_that_ended_it_is_followed_only_to_its_files_end() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"replied\"}\n";
+        let path = talk_of(dir.path(), format!("{stage}{{\"n\":1}}\n").as_bytes());
+        // The other end's copy holds the stage and no more.
+        let mut following = following_from(dir.path(), bytes(stage));
+        assert_eq!(
+            looked(&mut following),
+            ["{\"n\":1}\n"],
+            "what the other end's copy lacks is carried"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk named from past the stage that ended it was followed past its file's end"
+        );
+
+        // One whose copy ends within the line that holds the stage is
+        // judged by that line as it is carried, as ever.
+        let path = talk_of(dir.path(), format!("{stage}{{\"n\":1}}\n").as_bytes());
+        let mut following = following_from(dir.path(), 4);
+        assert_eq!(looked(&mut following).len(), 1, "the rest of it is carried");
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk named from within the line that ended it was followed past its file's end"
+        );
+
+        // And one no stage has ended is followed on, wherever it is
+        // named from.
+        let line = "{\"stage\":\"delivered\"}\n";
+        let path = talk_of(dir.path(), line.as_bytes());
+        let mut following = following_from(dir.path(), bytes(line));
+        assert!(looked(&mut following).is_empty(), "all of it is there");
+        add(&path, b"{\"n\":2}\n");
+        assert_eq!(looked(&mut following), ["{\"n\":2}\n"], "it is open still");
+    }
+
+    // The same finding's other half (000095 F8): a talk followed here
+    // already, a stage carried having ended it, was taken as open
+    // again by being named.
+    #[test]
+    fn a_talk_a_stage_ended_is_no_more_open_for_being_named_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let stage = "{\"stage\":\"failed\"}\n";
+        let path = talk_of(dir.path(), format!("{stage}{{\"text\":\"a pl").as_bytes());
+        let mut following = following_from(dir.path(), 0);
+        assert_eq!(looked(&mut following), [stage], "the stage is carried");
+        // The other end, whose copy came up short of the stage, asks
+        // for the talk again from where its copy ends, and is carried
+        // the stage once more.
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: 0,
+        }]);
+        assert_eq!(
+            looked(&mut following),
+            [stage],
+            "the stage is carried again"
+        );
+        // It asks once more, from past the stage: the line still being
+        // written is carried as it ends, and nothing after it.
+        following.follow(vec![Talk {
+            address: "SAK9FZ".to_owned(),
+            id: "t1".to_owned(),
+            has: bytes(stage),
+        }]);
+        assert!(looked(&mut following).is_empty(), "the line has yet to end");
+        add(&path, b"an\"}\n");
+        assert_eq!(
+            looked(&mut following),
+            ["{\"text\":\"a plan\"}\n"],
+            "the line being written as it ended is carried once whole"
+        );
+        assert!(looked(&mut following).is_empty(), "which is all it held");
+        add(&path, b"{\"n\":2}\n");
+        assert!(
+            looked(&mut following).is_empty(),
+            "a talk a stage ended was followed on for being named again"
+        );
     }
 
     // The same finding: a talk a stage ended was let go at once, so
