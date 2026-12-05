@@ -71,12 +71,13 @@ in
       ExecStart = "${lib.getExe package} watch";
       Restart = "on-failure";
       RestartSec = "30s";
-      # In the apps' slice, weighted as any app, so under the heaviest
-      # load, when a call is most worth reading, its asks of a-call-is-on
-      # still answer in time ahead of agents' work. It reads a few files
-      # each 5 s during a call and asks once each 30 s, well under 1% of
-      # a core, so Joel's apps lose nothing to it.
-      Slice = "app.slice";
+      # Beside the launcher's daemons, out of Joel's apps' slice: it reads
+      # a few files each 5 s during a call and asks a-call-is-on once each
+      # 30 s, well under 1% of a core, which background's weight, an agent
+      # session's, still answers under load. In his slice it was counted
+      # as his apps' own stall. It reads his apps' slice by path, not its
+      # own.
+      Slice = "background.slice";
     };
     Install.WantedBy = [ "default.target" ];
   };
@@ -106,9 +107,11 @@ in
       );
       # The calendar unread, as in a VM test, leaves the minute unchecked.
       SuccessExitStatus = [ 69 ];
-      # In the apps' slice, so its asks of a-call-is-on answer under load;
-      # the camera's own work is the camera service's.
-      Slice = "app.slice";
+      # Beside the launcher's daemons, out of Joel's apps' slice, where
+      # each minute's start was counted as his apps' own stall: it only
+      # asks a-call-is-on and reads five frames, and the camera's own work
+      # is the camera service's.
+      Slice = "background.slice";
       TimeoutStartSec = "4min";
     };
   };

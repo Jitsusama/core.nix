@@ -676,7 +676,7 @@ mod tests {
     fn the_watch_finds_the_manager_it_runs_under() {
         assert_eq!(
             account(
-                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/\
+                "0::/user.slice/user-1000.slice/user@1000.service/background.slice/\
                  call-under-load-watch.service\n"
             )
             .as_deref(),
