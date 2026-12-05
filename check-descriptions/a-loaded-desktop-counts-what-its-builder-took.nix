@@ -23,8 +23,10 @@
   builder prints no numa_maps; memory under node 0 preferred, in either of the kernel's
   wordings, is faulted for nothing, and any other policy, a misplaced mapping beside a
   placed one and no memory found are each faulted; the builder's balancing reads as its
-  kernel words it, or as unreadable; a VM's threads each say whether the kernel holds them
-  and their minor faults are summed; what a placement says names the memory, the balancing
-  and those faults, and comes with the verdict; and a process whose name is no text, or that
-  ends as it's read, fails no read
+  kernel words it, or as unreadable; a VM's threads each say whether the kernel holds them;
+  its minor faults are summed from its processes' own lines, so those of threads that
+  ended stay counted, and a load says the difference since it began; what a placement
+  says names the memory and the balancing, and comes with the verdict; and a process
+  whose name is no text, one that ends after the walk found it, and a thread or a
+  process gone from its folder each fail no read
 ''

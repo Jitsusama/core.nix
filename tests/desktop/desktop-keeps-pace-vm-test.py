@@ -241,12 +241,14 @@ def loaded(desktop: Desktop) -> Iterator[None]:
 
     First the builder must say the machine's memory lies under the policy asked for it, since
     without it the timed turns ran long at random on a builder of two nodes (keeps_pace.py).
+    Last it says the minor faults the VM took under the load, the builder's own among them.
     """
     machine = desktop.machine
     assert machine.pid, "the VM has no process whose memory to read"
     said, wrong = keeps_pace.placement(Path("/proc"), machine.pid)
     print(said)
     assert not wrong, wrong
+    faults = keeps_pace.minor_faults(Path("/proc"), machine.pid)
     # The share the builder splits between the VM's processors is read as at most their count.
     processors = int(machine.succeed("nproc --all").strip())
     assert processors == PROCESSORS, f"the VM has {processors} processors, not {PROCESSORS}"
@@ -267,6 +269,7 @@ def loaded(desktop: Desktop) -> Iterator[None]:
     finally:
         desktop.as_account("systemctl --user stop stress-jobs")
         machine.succeed("systemctl stop stress-build")
+        print(keeps_pace.faulted(Path("/proc"), machine.pid, faults))
 
 
 def framed(desktop: Desktop) -> Json:

@@ -22,6 +22,7 @@ from keeps_pace import (
     balancing,
     builders_share,
     every_tick,
+    faulted,
     guest_memory,
     holdable,
     looped,
@@ -116,6 +117,9 @@ QEMUS_WORKER = 68
 NAMELESS = 90
 HOLDABLE = 4194560
 FAULTED = 250
+THREADS_OWN = 100
+# One of QEMU's own that is leaving: its line is still read, and nothing else of it.
+LEAVING = 69
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
 # b508ac2e's keys: frozen 24 ms, and 102 under load against an unstretched bar of 98.
 KEYS_SLOWER = 2
@@ -403,18 +407,20 @@ def test_a_policy_with_a_flag_is_read_whole() -> None:
     assert mapped == [Mapped("bind=static:0", {"N0": 5})], f"a flagged policy read as {mapped}"
 
 
-def planted(proc: Path, pid: int, name: str, parent: int) -> Path:
+def planted(proc: Path, pid: int, name: str | bytes, parent: int) -> Path:
     """Plant a process in a stand-in /proc, and give its folder.
 
-    It has its stat line and its name, and one thread, its own, whose stat line is the same.
-    Each has taken FAULTED minor faults, the eighth field after the name.
+    It has its stat line and its name, and one thread, its own. The process's line says
+    FAULTED minor faults, the eighth field after the name, and its thread's fewer, as when
+    threads that took the rest have ended.
     """
     folder = proc / str(pid)
     (folder / "task" / str(pid)).mkdir(parents=True)
-    stat = f"{pid} ({name}) S {parent} {pid} {pid} 0 -1 {HOLDABLE} {FAULTED} 0"
-    (folder / "stat").write_text(stat)
-    (folder / "task" / str(pid) / "stat").write_text(stat)
-    (folder / "comm").write_text(f"{name}\n")
+    name = name.encode() if isinstance(name, str) else name
+    stat = f"{pid} (".encode() + name + f") S {parent} {pid} {pid} 0 -1 {HOLDABLE} ".encode()
+    (folder / "stat").write_bytes(stat + f"{FAULTED} 0".encode())
+    (folder / "task" / str(pid) / "stat").write_bytes(stat + f"{THREADS_OWN} 0".encode())
+    (folder / "comm").write_bytes(name + b"\n")
     return folder
 
 
@@ -531,19 +537,24 @@ def test_a_vms_threads_say_whether_the_kernel_holds_them(proc: Path) -> None:
     }, f"the VM's threads read {threads}"
 
 
-def test_a_vms_minor_faults_are_summed_over_its_threads(proc: Path) -> None:
-    """The four threads of the VM's processes are counted, and the stranger's isn't."""
+def test_a_vms_minor_faults_count_threads_that_ended(proc: Path) -> None:
+    """Each of the VM's four processes says its own count, not its threads', nor a stranger's."""
     faults = minor_faults(proc, STARTER)
-    assert faults == FAULTED * 4, f"the VM's threads' minor faults read {faults}"
+    assert faults == FAULTED * 4, f"the VM's processes' minor faults read {faults}"
 
 
-def test_a_placement_says_the_memory_the_balancing_and_the_faults(proc: Path) -> None:
-    """What's said names each process's memory, the builder's setting and the faults so far."""
+def test_a_load_says_the_faults_taken_since_it_began(proc: Path) -> None:
+    """What a load says as it ends is the difference from the read as it began."""
+    said = faulted(proc, STARTER, FAULTED)
+    assert said == f"the VM's processes took {FAULTED * 3} minor faults under this load", said
+
+
+def test_a_placement_says_the_memory_and_the_balancing(proc: Path) -> None:
+    """What's said names each process's memory and the builder's setting."""
     said, wrong = placement(proc, STARTER)
     assert wrong is None, f"a placed VM was faulted: {wrong}"
     assert f"'qemu-system-x86 ({QEMU})': [{Mapped(PREFERRED, PLACED_PAGES)!r}]" in said, said
-    assert "kernel.numa_balancing unreadable" in said, said
-    assert said.endswith(f"minor faults so far {FAULTED * 4}"), said
+    assert said.endswith("kernel.numa_balancing unreadable"), said
 
 
 def test_a_placement_faults_a_vm_given_no_policy(proc: Path) -> None:
@@ -554,27 +565,43 @@ def test_a_placement_faults_a_vm_given_no_policy(proc: Path) -> None:
 
 
 def test_a_name_that_is_no_text_fails_no_read(proc: Path) -> None:
-    """A shared builder's /proc holds every process, and a name of any bytes is read past."""
-    stat = f"{NAMELESS} (".encode() + b"\xff\xfe) S 1 0 0 0 -1 0 0 0"
-    (proc / str(NAMELESS)).mkdir()
-    (proc / str(NAMELESS) / "stat").write_bytes(stat)
-    found = sorted(started_by(proc, STARTER))
-    assert found == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the starter's processes read {found}"
+    """A name of any bytes is read past in the walk, in a thread's line and beside its memory."""
+    (planted(proc, NAMELESS, b"\xff\xfe", STARTER) / "numa_maps").write_text(PLACED_MAPS)
+    assert NAMELESS in started_by(proc, STARTER), "a process named in no text wasn't walked"
+    assert NAMELESS in threads_of(proc, STARTER), "its thread wasn't found"
+    named = [name for name in memory_of(proc, STARTER) if name.endswith(f"({NAMELESS})")]
+    assert named, "the memory it maps wasn't read"
 
 
-def test_a_process_ending_as_its_read_is_passed_over(
+def test_a_process_ending_after_the_walk_is_passed_over(
     proc: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The kernel answers no such process for one that ended mid-read, which fails nothing."""
+    """One alive as /proc was walked and gone at the next read fails neither read.
+
+    The kernel answers no such process then, for the virtiofsd's memory and its thread here.
+    """
     read = Path.read_text
+    gone = (f"/{SERVER}/numa_maps", f"/{SERVER}/task/{SERVER}/stat")
 
     def ended(path: Path, *, errors: str | None = None) -> str:
-        if f"/{SERVER}/" in str(path):
+        if str(path).endswith(gone):
             raise ProcessLookupError
         return read(path, errors=errors)
 
     monkeypatch.setattr(Path, "read_text", ended)
+    assert SERVER in started_by(proc, STARTER), "the walk itself lost the process"
     mapped = memory_of(proc, STARTER)
     assert list(mapped) == [f"qemu-system-x86 ({QEMU})"], f"the VM's memory read as {mapped}"
     threads = sorted(threads_of(proc, STARTER))
-    assert threads == [STARTER, QEMU], f"the VM's threads read {threads}"
+    assert threads == [STARTER, SERVERS_OWN, QEMU], f"the VM's threads read {threads}"
+
+
+def test_a_thread_or_a_process_gone_from_the_folders_is_passed_over(proc: Path) -> None:
+    """A thread's folder left with no line, and a process's with no threads, fail no read."""
+    (proc / str(QEMU) / "task" / str(QEMUS_WORKER)).mkdir()
+    (proc / str(LEAVING)).mkdir()
+    (proc / str(LEAVING) / "stat").write_text(f"{LEAVING} (worker) S {QEMU} 0 0 0 -1 0 0 0")
+    threads = sorted(threads_of(proc, STARTER))
+    assert threads == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the VM's threads read {threads}"
+    mapped = memory_of(proc, STARTER)
+    assert f"worker ({LEAVING})" not in mapped, f"a process with no name left was read: {mapped}"

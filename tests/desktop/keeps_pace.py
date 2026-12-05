@@ -53,11 +53,13 @@ fell among 38 thousand or more of their minor faults. With the guest's memory un
 of its own, and nothing else changed, they read 3 and 4 thousand faults, 474 and 7 pages, the
 memory all on node 0, and no opening ran long: so the faults fell on the guest's memory. The
 area's machine asks QEMU for that policy (tests/desktop/desktop.nix), and the area reads from
-the builder that the memory lies under it (placement), first and as each load starts, since a
-machine that lost it would time as noisily as before with every other subtest able to pass.
-Each read says the minor faults the VM's threads have taken so far, so a slow turn's log
-shows whether they came back. QEMU's heap, its stack and its screen's files stay under no
-policy; where the few thousand faults left fell wasn't read, and they slowed no opening.
+the builder that the memory lies under it (placement) as each load starts, since a machine
+that lost it would time as noisily as before with every other subtest able to pass. Each
+load says as it ends the minor faults the VM's processes took under it (faulted), so a slow
+turn's log shows whether they came back: the runs of sixteen starts took 3.4 and 3.8 million
+without the policy and 1.3 million with it. QEMU's heap, its stack and its screen's files
+stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
+slowed no opening.
 """
 
 from __future__ import annotations
@@ -130,12 +132,15 @@ def guest_memory(maps: str) -> list[Mapped]:
     return mapped
 
 
-def started_by(proc: Path, started: int) -> list[int]:
-    """Give a process and every one it started, and those they did, from the builder's /proc.
+def started_stats(proc: Path, started: int) -> dict[int, str]:
+    """Give the stat line of a process and of every one it started, and those they did.
 
-    For the process that started a VM they're QEMU and the virtiofsd beside it, which run the
-    VM's work and map its memory.
+    Read from the builder's /proc in one walk. For the process that started a VM they're QEMU
+    and the virtiofsd beside it, which run the VM's work and map its memory. A process's own
+    line counts for every thread it has had, ended or not. One whose line couldn't be read
+    has an empty one.
     """
+    stats: dict[int, str] = {}
     children: dict[int, list[int]] = {}
     for process in proc.iterdir():
         if not process.name.isdigit():
@@ -147,14 +152,20 @@ def started_by(proc: Path, started: int) -> list[int]:
             # bytes: every process a shared builder runs is read, so a name that's no text
             # is kept from failing the read.
             stat = (process / "stat").read_text(errors="replace")
+            stats[int(process.name)] = stat
             children.setdefault(int(after_name(stat)[1]), []).append(int(process.name))
     pids = [started]
-    found: list[int] = []
+    found: dict[int, str] = {}
     while pids:
         pid = pids.pop()
-        found.append(pid)
+        found[pid] = stats.get(pid, "")
         pids.extend(children.get(pid, []))
     return found
+
+
+def started_by(proc: Path, started: int) -> list[int]:
+    """Give a process and every one it started, and those they did, from the builder's /proc."""
+    return list(started_stats(proc, started))
 
 
 def memory_of(proc: Path, started: int) -> dict[str, list[Mapped]]:
@@ -208,25 +219,32 @@ def threads_of(proc: Path, started: int) -> dict[int, bool]:
 
 
 def minor_faults(proc: Path, started: int) -> int:
-    """Give the minor faults a VM's threads have taken, the eighth field after each's name.
+    """Give the minor faults a VM's processes have taken, the eighth field after each's name.
 
-    A builder's hinting faults on the guest's memory are among them.
+    A builder's hinting faults on the guest's memory are among them. Read from each process's
+    own line and not its threads', since a thread that ends takes its own count with it,
+    QEMU's workers come and go, and a sum that can fall says nothing between two reads.
     """
-    return sum(int(after_name(stat)[7]) for stat in thread_stats(proc, started).values())
+    stats = started_stats(proc, started).values()
+    return sum(int(after_name(stat)[7]) for stat in stats if stat)
+
+
+def faulted(proc: Path, started: int, before: int) -> str:
+    """Say the minor faults a VM's processes took since a read that gave `before`."""
+    taken = minor_faults(proc, started) - before
+    return f"the VM's processes took {taken} minor faults under this load"
 
 
 def placement(proc: Path, started: int) -> tuple[str, str | None]:
     """Give what to say of where a VM's memory lies, and what's wrong with it, if anything.
 
-    Said with whether the builder balances at all and the minor faults the VM's threads have
-    taken so far, so a slow run isn't put down to balancing on a builder that doesn't, and
-    one read to the next shows whether its faults came back.
+    Said with whether the builder balances at all, so a slow run isn't put down to balancing
+    on a builder that doesn't.
     """
     mapped = memory_of(proc, started)
-    faults = minor_faults(proc, started)
     said = (
         f"the builder's policy for the machine's memory, its pages by node: {mapped}, its"
-        f" kernel.numa_balancing {balancing(proc)}, the VM's threads' minor faults so far {faults}"
+        f" kernel.numa_balancing {balancing(proc)}"
     )
     return said, misplaced(mapped)
 
