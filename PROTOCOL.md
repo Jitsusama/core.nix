@@ -859,12 +859,20 @@ The lines are:
     that were written within a day, with how many bytes of each it has,
     so the other end carries on with those whose files are on its
     machine, across a dropped link.
-12. `{"Replies": {"address", "id", "from", "lines"}}`: whole lines a
+12. `{"Replies": {"address", "id", "from", "lines"}}`: what a
     session on the sending end's machine added to a talk's file, from
-    byte `from` on, looked for each second. The other end adds only what
-    its copy lacks, and only to a talk its own machine opened. A
-    `replied` or `failed` stage ends the following, as does a day with
-    nothing written.
+    byte `from` on to the end of a whole line, looked for each second:
+    at most 4 MiB of a talk at a look, the rest at the looks after. A
+    line longer than that crosses in parts, each ending with a
+    character, so `lines` may begin within a line and end without a
+    newline, and the other end's copy may stand within a line until
+    the next part comes. The other end adds only what its copy lacks,
+    and only to a talk its own machine opened. A `replied` or `failed`
+    stage ends the following once a look finds all the file holds
+    carried, as does a day with nothing written. What a file holds
+    past such a stage crosses only while the link that carried the
+    stage stands: the other end asks for no more of a talk whose copy
+    holds one.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
     declares `leaves_at` before the year 3000, no work runs there, and
@@ -2027,14 +2035,18 @@ as it runs can't split what that look leaves home. Whether the
 quest is given to write it reads apart, before, so a mark written
 between the two is taken at that look as it stood at each, and at
 the next as it stands. An ask is judged by the mark as it then
-stands. No command writes that mark yet. A share to that
-machine that says nothing of writing leaves it, as it leaves
-writing, and so does one with `--read`, which takes back only
-writing. One with `--write`, and a carry to that machine, writes
-the mark of writing over it, and `--read` after that leaves a plain
-reader, the attachments not given again. Until a command gives
-them, they are taken back so, with the quest by `unshare --from`,
-or by the mark written empty, after which they stay home as before.
+stands.
+`share QUEST --to MACHINE --wait --read --attachments` writes that
+mark once the quest is shared, and `--attachments` is taken with
+`--read` alone, never with `--write`. A share to that machine that
+says neither `--read` nor `--write` leaves the mark, as it leaves
+writing. One with `--read` and no `--attachments` takes the
+attachments back before it shares the quest, as it takes writing
+back, so one refused after has taken them back all the same, and
+they stay home from then as before. One with `--write`, and a carry
+to that machine, writes the mark of writing over it, and `--read`
+after that leaves a plain reader, the attachments not given again.
+They go with the quest by `unshare --from` too.
 A build from before the mark reads it as a reader's, and writes it
 empty at its next share to that machine. Of a quest given to write,
 the files of its record the worker holds other than this machine's
@@ -2846,6 +2858,13 @@ too, with the command that takes it back; the share ends by what its
 wait found all the same. A machine that only reads the quest is said
 no `writing`, nor is a `--to` that is no one folder's name, for which
 no mark is read.
+
+Either line says as `attachments`, `given`, where the machine's mark
+says as the share answers that it is given the quest's attachments
+whole, by this share or by one before it, and says no `attachments`
+of a machine not given them. Stderr says the attachments this share
+gave a machine not given them before, and those its `--read` took
+back.
 
 ## Carrying a Quest
 
@@ -4935,7 +4954,7 @@ what it is.
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
 `{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
-`"cloud"` or `"trees"`,
+`{"other": name}`, `"cloud"` or `"trees"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
@@ -4944,7 +4963,10 @@ and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
 hasn't said one where it says no kit, nor has a machine not yet made;
 it has `cores`, a count of one or more, where that many of its cores
-are free, as below); the
+are free, as below; it is `other` where it is any machine but the one
+named, which no machine not yet made is shown to be, so none is made
+for it, and that need is met where the work is placed and never asked
+of the machine chosen); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -5024,7 +5046,8 @@ run just placed against its machine: every run placed until the
 machine's room next says its runs in hand reads the same cores free.
 Several placed together may so all be sent to the last cores of one
 machine, whose queue takes what fits and turns the rest away, and one
-asked again at once may be sent there again.
+asked again at once may be sent there again unless it asks for another
+machine, as `mycelium run` does (`"Run"`, below).
 
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
@@ -7047,6 +7070,30 @@ HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
+
+A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
+asker as turned away by the machine it was sent to, as a machine's
+queue turns away a run past its cores. Where its work needs `cores`
+and no machine by name, `mycelium run` asks the node again, the work
+now needing `{"other": machine}` for each machine that turned it away
+beside what its asker said, and says so on its standard error, a line
+each; a run that needs no cores was sent nowhere for them, one that
+only prefers them would go on to machines that never said them free,
+and a machine the asker named has no second, so each ends 75 as it
+ended. A program that itself exits 75 is asked again the same way, so
+it starts once on each machine that says the cores free, and whatever
+it wrote before then is already printed: a command run so must be safe
+to start more than once, and its asker names a machine to have it
+asked once. Nothing of the asker's is lost by asking again: a run
+reads no input. Nothing waits between one asking and the next. It ends
+as the first run that ends any other way ended, which is 255 where the
+next machine couldn't run it. It ends 75, so its asker may ask again
+later, once the node asked again answers anything but a machine that
+hasn't turned it away: with a refusal, said in the node's own words
+after each machine that turned it away, whether or not it is of
+placement; or with a machine that already did, as a node too old to
+read `other` sends it, which is then run there a second time and no
+third. A run the node never sent anywhere still ends 255.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
