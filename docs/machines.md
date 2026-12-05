@@ -277,8 +277,9 @@ names is trusted beyond that: the commit the machine last switched to
 stays the one the next update judges main from, a hold on any commit or
 a held change refuses the ask, no input may be named beside `self`, a
 generation of the profile the machine ran before is refused, and a
-system whose boot is checked is built here. The ask can still name an
-older system the key signed that the profile no longer keeps. PATH is
+system whose boot is checked is built here. The ask can still name a
+system the key signed that is older than what runs, where the profile no
+longer keeps it or the machine never switched to it. PATH is
 kept from collection once verified, so the asker needn't root it. A key
 is taken out by dropping it from the option and switching.
 An input of an

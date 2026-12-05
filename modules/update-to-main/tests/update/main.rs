@@ -4349,6 +4349,16 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
         "a signed system built elsewhere wasn't switched to, keeping the commit judged last"
     );
     assert_eq!(world.running(), system, "another system runs");
+    // What the profile names now isn't a system it ran before, though a
+    // generation names it too: asked again, it's unchanged, not refused.
+    let generation = world.root.join("profile-8-link");
+    std::os::unix::fs::symlink(&system, &generation).unwrap();
+    let again = asked_at(&world, &[("self", &claimed), ("system", &path)]);
+    assert!(
+        matches!(again, Line::Unchanged { .. }),
+        "the system running, asked again, wasn't unchanged: {again:?}"
+    );
+    fs::remove_file(&generation).unwrap();
     assert_eq!(
         world.builds(),
         builds,
@@ -4376,6 +4386,51 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
         "the next update didn't judge main from the commit before the built system"
     );
     assert_eq!(world.running(), head, "main's head doesn't run after it");
+}
+
+/// A hold asked while a system built elsewhere waits for quiet refuses its
+/// switch, as one asked before the ask does: the wait can last an hour.
+#[test]
+fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
+    let mut world = World::new();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let first = world.signed("first");
+    world.system(&first);
+    assert_eq!(
+        world.update().1,
+        done(&first),
+        "main's first commit didn't switch"
+    );
+    let ran = world.running();
+    held::ask(
+        &world.config,
+        &format!("hold {}", "0".repeat(40)),
+        Some(1000),
+    );
+    let (held, saved) = (
+        world.config.state.join("held.json"),
+        world.root.join("held-later.json"),
+    );
+    fs::rename(&held, &saved).unwrap();
+    // Busy once, planting the hold as it says so, and quiet after.
+    let planted = world.root.join("planted");
+    let plants = format!(
+        "[ -e {p} ] && exit 1; touch {p}; cp {s} {h}",
+        p = planted.display(),
+        s = saved.display(),
+        h = held.display()
+    );
+    world.config.refuse_while = vec![Busy {
+        command: vec![shell(), "-c".to_owned(), plants],
+        every_ask_waits: true,
+        ..waits_on(&world, "someone is at the machine", "asked", 0, None)
+    }];
+    let path = world.system("elsewhere").display().to_string();
+    refuses_the_built(&world, &first, &path, "a hold on 000000000000 stands", &ran);
+    assert!(
+        planted.exists(),
+        "the switch never waited for quiet, so the hold was seen before it"
+    );
 }
 
 /// Asks a system built elsewhere at `own`, which `world` refuses, saying
