@@ -404,6 +404,13 @@ async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
         let room = room(dir.path(), Some("\"fence\""));
         says_its_fence(&room, "01c3", Some(json!(word))).await;
         reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        // Said again, a strict word already there is not written again,
+        // so a fence left beside no record stays until one is (the
+        // council on what bounds the sweep).
+        let left = room.held.join("gone1.fenced");
+        fs::write(&left, "fence").expect("a fence left beside no record");
+        says_its_fence(&room, "01c6", Some(json!(word))).await;
+        assert!(left.exists(), "{word} said again wrote no fence");
         // Nor does its start's word, where that reaches the node after
         // (the owner's round on #778).
         crate::hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence)
