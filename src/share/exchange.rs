@@ -229,6 +229,101 @@ impl Places {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
     }
 
+    /// Takes up quest `id`, which worker `worker` began and this machine
+    /// has no record and no ledger of, as a quest given to that worker to
+    /// write ([`Self::give_to_write`]) and shared from here, so what the
+    /// worker holds of its record comes as new files and it is served on
+    /// as any quest here is; or says why it isn't taken up: one this
+    /// machine knows ([`Self::knows`]), or one past the [`MOST_BEGUN`]
+    /// that worker began that stand here. Each begun is marked in `begun`
+    /// for good ([`Self::began`]), and the mark says it was taken up
+    /// only once all of it is done.
+    ///
+    /// # Errors
+    ///
+    /// When `id` isn't a quest's id or `worker` can't be a machine's name,
+    /// or a mark or the ledger can't be written: the mark left then says
+    /// no more than that the worker began it, so the next try begins it
+    /// again.
+    pub fn begin_for(&self, worker: &str, id: &str) -> io::Result<Begun> {
+        if !is_quest(id) || !may_be_machine(worker) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{id:?} can't be begun by {worker:?}: name a quest and a machine"),
+            ));
+        }
+        let ledgers = self.ledgers();
+        let begun = self.state.join("begun").join(worker);
+        let since = std::time::SystemTime::now().checked_sub(BEGUN_STANDS);
+        let mut standing = 0;
+        for mark in fs::read_dir(&begun).into_iter().flatten().flatten() {
+            let name = mark.file_name();
+            let Some(quest) = name.to_str().filter(|quest| *quest != id) else {
+                continue;
+            };
+            // One whose age can't be read stands, as the bound is for a
+            // machine that may not be trusted.
+            let new = mark
+                .metadata()
+                .and_then(|mark| mark.modified())
+                .map_or(true, |at| since.is_none_or(|since| at > since));
+            if new || ledgers.shares(quest) {
+                standing += 1;
+            }
+        }
+        if standing >= MOST_BEGUN {
+            return Ok(Begun::Full);
+        }
+        // Known or not is read under the ledger's hold, so two workers
+        // speaking of one quest at once don't both begin it.
+        let held = ledgers.hold(id)?;
+        if self.knows(worker, id) {
+            return Ok(Begun::Known);
+        }
+        fs::create_dir_all(&begun)?;
+        fs::write(begun.join(id), "")?;
+        self.give_to_write(worker, id)?;
+        held.keep()?;
+        fs::write(begun.join(id), TAKEN_UP)?;
+        Ok(Begun::Taken)
+    }
+
+    /// Whether quest `id` is one worker `worker` began, which this
+    /// machine took up or tried to ([`Self::begin_for`]), shared here
+    /// still or not.
+    #[must_use]
+    pub fn began(&self, worker: &str, id: &str) -> bool {
+        is_quest(id)
+            && may_be_machine(worker)
+            && self.state.join("begun").join(worker).join(id).exists()
+    }
+
+    /// Whether any worker began quest `id` ([`Self::began`]).
+    #[must_use]
+    pub fn begun(&self, id: &str) -> bool {
+        let workers = fs::read_dir(self.state.join("begun"));
+        is_quest(id)
+            && workers
+                .into_iter()
+                .flatten()
+                .flatten()
+                .any(|worker| worker.path().join(id).exists())
+    }
+
+    /// Whether quest `id` is one this machine knows, so none `worker`
+    /// begins by naming it: one shared here, one whose record is here,
+    /// one it gave that worker by a person's act, or one that worker
+    /// began that was taken up whole, its mark kept for good, so one a
+    /// person here took back, stopped and took away stays away.
+    #[must_use]
+    pub fn knows(&self, worker: &str, id: &str) -> bool {
+        let mark = fs::read(self.state.join("begun").join(worker).join(id)).ok();
+        self.ledgers().shares(id)
+            || self.record(id).exists()
+            || mark.as_deref().is_some_and(|mark| mark == TAKEN_UP)
+            || (mark.is_none() && self.given(worker, id))
+    }
+
     /// Where the quests given to `worker` are marked, one empty file each.
     fn given_to(&self, worker: &str) -> PathBuf {
         self.state.join("given").join(worker)
@@ -435,6 +530,40 @@ const MOST_NESTED: usize = 16;
 /// What a quest's mark under `given` holds when it was given to its
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
+
+/// What became of a quest a worker began ([`Places::begin_for`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Begun {
+    /// Taken up: given to the worker to write, and shared from here.
+    Taken,
+    /// This machine knows the quest, so the worker didn't begin it.
+    Known,
+    /// The worker began [`MOST_BEGUN`] that stand here still.
+    Full,
+}
+
+/// The most quests one worker began that stand here at once
+/// ([`Places::begin_for`]): a worker runs on a machine others may
+/// administer, so how many quests its word alone makes here has a bound.
+/// One stands while this machine shares it, and for [`BEGUN_STANDS`]
+/// after it was begun.
+const MOST_BEGUN: usize = 64;
+
+/// What a quest's mark under `begun` holds once the quest was taken up
+/// whole ([`Places::begin_for`]): given to its worker to write, and
+/// shared. One that holds less is of a begin that failed part way.
+const TAKEN_UP: &[u8] = b"taken\n";
+
+/// The most quests a worker names on one link that are kept to tell one
+/// new to the link from one it named before ([`Exchange::begin_theirs`]):
+/// past them none more is begun on that link.
+const MOST_NAMED: usize = 1024;
+
+/// How long a quest a worker began stands, shared here still or not
+/// ([`MOST_BEGUN`]): a quest whose README says it ended is shared here no
+/// longer within a look, so without this a worker ending each it began
+/// would begin any number.
+const BEGUN_STANDS: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The largest file a worker given a quest to write may send of it, in
 /// bytes: a quest's record is words, and a worker is held to what this
@@ -695,6 +824,10 @@ pub struct Exchange {
     /// only for those under them are spent, so an idle look reads no
     /// README.
     above_again: bool,
+    /// The quests the other end, a worker, named as shared on this link
+    /// ([`Self::begin_theirs`]), so one it names for the first time,
+    /// which it says whole, is told from one it named before.
+    named: BTreeSet<String>,
     /// Whether the other end is a worker, which is served only the quests
     /// it was given and has nothing it says of a quest taken.
     worker: bool,
@@ -942,6 +1075,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             refused_holds: BTreeMap::new(),
             above_again: true,
+            named: BTreeSet::new(),
             worker: false,
             above: Above::Carried,
             held_back: BTreeMap::new(),
@@ -1057,10 +1191,11 @@ impl Exchange {
     }
 
     /// Whether quest `id` was given to the other end, a worker, so a gate
-    /// it asks of the quest may be answered.
+    /// it asks of the quest may be answered: never one it began
+    /// ([`Places::began`]), which is here by its word alone.
     #[must_use]
     pub fn gives(&self, id: &str) -> bool {
-        self.worker && self.places.given(&self.other, id)
+        self.worker && self.places.given(&self.other, id) && !self.places.began(&self.other, id)
     }
 
     /// Whether quest `id` is said and served to the other end.
@@ -1263,23 +1398,79 @@ impl Exchange {
         }
     }
 
+    /// Takes up each quest the other end, a worker, names in `say` as
+    /// shared that it began: one shaped as a quest's id that this
+    /// machine doesn't know ([`Places::begin_for`]), saying once which
+    /// worker began which. A lane on a room makes quests, and one refused
+    /// here was a quest no other machine could see. Only one named for
+    /// the first time on this link is begun, and only as it is named
+    /// shared: a worker says a quest whole only then, so one taken up
+    /// later on the link, as its places free or this machine's record
+    /// of it goes, would come in part. It is judged again at the next
+    /// link.
+    fn begin_theirs(&mut self, say: &Say) {
+        let Say::Shares { quests, .. } = say else {
+            return;
+        };
+        for id in quests {
+            if !is_quest(id) || self.named.contains(id) {
+                continue;
+            }
+            if self.named.len() >= MOST_NAMED {
+                said!(
+                    "{}, a worker, named more than {MOST_NAMED} quests on this link, so \
+                     none it began is taken up before the next",
+                    self.other
+                );
+                return;
+            }
+            self.named.insert(id.clone());
+            if !self.began_there(id) {
+                continue;
+            }
+            match self.places.begin_for(&self.other, id) {
+                Ok(Begun::Taken) => said!(
+                    "{}, a worker, began {id}, so it is taken up here as a quest given to it \
+                     to write, and shared",
+                    self.other
+                ),
+                Ok(Begun::Known) => {}
+                Ok(Begun::Full) => said!(
+                    "{}, a worker, began {id} past the {MOST_BEGUN} of its own that stand \
+                     here at once, so it waits for the next link",
+                    self.other
+                ),
+                Err(error) => said!(
+                    "{}, a worker, began {id}, which couldn't be taken up here, so it waits \
+                     for the next link: {error}",
+                    self.other
+                ),
+            }
+        }
+    }
+
+    /// Whether quest `id`, which the other end, a worker, speaks of, is
+    /// one it began: an id shaped as a quest's that this machine doesn't
+    /// know ([`Places::knows`]).
+    fn began_there(&self, id: &str) -> bool {
+        is_quest(id) && !self.places.knows(&self.other, id)
+    }
+
     /// Whether what the other end says of quest `id` is taken: anything
-    /// from a machine that isn't a worker, and nothing from a worker. A
-    /// worker runs on a machine others may administer, so what it writes
-    /// would land in quest files this machine's sessions read and act on
-    /// as their own; a quest given to it is only read there, and one it
-    /// began stays there.
+    /// from a machine that isn't a worker, and from a worker only of a
+    /// quest given to it to write, as one it began is once taken up
+    /// ([`Self::begin_theirs`]). A worker runs on a machine others may
+    /// administer, so what it writes would land in quest files this
+    /// machine's sessions read and act on as their own; a quest given to
+    /// it to read is only read there.
     fn takes(&self, id: &str) -> bool {
         if !self.worker || self.writes(id) {
             return true;
         }
         let given = if self.serves(id) {
             "a quest it was given to read"
-        } else if is_quest(id)
-            && !self.places.record(id).exists()
-            && !self.places.ledgers().shares(id)
-        {
-            "a quest it began"
+        } else if self.began_there(id) {
+            "a quest it began that isn't taken up here"
         } else {
             "a quest of this machine's it wasn't given"
         };
@@ -1293,9 +1484,14 @@ impl Exchange {
     /// outbox file not here yet, while the node's outbox list does. One
     /// that moved as it crossed is asked for again from its start, and
     /// one the list passes over is kept to ask for at each look
-    /// ([`Self::outbox_again`]).
+    /// ([`Self::outbox_again`]). None is asked of a quest the worker
+    /// began ([`Places::began`]): a gate runs this machine's commands, and
+    /// such a quest is here by the worker's word alone.
     fn gates_wanted(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let mut wants = Vec::new();
+        if self.places.began(&self.other, id) {
+            return wants;
+        }
         // The node's outbox list, and the files the outbox holds here,
         // each read once.
         let (mut listed, mut landed) = (None, None);
@@ -1430,7 +1626,7 @@ impl Exchange {
             Err(None) if file.outbox => return Err(None),
             Err(why) => return Err(Some(why.unwrap_or(Refused::Unlisted))),
         }
-        if !self.serves(id) {
+        if !self.serves(id) || self.places.began(&self.other, id) {
             return Err(Some(Refused::NotGiven));
         }
         if len > file.largest {
@@ -1877,6 +2073,13 @@ impl Exchange {
     /// their group can't be read.
     fn tell(&mut self, id: &str, text: &str) {
         let text = crate::declared::controls_escaped(text);
+        // The group is named by the quest's id and the parents its README
+        // names, each the worker's word alone in a quest it began, so it
+        // could name the group of any quest's sessions.
+        if self.places.begun(id) {
+            said!("{text} (a worker began {id}, so no group of sessions was told)");
+            return;
+        }
         match self.places.group(id) {
             Some(group) => self.findings.push(Draft {
                 from: format!("mycelium@{}", self.machine.replace('-', "_")),
@@ -2509,6 +2712,9 @@ impl Exchange {
 
     /// Takes what the other end said, returning what this end says back.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        if self.worker {
+            self.begin_theirs(&say);
+        }
         let say = self.over_ungiven(say);
         self.above_again |= match &say {
             Say::Shares { .. } => true,
@@ -3045,8 +3251,9 @@ impl Exchange {
         let moved = aside(folder, &kept, &root, &stamp, self.mover.as_ref())?;
         if moved == kept {
             said!(
-                "moved this machine's copy of {id}'s {name} aside to {}",
-                moved.display()
+                "moved this machine's copy of {id}'s {name} aside to {}, to take what {} shares",
+                moved.display(),
+                self.other
             );
         } else {
             // A record's copy lies in the mesh's quests folder, which no
@@ -3061,8 +3268,9 @@ impl Exchange {
                  though concluding the quest here takes it with the rest"
             };
             said!(
-                "moved this machine's copy of {id}'s {name} aside to {}, beside it, as mycelium's own folder is on another filesystem; {kept}",
-                moved.display()
+                "moved this machine's copy of {id}'s {name} aside to {}, beside it, as mycelium's own folder is on another filesystem, to take what {} shares; {kept}",
+                moved.display(),
+                self.other
             );
         }
         Ok(())
