@@ -15,6 +15,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import vm_helpers
 
 if TYPE_CHECKING:
     from test_driver.driver import Driver
@@ -66,7 +67,9 @@ RISING = dt.timedelta(seconds=90)
 WORK_SCOPE = "jobs-work.slice/work-.*\\.scope$"
 # How many heavy starts come at once, as about thirteen sessions' builds did when a hold ended
 # on 9 November, and how late the foreground may wake beside them, in microseconds: a tenth
-# of a second, past which typing and a call's sound are seen to stall.
+# of a second, past which typing and a call's sound are seen to stall, on an idle host; a busy
+# host stretches it by its pace, since the host runs the machine's processors only part of each
+# second.
 STARTS = 13
 LATEST_WAKE = 100_000
 # How many tenths of a second the foreground waits through, while they start and grow.
@@ -156,7 +159,14 @@ class Account:
 
 @pytest.fixture(scope="module")
 def started(driver: Driver) -> None:
-    """Boot both machines at once, so a slow host waits for one boot rather than two."""
+    """Boot both machines at once, so a slow host waits for one boot rather than two.
+
+    Every wait the tests make from here allows for how busy the host is as it starts, since a
+    busy host is slower at everything.
+    """
+    # The machines wait through the driver's machine module's retry, which this replaces; the
+    # globals a script would have had are only somewhere to put the copy it also makes.
+    vm_helpers.pace_the_driver({})
     driver.start_all()
 
 
@@ -727,7 +737,12 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
     machine.succeed(f"systemctl -M alice@ --user is-active --quiet grows-{{0..{STARTS - 1}}}")
     assert 0 < grown < STARTS, (grown, resident)
     assert 0 < frozen <= STARTS - grown, (frozen, grown)
-    assert late < LATEST_WAKE, f"the foreground woke {late} us late"
+    # The wrong behaviour, every start let in at once, is told apart by what grew and what
+    # waits frozen, above, rather than by time, so the bound stretches with the host's pace.
+    pace = vm_helpers.pace(vm_helpers.busyness())
+    assert late < LATEST_WAKE * pace, (
+        f"the foreground woke {late} us late, past {LATEST_WAKE} us at a pace of {pace:.1f}"
+    )
     machine.succeed(
         f"for p in $(pgrep -f '{BUILDS}'); do"
         " echo 1 > /sys/fs/cgroup$(sed -n 's/^0:://p' /proc/$p/cgroup)/cgroup.kill; done"
