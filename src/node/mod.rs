@@ -37901,6 +37901,85 @@ esac
         );
     }
 
+    /// Declares at `declared` that the fence named `kind` there holds no
+    /// session of the realm's agent, as a machine's own configuration
+    /// writes it, leaving every other word as it was.
+    fn declares_no_agent_held(declared: &Path, kind: &str) {
+        let said = fs::read(declared).expect("it declares");
+        let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+        said["fence"][kind]["holds_no_agent"] = json!(true);
+        fs::write(declared, serde_json::to_vec(&said).expect("it is JSON"))
+            .expect("this machine's declaration is written");
+    }
+
+    // PUR3W9 40338bb0: a room's strict launcher runs a command, but its
+    // sessions have no strict sandbox, so the agent started through it
+    // was refused in the held window alone, where a start from another
+    // machine reads nothing: it was answered as started and no session
+    // came. A fence declaring that it holds no session of the agent's
+    // refuses that start in one line before anything begins, and still
+    // holds any other command, and the agent in a fence that doesn't.
+    #[tokio::test]
+    async fn a_fence_declaring_it_holds_no_agent_refuses_the_agents_start() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.fences_held = false;
+        declares_no_agent_held(&link.declared, "strict");
+        let strict = |command: Vec<String>| Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Spawn,
+                }),
+                ..fenced.work.clone()
+            },
+            command,
+            ..fenced.clone()
+        };
+        let words = |words: &[&str]| words.iter().map(|&word| word.to_owned()).collect();
+        let agents: [Vec<String>; 3] = [
+            words(&["pi"]),
+            words(&["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "sh", "-c", "pi"]),
+            sprout::command("hello", None),
+        ];
+        for command in agents {
+            let said = command.join(" ");
+            let refused = link
+                .relayed_over("tern", strict(command), true)
+                .await
+                .expect_err("a fence holding no agent starts none");
+            assert!(
+                refused.contains(
+                    "skiff can't start this held session strictly fenced: it declares \
+                     that no agent's session starts in that fence there"
+                ),
+                "`{said}` is refused in one line, naming the fence: {refused}"
+            );
+            assert!(!refused.contains('\n'), "in one line: {refused}");
+            let why = relayed_why(&refused, "skiff").unwrap_or(&refused);
+            assert!(
+                began_nothing_here(why, "skiff", None),
+                "a refusal from before anything began: {refused}"
+            );
+            assert!(!given.exists(), "its holder was given nothing for `{said}`");
+        }
+        assert_eq!(
+            fenced_as(&link, &given, true, strict(words(&["sleep", "60"]))).await,
+            Some("FENCED=strict"),
+            "a command that isn't the agent is still held in that fence"
+        );
+        let agent = Start {
+            command: words(&["pi"]),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, agent).await,
+            Some("FENCED=fence"),
+            "and the agent is still held in a fence that declares no such thing"
+        );
+    }
+
     fn a_room_opening_nothing(dir: &Path) -> (Shared<Memory>, Start) {
         // The link's end, which SSH started, and a session's process
         // forked away from the pi that fenced it, still barred from
