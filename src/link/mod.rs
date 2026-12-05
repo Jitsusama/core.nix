@@ -25294,8 +25294,20 @@ mod tests {
             record: json!({"id": quest}),
             document: Some(crate::wire::Document::Said("what it says".to_owned())),
         }));
+        let alone = Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": quest}),
+            document: None,
+        }));
+        let anothers = Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": "QEST-20261124-OTHER1"}),
+            document: None,
+        }));
+        // The other end chooses what it answers: only the quest asked
+        // is taken, and a document only where one was asked.
+        let unasked = "tern answered for a quest or a document that wasn't asked";
         let answers = [
-            (Some("README.md"), Ok(answer.clone()), Ok(answer)),
+            (Some("README.md"), Ok(answer.clone()), Ok(answer.clone())),
+            (None, Ok(alone.clone()), Ok(alone)),
             (
                 None,
                 Err("tern holds none".to_owned()),
@@ -25306,6 +25318,8 @@ mod tests {
                 Ok(Response::Carrying),
                 Err("tern answered a quest's ask as no quest is answered".to_owned()),
             ),
+            (None, Ok(anothers), Err(unasked.to_owned())),
+            (None, Ok(answer), Err(unasked.to_owned())),
         ];
         for (document, said, heard) in answers {
             let mut asking = std::pin::pin!(asks.hypha("tern", quest, document, "5e551011"));
@@ -25383,12 +25397,61 @@ mod tests {
                 .any(|frame| matches!(frame, Frame::Hypha { .. })),
             "no quest's ask was written to an end too old to read one: {heard:?}"
         );
-        assert!(
-            serde_json::from_value::<Hello>(
-                json!({"machine": "tern", "realm": "work", "version": VERSION})
-            )
-            .is_ok_and(|said| !said.hyphae),
-            "an end whose hello doesn't say it answers one"
+    }
+
+    /// A quest's answer as tern would say it, its text `said`.
+    fn quest_answered(quest: &str, said: &str) -> Response {
+        Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": quest}),
+            document: Some(crate::wire::Document::Said(said.to_owned())),
+        }))
+    }
+
+    /// The number of the next quest's ask tern hears, `asking` still
+    /// waiting on its answer.
+    async fn quest_heard(lines: &mut FarLines, asking: impl Future<Output = Reply>) -> u64 {
+        let mut asking = std::pin::pin!(asking);
+        let asked = tokio::select! {
+            biased;
+            asked = heard_until(lines, |frame| matches!(frame, Frame::Hypha { .. })) => asked,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let Some(Frame::Hypha { ask, .. }) = asked.last() else {
+            panic!("the ask crosses as a quest's: {asked:?}");
+        };
+        *ask
+    }
+
+    // Our council's round on the asking half (000025), 5 December
+    // 2026: an asker gives up on a quest after its wait, and the answer
+    // may cross all the same, a line of up to 320 KiB. No test said a
+    // late answer to any ask, so one that ended the link, or that the
+    // next asker took for its own, would have passed.
+    #[tokio::test]
+    async fn a_quests_answer_that_crosses_once_its_asker_went_is_dropped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far_writing, asks) =
+            skiff_asking_tern(dir.path(), realm("tern").hello()).await;
+        let quest = "QEST-20261124-SKIFF1";
+        // The first asker goes once tern has heard it, as one whose
+        // wait ran out does.
+        let gone = quest_heard(&mut lines, asks.hypha("tern", quest, None, "5e551011")).await;
+        let mut asking = std::pin::pin!(asks.hypha("tern", quest, Some("README.md"), "5e551011"));
+        let waited = quest_heard(&mut lines, &mut asking).await;
+        assert_ne!(gone, waited, "each ask crosses under a number of its own");
+        let late = Frame::Started {
+            ask: gone,
+            reply: Ok(quest_answered(quest, "what came late")),
+        };
+        let own = Frame::Started {
+            ask: waited,
+            reply: Ok(quest_answered(quest, "what it asked for")),
+        };
+        says(&mut far_writing, &[late, own]).await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Ok(quest_answered(quest, "what it asked for"))),
+            "the late answer is dropped, and the link stands to carry the next"
         );
     }
 

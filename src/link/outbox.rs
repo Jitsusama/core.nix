@@ -793,6 +793,12 @@ mod tests {
                 held: "heron".to_owned(),
                 by: crate::hold::end::Asker::Person,
             },
+            Frame::Hypha {
+                ask: 9,
+                quest: QUEST.to_owned(),
+                document: Some("README.md".to_owned()),
+                by: "5e551011".to_owned(),
+            },
             Frame::Hands(hands),
         ]
     }

@@ -1053,15 +1053,13 @@ mod tests {
         else {
             panic!("the link couldn't read a quest's ask");
         };
-        // The ask is a quest's, as the end that would send it judges
-        // it: an end too old to answer one is asked none.
-        let version = crate::link::membership::VERSION;
-        let older = json!({"machine": "tern", "realm": "work", "version": version});
-        let older = serde_json::from_value(older).expect("a hello");
+        // What the link is asked, said again as it crossed: the quest,
+        // the document and who it is for, each where it was handed.
+        let asked = Carried::of(asked).map(|(asked, _)| serde_json::to_value(asked).ok());
         assert_eq!(
-            super::super::cannot_carry(&asked, &older),
-            Some("answer a quest asked of it"),
-            "the link asks the other machine for the quest"
+            asked,
+            Ok(Some(handed["asked"].clone())),
+            "the link is asked what its node handed it, field for field"
         );
         to.send(answer.clone()).expect("the link answers");
         let line = tokio::time::timeout(PATIENCE, node.next_line())
@@ -1081,7 +1079,6 @@ mod tests {
 
     /// A node that takes the link's call and never answers is hung up on,
     /// so the link asks again rather than holding its asks for good.
-
     #[tokio::test(start_paused = true)]
     async fn a_link_hangs_up_on_a_node_that_never_answers() {
         let folder = tempfile::tempdir().expect("a folder");
