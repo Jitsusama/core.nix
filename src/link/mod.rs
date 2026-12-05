@@ -7354,9 +7354,18 @@ impl<S: Store> End<S> {
             self.worker,
             |machine| self.store.is_worker(machine),
             |session| self.sent.contains_key(session),
+            |machine| self.store.admitted_at(machine),
             now(),
         );
         self.stubs_lapse = told.lapses;
+        if told.lapsed > 0 {
+            said!(
+                "{} is told {} sessions ended that live on machines out of reach \
+                 longer than a stub stands: each begins there again with its presence",
+                self.other,
+                told.lapsed
+            );
+        }
         for (session, why) in told.unsaid {
             if self
                 .unstubbed
