@@ -271,9 +271,12 @@ Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one. When no
 review round read the head, it says so and lets it merge on its green
 gate all the same, the round running beside it. A finding marked
-critical holds the head all the same: when a round kept on the machine
-that merges was asked of the head, each critical finding of that change
-stands until `review_draft decide` settles it there, mended or answered.
+critical holds the head all the same: each critical finding the machine
+that merges keeps for the head's pull request, through every push of it,
+or for a change a round was asked of the head for, stands until
+`review_draft decide` settles it there, mended or answered. That is
+asked when `ready` is, so a finding filed after a head boarded the train
+doesn't take it off.
 For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range

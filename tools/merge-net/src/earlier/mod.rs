@@ -3,7 +3,8 @@
 //! `needs` reads what one named moved rather than evaluating again. Beside
 //! it, whether a review round read a head or an earlier commit of it
 //! (`same`), what the harness's rounds say they read (`seen`), and which
-//! heads only pin repos those rounds already review (`pins`).
+//! heads only pin repos those rounds already review (`pins`), and
+//! whether one left a critical finding nobody decided (`critical`).
 
 pub mod critical;
 mod pins;
