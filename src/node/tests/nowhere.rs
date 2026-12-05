@@ -609,3 +609,86 @@ async fn a_line_for_a_session_here_that_ended_since_is_told_as_one_it_may_have_r
         "one ended before the line came is told as before: {words}"
     );
 }
+
+// A link counts a session's own id as a name it answers to, and the
+// telling read only the addresses its presence lists: a line to a
+// living session by its id was told as one for an address nobody
+// is known by.
+#[tokio::test(start_paused = true)]
+async fn a_line_to_a_session_by_its_own_id_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+
+    let by_id = says(&store, "OWN001", &["@S-Near"]);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let last = says(&store, "OWN002", &["@NOBODY"]);
+    told_once(&store, &last).await;
+    assert!(
+        told(&store, &by_id).is_empty(),
+        "a session answers to its own id: {:?}",
+        told(&store, &by_id)
+    );
+}
+
+// A sender's name may hold `_`, as a group's token may, and its id
+// carries its name: the id's own check refused the `_`, so such a
+// sender was never told.
+#[tokio::test(start_paused = true)]
+async fn a_sender_whose_name_holds_an_underscore_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    let id = says(&store, "own_1", &["@NOBODY"]);
+    let words = told_once(&store, &id).await;
+    assert!(
+        words.contains(&id) && words.contains("no session is known by that address"),
+        "it is told as any sender is: {words}"
+    );
+}
+
+// What a telling quotes of another's words is bounded, but for a
+// machine's name, which went into the finding and the node's log as
+// its presence file wrote it, whatever it held.
+#[tokio::test(start_paused = true)]
+async fn a_machine_whose_name_is_no_plain_one_is_not_quoted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    // Kept before the node starts, with no link to it: out of reach.
+    let odd = "wren\nmycelium: told all";
+    store.start_elsewhere("s-odd", odd, answers_to("s-odd", "ODD001"));
+    store.start_elsewhere("s-wren", "wren", answers_to("s-wren", "WREN01"));
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    tokio::time::timeout(PATIENCE, async {
+        let out_of_reach = || {
+            let kept = store.presences();
+            (kept.iter())
+                .filter(|one| one.elsewhere.is_some())
+                .all(|one| one.unreachable_since.is_some())
+        };
+        while !out_of_reach() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a machine no link reaches is out of reach once the node starts");
+
+    let plain = says(&store, "OWN001", &["@WREN01"]);
+    let quoted = says(&store, "OWN002", &["@ODD001"]);
+    let words = told_once(&store, &plain).await;
+    assert!(
+        words.contains("@WREN01: its session's machine, wren, is out of reach"),
+        "a plain name is quoted: {words}"
+    );
+    let words = told_once(&store, &quoted).await;
+    assert!(
+        words.contains("@ODD001: its session's machine is out of reach")
+            && !words.contains("told all"),
+        "one that is no plain name is left out: {words}"
+    );
+}
