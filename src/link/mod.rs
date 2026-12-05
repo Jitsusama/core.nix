@@ -12999,8 +12999,9 @@ mod tests {
             (&reworded, body(&reworded, "@WCJQSG", "go")),
             (&turned, body(&turned, "@WCJQSG", "go")),
         ];
-        let waits = [message(&waited, &first[0].1), present("sak9fz")];
-        says(&mut far_writing, &waits).await;
+        says(&mut far_writing, &[message(&waited, &first[0].1)]).await;
+        said_holding(&format!("said {waited} as SAK9FZ")).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
         for (id, body) in &first[1..] {
             says(&mut far_writing, &[message(id, body)]).await;
         }
@@ -13048,7 +13049,7 @@ mod tests {
         );
     }
 
-    // Our round on this change (F18): one that waits leaves a line
+    // Our round on #885 (F18): one that waits leaves a line
     // however its wait ends, and the one found held in the words said
     // left none, with no test reaching it.
     #[tokio::test]
@@ -13096,7 +13097,7 @@ mod tests {
         );
     }
 
-    // Our round on this change (F20): the words are the same where what
+    // Our round on #885 (F20): the words are the same where what
     // the store reads back equals the message as labelled, and the fake
     // hands back the very value it was given. The folders a node opens
     // write one out and read it back, its numbers and nesting with it.
@@ -13124,6 +13125,7 @@ mod tests {
             body: json!({
                 "id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text,
                 "detail": {"share": 0.1, "parts": [1, 2.5, -3, null, "l\u{e0}"], "most": u64::MAX},
+                "hard": [0.1 + 0.2, f64::MAX, 5e-324, 31.245_270_191_439_438, 1.0e23],
             }),
         };
         let held = |id: String| {
