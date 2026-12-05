@@ -427,7 +427,8 @@ pub enum Frame {
 /// How a link ended without failing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ending {
-    /// The other end left.
+    /// The other end left, or this end ended a link that must begin
+    /// again ([`Homed`]).
     Left,
     /// The other end's machine handed over, and this end holds all it
     /// said, so the machine may be released.
@@ -461,6 +462,461 @@ fn exchange_with(places: Places, here: &Hello, there: &Hello, worker: bool) -> E
         );
     }
     exchange
+}
+
+/// Whom an end carries quests with, by what each machine declares of
+/// itself, whichever end dialled. A machine that is a worker, as a room
+/// is, carries them only with an end that has declared itself none, as
+/// the machine it works for does: rooms link with one another, and each
+/// served the others every quest it held, so a quest given to one room
+/// spread to them all. A machine that is no worker carries them with
+/// every end, each given only what is shared with it: an end that
+/// declares itself a worker, or has yet to declare anything, is served
+/// as a worker is ([`Exchange::for_worker`]), so a room that dials its
+/// home takes no more through it than the home gave it.
+///
+/// The other end's word for what it is decides nothing else, since a
+/// worker is one by its way in alone. Here it is bounded: a link is let
+/// in by a key, and an end saying falsely that it is no worker is heard
+/// as the worker's home is, so it reads the quests that worker shares
+/// and writes into them.
+///
+/// Nothing is kept of what the other end says of quests while none is
+/// carried with it. A link that comes to carry them after that, or whose
+/// ends come to carry them otherwise than they began, ends instead, and
+/// is made again: each end then says all it shares anew, where an ask
+/// let go is never asked again and a file said once is said again only
+/// as it changes.
+///
+/// A lasting end waits on nothing where the link is a worker's by its
+/// way in ([`Connection::worker`]), as a maker's link to a room is: that
+/// end is served what it was given from the link's opening, as that way
+/// in served it before this rule, whatever it has yet to declare, and
+/// nothing it comes to declare moves that. A new room's node is often
+/// slow to answer as its first link opens, and the quests given to it
+/// would else wait a keep on it.
+///
+/// Two ends are known by more than what they declare. The end that said
+/// in its hello that it releases this machine made it, so a worker
+/// shares with it though it declares nothing, as a home with no
+/// declaration written does. And an end whose own node has yet to
+/// answer says nothing of a quest for its first keep ([`KEEP_EVERY`]),
+/// while a lasting end waits on it: a node that is only slow as the
+/// link opens answers at that keep, and both then begin as it says,
+/// with nothing let go and no link ended. Past that keep the end speaks
+/// of its quests undeclared, and is served as a worker from its first
+/// word of one. It waits no longer either once the other end speaks of
+/// a quest, as an end on a build before this rule does as the link
+/// opens: let go, that word ended the link at the keep, and again at
+/// each keep after while the node stayed silent.
+/// What the way this end reached the other by makes of that end.
+#[derive(Clone, Copy, Debug)]
+enum Reached {
+    /// Nothing: it is what it declares.
+    AsItDeclares,
+    /// A worker ([`Connection::worker`]), as a maker reaches a room.
+    AsAWorker,
+}
+
+impl Reached {
+    /// By a way in that makes the other end a `worker`, or doesn't.
+    const fn by(worker: bool) -> Self {
+        if worker {
+            Self::AsAWorker
+        } else {
+            Self::AsItDeclares
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Homed {
+    here: Here,
+    there: There,
+    course: Course,
+    /// Whether the other end said in its hello that it releases this
+    /// machine, as only the end that made it does.
+    made: bool,
+    /// What the way in makes of the other end.
+    reached: Reached,
+    /// What this end was when the log last heard why it carries nothing.
+    told: Option<Here>,
+    /// Whether the log has heard that this end keeps its handover back.
+    held_said: bool,
+    /// Whether the log has heard that the other end's handover proves
+    /// nothing here, which an older end says at every keep.
+    unheard_said: bool,
+}
+
+/// What this end's own machine is, as this end last said it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Here {
+    /// No node stands behind this end, as behind none a node or
+    /// `mycelium link` runs, only a test's: it isn't judged, and carries
+    /// what it was given with every end.
+    Unjudged,
+    /// Its node has yet to answer, no keep has gone by since the link
+    /// opened and the other end has said nothing of a quest: it says
+    /// nothing of one until either does.
+    Asking,
+    /// It has yet to say, as while its node is too slow to answer, and is
+    /// taken for a worker until it does.
+    Unsaid,
+    /// It declares itself a worker ([`crate::declared::Declared::is_worker`]),
+    /// or did when it last declared anything: a declaration that can't be
+    /// read makes no worker a lasting machine.
+    Worker,
+    /// It declares itself no worker, or has declared nothing at all.
+    Lasting,
+}
+
+impl Here {
+    /// What an end is as its link opens, with a node `behind` it or
+    /// not, linked with the end that `made` its machine or with
+    /// another. A made machine's end waits on no keep: it shares with a
+    /// maker that declares no worker, or nothing, whatever its own node
+    /// comes to say.
+    const fn opening(behind: bool, made: bool) -> Self {
+        match (behind, made) {
+            (false, _) => Self::Unjudged,
+            (true, true) => Self::Unsaid,
+            (true, false) => Self::Asking,
+        }
+    }
+
+    /// What the log calls it.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Unjudged => "not judged",
+            Self::Asking => "waiting on its node",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+        }
+    }
+}
+
+/// What the other end's machine is taken for, by its own word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum There {
+    /// It has yet to say its machine, which an end that takes facts does
+    /// as the link opens.
+    Unheard,
+    /// It said its machine and never what that declares, as an end whose
+    /// node is too slow to answer does, and nothing of a quest: it is
+    /// waited on.
+    Awaited,
+    /// It went on to speak of a quest, still declaring nothing, and is
+    /// served as a worker until it declares itself.
+    Unsaid,
+    /// It declared itself a worker when it last declared anything: a
+    /// declaration that reads as nothing after that makes it no more.
+    Worker,
+    /// It declares itself no worker, and that stands
+    /// ([`declared_heard::DeclaredHeard`]).
+    Lasting,
+    /// It declares nothing that stands and was no worker by its last
+    /// word: its node answered so, what it declared lapsed, or it takes
+    /// no facts and so can say nothing.
+    Nothing,
+}
+
+impl There {
+    /// What the other end is as the link opens: one that takes `facts`
+    /// has yet to say its machine, and one that takes none never will.
+    const fn opening(facts: bool) -> Self {
+        if facts { Self::Unheard } else { Self::Nothing }
+    }
+
+    /// What the log calls it.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Unheard => "unheard",
+            Self::Awaited => "waited on",
+            Self::Unsaid => "undeclared",
+            Self::Worker => "a worker",
+            Self::Lasting => "no worker",
+            Self::Nothing => "declaring nothing",
+        }
+    }
+}
+
+/// How an end carries quests with the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Carrying {
+    /// As the link was made: every quest shared, or on a worker's link
+    /// only those given.
+    AsMade,
+    /// As with a worker, whatever the link's way in.
+    AsWorker,
+}
+
+/// Where a link stands in carrying quests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Course {
+    /// This end shares no quest at all.
+    Idle,
+    /// It carries none with the other end yet, and has `let_go` of
+    /// something that end said of one, or of nothing.
+    Waiting { let_go: bool },
+    /// It carries them.
+    Carrying(Carrying),
+    /// What it would carry moved, so the link ends.
+    Over,
+}
+
+/// What [`Homed::settle`] moved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rehomed {
+    /// The link began to carry quests.
+    Began(Carrying),
+    /// It would begin now, and let go of what it would have to hear.
+    Again,
+    /// It would carry them otherwise than as it began, which is given,
+    /// or no longer.
+    Moved(Carrying),
+}
+
+impl Homed {
+    /// An end that has said and heard nothing yet, which `shares` quests
+    /// or none, `here` and `there` as each end opens, with an other end
+    /// that `made` this machine by its hello or didn't, and that this
+    /// end `reached` as a worker by its way in or didn't.
+    fn new(shares: bool, here: Here, there: There, made: bool, reached: Reached) -> Self {
+        Self {
+            here,
+            there,
+            course: if shares {
+                Course::Waiting { let_go: false }
+            } else {
+                Course::Idle
+            },
+            made,
+            reached,
+            told: None,
+            held_said: false,
+            unheard_said: false,
+        }
+    }
+
+    /// Keeps what this end's `machine` is, as it is said: through its
+    /// node's silence, what it was before, and a worker through a
+    /// declaration that reads as nothing too, since one that can't be
+    /// read does.
+    fn said(&mut self, machine: &Machine) {
+        self.here = match (self.here, &machine.declared) {
+            (Here::Unjudged, _) => Here::Unjudged,
+            (_, Some(declared)) if declared.is_worker() => Here::Worker,
+            (_, Some(_)) => Here::Lasting,
+            (Here::Asking | Here::Unsaid, None) if machine.declares_nothing => Here::Lasting,
+            (here, None) => here,
+        };
+    }
+
+    /// Marks that a keep has gone by, or that the other end spoke of a
+    /// quest, so an end whose node has yet to answer waits on it no
+    /// longer, and says whether that moved it.
+    fn kept(&mut self) -> bool {
+        let waited = self.here == Here::Asking;
+        if waited {
+            self.here = Here::Unsaid;
+        }
+        waited
+    }
+
+    /// Marks that the other end spoke of a quest, so one waited on is
+    /// waited on no longer, nor is this end's own node, and says whether
+    /// that moved either.
+    fn spoke(&mut self) -> bool {
+        let waited = self.there == There::Awaited;
+        if waited {
+            self.there = There::Unsaid;
+        }
+        waited | self.kept()
+    }
+
+    /// Keeps what the other end is taken to `declare` now, which stands
+    /// through a short silence of its node's and goes after it, or at
+    /// once where its node answered that it declares `nothing`. A worker
+    /// stays one through either, as this end's own machine does
+    /// ([`Self::said`]): a room whose declaration reads as nothing for
+    /// one keep would otherwise be shared with as the person's own.
+    fn heard(&mut self, declared: Option<&crate::declared::Declared>, nothing: bool) {
+        self.there = match (declared, self.there) {
+            (Some(declared), _) if declared.is_worker() => There::Worker,
+            (Some(_), _) => There::Lasting,
+            (None, There::Worker) => There::Worker,
+            (None, _) if nothing => There::Nothing,
+            (None, There::Unheard) => There::Awaited,
+            (None, There::Lasting) => There::Nothing,
+            (None, there) => there,
+        };
+    }
+
+    /// How this end would carry quests with the other now, if it would.
+    const fn now(&self) -> Option<Carrying> {
+        match (self.here, self.there) {
+            (Here::Unjudged, _)
+            | (Here::Lasting, There::Lasting | There::Nothing)
+            | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
+            (Here::Lasting, _) if matches!(self.reached, Reached::AsAWorker) => {
+                Some(Carrying::AsMade)
+            }
+            (Here::Unsaid | Here::Worker, There::Nothing) if self.made => Some(Carrying::AsMade),
+            (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            (Here::Lasting, There::Unheard | There::Awaited)
+            | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
+        }
+    }
+
+    /// Moves the link's course to what either end last said, and says
+    /// what moved.
+    fn settle(&mut self) -> Option<Rehomed> {
+        let (course, settled) = match (self.course, self.now()) {
+            (Course::Waiting { let_go: false }, Some(carrying)) => {
+                (Course::Carrying(carrying), Rehomed::Began(carrying))
+            }
+            (Course::Waiting { let_go: true }, Some(_)) => (Course::Over, Rehomed::Again),
+            (Course::Carrying(began), now) if now != Some(began) => {
+                (Course::Over, Rehomed::Moved(began))
+            }
+            _ => return None,
+        };
+        self.course = course;
+        Some(settled)
+    }
+
+    /// Whether this end shares quests and carries none with the other
+    /// now, so nothing is said or heard of one.
+    const fn apart(&self) -> bool {
+        matches!(self.course, Course::Waiting { .. } | Course::Over)
+    }
+
+    /// Marks that this end keeps its handover back, and says whether the
+    /// log has yet to hear so.
+    const fn keeps_back(&mut self) -> bool {
+        !std::mem::replace(&mut self.held_said, true)
+    }
+
+    /// Marks that the other end's handover went unheard, and says
+    /// whether the log has yet to hear so.
+    const fn unheard_said(&mut self) -> bool {
+        !std::mem::replace(&mut self.unheard_said, true)
+    }
+
+    /// Whether the link ends, to be made again.
+    const fn over(&self) -> bool {
+        matches!(self.course, Course::Over)
+    }
+
+    /// Marks that something the other end said of a quest was let go,
+    /// and says whether it is the first on this link.
+    fn lets_go(&mut self) -> bool {
+        let first = self.course == Course::Waiting { let_go: false };
+        if first {
+            self.course = Course::Waiting { let_go: true };
+        }
+        first
+    }
+
+    /// Why this end carries no quest with `other`, where the log hasn't
+    /// heard so since this end last said what it is. Nothing while the
+    /// other end has yet to say its machine, which is no time at all.
+    fn apart_said(&mut self, other: &str) -> Option<String> {
+        let waits = matches!(self.course, Course::Waiting { .. }) && self.there != There::Unheard;
+        if !waits || self.told == Some(self.here) {
+            return None;
+        }
+        self.told = Some(self.here);
+        Some(match self.here {
+            Here::Asking => format!(
+                "this machine's node has yet to say what it declares, so its end says nothing \
+                 of a quest to {other} until it does, {other} speaks of one, or a keep of {}s \
+                 has gone by",
+                KEEP_EVERY.as_secs()
+            ),
+            Here::Unsaid => format!(
+                "this machine's node has yet to say what it declares, so its end shares no \
+                 quest with {other}, which hasn't declared itself no worker, until it does"
+            ),
+            Here::Lasting => format!(
+                "{other} said its machine with nothing declared, as an end whose node has yet \
+                 to answer does, so no quest is shared with it until it declares itself or \
+                 speaks of one"
+            ),
+            _ => format!(
+                "this machine declares itself a worker, and {other} hasn't declared itself no \
+                 worker, so no quest is shared with it"
+            ),
+        })
+    }
+
+    /// What the log is told as the link ends for carrying quests with
+    /// `other` otherwise than it `began`: how it carried them, how it
+    /// would now, and what each end was last taken for, so a link that
+    /// keeps ending says why in one line.
+    fn moved_said(&self, began: Carrying, other: &str) -> String {
+        let carried = |carrying| match carrying {
+            Some(Carrying::AsMade) => "as the link was made",
+            Some(Carrying::AsWorker) => "as with a worker",
+            None => "with nobody",
+        };
+        format!(
+            "quests were shared with {other} {}, and would be shared {} now that this machine \
+             is {} and {other} is {}, so the link ends to begin again",
+            carried(Some(began)),
+            carried(self.now()),
+            self.here.word(),
+            self.there.word()
+        )
+    }
+
+    /// What the log is told as the link begins `carrying` quests with
+    /// `other`, where it is other than a lasting machine sharing as it
+    /// was made to.
+    fn began_said(&self, carrying: Carrying, other: &str) -> Option<String> {
+        let here = match self.here {
+            Here::Unsaid => "whose node has yet to say what this machine declares",
+            _ => "a worker's",
+        };
+        match (self.here, self.there, carrying) {
+            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
+                "{other} declares itself no worker, so this end, {here}, shares its quests \
+                 with it"
+            )),
+            (Here::Unsaid | Here::Worker, ..) => Some(format!(
+                "{other} declares nothing and said in its hello that it releases this \
+                 machine, as the end that made it does, so this end, {here}, shares its \
+                 quests with it"
+            )),
+            (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
+                "{other} spoke of a quest having said nothing of what its machine declares, \
+                 as an end whose node doesn't answer does, so until that node answers it is \
+                 shared only the quests given to it, and nothing it says of one is taken, as \
+                 with a worker"
+            )),
+            (_, _, Carrying::AsWorker) => Some(format!(
+                "{other} declares itself a worker, so it is shared only the quests given to \
+                 it, and nothing it says of one is taken"
+            )),
+            (_, _, Carrying::AsMade) => None,
+        }
+    }
+}
+
+/// What the log is told of `say`, the first thing `other` said of a
+/// quest while this end carried none with it.
+fn unheard_share(other: &str, say: &Say) -> String {
+    let what = match say {
+        Say::Shares { .. } => "said which quests it shares",
+        Say::Holds { .. } => "said what it holds of a quest",
+        Say::Want { .. } => "asked for a file",
+        Say::Piece { .. } | Say::File { .. } => "sent a file",
+    };
+    format!(
+        "{other} {what}, which is let go with all it says of quests while none is shared \
+         with it; a link that comes to share them ends to begin again, so each is said anew"
+    )
 }
 
 /// Runs this end of a link until the other end leaves, then marks every
@@ -574,6 +1030,13 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        homed: Homed::new(
+            shares.is_some(),
+            Here::opening(starting.is_some(), other.releases),
+            There::opening(membership.hello().facts && other.facts),
+            other.releases,
+            Reached::by(worker),
+        ),
         lender: lends_to(starting.as_ref(), worker || releases),
         housed: if matches!(
             starting
@@ -687,6 +1150,9 @@ async fn run_paced(
             }
             if end.handover.done {
                 break Ok(Ending::HandedOver);
+            }
+            if end.homed.over() {
+                break Ok(Ending::Left);
             }
         }
     };
@@ -1766,6 +2232,8 @@ struct End<S> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// Whether this end carries quests with the other now.
+    homed: Homed,
     _claim: Claim,
 }
 
@@ -2258,6 +2726,14 @@ impl<S: Store> End<S> {
                 (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
+            // What is said of a quest is let go while none is carried
+            // with the other end, an ask among it, so this arm stands
+            // ahead of the paced one.
+            Frame::Share(say) if self.apart_at_a_share() => {
+                if self.homed.lets_go() {
+                    said!("{}", unheard_share(&self.other, &say));
+                }
+            }
             // A paced end reads a file asked for in its turn, not as it
             // is asked ([`Self::read`]).
             Frame::Share(Say::Want { quest, file, at }) if self.outbox.paced() => {
@@ -4571,6 +5047,12 @@ impl<S: Store> End<S> {
                 self.heard_declared.standing_in(),
             ));
         }
+        // An end that takes no facts says none either; one that said some
+        // all the same is taken for no more than it said it was.
+        if self.said.facts {
+            self.homed.heard(said.declared.as_ref(), said_nothing);
+            self.rehome();
+        }
         self.handover.other_leaves = said
             .declared
             .as_ref()
@@ -4578,16 +5060,54 @@ impl<S: Store> End<S> {
         self.kept(&said.name, self.store.put_machine(&said));
     }
 
+    /// Whether this end carries no quest with the other as it hears
+    /// something said of one: an end waited on for what it declares is
+    /// waited on no longer once it speaks of a quest, and is served as
+    /// a worker from that word on ([`Homed`]).
+    fn apart_at_a_share(&mut self) -> bool {
+        if self.homed.spoke() {
+            self.rehome();
+        }
+        self.homed.apart()
+    }
+
+    /// Settles whom this end carries quests with, once either end has
+    /// said what its machine is, and tells the log what moved: that it
+    /// begins, otherwise than a lasting machine does with its like; why
+    /// it carries none, once for each thing this end says it is; and
+    /// that the link ends to begin again ([`Homed`]).
+    fn rehome(&mut self) {
+        let said = match self.homed.settle() {
+            Some(Rehomed::Began(carrying)) => {
+                // Served as a worker in what is shared alone: the gates
+                // a worker's way in is given, and what a worker may not
+                // ask ([`Self::refused_of_worker`]), go by the way in.
+                if carrying == Carrying::AsWorker {
+                    self.exchange = self.exchange.take().map(Exchange::for_worker);
+                }
+                self.homed.began_said(carrying, &self.other)
+            }
+            Some(Rehomed::Again) => Some(format!(
+                "{} may be shared quests with now, and what it said of them before was let \
+                 go, so the link ends to begin again and hear it",
+                self.other
+            )),
+            Some(Rehomed::Moved(began)) => Some(self.homed.moved_said(began, &self.other)),
+            None => self.homed.apart_said(&self.other),
+        };
+        if let Some(said) = said {
+            said!("{said}");
+        }
+    }
+
     /// Says what this end's machine is, measured now, to an end that hears
-    /// it. Measuring reads a few files, or runs `sysctl` on a Mac, so it
-    /// runs away from the link's own work.
+    /// it, and keeps whether it is a worker for an end that doesn't.
+    /// Measuring reads a few files, or runs `sysctl` on a Mac, so it runs
+    /// away from the link's own work.
     async fn send_machine(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if !self.said.facts {
-            return Ok(());
-        }
         let (here, realm) = (self.here.clone(), self.realm.clone());
         let sources = match &self.declared {
             Declaring::Sources(sources) => (**sources).clone(),
@@ -4630,12 +5150,18 @@ impl<S: Store> End<S> {
         self.say_machine(machine, writing).await
     }
 
-    /// Says `machine`, this end's own, with the health this end watches.
+    /// Says `machine`, this end's own, with the health this end watches,
+    /// to an end that takes facts.
     async fn say_machine(
         &mut self,
         mut machine: Machine,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.homed.said(&machine);
+        self.rehome();
+        if !self.said.facts {
+            return Ok(());
+        }
         machine.health = self
             .health
             .told
@@ -4675,6 +5201,10 @@ impl<S: Store> End<S> {
         let living = self.living().await?;
         self.ask_starters(&living);
         self.send_machine(writing).await?;
+        // A node that hasn't answered by this keep is waited on no more.
+        if self.homed.kept() {
+            self.rehome();
+        }
         self.hand_over(writing).await?;
         self.keep_tally(&writing.tally);
         Ok(())
@@ -4749,6 +5279,18 @@ impl<S: Store> End<S> {
         if !handover::handed_over(leaves, jiff::Timestamp::now(), ran, running) {
             return Ok(());
         }
+        // An end this one carries no quest with has been handed nothing,
+        // and would let the machine go on its word.
+        if self.homed.apart() {
+            if self.homed.keeps_back() {
+                said!(
+                    "{} isn't told this machine has handed over: no quest is shared with it, \
+                     so it has been handed nothing, and would let the machine go",
+                    self.other
+                );
+            }
+            return Ok(());
+        }
         self.share(Exchange::look, writing).await?;
         // Said only once every share before it has gone: while some still
         // wait on the pace, a later keep says it.
@@ -4783,6 +5325,19 @@ impl<S: Store> End<S> {
             return;
         };
         self.handover.kept_heard = 0;
+        // Frames cross in the order they are said only to an end that
+        // hears them: one that carries no quest with the other let go of
+        // all it said it holds, so its word proves nothing here.
+        if self.homed.apart() {
+            if self.homed.unheard_said() {
+                said!(
+                    "{} says it has handed over, but no quest is shared with it, so nothing it \
+                     holds was heard and it isn't let go",
+                    self.other
+                );
+            }
+            return;
+        }
         let (lacking, quests) = self
             .exchange
             .as_ref()
@@ -4812,12 +5367,16 @@ impl<S: Store> End<S> {
     /// Has the exchange act on the disk, away from the link's own work,
     /// and sends what it says. A quest that fails to share is told of and
     /// tried again at the next look, rather than ending the link, which
-    /// would only meet it again at every redial.
+    /// would only meet it again at every redial. An end that carries no
+    /// quest with the other now ([`Homed`]) neither looks nor hears.
     async fn share(
         &mut self,
         act: impl FnOnce(&mut Exchange) -> io::Result<Vec<Say>> + Send + 'static,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.homed.apart() {
+            return Ok(());
+        }
         let Some(mut exchange) = self.exchange.take() else {
             return Ok(());
         };
@@ -4846,6 +5405,9 @@ impl<S: Store> End<S> {
         }
         self.exchange = Some(exchange);
         match says {
+            // What this end says it is moved whom it shares with while
+            // it acted, so nothing more is said.
+            Ok(_) if self.homed.apart() => {}
             Ok(says) => {
                 // What the pace has wait, and what was said after it, is
                 // kept for the link's loop to send as the pace lets it,
@@ -17011,7 +17573,10 @@ mod tests {
             messages: Vec::new(),
             living: Some(Vec::new()),
         };
-        says(&mut far_writing, &[Frame::Hello(tern), have]).await;
+        // And what its machine is, which skiff's, behind a node, waits on
+        // before it shares a quest.
+        let lasting = tern_declaring(Some(declares(false)));
+        says(&mut far_writing, &[Frame::Hello(tern), have, lasting]).await;
         says(&mut far_writing, &[want_readme(CHILD)]).await;
         tokio::time::timeout(PATIENCE, asking.recv())
             .await
@@ -17100,9 +17665,14 @@ mod tests {
             messages: Vec::new(),
             living: Some(Vec::new()),
         };
+        // skiff leaves, so it is a worker, and hands over to an end that
+        // has declared itself none.
+        let mut lasting = tern_undeclared();
+        lasting.declared = Some(declares(false));
+        let lasting = Frame::Machine(Box::new(lasting));
         says(
             &mut far_writing,
-            &[Frame::Hello(tern), have, want_readme(CHILD)],
+            &[Frame::Hello(tern), have, lasting, want_readme(CHILD)],
         )
         .await;
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
