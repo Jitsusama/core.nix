@@ -1,6 +1,10 @@
 //! What the tray keeps of what receptors found, what it tells each
 //! sense and when, who may say what was found, and how it rests.
 
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::Path;
+
 use serde_json::json;
 
 use super::*;
@@ -247,7 +251,7 @@ fn a_line_that_is_none_of_its_sources_is_refused_and_the_rest_are_taken() {
 }
 
 #[test]
-fn a_record_goes_with_its_sense_and_what_was_held_for_it_alone() {
+fn a_record_goes_with_its_sense_and_what_its_changes_hold_stays() {
     let tray = tray();
     let change = format!("{TERN}/12");
     tray.stand(&one(&[&change, TERN]), 1_000);
@@ -275,11 +279,196 @@ fn a_record_goes_with_its_sense_and_what_was_held_for_it_alone() {
         "and nothing is taken for a sense that went"
     );
     tray.stand(&one(&[&change]), 7_000);
+    let told = &read(&tray, 0)[0]["told"];
     assert_eq!(
-        read(&tray, 0)[0]["told"],
-        json!([]),
-        "nor was what it held kept past it"
+        (&told[0]["fields"], &told[0]["changed"]),
+        (&json!({"draft": "no"}), &json!([])),
+        "what the change held is still known, so the sense said again is told how it stands"
     );
+}
+
+#[test]
+fn what_a_change_holds_outlasts_its_senses_and_goes_a_day_after_it_was_last_said() {
+    let tray = tray();
+    tray.stand(&one(&[TERN]), 1_000);
+    let said = || line(12, json!({"draft": "no"}));
+    found(&tray, &[said()], 1);
+    // Gatherings stop, and with them every sense, and then start again.
+    tray.stand(&BTreeMap::new(), 2_000);
+    tray.stand(&one(&[TERN]), 3_000);
+    let told = &read(&tray, 0)[0]["told"];
+    assert_eq!(
+        (&told[0]["unit"], &told[0]["changed"]),
+        (&json!(format!("{TERN}/12")), &json!([])),
+        "its sense is told how it stands, and not as a change"
+    );
+    let known = found(&tray, &[said()], 4);
+    assert_eq!(
+        (known.same, known.moved),
+        (1, 0),
+        "so its receptor's next line is no change to any cell"
+    );
+    // No receptor says anything more, so a gathering lets it go.
+    let both = || {
+        cells(&[
+            ("aaaaaa", cell("AAAAAA", &[TERN])),
+            ("bbbbbb", cell("BBBBBB", &[TERN])),
+        ])
+    };
+    let told = |tray: &Tray| tray.of("bbbbbb", "BBBBBB", 0, Proof::Alone)[0]["told"].clone();
+    let day = 24 * 60 * 60;
+    tray.stand(&both(), (day + 3) * 1000);
+    assert_eq!(
+        told(&tray).as_array().map(Vec::len),
+        Some(1),
+        "within a day of its last saying it stands"
+    );
+    tray.stand(&one(&[TERN]), (day + 4) * 1000);
+    tray.stand(&both(), (day + 5) * 1000);
+    assert_eq!(
+        told(&tray),
+        json!([]),
+        "a day after, a gathering lets it go though no receptor says a word"
+    );
+}
+
+#[test]
+fn a_change_that_ended_stays_ended_until_a_line_says_it_goes_on() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    let (tray, _) = Tray::at(Some(&folder));
+    let change = format!("{TERN}/12");
+    let state = |tray: &Tray| read(tray, 0)[0]["state"].clone();
+    tray.stand(&one(&[&change]), 1_000);
+    found(&tray, &[line(12, json!({"state": "merged"}))], 2);
+    assert_eq!(state(&tray), "ended");
+    // Another reader's line of it, which says no state.
+    let partial = found(&tray, &[line(12, json!({"comments": 3}))], 3);
+    assert_eq!(partial.moved, 1);
+    assert_eq!(
+        state(&tray),
+        "ended",
+        "a line that says no state opens nothing again"
+    );
+    let again = found(&tray, &[line(12, json!({"comments": 3}))], 4);
+    assert_eq!((again.same, again.moved), (1, 0), "nor is it a change");
+    tray.rest().expect("it rests");
+    let (tray, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None);
+    tray.stand(&one(&[&change]), 5_000);
+    let stood = read(&tray, 0);
+    assert_eq!(
+        (&stood[0]["state"], &stood[0]["told"][0]["fields"]["state"]),
+        (&json!("ended"), &json!("merged")),
+        "and it is taken up again as it ended"
+    );
+    found(&tray, &[line(12, json!({"state": "open"}))], 6);
+    assert_eq!(state(&tray), "taken", "a state that goes on opens it again");
+    // Its reader says it is over, as where it can no longer be read.
+    let mut over = line(12, json!({}));
+    over["ends"] = json!(true);
+    found(&tray, &[over], 7);
+    assert_eq!(state(&tray), "ended");
+    tray.rest().expect("it rests");
+    let (tray, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None);
+    tray.stand(&one(&[&change]), 8_000);
+    assert_eq!(
+        state(&tray),
+        "ended",
+        "one that ended by its reader's word rests so, whatever state it last held"
+    );
+}
+
+#[test]
+fn a_cell_that_read_past_its_nodes_count_reads_from_none() {
+    let tray = tray();
+    tray.stand(&one(&[TERN]), 1_000);
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    let seq = tray.seq();
+    assert_eq!(read(&tray, seq), [json!(null); 0], "nothing moved since");
+    assert_eq!(
+        read(&tray, seq + 1).len(),
+        1,
+        "a count past the node's own was read of a node that has begun again since, so \
+         everything is new to its cell"
+    );
+}
+
+#[test]
+fn a_node_that_holds_all_it_may_lets_go_what_no_sense_is_of_before_it_refuses() {
+    const SKIFF: &str = "changes/git.example/jsama/skiff";
+    let tray = tray();
+    tray.stand(&one(&[TERN]), 1_000);
+    let most = u32::try_from(MOST_UNITS).expect("a count");
+    let lines: Vec<Value> = (1..=most)
+        .map(|number| line(number, json!({"draft": "no"})))
+        .collect();
+    for lines in lines.chunks(changes::MOST_AT_ONCE) {
+        found(&tray, lines, 1);
+    }
+    let over = found(&tray, &[line(most + 1, json!({"draft": "no"}))], 2);
+    assert_eq!(
+        (over.moved, over.refused),
+        (0, 1),
+        "one more than a node holds is refused while a sense is of each"
+    );
+    tray.stand(&one(&[SKIFF]), 3_000);
+    let other = json!({"unit": format!("{SKIFF}/1"), "fields": {"draft": "no"}});
+    let taken = found(&tray, &[other], 4);
+    assert_eq!(
+        (taken.moved, taken.refused),
+        (1, 0),
+        "those no sense is of any longer make room for one a sense is of"
+    );
+}
+
+#[test]
+fn what_rests_is_never_read_or_written_through_a_link_or_a_pipe() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    fs::create_dir(&folder).expect("made");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).expect("left open");
+    let elsewhere = dir.path().join("elsewhere");
+    fs::write(&elsewhere, "kept").expect("written");
+    symlink(&elsewhere, folder.join("sensed.json.new")).expect("a link is planted");
+    let (tray, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None);
+    tray.stand(&one(&[TERN]), 1_000);
+    found(&tray, &[line(12, json!({"draft": "no"}))], 2);
+    tray.rest().expect("it rests");
+    let file = folder.join("sensed.json");
+    assert!(
+        fs::symlink_metadata(&file).is_ok_and(|rested| rested.is_file()),
+        "it rests as a file of its own"
+    );
+    assert_eq!(
+        fs::read_to_string(&elsewhere).expect("read"),
+        "kept",
+        "what a link at the name it is written under points at is left as it was"
+    );
+    let mode = fs::metadata(&folder).expect("there").permissions().mode();
+    assert_eq!(mode & 0o777, 0o700, "a folder found open is shut");
+    // A link where it rests is not followed, whatever it points at.
+    let planted = json!({"seq": 9, "units": []}).to_string();
+    fs::write(&elsewhere, planted).expect("written");
+    fs::remove_file(&file).expect("removed");
+    symlink(&elsewhere, &file).expect("a link is planted");
+    let (linked, why) = Tray::at(Some(&folder));
+    let why = why.expect("it says why");
+    assert!(why.contains("no file of its own"), "{why}");
+    assert_eq!(linked.seq(), 0, "and nothing is taken through it");
+    // A pipe there holds no node as it starts.
+    fs::remove_file(&file).expect("removed");
+    let piped = std::process::Command::new("mkfifo").arg(&file).status();
+    assert!(
+        piped.is_ok_and(|piped| piped.success()),
+        "mkfifo made a pipe"
+    );
+    let (_, why) = Tray::at(Some(&folder));
+    let why = why.expect("it says why");
+    assert!(why.contains("no file of its own"), "{why}");
 }
 
 #[test]
@@ -480,9 +669,10 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
 #[test]
 fn a_session_told_only_by_what_it_names_reads_what_every_cell_may() {
     const SKIFF: &str = "changes/git.example/jsama/skiff";
+    const OSPREY: &str = "changes/git.example/jsama/osprey";
     let dir = tempfile::tempdir().expect("a folder");
     let file = dir.path().join("senses.json");
-    let table = json!({"open": [TERN], "unfenced": [SKIFF]}).to_string();
+    let table = json!({"open": [TERN], "fenced": [OSPREY], "unfenced": [SKIFF]}).to_string();
     fs::write(&file, table).expect("written");
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).expect("its folder shut");
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
@@ -490,7 +680,10 @@ fn a_session_told_only_by_what_it_names_reads_what_every_cell_may() {
     let (open, why) = Open::read(Some(&file), &declarers);
     assert_eq!(why, None, "the table is taken");
     let tray = tray();
-    let mut sensing = cell("AAAAAA", &[TERN, &format!("{SKIFF}/3")]);
+    let mut sensing = cell(
+        "AAAAAA",
+        &[TERN, &format!("{SKIFF}/3"), &format!("{OSPREY}/4")],
+    );
     sensing.refused.push(Refused {
         id: "sense@9".to_owned(),
         why: "a unit is a source and its parts".to_owned(),
@@ -505,7 +698,7 @@ fn a_session_told_only_by_what_it_names_reads_what_every_cell_may() {
     };
     assert_eq!(
         wants(Proof::Alone),
-        ["sense@1", "sense@2", "sense@9"],
+        ["sense@1", "sense@2", "sense@3", "sense@9"],
         "the session proved to ask reads each of its senses"
     );
     assert_eq!(
@@ -517,7 +710,8 @@ fn a_session_told_only_by_what_it_names_reads_what_every_cell_may() {
     assert_eq!(
         wants(Proof::Named),
         ["sense@1", "sense@9"],
-        "then those of a unit open to every cell, which any session it named might sense"
+        "then those of a unit open to every cell, which any session it named might sense, \
+         and none of one open only to some fences"
     );
     tray.opened(&Open::shut());
     assert_eq!(
