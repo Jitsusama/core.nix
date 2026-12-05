@@ -11,6 +11,7 @@ use super::super::tests::{alone_with, bare};
 
 mod groups;
 mod hold;
+mod leases;
 mod lend;
 mod own;
 mod reads;

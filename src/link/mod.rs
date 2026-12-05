@@ -1089,6 +1089,7 @@ async fn run_paced(
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
         untold: HashSet::new(),
+        unended: BTreeSet::new(),
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -2254,7 +2255,7 @@ enum Housed {
 }
 
 /// This end of a link, and what it knows of the other.
-struct End<S> {
+struct End<S: Store> {
     store: S,
     /// This end's machine.
     here: String,
@@ -2439,6 +2440,11 @@ struct End<S> {
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
     untold: HashSet<String>,
+    /// Those of them this link never told, left out while the other end
+    /// had yet to say its machine: each is said ended once that end is
+    /// heard to be a worker ([`Self::retell`]), and never where it
+    /// isn't one, which is told them instead.
+    unended: BTreeSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
     /// carried its session to the other end, and is dropped where they
@@ -2716,6 +2722,45 @@ impl Handover {
             skipped_shares,
             ..Self::default()
         }
+    }
+}
+
+/// Keeps what still waits where the link's run is dropped before it
+/// could leave: a node ends a link itself so, as when its machine's
+/// line leaves the links file, and the link, dropped where it stood,
+/// came to none of its leaving. A line put back links the worker
+/// again, which says again only what is within its reach, so what
+/// waited longer would be lost with time still to wait. What waits is
+/// kept and handed to the machine's watch here as a link that
+/// leaves does it ([`End::leave_waiting`]), which took all there
+/// was where the link did leave, so this keeps nothing twice. The
+/// ends it held aren't handed: its machine isn't marked out of reach
+/// until after the drop, and where nothing names the machine its
+/// sessions go with it.
+///
+/// A node drops a link so in two more places, which nothing here can
+/// tell from that one. It lets go a machine it made as that machine's
+/// link stands: the machine then leaves the realm and no link comes
+/// for what waited, so the node lets it go with the machine and says
+/// so ([`let_go_with_its_machine`]), rather than leave it for a
+/// machine made under the same name to take up as its own. And it
+/// stops: what is kept goes with its memory and the watch with its
+/// runtime, so the line that names what waited says it is kept while
+/// the node runs, which is all that is true of it then.
+///
+/// What is kept is let go by the machine's watch, which runs as a
+/// task. So a link dropped off any runtime keeps nothing: no watch
+/// could be started for it, and what it kept would stand, said to
+/// be kept for its time, with nothing to let it go. A node drops its
+/// links on its own runtime, as it stops too, where the watch is
+/// started and ends with the runtime.
+impl<S: Store> Drop for End<S> {
+    fn drop(&mut self) {
+        if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        let waited = self.leave_waiting();
+        self.watch_left(Vec::new(), waited);
     }
 }
 
@@ -3419,7 +3464,9 @@ impl<S: Store> End<S> {
 
     /// Keeps a worker's messages that still wait as its link ends for
     /// its next link, and says which, so what is read of the link
-    /// tells one that waited and was taken from one that wasn't. The
+    /// tells one that waited and was taken from one that wasn't. What
+    /// is kept is in the node's memory, and the line says so, since a
+    /// link ends this way as its node stops too ([`Drop`] above). The
     /// worker's next link says again only what is within its reach, a
     /// minute before this one was last heard ([`reach_start`]), so one
     /// that waited longer would be lost with time still to wait. Each
@@ -3436,7 +3483,8 @@ impl<S: Store> End<S> {
         let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
-             are kept for its next link until {} s from when each was said: {}",
+             this node keeps while it runs, for its next link, until {} s from when each \
+             was said: {}",
             self.other,
             ids.len(),
             waiting::WAITS_FOR.as_secs(),
@@ -6204,11 +6252,22 @@ impl<S: Store> End<S> {
     /// told, to be said ended once as well: a link before this one may
     /// have told it, and the Have that opened this one named it as
     /// living, so the other end keeps it, out of reach, until it hears
-    /// its end.
+    /// its end. While the other end has yet to say its machine none is
+    /// given back: it may be a lasting machine, which is told every
+    /// session once it says so, and an end said meanwhile had it let go
+    /// a living session and its leases at every link made again. They
+    /// wait in `unended` for that end to be heard a worker. One that
+    /// ends here as it waits is given back at once, whatever the other
+    /// end is: its end is true, and the Have named it as living.
     fn fewer(&mut self, living: &mut Living) -> Vec<String> {
+        let mut unsaid: Vec<String> = (self.unended.iter())
+            .filter(|session| !living.contains_key(*session))
+            .cloned()
+            .collect();
         if !self.homed.tells_few() || living.len() <= stubs::MOST_FROM {
             self.untold.clear();
-            return Vec::new();
+            self.unended.clear();
+            return unsaid;
         }
         let mut told: Vec<(bool, String)> = living
             .keys()
@@ -6220,7 +6279,6 @@ impl<S: Store> End<S> {
             .into_iter()
             .map(|(_, session)| session)
             .collect();
-        let mut unsaid = Vec::new();
         for session in &untold {
             living.remove(session);
             if !self.untold.contains(session) {
@@ -6231,11 +6289,17 @@ impl<S: Store> End<S> {
                     crate::declared::controls_escaped(session),
                     stubs::MOST_FROM
                 );
-                if !self.sent.contains_key(session) {
+                if self.sent.contains_key(session) {
+                    continue;
+                }
+                if self.homed.unheard() {
+                    self.unended.insert(session.clone());
+                } else {
                     unsaid.push(session.clone());
                 }
             }
         }
+        self.unended.retain(|session| untold.contains(session));
         self.untold = untold;
         unsaid
     }
@@ -6243,7 +6307,10 @@ impl<S: Store> End<S> {
     /// Tells the other end this machine's sessions anew where what it is
     /// told of them moved with what either end is: those left out when it
     /// was told `few` go now that it isn't, and those past the most end
-    /// there now that it is. What was held back from it as from a
+    /// there now that it is. Those left out while it had yet to say
+    /// its machine, which this link never told, are said ended once it
+    /// is heard to be a worker ([`Self::fewer`]). What was held back
+    /// from it as from a
     /// worker ([`Self::sends_to_a_worker`]) is judged again as well
     /// once it isn't one, rather than at the next minute's keep, and
     /// what a keep set aside of it past [`HELD_FOR`] with it: a lasting
@@ -6258,6 +6325,11 @@ impl<S: Store> End<S> {
         let moved = few != self.homed.tells_few();
         if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
             self.send_presence(writing).await?;
+        }
+        if self.homed.tells_few() && !self.homed.unheard() {
+            for session in std::mem::take(&mut self.unended) {
+                send(writing, &Frame::Ended { session }).await?;
+            }
         }
         if moved && few && !self.sends_to_a_worker() {
             let aged = std::mem::take(&mut self.held_back.aged);
@@ -6927,6 +6999,35 @@ fn kept_refused(record: &str, other: &str, error: &io::Error) -> String {
         crate::declared::controls_escaped(record),
         crate::declared::controls_escaped(&error.to_string())
     )
+}
+
+/// Lets go, and says, all that is kept for `machine` of what waited
+/// as its links ended, as the node that made the machine lets it go:
+/// no link of its comes to take any up, and one made under its name
+/// is another machine, whose sessions never said these. It `left`
+/// the realm, or one made under its name since stands in it, which
+/// the line says. The machine's watch finds none left at each one's
+/// time and says nothing more of them.
+pub(crate) fn let_go_with_its_machine(store: &impl Store, machine: &str, left: bool) {
+    let gone = store.take_waited(machine, None);
+    if gone.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = gone.iter().map(|(_, id, _)| id_said(id)).collect();
+    let why = if left {
+        format!("{machine} has left the realm, let go by this node, which made it")
+    } else {
+        format!(
+            "the {machine} that said them is let go by this node, which made it and \
+             another of its name since"
+        )
+    };
+    said!(
+        "{} of {machine}'s messages waited for a presence as its link ended, and \
+         {why}, so they aren't taken: {}",
+        ids.len(),
+        ids.join(", ")
+    );
 }
 
 /// Settles what the links with `machine`, a worker, left as they
@@ -15478,6 +15579,191 @@ mod tests {
         assert_eq!(taken_up.count(), 1, "what a later link took up");
     }
 
+    // KP0L6A's ruling on #830: a node that ends a link itself, as
+    // when its machine's line leaves the links file, drops the link
+    // as it runs, so the link never came to keep what waited, and a
+    // line put back a moment later found none of it. What waits is
+    // kept however the link's run ends.
+    #[tokio::test]
+    async fn what_waits_is_kept_where_the_node_ends_the_link_itself() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (waits, settled) = (recent(0, "SAK9FZ", 1), recent(0, "another", 2));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        let said = [
+            message(&waits, "SAK9FZ"),
+            present("another"),
+            message(&settled, "another"),
+        ];
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+
+        // Neither end hangs up: the node drops the link where it is,
+        // which the test says it did (our second round, F49), since a
+        // link that left of itself keeps by the same line.
+        skiff_end.abort();
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
+        // Our round (F17): a node that stops drops its links the same
+        // way, so the line says no more than holds then too.
+        let line = said_holding("of its messages waiting for a presence").await;
+        assert!(
+            line.contains(&waits) && line.contains("this node keeps while it runs"),
+            "what is kept: {line}"
+        );
+
+        // Our round on #893 (F23): what a link took up as it opened is
+        // kept again where the node drops that link too, its time
+        // handed a second time to the machine's one watch, and the
+        // link after takes it on its sender's presence.
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        said_holding("takes up 1 of its messages").await;
+        skiff_end.abort();
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
+        let kept = crate::lines::said();
+        let kept = (kept.iter()).filter(|line| line.contains("this node keeps while it runs"));
+        assert_eq!(kept.count(), 2, "kept again as the second link is dropped");
+
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // Our round on #893 (F20, F21): what the drop keeps is let go by
+    // the machine's watch, a task. A link dropped as its runtime ends
+    // is dropped within it, so what waits is kept and said and nothing
+    // panics, which its task's end says (our second round, F50),
+    // though the watch ends with the runtime. One dropped off
+    // any runtime kept what waited too, and said it was kept for its
+    // time, with no watch to let it go: it keeps nothing there now.
+    #[test]
+    fn a_link_dropped_off_any_runtime_keeps_nothing_no_watch_would_let_go() {
+        let runtime = || {
+            let mut runtime = tokio::runtime::Builder::new_current_thread();
+            runtime.enable_all().build().expect("a runtime")
+        };
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (with, without) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+
+        // Dropped with its runtime, as a node that stops drops it.
+        let skiff = Memory::default();
+        let ending = runtime();
+        let (end, far) = ending.block_on(async {
+            let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+            says(&mut far_writing, &opening("tern")).await;
+            says(&mut far_writing, &[message(&with)]).await;
+            said_holding(&format!("said {with} as SAK9FZ")).await;
+            (end, (far_reading, far_writing))
+        });
+        drop(ending);
+        drop(far);
+        let ended = runtime().block_on(end);
+        assert!(
+            ended
+                .as_ref()
+                .is_err_and(tokio::task::JoinError::is_cancelled),
+            "the link was dropped with its runtime, and its drop didn't panic: {ended:?}"
+        );
+        assert_eq!(
+            skiff.take_waited("tern", None).len(),
+            1,
+            "kept as its runtime ended"
+        );
+
+        // Dropped off any, once a runtime has run it far enough.
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let (store, home) = (skiff.clone(), realm("skiff"));
+        let ends = worker(connection(reading, writing));
+        let mut link = Box::pin(run(store, &home, ends, None, None));
+        let polling = runtime();
+        polling.block_on(async {
+            says(&mut far_writing, &opening("tern")).await;
+            says(&mut far_writing, &[message(&without)]).await;
+            let waits = format!("said {without} as SAK9FZ");
+            tokio::select! {
+                ended = &mut link => panic!("the link ended: {ended:?}"),
+                _ = said_holding(&waits) => {}
+            }
+        });
+        drop(link);
+        drop(polling);
+        assert_eq!(
+            skiff.take_waited("tern", None).len(),
+            0,
+            "nothing is kept where no watch could let it go"
+        );
+        let kept = crate::lines::said();
+        let kept: Vec<_> = (kept.iter())
+            .filter(|line| line.contains("this node keeps while it runs"))
+            .collect();
+        assert!(
+            kept.len() == 1 && kept[0].contains(&with),
+            "only what was kept is said to be: {kept:?}"
+        );
+    }
+
+    // And where no link comes for it, it is let go at its own time
+    // and said, as one a link left as it dropped is: the machine's
+    // watch is handed when it came, not when the link was dropped
+    // (our round, F20), so half a minute lies between the two here.
+    #[tokio::test(start_paused = true)]
+    async fn what_waited_as_the_node_ended_a_link_is_let_go_at_its_own_time() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[message]).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        let came = tokio::time::Instant::now();
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        skiff_end.abort();
+        let dropped = skiff_end.await;
+        assert!(dropped.is_err_and(|ended| ended.is_cancelled()));
+
+        let let_go = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        tokio::time::sleep_until(came + waiting::WAITS_FOR - LOOK_EVERY).await;
+        assert_eq!(let_go(), Vec::<String>::new(), "before its time is up");
+        tokio::time::sleep(LOOK_EVERY * 3).await;
+        let said = let_go();
+        assert!(
+            said.len() == 1 && said[0].contains(&waits),
+            "what was let go, at its own time: {said:?}"
+        );
+    }
+
     // Our round on #830 (F25): a link took up what waited before it
     // opened, and one that failed as it opened dropped what it took,
     // kept nowhere and said by no line: a worker's link that comes
@@ -22231,14 +22517,78 @@ mod tests {
         let _linked_again = linked();
         let again = line(&skiff, "TIDE000", "GULL01", 2);
         until(&kestrel, |store| store.message(&again).is_some()).await;
+        // The last of them, told by the link before and with no place
+        // in this one, ends at kestrel once skiff hears it is a worker,
+        // which may be after a line has crossed.
         let mut told = tides[..most - 1].to_vec();
         told.insert(0, "aaa000".to_owned());
-        assert_eq!(
-            living_on(&kestrel, "skiff"),
-            told,
-            "{}, told by the link before and with no place in this one, ended at kestrel",
-            tides[most - 1]
-        );
+        until(&kestrel, |store| living_on(store, "skiff") == told).await;
+    }
+
+    // Our council's round on the count (000036, 5 December 2026): a
+    // link made again holds to the count while the other end has yet
+    // to say its machine, and said ended each session past it that the
+    // link never told. A lasting machine that kept them through the
+    // drop let each go, and its leases, until it was told them anew.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_ends_no_session_at_an_end_yet_to_say_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let most = stubs::MOST_FROM;
+        let skiff = Memory::default();
+        let lane = |tide: &str| json!({"session": tide, "addresses": [], "groups": []});
+        for n in 0..most + 3 {
+            let tide = format!("tide{n:03}");
+            skiff.start_here(&tide, lane(&tide), true);
+        }
+        let ended = |heard: &[Frame]| -> Vec<String> {
+            let ended = heard.iter().filter_map(|frame| match frame {
+                Frame::Ended { session } => Some(session.clone()),
+                _ => None,
+            });
+            ended.collect()
+        };
+        // Each leg ends here the last session that waits, so the second
+        // opens with one fewer.
+        for (name, worker, gone) in [("lasting", false, "tide066"), ("worker", true, "tide065")] {
+            let kept = dir.path().join(name);
+            let (near, far) = tokio::io::duplex(1 << 20);
+            let _skiff_end =
+                declaring_end((&skiff, "skiff"), near, (&kept, true), places_in(&kept));
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut lines = BufReader::new(far_reading).lines();
+            // tern, as any end a link is made with again, names no
+            // session skiff told it on this link.
+            says(&mut far_writing, &tern_opens_taking(true)).await;
+            let told = Cell::new(0);
+            let telling = |upto: usize| {
+                let told = &told;
+                move |frame: &Frame| {
+                    told.set(told.get() + usize::from(matches!(frame, Frame::Presence { .. })));
+                    told.get() == upto
+                }
+            };
+            let mut heard = heard_until(&mut lines, telling(most)).await;
+            assert_eq!(
+                ended(&heard),
+                [""; 0],
+                "a session was said ended to an end yet to say its machine"
+            );
+            // One that ends here as it waits is said ended at once: its
+            // end is true whatever the other end turns out to be.
+            skiff.start_here(gone, lane(gone), false);
+            let ends = |session: &'static str| move |frame: &Frame| matches!(frame, Frame::Ended { session: said } if said == session);
+            heard.extend(heard_until(&mut lines, ends(gone)).await);
+            says(&mut far_writing, &[tern_declaring(Some(declares(worker)))]).await;
+            if worker {
+                // Heard to be a worker, it is told the end of the other.
+                heard.extend(heard_until(&mut lines, ends("tide064")).await);
+                assert_eq!(ended(&heard), ["tide065", "tide064"]);
+            } else {
+                // A lasting machine is told the rest, and no other end.
+                heard.extend(heard_until(&mut lines, telling(most + 2)).await);
+                assert_eq!(ended(&heard), ["tide066"], "a lasting machine heard an end");
+            }
+        }
     }
 
     /// What skiff answers each of `asks`, the asks numbered so that the

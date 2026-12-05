@@ -1022,11 +1022,23 @@ Three seams shape a link:
   link that finds more than it holds takes the newest 64 while
   this node's log names the rest. One no link of the worker's
   comes for in its own time is let go then, and this
-  node's log names it. A home node that stops, or that ends the link
-  itself as when its line leaves the links file, keeps none of
-  it, so the worker says again over the next link only what it sent
-  in the minute before it was last heard, and one that had waited
-  longer is lost. One whose name a session elsewhere has taken since it came
+  node's log names it. A home node that ends the link itself, as
+  when its line leaves the links file, keeps what waits as a link
+  that drops does, for a line put back. As it lets go a machine it
+  made, no link comes for what waited, so that goes with the
+  machine, named in this node's log, and a machine made under that
+  name after takes none of it up. Where one was made under that
+  name already and stands, what waited through the link the node
+  ends as it lets the old one go still goes with it, and what its
+  links left before stays for its time, kept by the name alone, so
+  the newer machine's link may take that up. What is kept is in the
+  node's
+  memory, as the line
+  that names it says: a home node that stops keeps none of it, so
+  the worker says again over the next link only what it sent in the
+  minute before it was last heard, and one that had waited longer
+  is lost. One whose name a session elsewhere has taken since it
+  came
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is then told. Where none is so kept within
@@ -1114,7 +1126,13 @@ Three seams shape a link:
   link never told is said ended to that end once as well: a link
   before it may have told it, and the Have that opens a link names
   every session living, so that end would keep it, out of reach,
-  until a later link opened. It holds to that count
+  until a later link opened. That end is said only once the other
+  end says a machine that declares itself a worker: one that turns
+  out lasting is told the session instead, and an end said ahead of
+  its word had it let go a living session and its leases each time
+  a link was made again. One that ends here as it waits is said
+  ended at once, whatever the other end is, since its end is true.
+  It holds to that count
   too while the other end has yet to say its machine, so no link
   between two workers opens with more than 64 told, and tells the
   rest once that end says a machine that declares itself no worker.
@@ -2167,7 +2185,20 @@ in order and says each step:
    beside its done file, which stays for `pi-carry` there to read, and
    no carry takes a done file up again until it is written afresh, newer
    than its mark, so neither a later carry nor this one taken again
-   starts a session twice. A start that fails doesn't stop the others,
+   starts a session twice. The mark holds a line each: the session's
+   id, the machine it started on as the realm names it, and the hash
+   of the done file as the carry read it here, before the handover
+   crossed. The session there starts from the done file as it arrived,
+   so where one is written afresh between the two, the mark names the
+   one before it and not the one started from. Where the machine's
+   name is empty, or holds a control character or whitespace at either
+   end, or the carry read no done file of the session, the mark holds
+   the session's id alone and says nothing of where; a mark an older
+   mycelium made is that one line too. A session whose id holds a
+   control character is given no mark though it started, so the step
+   fails naming it, and a later carry takes its done file up again
+   until it is moved out of the handover. A start that fails doesn't
+   stop the others,
    since each session told has ended here: every one is asked, and the
    step fails naming those that didn't start, which stay in the
    handover.
@@ -6174,6 +6205,43 @@ as by the session in that hold. It may open a connection, as
 `mycelium holds self end` asks, so a command the session runs ends the
 hold it runs in though it holds no presence, and it ends that
 connection either way. A session can't end another's hold by it.
+`{"Leases": {"leases": [...]}}` says the leases the session holds,
+the whole of them, each as the mesh writes one, on the connection
+that holds its presence: after the presence that opens it, an empty
+list where it holds none, and again whenever they change. It is
+answered `{"Ok": "Leased"}`. The node writes them as the session's
+holding, `leases/<session>.json`, which the session's account may
+not, as a session of this machine writes its own: `{"session",
+"leases"}`, naming no machine, so every link carries them as this
+machine's. The session is the one the connection holds, whatever the
+leases say, and the node keeps each lease as said, of whatever kind,
+vouching for nothing in it. An empty list takes away a holding that
+reads as the session's own, so one a node kept before it started
+again goes as the session's harness opens its next connection. The
+node takes away what it last kept as it lets the session's presence
+go, where that still stands as it wrote it: as the connection closes,
+as its hold of the session ends under another's file, and as it comes
+to hold another session. One written since by another process is
+left. A holding another machine carried here under the session's id
+gives way to what the session says here, and is not taken away for
+an empty list; a hand's holding, which names the session it is a hand
+of, and one naming another session are neither written over nor taken
+away, and a hand's is not said so yet. At most 256 leases are said,
+each an object of at most 4096 bytes as the node writes it, with no
+space between its parts, and 65536 bytes in all; a list past that is
+refused whole with `{"Err": "why"}` and what was kept stands. So is
+one said while the session's presence here is not the node's own, as
+when another process has taken the session. A list said again as it
+was kept writes nothing. A connection's leases are kept anew at most
+60 times a minute, and one past that is refused, saying in how many
+seconds to say it again. Leases opening a connection, or said on one
+whose hold has ended, are refused. They are never read from the
+presence, whose own `leases` says something else. A connection that
+says none leaves the holding as it stands, so a harness from before
+this, which writes the file itself, keeps it. A node from before this
+answers `{"Err": "not an ask of the worker socket: ..."}`, which this
+one never answers to `{"Leases": {...}}`, whatever its `leases`
+holds, so those words tell a harness to go on writing the file.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
@@ -7411,7 +7479,11 @@ bounds, and one just answered, the newest written, is served still.
 An open talk is not served once 120 or more are written after it in
 its inbox, or once 20 newer than it, past the newest 20, are open
 too. The inboxes are watched to any depth, so a talk is heard as
-its session writes each line, in an inbox made since.
+its session writes each line, in an inbox made since. No file changes
+as a talk passes its day, so the talks are read again as the first of
+those served only as still open does, and it is served no more: at
+that moment, or within a minute of it where the machine slept or its
+clock was set meanwhile.
 
 ### Receptors
 
