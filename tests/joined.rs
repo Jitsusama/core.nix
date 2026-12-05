@@ -189,6 +189,21 @@ fn answered(stream: UnixStream, stands: Stand) {
     }
 }
 
+/// A temporary home short enough for the sockets kept under it, as
+/// tests/gone.rs makes one: a hold's socket lies some 46 bytes below
+/// its home and a socket's path holds a hundred or so, so under a
+/// temporary folder longer than this one is made in `/tmp` instead
+/// (FCF1K1 de3f7cfd: a gate whose own was 46 bytes long, with a
+/// shell's below it, could bind none).
+fn short_home() -> tempfile::TempDir {
+    const ROOMY: usize = 40;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
+}
+
 /// A stand-in node's socket under `home`, and the realm's folder of held
 /// sessions there, made; and, first on the search path `attach` is
 /// given, a `mycelium` that is not this one and says so (round 000020,
@@ -320,7 +335,7 @@ fn attach_by(home: &Path, node: &Path, words: &[&str]) -> (Output, String) {
 
 #[test]
 fn a_cell_named_is_joined_by_the_words_its_node_says_join_it() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, _) = node(home.path());
     for name in ["FAR001", "far001", "far harbour"] {
         let (ran, said) = attach(home.path(), &socket, name);
@@ -347,7 +362,7 @@ fn a_cell_named_is_joined_by_the_words_its_node_says_join_it() {
 
 #[test]
 fn a_name_that_joins_nothing_says_why() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, held) = node(home.path());
     for (name, why) in [
         ("harbour", "harbour could be HERE01 or FAR001"),
@@ -474,7 +489,7 @@ fn a_name_that_joins_nothing_says_why() {
 // list of words a session may write. Naming it ran them as the person.
 #[test]
 fn a_hosted_cell_is_joined_through_its_host_never_by_its_own_words() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, _) = node(home.path());
     // Round 000018 (F1, F8, F14, F19): HOST03's words are no view its
     // presence says, and are its own all the same: on the node's own
@@ -552,7 +567,7 @@ fn a_hosted_cell_is_joined_through_its_host_never_by_its_own_words() {
 #[test]
 fn a_join_that_comes_back_names_a_hold_alone() {
     const SOON: Duration = Duration::from_secs(20);
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, held) = node(home.path());
     // Nothing holds it in this login's folder: one refusal, of the id.
     let (ran, said) = attach(home.path(), &socket, "HOP001");
@@ -592,7 +607,7 @@ fn a_join_that_comes_back_names_a_hold_alone() {
 // longest, wherever it is held.
 #[test]
 fn a_bare_attach_joins_the_cell_that_has_needed_its_person_longest() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, _) = node(home.path());
     let (ran, said) = attach_by(home.path(), &socket, &[]);
     // MEND01 has waited since 20:10 and FAR001, listed before it, since
@@ -647,7 +662,7 @@ fn a_bare_attach_joins_the_cell_that_has_needed_its_person_longest() {
 // name, as `cells` takes them.
 #[test]
 fn several_words_after_attach_are_one_name() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, _) = node(home.path());
     let (ran, said) = attach_by(home.path(), &socket, &["far", "harbour"]);
     assert_eq!(
@@ -670,7 +685,7 @@ fn several_words_after_attach_are_one_name() {
 // joined: any other names a socket of its choosing.
 #[test]
 fn a_hold_a_presence_says_is_joined_only_where_it_is_shaped_as_a_holds_id() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = short_home();
     let (socket, held) = node(home.path());
     let beside = held.parent().expect("the held folder is in one");
     let dialled = holder(beside, "5e55aaaa");
