@@ -24523,14 +24523,16 @@ esac
                               "wake": hold::wake(&held, hold)});
             store.start_here(session, here, true);
         };
-        let (left, refusal) = (
-            handover.join("s-harbour.done.json"),
-            handover.join("s-harbour.refused.json"),
-        );
+        let left = handover.join("s-harbour.done.json");
+        let refusal = handover.join("s-harbour.refused.json");
         // Parked, left and ended here, but not yet seen where it went.
         records(&held, "5e551011", None);
         writes_since(&left, "{}");
         store.start_here("s-harbour", json!({"session": "s-harbour"}), false);
+        // Another session held on tern all along is no word of this one.
+        let wharf = json!({"session": "s-wharf", "addresses": ["wharf"], "groups": [],
+                           "at": at, mesh::HELD_AS: "e0d5"});
+        store.start_elsewhere("s-wharf", "tern", wharf);
         assert_eq!(looks(), 0, "its hold is kept until it is held there");
         there("tern", None);
         assert_eq!(looks(), 0, "seen on tern, whose node says no holder");
@@ -24567,25 +24569,15 @@ esac
         let wake = hold::wake(&held, "5e551011");
         fs::write(&wake, "").expect("a wake is said beside it");
         let record = held.join("5e551011.json");
-        let kept = async {
-            while looks() < 2 {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, kept)
-            .await
-            .expect("a hold with a wake beside it is kept and looked at again");
+        let kept = "a hold with a wake beside it is kept and looked at again";
+        comes_of_looking(kept, || looks() >= 2).await;
         assert!(runs(holder) && record.exists(), "kept while a wake stands");
         fs::remove_file(&wake).expect("the wake is taken");
-        let gone = async {
-            while runs(holder) || record.exists() || held.join("5e551011.sock").exists() {
-                looks();
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
+        let gone = || {
+            looks();
+            !(runs(holder) || record.exists() || held.join("5e551011.sock").exists())
         };
-        tokio::time::timeout(PATIENCE, gone)
-            .await
-            .expect("its hold here is let go once tern holds it");
+        comes_of_looking("its hold here is let go once tern holds it", gone).await;
         assert!(
             runs(idle) && held.join("5e552022.json").exists(),
             "a parked hold no carry names stands"
@@ -24596,6 +24588,18 @@ esac
                 .all(|line| line.contains("5e551011") && line.contains("tern")),
             "each line names the hold let go and where its session is held: {said:?}"
         );
+    }
+
+    /// Waits until `comes`, asked every so often, says what it looks
+    /// for has come, or fails saying `what` didn't within [`PATIENCE`].
+    async fn comes_of_looking(what: &str, mut comes: impl FnMut() -> bool) {
+        let looking = async {
+            while !comes() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let came = tokio::time::timeout(PATIENCE, looking).await;
+        assert!(came.is_ok(), "{what}: not within {PATIENCE:?}");
     }
 
     /// A machine a person works on, as `a_room_lets_...` starts from:
