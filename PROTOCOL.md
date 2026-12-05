@@ -6924,8 +6924,9 @@ left on a fresh one. A reading cut short after the node took some of
 it, or may have, ends 1 and prints no sum. It says how many lines the
 node took and what became of them, its refusals with their reasons;
 whether the last saying may be taken too, as one the node went on or
-answered with no count may be and one it refused isn't; how many were
-never said; and how many were no JSON object, which are never said.
+answered with no count may be and one it refused isn't; how many more
+were not taken, refused whole or never said; and how many were no
+JSON, which are never said.
 Lines taken are told to cells already, and said again they are found
 as they were. Where the node wasn't started with `--worker-senses`, or
 is from before it took these there, `wants` ends 1, `found` with a
