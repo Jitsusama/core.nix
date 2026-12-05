@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use changes_github::open::{Kept, Open, SAID_ENDED};
 use changes_github::read::{Reading, read};
+use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use serde_json::{Value, json};
 
@@ -41,7 +42,15 @@ impl GitHub {
             self.asked.push(query.to_owned());
             self.answers.pop().expect("an answer for each query")
         };
-        read(units(wanted), open, &mut ask)
+        let reading = read(units(wanted), open, &mut ask);
+        // Whatever a case is of, each line is one the reader takes.
+        for line in &reading.lines {
+            assert!(
+                Line::parse(&line.to_string()).is_some(),
+                "sense-reader would take nothing of {line}"
+            );
+        }
+        reading
     }
 }
 

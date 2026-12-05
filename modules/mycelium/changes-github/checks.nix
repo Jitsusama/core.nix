@@ -15,8 +15,10 @@ onLinux {
   # as is a change still open that is no longer shown; every field is said
   # in mycelium's words, and left unsaid where GitHub's answer holds it in
   # no shape read or errs on it; a unit GitHub can't answer is refused in
-  # the program's own words while the others are read; and a GitHub that
-  # can't be asked is asked once.
+  # the program's own words while the others are read; a GitHub that
+  # can't be asked is asked once, and one that is slow is left inside the
+  # reader's minute; each line is one sense-reader takes; and the built
+  # command ends as its help says a reading of each kind does.
   changes-github-says-how-each-change-stands = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in the program, its tests included.

@@ -232,7 +232,8 @@ impl Round<'_> {
     }
 
     /// mycelium run for `realm`'s node to do `act` over the source,
-    /// `input` on its input.
+    /// `input` on its input. It holds no credential, so it is handed
+    /// none of the reader's, nor the folder they are in.
     fn mycelium(
         &self,
         realm: &str,
@@ -241,7 +242,10 @@ impl Round<'_> {
         within: Duration,
     ) -> Result<Ran, String> {
         let mut command = Command::new(self.mycelium);
-        command.args(["--realm", realm, "receptors", act, self.source]);
+        command
+            .args(["--realm", realm, "receptors", act, self.source])
+            .env_remove("CREDENTIALS_DIRECTORY")
+            .env_remove("CREDENTIAL_FILE");
         run(&mut command, input, within, true)
             .map_err(|why| format!("{} couldn't be run: {why}", self.mycelium.display()))
     }
