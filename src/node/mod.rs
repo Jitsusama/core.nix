@@ -7542,9 +7542,14 @@ impl<S: Store> Shared<S> {
     /// The ties between the realm's cells, and each cell's talk, as the
     /// messages held say of the last day, taken shared while the node is
     /// locked and folded once it is let go, since a fold of a busy day
-    /// takes milliseconds that every other reader would wait out.
+    /// takes milliseconds that every other reader would wait out. Beside
+    /// them, what each receptor here fed which cell (`sensed::Tied`),
+    /// which no network is woven of.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.ties_named(&self.who(), jiff::Timestamp::now().as_millisecond())
+        let now = jiff::Timestamp::now().as_millisecond();
+        let mut made = self.ties_named(&self.who(), now);
+        made.extend(self.sensing.tied.records(&self.machine, now));
+        made
     }
 
     /// Each name a cell goes by, by that name, as its ties name it: each

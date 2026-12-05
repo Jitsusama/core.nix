@@ -529,6 +529,7 @@ impl Tray {
             for record in records.values_mut() {
                 if record.take(&event, ends, &at, *seq + 1) {
                     *seq += 1;
+                    found.fed.insert(record.cell.clone());
                 }
             }
             let kept = Kept {
@@ -691,6 +692,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (client, processes) = (self.client, self.processes.clone());
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
+        let receptor = source.clone();
         let taken = tokio::task::spawn_blocking(move || {
             asker::persons_own(client, &processes, "say what a receptor found")?;
             let found = sensing.tray.found(&source, &lines, now)?;
@@ -699,6 +701,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (found, unrested) = taken
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
+        self.tie_fed(&receptor, &found.fed, now);
         if let Some(line) = unrested {
             said!("{line}");
         }
@@ -789,3 +792,4 @@ mod source;
 mod tests;
 mod tied;
 mod wait;
+pub(super) use self::tied::Tied;

@@ -84,7 +84,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use super::sensed::Tray;
+use super::sensed::{Tied, Tray};
 use super::{Shared, asker};
 use crate::daemon;
 use crate::declared::Kind;
@@ -404,6 +404,8 @@ pub(super) struct Sensing {
     pace: Pace,
     /// What each cell is told of what it senses.
     pub(super) tray: Tray,
+    /// Which cells each source's receptor fed of late, as ties say.
+    pub(super) tied: Tied,
     /// Why what the tray rested as wasn't taken up again, where it
     /// wasn't, said as gathering starts.
     unrested: Option<String>,
@@ -504,6 +506,7 @@ impl Sensing {
             began: Arc::default(),
             pace: Pace::default(),
             tray: Tray::at(None).0,
+            tied: Tied::default(),
             unrested: None,
             counted: watch::Sender::new(0),
             left_out: Mutex::default(),

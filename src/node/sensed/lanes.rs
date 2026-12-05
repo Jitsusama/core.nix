@@ -76,6 +76,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) async fn lanes_found(&self, source: String, lines: Vec<Value>) -> Reply {
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
+        let receptor = source.clone();
         let taken = tokio::task::spawn_blocking(move || {
             sensing.tray.said_by_lanes();
             let found = sensing.tray.found(&source, &lines, now)?;
@@ -84,6 +85,7 @@ impl<S: Store> Shared<S> {
         let (found, unrested) = taken
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
+        self.tie_fed(&receptor, &found.fed, now);
         if let Some(line) = unrested {
             said!("{line}");
         }
