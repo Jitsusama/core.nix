@@ -197,7 +197,7 @@ onLinux {
       ];
     in
     holds "pi-sweeps-work-trees-in-a-unit-of-its-own"
-      "pi's tree sweep doesn't run only each quarter hour by the wall clock, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or reaches a Mac."
+      "pi's tree sweep doesn't run only each quarter hour by the wall clock, catching up a quarter missed while off, runs outside jobs-work.slice or a node off the PATH, isn't one run to its end, runs a script other than the one it checks for, logs node's module-type warning, fails where the harness isn't installed, is stopped by a switch or by its own clock before two hours, starts without waiting for the machine to have room, judges that room by stalls other than those of Joel's apps, his desktop and the agents, or by a slice a graphical machine doesn't declare, fails when that wait skips the run, has disk weight other than 100, has its reads of its home's and its state folder's disks capped other than at 40 MB/s, waits for room past 15 minutes or without reading when the last sweep ended, doesn't rest 90 minutes after the last sweep ended, isn't made to give back memory past 6 GiB, or has a hard limit, its own, its slices' or its account manager's, to kill it at, has a PATH other than the account's git, its hosts' folders and the account's own, names provider modules other than a machine gave it, has an SSH agent other than the agents' proxy its hosts get, leaves a variable that loads code that a pi host's unit clears, or a variable bash reads as it starts, or reaches a Mac."
       (
         lib.elem "timers.target" timer.Install.WantedBy
         &&
@@ -216,7 +216,7 @@ onLinux {
           + lib.concatMapStringsSep ":" (
             name: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${name}.slice"
           ) yieldsTo
-          + " /proc/meminfo 900 30 %S/pi/agentic-harness.pi/work/sweep.lock.outside"
+          + " /proc/meminfo 900 30 %S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
         ) (first service.Service.ExecCondition)
         && declared
         && service.Service.IOWeight == 100

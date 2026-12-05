@@ -90,9 +90,13 @@ pi-sweep-room  wait for room before the tree sweep
   Reads the kernel's memory and I/O stalls in each of
   PRESSURE's folders, apart by colons, and free memory
   every APART seconds, and ends once the machine has
-  room. After WAIT seconds without room it skips
-  this run when the next quarter hour's can still start
-  before the hosts sweep, and else lets the sweep start. It
+  room. While the last sweep, by its STAMP, ended less
+  than REST seconds ago, if given, it skips this run at
+  once when the next quarter hour's can still start
+  before the hosts sweep. After WAIT seconds without
+  room it skips this run when the next quarter hour's
+  can still start before the hosts sweep, and else lets
+  the sweep start. It
   ends at once when the last sweep, by its STAMP, ended
   too long ago to wait, and on a reading it can't make
   where one folder is given; given several, it judges
@@ -104,7 +108,7 @@ pi-sweep-room  wait for room before the tree sweep
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
   pi-sweep-room /proc/pressure /proc/meminfo 900 30 \
-    sweep.lock.outside
+    sweep.lock.outside 5400
 
 EXIT
   0   the sweep may start
@@ -122,8 +126,8 @@ for word in "$@"; do
   *) ;;
   esac
 done
-if [ "$#" -ne 5 ]; then
-  printf '%s\n' "pi-sweep-room takes PRESSURE MEMINFO WAIT APART STAMP" \
+if [ "$#" -ne 5 ] && [ "$#" -ne 6 ]; then
+  printf '%s\n' "pi-sweep-room takes PRESSURE MEMINFO WAIT APART STAMP [REST]" \
     "  try  pi-sweep-room --help" >&2
   exit 64
 fi
@@ -135,6 +139,7 @@ meminfo=$2
 most=$3
 apart=$4
 stamp=$5
+rest=${6:-0}
 
 # What keeps full's answers apart, a character no folder's path holds.
 between=$'\x1f'
@@ -245,6 +250,20 @@ fi
 if [ "$ago" -gt $((latest - most)) ]; then
   echo "pi-sweep starts: the last sweep ended $((ago / 60)) minutes ago, too long to wait"
   exit 0
+fi
+# A run judges for its whole 80 minutes while more trees wait than it
+# can judge, and a quarter-hour timer then starts the next at once: on 5
+# December twelve ran back to back, so a sweep ran at every minute of
+# the day, up to 6 GB of memory. So a sweep rests REST seconds after the
+# last one ended, but only while the next quarter hour's run, as old as
+# it finds the stamp, can still start before the hosts sweep, as a skip
+# for want of room does.
+left=$(to_the_quarter)
+if [ "$ago" -lt "$rest" ] && [ $((ago + left)) -lt "$latest" ]; then
+  echo "pi-sweep rests: the last sweep ended $((ago / 60)) minutes ago," \
+    "and it sweeps again once that is $((rest / 60))"
+  skipping=true
+  exit 1
 fi
 
 SECONDS=0

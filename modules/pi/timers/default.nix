@@ -212,10 +212,15 @@ in
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
-        # sweep's beside them.
+        # sweep's beside them. It rests 90 minutes after the last sweep
+        # ended, skipping each quarter hour's run until then, as a run
+        # judges for its whole 80 minutes while trees wait, and on 5
+        # December twelve ran back to back, a sweep at every minute of the
+        # day. Not two hours, which would hand sweeping to the hosts: 90
+        # minutes and a quarter hour leaves the wait its 15 minutes.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
-          "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
+          "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
         ];
         # At systemd's weight of 100 for the disk, level with a unit
         # started beside it in jobs-work.slice for no quest, rather than
@@ -327,9 +332,9 @@ in
         # minutes, so an hourly timer found it still going and let every
         # other hour pass, as on 2 December, when the 11:00 run ended at
         # 12:21 and the next began at 13:00, with about 1,430 trees against
-        # a goal of 800. A quarter's run starts within 15 minutes of the
-        # last one's end. The room's wait judges a skip by the next quarter
-        # hour, when the timer next runs it.
+        # a goal of 800. The first quarter's run past the room's rest starts
+        # within 15 minutes of its end. The room's wait judges a skip by
+        # the next quarter hour, when the timer next runs it.
         OnCalendar = "*:0/15";
         # A quarter the machine was off or logged out through runs once
         # it's back, as waking already does for a realtime timer.
