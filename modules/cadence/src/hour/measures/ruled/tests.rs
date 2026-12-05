@@ -405,7 +405,7 @@ fn words_about_claims_of_his_rule_claim_nothing() {
         "Joel's sessions: not on it: a claim of his rule with no word of his, yours.",
         "Joel's sessions: hour:rulings-unsourced:T6E7X6:0000000a: a claim of his rule with \
          no word of his, yours.",
-        "Joel's sessions owe one \u{b7} a claim of his rule with no word of his, yours.",
+        "Joel's sessions owe one - a claim of his rule with no word of his, yours.",
         "Joel's sessions watch, and each checks what it is sent for any claim of his rule.",
     ] {
         assert_eq!(
