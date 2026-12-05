@@ -187,6 +187,26 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
 /// read as nothing else late; the machine follows.
 const UNJUDGED: &str = "Not judged: who is on what, as no session was at work";
 
+/// The orchestrator's line on such a day when sessions wrote their logs
+/// and work was read from none: a reading that fails looks the same as
+/// nobody working, so it's said whatever else is, the count after it.
+const UNREAD: &str =
+    "Not judged: who is on what, as no session's log held a reply cadence could read";
+
+/// The orchestrator's line on a day no session here read as at work, if
+/// it has one: that no log could be read, when `written` logs were
+/// written in the last half day and none of them `worked`; else that
+/// nobody was judged, beside `musts` past their outside time alone.
+fn unjudged(musts: bool, written: usize, worked: usize) -> Option<String> {
+    if written > 0 && worked == 0 {
+        Some(format!(
+            "{UNREAD}, of {written} written in the last half day"
+        ))
+    } else {
+        musts.then(|| UNJUDGED.to_owned())
+    }
+}
+
 /// The time now, read afresh rather than when the day began.
 fn afresh() -> i64 {
     Timestamp::now().as_second()
@@ -227,14 +247,16 @@ fn put_late(
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let logs = agent_folder().map(|agent| agent.join("sessions"));
+    let since = read - gone::QUIET_AT_MOST;
     let logged = logs
         .as_deref()
-        .map(|l| mesh::logs_worked(l, read - gone::QUIET_AT_MOST))
+        .map(|l| mesh::logs_worked(l, since))
         .unwrap_or_default();
+    let written = logs.as_deref().map_or(0, |l| mesh::logs_since(l, since));
     if logged.is_empty() {
         eprintln!(
-            "cadence day: no session's log under {} held work in the last half day, so a \
-             turn is read from its session's presence alone",
+            "cadence day: none of the {written} session logs written under {} in the last \
+             half day held work, so a turn is read from its session's presence alone",
             logs.as_deref()
                 .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
         );
@@ -244,23 +266,22 @@ fn put_late(
     // through the evening or a day nobody worked here, being quiet says
     // nothing of anyone leaving their work, so nothing is said of who is
     // on what; a seat another machine mirrors says nothing of this one's,
-    // so each of this machine's presences is judged itself. A must past
+    // nor one a newer session replaced, as gone reads them. A must past
     // its outside time is said whatever, as the clock alone says it, and
     // beside it why nothing else is.
-    let local: Vec<&mesh::Presence> = presences
-        .iter()
-        .filter(|p| !put::mirrored(p, &here))
-        .collect();
-    if !local.iter().any(|p| gone::works(p, &logged, &runs, read)) {
+    if !gone::any_here(&presences, &here, &logged, &runs, read) {
         eprintln!(
             "cadence day: none of the {} sessions here of {} on the mesh is at work now, \
              so who is on what waits for a day one is",
-            local.len(),
+            presences
+                .iter()
+                .filter(|p| !put::mirrored(p, &here))
+                .count(),
             presences.len()
         );
         let mut late = hubs::past_outside_alone(ledger, now);
-        if !late.is_empty() {
-            late.push(format!("{UNJUDGED} on {here}"));
+        if let Some(why) = unjudged(!late.is_empty(), written, logged.len()) {
+            late.push(format!("{why} on {here}"));
         }
         return (late, Vec::new());
     }
@@ -686,6 +707,36 @@ mod tests {
              day/2026-11-29.txt):\n- unit:pi-relay, its owner not on it · 0FX11G\n- set \
              unit:pi-relay to a live cell\n",
             "the orchestrator wasn't sent each late finding and the flags, or was sent more"
+        );
+    }
+
+    /// A day no session here read as at work says why nothing was judged
+    /// only beside a must past its outside time, and that no log could
+    /// be read whenever logs were written and none held work.
+    #[test]
+    fn a_quiet_day_says_why_no_one_was_judged_beside_a_must_or_unread_logs() {
+        let idle = "Not judged: who is on what, as no session was at work";
+        let unread = "Not judged: who is on what, as no session's log held a reply cadence \
+                      could read, of 3 written in the last half day";
+        let said = [
+            unjudged(false, 0, 0),
+            unjudged(true, 0, 0),
+            unjudged(false, 3, 1),
+            unjudged(true, 3, 1),
+            unjudged(false, 3, 0),
+            unjudged(true, 3, 0),
+        ];
+        assert_eq!(
+            said.iter().map(Option::as_deref).collect::<Vec<_>>(),
+            [
+                None,
+                Some(idle),
+                None,
+                Some(idle),
+                Some(unread),
+                Some(unread)
+            ],
+            "a quiet day's line was said with nothing beside it, or unread logs went unsaid"
         );
     }
 

@@ -548,7 +548,7 @@ pub fn logs_written(logs: &Path) -> BTreeMap<String, i64> {
 /// `since` or later. A host writes a log as it resumes a session, with no
 /// turn taken (idle.rs, 18 November), and a restart or midnight clears a
 /// presence's last turn, so when a log was written says nothing of work;
-/// what it holds does. Only its last `TAIL` bytes are read.
+/// what it holds does, read from its end back.
 #[must_use]
 pub fn logs_worked(logs: &Path, since: i64) -> BTreeMap<String, i64> {
     let mut worked = BTreeMap::new();
@@ -564,35 +564,72 @@ pub fn logs_worked(logs: &Path, since: i64) -> BTreeMap<String, i64> {
     worked
 }
 
-/// How much of a log's end is read for its last work: a turn's tool
-/// results can run long, so a megabyte.
+/// How many session logs under `logs` were written at `since` or later,
+/// so a reader can tell none written from none read as holding work.
+#[must_use]
+pub fn logs_since(logs: &Path, since: i64) -> usize {
+    session_logs(logs)
+        .iter()
+        .filter(|(_, _, written)| *written >= since)
+        .count()
+}
+
+/// How much of a log's end is read first for its last work: a megabyte,
+/// which holds most turns' ends.
 const TAIL: u64 = 1 << 20;
 
-/// When the log at `log` last held a reply or a tool result, in seconds.
+/// When the log at `log` last held work, in seconds, as `worked_at`
+/// reads a line. Its last `TAIL` bytes are read first, and eight times
+/// as far back each time they hold none, to the whole log: one tool
+/// result, an image's say, or a run of what a session was only given
+/// can outrun any tail, and a log read as holding no work says its
+/// session did none. A read begun mid-line opens with a line's end,
+/// which is no entry and is passed over.
 fn last_worked(log: &Path) -> Option<i64> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = fs::File::open(log).ok()?;
     let size = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
-    let mut tail = Vec::new();
-    file.read_to_end(&mut tail).ok()?;
-    String::from_utf8_lossy(&tail)
-        .lines()
-        .rev()
-        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .find(|entry| {
-            entry["type"] == "message"
-                && matches!(
-                    entry["message"]["role"].as_str(),
-                    Some("assistant" | "toolResult")
-                )
-        })
-        .and_then(|entry| entry["timestamp"].as_str()?.parse::<jiff::Timestamp>().ok())
-        .map(jiff::Timestamp::as_second)
+    let mut span = TAIL;
+    loop {
+        let from = size.saturating_sub(span);
+        file.seek(SeekFrom::Start(from)).ok()?;
+        let mut tail = Vec::new();
+        file.read_to_end(&mut tail).ok()?;
+        let worked = String::from_utf8_lossy(&tail)
+            .lines()
+            .rev()
+            .find_map(worked_at);
+        if worked.is_some() || from == 0 {
+            return worked;
+        }
+        span = span.saturating_mul(8);
+    }
+}
+
+/// When `line` of a log says its session worked, in seconds: a reply or
+/// a tool's result. A reply pi marks as cut short, by an error or by
+/// being stopped, isn't work: it writes one when a request fails or is
+/// called off (200 of them in one session's log on 4 December 2026), so
+/// a session stuck asking again would read as at work by them.
+fn worked_at(line: &str) -> Option<i64> {
+    let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+    let message = &entry["message"];
+    let role = message["role"].as_str();
+    let cut = matches!(message["stopReason"].as_str(), Some("error" | "aborted"));
+    if entry["type"] != "message" || !matches!(role, Some("assistant" | "toolResult")) || cut {
+        return None;
+    }
+    let at = entry["timestamp"]
+        .as_str()?
+        .parse::<jiff::Timestamp>()
+        .ok()?;
+    Some(at.as_second())
 }
 
 /// Each session log under `logs`: its session, its path and when it was
-/// last written, in seconds.
+/// last written, in seconds. Only a file counts, as pi writes one: a
+/// pipe or a link by a log's name would hang its reader or read another
+/// file as that session's.
 fn session_logs(logs: &Path) -> Vec<(String, PathBuf, i64)> {
     let mut found = Vec::new();
     for folder in fs::read_dir(logs)
@@ -617,6 +654,7 @@ fn session_logs(logs: &Path) -> Vec<(String, PathBuf, i64)> {
             let Some(at) = log
                 .metadata()
                 .ok()
+                .filter(fs::Metadata::is_file)
                 .and_then(|meta| meta.modified().ok())
                 .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
                 .and_then(|at| i64::try_from(at.as_secs()).ok())
@@ -670,8 +708,9 @@ mod tests {
     }
 
     /// A log's last work is its newest reply or tool result, not what a
-    /// host wrote resuming it after, nor a mesh message it was given; one
-    /// written before `since`, or holding no work, says none.
+    /// host wrote resuming it after, nor a mesh message it was given, and
+    /// the newest of a session's logs says it; one written before
+    /// `since`, to the second, or holding no work, says none.
     #[test]
     fn a_session_s_log_says_when_it_last_worked_not_when_it_was_resumed() {
         let dir = tempfile::tempdir().unwrap();
@@ -700,14 +739,20 @@ mod tests {
         )
         .unwrap();
         fs::write(
+            folder.join("2026-11-08T03-32-08-305Z_s-resumed.jsonl"),
+            entry("message", Some("assistant"), "2026-11-17T07:00:00Z"),
+        )
+        .unwrap();
+        fs::write(
             folder.join("2026-11-09T03-32-08-305Z_s-idle.jsonl"),
             entry("session", None, "2026-11-18T10:18:00Z"),
         )
         .unwrap();
         let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
-        let since = logs_worked(dir.path(), i64::MAX);
+        let written = logs_written(dir.path())["s-resumed"];
+        let since = [written, written + 1].map(|since| logs_worked(dir.path(), since).len());
         assert_eq!(
-            (worked, since.len()),
+            (worked, since),
             (
                 vec![(
                     "s-resumed".to_owned(),
@@ -716,10 +761,89 @@ mod tests {
                         .unwrap()
                         .as_second(),
                 )],
-                0,
+                [1, 0],
             ),
-            "a log's resume, a message it was given or a log with no work read as its \
-             last work, or one written before since was read"
+            "a log's resume, a message it was given, an older log or one with no work \
+             read as its last work, or since was read a second out"
+        );
+    }
+
+    /// A log's last work is found however far back from its end it lies,
+    /// past one long entry or a long run of what it was only given; a
+    /// reply cut short by an error or a stop isn't work, and only a file
+    /// pi wrote is read, never a link by a log's name.
+    #[test]
+    fn a_log_s_last_work_is_found_far_back_and_a_cut_reply_isnt_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("--home-joel-src--");
+        fs::create_dir_all(&folder).unwrap();
+        let filler = "x".repeat(usize::try_from(TAIL).unwrap() + 1);
+        let entry = |kind: &str, role: &str, stop: &str, pad: &str, at: &str| {
+            serde_json::json!({
+                "type": kind,
+                "timestamp": at,
+                "message": {"role": role, "stopReason": stop, "content": pad},
+            })
+            .to_string()
+        };
+        let first = "2026-11-18T07:00:00Z";
+        let then = "2026-11-18T08:00:00Z";
+        let cases = [
+            // Its last entry a tool result longer than the tail.
+            (
+                "s-long",
+                vec![
+                    entry("message", "assistant", "toolUse", "", first),
+                    entry("message", "toolResult", "", &filler, then),
+                ],
+            ),
+            // Work, then more than a tail of what it was only given.
+            (
+                "s-buried",
+                vec![
+                    entry("message", "assistant", "stop", "", first),
+                    entry("custom_message", "", "", &filler, then),
+                ],
+            ),
+            // A read begun inside a long line, its work after it.
+            (
+                "s-far",
+                vec![
+                    filler.clone(),
+                    entry("message", "assistant", "stop", "", first),
+                ],
+            ),
+            // A reply that failed and one called off, after its work.
+            (
+                "s-cut",
+                vec![
+                    entry("message", "toolResult", "", "", first),
+                    entry("message", "assistant", "error", "", then),
+                    entry("message", "assistant", "aborted", "", then),
+                ],
+            ),
+        ];
+        for (session, lines) in &cases {
+            let path = folder.join(format!("2026-11-09T03-32-08-305Z_{session}.jsonl"));
+            fs::write(path, lines.join("\n")).unwrap();
+        }
+        std::os::unix::fs::symlink(
+            folder.join("2026-11-09T03-32-08-305Z_s-cut.jsonl"),
+            folder.join("2026-11-09T03-32-08-305Z_s-link.jsonl"),
+        )
+        .unwrap();
+        let at = |at: &str| at.parse::<jiff::Timestamp>().unwrap().as_second();
+        let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
+        assert_eq!(
+            worked,
+            [
+                ("s-buried".to_owned(), at(first)),
+                ("s-cut".to_owned(), at(first)),
+                ("s-far".to_owned(), at(first)),
+                ("s-long".to_owned(), at(then)),
+            ],
+            "work past a long entry or a long run was missed, a cut reply read as \
+             work, or a link by a log's name was read"
         );
     }
 
