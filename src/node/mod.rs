@@ -39959,6 +39959,70 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Whether a person works at a machine is its node's alone to know,
+    // by how it was started: no cost, lifetime or link's worker mark
+    // tells it (council 000043, F1, F14, F24). So each node says it, for
+    // a node carrying a session there to tell a machine that starts the
+    // arrival as the person's from one that starts it as an agent's. A
+    // machine only measured, and a node from before the word, say
+    // nothing, which reads as untold rather than as either.
+    #[tokio::test]
+    async fn a_node_says_whether_a_person_works_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let says = |link: &Shared<Memory>| {
+            let said = serde_json::to_value(link.measure()).expect("it is JSON");
+            said.get("attended").cloned()
+        };
+        assert_eq!(
+            says(&link),
+            Some(json!(false)),
+            "a room, started unattended, says no person works there"
+        );
+        link.processes = Arc::new(Processes::Listed.unattended());
+        assert_eq!(
+            says(&link),
+            Some(json!(false)),
+            "whatever its kernel can prove of a link's end"
+        );
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a machine a person works at says so"
+        );
+        // What its realm reads keeps the word, and reads none where none
+        // was said.
+        let said = serde_json::to_value(link.measure()).expect("it is JSON");
+        let read: facts::Machine = serde_json::from_value(said.clone()).expect("it reads");
+        assert_eq!(
+            serde_json::to_value(&read)
+                .expect("it is JSON")
+                .get("attended"),
+            Some(&json!(true)),
+            "the word is kept as read"
+        );
+        let mut old = said;
+        old.as_object_mut()
+            .expect("a machine is an object")
+            .remove("attended");
+        let read: facts::Machine = serde_json::from_value(old).expect("an old node's reads");
+        assert_eq!(
+            serde_json::to_value(&read)
+                .expect("it is JSON")
+                .get("attended"),
+            None,
+            "a node too old to say it is read as untold, not as either"
+        );
+        assert_eq!(
+            serde_json::to_value(facts::measure("skiff", &facts::Sources::nowhere()))
+                .expect("it is JSON")
+                .get("attended"),
+            None,
+            "a machine only measured says nothing of it"
+        );
+    }
+
     // Council 000021 (F1, F5): what a fence holding no agent refuses is
     // told wide, since telling one only refuses: the program by its file
     // name, whatever path names it, and a carried session's arrival, but
