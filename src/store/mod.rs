@@ -26,7 +26,7 @@ pub mod memory;
 mod reading;
 mod waited;
 
-pub use left::{Ended, Left};
+pub use left::{Ended, Leavings};
 pub use waited::Waited;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -295,17 +295,19 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// judged by one taker.
     fn take_waited(&self, machine: &str, at_least: Option<std::time::Duration>) -> Vec<Waited>;
 
-    /// Hands `left`, what a link with `machine` left to be watched
-    /// once it ended, to the one watch the machine has ([`left`]),
-    /// and says whether none runs: the caller then starts it. Kept in
-    /// memory, by this store as it was opened and each copy of it, as
-    /// what waited is ([`Self::keep_waited`]).
-    fn watch_left(&self, machine: &str, left: Left) -> bool;
+    /// Hands `leavings`, what a link with `machine` left to be
+    /// watched once it ended, to the one watch the machine has
+    /// ([`left`]), and says whether none runs: the caller then starts
+    /// it, or what was handed is never looked at. Kept in memory, by
+    /// this store as it was opened and each copy of it, as what
+    /// waited is ([`Self::keep_waited`]).
+    #[must_use = "where it says no watch runs, the caller starts one"]
+    fn hand_left(&self, machine: &str, leavings: Leavings) -> bool;
 
     /// What links handed `machine`'s watch since it last took. None
     /// once nothing was and the watch `holds` nothing more: the watch
     /// is then over, and what a link next leaves starts another.
-    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Left>;
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Leavings>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.

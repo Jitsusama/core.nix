@@ -27,19 +27,19 @@ pub struct Ended {
     /// When its session went out of reach, as the store marked it.
     pub mark: i64,
     /// When the link that held it ended.
-    pub left: Instant,
+    pub link_ended: Instant,
 }
 
 /// What a link left to be watched.
 #[derive(Debug, Default)]
-pub struct Left {
+pub struct Leavings {
     /// The ends it held.
     pub ended: Vec<Ended>,
     /// When each message it kept for its next link came.
     pub waited: Vec<Instant>,
 }
 
-impl Left {
+impl Leavings {
     /// Whether it holds nothing.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
@@ -51,19 +51,24 @@ impl Left {
 /// by every copy of its store: a machine is here for as long as a
 /// watch of it runs.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Watched(Arc<Mutex<BTreeMap<String, Left>>>);
+pub(super) struct Watched(Arc<Mutex<BTreeMap<String, Leavings>>>);
 
 impl Watched {
-    /// Hands `left` to `machine`'s watch, and says whether none runs:
-    /// the caller then starts one, which this counts as running.
-    pub(super) fn hand(&self, machine: &str, left: Left) -> bool {
+    /// Hands `leavings` to `machine`'s watch, and says whether none
+    /// runs: the caller then starts one, which this counts as
+    /// running. A machine stays here until its watch takes with
+    /// nothing handed and nothing held, so a watch that never asks
+    /// again, as one whose look into the store never returns, leaves
+    /// what later links hand unlooked at until the node starts
+    /// again: the same store hangs those links' own looks then.
+    pub(super) fn hand(&self, machine: &str, leavings: Leavings) -> bool {
         let mut watched = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(handed) = watched.get_mut(machine) {
-            handed.ended.extend(left.ended);
-            handed.waited.extend(left.waited);
+            handed.ended.extend(leavings.ended);
+            handed.waited.extend(leavings.waited);
             return false;
         }
-        watched.insert(machine.to_owned(), left);
+        watched.insert(machine.to_owned(), leavings);
         true
     }
 
@@ -71,7 +76,7 @@ impl Watched {
     /// nothing was and the watch `holds` nothing more: it is then
     /// over, in the same step, so what a link hands after starts
     /// another and nothing handed is left unwatched.
-    pub(super) fn take(&self, machine: &str, holds: bool) -> Option<Left> {
+    pub(super) fn take(&self, machine: &str, holds: bool) -> Option<Leavings> {
         let mut watched = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let handed = watched.get_mut(machine)?;
         if handed.is_empty() && !holds {

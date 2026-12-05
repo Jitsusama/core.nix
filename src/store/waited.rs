@@ -6,8 +6,14 @@
 //! here, by the worker's machine, so the next link judges them by the
 //! time each first came rather than losing them. They are kept in
 //! memory alone, the node's word as its workers are, so a node that
-//! stops keeps none; and one machine's are only ever what one link let
-//! wait, which that link bounds by count and by size.
+//! stops keeps none. A link bounds what it lets wait by count and by
+//! size, and a machine's next link takes all that is kept as it
+//! begins, holding the machine's claim, which the last gave up only
+//! once it had kept what it left; so one machine's are what one link
+//! let wait. Should a link ever end with some still kept, it adds
+//! to them, since losing one unsaid is worse than holding one link's
+//! more, and the link that takes them up says which it holds no
+//! room for.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -20,19 +26,19 @@ use tokio::time::Instant;
 /// and what it says.
 pub type Waited = (Instant, String, Value);
 
-/// What waited as each machine's last link ended, shared by every copy
-/// of its store.
+/// What waited as each machine's links ended and none has taken up
+/// since, shared by every copy of its store.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Kept(Arc<Mutex<BTreeMap<String, Vec<Waited>>>>);
 
 impl Kept {
     /// Keeps `waited` for `machine`'s next link, beside any kept for
     /// it already. One link at a time holds a machine's claim and
-    /// takes up what is kept as it begins, but an older link may end
-    /// after the newer began, and what it leaves isn't the newer's to
-    /// write over as it ends in turn. A message kept already is kept
-    /// once, by the earlier time it came, and all are kept oldest
-    /// first.
+    /// takes up what is kept as it begins, so none is kept as a link
+    /// ends today; this guards the order links end in, since what an
+    /// earlier link left isn't a later one's to write over unsaid. A
+    /// message kept already is kept once, by the earlier time it
+    /// came, and all are kept oldest first.
     pub(super) fn keep(&self, machine: &str, waited: Vec<Waited>) {
         if waited.is_empty() {
             return;

@@ -936,11 +936,11 @@ impl Store for Folders {
         self.waited.take(machine, at_least)
     }
 
-    fn watch_left(&self, machine: &str, left: super::Left) -> bool {
-        self.watched.hand(machine, left)
+    fn hand_left(&self, machine: &str, leavings: super::Leavings) -> bool {
+        self.watched.hand(machine, leavings)
     }
 
-    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Left> {
+    fn left_to_watch(&self, machine: &str, holds: bool) -> Option<super::Leavings> {
         self.watched.take(machine, holds)
     }
 
