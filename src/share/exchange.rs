@@ -283,6 +283,30 @@ impl Places {
         self.carry_from(from, id).join(CARRY).try_exists()
     }
 
+    /// How much quest `id`'s handover holds on this machine, as files
+    /// and bytes, the file at `but` of the quest's scratch left out.
+    /// What a worker beside this one adds to it is held to what a
+    /// scratch folder named for sharing may hold ([`MOST_FILES`],
+    /// [`MOST_BYTES`]), so this machine can share on what it took.
+    ///
+    /// # Errors
+    ///
+    /// When the handover can't be walked.
+    fn handover_holds(&self, id: &str, but: &str) -> io::Result<(u64, u64)> {
+        let only = Quest::new(self.record(id), self.home.clone())
+            .sharing(self.scratch.join(id), BTreeSet::from([HANDOVER.to_owned()]));
+        let (mut files, mut bytes) = (0_u64, 0_u64);
+        only.each_file(&mut |shared| {
+            if shared.place != Place::Scratch || shared.path == but {
+                return Ok(());
+            }
+            files += 1;
+            bytes = bytes.saturating_add(fs::metadata(only.path_of(&shared)?)?.len());
+            Ok(())
+        })?;
+        Ok((files, bytes))
+    }
+
     /// Takes quest `id` back from every worker it was given to, to read
     /// or to write: one that ended is no worker's to be served, and
     /// opened and shared again it is no worker's to write until a person
@@ -1751,6 +1775,49 @@ enum Stray {
     /// It asked for a file that is none of this machine's handover of
     /// a quest given to it.
     Asked,
+    /// It sent a file of a handover that this end didn't ask for.
+    Unasked,
+    /// It named a file of a handover at a path longer than a worker
+    /// may write ([`too_long`]).
+    Long,
+}
+
+/// How a worker beside this one went past what this end takes of a
+/// quest's handover from it ([`Exchange::refuse_past`]).
+#[derive(Debug)]
+enum Past {
+    /// It named more than [`MOST_FILES`] files of the handover.
+    Named,
+    /// It sent a file to hold more than [`LARGEST_FILE`] bytes.
+    Large,
+    /// It sent a piece of a file as of another length than the file's
+    /// first piece on the link said.
+    Changed,
+    /// With the file it sent, the quest's handover here would hold
+    /// more than [`MOST_FILES`] files or [`MOST_BYTES`] bytes.
+    Full,
+    /// The quest's handover here couldn't be measured, for this.
+    Unmeasured(io::Error),
+}
+
+impl Past {
+    /// What the log is told the other end did.
+    fn why(&self) -> String {
+        match self {
+            Self::Named => format!("named more than {MOST_FILES} files of a handover"),
+            Self::Large => format!("sent a file of more than {LARGEST_FILE} bytes"),
+            Self::Changed => {
+                "sent a piece of a file as of another length than its first said".to_owned()
+            }
+            Self::Full => format!(
+                "sent a file that would leave the handover here holding more than \
+                 {MOST_FILES} files or {MOST_BYTES} bytes"
+            ),
+            Self::Unmeasured(error) => {
+                format!("sent a file while the handover here can't be measured ({error})")
+            }
+        }
+    }
 }
 
 /// What an end keeps of what a worker beside it said on their link.
@@ -1771,6 +1838,16 @@ struct Beside {
     /// carry, and those it asked a file of that it wasn't given, each
     /// said once, [`MOST_NAMED`] at most ([`Exchange::refuse_stray`]).
     strays: BTreeSet<(Stray, String)>,
+    /// The files it named of the handover of each quest taken from it
+    /// for a carry, [`MOST_FILES`] of each and what one word names
+    /// past that at most.
+    named: BTreeMap<String, BTreeSet<String>>,
+    /// The length each file it began sending on this link is to hold,
+    /// by its first piece's word.
+    begun: BTreeMap<(String, String), u64>,
+    /// The quests whose handover it went past what this end takes of
+    /// one, each refused whole from then ([`Exchange::refuse_past`]).
+    past: BTreeSet<String>,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
@@ -4726,7 +4803,10 @@ impl Exchange {
     /// as ended or as shared for those under it; of what it holds, and
     /// of the files it sends, those under its own folder of such a
     /// quest's handover, never one deleted there, so a handover it
-    /// sweeps away stays here. A quest it speaks of so that isn't
+    /// sweeps away stays here. Those files are held to what a scratch
+    /// folder named for sharing may hold, in what it names
+    /// ([`Self::names_within`]) and in what it sends
+    /// ([`Self::sibling_sends`]). A quest it speaks of so that isn't
     /// marked is refused whole and said once a link
     /// ([`Self::refuse_stray`]). What it says it holds under this
     /// machine's own folder of the handover of a quest given to it is
@@ -4771,11 +4851,14 @@ impl Exchange {
                 if taken.is_empty() {
                     return None;
                 }
-                if self.takes_from_sibling(&quest) {
-                    return Some(Say::Holds {
-                        quest,
-                        files: taken,
-                    });
+                // Marked since its shares were last heard, it is kept
+                // for the look that hears them again, as one unmarked
+                // is: heard now, it would name files of a handover
+                // this end doesn't share yet, and be let go.
+                let heard = |beside: &Beside| beside.taken.contains(&quest);
+                if self.takes_from_sibling(&quest) && self.beside.as_deref().is_some_and(heard) {
+                    let files = self.names_within(&quest, taken)?;
+                    return Some(Say::Holds { quest, files });
                 }
                 self.keep_of_sibling(quest, taken);
                 None
@@ -4783,14 +4866,21 @@ impl Exchange {
             Say::Piece {
                 ref quest,
                 ref file,
+                at,
+                len,
                 ..
+            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
+                self.sibling_sends(quest, file, (at, len)).then_some(say)
             }
-            | Say::File {
+            Say::File {
                 ref quest,
                 ref file,
-                body: Some(_),
+                body: Some(ref body),
                 ..
-            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => Some(say),
+            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
+                let whole = (0, sent_len(Some(body.as_str())));
+                self.sibling_sends(quest, file, whole).then_some(say)
+            }
             Say::Want {
                 ref quest,
                 ref file,
@@ -4843,7 +4933,8 @@ impl Exchange {
     /// says it holds of the handover of quest `id`, which isn't marked
     /// as taken from it for a carry, for a mark made after
     /// ([`Self::hear_marked_since`]): only of a quest its shares name,
-    /// and [`MOST_FILES`] of it at most.
+    /// and [`MOST_FILES`] at most of all the quests it names, since
+    /// the names are its own to choose and this end's memory isn't.
     fn keep_of_sibling(&mut self, id: String, files: BTreeMap<String, State>) {
         let Some(beside) = self.beside.as_mut() else {
             return;
@@ -4852,13 +4943,16 @@ impl Exchange {
         if !beside.shares.as_ref().is_some_and(named) {
             return;
         }
+        let mut in_all: usize = beside.holds.values().map(BTreeMap::len).sum();
         let kept = beside.holds.entry(id).or_default();
         for (file, state) in files {
-            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            let full = u64::try_from(in_all).map_or(true, |len| len >= MOST_FILES);
             if full && !kept.contains_key(&file) {
                 continue;
             }
-            kept.insert(file, state);
+            if kept.insert(file, state).is_none() {
+                in_all += 1;
+            }
         }
     }
 
@@ -4890,7 +4984,9 @@ impl Exchange {
         let mut heard = vec![self.shares_of_sibling(false)];
         for quest in since {
             let kept = |beside: &mut Beside| beside.holds.remove(&quest);
-            if let Some(files) = self.beside.as_deref_mut().and_then(kept) {
+            if let Some(files) = self.beside.as_deref_mut().and_then(kept)
+                && let Some(files) = self.names_within(&quest, files)
+            {
                 heard.push(Say::Holds { quest, files });
             }
         }
@@ -4912,6 +5008,10 @@ impl Exchange {
     /// ([`Self::takes_carry`]), saying once a link that it isn't
     /// ([`Self::refuse_stray`]).
     fn takes_from_sibling(&mut self, id: &str) -> bool {
+        let past = |beside: &Beside| beside.past.contains(id);
+        if self.beside.as_deref().is_some_and(past) {
+            return false;
+        }
         let takes = self.takes_carry(id);
         if !takes {
             self.refuse_stray(Stray::Said, id);
@@ -4943,7 +5043,139 @@ impl Exchange {
                  is none of this machine's handover of a quest given to it, so it isn't \
                  sent"
             ),
+            Stray::Unasked => said!(
+                "{other}, a worker as this machine is, sent a file of {quest}'s handover \
+                 that this machine didn't ask for, so it isn't taken"
+            ),
+            Stray::Long => said!(
+                "{other}, a worker as this machine is, named a file of {quest}'s handover \
+                 at a path longer than a worker may write, so it isn't asked for"
+            ),
         }
+    }
+
+    /// Those of `files`, which the other end, a worker beside this
+    /// one, says it holds of quest `id`'s handover, that this end
+    /// hears of. None at a path longer than a worker may write
+    /// ([`too_long`]), which is said once a link for its quest
+    /// ([`Self::refuse_stray`]). And none once the files it has named
+    /// of the handover on this link are more than [`MOST_FILES`]: a
+    /// handover may hold no more where it is shared, and each named is
+    /// one this end would ask for, so past that the quest is refused
+    /// whole ([`Self::refuse_past`]).
+    fn names_within(
+        &mut self,
+        id: &str,
+        mut files: BTreeMap<String, State>,
+    ) -> Option<BTreeMap<String, State>> {
+        let named = files.len();
+        files.retain(|key, _| !too_long(key));
+        if files.len() < named {
+            self.refuse_stray(Stray::Long, id);
+        }
+        let named = self
+            .beside
+            .as_mut()?
+            .named
+            .entry(id.to_owned())
+            .or_default();
+        named.extend(files.keys().cloned());
+        if u64::try_from(named.len()).is_ok_and(|named| named <= MOST_FILES) {
+            return Some(files).filter(|files| !files.is_empty());
+        }
+        self.refuse_past(id, &Past::Named);
+        None
+    }
+
+    /// Whether a piece at `at`, or a whole file, of quest `id` that the
+    /// other end, a worker beside this one, sent as `key`, to hold
+    /// `len` bytes, is one this end stages or takes. Only one it asked
+    /// for is, any other said once a link for its quest
+    /// ([`Self::refuse_stray`]). And only one within what a scratch
+    /// folder named for sharing may hold ([`Places::name_scratch`]):
+    /// no file of more than [`LARGEST_FILE`] bytes, nor one that
+    /// would leave the quest's handover on this machine, with every
+    /// other file of it begun on this link and still asked, holding
+    /// more than [`MOST_FILES`] files or [`MOST_BYTES`] bytes; and no
+    /// piece of a file as of another length than its first on this
+    /// link said, which is what bounds how much of it is staged. One
+    /// past any of these has its quest refused whole
+    /// ([`Self::refuse_past`]), as has one sent while the handover
+    /// here can't be measured.
+    fn sibling_sends(&mut self, id: &str, key: &str, (at, len): (u64, u64)) -> bool {
+        let file = (id.to_owned(), key.to_owned());
+        if !(self.wanted.contains_key(&file) || self.unanswered.contains(&file)) {
+            self.refuse_stray(Stray::Unasked, id);
+            return false;
+        }
+        let begun = |beside: &Beside| beside.begun.get(&file).copied();
+        let past = match self.beside.as_deref().and_then(begun) {
+            Some(first) if at > 0 => (first != len).then_some(Past::Changed),
+            _ if len > LARGEST_FILE => Some(Past::Large),
+            _ => self.past_with(&file, len),
+        };
+        if let Some(past) = past {
+            self.refuse_past(id, &past);
+            return false;
+        }
+        if let Some(beside) = self.beside.as_mut() {
+            beside.begun.insert(file, len);
+        }
+        true
+    }
+
+    /// How `file`, to hold `len` bytes, would take its quest's handover
+    /// on this machine past what one may hold, if it would
+    /// ([`Self::sibling_sends`]): counted with it are the files
+    /// standing there but its own, and each other of the quest begun
+    /// on this link and still asked, by the length it is to hold.
+    fn past_with(&self, file: &(String, String), len: u64) -> Option<Past> {
+        let asked = |other: &(String, String)| {
+            self.wanted.contains_key(other) || self.unanswered.contains(other)
+        };
+        let begun = self.beside.as_deref().map(|beside| &beside.begun);
+        let (coming, to_come) = begun
+            .into_iter()
+            .flatten()
+            .filter(|(other, _)| other.0 == file.0 && *other != file && asked(other))
+            .fold((0_u64, 0_u64), |(files, bytes), (_, len)| {
+                (files + 1, bytes.saturating_add(*len))
+            });
+        let but = shared_of(&file.1)
+            .map(|shared| shared.path)
+            .unwrap_or_default();
+        match self.places.handover_holds(&file.0, &but) {
+            Ok((files, bytes)) => {
+                let all = bytes.saturating_add(to_come).saturating_add(len);
+                (files.saturating_add(coming) >= MOST_FILES || all > MOST_BYTES)
+                    .then_some(Past::Full)
+            }
+            Err(error) => Some(Past::Unmeasured(error)),
+        }
+    }
+
+    /// Refuses quest `id` whole from the other end, a worker beside
+    /// this one, for the rest of this link, saying once how it went
+    /// `past` what this end takes of a handover: nothing more of the
+    /// quest is taken from it or asked of it, and what was asked is
+    /// waited on no longer. A link made again hears it afresh.
+    fn refuse_past(&mut self, id: &str, past: &Past) {
+        let Some(beside) = self.beside.as_mut() else {
+            return;
+        };
+        beside.named.remove(id);
+        beside.begun.retain(|(quest, _), _| quest != id);
+        if !beside.past.insert(id.to_owned()) {
+            return;
+        }
+        self.asks_none(id);
+        said!(
+            "{}, a worker as this machine is, {}, so nothing more of {}'s handover is \
+             taken from it on this link",
+            self.other,
+            past.why(),
+            crate::declared::controls_escaped(id)
+        );
     }
 
     /// Keeps `files`, what the other end, a worker beside this one,
@@ -5716,7 +5948,10 @@ impl Exchange {
 
     /// Starts sharing each of `folders` of `id`'s scratch this end doesn't
     /// yet, moving its own copy of each aside first; a name that may not be
-    /// shared, or a quest this end doesn't share, is passed over.
+    /// shared, or a quest this end doesn't share, is passed over. Nothing
+    /// moves aside for a worker beside this one: it sends only its own
+    /// folder of a handover, so what this machine and others left in
+    /// that handover stays where a carry reads it.
     fn share_scratch(&self, id: &str, folders: &BTreeSet<String>) -> io::Result<()> {
         let ledgers = self.places.ledgers();
         if !is_quest(id) {
@@ -5733,8 +5968,10 @@ impl Exchange {
             return Ok(());
         }
         for folder in new {
-            let at = self.places.scratch.join(id).join(folder);
-            self.move_aside(&at, id, &format!("scratch/{folder}"))?;
+            if !self.sibling() {
+                let at = self.places.scratch.join(id).join(folder);
+                self.move_aside(&at, id, &format!("scratch/{folder}"))?;
+            }
             held.ledger.scratch.insert(folder.clone());
         }
         held.keep()
@@ -6407,7 +6644,8 @@ impl Exchange {
     }
 
     /// Makes room for file `key` of quest `id` to begin crossing from the
-    /// other end, a worker, under `hash`. A worker names the hash each
+    /// other end, a worker, made by this machine or beside it, under
+    /// `hash`. A worker names the hash each
     /// piece is staged under, so what was staged of the file under
     /// another goes. And with [`WORKER_CROSSINGS`] other files staged,
     /// each that no ask awaits now goes too: what a quest stopped, a
@@ -6515,7 +6753,7 @@ impl Exchange {
             // Begun from its start on this link, by whatever ask, it
             // leaves nothing an earlier link staged of it to ask on.
             self.left.remove(&Pieces::name_of(id, key));
-            if self.worker {
+            if self.worker || self.sibling() {
                 self.room_for(id, key, hash);
             }
         }
@@ -6667,8 +6905,8 @@ impl Exchange {
     /// end racing a write recovers. A second copy off the same hash isn't
     /// asked again until the other end says another hash of it, and the
     /// quest's sessions are told, since that end sends one so each time:
-    /// once a link until a copy of it is taken, and for a worker never,
-    /// its miss only logged. It is still waited on. One whose ask had `lapsed` takes a turn back
+    /// once a link until a copy of it is taken, and for a worker, made
+    /// by this machine or beside it, never, its miss only logged. It is still waited on. One whose ask had `lapsed` takes a turn back
     /// only where its quest has one free, as a piece does ([`Self::piece`]).
     ///
     /// One under what isn't a hash, which no node writes, is passed over at
@@ -6698,7 +6936,7 @@ impl Exchange {
                 // A worker names the file, so its words never reach the
                 // sessions: they are only kept in the log. Another end's
                 // are told once a link, however many hashes it says.
-                if self.worker {
+                if self.worker || self.sibling() {
                     said!(
                         "{} of {id} came from {}, a worker, twice not holding what its \
                          hash says, so it is asked no more until it says another hash of it",
@@ -6995,7 +7233,8 @@ impl Exchange {
     }
 
     /// The mode a file the other end sent at `mode` lands at. A node's
-    /// lands at the mode it says. A worker's lands as one nobody may run,
+    /// lands at the mode it says. A worker's, made by this machine or
+    /// beside it, lands as one nobody may run,
     /// whatever mode it says and whatever stood there: read and written
     /// as the file it lands on was, or as any new file is where there is
     /// none, so what a worker wrote over a file this machine runs isn't
@@ -7006,7 +7245,7 @@ impl Exchange {
         shared: &Shared,
         mode: Option<u32>,
     ) -> io::Result<Option<u32>> {
-        if !self.worker {
+        if !(self.worker || self.sibling()) {
             return Ok(mode);
         }
         Ok(quest.mode_of(shared)?.map(|held| held & !0o111))
