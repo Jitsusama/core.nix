@@ -489,14 +489,17 @@ pub struct Sources {
 }
 
 impl Sources {
-    /// Where this machine's account keeps each.
+    /// Where this machine's account keeps each. A machine measured in a
+    /// test looks for no record in its data home: one a door keeps on
+    /// the machine building the tests would say that machine's runs for
+    /// every node a test starts.
     #[must_use]
     pub fn here() -> Self {
         Self {
             home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
             queue: place::queue(),
             told_queue: None,
-            found_queue: None,
+            found_queue: place::found_queue().filter(|_| !cfg!(test)),
             disk_guard: place::disk_guard(),
             declared: Some(place::declared()),
             reached: place::reached(),
@@ -513,10 +516,37 @@ impl Sources {
     /// isn't there among them: nothing
     /// where it reads or is kept by nobody. Its room says it
     /// takes none either way, so this is the node's to say on its log.
+    /// Told of none, it is the fault of the one found in its place
+    /// ([`Sources::kept_by_another`]), which is never that it isn't
+    /// there.
     #[must_use]
     pub fn told_fault(&self, now: jiff::Timestamp) -> Option<String> {
-        let told = self.told_queue.as_deref()?;
+        let told = self.kept_by_another()?;
         room::told(told, now.as_second()).err()
+    }
+
+    /// The queue's record another account keeps that says this machine's
+    /// room, of the two it may have: the one its node is told of, there
+    /// or not, and told of none the one found where it looks for one
+    /// ([`Sources::found_queue`]), once anything of that name is there.
+    /// A link, a folder or a record gone stale is something there, so
+    /// one found that says nothing still speaks ahead of its own
+    /// login's: a door that stopped never reads as an idle room. So is
+    /// one that can't be looked for, as behind a fault of its folder's.
+    /// Nothing is there where the name isn't, or sits below a plain
+    /// file.
+    fn kept_by_another(&self) -> Option<&Path> {
+        let found = || {
+            let found = self.found_queue.as_deref()?;
+            let absent = std::fs::symlink_metadata(found).is_err_and(|error| {
+                matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                )
+            });
+            (!absent).then_some(found)
+        };
+        self.told_queue.as_deref().or_else(found)
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
@@ -696,8 +726,9 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// declaration says a harness keeps a queue there.
 ///
 /// Where its node is told of a record another account keeps
-/// ([`Sources::told_queue`]), that is the queue whose room is read and
-/// its own login's is left unread for it, kept, stale or not there, so
+/// ([`Sources::told_queue`]), or told of none finds one in its data
+/// home ([`Sources::found_queue`]), that is the queue whose room is read
+/// and its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
 /// node's own: it says only what its queue would start now and the
@@ -713,7 +744,7 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// a record only where its kernel says the rest, as a room's does.
 /// Whose work is queued is still read from its own login's record.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
-    let told = sources.told_queue.as_deref();
+    let told = sources.kept_by_another();
     let record = sources
         .queue
         .as_deref()

@@ -4633,7 +4633,20 @@ is told of the record. Either left empty tells the node of none, and
 so does a name not whole from the root in the variable, which the
 node says in its log and starts: a node kept down before its start is
 counted could be mended by no take.
-Where it is told of one, the room
+A node told of none looks for one at a fixed name, `queue.json` in the
+`mycelium` folder of its data home, which is what `XDG_DATA_HOME`
+names or `.local/share` under its home, and nowhere where that isn't
+named whole from the root. So a room has three records and one speaks
+at a time: the one its node is told of, there or not; told of none,
+the one found once anything of that name is there; and only where
+nothing is, its own login's. One found is read by every rule of a told
+one below. One found that is stale, too long, a link, no plain file or
+unreadable is not passed over for its login's, so a keeper that
+stopped never reads as an idle room; one behind a fault of its
+folder's is taken as there, and one whose name sits below a plain file
+as not. Whoever may write the node's data home so says what its room
+has in hand, and with that where runs needing cores are sent.
+Where it is told of one or finds one, the room
 is still its kernel's and only `takes` and `in_hand` are the record's,
 of none and left out where nobody keeps it: the record is a session's
 word, so its memory, pressure and limits are never read. Such a record
@@ -4641,17 +4654,19 @@ is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
 either way. One that isn't there, can't be read, is no record or is of
-another shape takes none too, and the node says why in its log, once
+another shape takes none too, and of one it is told of the node says
+why in its log, once
 when that begins or changes and once when the record reads again; a
 fault that differs from the last only in its numbers, as where the
-record stops reading, is the same fault. A
-node told of such a record no longer reads its
+record stops reading, is the same fault. Of one found its log says
+nothing. A
+node told of such a record or finding one no longer reads its
 own login's for its room, so that one gone stale no longer makes the
 room `null`; whose work is queued is still read from its own login's.
 A link another machine dialled measures by itself while the node
 doesn't answer it within five seconds, as while it restarts, and is
-told of no record: for that minute it says the room by its own
-login's, of none on a room.
+told of no record: for that minute it says the room by one found in
+its own data home, else by its own login's, of none on a room.
 Untold, the room is `null` where its own login's record is of another
 shape or unwritten for two minutes, since a harness that stopped is a
 fault no reading should hide; told or not, where the

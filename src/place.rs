@@ -71,9 +71,22 @@ pub fn queue() -> Option<PathBuf> {
 }
 
 /// Where a node told of no queue's record looks for one another account
-/// keeps, within the data home `data_home`.
-fn found_queue_in(_data_home: &Path) -> Option<PathBuf> {
-    None
+/// keeps, as a room's door does where the room's node and its worker
+/// share a data home: `queue.json` in mycelium's folder of what
+/// `XDG_DATA_HOME` names, or of `.local/share` under the home folder.
+/// Nowhere where that isn't named whole from the root.
+pub fn found_queue() -> Option<PathBuf> {
+    found_queue_in(&xdg("XDG_DATA_HOME", &[".local", "share"]))
+}
+
+/// Where a node told of no queue's record looks for one another account
+/// keeps, within the data home `data_home`: nowhere under one not named
+/// whole from the root, which would be read from wherever the node was
+/// started.
+fn found_queue_in(data_home: &Path) -> Option<PathBuf> {
+    data_home
+        .is_absolute()
+        .then(|| data_home.join("mycelium").join("queue.json"))
 }
 
 /// The status of the machine's disk guard, which says how full each disk
