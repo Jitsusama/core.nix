@@ -405,6 +405,23 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_brings_no_tie_to_a_receptor_that_fed_it_where_it_was() {
+        let ties = [
+            json!({"key": "tie:HARBOR~KELP01", "kind": "tie", "strength": 1.0}),
+            json!({"key": "tie:HARBOR~receptor:slack@skiff", "kind": "tie", "strength": 9.0}),
+            json!({"key": "tie:HARBOR", "kind": "tie", "ties": 1}),
+        ];
+        let leaving = brought("s-harbour", "HARBOR", &ties);
+        let keys: Vec<Option<&str>> = leaving.ties.iter().map(|tie| tie["key"].as_str()).collect();
+        assert_eq!(
+            keys,
+            [Some("tie:HARBOR~KELP01")],
+            "a tie to this machine's receptor is of no other machine, so it stays"
+        );
+        assert!(leaving.talk.is_some(), "and the cell's own talk still goes");
+    }
+
+    #[test]
     fn a_cell_brings_each_field_only_as_the_tie_kind_writes_it() {
         let folder = tempfile::tempdir().expect("a handover");
         let groups: Vec<String> = (0..70).map(|one| format!("crew.{one}")).collect();

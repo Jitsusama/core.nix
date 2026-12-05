@@ -299,6 +299,8 @@ pub(super) struct Found {
     pub refused: usize,
     /// Why, for the first few of them, each said once.
     pub why: Vec<String>,
+    /// The address of each cell a record of whose moved.
+    pub fed: BTreeSet<String>,
 }
 
 impl Found {
@@ -785,4 +787,5 @@ mod rest;
 mod source;
 #[cfg(test)]
 mod tests;
+mod tied;
 mod wait;

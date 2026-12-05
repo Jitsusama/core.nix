@@ -13,3 +13,9 @@ a module of `tests.rs` that shares its helpers:
   a count; what rested is taken up again only under a table that
   would still take it; and a node whose table says no source keeps
   `changes` alone, in the words one built before answered with.
+- `ties.rs`: the ties a find makes. A receptor is tied to each cell
+  a record of whose its find moved, once a find and at most once a
+  minute a cell, to no more cells than a cell brings ties, saying who,
+  when and how many; a feeding leaves its hour and its day as a
+  message does, and what a receptor found shows among the node's ties
+  and in no network woven of them.
