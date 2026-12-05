@@ -5728,14 +5728,6 @@ mod tests {
         Frame::Run { ask, run }
     }
 
-    /// What the other end holds of `quest`, which names no file.
-    fn holds_of(quest: &str) -> Frame {
-        Frame::Share(Say::Holds {
-            quest: quest.to_owned(),
-            files: BTreeMap::new(),
-        })
-    }
-
     /// The other end's ask for `file` of `quest`.
     fn want_of(quest: &str, file: &str) -> Frame {
         Frame::Share(Say::Want {
@@ -5766,8 +5758,8 @@ mod tests {
     }
 
     /// What the other end says that reads nothing a share brings and is
-    /// no answer: one of every such ask, the run naming no quest, with
-    /// the talks it follows and the carries it tells of.
+    /// no answer: one of every such ask, with the talks it follows and
+    /// the carries it tells of.
     fn reading_no_share() -> Vec<Frame> {
         let lend = Lend {
             budget: None,
@@ -5795,7 +5787,6 @@ mod tests {
                 held: "heron".to_owned(),
                 by: hold::end::Asker::Person,
             },
-            run_for(5, None),
             Frame::Unrun { ask: 5 },
             Frame::Lend { ask: 6, lend },
             Frame::Unlend { ask: 6 },
@@ -5841,6 +5832,9 @@ mod tests {
             steer_to(2),
             Frame::Update { ask: 3 },
             share("three"),
+            run_for(4, None),
+            share("four"),
+            Frame::Unrun { ask: 4 },
         ]
         .into_iter()
         .map(Ok)
@@ -5858,82 +5852,26 @@ mod tests {
                 Frame::Update { ask: 3 },
                 share("two"),
                 share("three"),
+                run_for(4, None),
+                Frame::Unrun { ask: 4 },
+                share("four"),
             ],
             "a steer follows the start said before it, which waited for its share, and \
-             then goes ahead of the shares after that start"
+             then goes ahead of the shares after that start; what stops a run follows \
+             the run, which waited for the shares before it"
         );
-    }
-
-    // The other end is taken to hold a quest only once it is heard to,
-    // so a run for that quest taken ahead of that word runs without
-    // the quest's scratch.
-    #[test]
-    fn a_run_waits_for_what_the_other_end_holds_of_its_quest_and_no_longer() {
-        let quest = "QEST-20261126-SKIFF1";
-        let other = |file: &str| want_of("QEST-20261204-LAGOON", file);
-        let mut queued: VecDeque<io::Result<Frame>> = [
-            other("one"),
-            holds_of(quest),
-            other("two"),
-            run_for(1, Some(quest)),
-            other("three"),
-        ]
-        .into_iter()
-        .map(Ok)
-        .collect();
-        let mut heard = Vec::new();
-        while let Some(next) = next_waiting(&mut queued) {
-            heard.push(next.expect("read"));
-        }
-        assert_eq!(
-            heard,
-            [
-                other("one"),
-                holds_of(quest),
-                run_for(1, Some(quest)),
-                other("two"),
-                other("three"),
-            ],
-            "the run waits until its quest is heard held, then goes ahead of the rest"
-        );
-    }
-
-    #[test]
-    fn a_run_waits_on_no_word_of_another_quest_nor_one_its_quests_file_came_before() {
-        let quest = "QEST-20261126-SKIFF1";
-        let run = run_for(1, Some(quest));
-        let piece = Frame::Share(Say::Piece {
-            quest: quest.to_owned(),
-            file: "one".to_owned(),
-            state: crate::share::settle::State::default(),
-            at: 0,
-            len: 9,
-            body: "aGFyYm91cg==".to_owned(),
-            mode: None,
-        });
-        for before in [
-            vec![holds_of("QEST-20261204-LAGOON")],
-            vec![piece, holds_of(quest)],
-        ] {
-            let mut queued: VecDeque<io::Result<Frame>> = before
-                .iter()
-                .cloned()
-                .chain([run.clone()])
-                .map(Ok)
-                .collect();
-            let next = next_waiting(&mut queued).expect("a frame").expect("read");
-            assert_eq!(
-                next, run,
-                "the run goes ahead of {before:?}: a file of its quest was asked for by an \
-                 end that had heard the quest held"
-            );
-        }
     }
 
     // Our council on #482: a carried session's start, or the handover
     // that lets its machine go, said behind shares and taken ahead of
     // them, finds the quest's files not yet written. A carry hands a
-    // quest's sessions on with the quest as it is then held here.
+    // quest's sessions on with the quest as it is then held here. And
+    // a run is judged by the ledgers of its quest and of the quests
+    // whose sessions hold the tree it runs in, whether it names one or
+    // not, which a share of any kind may write: the word of what the
+    // other end holds, its ask for a file, and the first file written
+    // of a record kept aside. Our council on #852 showed a run taken
+    // ahead of those running without its quest or refused its tree.
     #[test]
     fn what_shares_are_waited_on_by_keeps_its_place_behind_them() {
         let share = Frame::Share(Say::Want {
@@ -5956,6 +5894,13 @@ mod tests {
                 to: "dory".to_owned(),
                 checked: true,
             },
+            run_for(3, Some("QEST-20261126-SKIFF1")),
+            run_for(4, None),
+            Frame::Have {
+                messages: Vec::new(),
+                living: None,
+            },
+            Frame::Hello(realm("tern").hello()),
             Frame::Machine(Box::new(tern)),
         ] {
             let mut queued = VecDeque::from([Ok(share.clone()), Ok(waits.clone())]);
@@ -6012,7 +5957,19 @@ mod tests {
                 ask: 4,
                 reply: Err("refused".to_owned()),
             },
+            Frame::Patch {
+                session: "a".to_owned(),
+                set: serde_json::Map::new(),
+                unset: vec!["doing".to_owned()],
+                leases: None,
+                held: None,
+                started_by: None,
+            },
         ] {
+            assert!(
+                jumps_shares(&answer),
+                "{answer:?} is sent at once as it is said, as what is heard ahead is"
+            );
             let mut queued: VecDeque<io::Result<Frame>> =
                 [share.clone(), facts.clone(), share.clone(), answer.clone()]
                     .into_iter()
