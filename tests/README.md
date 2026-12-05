@@ -166,10 +166,13 @@ The rest of the tests sit beside the code they prove, in `src/`.
   saying that broke off told as the node's, a saying never read whole
   as not taken, an answer cut off or a taking that failed part way as
   one that may be taken, `found` and `sensed` given up on after a
-  stated wait with `sensed` ending 69, a cover past what a room holds
-  given up on by name, a worker socket left unasked for the realm its
-  process is held in said to be, and a real node's worker socket
-  taking a reading but for a line nested too deep, refused here
+  stated wait with `sensed` ending 69, a node that reads no saying
+  or never ends its answer given up on as one that says nothing is,
+  a cover or an answer past what either runs to read no further, a
+  worker socket left unasked for the realm its process is held in
+  said to be where that is why it failed, a line sixteen deep said
+  and one deeper refused here, and a real node's worker socket taking
+  a reading but for such a line
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

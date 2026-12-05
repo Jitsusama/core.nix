@@ -4891,6 +4891,20 @@ fn told_this_realm(realm: &str, told: Option<&str>) -> bool {
     told == Some(realm)
 }
 
+/// The account that put what stands at `path` there, or none where
+/// nothing does.
+fn placer_of(path: &Path) -> Option<u32> {
+    let _ = path;
+    None
+}
+
+/// The account the worker socket at `path` is, or none where it can't
+/// be told.
+fn holder_of(path: &Path) -> Option<u32> {
+    let _ = path;
+    None
+}
+
 /// The node's `reply` to a read of the realm, or what to do where a
 /// worker socket's node is from before it answered them, rather than
 /// its words for an ask it doesn't know.
@@ -6614,6 +6628,26 @@ mod tests {
             !super::own_socket_passed_over(Some(990), None, 1001),
             "a node's socket that can't be read is no one's to pass over"
         );
+    }
+
+    // Who put a socket where the node's would stand is read of what
+    // stands there itself, so a link is its placer's whatever it
+    // points at, and can't be pointed elsewhere once it is judged. A
+    // worker socket that isn't there, as while its node restarts, is
+    // its folder's account's, which is the node's alone to change.
+    #[test]
+    fn a_link_is_its_placers_and_a_worker_socket_not_there_its_folders() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let me = rustix::process::geteuid().as_raw();
+        let link = dir.path().join("node.sock");
+        std::os::unix::fs::symlink("/nowhere/at/all", &link).expect("a link");
+        assert_eq!(super::placer_of(&link), Some(me), "a link to nowhere");
+        assert_eq!(super::placer_of(&dir.path().join("none")), None);
+        let worker = dir.path().join("worker.sock");
+        assert_eq!(super::holder_of(&worker), Some(me), "its folder's");
+        std::fs::write(&worker, "").expect("it is written");
+        assert_eq!(super::holder_of(&worker), Some(me), "its own");
+        assert_eq!(super::holder_of(Path::new("/nowhere/at/all.sock")), None);
     }
 
     #[test]

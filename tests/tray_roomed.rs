@@ -346,8 +346,9 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
         "{why}"
     );
     // One that hangs up with the ask unread fails it as it is written
-    // or as its answer is read, whichever the hang-up beats: no end
-    // of an answer either way.
+    // or as its answer is read, whichever the hang-up beats, or ends
+    // the answer before it began where the system says no more of an
+    // ask left unread than that.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let worker = worker_gone(dir.path());
     let told = roomed(dir.path(), &worker, "work", &wants, "");
@@ -355,7 +356,8 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
     assert!(
-        why.contains("wasn't asked or didn't answer") && !why.contains("updating"),
+        (why.contains("wasn't asked or didn't answer") || why.contains("hung up before"))
+            && !why.contains("updating"),
         "{why}"
     );
 }

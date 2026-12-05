@@ -62,6 +62,25 @@ fn kept(stream: &UnixStream) {
     let _ = (&*stream).read_to_end(&mut rest);
 }
 
+/// Says a byte at a time to `stream` and never ends its line, until
+/// its client hangs up, or for [`KEPT`] where it never does.
+fn dripped(stream: &UnixStream) {
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .expect("its wait is bounded");
+    let began = Instant::now();
+    let mut heard = [0; 64];
+    while began.elapsed() < KEPT {
+        if (&*stream).write_all(b"a").is_err() {
+            return;
+        }
+        // The wait between two bytes is a wait for the client to go.
+        if matches!((&*stream).read(&mut heard), Ok(0)) {
+            return;
+        }
+    }
+}
+
 /// `count` lines a reader found, each a kibibyte and more, so a saying
 /// of a thousand is past what a socket holds unread.
 fn lines(count: usize) -> String {
@@ -148,12 +167,16 @@ fn an_answer_cut_off_or_a_taking_that_failed_part_way_may_be_taken() {
                 .expect("it is answered");
         });
         let worker = worker_serving(dir.path(), vec![answering]);
-        failed(dir.path(), &worker, &FOUND, &lines(3))
+        // A line nested too deep is never said, and is counted apart.
+        let found = format!("{}\n{}", lines(3), nested("[", "]", 16));
+        failed(dir.path(), &worker, &FOUND, &found)
     };
     let maybe = "the last saying, of 3, may be taken too";
     let why = said("{\"Ok\":{\"Found\":{\"moved\":");
     assert!(
-        why.contains("hung up part way through its answer") && why.contains(maybe),
+        why.contains("hung up part way through its answer")
+            && why.contains(maybe)
+            && why.contains("nested too deep: 1"),
         "{why}"
     );
     let why = said("{\"Err\":\"what was found couldn't be taken: its task ended\"}\n");
@@ -181,6 +204,142 @@ fn a_node_that_says_nothing_of_what_was_found_is_given_up_on() {
             && why.contains("the last saying, of 2, may be taken too"),
         "{why}"
     );
+}
+
+// A node that holds the connection and reads no saying is given up on
+// once the time to read one is over, and took nothing of it.
+#[test]
+fn a_node_that_reads_no_saying_is_given_up_on_as_not_taken() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (ended, ending) = std::sync::mpsc::channel::<()>();
+    let deaf: Served = Box::new(move |stream| {
+        // Held unread until the command has ended, which lets go of
+        // the other end, or for as long as any stand-in keeps one.
+        let _ = ending.recv_timeout(KEPT);
+        drop(stream);
+    });
+    let worker = worker_serving(dir.path(), vec![deaf]);
+    let began = Instant::now();
+    let why = failed(dir.path(), &worker, &FOUND, &lines(1024));
+    assert!(began.elapsed() < KEPT, "it waited until hung up on");
+    drop(ended);
+    assert!(
+        why.contains("didn't read a saying within 10s") && why.contains("not taken: 1024"),
+        "{why}"
+    );
+    assert!(!why.contains("may be taken"), "it took none of it: {why}");
+}
+
+// A wait is for an answer whole: a node that says a little at a time
+// and never ends its line is given up on as one that says nothing is.
+#[test]
+fn a_node_that_never_ends_its_answer_is_given_up_on() {
+    let ran = |words: &[&str], input: &str| {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dripping: Served = Box::new(|stream| {
+            asked(&stream);
+            dripped(&stream);
+        });
+        let worker = worker_serving(dir.path(), vec![dripping]);
+        let began = Instant::now();
+        let told = roomed(dir.path(), &worker, "work", words, input);
+        assert!(began.elapsed() < KEPT, "{words:?} waited until hung up on");
+        let why = String::from_utf8_lossy(&told.stderr).into_owned();
+        (told.status.code(), why)
+    };
+    std::thread::scope(|scope| {
+        let found = scope.spawn(|| ran(&FOUND, &lines(2)));
+        let sensed = scope.spawn(|| ran(&["sensed", "--cell", "7WRKR1"], ""));
+        let wants = scope.spawn(|| ran(&["receptors", "wants", "changes"], ""));
+        let (code, why) = found.join().expect("it ends");
+        assert_eq!(code, Some(1), "{why}");
+        assert!(
+            why.contains("didn't answer within 10s") && why.contains("may be taken"),
+            "{why}"
+        );
+        let (code, why) = sensed.join().expect("it ends");
+        assert_eq!(code, Some(69), "{why}");
+        assert!(why.contains("didn't answer within 4s"), "{why}");
+        let (code, why) = wants.join().expect("it ends");
+        assert_eq!(code, Some(1), "{why}");
+        assert!(why.contains("didn't answer within 4s"), "{why}");
+    });
+}
+
+// What a node says of what was found, or of what a cell senses, is
+// read no further than either could run: one that says more in one
+// line is told as that, and nothing it said is read as an answer.
+#[test]
+fn an_answer_longer_than_any_is_read_no_further() {
+    let ran = |words: &[&str], input: &str, most: usize| {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let endless: Served = Box::new(move |stream| {
+            asked(&stream);
+            // A reader that left part way through fails the write.
+            let _ = (&stream).write_all(&vec![b'a'; most + 1]);
+            kept(&stream);
+        });
+        let worker = worker_serving(dir.path(), vec![endless]);
+        let began = Instant::now();
+        let why = failed(dir.path(), &worker, words, input);
+        assert!(began.elapsed() < KEPT, "{words:?} waited until hung up on");
+        why
+    };
+    let why = ran(&FOUND, &lines(2), 1 << 20);
+    assert!(
+        why.contains("said more than 1048576 bytes in one line") && why.contains("may be taken"),
+        "{why}"
+    );
+    let why = ran(&["sensed", "--cell", "7WRKR1"], "", 16 << 20);
+    assert!(
+        why.contains("said more than 16777216 bytes in one line"),
+        "{why}"
+    );
+}
+
+/// A line a reader found whose `pad` field nests `deep` of what
+/// `open` and `close` hold a value in, so the line nests one deeper.
+fn nested(open: &str, close: &str, deep: usize) -> String {
+    format!(
+        "{{\"unit\":\"{TERN}/1\",\"fields\":{{\"draft\":\"no\"}},\"pad\":{}0{}}}",
+        open.repeat(deep),
+        close.repeat(deep)
+    )
+}
+
+// A line that nests its lists and objects sixteen deep is said, and
+// one a level deeper is refused here and never said, whichever of
+// the two it nests.
+#[test]
+fn a_line_nests_sixteen_deep_and_no_deeper() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let counting: Served = Box::new(|stream| {
+        let said = asked(&stream);
+        let lines = said["Found"]["lines"].as_array().map_or(0, Vec::len);
+        let took = json!({"Ok": {"Found": {
+            "moved": lines, "same": 0, "unwanted": 0, "refused": 0, "why": [],
+        }}});
+        (&stream)
+            .write_all(format!("{took}\n").as_bytes())
+            .expect("it is answered");
+    });
+    let worker = worker_serving(dir.path(), vec![counting]);
+    let found = [
+        nested("[", "]", 15),
+        nested("{\"a\":", "}", 15),
+        nested("[", "]", 16),
+        nested("{\"a\":", "}", 16),
+    ]
+    .join("\n");
+    let told = roomed(dir.path(), &worker, "work", &FOUND, &found);
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert_eq!(
+        String::from_utf8_lossy(&told.stdout),
+        "moved 2, same 0, unwanted 0, refused 2\n",
+        "{why}"
+    );
+    assert_eq!(told.status.code(), Some(1), "{why}");
+    assert!(why.contains("a line nests no deeper than 16"), "{why}");
 }
 
 // A lane whose node hangs up on its ask, or says nothing to it, has
@@ -219,6 +378,21 @@ fn a_lane_whose_node_goes_or_says_nothing_ends_69() {
         let why = waited.join().expect("it ends");
         assert!(why.contains("didn't answer within 5s"), "{why}");
     });
+    // A refusal the node left before it hung up, its ask unread, is
+    // the one told, whichever of the two the command's write met.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let refusing: Served = Box::new(|stream| {
+        (&stream)
+            .write_all(b"{\"Err\":\"this account isn't the one it answers\"}\n")
+            .expect("it refuses");
+    });
+    let worker = worker_serving(dir.path(), vec![refusing]);
+    let told = roomed(dir.path(), &worker, "work", &waits, "");
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(
+        why.contains("this account isn't the one it answers") && !why.contains("Broken pipe"),
+        "{why}"
+    );
 }
 
 // A cover is read no further than a room's could run: a node, or
@@ -234,7 +408,24 @@ fn a_cover_longer_than_a_room_holds_is_given_up_on_by_name() {
         let _ = (&stream).write_all(&vec![b'a'; (4 << 20) + 1]);
         kept(&stream);
     });
-    let worker = worker_serving(dir.path(), vec![endless]);
+    // A cover as long as the bound, before its line's end, is one.
+    let longest: Served = Box::new(|stream| {
+        asked(&stream);
+        let mut cover = b"{\"Ok\":{\"Wanted\":{\"units\":[]}}}".to_vec();
+        cover.resize(4 << 20, b' ');
+        cover.push(b'\n');
+        (&stream).write_all(&cover).expect("it is answered");
+    });
+    let worker = worker_serving(dir.path(), vec![longest, endless]);
+    let told = roomed(
+        dir.path(),
+        &worker,
+        "work",
+        &["receptors", "wants", "changes"],
+        "",
+    );
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(told.status.success() && told.stdout.is_empty(), "{why}");
     let why = failed(dir.path(), &worker, &["receptors", "wants", "changes"], "");
     assert!(
         why.contains("said more than 4194304 bytes in one line") && !why.contains("updating"),
@@ -266,6 +457,21 @@ fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
                 && why.contains("no node answers at"),
             "{words:?}: {why}"
         );
+    }
+    // One told no realm at all is told that.
+    let told = roomed(dir.path(), &worker, "", &FOUND, &lines(1));
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(why.contains("MYCELIUM_REALM names no realm"), "{why}");
+    // A run that ends before any socket is asked, or asks none, has
+    // no failure for it to explain.
+    let unasked: [&[&str]; 2] = [
+        &["receptors", "wants", "NOT-A-SOURCE"],
+        &["balance", "--hours", "24"],
+    ];
+    for words in unasked {
+        let told = roomed(dir.path(), &worker, "play", words, "");
+        let why = String::from_utf8_lossy(&told.stderr).into_owned();
+        assert!(!why.contains("wasn't asked"), "{words:?}: {why}");
     }
     // One that names the node's socket itself asked for no worker
     // socket, and is told nothing of one.

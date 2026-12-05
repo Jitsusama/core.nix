@@ -8,12 +8,19 @@ use std::process::{Command, Output, Stdio};
 
 /// Runs `mycelium --realm work` and `words` with `input` on its input,
 /// told the worker socket `worker` and that it is held in the realm
-/// `told`, as a room's lanes and its reader are. The only node's
+/// `told`, as a room's lanes and its reader are, or told no realm
+/// where `told` is empty. The only node's
 /// socket in its reach is one standing in `dir`: where the tests
 /// themselves run in a session, that session's own is named to it by
 /// no variable.
 pub fn roomed(dir: &Path, worker: &Path, told: &str, words: &[&str], input: &str) -> Output {
-    let mut running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    if told.is_empty() {
+        command.env_remove("MYCELIUM_REALM");
+    } else {
+        command.env("MYCELIUM_REALM", told);
+    }
+    let mut running = command
         .args(["--realm", "work"])
         .args(words)
         .env("HOME", dir)
@@ -21,7 +28,6 @@ pub fn roomed(dir: &Path, worker: &Path, told: &str, words: &[&str], input: &str
         .env("XDG_STATE_HOME", dir)
         .env_remove("AGENTS_RUNTIME_DIR")
         .env("MYCELIUM_WORKER_SOCKET", worker)
-        .env("MYCELIUM_REALM", told)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
