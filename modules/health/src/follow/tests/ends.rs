@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::follow::run::STOP_HEARD_WITHIN;
-use crate::signals::ended_within;
+use crate::signals::{WRITES_WITHIN, ended_within};
 use crate::source::tests::marks_of;
 
 #[test]
@@ -29,13 +29,20 @@ fn an_end_stuck_past_its_kill_holds_health_only_its_bound() {
         );
         let _ = ended.send((returned, since.elapsed()));
     });
-    // Long enough for a loaded builder, short of a hang: a whole system's
-    // build at load 55 left this thread unscheduled past a second's wait.
+    // Only a guard against a hang, long enough for a loaded builder: a
+    // whole system's build at load 55 left this thread unscheduled past a
+    // second. How long the end held health is the thread's own measure.
     let took = waited.recv_timeout(within + Duration::from_secs(30));
     assert!(
         took.as_ref()
             .is_ok_and(|(returned, took)| !returned && *took >= within),
         "an end that never returns held health {took:?}, its bound {within:?}"
+    );
+    // Short of the bound health's own end waits by, so an end held by that
+    // bound in place of its own fails here.
+    assert!(
+        took.as_ref().is_ok_and(|(_, took)| *took < WRITES_WITHIN),
+        "an end bound by {within:?} held health {took:?}, as long as health's own {WRITES_WITHIN:?}"
     );
     crate::source::tests::assert_marked(
         "a follower left running",
