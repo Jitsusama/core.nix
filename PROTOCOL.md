@@ -2570,16 +2570,24 @@ session says of itself:
   as `tern doesn't say it keeps the fence a carried session ran in,
   or its node is too old to say, so it may start this one strictly
   fenced, and it declares that no agent's session starts strictly
-  fenced there`. Where `to` says it, an unfenced session, or one
-  whose fence can't be told, is refused there still, since its
-  arrival declares no agent fence for that node to keep, as `tern
-  keeps only the fence a carried session's arrival declares, and
-  this one's declares no agent fence, so where no person works there
-  it starts ...`. Whether a person works at `to` is its node's alone
-  to know, and nothing a machine says tells it, so each is judged as
-  one where none may: a machine a person works at whose node is too
-  old to say the word is refused so until it is updated, and an
-  unfenced session is refused one whose strict fence holds no agent.
+  fenced there`. Where `to` says it, what an unfenced session meets
+  there turns on whether a person works at `to`, which is read only
+  as its node last said `attended` (The Socket). Where it says
+  `true`, the session goes, since that person's link's end starts
+  its arrival as theirs. Where it says `false`, a carry a node is
+  asked to make has the arrival declare the agent fence, which that
+  node keeps, and the session is judged, and its carry kept, as one
+  running in that fence; a node easing itself passes `to` over for
+  it, as `... so with no person working there it starts ...`. Where
+  it doesn't say, as a node too old to or one whose
+  link's end measures alone, it is read as neither and the session
+  is refused, as `tern keeps only the fence a carried session's
+  arrival declares, and this one's declares no agent fence, and tern
+  doesn't say whether a person works there, or its node is too old
+  to say, so it may start ...`. A session whose fence can't be told
+  is refused there whoever works at `to`. A machine a person works at
+  whose node is too old to say `arrives_as_declared` is refused a
+  fenced session until it is updated.
   A node
   easing itself never chooses a machine refused for its fence's
   `runs`, the fence the session would start in or the strict one its

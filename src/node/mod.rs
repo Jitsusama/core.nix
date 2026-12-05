@@ -10853,6 +10853,10 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::kept_as_lent) {
             return Err(carried_starts_nowhere(to));
         }
+        // An unfenced one bound where its node says no person works
+        // arrives declaring the agent fence, so it is judged, and its
+        // carry kept, as one running in that from here on.
+        let kind = ground::arrives_declaring(kind, there.as_ref());
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
