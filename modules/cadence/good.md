@@ -119,11 +119,23 @@ holding a space, as one broken across two lines does, is counted too.
 ## World Cells Here
 
 - Measures: `world-here`
-- Target: 0 busy World cells on this machine while a World node is live; with none live the
-  count is shown and not judged.
+- Target: none, shown and never judged. It was held to none while a World node was live, which
+  nobody could reach: the busy World cells here are his own attended windows and the sessions
+  that must run here.
 - Joel, 23 Nov 17:52: "i want to distribute load until we have the cloud ready"
-- Over costs him: World work loading the machine he works at while a node made for it sits
-  idle, as 30 cells did here and none on the node on the evening of 27 November.
+- Over costs him: nothing judged. The count shows him World work on the machine he works at
+  beside what the World nodes carry, as 30 cells did here and none on the node on the evening
+  of 27 November.
+
+## Heavy Runs Started Here
+
+- Measures: `heavy-here`
+- Target: 0 builds or VM checks that the harness's queue gave a turn on this machine, ran a
+  minute or more and ended in the last hour. A run is counted in the hour it ends, one that
+  only sends its work elsewhere is left out, and one started outside the queue is in no record.
+- Joel, 3 Dec 23:53: "we should not be building fuck all on this machine."
+- Over costs him: a build or a gate taking the cores and memory of the machine he types at,
+  while rooms and lent builders made for it stand ready.
 
 ## Merge to On
 

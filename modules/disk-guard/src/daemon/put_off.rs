@@ -14,7 +14,9 @@ pub(super) enum Turn {
     /// Asked, as nothing puts it off.
     Asked,
     /// Asked as owed, being put off at its last turn: one of the two owed
-    /// longest, or reached before two asks went unanswered.
+    /// longest, reached before two asks went unanswered, or reached while
+    /// those owed asks gone unanswered and the two owed longest still to
+    /// be asked come to fewer than two.
     Owed,
     /// Put off, and told of in the log, by the two units whose silence
     /// put it off, when `named`.
@@ -22,12 +24,15 @@ pub(super) enum Turn {
 }
 
 /// The asks of a step gone unanswered, by the units they were of, in
-/// order, and the two writers owed their asks longest, who are asked
-/// whatever goes unanswered.
+/// order; those of the two writers owed their asks longest, who are
+/// asked whatever goes unanswered, still to be asked; the writers asked
+/// as owed; and how many of their asks went unanswered.
 #[derive(Debug)]
 pub(super) struct Silences {
     units: Vec<String>,
     served: Vec<String>,
+    asked_owed: Vec<String>,
+    unanswered_owed: usize,
 }
 
 impl Silences {
@@ -46,11 +51,16 @@ impl Silences {
         Self {
             units: Vec::new(),
             served,
+            asked_owed: Vec::new(),
+            unanswered_owed: 0,
         }
     }
 
     /// Notes that the ask of `unit` went unanswered.
     pub(super) fn missed(&mut self, unit: &str) {
+        if self.asked_owed.iter().any(|asked| asked == unit) {
+            self.unanswered_owed += 1;
+        }
         self.units.push(unit.to_owned());
     }
 }
@@ -71,22 +81,35 @@ pub(super) fn owed_since(memory: &Memory, unit: &str) -> Option<f64> {
 /// afresh, or an error of its own unit's, so it holds back no other.
 ///
 /// The two owed their asks longest are asked whatever else went
-/// unanswered, so a step waits out four asks at most however many
-/// writers are frozen. The rest owed are put off again, each keeping
+/// unanswered, and the rest owed are asked too while the owed asks gone
+/// unanswered and those two still to be asked come to fewer than two,
+/// so a step waits out four asks at most however many writers are
+/// frozen, yet an owed writer waits no step behind owed asks answered,
+/// which cost no wait. The rest owed are put off again, each keeping
 /// when it was first put off, so no count of units that never answer,
 /// nor a step come late, holds one for good: each put off since, or
 /// asked and put off once more, is served after it.
 ///
 /// A writer is told of the first time it's put off while the manager is
 /// away, by the two whose silence put it off.
-pub(super) fn turn_for(memory: &mut Memory, unit: &str, silences: &Silences, tick: &Tick) -> Turn {
+pub(super) fn turn_for(
+    memory: &mut Memory,
+    unit: &str,
+    silences: &mut Silences,
+    tick: &Tick,
+) -> Turn {
     let last = memory.put_off.get(unit).copied();
     let owed = matches!(last, Some(PutOff::Owed(_)));
-    let served = silences.served.iter().any(|longest| longest == unit);
-    if silences.units.len() < 2 || (owed && served) {
+    let serving = silences.served.iter().position(|longest| longest == unit);
+    let spare = silences.unanswered_owed + silences.served.len() < 2;
+    if silences.units.len() < 2 || (owed && (serving.is_some() || spare)) {
         if !owed {
             return Turn::Asked;
         }
+        if let Some(index) = serving {
+            silences.served.remove(index);
+        }
+        silences.asked_owed.push(unit.to_owned());
         memory.put_off.insert(unit.to_owned(), PutOff::Told);
         return Turn::Owed;
     }
@@ -134,6 +157,12 @@ mod tests {
 
     const UNIT: &str = "disk-guard-freeze-900.scope";
 
+    /// Two writers owed longer than `UNIT`, still to be asked.
+    const LONGER: [&str; 2] = [
+        "disk-guard-freeze-1000.scope",
+        "disk-guard-freeze-1100.scope",
+    ];
+
     fn at(monotonic: f64) -> Tick {
         Tick {
             wall: 0.0,
@@ -148,13 +177,16 @@ mod tests {
     }
 
     /// The asks of a step gone unanswered, `count` of them, of the writers
-    /// 700, 800 and 1100 in turn, with `served` the two owed longest.
+    /// 700, 800 and 1100 in turn, none asked as owed, with `served` those
+    /// of the two owed longest still to be asked.
     fn silences(count: usize, served: &[&str]) -> Silences {
         let units = [700, 800, 1100][..count].iter().copied().map(unit);
         let served = served.iter().copied().map(str::to_owned).collect();
         Silences {
             units: units.collect(),
             served,
+            asked_owed: Vec::new(),
+            unanswered_owed: 0,
         }
     }
 
@@ -176,7 +208,8 @@ mod tests {
         // the log for as long as the manager stays away.
         let mut memory = Memory::default();
         let mut turn = |count, served: &[&str], seconds| {
-            turn_for(&mut memory, UNIT, &silences(count, served), &at(seconds))
+            let mut silent = silences(count, served);
+            turn_for(&mut memory, UNIT, &mut silent, &at(seconds))
         };
         assert_eq!(turn(1, &[], 40.0), Turn::Asked, "put off after one silence");
         let named = Some((unit(700), unit(800)));
@@ -197,13 +230,44 @@ mod tests {
         // it's passed over, it would never come to be owed longest.
         let mut memory = Memory::default();
         memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
-        let passed_over = turn_for(&mut memory, UNIT, &silences(2, &[]), &at(70.0));
+        let mut longer = silences(2, &LONGER);
+        let passed_over = turn_for(&mut memory, UNIT, &mut longer, &at(70.0));
         let untold = Turn::PutOff { named: None };
         assert_eq!(passed_over, untold, "asked though not owed longest");
         let kept = memory.put_off[UNIT];
         assert_eq!(kept, PutOff::Owed(10.0), "served behind those since");
-        let served = turn_for(&mut memory, UNIT, &silences(2, &[UNIT]), &at(100.0));
+        let mut longest = silences(2, &[UNIT]);
+        let served = turn_for(&mut memory, UNIT, &mut longest, &at(100.0));
         assert_eq!(served, Turn::Owed, "not asked once owed longest");
+        assert!(longest.served.is_empty(), "still to be asked once asked");
+    }
+
+    #[test]
+    fn a_writer_owed_waits_behind_no_owed_ask_answered() {
+        // An answered ask costs no wait, so a writer put off behind two
+        // owed asks answered would stay frozen a step for nothing; one
+        // put off before two asks go unanswered, for less than the
+        // manager's silence.
+        let mut memory = Memory::default();
+        memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
+        let mut one = silences(1, &LONGER);
+        let alone = turn_for(&mut memory, UNIT, &mut one, &at(70.0));
+        assert_eq!(alone, Turn::Owed, "put off behind one silence");
+        memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
+        let mut answered = silences(2, &[]);
+        let behind = turn_for(&mut memory, UNIT, &mut answered, &at(70.0));
+        assert_eq!(behind, Turn::Owed, "put off behind owed asks answered");
+        // Each owed ask gone unanswered, or still to be made of the two
+        // owed longest, spends one of the two a step waits out past the
+        // first silences.
+        let mut spent = silences(2, &LONGER[..1]);
+        spent.asked_owed.push(unit(1200));
+        spent.missed(&unit(1200));
+        memory.put_off.insert(UNIT.to_owned(), PutOff::Owed(10.0));
+        let full = turn_for(&mut memory, UNIT, &mut spent, &at(70.0));
+        let untold = Turn::PutOff { named: None };
+        assert_eq!(full, untold, "asked past four in a step");
+        assert_eq!(spent.unanswered_owed, 1, "an owed ask's silence uncounted");
     }
 
     #[test]
@@ -244,10 +308,11 @@ mod tests {
         forget(&mut memory, &still);
         let owed = memory.put_off.get(UNIT);
         assert_eq!(owed, Some(&PutOff::Owed(40.0)), "an owed ask forgotten");
-        let asked = turn_for(&mut memory, UNIT, &silences(2, &[UNIT]), &at(70.0));
+        let mut longest = silences(2, &[UNIT]);
+        let asked = turn_for(&mut memory, UNIT, &mut longest, &at(70.0));
         assert_eq!(asked, Turn::Owed, "an owed ask not asked");
         forget(&mut memory, &still);
-        let fresh = turn_for(&mut memory, UNIT, &silences(2, &[]), &at(100.0));
+        let fresh = turn_for(&mut memory, UNIT, &mut silences(2, &[]), &at(100.0));
         let named = Some((unit(700), unit(800)));
         assert_eq!(fresh, Turn::PutOff { named }, "untold once answered again");
     }
