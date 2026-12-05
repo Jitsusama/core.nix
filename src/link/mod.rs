@@ -10407,6 +10407,100 @@ mod tests {
         );
     }
 
+    /// The presence `store` holds of `session`, if it holds one.
+    fn held_of(store: &Memory, session: &str) -> Option<store::Presence> {
+        store
+            .presences()
+            .into_iter()
+            .find(|presence| presence.session == session)
+    }
+
+    /// Starts `session` on `home` and waits until `far`, a worker it
+    /// links, holds it: a home tells a worker each of its own, and an
+    /// end is said ahead of a presence, so whatever `home` held to end
+    /// at `far` as the session started has ended there by then.
+    async fn told_past(home: &Memory, far: &Memory, session: &str) {
+        home.start_here(session, json!({"session": session, "groups": []}), true);
+        until(far, |store| held_of(store, session).is_some()).await;
+    }
+
+    #[tokio::test]
+    async fn a_workers_stub_stands_through_a_drop_of_its_link_shorter_than_the_hold() {
+        // Proves the stub a home node told a worker of another worker's
+        // session stands where that session's link drops and comes back
+        // within the hold: it is neither ended nor told as anything but
+        // a stub naming its machine, in between or after. On 5 December
+        // each room's sessions ended and began again at every other
+        // room as its node took a newer build in place, its link down
+        // seven seconds. And that it goes no further: a machine linked
+        // while the link is down isn't told it, and one out of reach
+        // past the hold ends at the first look after.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
+        let lane = |session: &str| json!({"session": session, "groups": []});
+        kestrel.start_here("kest01", lane("kest01"), true);
+        wren.start_here("wren01", lane("wren01"), true);
+        let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        let (_, wrens_end) = home_linked(&skiff, &wren, "wren", true, dir.path());
+        until(&kestrel, |store| held_of(store, "wren01").is_some()).await;
+        let told = held_of(&kestrel, "wren01").expect("the stub, told");
+        let out_of_reach = |store: &Memory, session: &str| {
+            held_of(store, session).is_some_and(|held| held.unreachable_since.is_some())
+        };
+
+        wrens_end.abort();
+        until(&skiff, |store| out_of_reach(store, "wren01")).await;
+        told_past(&skiff, &kestrel, "home01").await;
+        assert_eq!(
+            held_of(&kestrel, "wren01").as_ref(),
+            Some(&told),
+            "the stub didn't stand as its session's link dropped"
+        );
+        // A machine linked meanwhile was never told it, so it has no
+        // stub to stand.
+        let tern = Memory::default();
+        let _to_tern = home_linked(&skiff, &tern, "tern", true, dir.path());
+        until(&tern, |store| held_of(store, "home01").is_some()).await;
+        until(&tern, |store| held_of(store, "kest01").is_some()).await;
+        assert_eq!(
+            held_of(&tern, "wren01"),
+            None,
+            "a machine linked as the link was down is told of its session"
+        );
+
+        let _to_wren = home_linked(&skiff, &wren, "wren", true, dir.path());
+        until(&skiff, |store| {
+            held_of(store, "wren01").is_some() && !out_of_reach(store, "wren01")
+        })
+        .await;
+        told_past(&skiff, &kestrel, "home02").await;
+        assert_eq!(
+            held_of(&kestrel, "wren01"),
+            Some(told),
+            "the stub moved as its session's link came back"
+        );
+        assert!(
+            kestrel.gone().iter().all(|gone| gone.session != "wren01"),
+            "the stub ended in between: {:?}",
+            kestrel.gone()
+        );
+
+        // One out of reach nearly the hold already stands only until
+        // the hold is spent, with nothing moving to say so.
+        skiff
+            .put_presence("ospr01", "osprey", &lane("ospr01"))
+            .expect("a memory store puts");
+        skiff.mark_worker("osprey", true);
+        until(&kestrel, |store| held_of(store, "ospr01").is_some()).await;
+        let nearly = i64::try_from(ENDS_AFTER.as_millis()).expect("a few seconds") - 300;
+        store::out_of_reach(&skiff, "osprey", now() - nearly, None);
+        until(&kestrel, |store| held_of(store, "ospr01").is_none()).await;
+        assert!(
+            held_of(&kestrel, "wren01").is_some(),
+            "the stub of a session in reach went with it"
+        );
+    }
+
     #[tokio::test]
     async fn a_home_end_counts_what_it_sends_a_worker_for_another_worker() {
         // Proves a home machine's links say what of their bytes went
