@@ -197,7 +197,7 @@ fn orchestrators<'a>(
 /// Adds to `note` each of `lines` as its own line past the note's room,
 /// so it crowds out no finding, and after them how many late findings
 /// were `put` to hubs, if any.
-fn said_beside(note: &mut String, lines: impl Iterator<Item = &String>, put: usize) {
+fn said_beside<'a>(note: &mut String, lines: impl Iterator<Item = &'a String>, put: usize) {
     for line in lines {
         note.push_str("- ");
         note.push_str(line);
