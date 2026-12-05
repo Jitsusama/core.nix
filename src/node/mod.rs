@@ -17062,6 +17062,133 @@ mod tests {
         );
     }
 
+    /// A dial to a worker over a pipe: [`Piped`], its machine one a
+    /// provider lent.
+    #[derive(Clone)]
+    struct PipedToWorker(Piped);
+
+    impl Dial for PipedToWorker {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let dialled = self.0.dial(realm);
+            async move {
+                let connection = dialled.await?;
+                Ok(Connection {
+                    worker: true,
+                    ..connection
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.0.machine()
+        }
+    }
+
+    // Our round on what waits as a node ends a link itself (F18): the
+    // link's own tests drop a bare link, and this is the node's way to
+    // it. A worker's line leaves with a message waiting that the
+    // worker's next link won't say again, said more than a minute
+    // before, and its machine leaves the realm; the line put back,
+    // its sender's presence comes and the message is taken.
+    #[tokio::test]
+    async fn what_waits_for_a_worker_whose_line_leaves_is_taken_once_the_line_is_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let dial = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let near_store = Memory::default();
+        let keep = |named| {
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            tokio::spawn(keep_linked(
+                Arc::new(dial.clone()),
+                near_store.clone(),
+                membership,
+                (None, starting_in(dir.path()), Refusals::default()),
+                Whose::Given(named),
+                || false,
+            ))
+        };
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+        let lives = |session: &str, address: &str| {
+            let at = jiff::Timestamp::now().to_string();
+            json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working", "at": at})
+        };
+        let kept = |store: &Memory, session: &str| {
+            let kept = store.presences();
+            kept.iter().any(|one| one.session == session)
+        };
+
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = keep(named);
+        near_store.start_here("hub001", lives("hub001", "WCJQSG"), true);
+        comes("tern hears whom the message is for", &|| {
+            kept(&far_store, "hub001")
+        })
+        .await;
+        let said = jiff::Timestamp::now().as_millisecond() - 90_000;
+        let id = format!("{said}-SAK9FZ-1-1");
+        far_store.send_here(
+            &id,
+            json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        );
+        let waits = format!("said {id} as SAK9FZ");
+        comes("the message waits for its sender's presence", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(&waits))
+        })
+        .await;
+
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+        assert_eq!(linked, Linked::Unnamed);
+        assert_eq!(near_store.message(&id), None, "it waits still");
+
+        let (_naming, named) = link::discovery::naming(2);
+        let _keeping = keep(named);
+        far_store.start_here("sak9fz", lives("sak9fz", "SAK9FZ"), true);
+        comes("it is taken once its sender's presence comes", &|| {
+            near_store.message(&id).is_some()
+        })
+        .await;
+    }
+
     #[tokio::test]
     async fn a_refusal_said_once_the_link_came_up_isnt_kept() {
         let dir = tempfile::tempdir().expect("a temporary folder");

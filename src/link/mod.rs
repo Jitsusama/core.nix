@@ -12806,8 +12806,13 @@ mod tests {
         // Neither end hangs up: the node drops the link where it is.
         skiff_end.abort();
         let _ = skiff_end.await;
+        // Our round (F17): a node that stops drops its links the same
+        // way, so the line says no more than holds then too.
         let line = said_holding("of its messages waiting for a presence").await;
-        assert!(line.contains(&waits), "what is kept: {line}");
+        assert!(
+            line.contains(&waits) && line.contains("this node keeps while it runs"),
+            "what is kept: {line}"
+        );
 
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening("tern")).await;
@@ -12817,7 +12822,8 @@ mod tests {
 
     // And where no link comes for it, it is let go at its own time
     // and said, as one a link left as it dropped is: the machine's
-    // watch is handed it.
+    // watch is handed when it came, not when the link was dropped
+    // (our round, F20), so half a minute lies between the two here.
     #[tokio::test(start_paused = true)]
     async fn what_waited_as_the_node_ended_a_link_is_let_go_at_its_own_time() {
         let skiff = Memory::default();
@@ -12834,15 +12840,23 @@ mod tests {
         says(&mut far_writing, &opening("tern")).await;
         says(&mut far_writing, &[message]).await;
         said_holding(&format!("said {waits} as SAK9FZ")).await;
+        let came = tokio::time::Instant::now();
+        tokio::time::sleep(Duration::from_secs(30)).await;
         skiff_end.abort();
         let _ = skiff_end.await;
 
-        tokio::time::sleep(waiting::WAITS_FOR + LOOK_EVERY * 2).await;
-        let line = said_holding("and no link with it stood").await;
-        assert!(line.contains(&waits), "what was let go: {line}");
+        let let_go = || {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("and no link with it stood"))
+                .collect::<Vec<_>>()
+        };
+        tokio::time::sleep_until(came + waiting::WAITS_FOR - LOOK_EVERY).await;
+        assert_eq!(let_go(), Vec::<String>::new(), "before its time is up");
+        tokio::time::sleep(LOOK_EVERY * 3).await;
+        let said = let_go();
         assert!(
-            skiff.take_waited("tern", None).is_empty(),
-            "one let go is kept still"
+            said.len() == 1 && said[0].contains(&waits),
+            "what was let go, at its own time: {said:?}"
         );
     }
 
