@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The merge train: heads whose review said yes merge into main as one, on
-# one run of the Linux checks over main and every rider together. On 16
+# one run of the checks a merge waits for over main and every rider
+# together. On 16
 # November 2026 each merge sent every other open change back to rebase and
 # build its checks again, about 20 minutes each, so five changes ready at
 # once took over an hour and a half to land.
@@ -34,15 +35,18 @@
 # and takes no other, since anyone who can push a branch could push a
 # train dated as no landing allows, or under another's name. The tip is pushed as train/<its
 # first twelve>, so a builder can fetch it, and said on the last line.
-# Build every check the gate asks for there:
+# Build every check the gate asks of a merge there:
 #
-#   nix-offload there github:Jitsusama/mycelium/TIP checks.x86_64-linux.mycelium ...
+#   nix-offload there github:Jitsusama/mycelium/TIP checks.x86_64-linux.merge-gate-holds ...
 #
 # land asks main's own merge gate whether the tip may merge (it holds main
-# and every check passed at it), then moves main to it without forcing, so
-# it goes only if main hasn't moved since. Each rider's head is then in
-# main, and its change reads merged so long as that is still its head. The
-# train's branch goes. Where main moved first, make the train again on it.
+# and every check a merge waits for passed at it), then moves main to it
+# without forcing, so it goes only if main hasn't moved since. Each rider's
+# head is then in main, and its change reads merged so long as that is
+# still its head. The train's branch goes. Where main moved first, make the
+# train again on it. The gate names the checks it left for main: build
+# them there next, and say main may be taken only once merge-gate.sh
+# --after says so.
 #
 # Run main's own copy, as the gate is run, so no branch can loosen it:
 #
