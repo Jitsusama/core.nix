@@ -595,7 +595,19 @@ same code, each line a JSON value:
    `Machine` is ever taken ahead, so those are heard in the order they
    were said, a `Steer` after the `Start` of the session it is to, and
    one that keeps its place holds those said after it: a `Steer` said
-   after a `Run` or a `Start` waits for the shares before that one. Between
+   after a `Start` waits for the shares before that one. A `Run` alone
+   is passed. Where it is that first frame and a `Share` is said
+   before it, the first after it that is no `Share`, `Machine`, `Run`,
+   `Unrun` or `Unlend` goes ahead of them all if it is a `Steer`, a
+   `Follow`, a `Carries` or what the sending end says of its sessions
+   and its answers: a run begins no session a steer could be to, a
+   steer is written for its session to read in its own time whoever
+   asks it, a link says its `Follow` and `Carries` by itself, and a
+   `Started` kept waiting is given up on. A `Run` with no `Share`
+   before it is taken in its turn. Every other ask follows the `Run`, as the
+   `Unrun` that stops it does though it is looked past, and nothing
+   passes the first `Machine` an end says, nor a later one while a
+   worker refuses what that end asks, as above. Between
    two ends that both say `facts`, an end that has heard nothing at all
    for three minutes by the wall clock ends the link, so one left from
    before its machine slept gives way to its dialler's new one. Any end
