@@ -14,6 +14,14 @@
 //! a run's load passes with its asker. Answers that named no machine are
 //! left as they were, starts and asks alike.
 //!
+//! A run fills no room, so its node weighs it keeping to nothing, and
+//! its record says so. Such an answer that was no start is answered
+//! again by the candidate keeping to nothing too, or every run kept
+//! among rooms to fill would count as answered elsewhere. An ask kept
+//! before rooms were filled reads the same and is answered the same; a
+//! start kept then is answered filling one, since that is the change a
+//! replay is asked about.
+//!
 //! An answer the rules placing work now would no longer give under the
 //! weights that gave it, as a worker refusing work that names none, is
 //! left as it was and counted apart, neither a start nor an ask: what
@@ -33,7 +41,7 @@ use crate::placements::Record;
 
 /// The name of what a replay means. A new definition gets a new name, so
 /// lines kept under an old one are never read as the new.
-pub const MEASURES: &str = "replay/2";
+pub const MEASURES: &str = "replay/3";
 
 /// What placing kept work again under other weights says.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,7 +114,16 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
             replayed.push(record.clone());
             continue;
         }
-        let decision = decide(weights);
+        // A run fills no room, so its node weighed it keeping to nothing:
+        // answered again filling one, every run kept among rooms to fill
+        // would read as answered elsewhere. A start kept before rooms
+        // were filled is still replayed filling one.
+        let as_weighed = Weights {
+            keeps: None,
+            ..*weights
+        };
+        let unfilled = !record.start && record.decision.weights.keeps.is_none();
+        let decision = decide(if unfilled { &as_weighed } else { weights });
         let drawn = draws(&decision, kept);
         let change = Change {
             at: record.at.clone(),
