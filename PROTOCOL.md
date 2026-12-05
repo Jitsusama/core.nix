@@ -6358,6 +6358,35 @@ this, which writes the file itself, keeps it. A node from before this
 answers `{"Err": "not an ask of the worker socket: ..."}`, which this
 one never answers to `{"Leases": {...}}`, whatever its `leases`
 holds, so those words tell a harness to go on writing the file.
+`{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
+<bool>}}` names the command the hold its asker runs in, found as
+`EndOwn` finds it, starts with next, as its
+program writes `<id>.again` where it may write in the held folder,
+which a worker's session may not: answered `{"Ok": {"Named": {"held":
+"<id>"}}}`, or `{"Err": "why"}` where the process runs in no hold
+here or in more than one, the command names no program, is over 64
+words or 8 KiB in all or holds a NUL, the ask holds a field it
+doesn't know, or the file can't be written. Any process below the
+hold's program may ask, as any may end it, and the one judged is the
+one that connected: where the node can't read when it started, as on
+a Mac, or reads another start once its hold is found, it names none.
+It is written whole as the program's own word, so a command named in
+`<id>.next` still wins, and it starts through the hold's launcher as
+that hold's command does. It is refused where the node's sessions
+run as its own account: a hold of pi there starts within no more
+than the word that has pi fence itself, which fences no other
+command, and its program may write `<id>.again` itself. And it is
+refused of any hold but one this node said it started in the agent
+fence, by its own word in `<id>.fenced`: a hold it said no fence of
+may be one a terminal started with no launcher, and one it says is
+strict may have been started looser, its session saying strict
+since, so a command named for either could start within less than
+the hold's session runs in. With
+`at_once`, the hold's wake is written
+too, so its program's next exit as parked starts it again at once;
+that wake stands until then, whatever is named after. It is a
+connection's first and only ask, refused after a presence, its
+naming said on the node's log.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
