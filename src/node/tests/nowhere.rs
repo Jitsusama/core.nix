@@ -556,3 +556,56 @@ async fn a_line_due_while_the_presences_read_short_is_never_told() {
         told(&store, &id)
     );
 }
+
+// A session here that was given a line and ended inside the minute
+// had its sender told the line reached nobody, which the node can't
+// know: the session stood when the line was kept and may have read
+// it. One that had ended before the line came is told as it was.
+#[tokio::test(start_paused = true)]
+async fn a_line_for_a_session_here_that_ended_since_is_told_as_one_it_may_have_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    store.start_here("s-own", answers_to("s-own", "OWN001"), true);
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), true);
+    store.start_here("s-old", answers_to("s-old", "OLD001"), false);
+
+    let heard = says(&store, "OWN001", &["@NEAR01"]);
+    let both = says(&store, "OWN002", &["@NEAR01", "@NOBODY"]);
+    let unheard = says(&store, "OWN003", &["@OLD001"]);
+    // The node's look, each five seconds, has seen the line by now,
+    // and the paused clock stands still while it reads.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert!(
+        told(&store, &heard).is_empty() && told(&store, &both).is_empty(),
+        "nothing is told of a line a session here stands for"
+    );
+    store.start_here("s-near", answers_to("s-near", "NEAR01"), false);
+
+    let words = told_once(&store, &heard).await;
+    assert!(
+        words.contains(
+            "@NEAR01: the session known by that address here has ended since, and may have read it"
+        ),
+        "it says the session stood and may have read it: {words}"
+    );
+    assert!(
+        !words.contains("reached nobody"),
+        "and never that the line reached nobody: {words}"
+    );
+    let words = told_once(&store, &both).await;
+    assert!(
+        words.contains("has ended since, and may have read it")
+            && words.contains("@NOBODY: no session is known by that address")
+            && !words.contains("reached nobody"),
+        "a line one of whose seats may have read it isn't said to have reached nobody: {words}"
+    );
+    let words = told_once(&store, &unheard).await;
+    assert!(
+        words.contains("reached nobody")
+            && words.contains("@OLD001: the session known by that address here has ended.")
+            && !words.contains("since, and may"),
+        "one ended before the line came is told as before: {words}"
+    );
+}
