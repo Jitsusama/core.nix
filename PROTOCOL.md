@@ -2038,14 +2038,21 @@ the next as it stands. An ask is judged by the mark as it then
 stands.
 `share QUEST --to MACHINE --wait --read --attachments` writes that
 mark once the quest is shared, and `--attachments` is taken with
-`--read` alone, never with `--write`. A share to that machine that
+`--read` alone, never with `--write`. Where the machine was given
+the quest to write while that share waited to share it, as a carry
+of the quest gives it, the share leaves that writing and writes no
+mark of its own: a writer is sent the attachments all the same. It
+reads the mark and then writes it, so a writing given between the
+two is written over. A share to that machine that
 says neither `--read` nor `--write` leaves the mark, as it leaves
 writing. One with `--read` and no `--attachments` takes the
 attachments back before it shares the quest, as it takes writing
 back, so one refused after has taken them back all the same, and
-they stay home from then as before. One with `--write`, and a carry
-to that machine, writes the mark of writing over it, and `--read`
-after that leaves a plain reader, the attachments not given again.
+they stay home from then as before. One that can't take them back
+is refused, saying that they stay given and why. One with `--write`,
+and a carry to that machine, writes the mark of writing over it, and
+`--read` after that leaves a plain reader, the attachments not given
+again.
 They go with the quest by `unshare --from` too.
 A build from before the mark reads it as a reader's, and writes it
 empty at its next share to that machine. Of a quest given to write,
@@ -2839,8 +2846,9 @@ this share gave it so, one before it did, a carry did, or another
 gave it again while this one waited; and `taken-back` where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.
-One held up that asked `--write` ends as it answers, and may yet
-mark the machine in that instant, after its answer was made. A
+One held up that asked `--write` or `--attachments` ends as it
+answers, and may yet mark the machine in that instant, after its
+answer was made. A
 `--read` that can't take the writing back is refused, saying that it
 stands and why. Stderr says writing taken back as well, and writing
 a share with neither flag found and left. Where the mark says as a
@@ -2856,7 +2864,11 @@ says as the share answers that it is given the quest's attachments
 whole, by this share or by one before it, and says no `attachments`
 of a machine not given them. Stderr says the attachments this share
 gave a machine not given them before, and those its `--read` took
-back.
+back. A share that asked `--attachments` and left a writing given as
+it waited says `writing`, `given`, and no `attachments`, and stderr
+says that writing as it does for any `--read`. One that shared the
+quest and couldn't write the mark is refused, saying that the quest
+is shared and its attachments weren't given.
 
 ## Carrying a Quest
 
