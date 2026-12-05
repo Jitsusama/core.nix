@@ -12,7 +12,8 @@ The few with no module of their name cover what several do together
 (`collecting.rs`, `entries.rs`, `procs.rs`, `telling.rs`, `variants.rs`)
 or hold what the others share (`sandbox.rs`). A module's file that would pass 800 lines
 splits off a part named for what it holds, as `garbage_delete.rs` holds
-`garbage`'s deletes, `pass_lines.rs` what a pass says and `pass_skips.rs`
+`garbage`'s deletes, `host_deletes.rs` how `host`'s reclaimer spaces
+them, `pass_lines.rs` what a pass says and `pass_skips.rs`
 what a cut reach skips.
 
 [1]: main.rs

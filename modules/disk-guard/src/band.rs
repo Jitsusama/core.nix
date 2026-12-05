@@ -24,8 +24,162 @@ pub enum Band {
 /// forecast of that band, which starts a pass only
 /// as long before as a pass takes, which a rest would use up. An ask names
 /// no forecast, so no account can end the spacing by naming a band.
-pub fn spaces_deletes(measured: Band, forecast: Option<Band>) -> bool {
-    measured < Band::NearlyFull && forecast.is_none_or(|band| band < Band::NearlyFull)
+/// Nearly full they are spaced too while the store's deletes there take
+/// less than [`DELETE_PAYS`], `unpaid` as [`unpaid_after`] keeps it,
+/// unless the guard's own forecast is of critically full: on 4 December
+/// a laptop's system guard, 95% full, ran 31 passes in two hours, each
+/// with a delete reading Nix's whole links folder for 90 to 500 s, 17 of
+/// them freeing nothing and one a GiB, as the disk filled about as fast
+/// as they freed. Critically full, room
+/// comes first whatever the last delete freed.
+pub fn spaces_deletes(measured: Band, forecast: Option<Band>, unpaid: bool) -> bool {
+    let short = measured < Band::NearlyFull && forecast.is_none_or(|band| band < Band::NearlyFull);
+    let unpaid = unpaid
+        && measured == Band::NearlyFull
+        && forecast.is_none_or(|band| band < Band::CriticallyFull);
+    short || unpaid
+}
+
+/// What a pass's Nix deletes must take, as the listing sized what they
+/// took, for the next on a nearly full disk to go at once: a delete costs
+/// a read of every entry in Nix's links folder whatever it frees, and less
+/// than this a pass leaves the disk no further from full than a minute of
+/// the writers filling it. The listing's sizes judge it, not the room the
+/// pass measured, which is net of every writer on the disk and of all else
+/// the pass took: a delete holding the line under a busy build measures
+/// little, and one beside a GiB of caches measures much.
+pub const DELETE_PAYS: u64 = 1 << 30;
+
+/// How many times its own length Nix's deletes rest after the last, short
+/// of nearly full, or nearly full while they take too little, so deleting
+/// takes at most a fifth of the store's time. Nix ends every delete
+/// reading each entry of its links folder, whatever it deleted: on 21
+/// November a machine's guard made 97 deletes, one pass's three finishing
+/// five to eight minutes apart, and one freeing 408 bytes nine minutes
+/// after the one before. Past nearly full the batches go back to back,
+/// room coming first.
+pub const DELETE_REST: f64 = 4.0;
+
+/// The longest a nearly full disk's deletes rest while they take too
+/// little, however long the last ran: one that ran to its half-hour limit
+/// would otherwise hold the next off for two hours, on a disk 95% full.
+pub const UNPAID_LONGEST_REST: f64 = 1800.0;
+
+/// Whether the store's deletes on a nearly full disk rest for little after
+/// a pass on the store's disk, the `unpaid` [`spaces_deletes`] takes: from
+/// whether they did before, `was`, the band that disk `measured` as the
+/// pass began, and what the listing sized the paths its deletes `took`
+/// at, when Nix deleted any. Only a delete made nearly full judges
+/// it, since one short of nearly full takes kilobytes as a matter of
+/// course and a disk would arrive at nearly full already resting; any
+/// other band of the store's disk ends it. A pass whose deletes took
+/// nothing, failing, refused, put off, or held or come alive whole, says
+/// nothing of what the garbage frees, and leaves it as it was.
+pub fn unpaid_after(was: bool, measured: Band, took: Option<u64>) -> bool {
+    if measured != Band::NearlyFull {
+        return false;
+    }
+    took.map_or(was, |listed| listed < DELETE_PAYS)
+}
+
+/// How long Nix's deletes rest after one that ran `took` seconds, while
+/// they take too little nearly full as `unpaid` says or otherwise.
+pub fn delete_rest(took: f64, unpaid: bool) -> f64 {
+    let rest = DELETE_REST * took;
+    if unpaid {
+        rest.min(UNPAID_LONGEST_REST)
+    } else {
+        rest
+    }
+}
+
+/// Whether a pass begins a rest for little, which the guard says once as
+/// it does: its deletes did not take too little before, `was`, and do now,
+/// `unpaid`. Said after each, the line would come every pass of a rest.
+pub fn rest_begins(was: bool, unpaid: bool) -> bool {
+    unpaid && !was
+}
+
+/// How the store's Nix deletes rest, as the guard keeps it across passes:
+/// until when the rest after the last delete runs, and whether that
+/// rest is for deletes that take too little nearly full. Kept apart from
+/// the guard so whose pass judges it, and when it's said, have tests of
+/// their own.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DeleteRest {
+    until: Option<f64>,
+    unpaid: bool,
+}
+
+/// What one pass's Nix deletes came to, as [`DeleteRest::after`] judges
+/// them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PassDeletes {
+    /// The filesystem holding the store, if the guard knows it.
+    pub store: Option<u64>,
+    /// The filesystem the pass ran on, and the band it measured as it
+    /// began.
+    pub device: u64,
+    pub band: Band,
+    /// How long the last delete Nix ran took, in seconds, if one ran.
+    pub last: Option<f64>,
+    /// What the listing sized the paths Nix deleted at, if it deleted any.
+    pub listed: Option<u64>,
+    /// When the pass ended, in wall seconds.
+    pub ended: f64,
+}
+
+/// A rest for deletes that take too little, as it begins: what the
+/// pass's deletes took by the listing, how long the last ran, and how
+/// long the next waits at least, in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RestBegun {
+    pub listed: u64,
+    pub took: f64,
+    pub rest: f64,
+}
+
+impl DeleteRest {
+    /// Whether the store's deletes take too little nearly full, the
+    /// `unpaid` [`spaces_deletes`] takes.
+    pub fn unpaid(&self) -> bool {
+        self.unpaid
+    }
+
+    /// Whether the deletes still rest after the last at `now`.
+    pub fn resting(&self, now: f64) -> bool {
+        self.until.is_some_and(|until| now < until)
+    }
+
+    /// The store's disk measured `band`, between passes too: any band but
+    /// nearly full ends a rest for little, so a disk that dips and fills
+    /// again with no pass meanwhile doesn't arrive at nearly full already
+    /// resting.
+    pub fn measured(&mut self, band: Band) {
+        if band != Band::NearlyFull {
+            self.unpaid = false;
+        }
+    }
+
+    /// After a pass: only one on the store's own disk judges whether its
+    /// deletes took too little, as [`unpaid_after`] does, since a pass on
+    /// another disk says nothing of the store's garbage, and its band would
+    /// end the rest within minutes on a machine whose store is a volume of
+    /// its own. The rest after its last delete runs from its end as
+    /// [`delete_rest`] says. Gives the rest for little as it begins, which
+    /// the guard says once, as [`rest_begins`] has it.
+    pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
+        let was = self.unpaid;
+        if pass.store == Some(pass.device) {
+            self.unpaid = unpaid_after(was, pass.band, pass.listed);
+        }
+        let took = pass.last?;
+        let rest = delete_rest(took, self.unpaid);
+        self.until = Some(pass.ended + rest);
+        // Only a listed size turns the flag on, so a rest begun has one.
+        let listed = pass.listed.filter(|_| rest_begins(was, self.unpaid))?;
+        Some(RestBegun { listed, took, rest })
+    }
 }
 
 /// A filesystem's space as the guard reads it: `free` is what an
