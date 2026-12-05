@@ -4,8 +4,8 @@
 //! again as it runs, so a pace changed takes hold on the links it
 //! already keeps, whether or not word of the person ever comes, and
 //! one it can't take as it then stands leaves the pace last read: said
-//! once however often it is read or written, again a while after the
-//! file is written again, and unsaid once it is put right.
+//! once however often it is read, and again a while after it is
+//! written again, and unsaid once it is put right.
 //!
 //! Long because each test starts nodes of its own and writes the files
 //! they follow, over one set of helpers they all share.
@@ -551,9 +551,12 @@ fn a_pace_file_that_becomes_a_pipe_is_refused_and_the_file_after_it_taken() {
     );
     // Round judge-20261205T043740847-000048 (F5): it was said to be a
     // file no node would start with, though a start waits on a pipe
-    // and takes whatever is written to it.
+    // and takes whatever is written to it. Round
+    // judge-20261205T052054061-000054 (F4): and then to be one a start
+    // reads all the same, which a folder, refused in the same words,
+    // is not.
     assert!(
-        told.contains("a node starting would read it all the same"),
+        told.contains("though a node starting reads it unchecked: it waits on a pipe"),
         "the node never said what its next start makes of a pipe: {told}"
     );
 
@@ -598,7 +601,10 @@ fn a_pace_file_refused_and_written_again_before_each_read_is_still_said() {
 
 // The same round (F7): a file written again was told by the time it
 // was written alone, which a link pointed at another file need not
-// move: where settings are built, every file carries one time.
+// move: where settings are built, every file carries one time. The
+// two files here are told apart by their device and number only where
+// the times they last changed fall in one tick of the clock, since
+// setting when each was written moves that time too.
 #[test]
 fn a_refused_pace_link_pointed_at_another_refused_alike_is_said_again() {
     let home = tempfile::tempdir().expect("a home");
@@ -658,6 +664,50 @@ fn a_pace_file_others_may_write_is_not_read_again_as_the_node_runs() {
     assert!(
         told.contains("though a node starting is held to less and may take it"),
         "the node never said its next start may take the file all the same: {told}"
+    );
+}
+
+// Round judge-20261205T052054061-000054 (F9): the refused files
+// named no program, so a node that told its pace of one before
+// judging the file, and ran what it named, failed nothing.
+#[test]
+fn a_refused_pace_files_program_is_never_run() {
+    let (home, far) = (
+        tempfile::tempdir().expect("a home"),
+        tempfile::tempdir().expect("tern's home"),
+    );
+    let (home, far) = (home.path(), far.path());
+    record_in(home, QUEST);
+    let (first, planted) = (home.join("asked-first"), home.join("asked-planted"));
+    let pace = home.join("pace.json");
+    paced_with(&pace, 6_000_000, &call_saying(home, "first", &first));
+    let (_tern, way) = tern_beside(home, far);
+    let said = home.join("said");
+    let _node = kestrel_paced(home, &pace, &way, &said);
+
+    let call = call_saying(home, "planted", &planted);
+    pace_written_as(
+        &pace,
+        &format!(
+            r#"{{"bytesPerMinute": 3000000, "call": ["{}"]}}"#,
+            call.display()
+        ),
+        0o666,
+    );
+    let kept = "shares keep the pace last read";
+    let told = said_with(&said, kept);
+    assert!(
+        told.contains(kept),
+        "the node never refused a pace others may write: {told}"
+    );
+    shared_with_tern(home, QUEST, &said);
+    assert!(
+        first.exists(),
+        "the file went with the person never asked after as the pace last read says"
+    );
+    assert!(
+        !planted.exists(),
+        "the node ran the program a file it refused names"
     );
 }
 

@@ -1797,6 +1797,57 @@ mod tests {
         assert_eq!(pace.owed_unasked_at(1, at(0)), Duration::ZERO);
     }
 
+    // Round judge-20261205T052054061-000054 (F1): the rates told were
+    // tried only while the person stayed where they were, so a pace
+    // that forgot them the next time the person came or went failed
+    // nothing.
+    #[test]
+    fn a_pace_told_again_goes_by_the_rates_told_once_the_person_leaves() {
+        let (pace, _, _) = told(true, Some(RATE));
+        let here = Arc::new(AtomicBool::new(true));
+        let person = Told {
+            here: Arc::clone(&here),
+            asked: Arc::new(AtomicUsize::new(0)),
+        };
+        let rates = Rates {
+            here: RATE,
+            away: Some(2 * RATE),
+        };
+        pace.retold_at(rates, Box::new(person), at(0));
+        here.store(false, Ordering::SeqCst);
+        assert_eq!(pace.owed_at(2 * RATE, at(0)), Duration::ZERO);
+        assert_eq!(
+            pace.owed_unasked_at(1, at(0)),
+            at(60),
+            "the minute's worth sent once they left is owed at the rate told for away"
+        );
+    }
+
+    // The same round (F8): nothing asked through a pace just told
+    // again, so one that went on what the way before answered, until
+    // that answer was a second old, failed nothing.
+    #[test]
+    fn a_pace_told_again_asks_the_way_told_at_its_next_send() {
+        let (pace, _, before) = told(true, None);
+        assert_eq!(pace.owed_at(1, at(0)), Duration::ZERO);
+        let after = Arc::new(AtomicUsize::new(0));
+        let person = Told {
+            here: Arc::new(AtomicBool::new(true)),
+            asked: Arc::clone(&after),
+        };
+        let rates = Rates {
+            here: RATE,
+            away: None,
+        };
+        pace.retold_at(rates, Box::new(person), at(0));
+        pace.owed_at(1, at(0));
+        assert_eq!(
+            (before.load(Ordering::SeqCst), after.load(Ordering::SeqCst)),
+            (1, 1),
+            "the way before was asked once, and the way told at the send after it"
+        );
+    }
+
     /// Writes `text` as the pace file `file`, with the mode `mode`.
     fn pace_file(file: &Path, text: &str, mode: u32) {
         use std::os::unix::fs::PermissionsExt as _;
@@ -1861,6 +1912,92 @@ mod tests {
         let taken = Settings::read(&file).expect("settings");
         let followed = Followed::of(&file, taken);
         (dir, file, followed)
+    }
+
+    // Round judge-20261205T052054061-000054 (F3): the reads ended at
+    // forty, long before the most a refusal waits came to bear, so a
+    // wait doubled without end failed nothing.
+    #[test]
+    fn a_refused_pace_file_written_before_every_read_is_said_each_hour_at_the_least() {
+        let (_dir, file, mut followed) = others_may_write();
+        let said = refused_at(&mut followed, 6200, |read| {
+            written_at(&file, u64::from(read));
+        });
+        assert_eq!(
+            said.get(9..),
+            Some(&[2557, 4357, 6157][..]),
+            "once the wait has doubled to an hour's reads it stays there: {said:?}"
+        );
+    }
+
+    // The same round (F2): the wait was let go as a file was taken, so
+    // one refused and taken by turns was said at every turn for good.
+    #[test]
+    fn a_pace_file_refused_and_taken_by_turns_is_said_ever_less_often() {
+        let (_dir, file, mut followed) = others_may_write();
+        let said = refused_at(&mut followed, 60, |read| {
+            let mode = if read % 3 == 0 { 0o644 } else { 0o666 };
+            pace_file(&file, r#"{"bytesPerMinute": 6000}"#, mode);
+        });
+        assert_eq!(
+            said,
+            [2, 8, 20, 41],
+            "a take between leaves the wait as it was: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // The same round (F7): the wait only ever doubled, so a file
+    // written again long after it was last said waited as one written
+    // over and over does.
+    #[test]
+    fn a_refused_pace_file_written_again_after_a_quiet_spell_waits_as_at_first() {
+        let (_dir, file, mut followed) = others_may_write();
+        let said = refused_at(&mut followed, 50, |read| {
+            if read <= 7 || [40, 41].contains(&read) {
+                written_at(&file, u64::from(read));
+            }
+        });
+        assert_eq!(
+            said,
+            [2, 7, 40, 45],
+            "after a spell twice its wait, the wait is five reads again: {:?}",
+            refusals()
+        );
+    }
+
+    // The same round (F3): no test read on after a file was taken
+    // again, so that line said at every read from then on, or a count
+    // of refused reads that a take never cleared, failed nothing.
+    #[test]
+    fn a_pace_file_taken_again_says_so_once_and_counts_refused_reads_afresh() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("pace.json");
+        let whole = r#"{"bytesPerMinute": 6000}"#;
+        pace_file(&file, whole, 0o644);
+        let mut followed = Followed::of(&file, Settings::read(&file).expect("settings"));
+        let (pace, _, _) = told(true, None);
+        fs::remove_file(&file).expect("the file is taken away");
+        followed.read(&pace);
+        followed.read(&pace);
+        pace_file(&file, whole, 0o644);
+        for _ in 0..6 {
+            followed.read(&pace);
+        }
+        // Half written, and the first read running to refuse it.
+        pace_file(&file, r#"{"bytesPerMinute": 60"#, 0o644);
+        followed.read(&pace);
+        let said = crate::lines::said();
+        assert_eq!(
+            said.len(),
+            2,
+            "a refusal, and that the file is taken again, each once: {said:?}"
+        );
+        assert!(
+            said[0].contains("can't be taken as this node's pace")
+                && said[1].contains("is taken as this node's pace again"),
+            "{said:?}"
+        );
     }
 
     // The same round (F1, F8): every rule of when a refusal is said
