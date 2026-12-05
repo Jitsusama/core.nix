@@ -109,6 +109,22 @@ impl Pieces {
         is_hash(hash) && self.staged_at(id, key, hash).is_file()
     }
 
+    /// Whether a crossing of file `key` of quest `id` is staged here under
+    /// a hash other than `hash`: pieces of what the file was before it
+    /// changed, which the pieces of what it is now never follow.
+    #[must_use]
+    pub fn crossing_another(&self, id: &str, key: &str, hash: Option<&str>) -> bool {
+        let prefix = format!("{}-", Self::name_of(id, key));
+        let live = hash.map(|hash| format!("{prefix}{hash}"));
+        fs::read_dir(&self.folder).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with(&prefix) && live.as_deref() != Some(&*name)
+            })
+        })
+    }
+
     /// Drops every crossing of file `key` of quest `id` staged here, under
     /// any hash, as one begun again from its start leaves none it was
     /// before to be taken for the live one.

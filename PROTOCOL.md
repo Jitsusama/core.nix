@@ -976,13 +976,23 @@ of one is taken, unless it was given to write: `mycelium share QEST-...
 --to MACHINE --wait --write` marks it so in `given`, and sharing it
 again to that machine without `--write` takes the writing back. Of a
 quest given to write, the files of its record the worker holds other
-than this machine's copy are asked for whole, eight at a time, and
-nothing it sends unasked or past 16 MiB is staged. Whether one was built
-on this machine's copy is judged by this machine's own record of the
-copy the worker last said it held, never by the version it sends, and
+than this machine's copy are asked for whole, eight at a time and the
+rest each in its turn as one comes, and nothing it sends unasked or
+past 16 MiB is staged. No more than 10,000 of a quest's files wait
+their turn, and one past that is asked once the worker says it again.
+One it says again while pieces of it are staged under another hash
+changed there since, so it is asked again from its start, as a node's
+is; with none staged, the ask already out brings it as it is, and
+should that ask go unanswered, its answer lost or refused, the file is
+asked again in its turn. Once the writing is taken back, none is asked
+or waited on any longer. Whether one was built on this machine's copy
+is judged by this machine's own record of the copy the worker last
+said it held, never by the version it sends, and
 of that version only the worker's own changes are kept. One built on
-the copy as it stands is taken, landing as a plain file whatever mode it
-says. One that is the copy of this machine's the worker last said it
+the copy as it stands is taken, landing as a file nobody may run,
+whatever mode the worker says and whatever file it lands on: read and
+written as the file it replaces was, and as any new file is where there
+was none. One that is the copy of this machine's the worker last said it
 held, this machine's having changed since, holds nothing new: it is
 neither asked for nor put beside, and this machine's is said newer
 where the worker's version isn't older already. That holds only while
