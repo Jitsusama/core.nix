@@ -9,6 +9,9 @@
 //! once the program has gone, or its grace is over. A record whose holder
 //! no longer answers on its socket is stale, its pids perhaps another's
 //! by now, so nothing it names is signalled.
+//!
+//! Long because its tests, over half of it, each end a hold that
+//! processes started for it stand in for.
 
 use std::fs;
 use std::io;
@@ -19,7 +22,9 @@ use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
-use super::{RECORD_MOST, again, ending, fenced, gone, held, next, reached, socket, steers, wake};
+use super::{
+    Held, RECORD_MOST, again, ending, fenced, gone, held, next, reached, socket, steers, wake,
+};
 
 /// How long a held program and its holder have, once told to end, to
 /// save what they hold and go before they are killed.
@@ -140,6 +145,31 @@ pub enum Ending {
 /// then signalled or taken away), or when its record or socket can't
 /// be taken away.
 pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
+    let one = answering(dir, id)?;
+    ended(dir, &one, grace)
+}
+
+/// Ends the session held as `id` in `dir` as [`end`] does, but only one
+/// that stands parked, with no wake said beside it ([`wake`]), as it
+/// is read here, last: whoever judged it parked did so earlier, and
+/// whatever writes beside a hold wakes it. None where it is kept. One
+/// woken after this read is still ended, its holder ending the program
+/// it just started.
+///
+/// # Errors
+///
+/// As [`end`].
+pub fn end_parked(dir: &Path, id: &str) -> io::Result<Option<Ending>> {
+    let one = answering(dir, id)?;
+    if !one.parked || wake(dir, id).symlink_metadata().is_ok() {
+        return Ok(None);
+    }
+    ended(dir, &one, GRACE).map(Some)
+}
+
+/// What is held as `id` in `dir` by a holder that answers, or what
+/// [`end`] says of a hold it signals nothing of.
+fn answering(dir: &Path, id: &str) -> io::Result<Held> {
     let Some(one) = held(dir).into_iter().find(|one| one.id == id) else {
         // A holder killed outright is no longer listed, but what it
         // left still says it holds the session.
@@ -182,6 +212,13 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
             ),
         ));
     }
+    Ok(one)
+}
+
+/// Ends the hold `one` in `dir`, which [`answering`] read, as [`end`]
+/// says.
+fn ended(dir: &Path, one: &Held, grace: Duration) -> io::Result<Ending> {
+    let id = one.id.as_str();
     let holder = pid(one.holder);
     // A parked program runs no process.
     let program = if one.parked { None } else { pid(one.pid) };

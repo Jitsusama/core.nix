@@ -3979,6 +3979,9 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The holds carried sessions left parked that are being let go, or
+    /// couldn't be, by their ids: a look starts no second end of one.
+    letting_go: Arc<Mutex<HashSet<String>>>,
     /// Whether the messages the store holds are being read apart.
     reads: Arc<Reads>,
     /// Where it says what each sprout's seed left out: its stderr, where
@@ -4313,6 +4316,7 @@ impl<S: Clone> Clone for Shared<S> {
             hostname: Arc::clone(&self.hostname),
             unreadable: Arc::clone(&self.unreadable),
             carries_asking: Arc::clone(&self.carries_asking),
+            letting_go: Arc::clone(&self.letting_go),
             reads: Arc::clone(&self.reads),
             log: Arc::clone(&self.log),
             runs: self.runs.clone(),
@@ -6161,6 +6165,7 @@ impl<S: Store> Shared<S> {
             carries_asking: Arc::default(),
             reads: Arc::default(),
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
+            letting_go: Arc::default(),
             starts,
             rejudge: Arc::default(),
             onces: Arc::default(),
@@ -6617,47 +6622,105 @@ impl<S: Store> Shared<S> {
     }
 
     /// Lets go each hold a session carried from here left parked, once
-    /// that session is seen running where it went: a room's session
-    /// marks its own hold parked as it leaves on a carry, so its holder
-    /// keeps it, and this machine holds the session until the other
-    /// does. Each session's newest carry alone, as its line names the
-    /// hold (`held`), off the node's loop. One not seen there, refused
-    /// or back keeps its hold, and so does one whose program runs: a
-    /// hold not parked is never ended for a carry.
+    /// the machine it went to holds it: a room's session marks its own
+    /// hold parked as it leaves on a carry, so its holder keeps it, and
+    /// this machine holds the session until the other does. Only where
+    /// no person works, each session's newest carry alone, as its line
+    /// names the hold (`held`). The other machine holds it once the
+    /// session wrote here that it left, that machine's node says a
+    /// holder there keeps it, and it stands nowhere else
+    /// ([`Self::held_on`]); one refused or back keeps its hold. So does
+    /// one whose program runs: the look passes it over, and the end,
+    /// run off the node's loop, reads it again and keeps one woken
+    /// since (`hold::end::end_parked`). A look says each hold it lets
+    /// go, and starts no second end of one being let go, nor of one
+    /// that couldn't be, which is said once and left to `holds <id>
+    /// end`.
     fn let_go_carried(&self) {
+        if !self.processes.is_unattended() {
+            return;
+        }
         let holds = hold::held(&self.held);
         if !holds.iter().any(|one| one.parked) {
             return;
         }
-        let runs_on = self.runs_on();
         for carry in settle::newest_each(self.carries_looked_at()) {
-            let (id, session) = (carry.said("held"), carry.said("session"));
+            let (id, to) = (carry.said("held"), carry.said("to"));
             let parked = holds.iter().any(|one| one.parked && one.id == id);
             if !parked || carry.said("from") != self.machine {
                 continue;
             }
             let mut seen = self.handed(&carry);
-            seen.runs_on = runs_on.get(session).cloned();
-            if kept::standing(&carry, &seen) != kept::State::Arrived {
+            seen.runs_on = self
+                .held_on(carry.said("session"), to)
+                .then(|| to.to_owned());
+            let arrived = kept::standing(&carry, &seen) == kept::State::Arrived;
+            // Remembered last, so only a hold let go is.
+            if !(arrived && seen.left && self.letting_go().insert(id.to_owned())) {
                 continue;
             }
             said!(
-                "{}, carried to {} and seen running there, has the hold it left parked here, \
-                 {id}, let go",
+                "{}, carried to {} and held there, left its hold here, {id}, parked: it is \
+                 let go",
                 carry.said("address").escape_debug(),
-                carry.said("to").escape_debug()
+                to.escape_debug()
             );
-            let (folder, id) = (self.held.clone(), id.to_owned());
-            tokio::task::spawn_blocking(move || {
-                // Gone already where a look before this one let it go.
-                match hold::end::end(&folder, &id, hold::end::GRACE) {
-                    Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                        said!("{id}, left parked by a carried session, wasn't let go: {error}");
-                    }
-                    Ok(_) | Err(_) => {}
-                }
-            });
+            let (node, id) = (self.clone(), id.to_owned());
+            let let_go = move || node.let_go_parked(&id);
+            match tokio::runtime::Handle::try_current() {
+                Ok(runtime) => drop(runtime.spawn_blocking(let_go)),
+                Err(_) => let_go(),
+            }
         }
+    }
+
+    /// The holds being let go for a carry, or that couldn't be.
+    fn letting_go(&self) -> MutexGuard<'_, HashSet<String>> {
+        self.letting_go
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Ends the hold `id`, which a look judged left parked by a session
+    /// another machine holds now, saying how that went; it waits on the
+    /// holder, so it is run off the node's loop. One that couldn't be
+    /// ended stays among those being let go, so no look tries it again.
+    fn let_go_parked(&self, id: &str) {
+        match hold::end::end_parked(&self.held, id) {
+            Ok(Some(_)) => said!("{id}, left parked by a carried session, has gone"),
+            Ok(None) => said!("{id}, left parked by a carried session, was woken, so it is kept"),
+            // Gone already, by whoever ended it since the look.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                said!(
+                    "{id}, left parked by a carried session, couldn't be ended, and isn't \
+                     tried again: {error}; `mycelium holds {id} end` ends it"
+                );
+                return;
+            }
+        }
+        self.letting_go().remove(id);
+    }
+
+    /// Whether `machine` holds `session`, as a carry's hold here waits
+    /// on: that machine's node says a holder there keeps it, which its
+    /// link writes into the presence it carries, and no presence of the
+    /// session stands on any other machine, this one among them. A
+    /// presence alone is its session's word; the holder is its node's.
+    fn held_on(&self, session: &str, machine: &str) -> bool {
+        let sessions = self.lock().state.sessions();
+        let mut its = sessions.iter().filter(|one| {
+            let named = one
+                .presence
+                .get("session")
+                .and_then(serde_json::Value::as_str);
+            stands(one) && named.unwrap_or(&one.id) == session
+        });
+        let mut held = false;
+        its.all(|one| {
+            held |= one.held.is_some();
+            one.machine == machine
+        }) && held
     }
 
     /// Tells the session at `address`, wherever it runs now, what settling

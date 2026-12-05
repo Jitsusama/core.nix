@@ -4236,11 +4236,26 @@ Session). Such a session marks that hold parked as it leaves, with
 program ended, and this machine holds the session until the other
 does. At each look the node lets go, as `holds <id> end` does, each
 hold named by a session's newest carry from here that stands parked
-once that session is seen running on the machine it went `to`, and
-says so in its log. One not seen there yet, refused or back keeps
-its hold, as does one whose program runs: a hold not parked is never
-ended for a carry. A session that marks nothing ends its hold as it
-leaves, as before.
+once the machine it went `to` holds that session, and says so in
+its log. That machine holds it once three things are so: the session
+wrote its done file here since the carry was ordered; that machine's
+node says a holder there keeps it, which its link writes into the
+presence it carries as `heldAs`; and no presence of the session
+stands on any other machine, this one among them. A presence alone
+is its session's word, so it lets no hold go. One refused or back
+keeps its hold, as does one whose program runs: the look passes it
+over, and the end reads the hold again as it starts and keeps one
+whose record no longer says parked, or beside which a wake is said,
+saying so. One woken after that read is ended with the program it
+just started, as its session is held elsewhere. A hold being let go
+is not ended a second time, and one that couldn't be ended is said
+once and left to `mycelium holds <id> end`, until the node starts
+again. A carry whose line names no hold lets none go: the person's
+own carry keeps none, so a hold parked for one stands until it is
+ended by hand. A room that sees its sibling's sessions only as the
+stubs a home node relays reads no holder of theirs, so it keeps such
+a hold too. A session that marks nothing ends its hold as it leaves,
+as before.
 
 A carry the person's own login asks, with `mycelium carry` or the
 one-act `carry` ask, is kept in `carries.jsonl` too, as each `carry`
