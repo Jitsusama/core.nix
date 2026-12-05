@@ -858,3 +858,37 @@ async fn a_line_stamped_over_five_minutes_from_now_is_never_told() {
         told(&store, &ahead)
     );
 }
+
+// A line held for its sender's minute was told by the reasons of the
+// look that judged it, a minute old by then: one a session had come
+// to answer meanwhile was still told as having none. A held line is
+// judged again as it is told, and only one that still reaches nobody
+// is named.
+#[tokio::test(start_paused = true)]
+async fn a_line_held_for_its_senders_minute_is_judged_again_as_it_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+
+    let first = says(&store, "OWN001", &["@NOBODY"]);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let answered = says(&store, "OWN001", &["@LATE01"]);
+    let dead = says(&store, "OWN001", &["@NOONE1"]);
+    told_once(&store, &first).await;
+    // Both are judged ten seconds on, and held; then a session comes
+    // to answer one of them, and reads what was sent within the hour.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    store.start_here("s-late", answers_to("s-late", "LATE01"), true);
+
+    let words = told_once(&store, &dead).await;
+    assert!(
+        words.contains("@NOONE1: no session is known by that address"),
+        "the line that still reaches nobody is told of: {words}"
+    );
+    assert!(
+        naming(&store, &answered).is_empty(),
+        "and the one a session came to answer is not: {:?}",
+        naming(&store, &answered)
+    );
+}
