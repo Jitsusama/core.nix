@@ -606,23 +606,26 @@ async fn a_presence_is_answered_with_the_groups_it_lists_that_dont_count() {
         };
         let long = format!("#{}", "x".repeat(200));
         let cut: String = long.chars().take(40).collect();
+        // Our second round on the answer (F20): the machine's and one
+        // listed twice stand before the rest, so a place counted past
+        // what is skipped shows.
         let asked = answered(json!([
             "#harness",
+            "#machine",
+            "#Harness",
             "#peer/p9r1ki",
             7,
             long,
             "harness",
-            "#machine",
-            "#Harness",
         ]));
         let peers = "a peer's own, which only its address reaches";
         assert_eq!(
             asked,
             json!({"Ok": {"Present": {"uncounted": [
-                {"at": 1, "group": "#peer/p9r1ki", "why": peers},
-                {"at": 2, "group": "7", "why": "not a word"},
-                {"at": 3, "group": cut, "why": "longer than 128 bytes"},
-                {"at": 4, "group": "harness", "why": "of no shape the mesh reads"},
+                {"at": 3, "group": "#peer/p9r1ki", "why": peers},
+                {"at": 4, "group": "7", "why": "not a word"},
+                {"at": 5, "group": cut, "why": "longer than 128 bytes"},
+                {"at": 6, "group": "harness", "why": "of no shape the mesh reads"},
             ]}}}),
             "each that doesn't count, where it was listed, and why; the machine's \
              and one listed twice are none of them"
@@ -694,7 +697,12 @@ async fn each_group_that_doesnt_count_is_told_by_where_it_was_listed() {
         let long = format!("#{}", "x".repeat(200));
         let wide = format!("#{}", "é".repeat(100));
         let wide_cut = format!("#{}", "é".repeat(39));
-        let asked = answered(json!([short, long, 7, "7", "@P9R1KI", wide]));
+        // Our second round on the answer (F22, F25): a word under an
+        // address is a peer's own too, and a word's control and
+        // format characters come escaped, as the log has them.
+        let raw = "#a\u{1b}b\u{202e}c\u{2028}d";
+        let listed = json!([short, long, 7, "7", "@P9R1KI", wide, "@p9r1ki.under", raw]);
+        let asked = answered(listed);
         let peers = "a peer's own, which only its address reaches";
         assert_eq!(
             asked,
@@ -704,6 +712,12 @@ async fn each_group_that_doesnt_count_is_told_by_where_it_was_listed() {
                 {"at": 3, "group": "7", "why": "of no shape the mesh reads"},
                 {"at": 4, "group": "@P9R1KI", "why": peers},
                 {"at": 5, "group": wide_cut, "why": "longer than 128 bytes"},
+                {"at": 6, "group": "@p9r1ki.under", "why": peers},
+                {
+                    "at": 7,
+                    "group": "#a\\u{1b}b\\u{202e}c\\u{2028}d",
+                    "why": "of no shape the mesh reads",
+                },
             ]}}}),
             "each by where it was listed, its word cut by characters"
         );
@@ -742,9 +756,30 @@ async fn each_group_that_doesnt_count_is_told_by_where_it_was_listed() {
             json!({"Ok": "Present"}),
             "groups that are nothing are none listed"
         );
+        // Our second round on the answer (F23): whatever the groups
+        // are that is no list, as JSON writes it, cut; and the log
+        // says it of a session it has said nothing of.
+        let object = json!({"#harness": true, "long": "x".repeat(200)});
+        let cut: String = object.to_string().chars().take(40).collect();
+        assert_eq!(
+            answered(object),
+            json!({"Ok": {"Present": {"uncounted": [{"group": cut, "why": "not a list"}]}}}),
+        );
+        let mut other = Client::connect(&worker);
+        let mut said = presence("01b5", "7WRKR5");
+        said["groups"] = json!("#harness");
+        let asked = other.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(uncounted_told(&asked), 1, "{asked}");
     })
     .await
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+    let shown =
+        "01b5 lists 1 groups that don't count, the first of them \"#harness\" (not a list);";
+    let said = crate::lines::said();
+    assert!(
+        (said.iter()).any(|line| line.contains(&crate::declared::controls_escaped(shown))),
+        "{said:?}"
+    );
 }
