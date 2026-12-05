@@ -23,7 +23,10 @@
       # with no Nix, such as a provider's sandbox. Where no musl is named for a
       # system, there is none. Its tests run as it builds, since it is the
       # only build musl's branches of them get and core.nix never takes it,
-      # so nothing fetches it in place of building it.
+      # so nothing fetches it in place of building it. The command is built
+      # as release and its tests in Cargo.toml's `tested` profile, which
+      # builds them in minutes where release took 21, and it fails unless
+      # cargo left its tests in the tested folder.
       musl = {
         x86_64-linux = "musl64";
         aarch64-linux = "aarch64-multiplatform-musl";
@@ -35,6 +38,17 @@
           inherit revision;
         }).overrideAttrs
           (old: {
+            cargoCheckType = "tested";
+            postCheck = ''
+              quick=0
+              for built in target/*/tested/deps/mycelium-*; do
+                if [ -e "$built" ]; then quick=1; fi
+              done
+              if [ "$quick" = 0 ]; then
+                echo "no test of the static mycelium's was left in a tested folder"
+                exit 1
+              fi
+            '';
             env = (old.env or { }) // {
               RUSTFLAGS = "-C target-feature=+crt-static";
             };
