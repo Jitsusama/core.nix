@@ -2027,14 +2027,18 @@ as it runs can't split what that look leaves home. Whether the
 quest is given to write it reads apart, before, so a mark written
 between the two is taken at that look as it stood at each, and at
 the next as it stands. An ask is judged by the mark as it then
-stands. No command writes that mark yet. A share to that
-machine that says nothing of writing leaves it, as it leaves
-writing, and so does one with `--read`, which takes back only
-writing. One with `--write`, and a carry to that machine, writes
-the mark of writing over it, and `--read` after that leaves a plain
-reader, the attachments not given again. Until a command gives
-them, they are taken back so, with the quest by `unshare --from`,
-or by the mark written empty, after which they stay home as before.
+stands.
+`share QUEST --to MACHINE --wait --read --attachments` writes that
+mark once the quest is shared, and `--attachments` is taken with
+`--read` alone, never with `--write`. A share to that machine that
+says neither `--read` nor `--write` leaves the mark, as it leaves
+writing. One with `--read` and no `--attachments` takes the
+attachments back before it shares the quest, as it takes writing
+back, so one refused after has taken them back all the same, and
+they stay home from then as before. One with `--write`, and a carry
+to that machine, writes the mark of writing over it, and `--read`
+after that leaves a plain reader, the attachments not given again.
+They go with the quest by `unshare --from` too.
 A build from before the mark reads it as a reader's, and writes it
 empty at its next share to that machine. Of a quest given to write,
 the files of its record the worker holds other than this machine's
@@ -2838,6 +2842,13 @@ too, with the command that takes it back; the share ends by what its
 wait found all the same. A machine that only reads the quest is said
 no `writing`, nor is a `--to` that is no one folder's name, for which
 no mark is read.
+
+Either line says as `attachments`, `given`, where the machine's mark
+says as the share answers that it is given the quest's attachments
+whole, by this share or by one before it, and says no `attachments`
+of a machine not given them. Stderr says the attachments this share
+gave a machine not given them before, and those its `--read` took
+back.
 
 ## Carrying a Quest
 
