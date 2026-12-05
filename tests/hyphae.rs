@@ -406,10 +406,14 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
     let (ran, printed) = on_a_room(home.path(), &socket, &["list", "--after", OSPREY]);
     assert!(!ran.status.success(), "a refusal fails: {ran:?}");
     assert_eq!(printed, "", "and prints nothing");
+    let told = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        String::from_utf8_lossy(&ran.stderr)
-            .contains("the quests here are still being read; ask again"),
+        told.contains("the quests here are still being read; ask again"),
         "in the node's own words: {ran:?}"
+    );
+    assert!(
+        !told.contains("restart"),
+        "and a refusal is no older node's: {told}"
     );
 
     let (ran, _) = on_a_room(home.path(), &socket, &["show", OSPREY, "-o", "json"]);
@@ -463,7 +467,7 @@ fn an_answer_that_is_none_fails_in_words() {
         (b"no JSON\n", "answered no JSON"),
         (b"", "hung up before it answered"),
         (b"{\"Ok\": {\"Hyphae\": {\"records\": [", "hung up part way"),
-        (&long, "said more than"),
+        (&long, "which is more than any page or document"),
         (older, "through its worker socket: restart it"),
     ];
     for (at, (said, why)) in cases.iter().enumerate() {
@@ -495,6 +499,18 @@ fn an_answer_that_is_none_fails_in_words() {
     assert!(
         self::told(&ran).contains(&unlisted),
         "which node, and what of it: {ran:?}"
+    );
+
+    // A page whose last record's id is no quest's says how many more
+    // and no command to run, since a person would run what it named.
+    let socket = home.path().join("no-id.sock");
+    let page = br#"{"Ok": {"Hyphae": {"records": [{"id": "x; echo steered"}], "more": 2}}}"#;
+    saying(&socket, [&page[..], b"\n"].concat());
+    let (ran, printed) = on_a_room(home.path(), &socket, &["list"]);
+    assert!(ran.status.success(), "the page is listed: {ran:?}");
+    assert!(
+        printed.ends_with("\n2 more\n") && !printed.contains("--after"),
+        "how many more, and nothing to run: {printed}"
     );
 }
 
