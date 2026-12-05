@@ -65,6 +65,19 @@ impl Table {
             .and_then(|()| fs::read(file).map_err(|error| error.to_string()))
             .and_then(|text| {
                 serde_json::from_slice::<Written>(&text).map_err(|error| error.to_string())
+            })
+            .and_then(|written| {
+                // A receptor of `changes`, or of a source a table of
+                // senses says, counts nothing for its person, so the
+                // table names none of them.
+                match written
+                    .say
+                    .iter()
+                    .find(|each| Source::named(each.name()).is_none())
+                {
+                    Some(source) => Err(format!("{} is no source that speaks", source.name())),
+                    None => Ok(written),
+                }
             });
         match taken {
             Ok(written) => (Self { say: written.say }, None),

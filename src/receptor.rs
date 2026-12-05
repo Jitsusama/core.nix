@@ -15,6 +15,13 @@
 //! another realm is dropped, and one whose process is gone, or late past
 //! three of its rounds, reads `off` or `failing`, so a receptor that died
 //! never reads `reading`.
+//!
+//! A receptor is of one of seven sources that count for its person, of
+//! `changes`, or of a source its node's table of senses says
+//! ([`Source::of`]). The node serves, of the last, only one its table
+//! says, and says in each record it serves how many units its cells
+//! want of that source ([`records`]): its own count, which no file can
+//! say, so a receptor no cell wants reads so in its own record.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -54,9 +61,55 @@ const FILE_MODE: rustix::fs::RawMode = 0o600;
 /// so anything larger was put there by something else.
 const LARGEST_FILE: u64 = 4096;
 
+/// The file the tray of what cells are told rests in, in the receptors'
+/// folder beside their records (`node::sensed`), so no receptor is of
+/// the source it would be named for.
+pub(crate) const RESTED: &str = "sensed.json";
+
+/// The name of a source a table of senses says, or of `changes`: 1 to
+/// 16 lowercase letters, as a unit opens with, held in place so a
+/// [`Source`] stays one that is copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Name {
+    /// Its letters, and nothing after them but zeroes.
+    letters: [u8; Self::LONGEST],
+    /// How many of them there are.
+    length: u8,
+}
+
+impl Name {
+    /// The most letters a source's name has, as a unit's does.
+    const LONGEST: usize = 16;
+
+    /// `name` held, or none where it is no source's name.
+    fn of(name: &str) -> Option<Self> {
+        let fits = (1..=Self::LONGEST).contains(&name.len())
+            && name.bytes().all(|letter| letter.is_ascii_lowercase());
+        if !fits {
+            return None;
+        }
+        let mut letters = [0; Self::LONGEST];
+        letters
+            .get_mut(..name.len())?
+            .copy_from_slice(name.as_bytes());
+        Some(Self {
+            letters,
+            length: u8::try_from(name.len()).ok()?,
+        })
+    }
+
+    /// Its letters.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.letters
+            .get(..usize::from(self.length))
+            .and_then(|letters| std::str::from_utf8(letters).ok())
+            .unwrap_or_default()
+    }
+}
+
 /// What a receptor senses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Source {
     /// Slack: mentions and messages to its person.
     Slack,
@@ -72,6 +125,24 @@ pub enum Source {
     Github,
     /// Instant messages to its person.
     Messages,
+    /// `changes`, or a source a table of senses says: one read for
+    /// what cells want of it, which counts nothing for its person, so
+    /// it never speaks and feeds no cell an item.
+    Said(Name),
+}
+
+impl Serialize for Source {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for Source {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = <std::borrow::Cow<'de, str>>::deserialize(deserializer)?;
+        Self::of(&name)
+            .ok_or_else(|| serde::de::Error::custom(format!("{name:?} is no receptor's source")))
+    }
 }
 
 impl Source {
@@ -88,8 +159,9 @@ impl Source {
 
     /// Its name, as its file and its network are named.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &str {
         match self {
+            Self::Said(name) => name.as_str(),
             Self::Slack => "slack",
             Self::Mail => "mail",
             Self::Calendar => "calendar",
@@ -102,8 +174,9 @@ impl Source {
 
     /// How a person reads its name.
     #[must_use]
-    pub fn title(self) -> &'static str {
+    pub fn title(&self) -> &str {
         match self {
+            Self::Said(name) => name.as_str(),
             Self::Slack => "Slack",
             Self::Mail => "Mail",
             Self::Calendar => "Calendar",
@@ -114,18 +187,26 @@ impl Source {
         }
     }
 
-    /// The source `name` names, or none.
+    /// The source `name` names of the seven that count for a person,
+    /// or none: the ones that may speak, and that a name is read as a
+    /// receptor's by.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Self::EACH.into_iter().find(|each| each.name() == name)
     }
 
     /// The source `name` names: one of the seven, or else `changes` or
-    /// any name a table of senses could say. It answers for the seven
-    /// alone yet.
+    /// any name a table of senses could say, 1 to 16 lowercase letters.
+    /// None where it is neither, or is the name the tray rests under
+    /// ([`RESTED`]), whose file a record of it would be written over.
+    /// Whether this node's table says it isn't asked here: the node
+    /// asks that as it serves the record ([`records`]).
     #[must_use]
     pub fn of(name: &str) -> Option<Self> {
-        Self::named(name)
+        if RESTED.strip_suffix(".json") == Some(name) {
+            return None;
+        }
+        Self::named(name).or_else(|| Name::of(name).map(Self::Said))
     }
 
     /// The network its receptors join, such as `outside.slack`.
@@ -599,24 +680,29 @@ pub fn judged(
 }
 
 /// The daemon interface's records of `receptors`, those of `machine`, by
-/// key, each heard when it last read its source.
+/// key, each heard when it last read its source, and each saying how
+/// many units are `wanted` of its source: the node's own count, which
+/// no receptor's file can say. A receptor of a source `wanted` knows
+/// none of, as one this node's table doesn't say, is left out.
 #[must_use]
 pub fn records(
     receptors: &BTreeMap<Source, Record>,
     machine: &str,
-    _wanted: impl Fn(&Source) -> Option<usize>,
+    wanted: impl Fn(&Source) -> Option<usize>,
 ) -> BTreeMap<String, Value> {
     receptors
         .values()
-        .map(|record| {
+        .filter_map(|record| {
+            let wanted = wanted(&record.source)?;
             let mut fields = serde_json::to_value(record).unwrap_or_default();
             fields["machine"] = machine.into();
+            fields["wanted"] = wanted.into();
             let id = record.source.name();
             let heard = record.read_at.as_millisecond();
-            (
+            Some((
                 crate::daemon::key(KIND, id),
                 crate::daemon::record(KIND, id, heard, fields),
-            )
+            ))
         })
         .collect()
 }

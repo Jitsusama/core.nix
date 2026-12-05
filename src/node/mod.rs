@@ -4432,7 +4432,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A hold says nothing more until it ends, when it is gone.
             (open, vec!["waiting_on"]),
             (words, vec!["taken_up", "answered", "failed"]),
-            (receptors, vec!["state", "read_at", "counts"]),
+            (receptors, vec!["state", "read_at", "counts", "wanted"]),
             (builders, vec!["state", "said", "heard_at"]),
             // What was kept of a carry never changes; how it stands does.
             (carries, vec!["state", "refused", "stuck"]),
@@ -7598,14 +7598,14 @@ impl<S: Store> Shared<S> {
 
     /// This machine's receptors as the daemon interface holds them.
     fn receptor_records(&self) -> BTreeMap<String, serde_json::Value> {
-        receptor::records(
-            &self
-                .receptors
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-            &self.machine,
-            |_| None,
-        )
+        let held = self
+            .receptors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        receptor::records(&held, &self.machine, |source| {
+            self.sensing.wanted_of(source)
+        })
     }
 
     /// A session as the daemon interface holds it: its fields, whether it

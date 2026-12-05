@@ -2646,10 +2646,11 @@ fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Res
 /// calls the changes or events it names.
 #[derive(clap::Args)]
 struct ReceptorSaid {
-    /// What it senses.
-    #[arg(value_parser = clap::builder::PossibleValuesParser::new(
-        mycelium::receptor::Source::EACH.map(mycelium::receptor::Source::name)
-    ))]
+    /// What it senses: slack, mail, calendar, calls, reviews, github or
+    /// messages; or changes, or a source its node's table of senses
+    /// says, 1 to 16 lowercase letters, which its node serves only
+    /// where the table says it.
+    #[arg(value_parser = receptor_source)]
     source: String,
     /// How it stands.
     #[arg(long, value_parser = ["reading", "quiet", "failing", "off"])]
@@ -2690,6 +2691,19 @@ struct ReceptorSaid {
     events: Vec<String>,
 }
 
+/// `said` where a receptor may be of the source it names, as
+/// [`mycelium::receptor::Source::of`] judges it.
+fn receptor_source(said: &str) -> Result<String, String> {
+    mycelium::receptor::Source::of(said)
+        .map(|_| said.to_owned())
+        .ok_or_else(|| {
+            "a receptor is of slack, mail, calendar, calls, reviews, github, messages or \
+             changes, or of a source its node's table of senses says, 1 to 16 lowercase \
+             letters, and never of the name the tray rests under"
+                .to_owned()
+        })
+}
+
 /// Writes how the receptor `said` stands for `realm`, saying where, and
 /// what it feeds to cells: GitHub's changes when it names its owners,
 /// and calls' events whenever it says it reads or is quiet. A calls
@@ -2705,7 +2719,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         serde_json::from_value(serde_json::Value::from(value))
             .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
     };
-    let source = Source::named(&said.source)
+    let source = Source::of(&said.source)
         .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
     let state: State = word("state", &said.state)?;
     let keeps_none =

@@ -88,6 +88,7 @@ use super::sensed::Tray;
 use super::{Shared, asker};
 use crate::daemon;
 use crate::declared::Kind;
+use crate::receptor;
 use crate::record::{Session, State};
 use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes};
 use crate::store::{self, Store};
@@ -706,6 +707,27 @@ impl Sensing {
         lines
     }
 
+    /// How many units of the cover are of `source`, for its receptor's
+    /// record to say: what cells of this machine want of it, counted
+    /// here and never said by the receptor. None where this node keeps
+    /// no receptor of it: a source that is neither one of the seven
+    /// that count for a person, nor `changes`, nor one the table read
+    /// as the node started says.
+    pub(super) fn wanted_of(&self, source: &receptor::Source) -> Option<usize> {
+        let name = source.name();
+        let kept = match source {
+            receptor::Source::Said(_) => name == changes::SOURCE || self.tray.says(name),
+            _ => true,
+        };
+        let wanted = |held: &Held| {
+            held.cover
+                .keys()
+                .filter(|unit| unit.source() == name)
+                .count()
+        };
+        kept.then(|| wanted(&self.lock()))
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -860,6 +882,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             said!("mycelium: {why}");
         }
         self.sensing.tray.opened(&open);
+        // A receptor of a source the table says is served from here on.
+        self.said.receptors_moved();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");
         }
@@ -893,6 +917,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         now: i64,
         judge: impl FnOnce() -> Judged + Send + 'static,
     ) {
+        let covered = self.sensing.told();
         let lines = match tokio::task::spawn_blocking(judge).await {
             Ok(Ok(cells)) => self.sensing.keep(cells, now),
             Ok(Err(why)) => self.sensing.stopped(why, now),
@@ -900,6 +925,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         };
         for line in lines {
             said!("{line}");
+        }
+        // Each receptor's record says how many units are wanted of it,
+        // so the records moved where the cover did.
+        if covered.has_changed().unwrap_or(false) {
+            self.said.receptors_moved();
         }
         self.rest_tray().await;
     }
@@ -961,7 +991,6 @@ mod tests {
 
     use super::*;
     use crate::link::membership::{Membership as _, Realm};
-    use crate::receptor;
     use crate::store::memory::Memory;
 
     const TERN: &str = "changes/git.example/jsama/tern";
