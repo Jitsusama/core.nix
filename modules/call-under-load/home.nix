@@ -71,12 +71,10 @@ in
       ExecStart = "${lib.getExe package} watch";
       Restart = "on-failure";
       RestartSec = "30s";
-      # In the apps' slice, weighted as any app, so under the heaviest
-      # load, when a call is most worth reading, its asks of a-call-is-on
-      # still answer in time ahead of agents' work. It reads a few files
-      # each 5 s during a call and asks once each 30 s, well under 1% of
-      # a core, so Joel's apps lose nothing to it.
-      Slice = "app.slice";
+      # In the probes' slice, out of Joel's apps': it reads a few files
+      # each 5 s during a call and asks a-call-is-on once each 30 s, well
+      # under 1% of a core. It reads his apps' slice by path, not its own.
+      Slice = "call-probes.slice";
     };
     Install.WantedBy = [ "default.target" ];
   };
@@ -106,9 +104,10 @@ in
       );
       # The calendar unread, as in a VM test, leaves the minute unchecked.
       SuccessExitStatus = [ 69 ];
-      # In the apps' slice, so its asks of a-call-is-on answer under load;
-      # the camera's own work is the camera service's.
-      Slice = "app.slice";
+      # In the probes' slice, out of Joel's apps': it only asks
+      # a-call-is-on and reads five frames, and the camera's own work is
+      # the camera service's.
+      Slice = "call-probes.slice";
       TimeoutStartSec = "4min";
     };
   };
@@ -123,6 +122,21 @@ in
       Persistent = false;
     };
     Install.WantedBy = [ "timers.target" ];
+  };
+
+  # The watch and the camera check, beside Joel's apps rather than in
+  # them, where each start was counted as his apps' own stall. They weigh
+  # as an app does, since their asks and reads have budgets set at an
+  # app's rank: at background's 30 they'd wait behind agents' sessions
+  # just when a call is most worth reading, and a camera read starved
+  # past its two minutes would tell him a working camera is dead. They
+  # use well under 1% of a core, so the weight costs his apps nothing.
+  # What they swap stays compressed in memory, as his apps' does, so a
+  # watch idle between calls answers its first ask without the disk.
+  systemd.user.slices.call-probes.Slice = {
+    CPUWeight = 1000;
+    IOWeight = 1000;
+    MemoryZSwapWriteback = false;
   };
 
   systemd.user.timers.call-under-load = {

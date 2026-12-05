@@ -95,6 +95,7 @@
   "launcher/Reached.js"
   "launcher/Headings.js"
   "launcher/Most.js"
+  "launcher/Arrowed.js"
   "launcher/Becoming.js"
   "launcher/ToldShut.js"
   "launcher/Recent.js"

@@ -134,6 +134,18 @@ in
   # watcher that died leaves the mark up (watcher-ended.sh), since it
   # can't say Joel went away. One that hangs, or is stopped by hand, still
   # leaves the mark as it last made it.
+  #
+  # Failing toward Joel being there costs more than a followed switch,
+  # which gives up waiting after 45 minutes. Everything else that reads
+  # the mark takes it for as long as it is up: rhythm writes each minute
+  # of it into the record it learns his nights from, night-shift holds a
+  # night's job to its daytime bars, and session-backup and mycelium's
+  # shares keep to the pace for someone there. One death while he is
+  # away costs them two minutes and the pause before the next watcher,
+  # ten seconds at most (below). rhythm looks each minute and takes a
+  # mark seen twice for a stray, so it takes such a death for one five
+  # times in six, and for Joel awake where a third look finds the mark.
+  # A watcher that can never start costs them the night.
   systemd.user.services.swayidle-away = {
     Unit = {
       Description = "Locks the screen and turns the screens off as Joel steps away";
@@ -151,7 +163,8 @@ in
       # doesn't end as a failed unit, so nothing that lists failed units
       # names it: it shows as a unit starting over and over, in the
       # journal, in cadence's count of units that loop and in health's of
-      # restarts, with the mark up and no lock the while.
+      # restarts, with the mark up and no lock the while, less and less
+      # often as below.
       StartLimitIntervalSec = 0;
     };
     Service = {
@@ -169,9 +182,31 @@ in
       # as timed out, with the mark up.
       TimeoutStopSec = 10;
       Restart = "always";
-      # Far enough apart that a display gone for a while costs a start
-      # and its few lines in the journal every two seconds and no more.
+      # Far enough apart that a display gone for a second costs a start
+      # and its few lines in the journal two seconds later and no more.
+      # One gone for longer costs fewer as it stays gone: each start after
+      # a watcher died waits longer than the last, from two seconds to ten
+      # by the fourth. Every two seconds was some forty thousand starts a
+      # day, each putting the mark up and saying so; every ten is under
+      # nine thousand, and the mark is up throughout either way.
+      #
+      # systemd counts those starts until the unit is next started by
+      # hand or by a switch that changes it, not until a watcher has run
+      # well. So a display gone six seconds spends every step, as do any
+      # three watchers that end in a session, cleanly or not, and from
+      # then until Joel signs out each one that ends leaves ten seconds
+      # with no watcher where the first left two, a death leaving the
+      # mark up as much longer. The watcher after it counts his idle
+      # minutes from its own start, so one that ends while he is away
+      # puts the lock off by its whole five minutes and the pause.
+      # `systemctl --user show -P RestartUSecNext swayidle-away` reads
+      # 10s once the steps are spent, and `systemctl --user restart
+      # swayidle-away` starts the count anew.
+      # Ten is the most for that reason: at half a minute a death at
+      # night read to rhythm as Joel awake every other time (above).
       RestartSec = 2;
+      RestartSteps = 3;
+      RestartMaxDelaySec = 10;
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };

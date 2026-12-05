@@ -195,6 +195,9 @@ pub struct Guard {
     /// again says so.
     passing: Option<Passing>,
     saved_at: Option<f64>,
+    /// The refusal of a save last told of, while saves are refused, so
+    /// one isn't told again at every step until it changes or ends.
+    save_refused: Option<String>,
     written: Option<(f64, Status)>,
     /// The status last written, which each beat writes again fresh.
     beaten: Arc<Mutex<Option<Status>>>,
@@ -359,6 +362,12 @@ pub struct Guard {
     /// When the writers a freeze left behind were last looked at for one
     /// their unit says is frozen, a minute apart, as each look asks systemd.
     unfrozen_looked: Option<f64>,
+    /// When the guard's own scopes are next looked at for one frozen that
+    /// nothing remembers, on the monotonic clock, and the wait that led
+    /// there: at once, then after a failed look alone.
+    scopes_due: Option<(f64, f64)>,
+    /// Why the last look at the guard's own scopes failed, as told.
+    scopes_refused: Option<String>,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.
@@ -534,6 +543,7 @@ mod tests {
     use super::nix_garbage::min_free_again;
     use super::passes::{pressed, survey_spacing};
     use super::revived::{GaveUp, held_at, judged, revived_hold};
+    use super::runaways::put_off;
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
@@ -724,6 +734,28 @@ mod tests {
         for why in put_off {
             assert!(!kept(why), "a try put off by {why:?} ended them");
         }
+    }
+
+    #[test]
+    fn a_writer_put_off_is_asked_at_its_next_turn_and_told_of_once() {
+        // Put off at every turn, it would stay frozen for good behind any
+        // four units that never answer; told of at each, it would fill
+        // the log for as long as the manager stays away.
+        let mut memory = crate::state::Memory::default();
+        let unit = "disk-guard-freeze-900.scope";
+        let at = |monotonic| crate::clock::Tick {
+            wall: 0.0,
+            monotonic,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let mut turn = |missed, seconds| put_off(&mut memory, unit, missed, &at(seconds));
+        assert_eq!(turn(1, 40.0), None, "put off after one silence");
+        assert_eq!(turn(2, 40.0), Some(true), "not put off, or untold");
+        assert_eq!(turn(2, 70.0), None, "put off at its next turn");
+        assert_eq!(turn(2, 100.0), Some(false), "told of again");
+        let next = memory.put_off[unit];
+        assert_eq!(next, Some(70.0), "not asked half a minute on");
     }
 
     fn walked(seconds: f64) -> Walked {
