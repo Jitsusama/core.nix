@@ -6547,7 +6547,11 @@ impl<S: Store> Shared<S> {
     /// says once that it waits, and why one kept is let go. One that
     /// may have been written is never steered twice, and no more are
     /// kept for a machine at once than [`secret_asks::Asking::keeping`]
-    /// has places for.
+    /// has places for. One whose session left its machine on a carry
+    /// and runs nowhere since ([`Self::gone_on_a_carry`]) is held
+    /// among those kept and not steered, which the log says once,
+    /// until its session runs again or its time is up, and is then
+    /// steered once more where its session stands there to take it.
     async fn answer_kept(
         &self,
         asking: &secret_asks::Asking,
@@ -6560,21 +6564,49 @@ impl<S: Store> Shared<S> {
         let mut judged = asking.judged();
         let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
         tokio::pin!(kept);
-        // Its place among those kept for its machine, once it is kept.
+        // Its place among those kept for its machine, once it is kept;
+        // whether a steer of it failed, having written nothing; and
+        // whether it was held for a carry since it was last steered,
+        // and the log has said so.
         let mut keeping = None;
+        let (mut tried, mut held, mut said_held) = (false, false, false);
         loop {
-            let failed = keeping.is_some();
+            // A carry takes no inbox along, so one whose session left
+            // on a carry is held while it has a place, until its
+            // session runs again or its time is up.
+            let gone = !kept.is_elapsed() && self.gone_on_a_carry(ask, held).await;
             // The person was shown who asked, so the answer is for that
-            // session, not another come to go by its address.
+            // session, not another come to go by its address, which
+            // ends one held too.
             let sessions = self.lock().state.sessions();
             if secret_asks::anothers(&sessions, ask) {
                 let address = ask.address.escape_debug();
                 said!("{unsent}: another session goes by {address} there now");
                 return;
             }
+            if gone {
+                keeping = keeping.or_else(|| asking.keeping(&ask.machine).ok());
+            }
+            if gone && keeping.is_some() {
+                if !said_held {
+                    let machine = ask.machine.escape_debug();
+                    said!(
+                        "{unsent} yet: its session left {machine} on a carry and is \
+                         said to run nowhere since"
+                    );
+                }
+                (held, said_held) = (true, true);
+                Self::judged_or_over(&mut judged, kept.as_mut()).await;
+                continue;
+            }
             // One kept is steered again only for a session that still
-            // stands there to take it, and for no longer than it is kept.
-            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+            // stands there to take it, and for no longer than it is
+            // kept; one held since it was last steered is steered once
+            // more as that is up.
+            let over = self.kept_no_more(ask, kept.is_elapsed() && !held);
+            if (tried || held)
+                && let Some(why) = over
+            {
                 said!("{unsent}: {why}");
                 return;
             }
@@ -6588,7 +6620,7 @@ impl<S: Store> Shared<S> {
             // Only one known to have written nothing is kept, and its
             // session may have said more while it was steered.
             let over = self.kept_no_more(ask, kept.is_elapsed());
-            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+            if !secret_asks::unwritten(&error) || (over.is_some() && !tried) {
                 said!("{unsent}: {error}");
                 return;
             }
@@ -6596,7 +6628,7 @@ impl<S: Store> Shared<S> {
                 said!("{unsent}: {why}");
                 return;
             }
-            if !failed {
+            if keeping.is_none() {
                 // No more are kept for a machine than it may have asks
                 // before the person, so a room can't pile them up.
                 match asking.keeping(&ask.machine) {
@@ -6606,14 +6638,75 @@ impl<S: Store> Shared<S> {
                         return;
                     }
                 }
+            }
+            if !tried {
                 said!("{unsent} yet: {error}");
             }
-            // The watch is the asking's own, which outlives this.
-            tokio::select! {
-                _ = judged.changed() => {}
-                () = &mut kept => {}
-            }
+            (tried, held) = (true, false);
+            Self::judged_or_over(&mut judged, kept.as_mut()).await;
         }
+    }
+
+    /// Waits for the next word of the sessions `judged` tells of, or
+    /// for `kept`, the time an answer is kept, to be up.
+    async fn judged_or_over(
+        judged: &mut watch::Receiver<u64>,
+        kept: std::pin::Pin<&mut tokio::time::Sleep>,
+    ) {
+        // The watch is its asking's own, which outlives this.
+        tokio::select! {
+            _ = judged.changed() => {}
+            () = kept => {}
+        }
+    }
+
+    /// Whether the session of `ask` left its machine on a carry and
+    /// runs nowhere since ([`secret_asks::gone_on_a_carry`]), as this
+    /// node's told carries and that machine's say. They are files, so
+    /// they are read apart from the node's one thread, and only where
+    /// its session isn't said running. Unread is not none told: the
+    /// log says once which can't be read, and an answer `held` stays
+    /// so while its session runs nowhere, but none is newly held
+    /// unless what the other told, read, says its session left.
+    async fn gone_on_a_carry(&self, ask: &secret_asks::Ask, held: bool) -> bool {
+        if secret_asks::runs_somewhere(&self.lock().state.sessions(), ask) {
+            return false;
+        }
+        let (shared, there) = (self.clone(), ask.machine.clone());
+        let read = tokio::task::spawn_blocking(move || {
+            [shared.machine.clone(), there].map(|teller| {
+                let told = shared.store.told_carries_of(&teller);
+                (teller, told)
+            })
+        });
+        let Ok(read) = read.await else {
+            return held;
+        };
+        let mut unread = false;
+        let told = read.map(|(teller, read)| {
+            let teller = teller.escape_debug();
+            let whose = format!("what {teller} told of its carries can't be read");
+            read.map_or_else(
+                |error| {
+                    let why = format!(
+                        "{whose}, so an answer held stays held and none is held \
+                         by them: {error}"
+                    );
+                    if self.unreadable.first(&why) {
+                        said!("{why}");
+                    }
+                    unread = true;
+                    Vec::new()
+                },
+                |carries| {
+                    self.unreadable.read_again(&whose);
+                    carries
+                },
+            )
+        });
+        let sessions = self.lock().state.sessions();
+        secret_asks::gone_on_a_carry([&told[0], &told[1]], &sessions, ask)
+            || (unread && held && !secret_asks::runs_somewhere(&sessions, ask))
     }
 
     /// Why an answer kept for `ask` is kept no longer, where it isn't,

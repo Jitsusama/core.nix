@@ -342,13 +342,44 @@ pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
     })
 }
 
+/// Whether the session that raised `ask` runs now, on any machine, as
+/// `sessions` say.
+pub(super) fn runs_somewhere(sessions: &[Session], ask: &Ask) -> bool {
+    let running = |session: &&Session| matches!(session.state, State::Busy | State::Idle);
+    let mut running = sessions.iter().filter(running);
+    !ask.session.is_empty() && running.any(|session| session.id == ask.session)
+}
+
 /// Whether the session that raised `ask` left the machine it asked
-/// from on a carry and runs nowhere since, by the carries `told`,
-/// those this node told of and those the node of that machine did,
-/// and what `sessions` say; what holds an answer for one that has
-/// stands here holding none.
-pub(super) fn gone_on_a_carry(_told: [&[Value]; 2], _sessions: &[Session], _ask: &Ask) -> bool {
-    false
+/// from on a carry and runs nowhere since, so an answer steered there
+/// now would wait in an inbox its session never reads, or find none:
+/// a carry takes no inbox along. `told` is the carries this node told
+/// of and those the node of that machine did, each the newest first:
+/// the two believed of where a session has moved ([`Asked::stops`]).
+/// The newest of that session either tells of says so, each by
+/// itself, where its session left on it from that machine, refusing
+/// nothing, and it was ordered no earlier than the want was raised.
+/// The want is timed by its machine's clock and so is a carry that
+/// machine's node tells of, but one this node asked for is timed by
+/// this node's as its answer came, so a machine whose clock runs
+/// ahead of this node's by more than that took is held nothing for.
+/// One only ordered says nothing, since its session runs there still
+/// and waits on its answer; nor does any once `sessions` say the
+/// session runs, there again or where it landed.
+pub(super) fn gone_on_a_carry(told: [&[Value]; 2], sessions: &[Session], ask: &Ask) -> bool {
+    let since = ask.want.rsplit_once('@');
+    let since = since.and_then(|(_, at)| at.parse::<jiff::Timestamp>().ok());
+    let left = |told: &[Value]| {
+        let carries = told.iter().filter_map(Took::of);
+        let mut its = carries.filter(|(session, _)| *session == ask.session);
+        its.next().is_some_and(|(_, carry)| {
+            let since = since.zip(carry.at);
+            carry.left
+                && carry.between.0 == ask.machine
+                && since.is_some_and(|(since, at)| since <= at)
+        })
+    };
+    !ask.session.is_empty() && !runs_somewhere(sessions, ask) && told.into_iter().any(left)
 }
 
 /// Whether a steer that failed saying `error` wrote nothing and may yet
