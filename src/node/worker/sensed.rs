@@ -14,7 +14,9 @@
 //! the tray marks it so ([`Shared::lanes_found`]). A lane reads as the
 //! session of the hold the kernel names its process in, whatever fence
 //! that hold was started in, and never by what it says of itself
-//! beyond the address ([`Shared::lane_sensed`]).
+//! beyond the address ([`Shared::lane_sensed`]). A read it is refused
+//! is said on the node's log by that hold, with no word of the ask
+//! ([`refused`]).
 
 use serde::Deserialize;
 use serde_json::Value;
