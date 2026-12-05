@@ -263,8 +263,8 @@ QtObject {
         // as whatever it reads as, a number as its digits and an object as
         // nothing a notice can name; and a record
         // that's no session is passed over, the sessions after it still
-        // found (Y2YBTS, 2026-12-05). Read letter by letter, a bare address
-        // answered to none of its own, and a number threw for every notice.
+        // found (Y2YBTS, 2026-12-05). A search down the sessions read the
+        // first three so, and threw on the last once it reached it.
         const bare = [{ address: "AAAA01", presence: { addresses: "ZZZZ09" } },
             { address: "KELP01", presence: { addresses: 7 } },
             { address: "REED02", presence: { addresses: { a: 1 } } }, null, { address: "LAST01" }];

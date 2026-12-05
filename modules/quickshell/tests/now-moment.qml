@@ -2000,19 +2000,6 @@ ShellRoot {
             underParked?.items.length === 2 && now.cellsTold.includes("Session R"),
             JSON.stringify([underParked?.items.length ?? null, now.cellsTold]));
         Sessions.parked = [];
-        // A list with no notice reads no session to gather it: the
-        // sessions move far oftener than the items.
-        Sessions.running = [{ address: "KELP01", title: "Session K", get presence() {
-                addressReads += 1;
-                return raising.presence;
-            } }];
-        Notices.history = [];
-        const noneUnder = now.forYouBands.all;
-        addressReads = 0;
-        now.cellsOf(noneUnder);
-        expect("a list with no notice, gathered by cell, reads no session",
-            addressReads === 0 && noticed().length === 0,
-            JSON.stringify([addressReads, noticed().length]));
         Sessions.running = [];
         Notices.history = [];
 

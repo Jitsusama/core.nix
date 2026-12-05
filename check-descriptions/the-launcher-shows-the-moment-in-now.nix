@@ -21,5 +21,5 @@
   under Now, Now's own noticesMoved says them outright, though not with Mail there; and the
   notices a session raised are gathered under it with its addresses read once for the list,
   under whichever session answers first at each gathering, the headings heard again for one
-  come since
+  come since, and a parked session's under it as a running one's
 ''
