@@ -336,7 +336,46 @@ same code, each line a JSON value:
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
    heard, which a watch that missed a write would otherwise leave
-   behind for good. A message goes only where the other end can use
+   behind for good. A machine that declares itself a worker, or
+   whose node has yet to say what it declares, marks each message
+   it hears over a link as it keeps it, with the machine it heard
+   it from (`heardFrom`), as a machine that hears a worker keeps
+   that one's word as a worker's (`worker`). The mark is the
+   keeping machine's own word alone: set by the link's own name for
+   the other end, struck from whatever arrives over a link saying
+   one, and taken off whatever goes over a link. A session can't
+   say it through its node, whose worker socket and `send` write a
+   message again with only the fields the mesh reads. A file
+   written straight into the messages folder is read as written,
+   so one saying it keeps only its own word from crossing. An end
+   of a worker passes no message so marked, nor one kept as a
+   worker's word, to the end that made its machine or to one that
+   declares itself a worker too: each is its own machine's to send,
+   or that machine's home's. A room that linked its home and its
+   siblings said back to each every word it had heard, 161,907
+   times in a day by its home's log, each refused there as one a
+   worker can't write over. It passes each on to an end it reached
+   as a worker, which may link no other, and to one that didn't
+   make it and declares no worker. While its node has yet to say
+   what its machine declares, or the other end has, a message
+   heard so waits, held back as one the other end can't use is and
+   judged again each minute. As both have said, each is judged as
+   any other message is, or let go where it is never this end's to
+   send. One sent over an hour before is set aside until then,
+   read no more each minute, so an end that never says costs an
+   hour of reads a word and no more. A machine that has said it
+   declares no worker marks none, as an end with no node behind
+   it marks none, and each passes on all it holds, marked or not;
+   so does a node that tells of other machines' sessions. Three
+   costs stand. A word a worker kept before this
+   rule carries no mark, so it is still passed on until it is past
+   the reach. A word of a machine a worker reached as a worker
+   stops at that worker for its home and its siblings, which hold
+   no session of that machine's to take it by. And a word a worker
+   heard from a lasting machine that didn't make it stops there
+   too, so it reaches that worker's home and siblings only over a
+   link of that machine's own with each. A message goes only
+   where the other end can use
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
@@ -462,7 +501,10 @@ same code, each line a JSON value:
    node tells nobody of a line bound past its store that was sent
    since two minutes before that mark. Nor does it tell of a line
    that is due while the presences read short, or of one the far end
-   of a link to its session's machine holds, in reach or not.
+   of a link to its session's machine holds, in reach or not. A
+   message a worker's link withholds as never its to send counts as
+   held at that far end: the machine that said it, or that machine's
+   home, sends it there over a link this node doesn't run.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
