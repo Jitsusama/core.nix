@@ -78,17 +78,20 @@
 //! pace its links already hold ([`Pace::retold`]). Until 5 December
 //! 2026 it read them once, so a pace lowered because the line hurt
 //! reached it only as it was restarted, which ends every lend and run
-//! its links carry. Read again, the file is held to what a links file
-//! is, since it names a program the node runs: one another user owns,
-//! or its group or anyone may write, is not taken. Only the file's
+//! its links carry. At a start and read again, the file is held to
+//! what a links file is, since it names a program the node runs: one
+//! another user owns, or its group or anyone may write, is not taken,
+//! nor one longer than 64 KiB, far past what settings take, which is
+//! refused unread. Only the file's
 //! own owner and mode are judged, not the folders on the way to it,
 //! so the rule holds where those are the person's own: whoever may
 //! write one can point the path at any file this user owns.
 //! A file root owns passes as the person's own does, so where any
 //! account can have root's store keep a file of its choosing, whoever
 //! may write such a folder supplies the settings too.
-//! Nor is one taken that isn't a plain file or isn't these settings,
-//! and each leaves the pace last read, said once two reads running
+//! Nor is one taken that isn't a plain file or isn't these settings.
+//! A start ends naming why. Read again, each leaves the pace last
+//! read, said once two reads running
 //! refuse it, so a file caught half written says nothing and one
 //! written over and over is still said. It is said again once it is
 //! refused for something else, or the file is written again, has its
@@ -118,31 +121,39 @@
 //! then what it means for the next start and the wait it begins.
 //! Settings that change by turns among ones the node takes are
 //! each said, with whether the way the person is asked after
-//! changed, and each take changes that way, so the next send asks
-//! anew, a call program run again however lately one answered. A
-//! node given a pace keeps one: taking the file away as it runs
-//! leaves it paced as it last read.
+//! changed. Where it did, the next send asks anew, a call program
+//! run again however lately one answered. Where only a rate did,
+//! the ask stands as it was: until this was told apart, a file
+//! whose rate moved at every read ran its call program at every
+//! read, and never learnt of a person who took longer than that to
+//! find. A node given a pace keeps one: taking the file away as it
+//! runs leaves it paced as it last read.
 //!
 //! A file put right by a change of its mode where it lies can still
 //! be written by whoever opened it while others could, and is taken
-//! all the same: written anew and moved into place, it can't be.
+//! all the same: written anew and moved into place, it can't be,
+//! which a refusal of one others may write says.
 //! And only its owner and mode are read. On a Mac a file can carry
 //! a list of others who may write it, which its mode need not
 //! show, so one such a list opens to another user may be taken. No
 //! Mac was tried.
 //!
-//! The start reads the file as it did before any was read again, held
-//! to nothing but being these settings, so no node that started
-//! yesterday is refused today. So the rule keeps a running node from
-//! being pointed at another program, and no more: a file others may
-//! write is still taken, program and all, by the next start, which a
-//! refusal says beside its reason, as it says where the file is one
-//! no node would start with; where the node couldn't read it, which
-//! may be the node's own fault, as being out of open files is, and
-//! stops a start only if that can't read it either; and where it is
-//! no plain file, which a start reads unchecked: it waits on a pipe
-//! for as long as nothing writes to it, then takes whatever is
-//! written, and doesn't start with a folder.
+//! Until the change after 5 December 2026's a start read the file
+//! held to nothing but being these settings, so the rule kept a
+//! running node from being pointed at another program and no more:
+//! a file others may write was taken, program and all, by the next
+//! start, which also waited on a pipe for as long as nothing wrote
+//! to it. Now a start opens the file as a read of a running node
+//! does and ends where that would refuse it, so a refusal says a
+//! node would not start with it, and a node that started on a file
+//! no longer taken ends at its next start, saying why.
+//!
+//! Where the node couldn't read the file for a fault of its own, as
+//! being out of open files or of memory is, nothing is said of the
+//! file: a bout of such reads is said apart, the second time running
+//! one is met and then after twice the reads of the bout before, and
+//! leaves how long a refusal of the file goes unsaid as it was. A
+//! start that met the same would end.
 
 use std::fmt;
 use std::fs;
@@ -200,6 +211,11 @@ const MINUTE_MS: u128 = 60_000;
 /// small file.
 pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);
 
+/// The most bytes a settings file holds, far past what settings
+/// take: a path that came to name a longer file is refused unread,
+/// not read whole every [`READ_AGAIN_EVERY`].
+const MOST_READ: u64 = 64 * 1024;
+
 /// How the node's settings say shares are paced, as `--pace-shares`
 /// names them in JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -235,26 +251,26 @@ const fn after() -> u64 {
 }
 
 impl Settings {
-    /// The settings `file` holds.
+    /// The settings `file` holds, as a node starting takes them: held
+    /// to what a read of a running node is ([`read_again`]), since the
+    /// file names a program the node runs.
     ///
     /// # Errors
     ///
-    /// When it can't be read, isn't the JSON these settings are, or names
-    /// no rate, since a pace of nothing would send nothing at all.
+    /// When it can't be read, isn't a plain file of at most
+    /// [`MOST_READ`] bytes that this user or root owns and no other
+    /// may write, isn't the JSON these settings are, or names no rate,
+    /// since a pace of nothing would send nothing at all.
     pub fn read(file: &Path) -> io::Result<Self> {
-        let invalid = |why: String| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{} paces no share: {why}", file.display()),
-            )
+        use crate::link::discovery::{Untaken, read_within};
+        let refused = |kind: io::ErrorKind, why: &dyn fmt::Display| {
+            io::Error::new(kind, format!("{} paces no share: {why}", file.display()))
         };
-        let text = fs::read_to_string(file).map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!("{} paces no share: {error}", file.display()),
-            )
+        let text = read_within(file, MOST_READ).map_err(|why| match why {
+            Untaken::Unread(error) => refused(error.kind(), &error),
+            why => refused(io::ErrorKind::InvalidInput, &why),
         })?;
-        Self::of(&text).map_err(invalid)
+        Self::of(&text).map_err(|why| refused(io::ErrorKind::InvalidInput, &why))
     }
 
     /// The settings `text` is, or why it isn't any: it isn't the JSON
@@ -634,6 +650,29 @@ impl Pace {
     fn retold_at(&self, rates: Rates, presence: Box<dyn Presence>, now: Duration) {
         let mut state = self.state();
         *self.way() = Arc::new(Mutex::new(presence));
+        Self::rated(&mut state, rates, now);
+        state.asked_at = None;
+        // The ask out the old way is no longer waited on.
+        state.asking_since = None;
+        state.told = state.told.wrapping_add(1);
+    }
+
+    /// Paces every send from here on to `rates`, the person asked
+    /// after as they were: what the links are told where the node's
+    /// settings change their rates and nothing of how the person is
+    /// asked after. When they were last asked stands, and so does an
+    /// ask out, so settings whose rate moves at every read still
+    /// learn where the person is, and run a call program no oftener.
+    /// What is owed stands as it does where a pace is told again
+    /// ([`Self::retold`]).
+    pub fn rerated(&self, rates: Rates) {
+        Self::rated(&mut self.state(), rates, self.began.elapsed());
+    }
+
+    /// Has `state` pace its sends to `rates` from `now`, since the
+    /// pace began: what is owed is paid off at the rate that applies
+    /// now, and let go or begun afresh only between paced and unpaced.
+    fn rated(state: &mut State, rates: Rates, now: Duration) {
         let applies = rates.of(state.here);
         match (state.allowance.as_mut(), applies) {
             (Some(allowance), Some(per_minute)) => allowance.repaced(per_minute, now),
@@ -642,10 +681,6 @@ impl Pace {
             }
         }
         state.rates = rates;
-        state.asked_at = None;
-        // The ask out the old way is no longer waited on.
-        state.asking_since = None;
-        state.told = state.told.wrapping_add(1);
     }
 
     /// How long a link waits before it sends `bytes` of a file now. It may
@@ -829,6 +864,25 @@ struct Followed {
     /// How many reads, taken or refused, have followed the refusal
     /// last said.
     since: u64,
+    /// The reads this process itself couldn't make.
+    faults: Faults,
+}
+
+/// The node's own faults reading its settings, as being out of open
+/// files is, counted apart from refusals of the file: a bout of them
+/// says nothing of the file, and leaves how long a refusal of it goes
+/// unsaid as it was.
+#[derive(Default)]
+struct Faults {
+    /// How many reads running met one.
+    running: u32,
+    /// The fault last said, until a read meets none.
+    said: Option<String>,
+    /// How many reads must follow a fault said before another is, as
+    /// [`Followed::wait`] is for a refusal.
+    wait: u64,
+    /// How many reads have followed the fault last said.
+    since: u64,
 }
 
 /// A refusal said: why, and of which file where that can be told.
@@ -882,44 +936,77 @@ impl Followed {
             said: None,
             wait: 0,
             since: 0,
+            faults: Faults::default(),
         }
     }
 
     /// Reads the file again and tells `pace` what it changed to. One
     /// that can't be taken leaves the pace last read, which is said.
     /// Nothing here waits on the file: it is opened once, without
-    /// waiting, and what a refusal means for the next start is told
-    /// from why it was refused, not by reading it as a start would,
-    /// which waits on a pipe for good.
+    /// waiting, as a start opens it.
     fn read(&mut self, pace: &Pace) {
-        use crate::link::discovery::{NOT_PLAIN, OTHERS_MAY_WRITE, OTHERS_OWN, read};
-        self.since = self.since.saturating_add(1);
-        match read(&self.file).map(|text| Settings::of(&text)) {
-            Ok(Ok(settings)) => self.took(settings, pace),
-            // The start reads the file as it always has, held to less.
-            Err(why) if [OTHERS_OWN, OTHERS_MAY_WRITE].contains(&why.as_str()) => {
-                self.refused(
-                    why,
-                    "though a node starting is held to less and may take it",
-                );
-            }
-            // Which a pipe is, and a folder, and a device.
-            Err(why) if why == NOT_PLAIN => self.refused(
-                why,
-                "though a node starting reads it unchecked: it waits on a pipe until \
-                 something is written to it, and doesn't start with a folder",
-            ),
-            Ok(Err(why)) => self.refused(why, "and a node would not start with it"),
-            // The file may be as it was and the fault the node's own,
-            // as being out of open files is, so this says no more
-            // than that a start which met the same would end.
-            Err(why) => self.refused(why, "and a node that couldn't read it would not start"),
-        }
+        use crate::link::discovery::read_within;
+        self.heard(read_within(&self.file, MOST_READ), pace);
     }
 
     /// Takes what a read of the file gave, and tells `pace` what it
-    /// changed to.
-    fn heard(&mut self, _read: Result<String, crate::link::discovery::Untaken>, _pace: &Pace) {}
+    /// changed to. A start is held to what this is, so what is
+    /// refused here stops the next start too, and a refusal says so.
+    fn heard(&mut self, read: Result<String, crate::link::discovery::Untaken>, pace: &Pace) {
+        use crate::link::discovery::Untaken;
+        self.since = self.since.saturating_add(1);
+        self.faults.since = self.faults.since.saturating_add(1);
+        let read = match read {
+            Err(Untaken::Unread(error)) if own_fault(&error) => {
+                self.faulted(error.to_string());
+                return;
+            }
+            read => read,
+        };
+        self.faults.running = 0;
+        self.faults.said = None;
+        match read.map(|text| Settings::of(&text)) {
+            Ok(Ok(settings)) => self.took(settings, pace),
+            Ok(Err(why)) => self.refused(why, "and a node would not start with it"),
+            // The mode named invites setting it where the file lies,
+            // which leaves it open to whoever had it open to write.
+            Err(why @ (Untaken::OthersOwn | Untaken::OthersMayWrite)) => self.refused(
+                why.to_string(),
+                "and a node would not start with it; write it anew and move it into place, \
+                 as one put right where it lies can still be written by whoever has it open",
+            ),
+            // The file may be gone, or one this user may not read.
+            Err(Untaken::Unread(error)) => self.refused(
+                error.to_string(),
+                "and a node that couldn't read it would not start",
+            ),
+            // Which a pipe is, and a folder, a device, and a file too
+            // long to be settings.
+            Err(why) => self.refused(why.to_string(), "and a node would not start with it"),
+        }
+    }
+
+    /// Counts a read this process couldn't make for `why`, a fault
+    /// of its own, and says so the second time running one is met;
+    /// and after that only once a read between met none, each bout
+    /// after twice the reads of the one before, as a refusal is
+    /// ([`Self::refused`]). The file's own refusals stand as they
+    /// were, but for the reads gone by.
+    fn faulted(&mut self, why: String) {
+        let faults = &mut self.faults;
+        faults.running = faults.running.saturating_add(1);
+        if faults.running < 2 || faults.since < faults.wait || faults.said.as_ref() == Some(&why) {
+            return;
+        }
+        faults.wait = wait_after(faults.wait, faults.since);
+        said!(
+            "{} couldn't be read as this node's pace: {why}; shares keep the pace last \
+             read, and a node that couldn't read it would not start",
+            self.file.display()
+        );
+        faults.since = 0;
+        faults.said = Some(why);
+    }
 
     /// Tells `pace` what `settings`, just read, changed to; and where
     /// a refusal was said since a file was last taken, says this one
@@ -947,8 +1034,17 @@ impl Followed {
             }
             return;
         }
-        pace.retold(settings.rates(), Box::new(settings.presence()));
         let rates = settings.rates();
+        // Settings that ask after the person as before leave the ask
+        // as it stands: told anew at every take, a file whose rate
+        // moves each read would run its call program each read, and
+        // never learn of a person who takes longer than that to find.
+        let asks_as = settings.ask_as(&self.taken);
+        if asks_as {
+            pace.rerated(rates);
+        } else {
+            pace.retold(rates, Box::new(settings.presence()));
+        }
         if rates == self.taken.rates() {
             said!(
                 "shares over this node's links still go {rates}, the person now \
@@ -958,7 +1054,7 @@ impl Followed {
         } else {
             // The file names a program the node runs, so a change of
             // rate never goes without word of that changing with it.
-            let asked = if settings.ask_as(&self.taken) {
+            let asked = if asks_as {
                 ","
             } else {
                 ", the person now asked after"
@@ -998,12 +1094,7 @@ impl Followed {
         {
             return;
         }
-        let quiet = self.since > self.wait.saturating_add(SAID_AGAIN_AT_MOST);
-        self.wait = if self.wait == 0 || quiet {
-            SAID_AGAIN_AFTER
-        } else {
-            self.wait.saturating_mul(2).min(SAID_AGAIN_AT_MOST)
-        };
+        self.wait = wait_after(self.wait, self.since);
         let unsaid = if self.wait > SAID_AGAIN_AFTER {
             format!(
                 "; another refusal of it in the next {} seconds is said only once they \
@@ -1022,6 +1113,30 @@ impl Followed {
         self.since = 0;
         self.said = Some(Said { why, of });
     }
+}
+
+/// How many reads the next refusal waits to be said, where the last
+/// waited `wait` and `since` reads have followed it: twice as many,
+/// up to [`SAID_AGAIN_AT_MOST`], and [`SAID_AGAIN_AFTER`] for the
+/// first, or once the wait and [`SAID_AGAIN_AT_MOST`] more went by
+/// with none said.
+fn wait_after(wait: u64, since: u64) -> u64 {
+    let quiet = since > wait.saturating_add(SAID_AGAIN_AT_MOST);
+    if wait == 0 || quiet {
+        SAID_AGAIN_AFTER
+    } else {
+        wait.saturating_mul(2).min(SAID_AGAIN_AT_MOST)
+    }
+}
+
+/// Whether `error` is this process's own and says nothing of the
+/// file it met: out of open files, its own or the machine's, or of
+/// memory.
+fn own_fault(error: &io::Error) -> bool {
+    use rustix::io::Errno;
+    [Errno::MFILE, Errno::NFILE, Errno::NOMEM]
+        .iter()
+        .any(|own| error.raw_os_error() == Some(own.raw_os_error()))
 }
 
 /// Which file `file` names now and how it stands, where that can be

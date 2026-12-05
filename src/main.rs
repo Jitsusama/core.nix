@@ -1166,9 +1166,10 @@ struct Node {
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
-    /// as `mycelium::link::share_pace` says; read as the node starts, and
-    /// again every two seconds as it runs, where one others may write,
-    /// or that isn't such settings, leaves the pace last read. Links
+    /// as `mycelium::link::share_pace` says; read as the node starts,
+    /// which ends where another user owns it, others may write it or
+    /// it isn't such settings, and again every two seconds as it runs,
+    /// where such a file leaves the pace last read. Links
     /// other machines dial in run apart, and go unpaced. Unnamed, shares
     /// go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
