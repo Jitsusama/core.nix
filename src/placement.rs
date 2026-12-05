@@ -5793,6 +5793,21 @@ pub(crate) mod tests {
         );
     }
 
+    // KP0L6A, reading #1051: a share is a peer's word, and one below
+    // none took cores back from what its runs said.
+    #[test]
+    fn a_busy_share_below_none_gives_back_no_cores_its_runs_said() {
+        let mut machine = with_runs(machine("kestrel", "linux", 60, &[]), 6, None, Some(-0.5));
+        let room = machine.room.as_mut().expect("a room");
+        room.in_hand.as_mut().expect("runs in hand").cores.unsaid = 1;
+        assert_eq!(
+            because(&machine, 3, now()),
+            Some(vec![Because::Lacks(cores(3))]),
+            "six said of eight leave two, whatever share below none its node says busy"
+        );
+        assert_eq!(because(&machine, 2, now()), None);
+    }
+
     // The same round: a busy share is of the processors a machine lists,
     // and one given a share of its host says only the cores it is given.
     #[test]

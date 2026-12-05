@@ -2340,6 +2340,54 @@ mod tests {
         assert!(spoiled.prefers_in.is_empty() && spoiled.reach == ["internet"]);
     }
 
+    // KP0L6A, reading #1051: a rule naming cores read, and every sprout
+    // it matched was then refused at its start, naming neither the rule
+    // nor its folder.
+    #[test]
+    fn a_rule_naming_cores_is_left_out_as_it_is_read_saying_why() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let declared = r#"{"reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "needs_in": [
+                {"folders": ["build"], "needs": [{"system": "linux"}, {"cores": 12}]},
+                {"folders": ["repo"], "needs": [{"system": "linux"}]}],
+            "prefers_in": [
+                {"folders": ["build"], "prefers": [{"cores": 12}]},
+                {"folders": ["repo"], "prefers": ["cloud"]}]}"#;
+        fs::write(&file, declared).expect("written");
+        let before = crate::lines::said().len();
+        let read = read(&file).expect("a rule naming cores spoils only itself");
+        let folders = |rule: &[PathBuf]| rule.to_vec();
+        assert_eq!(
+            read.needs_in
+                .iter()
+                .map(|rule| folders(&rule.folders))
+                .collect::<Vec<_>>(),
+            [[PathBuf::from("repo")]],
+            "the rule needing cores is left out and the one beside it kept"
+        );
+        assert_eq!(
+            read.prefers_in
+                .iter()
+                .map(|rule| folders(&rule.folders))
+                .collect::<Vec<_>>(),
+            [[PathBuf::from("repo")]],
+            "as is the rule preferring them"
+        );
+        let said = crate::lines::said();
+        let why = |key: &str| {
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(key) && line.contains("cores are a run's need"))
+                .count()
+        };
+        assert_eq!(
+            (why("needs_in rule 0"), why("prefers_in rule 0")),
+            (1, 1),
+            "each is said once with its place in the list and why: {said:?}"
+        );
+    }
+
     #[test]
     fn what_work_needs_reads_as_written_and_a_misshapen_rule_spoils_only_it() {
         let folder = tempfile::tempdir().expect("a temporary folder");
