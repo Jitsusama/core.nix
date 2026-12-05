@@ -446,7 +446,16 @@ or launchd, and [`home.nix`][2] the account's.
 - **Freezing.** Once critically full with nothing left to take, the account's guard
   freezes the process that wrote more than half of the last minute's writes,
   at a mebibyte a second or more, with a file open on that disk: it and its
-  descendants move into a scope of their own, which is frozen. Never the guard,
+  descendants move into a scope of their own, which is frozen. A freeze
+  systemd cancels is asked for again, as systemd may cancel one while a
+  writer just moved in settles. A freeze given up on counts as frozen
+  while systemd says the scope is freezing, as one slower than the guard
+  waits for a reply still lands. Otherwise it's thawed, so the writer
+  isn't left stopped with nothing saying so, and a minute on, the writer
+  it left in its scope is frozen there, by its pid and start, a guard
+  restarted meanwhile included. Any
+  other writer in a scope of the guard's was frozen and thawed, and is left
+  alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
   is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
   again.

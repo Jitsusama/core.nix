@@ -3961,6 +3961,8 @@ struct Manager {
     calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// Whether what it froze stays frozen, until somebody thaws it.
     thawed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Whether its next freeze fails, the writer left in its scope.
+    fails: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Manager {
@@ -3975,6 +3977,17 @@ impl disk_guard::freezer::Freeze for Manager {
             .lock()
             .unwrap()
             .push(format!("freeze {unit} {pids:?}"));
+        if self.fails.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            return Err("Freeze cancelled".to_owned());
+        }
+        Ok(())
+    }
+
+    fn freeze_in_place(&mut self, unit: &str) -> Result<(), String> {
+        self.calls.lock().unwrap().push(format!("in place {unit}"));
+        if self.fails.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            return Err("Freeze cancelled".to_owned());
+        }
         Ok(())
     }
 
@@ -4174,6 +4187,74 @@ fn a_frozen_writer_is_thawed_once_the_disk_has_room() {
     assert_eq!(home.memory()["frozen"], serde_json::json!([]));
 }
 
+/// The cgroup of the scope a freeze of pid 700 moves it into.
+fn its_scope() -> String {
+    format!(
+        "/user.slice/user-{0}.slice/user@{0}.service/app.slice/disk-guard-freeze-700.scope",
+        uid()
+    )
+}
+
+#[test]
+fn a_writer_a_failed_freeze_left_in_its_own_scope_is_frozen_there_a_minute_on() {
+    let home = Home::new();
+    let manager = Manager::default();
+    manager
+        .fails
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    assert_eq!(home.status()["frozen"], serde_json::json!([]));
+    drop(guard);
+    // A guard restarted at once, as at a switch, still knows the writer.
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    let freeze = "freeze disk-guard-freeze-700.scope [700, 701]";
+    for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB)] {
+        home.writer(700, &its_scope(), written);
+        let later = Tick {
+            wall: wall() + 30.0 + 30.0 * i,
+            monotonic: 3630.0 + 30.0 * i,
+            ..tick()
+        };
+        guard.step(&later, &CALM).unwrap();
+        if i < 2.0 {
+            assert_eq!(manager.calls(), [freeze], "tried again within the minute");
+        }
+    }
+    let in_place = "in place disk-guard-freeze-700.scope";
+    assert_eq!(manager.calls(), [freeze, in_place]);
+    let frozen = &home.status()["frozen"];
+    assert_eq!(frozen[0]["unit"], "disk-guard-freeze-700.scope", "{frozen}");
+    assert_eq!(home.memory()["unfrozen"], serde_json::json!([]));
+}
+
+#[test]
+fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &app(uid()));
+    drop(guard);
+    let mut roomy = home.guard(home.critically_full(false));
+    roomy.freeze_with(Box::new(manager.clone()));
+    roomy.step(&tick(), &CALM).unwrap();
+    drop(roomy);
+    // The disk fills again, the writer still in the scope it was thawed in.
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    running_away(&home, &mut guard, &its_scope());
+    assert_eq!(
+        manager.calls(),
+        [
+            "freeze disk-guard-freeze-700.scope [700, 701]",
+            "thaw disk-guard-freeze-700.scope"
+        ]
+    );
+}
+
 #[test]
 fn a_writer_thawed_by_hand_is_never_frozen_again() {
     let home = Home::new();
@@ -4185,7 +4266,8 @@ fn a_writer_thawed_by_hand_is_never_frozen_again() {
         .thawed
         .store(true, std::sync::atomic::Ordering::Relaxed);
     for (i, written) in [(1.0, 4 * GIB), (2.0, 6 * GIB), (3.0, 8 * GIB)] {
-        home.writer(700, &app(uid()), written);
+        // Where a writer frozen and thawed sits.
+        home.writer(700, &its_scope(), written);
         let later = Tick {
             wall: wall() + 30.0 + 30.0 * i,
             monotonic: 3630.0 + 30.0 * i,
