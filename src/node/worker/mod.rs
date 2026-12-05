@@ -414,8 +414,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &reply).await;
         }
         Ok(Asked::Hyphae(asking)) => {
-            let reply = hyphae::asked(&shared, client, asking).await;
-            let _ = write(&mut writing, &reply).await;
+            let _ = write(&mut writing, &hyphae::asked(&shared, client, asking).await).await;
         }
         Ok(Asked::Wanted(named)) => {
             let reply = wanted::here(&shared, answers.wanted, &named);
