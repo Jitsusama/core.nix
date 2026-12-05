@@ -72,10 +72,20 @@ pub const UNASKED: i32 = 79;
 /// as [`UNASKED`] is, started again at once.
 pub const UNASKED_SIGNAL: i32 = rustix::process::Signal::USR2.as_raw();
 
+/// The exit code that says [`UNASKED_SIGNAL`] ended a program its
+/// holder doesn't start itself: a session a room runs is the child of
+/// a first process of its own, which ends with 128 and the number of
+/// the signal that ended its pi, as a shell does, so its holder sees
+/// no signal.
+pub const UNASKED_BELOW: i32 = 128 + UNASKED_SIGNAL;
+
 /// Whether a run that ended as `status` quit though nobody asked it to:
-/// with [`UNASKED`], or killed by [`UNASKED_SIGNAL`].
+/// with [`UNASKED`], killed by [`UNASKED_SIGNAL`], or with
+/// [`UNASKED_BELOW`]. A program that exits with that last code of its
+/// own accord is started again too, and parked where it keeps at it.
 fn ended_unasked(status: ExitStatus) -> bool {
-    status.code() == Some(UNASKED) || status.signal() == Some(UNASKED_SIGNAL)
+    matches!(status.code(), Some(UNASKED | UNASKED_BELOW))
+        || status.signal() == Some(UNASKED_SIGNAL)
 }
 
 /// How many unasked quits within [`UNASKED_WITHIN`] of the newest are
@@ -599,8 +609,8 @@ fn on_end(
 /// for it from outside if any was (see [`super::name_next`]), else with
 /// the one it named itself; one that wrote its wake file before it went is restarting,
 /// and starts again at once, never shown as parked, as does one exiting
-/// with [`UNASKED`] or killed by [`UNASKED_SIGNAL`], until it has quit
-/// so too often. One exiting with
+/// with [`UNASKED`] or [`UNASKED_BELOW`] or killed by
+/// [`UNASKED_SIGNAL`], until it has quit so too often. One exiting with
 /// [`GONE`] having written its gone file, its pi host away, is kept as a
 /// parked one is and also starts
 /// again by itself after [`gone_pause`]. How each run ended, parked or

@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use super::holder::{PARKED, RELEASED, UNASKED, UNASKED_SIGNAL};
+use super::holder::{PARKED, RELEASED, UNASKED, UNASKED_BELOW, UNASKED_SIGNAL};
 
 /// Where the journal takes entries in its own form.
 const JOURNAL_SOCKET: &str = "/run/systemd/journal/socket";
@@ -37,6 +37,12 @@ pub enum How {
         /// Whether it quit so by the signal rather than its code.
         by_signal: bool,
     },
+    /// It quit unasked by that signal below a first process of its own,
+    /// as a room's session runs, which said so by its own exit
+    /// ([`UNASKED_BELOW`]): started again as the others are. Read from
+    /// its exit alone, as they are, so a run that said it parks or was
+    /// asked to end, and ended so, is journalled the same.
+    UnaskedBelow,
     /// A signal ended it, leaving a core or not.
     Killed {
         /// The signal's number.
@@ -54,6 +60,7 @@ impl How {
             (Some(PARKED), _) => Self::Parked,
             (Some(UNASKED), _) => Self::Unasked { by_signal: false },
             (None, Some(UNASKED_SIGNAL)) => Self::Unasked { by_signal: true },
+            (Some(UNASKED_BELOW), _) => Self::UnaskedBelow,
             (Some(code), _) => Self::Exited(code),
             (None, signal) => Self::Killed {
                 signal: signal.unwrap_or_default(),
@@ -91,6 +98,12 @@ impl Ended {
                 "quit unasked (signal {UNASKED_SIGNAL}, {})",
                 signal_name(UNASKED_SIGNAL)
             ),
+            // The exit its holder saw, and the signal it stands for.
+            How::UnaskedBelow => format!(
+                "quit unasked (exit {UNASKED_BELOW}, as a first process says signal \
+                 {UNASKED_SIGNAL}, {})",
+                signal_name(UNASKED_SIGNAL)
+            ),
             How::Killed { signal, core } => format!(
                 "was killed by signal {signal} ({}){}",
                 signal_name(signal),
@@ -122,6 +135,7 @@ impl Ended {
             How::Unasked { by_signal: true } => {
                 ("killed", signal_name(UNASKED_SIGNAL).to_owned(), 4)
             }
+            How::UnaskedBelow => ("exited", UNASKED_BELOW.to_string(), 4),
             How::Killed { signal, core } => (
                 if core { "dumped" } else { "killed" },
                 signal_name(signal).to_owned(),

@@ -10222,7 +10222,13 @@ stays rather than closing on the person. Its run's end warns in the
 journal, as `quit unasked (exit 79)`. One killed by `SIGUSR2` quit
 unasked too, as a pi does when a name lookup it can't cut short holds
 its exit, and is started again the same way; it warns too, its
-journal line naming the signal. One such quit with three others in
+journal line naming the signal. So does one that exits with 128 and
+that signal's number, 140 on Linux and 159 on a Mac: a session a
+room runs is the child of a first process of its own, which ends so
+where the signal ended its pi, and its holder sees no signal. It is
+started again the same way, its journal line naming the code and
+the signal a first process says by it; a program exiting so of its
+own accord is too. One such quit with three others in
 the minute before it is parked instead, so a program that quits as it
 starts can't start forever: every window, and each joining while it
 is parked, is told why, and the journal warns that it was parked,
