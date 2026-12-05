@@ -83,10 +83,16 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     // or late, and reads no log.
     let sending = told.orchestrator.is_some();
     let logs = if sending {
-        logs_read(afresh() - gone::QUIET_AT_MOST)
+        logs_read(afresh())
     } else {
         Logs::default()
     };
+    // Which pi hosts resume is asked of systemd last before the lock
+    // and never under it, as the hour asks, since an owner's `cadence
+    // owe` waits on the lock and a busy user manager answers slowly
+    // (#7315's round, F84). A host that begins to restart while the day
+    // waits on the lock is missed, for as long as that wait.
+    let resuming = resuming_here(afresh());
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
     // The note and the day's record keep every finding found; only the
@@ -100,7 +106,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .map(|b| b.trim().to_owned())
         .unwrap_or_default();
-    let rosters = mesh.rostered(now);
+    // Read at the time it is, not when the day began: a roster a host
+    // rewrote during the day's slow reads would read as written ahead
+    // of the clock, and one torn then as no roster at all.
+    let rosters = mesh.rostered(afresh());
     let by_pid = |p: &mesh::Presence| {
         mesh::running(p, &boot, &rosters, |pid| {
             Path::new(&format!("/proc/{pid}")).exists()
@@ -108,11 +117,8 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     };
     // While a pi host here resumes, the sessions its roster holds are
     // taken as running, for the owners gone as for who is on what, so a
-    // day caught up at boot names none of them gone. Whether one resumes
-    // is read with the presences, once the ledger is held, so a host
-    // that began to restart while the day waited on it isn't missed.
-    let resuming = resuming_here(afresh());
-    let running = |p: &mesh::Presence| seats::runs(p, &host, resuming, &rosters, &by_pid);
+    // day caught up at boot names none of them gone.
+    let running = |p: &mesh::Presence| seats::runs(p, &host, &resuming, &rosters, &by_pid);
     // Judged at the time the presences are read, after the day's slow
     // reads, so one a session rewrote meanwhile isn't read as ahead of
     // the clock and its owner gone.
@@ -209,18 +215,18 @@ fn said_beside(note: &mut String, lines: impl Iterator<Item = &String>, put: usi
     }
 }
 
-/// Whether a pi host on this machine resumes its sessions at `now`, as
-/// the hour reads it. Hosts that can't be listed are read as none
-/// resuming, as the hour reads them, and the journal says so.
-fn resuming_here(now: i64) -> bool {
-    let hosts = measures::hosts_started(now);
+/// The pi hosts on this machine that resume their sessions at `now`, by
+/// name, as the hour reads one. Hosts that can't be listed are read as
+/// none resuming, as the hour reads them, and the journal says so.
+fn resuming_here(now: i64) -> std::collections::BTreeSet<String> {
+    let hosts = measures::hosts_resumed(now);
     if hosts.is_none() {
         eprintln!(
             "cadence day: the pi hosts here couldn't be listed, so a session whose host \
              is resuming it reads as not running"
         );
     }
-    measures::resuming(hosts.as_deref(), now)
+    seats::resuming(&hosts.unwrap_or_default(), now)
 }
 
 /// What the session logs on this machine say of a stretch, read once
@@ -231,15 +237,21 @@ struct Logs {
     folder: Option<PathBuf>,
     /// Whether they could be listed.
     listed: bool,
+    /// When they were read: a turn ended later can't be in them.
+    read: i64,
     /// When each session last worked, of those written in the stretch,
     /// as `mesh::logs_worked` reads them.
     worked: BTreeMap<String, i64>,
 }
 
-/// The session logs here written at `since` or later, and what they
-/// hold.
-fn logs_read(since: i64) -> Logs {
-    logs_under(agent_folder().map(|agent| agent.join("sessions")), since)
+/// The session logs here written in the half day to `now`, and what
+/// they hold.
+fn logs_read(now: i64) -> Logs {
+    let folder = agent_folder().map(|agent| agent.join("sessions"));
+    Logs {
+        read: now,
+        ..logs_under(folder, now - gone::QUIET_AT_MOST)
+    }
 }
 
 /// The session logs under `folder` written at `since` or later, and
@@ -251,6 +263,7 @@ fn logs_under(folder: Option<PathBuf>, since: i64) -> Logs {
     };
     Logs {
         listed: fs::read_dir(logs).is_ok(),
+        read: 0,
         worked: mesh::logs_worked(logs, since),
         folder,
     }
@@ -341,7 +354,10 @@ fn put_late(
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let since = read - gone::QUIET_AT_MOST;
-    let turned = seats::turned(&presences, &here, since, read);
+    // Only the turns ended by the time the logs were read, ahead of the
+    // lock: one ended while the day waited on it is in no log read, and
+    // counted, it would say the logs went unread.
+    let turned = seats::turned(&presences, &here, since, logs.read);
     let unread = unread(logs, turned, since).map(|line| format!("{line} on {here}"));
     if let Some(line) = &unread {
         eprintln!(
@@ -865,6 +881,7 @@ mod tests {
         let logs = |listed: bool, worked: &[i64]| Logs {
             folder: None,
             listed,
+            read: since,
             worked: worked.iter().map(|at| (format!("s-{at}"), *at)).collect(),
         };
         let (old, recent) = ([1, since - 1], [1, since]);

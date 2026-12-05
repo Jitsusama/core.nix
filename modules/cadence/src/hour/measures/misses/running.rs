@@ -29,7 +29,7 @@ use serde_json::Value;
 
 use super::{Checkouts, Named, main_of, merged_numbers};
 use crate::{command, unasked, write_whole};
-pub use resumed::hosts_started;
+pub use resumed::{hosts_resumed, hosts_started};
 
 /// What a miss's line says between its change and why, after its check's
 /// note, when the change merged and doesn't run here yet. The card reads

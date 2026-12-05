@@ -116,9 +116,15 @@ pub(super) fn shown_host(shown: &str) -> (Option<u32>, Option<i64>) {
 /// Whether `unit` is a pi host's, `pi-host-REALM-KIND.service`, and not one
 /// of the units beside them, such as `pi-host-down@`.
 pub(super) fn host_unit(unit: &str) -> bool {
+    host_named(unit).is_some()
+}
+
+/// The name a pi host's `unit` gives it, `REALM-KIND`, as its roster and
+/// its conversations' presences name it, or none for a unit not a host's.
+pub(super) fn host_named(unit: &str) -> Option<&str> {
     unit.strip_prefix("pi-host-")
         .and_then(|rest| rest.strip_suffix(".service"))
-        .is_some_and(|named| !named.contains('@') && named.contains('-'))
+        .filter(|named| !named.contains('@') && named.contains('-'))
 }
 
 /// The runtime a pi host loads its pi from, as the store path its
