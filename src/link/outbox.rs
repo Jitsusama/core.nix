@@ -120,6 +120,16 @@ pub(super) const MOST_ASKED: usize = 65_536;
 /// a line that never ends or by asks sent faster than they are taken.
 const MOST_ASKED_BYTES: usize = 16 * 1024 * 1024;
 
+/// The least between two lines saying asks were let go while the asks
+/// kept were full ([`Outbox::ask`]), each of the two lines for itself.
+/// Such a line is said anew each time the asks kept fill, which costs
+/// the other end only what it sends: some 3 MiB of asks or 16 MiB of
+/// names, read through. An end broken in a loop sends that several
+/// times a second, and would fill a journal. It bounds each line to 96
+/// a day for as long as a link stands, as the pace's own line is
+/// ([`share_pace`]); asks still let go as it passes are said then.
+const LET_GO_SAID_APART: Duration = Duration::from_secs(15 * 60);
+
 /// How long the pace is waited on to say how long a file's bytes wait:
 /// a second past what an ask after the person may be out
 /// ([`share_pace::ANSWER_HOLDS_FOR`]), by when a link due to ask takes
@@ -167,16 +177,13 @@ pub(super) struct Outbox {
     /// The file last given to be read, whose bytes may still wait in
     /// `said`.
     read: Option<Wanted>,
-    /// Whether an ask was let go for want of room since the asks kept
-    /// were last all read, so it is said once each time they fill.
-    overfull: bool,
-    /// Whether an ask was let go for the bytes the names kept take
-    /// since the asks kept were last all read, so it is said once
-    /// each time they fill.
-    overlong: bool,
+    /// The line for asks let go for want of room.
+    overfull: LetGo,
+    /// The line for asks let go for the bytes the names kept take.
+    overlong: LetGo,
     /// Whether an ask was let go for the bytes its own names take, so
     /// it is said once a link: reading what is kept makes no room for
-    /// such a one, and each costs its sender only its own bytes.
+    /// such a one, so none after the first is news.
     overnamed: bool,
     /// The first of `said` that keeps its place and sends what was said
     /// before it ahead of its pace ([`Self::pulls`]), where one waits.
@@ -202,6 +209,39 @@ pub(super) struct Outbox {
     first: First,
 }
 
+/// A line for asks let go while the asks kept are full: said once each
+/// time they fill, and no sooner than [`LET_GO_SAID_APART`] after it
+/// was last said.
+#[derive(Default)]
+struct LetGo {
+    /// Whether it was said since the asks kept were last all read.
+    said_since_read: bool,
+    /// When it was last said.
+    said: Option<Instant>,
+}
+
+impl LetGo {
+    /// Whether an ask let go now is said, which this takes it to be.
+    fn says(&mut self) -> bool {
+        let now = Instant::now();
+        let says = !self.said_since_read
+            && self
+                .said
+                .is_none_or(|said| now.saturating_duration_since(said) >= LET_GO_SAID_APART);
+        if says {
+            self.said_since_read = true;
+            self.said = Some(now);
+        }
+        says
+    }
+
+    /// Takes the asks kept as all read, so an ask let go from here on
+    /// is another time they filled.
+    const fn read(&mut self) {
+        self.said_since_read = false;
+    }
+}
+
 /// An ask of the pace how long a file's bytes wait, made away from the
 /// link's own work, since the pace may run the call program. One the
 /// link waits on is what stands first; one nobody waits on, its file
@@ -215,7 +255,9 @@ struct Asked {
     bytes: u64,
     /// How many times the pace's settings had been told again as it
     /// was asked ([`Pace::told`]), so giving up on it says nothing of
-    /// a way told since.
+    /// a way told since. The ask is handed the same count and asks
+    /// after nobody once the settings are told again, so it is never
+    /// of another way than this says.
     told: u64,
 }
 
@@ -284,8 +326,8 @@ impl Outbox {
             unread: HashSet::new(),
             asked_bytes: 0,
             read: None,
-            overfull: false,
-            overlong: false,
+            overfull: LetGo::default(),
+            overlong: LetGo::default(),
             overnamed: false,
             pull: None,
             pulls_kept: 0,
@@ -368,8 +410,10 @@ impl Outbox {
     /// one whose names would take what is kept past
     /// [`MOST_ASKED_BYTES`]. Either is said once each time the asks
     /// kept fill, until all of them are read: a line for each that
-    /// 65,536 asks or 16 MiB of names were sent and read through. One
-    /// whose own names pass [`MOST_ASKED_BYTES`] is said once a link.
+    /// 65,536 asks or 16 MiB of names were sent and read through, and
+    /// no sooner than [`LET_GO_SAID_APART`] after that line was last
+    /// said. One whose own names pass [`MOST_ASKED_BYTES`] is said
+    /// once a link.
     pub(super) fn ask(&mut self, wanted: Wanted) {
         let answering =
             self.read.as_ref() == Some(&wanted) && self.said.iter().any(|frame| carried(frame) > 0);
@@ -377,7 +421,7 @@ impl Outbox {
             return;
         }
         if self.asked.len() >= MOST_ASKED {
-            if !self.overfull {
+            if self.overfull.says() {
                 said!(
                     "the link to {} was asked for more than {MOST_ASKED} files before it \
                      could read them, so what it is asked past that is let go until some are \
@@ -386,7 +430,6 @@ impl Outbox {
                     self.other
                 );
             }
-            self.overfull = true;
             return;
         }
         let named = named_bytes(&wanted);
@@ -403,7 +446,7 @@ impl Outbox {
             return;
         }
         if self.asked_bytes.saturating_add(named) > MOST_ASKED_BYTES {
-            if !self.overlong {
+            if self.overlong.says() {
                 said!(
                     "the link to {} was asked for files whose names take more than \
                      {MOST_ASKED_BYTES} bytes before it could read them, so what it is asked \
@@ -412,7 +455,6 @@ impl Outbox {
                     self.other
                 );
             }
-            self.overlong = true;
             return;
         }
         self.asked_bytes = self.asked_bytes.saturating_add(named);
@@ -440,7 +482,9 @@ impl Outbox {
     /// as this is begun again, never while one call of it waits. The
     /// link's loop begins it anew each turn and turns each second for
     /// its look, so such bytes are counted about a second past their
-    /// time at the latest.
+    /// time while the loop turns. A turn held in a write the other end
+    /// isn't taking, as one may be for three minutes, counts them as
+    /// it ends, or the link's end does ([`Drop`]).
     ///
     /// # Errors
     ///
@@ -460,8 +504,8 @@ impl Outbox {
                 if self.asked.is_empty() {
                     // All kept are read, so asks let go from here on
                     // are another time they filled, said anew.
-                    self.overfull = false;
-                    self.overlong = false;
+                    self.overfull.read();
+                    self.overlong.read();
                 }
                 self.read = Some(wanted.clone());
                 return Ok(Next::Read(wanted));
@@ -656,7 +700,7 @@ const fn named_bytes(wanted: &Wanted) -> usize {
 /// file wait.
 fn asked_of(pace: Arc<Pace>, bytes: u64) -> Asked {
     let told = pace.told();
-    let asking = tokio::task::spawn_blocking(move || pace.owed(bytes));
+    let asking = tokio::task::spawn_blocking(move || pace.owed(bytes, told));
     Asked {
         asking,
         until: Instant::now() + PACE_ANSWERS_WITHIN,
@@ -1081,7 +1125,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn asks_let_go_are_said_anew_each_time_the_asks_kept_fill() {
         // What a line of asks let go waits out before it is said anew.
-        let apart = Duration::from_secs(15 * 60);
+        let apart = LET_GO_SAID_APART;
         let mut outbox = Outbox::new(Some(swift()), OTHER);
         for filled in 1..=2 {
             for at in 0..MOST_ASKED + 2 {
@@ -1126,7 +1170,7 @@ mod tests {
     // it said several times a second.
     #[tokio::test(start_paused = true)]
     async fn asks_let_go_are_said_no_oftener_than_each_quarter_of_an_hour() {
-        let apart = Duration::from_secs(15 * 60);
+        let apart = LET_GO_SAID_APART;
         let mut outbox = Outbox::new(Some(swift()), OTHER);
         let fill = |outbox: &mut Outbox| {
             for at in 0..=MOST_ASKED {

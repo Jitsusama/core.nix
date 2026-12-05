@@ -211,9 +211,11 @@ const GIVEN_UP_SAID_APART: Duration = Duration::from_secs(15 * 60);
 /// How long an ask after the person is out before the pace says so
 /// for itself, where a send finds it so: twice what an answer holds
 /// for, so a link still waiting on that ask, which gives up a second
-/// past [`ANSWER_HOLDS_FOR`], says it first and names itself. It is
-/// what says an ask whose link ended before it gave up, and one given
-/// up on inside the hour or the quarter that is still out after it.
+/// past [`ANSWER_HOLDS_FOR`] while its loop turns, says it first and
+/// names itself; one whose loop is held meanwhile, as in a write the
+/// other end isn't taking, finds the pace has said it. It is what
+/// says an ask whose link ended before it gave up, and one given up
+/// on inside the hour or the quarter that is still out after it.
 const SAID_BY_THE_PACE_AFTER: Duration = Duration::from_secs(2 * ANSWER_HOLDS_FOR.as_secs());
 
 /// How long the call program may take before it counts as a call and is
@@ -758,8 +760,12 @@ impl Pace {
 
     /// How long a link waits before it sends `bytes` of a file now. It may
     /// run the call program, so a link asks it away from its own work.
-    pub fn owed(&self, bytes: u64) -> Duration {
-        self.owed_by(bytes, self.began.elapsed(), &|| self.began.elapsed())
+    /// `told` is what [`Self::told`] said as the link began to ask.
+    /// Where the settings were told again since, this asks after
+    /// nobody and goes on what was last learned, so the count a link
+    /// keeps of its ask is the count of the way that ask is of.
+    pub fn owed(&self, bytes: u64, told: u64) -> Duration {
+        self.owed_by(bytes, told, self.began.elapsed(), &|| self.began.elapsed())
     }
 
     /// How many times the settings were told again ([`Self::retold`]):
@@ -872,25 +878,35 @@ impl Pace {
     /// an ask after the person answering the moment it is asked.
     #[cfg(test)]
     fn owed_at(&self, bytes: u64, now: Duration) -> Duration {
-        self.owed_by(bytes, now, &|| now)
+        self.owed_by(bytes, self.told(), now, &|| now)
     }
 
-    /// How long a send of `bytes` at `now`, since the pace began, waits.
-    /// `clock` says how long since the pace began it is once an ask
-    /// after the person answers.
-    fn owed_by(&self, bytes: u64, now: Duration, clock: &dyn Fn() -> Duration) -> Duration {
+    /// How long a send of `bytes` at `now`, since the pace began, waits,
+    /// asked by a link that began to when the settings had been told
+    /// again `told` times. `clock` says how long since the pace began
+    /// it is once an ask after the person answers.
+    fn owed_by(
+        &self,
+        bytes: u64,
+        told: u64,
+        now: Duration,
+        clock: &dyn Fn() -> Duration,
+    ) -> Duration {
         // The link that finds the person due to be asked asks with the
         // state let go, so the others send meanwhile on the last answer
-        // rather than wait on a call program.
-        let (due, told) = {
+        // rather than wait on a call program. One that began to ask
+        // before the settings were last told asks nobody: the way it
+        // would ask is no longer the one it kept the count of.
+        let due = {
             let mut state = self.state();
-            let due = state
-                .asked_at
-                .is_none_or(|asked| now.saturating_sub(asked) >= ASKED_EVERY);
+            let due = state.told == told
+                && state
+                    .asked_at
+                    .is_none_or(|asked| now.saturating_sub(asked) >= ASKED_EVERY);
             if due {
                 state.asked_at = Some(now);
             }
-            (due, state.told)
+            due
         };
         let answer = if due {
             let way = Arc::clone(&self.way());
@@ -1954,7 +1970,12 @@ mod tests {
     /// up on it, as where its link ended first or was busy elsewhere
     /// as it answered: the pace judges it by its own clock (the same
     /// council, F22). It rides in the test above for the red-first
-    /// gate, since it names a clock only the fix gives a pace.
+    /// gate, since it names a clock only the fix gives a pace. What it
+    /// holds is that an ask is judged by the clock it is handed. The
+    /// clock a running node hands it ([`Pace::owed`]), the time since
+    /// the pace began read again as the ask answers, is one line no
+    /// test reaches: nothing moves a pace's own clock for a test,
+    /// short of the real wait a test may not make.
     fn an_answer_the_pace_finds_late_makes_nothing_news() {
         let rates = Rates {
             here: RATE,
@@ -1968,8 +1989,9 @@ mod tests {
         link.join().expect("the link that asked");
 
         answer.send(true).expect("the pace holds the person asked");
-        let _: Duration = pace.owed_by(1, minutes(20), &|| minutes(20) + ANSWER_HOLDS_FOR);
-        asking.recv().expect("the person was asked");
+        let late = minutes(20) + ANSWER_HOLDS_FOR;
+        let _: Duration = pace.owed_by(1, pace.told(), minutes(20), &|| late);
+        asking.try_recv().expect("the person was asked");
         let link = out(&pace, &asking, minutes(21));
         assert!(
             !pace.says_given_up_at(minutes(21) + at(16), pace.told()),
@@ -1980,8 +2002,8 @@ mod tests {
 
         answer.send(true).expect("the pace holds the person asked");
         let sooner = minutes(22) + ANSWER_HOLDS_FOR.saturating_sub(Duration::from_millis(1));
-        let _: Duration = pace.owed_by(1, minutes(22), &|| sooner);
-        asking.recv().expect("the person was asked");
+        let _: Duration = pace.owed_by(1, pace.told(), minutes(22), &|| sooner);
+        asking.try_recv().expect("the person was asked");
         let link = out(&pace, &asking, minutes(23));
         assert!(
             pace.says_given_up_at(minutes(23) + at(16), pace.told()),
@@ -2008,33 +2030,56 @@ mod tests {
         let (person, asking, again) = slow();
         pace.retold_at(rates, person, at(5));
         assert_ne!(pace.told(), before, "a telling is counted");
+        // A line is said of the way told since, whose ask then answers
+        // late.
         let link = out(&pace, &asking, at(6));
         assert!(
-            !pace.says_given_up_at(at(16), before),
-            "one of the way before isn't said while one of the way told since is out"
-        );
-        again.send(true).expect("the link waits on its answer");
-        link.join().expect("the link that asked");
-        let link = out(&pace, &asking, at(8));
-        assert!(
-            pace.says_given_up_at(at(24), pace.told()),
-            "the first is said"
+            pace.says_given_up_at(at(22), pace.told()),
+            "the first of the way told since is said"
         );
         again.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
 
-        // The ask that answered between was in time, the give-up on
-        // the way before having marked nothing of it: the next late
-        // is news, said inside the hour once the quarter has passed.
-        answered_in_time(&pace, &asking, &again, minutes(1));
+        // Its next ask is out as the link that asked the way before
+        // gives up, and then answers.
+        let link = out(&pace, &asking, minutes(1));
+        assert!(
+            !pace.says_given_up_at(minutes(1) + at(1), before),
+            "one of the way before isn't said while one of the way told since is out"
+        );
+        again.send(true).expect("the link waits on its answer");
+        link.join().expect("the link that asked");
+
+        // That ask answered in time, the give-up on the way before
+        // having marked nothing of it, and no other did since the line
+        // above: the next late is news, said inside the hour.
         let link = out(&pace, &asking, minutes(20));
-        assert!(pace.says_given_up_at(minutes(20) + at(16), pace.told()));
+        assert!(
+            pace.says_given_up_at(minutes(20) + at(16), pace.told()),
+            "an ask out as the way before was given up on answered in time all the same"
+        );
         answer
             .send(true)
             .expect("the old way's link waits on its answer");
         old.join().expect("the link that asked the way before");
         again.send(true).expect("the link waits on its answer");
         link.join().expect("the link that asked");
+
+        // Our council on what an outbox says anew (F29): a link read
+        // the count and its ask read it again, so a telling between
+        // had the link keep the way before's count of an ask of the
+        // way told since, whose give-up then went unsaid.
+        let told = pace.told();
+        let (person, asking, answer) = slow();
+        pace.retold_at(rates, person, minutes(30));
+        // Answered beforehand, so an ask made after all fails this
+        // rather than hang.
+        answer.send(true).expect("the pace holds the person asked");
+        let _: Duration = pace.owed_by(1, told, minutes(31), &|| minutes(31));
+        assert!(
+            asking.try_recv().is_err(),
+            "an ask a link began before a telling asks nobody the way told since"
+        );
     }
 
     /// How many lines the pace said for itself of an ask still out, on
