@@ -105,6 +105,11 @@ const MOST_DOCUMENTS: usize = 128;
 /// walking them all.
 const MOST_WALKED: usize = 4_096;
 
+/// The most entries of every quest's documents' folders one look
+/// walks, the first by their quests' ids. A quest past it names its
+/// README and journey alone, as one past its own most does.
+const MOST_WALKED_IN_ALL: usize = 4 * MOST_NAMED;
+
 /// The most documents named across the whole index, the first by
 /// their quests' ids. Every name held is copied for each reader of a
 /// list, so this bounds what a store written wrong weighs on them: some
@@ -145,6 +150,9 @@ pub(super) struct Most {
     /// The entries of one quest's documents' folders walked
     /// ([`MOST_WALKED`]).
     walked: usize,
+    /// The entries of every quest's documents' folders walked
+    /// ([`MOST_WALKED_IN_ALL`]).
+    walked_in_all: usize,
     /// The documents named across the index ([`MOST_NAMED`]).
     named: usize,
     /// The bytes of READMEs read ([`LOOK_READS`]).
@@ -157,6 +165,7 @@ pub(super) const MOST: Most = Most {
     seen: MOST_SEEN,
     documents: MOST_DOCUMENTS,
     walked: MOST_WALKED,
+    walked_in_all: MOST_WALKED_IN_ALL,
     named: MOST_NAMED,
     reads: LOOK_READS,
 };
@@ -335,6 +344,12 @@ pub(super) struct Indexed {
     pub(super) past: usize,
     /// Whether the store holds more entries than the most walked.
     pub(super) cut: bool,
+    /// How many quests are in no list for want of bytes to read their
+    /// READMEs in this look.
+    pub(super) unread: usize,
+    /// How many quests name their README and journey alone for want
+    /// of entries to walk in this look.
+    pub(super) unwalked: usize,
     /// Each quest whose README, read in this look, says a word shaped
     /// like a token, which its record leaves unsaid.
     quieted: Vec<(String, Quieted)>,
@@ -496,6 +511,10 @@ pub(super) enum Reading {
 pub(super) struct Hyphae {
     /// The quest store, if the node has one.
     store: Option<PathBuf>,
+    /// What a look is held to.
+    most: Most,
+    /// How long a reader waits on a look under way.
+    patience: Duration,
     /// Held through a look, so one is made at a time.
     looking: Mutex<Looking>,
     /// The record of each quest, by its key.
@@ -523,6 +542,8 @@ struct Looking {
     read: Read,
     /// When the last look at the store ended.
     at: Option<Instant>,
+    /// Since when a look is under way, while one is.
+    under_way: Option<Instant>,
     /// What the log was last told of how the store stands, where it is
     /// past a most or can't be read, so it is said once while it stays
     /// so.
@@ -533,8 +554,17 @@ impl Hyphae {
     /// Nothing looked at yet, the quests to be read from `store`; with
     /// none, no quest is ever held.
     pub(super) fn at(store: Option<PathBuf>) -> Self {
+        Self::held_to(store, MOST, FIRST_WAIT)
+    }
+
+    /// Nothing looked at yet, the quests to be read from `store` by
+    /// looks held to `most`, a reader waiting on one no longer than
+    /// `patience`.
+    fn held_to(store: Option<PathBuf>, most: Most, patience: Duration) -> Self {
         Self {
             store,
+            most,
+            patience,
             looking: Mutex::default(),
             held: Mutex::default(),
             told: watch::Sender::new(0),
@@ -706,6 +736,11 @@ impl Hyphae {
         let (looked, first) = &self.looked;
         let none_yet = looked.lock().unwrap_or_else(PoisonError::into_inner);
         let _waited = first.wait_timeout_while(none_yet, FIRST_WAIT, |looked| !*looked);
+    }
+
+    /// What a look keeps for the next, held shut.
+    fn looking(&self) -> MutexGuard<'_, Looking> {
+        self.looking.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn held(&self) -> MutexGuard<'_, BTreeMap<String, daemon::Record>> {

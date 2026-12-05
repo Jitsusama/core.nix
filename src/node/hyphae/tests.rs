@@ -2,99 +2,28 @@
 //! and which files documents, what a record says and never says, what
 //! a look is held to, and when the store is looked at.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
-use tokio::sync::watch;
 
+use self::store::{
+    KESTRL, PATIENCE, README, changed, held, holds, indexed, looked, names, parsed, write,
+};
 use super::{
     Hyphae, Indexed, LOOKED_EVERY, MOST, MOST_DOCUMENTS, Most, README_READ, Read, folder_in, index,
     read_readme, stamp_in,
 };
 
+mod bounds;
+mod headings;
+mod looks;
 mod quiet;
-
-pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
-
-pub(super) const README: &str = "---\nid: QEST-20261116-KESTRL\nkind: subquest\nparent: QEST-20261101-OSPREY\nstatus: active\npriority: driving\nsessions:\n  - id: rower\n    status: ended\n---\n# Teach Kestrel to Hover\n\n## Summary\n\nKestrel learns to hover over one field.\n";
+mod store;
 
 const PLAN: &str = "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---\n# Hover Over the Field\n\n- [x] lift\n- [ ] the plan's own words\n";
-
-/// How long a test waits on the index before it says it never came.
-const PATIENCE: Duration = Duration::from_secs(30);
-
-/// Writes `text` at `relative` in `store`, making its folders.
-pub(super) fn write(store: &Path, relative: &str, text: &str) {
-    let path = store.join(relative);
-    fs::create_dir_all(path.parent().expect("a folder")).expect("its folder");
-    fs::write(path, text).expect("written");
-}
-
-/// Says the file at `relative` in `store` last changed `seconds` after
-/// the epoch.
-fn changed(store: &Path, relative: &str, seconds: u64) {
-    fs::File::options()
-        .write(true)
-        .open(store.join(relative))
-        .expect("opened")
-        .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
-        .expect("its time set");
-}
-
-/// What a look at `store` finds, held to what the node holds one to.
-fn looked(store: &Path, read: &mut Read) -> Indexed {
-    index(store, read, &MOST).expect("the store is read")
-}
-
-/// The index of `store`, each record parsed, by its key.
-pub(super) fn indexed(store: &Path) -> BTreeMap<String, Value> {
-    parsed(looked(store, &mut Read::new()))
-}
-
-/// Each record `found` holds, parsed, by its key.
-fn parsed(found: Indexed) -> BTreeMap<String, Value> {
-    found
-        .records
-        .into_iter()
-        .map(|(key, record)| (key, record.value()))
-        .collect()
-}
-
-/// The names of the documents `record` lists.
-fn names(record: &Value) -> Vec<&str> {
-    record["documents"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|document| document["name"].as_str())
-        .collect()
-}
-
-/// The ids of the quests `hyphae` holds.
-fn held(hyphae: &Hyphae) -> Vec<String> {
-    hyphae
-        .records()
-        .into_values()
-        .filter_map(|record| record.value()["id"].as_str().map(str::to_owned))
-        .collect()
-}
-
-/// Waits until `hyphae`, which tells `told`, holds the quest `id`.
-async fn holds(hyphae: &Hyphae, told: &mut watch::Receiver<u64>, id: &str) {
-    let found = async {
-        while !held(hyphae).iter().any(|held| held == id) {
-            told.changed().await.expect("the index stands");
-        }
-    };
-    tokio::time::timeout(PATIENCE, found)
-        .await
-        .unwrap_or_else(|_| panic!("the index never held {id}"));
-}
 
 #[test]
 fn a_quest_the_store_holds_is_one_record_of_its_readme_and_its_documents_names() {
@@ -168,18 +97,20 @@ fn a_hypha_is_heard_when_the_newest_of_its_documents_changed_and_never_after_now
         json!(2_000_000),
         "the newest of its documents, in milliseconds"
     );
-    // A time yet to come is the store's writer's word, not when it was.
+    // A time yet to come is the store's writer's word, not when it
+    // was: it isn't counted until the clock reaches it, so the record
+    // stands still from look to look and no watcher is told each one.
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("a time");
     changed(store, &plan, now.as_secs() + 10 * 365 * 24 * 3600);
-    let heard = indexed(store)[&format!("hypha:{KESTRL}")]["heard"]
-        .as_u64()
-        .expect("heard");
-    assert!(
-        heard > 2_000_000 && u128::from(heard) <= now.as_millis() + 60_000,
-        "no later than now: {heard}"
+    let ahead = indexed(store);
+    assert_eq!(
+        ahead[&format!("hypha:{KESTRL}")]["heard"],
+        json!(1_000_000),
+        "the newest that has come"
     );
+    assert_eq!(indexed(store), ahead, "and the next look says the same");
 }
 
 #[test]
@@ -200,8 +131,28 @@ fn only_a_folder_plainly_named_whose_readme_is_a_file_is_a_quest() {
     )
     .expect("a link");
     symlink(store.join(KESTRL), store.join("QEST-20261116-ALINK1")).expect("a link");
+    // A README that is a folder, and one that is a pipe nobody writes,
+    // which a look that opened it to read would wait on for good.
+    let foldered = store.join("QEST-20261116-FOLDER");
+    fs::create_dir_all(foldered.join("README.md")).expect("a folder");
+    let piped = store.join("QEST-20261116-APIPE1");
+    fs::create_dir_all(&piped).expect("a folder");
+    let made = std::process::Command::new("mkfifo")
+        .arg(piped.join("README.md"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo made no pipe: {made}");
     let keys: Vec<String> = indexed(&store).into_keys().collect();
     assert_eq!(keys, [format!("hypha:{KESTRL}")]);
+    for folder in [&foldered, &piped] {
+        let opened = fs::File::open(folder).expect("the quest's folder");
+        assert_eq!(
+            read_readme(&opened),
+            Ok(None),
+            "read as no README, and waited on by nobody: {}",
+            folder.display()
+        );
+    }
     assert!(
         indexed(&dir.path().join("nowhere")).is_empty(),
         "a store that isn't there holds none"
@@ -532,8 +483,8 @@ fn a_look_walks_and_names_no_more_than_its_mosts_whatever_a_store_holds() {
     // The store's entries past those walked are left, and said.
     let (records, _, cut) = within(Most { seen: 2, ..MOST });
     assert!(
-        cut && records.len() <= 2,
-        "no more entries than the most walked: {records:?}"
+        cut && records.len() == 2,
+        "the entries walked, each a quest, and no more: {records:?}"
     );
     let (.., cut) = within(MOST);
     assert!(!cut, "a store within its most is walked whole");
@@ -543,10 +494,17 @@ fn a_look_walks_and_names_no_more_than_its_mosts_whatever_a_store_holds() {
 fn only_quests_count_toward_the_most_held_and_those_past_it_are_counted() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = dir.path();
-    // Plain names that are no quests, each before every quest by id.
-    write(store, "0000", "a file");
-    fs::create_dir_all(store.join("0001")).expect("a folder with no README");
-    fs::create_dir_all(store.join("0002").join("README.md")).expect("a README that is a folder");
+    // Plain names that are no quests, before every quest by id and
+    // after, so none counts as held or as past wherever it sorts.
+    for name in ["0000", "ZZZ0"] {
+        write(store, name, "a file");
+    }
+    for name in ["0001", "ZZZ1"] {
+        fs::create_dir_all(store.join(name)).expect("a folder with no README");
+    }
+    for name in ["0002", "ZZZ2"] {
+        fs::create_dir_all(store.join(name).join("README.md")).expect("a README that is a folder");
+    }
     for id in ["QEST-A", "QEST-B", "QEST-C", "QEST-D"] {
         write(store, &format!("{id}/README.md"), "# A Quest\n");
     }
@@ -570,6 +528,9 @@ fn a_look_reads_no_more_of_readmes_than_its_most_and_the_rest_at_the_next() {
     let readme = |title: &str| format!("# {title}\n");
     write(store, "QEST-A/README.md", &readme("Alder"));
     write(store, "QEST-B/README.md", &readme("Birch"));
+    for quest in ["QEST-A", "QEST-B"] {
+        changed(store, &format!("{quest}/README.md"), 1_000);
+    }
     let most = Most {
         reads: u64::try_from(readme("Alder").len()).expect("a length"),
         ..MOST
@@ -588,8 +549,13 @@ fn a_look_reads_no_more_of_readmes_than_its_most_and_the_rest_at_the_next() {
     );
     assert_eq!(titles(&mut read), [json!("Alder"), json!("Birch")]);
     // Both change, and the look reads one: the other says what it did.
+    // One is as long as it was, so its time is set here and not left
+    // to how finely the file system tells one write from the next.
     write(store, "QEST-A/README.md", &readme("Ash"));
     write(store, "QEST-B/README.md", &readme("Beech"));
+    for quest in ["QEST-A", "QEST-B"] {
+        changed(store, &format!("{quest}/README.md"), 2_000);
+    }
     assert_eq!(titles(&mut read), [json!("Ash"), json!("Birch")]);
     assert_eq!(titles(&mut read), [json!("Ash"), json!("Beech")]);
 }
@@ -640,32 +606,32 @@ fn a_reader_that_finds_a_look_under_way_takes_what_the_look_before_found() {
     write(&store, &format!("{KESTRL}/README.md"), README);
     let hyphae = Arc::new(Hyphae::at(Some(store.clone())));
     let began = Instant::now();
-    // Before any look has ended a reader waits on the one under way,
-    // which this thread stands in for by holding what a look holds.
-    let under_way = hyphae.looking.lock().expect("held");
-    let (asking, asks) = std::sync::mpsc::channel();
-    let reader = {
-        let hyphae = Arc::clone(&hyphae);
-        std::thread::spawn(move || {
-            asking.send(()).expect("told");
-            hyphae.ready(Instant::now());
-            held(&hyphae)
+    // Before any look has ended, readers asking at once wait on the
+    // one look made, and each finds what it found.
+    let readers: Vec<_> = (0..4)
+        .map(|_| {
+            let hyphae = Arc::clone(&hyphae);
+            std::thread::spawn(move || {
+                hyphae.ready(began);
+                held(&hyphae)
+            })
         })
-    };
-    asks.recv().expect("the reader asks");
-    drop(under_way);
-    hyphae.ready(began);
-    assert_eq!(
-        reader.join().expect("the reader ends"),
-        [KESTRL],
-        "the first look is waited for"
-    );
-    // Once one has, a reader takes what it found and waits on nothing.
+        .collect();
+    for reader in readers {
+        assert_eq!(
+            reader.join().expect("the reader ends"),
+            [KESTRL],
+            "the first look is waited for"
+        );
+    }
+    // Once one has, a reader that finds a look under way, which this
+    // stands in for, takes what the one before found and waits on
+    // nothing.
     write(&store, "QEST-20261116-OSPREY/README.md", README);
-    let under_way = hyphae.looking.lock().expect("held");
+    hyphae.looking().under_way = Some(Instant::now());
     assert_eq!(hyphae.ready(began + Duration::from_secs(5)), None);
     assert_eq!(held(&hyphae), [KESTRL], "what the look before found");
-    drop(under_way);
+    hyphae.looking().under_way = None;
     assert_eq!(hyphae.ready(began + Duration::from_secs(5)), None);
     assert_eq!(held(&hyphae).len(), 2);
 }
@@ -756,7 +722,7 @@ async fn the_store_is_looked_at_each_round_while_a_watch_stands_and_never_for_no
     // by then as many rounds have passed for the one nobody asked.
     write(watched_in.path(), "QEST-20261116-OSPREY/README.md", README);
     holds(&watched, &mut told, "QEST-20261116-OSPREY").await;
-    let never = unasked.looking.lock().expect("held").at.is_none();
+    let never = unasked.looking().at.is_none();
     assert!(
         never && unasked.records().is_empty(),
         "a node nobody asks reads no quest"

@@ -1,11 +1,25 @@
 # The Index of Quests' Tests, by Area
 
 The tests of the index past those in `../tests.rs`, one file to an
-area, each a module of `tests.rs` that shares its helpers:
+area, each a module of `tests.rs`:
 
+- `bounds.rs`: what a look costs whatever the store's writer left in
+  it. One folder shut stops no look, an entry named in no text is
+  walked as one, the entries walked have a most across the quests, a
+  README that can't be opened costs nothing, and the log says what a
+  look left out, once while it stays so.
+- `headings.rs`: which line of a README is its title, behind a mark
+  of byte order and past a fence that closes only on its own, and
+  that a read failing part way says nothing of the README.
+- `looks.rs`: how long a reader waits on a look, which is made on a
+  thread of its own: no longer than the node's wait, after which the
+  look goes on and the log says so once.
 - `quiet.rs`: what a record never says though the store wrote it. A
   title, a status, a priority or a parent shaped like a token says
   nothing, since the document holding it is kept when it is asked
   for: a heading is judged whole before it is cut, a plain title
   stays said, and one left unsaid is named in the log. A folder or a
   file named as a token is no quest and no document.
+- `store.rs`: no tests of its own. What these tests write into a
+  store and read back of a look at it, shared by `tests.rs` and the
+  files here.

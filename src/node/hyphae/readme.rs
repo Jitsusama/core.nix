@@ -4,7 +4,7 @@
 //! none shaped like a token is said.
 
 use std::fs;
-use std::io::{BufRead as _, BufReader, Read as _};
+use std::io::{self, BufRead, BufReader, Read as _};
 use std::os::fd::AsFd;
 
 use rustix::fs::{Mode, OFlags};
@@ -107,10 +107,14 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     if !file.metadata().is_ok_and(|meta| meta.file_type().is_file()) {
         return Ok(None);
     }
-    let mut lines = BufReader::new(file.take(README_READ))
-        .lines()
-        .map_while(Result::ok)
-        .peekable();
+    said(BufReader::new(file.take(README_READ)))
+        .map(Some)
+        .map_err(|error| Errno::from_io_error(&error).unwrap_or(Errno::IO))
+}
+
+/// What the README read through `reading` says.
+pub(super) fn said(reading: impl BufRead) -> io::Result<Readme> {
+    let mut lines = reading.lines().map_while(Result::ok).peekable();
     // A mark of byte order or a blank line before the front matter
     // leaves it front matter still, none of whose lines is a heading.
     let blank = |line: &String| line.trim_matches(['\u{feff}', ' ', '\t']).is_empty();
@@ -118,7 +122,7 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     let opens = |line: &String| line.trim_start_matches('\u{feff}').trim_end() == "---";
     // A README that opens with no front matter still has a heading,
     // which reading for front matter would take as its first line.
-    let mut said = if lines.next_if(opens).is_some() {
+    let mut matter = if lines.next_if(opens).is_some() {
         forage::front_matter(&mut std::iter::once("---".to_owned()).chain(&mut lines))
     } else {
         std::collections::HashMap::new()
@@ -134,11 +138,11 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     // A heading is judged whole, before it is cut: a token the cut
     // falls in is one still, and what is left of it is most of it.
     let title = quiet("title", heading(lines)).and_then(|whole| title_of(&whole));
-    Ok(Some(Readme {
+    Ok(Readme {
         title: quiet("title", title),
-        status: quiet("status", word(said.remove("status"))),
-        priority: quiet("priority", word(said.remove("priority"))),
-        parent: quiet("parent", word(said.remove("parent"))),
+        status: quiet("status", word(matter.remove("status"))),
+        priority: quiet("priority", word(matter.remove("priority"))),
+        parent: quiet("parent", word(matter.remove("parent"))),
         unsaid,
-    }))
+    })
 }
