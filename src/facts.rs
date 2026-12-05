@@ -452,6 +452,9 @@ pub struct Sources {
     pub home: PathBuf,
     /// Its queue's record, if it keeps one anywhere.
     pub queue: Option<PathBuf>,
+    /// A queue's record its node is told of, which another account than
+    /// the node's keeps, as a room's worker does.
+    pub told_queue: Option<PathBuf>,
     /// Its disk guard's status, if it keeps one anywhere.
     pub disk_guard: Option<PathBuf>,
     /// What its configuration declares, or none where nothing it declares
@@ -486,6 +489,7 @@ impl Sources {
         Self {
             home: std::env::home_dir().unwrap_or_else(std::env::temp_dir),
             queue: place::queue(),
+            told_queue: None,
             disk_guard: place::disk_guard(),
             declared: Some(place::declared()),
             reached: place::reached(),
@@ -507,6 +511,7 @@ impl Sources {
         Self {
             home: "/".into(),
             queue: None,
+            told_queue: None,
             disk_guard: None,
             declared: None,
             reached: "/nowhere".into(),
@@ -1841,6 +1846,7 @@ mod tests {
             &Sources {
                 home: home.path().to_owned(),
                 queue: Some(home.path().join("queue.json")),
+                told_queue: None,
                 disk_guard: Some(home.path().join("status.json")),
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
@@ -2312,6 +2318,82 @@ mod tests {
     }
 
     #[test]
+    fn a_queue_another_account_keeps_says_only_what_it_takes() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let felt = a_kernel_feeling_its_room(home.path());
+        // A record saying the machine idle, with far more memory free than
+        // its kernel has: what a session there could write to look empty.
+        let claiming = |heartbeat: i64, builds: u32| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "machine": {"cores": 16, "availableGib": 4096.0,
+                    "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0}, "vms": 0,
+                    "over": []},
+                "room": {"vms": 6, "builds": builds},
+                "quiet": null,
+                "jobs": []
+            })
+            .to_string()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..felt.clone()
+        };
+        let takes = |sources: &Sources| {
+            let room = measure("tern", sources).room.expect("its kernel's room");
+            (room.takes.builds, room.takes.vm_tests)
+        };
+        assert_eq!(takes(&sources), (0, 0), "a record never written takes none");
+
+        std::fs::write(&told, claiming(now, 84)).expect("kept");
+        let room = measure("tern", &sources).room.expect("its kernel's room");
+        assert_eq!(
+            (room.takes.builds, room.takes.vm_tests),
+            (84, 6),
+            "what the queue it is told of would start is passed on"
+        );
+        let own = measure("tern", &felt).room.expect("its kernel's room");
+        assert_eq!(
+            Room {
+                takes: own.takes,
+                said_at: own.said_at.clone(),
+                ..room
+            },
+            own,
+            "a record claiming all its memory free changes nothing but what it takes"
+        );
+
+        let kept = home.path().join("queue.json");
+        std::fs::write(&kept, claiming(now, 8)).expect("kept");
+        let both = Sources {
+            queue: Some(kept),
+            ..sources.clone()
+        };
+        let room = measure("tern", &both).room.expect("its kernel's room");
+        assert_eq!(
+            room.takes.builds, 84,
+            "the queue it is told of is the one read"
+        );
+        assert!(
+            (room.pressure.cpu - 82.0).abs() < f64::EPSILON,
+            "and its own login's record is left unread, its kernel still judging"
+        );
+
+        std::fs::write(&told, claiming(now - 3600, 84)).expect("kept");
+        assert_eq!(
+            takes(&sources),
+            (0, 0),
+            "a record nobody keeps takes none, and its kernel's room is still said"
+        );
+        std::fs::write(&told, "{\"v\": 2}").expect("kept");
+        assert_eq!(takes(&sources), (0, 0), "as one of another shape does");
+    }
+
+    #[test]
     fn a_machine_declaring_its_processors_is_taken_at_its_word() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let declared = home.path().join("declared.json");
@@ -2326,6 +2408,7 @@ mod tests {
             &Sources {
                 home: home.path().to_owned(),
                 queue: None,
+                told_queue: None,
                 disk_guard: None,
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
@@ -2360,6 +2443,7 @@ mod tests {
         let sources = Sources {
             home: home.path().to_owned(),
             queue: None,
+            told_queue: None,
             disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
@@ -2407,6 +2491,7 @@ mod tests {
         let sources = Sources {
             home: home.path().to_owned(),
             queue: None,
+            told_queue: None,
             disk_guard: None,
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
@@ -2469,6 +2554,7 @@ mod tests {
         let sources = Sources {
             home: home.path().to_owned(),
             queue: None,
+            told_queue: None,
             disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
