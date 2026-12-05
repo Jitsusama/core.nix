@@ -228,12 +228,8 @@ impl<W> Counted<W> {
         if passed {
             add(&mut self.tally.passed, kind, line);
         }
-        if let Frame::Share(
-            Say::Holds { quest, .. }
-            | Say::Want { quest, .. }
-            | Say::Piece { quest, .. }
-            | Say::File { quest, .. },
-        ) = frame
+        if let Frame::Share(say) = frame
+            && let Some(quest) = say.quest()
         {
             self.share(quest, line, passed);
         }
