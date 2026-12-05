@@ -1023,6 +1023,12 @@ mod tests {
     /// for each secret ask a command that reads the ask, waits for a line
     /// on the pipe `dir` holds as `gate`, then prints `answer`.
     fn asking_node(dir: &Path, answer: &str) -> Shared<Memory> {
+        let book = crate::made::Book::at(dir.join("made.jsonl"));
+        asking_node_booking(dir, answer, book)
+    }
+
+    /// A node as [`asking_node`] makes, keeping its makes in `book`.
+    fn asking_node_booking(dir: &Path, answer: &str, book: crate::made::Book) -> Shared<Memory> {
         let gate = dir.join("gate");
         let made = std::process::Command::new("mkfifo")
             .arg(&gate)
@@ -1030,7 +1036,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         let mut given = crate::node::tests::bare(dir.join("steer"), None);
-        given.book = crate::made::Book::at(dir.join("made.jsonl"));
+        given.book = book;
         // The command reads the pipe until it is given a line. A read
         // ends with none where a writer held as the command opened the
         // pipe lets go having written nothing, as a process this one
@@ -3027,6 +3033,46 @@ mod tests {
         );
         drop(held);
         line_saying("from BBBBBB on tern was lowered").await;
+    }
+
+    // The council on #847: a make's end said no leaving of a room that
+    // had said its own, so the book alone showed it let go and its
+    // ask stayed before the person an hour.
+    #[tokio::test]
+    async fn an_ask_from_a_room_whose_make_ended_is_taken_back_though_it_said_its_leaving() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = crate::made::Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let shared = asking_node_booking(dir.path(), r#"{"state":"ran"}"#, book);
+        let look = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.ask_secrets();
+        };
+        // Wren, made to end an hour ago, said it leaves then, and no
+        // link reaches it.
+        let ended = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        let wren = crate::node::tests::made_by("/usr/bin/lend", "wren", ended);
+        shared.book.made(&wren).expect("its make is booked");
+        look(vec![wanting("BBBBBB", "wren", KIND, Some("{}"))]);
+        line_saying("from BBBBBB on wren (").await;
+        let declared = crate::declared::Declared {
+            leaves_at: Some(ended),
+            ..crate::declared::Declared::default()
+        };
+        let machine = crate::facts::Machine {
+            state: crate::facts::Readiness::Unreachable,
+            declared: Some(declared),
+            ..crate::facts::measure("wren", &crate::facts::Sources::nowhere())
+        };
+        shared.store.put_machine(&machine).expect("it is listed");
+        // Its make's end, as each minute brings it.
+        let now = jiff::Timestamp::now();
+        let let_go = crate::node::let_go_ended(&shared.book, &shared.store, now, |_| false);
+        assert_eq!(let_go, vec![wren], "its make is booked let go");
+        look(Vec::new());
+        assert_eq!(
+            line_saying("BBBBBB on wren was taken back").await,
+            "the secret ask from BBBBBB on wren was taken back, its room let go",
+        );
     }
 
     // The council on #720 (round -000017 B, -000098 F4 and F10): a

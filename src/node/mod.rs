@@ -3112,7 +3112,24 @@ fn unreached_as(state: Readiness) -> bool {
 /// to book, so it only leaves this realm's machines, once, and only
 /// within [`UNNAMED_LOOKED_FOR`] of its time. Answers the makes booked as
 /// let go.
-fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Made> {
+///
+/// A make booked as let go has its machine said left by this node
+/// ([`store::left`]), once, where the realm lists it, whatever the
+/// machine said of its own leaving: one that said it leaves at its time
+/// or declared nothing has no other word of this node's that it went,
+/// and a secret ask from such a room, which waits on that word
+/// ([`Shared::rooms_let_go`]), would wait out its hour. One listed no
+/// more is only booked, since a record that can't be read for a minute
+/// reads the same. None is said of a name `newer` says the node books
+/// at another place than the make's: a later make's, whose line the
+/// book may never have kept, and told from the ended one by its place
+/// alone.
+fn let_go_ended(
+    book: &Book,
+    store: &impl Store,
+    now: jiff::Timestamp,
+    newer: impl Fn(&Made) -> bool,
+) -> Vec<Made> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
@@ -3137,7 +3154,8 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
     let unreached = |name: &str| listed(name).is_none_or(|one| unreached_as(one.state));
     // One that declared nothing has no time to leave by, as
     // [`store::left`] says, and one already left needn't be again, so
-    // neither is tried each minute.
+    // a make naming no realm, which nothing books, tries neither each
+    // minute.
     let leaves = |name: &str| {
         !living.contains(name)
             && listed(name).is_some_and(|one| {
@@ -3147,6 +3165,14 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
                         .as_ref()
                         .is_some_and(|said| !said.has_left(now))
             })
+    };
+    // One this node already said left isn't said so again, as where
+    // the book couldn't be written the minute before, or a name was
+    // made twice.
+    let unsaid = |made: &Made| {
+        let name = &made.machine[..];
+        let held = living.contains(name) || newer(made);
+        !held && listed(name).is_some() && store.left_at(name).is_none()
     };
     let why = "its time was up and no link reached it";
     let mut gone = Vec::new();
@@ -3158,7 +3184,7 @@ fn let_go_ended(book: &Book, store: &impl Store, now: jiff::Timestamp) -> Vec<Ma
         if !unreached(&made.machine) {
             continue;
         }
-        if leaves(&made.machine) {
+        if unsaid(made) {
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
@@ -7727,7 +7753,24 @@ impl<S: Store> Shared<S> {
         self.made_records(network::records, &[]);
         self.said.minute_passed();
         self.settle_carries();
-        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now()) {
+        // A name the node books at another place is a later make's,
+        // though the book never kept its line. The bookings are copied
+        // and judged with their lock let go, which holds only while
+        // makes are booked on this loop alone: run apart, a make booked
+        // between the two would be said left, so the lock would have to
+        // be held across, as [`Self::leaves`] holds it.
+        let booked: HashMap<String, String> = {
+            let inner = self.lock();
+            let booked = inner.booked.iter();
+            booked
+                .map(|(name, (place, _))| (name.clone(), place.clone()))
+                .collect()
+        };
+        let newer = |made: &Made| {
+            let place = booked.get(&made.machine);
+            place.is_some_and(|place| *place != made.place)
+        };
+        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now(), newer) {
             self.unbook(&made);
         }
         self.forget_let_go_apart();
@@ -41080,7 +41123,7 @@ exec sleep 30 >/dev/null 2>&1
             })
             .expect("what it said is kept");
 
-        let_go_ended(&book, &store, now);
+        let_go_ended(&book, &store, now, |_| false);
 
         let said = crate::lines::said();
         assert!(
@@ -41144,6 +41187,197 @@ exec sleep 30 >/dev/null 2>&1
             said.iter().any(|line| line.starts_with(escaped)),
             "its place is said escaped, on the one line: {said:?}"
         );
+    }
+
+    /// Books in `book` and lists in `store` the machines a make's end
+    /// is judged over, each ended an hour before `now` and carrying one
+    /// session here: kestrel said it leaves at its time, osprey
+    /// declared nothing, wren is listed no more, tern is linked, a make
+    /// not yet ended holds cloud's name, harbour was made twice, and
+    /// lent is as any made machine out of reach.
+    fn ended_rooms(book: &Book, store: &Memory, now: jiff::Timestamp) {
+        let ago = |mins: i64| now - jiff::SignedDuration::from_mins(mins);
+        for (machine, place, mins) in [
+            ("kestrel", "kestrel-1", 60),
+            ("osprey", "osprey-1", 60),
+            ("wren", "wren-1", 60),
+            ("tern", "tern-1", 60),
+            ("cloud", "cloud-1", 60),
+            ("cloud", "cloud-2", -60),
+            ("harbour", "harbour-1", 60),
+            ("harbour", "harbour-2", 60),
+            ("lent", "lent-1", 60),
+        ] {
+            let mut made = made_by("/usr/bin/lend", machine, ago(mins));
+            place.clone_into(&mut made.place);
+            book.made(&made).expect("the make is kept");
+        }
+        let declared = |leaves_at| crate::declared::Declared {
+            costs_money: true,
+            leaves_at,
+            ..crate::declared::Declared::default()
+        };
+        for (name, state, declared) in [
+            (
+                "kestrel",
+                Readiness::Unreachable,
+                Some(declared(Some(ago(60)))),
+            ),
+            ("osprey", Readiness::Unreachable, None),
+            ("tern", Readiness::Ready, Some(declared(None))),
+            ("cloud", Readiness::Unreachable, Some(declared(None))),
+            ("harbour", Readiness::Unreachable, None),
+            ("lent", Readiness::Unreachable, Some(declared(None))),
+        ] {
+            let machine = facts::Machine {
+                state,
+                declared,
+                ..facts::measure(name, &facts::Sources::nowhere())
+            };
+            store.put_machine(&machine).expect("what it said is kept");
+        }
+        for name in [
+            "kestrel", "osprey", "wren", "tern", "cloud", "harbour", "lent",
+        ] {
+            let session = format!("r-{name}");
+            let carried = store.put_presence(&session, name, &json!({ "session": session }));
+            carried.expect("its session is carried here");
+        }
+    }
+
+    // The council on #847: a make's end booked its machine let go
+    // without this node saying it left, where the machine had said so
+    // of itself or declared nothing, and a secret ask from such a room
+    // ran its hour.
+    #[test]
+    fn a_make_ended_is_said_left_whatever_its_machine_said_of_itself() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let (store, now) = (Memory::default(), jiff::Timestamp::now());
+        ended_rooms(&book, &store, now);
+        let said_left = || {
+            let names = [
+                "kestrel", "osprey", "wren", "tern", "cloud", "harbour", "lent",
+            ];
+            let left = names
+                .into_iter()
+                .filter(|name| store.left_at(name).is_some());
+            let ended = " was let go: its time was up and no link reached it";
+            let said = crate::lines::said().into_iter();
+            let said = said.filter(|line| line.ends_with(ended)).count();
+            (left.collect::<Vec<&str>>(), said)
+        };
+        // The node books lent at another place than the book holds, as
+        // one made again whose line the book couldn't be written.
+        let newer = |made: &Made| made.machine == "lent";
+
+        let let_go = let_go_ended(&book, &store, now, newer);
+
+        let booked: Vec<&str> = let_go.iter().map(|made| &made.place[..]).collect();
+        let ended = [
+            "kestrel-1",
+            "osprey-1",
+            "wren-1",
+            "cloud-1",
+            "harbour-1",
+            "harbour-2",
+            "lent-1",
+        ];
+        assert_eq!(booked, ended, "each ended that no link reaches is booked");
+        assert_eq!(
+            said_left(),
+            (vec!["kestrel", "osprey", "harbour"], 3),
+            "and this node says each left, once though made twice, but one listed \
+             no more or whose name a later make holds, in the book or out of it"
+        );
+        let mut carried: Vec<String> = store
+            .presences()
+            .into_iter()
+            .filter_map(|one| one.elsewhere)
+            .collect();
+        carried.sort();
+        assert_eq!(
+            carried,
+            ["cloud", "lent", "tern", "wren"],
+            "the sessions of each said left are let go, and no others"
+        );
+        // The next minute, a make that still stands, as one whose
+        // release the book couldn't be written, is booked and not said
+        // again.
+        book.made(&let_go[0]).expect("the make stands again");
+        let again = let_go_ended(&book, &store, now, newer);
+        assert_eq!(again, vec![let_go[0].clone()], "booked again");
+        assert_eq!(said_left().1, 3, "said once");
+    }
+
+    // The council on this change (-000060): the node books a machine
+    // made again under a name though its line couldn't be written to
+    // the book, so only its bookings say the name is held.
+    #[tokio::test]
+    async fn each_minute_says_no_leaving_of_a_name_the_node_books_elsewhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let long_ago = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+        let ended = made_by("/usr/bin/lend", "kestrel", long_ago);
+        book.made(&ended).expect("the make is kept");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            book: book.clone(),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let node = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), node, given, to_dial);
+        // Osprey's ended make is still booked, as where the node slept
+        // through its end, and wren's is booked no more.
+        let others = ["osprey", "wren"].map(|name| made_by("/usr/bin/lend", name, long_ago));
+        for made in &others {
+            book.made(made).expect("the make is kept");
+        }
+        shared.book_for(&others[0]);
+        // Kestrel is made again at another place, its line unwritten,
+        // and is not yet linked: its name still reads out of reach.
+        for name in ["kestrel", "osprey", "wren"] {
+            let machine = facts::Machine {
+                state: Readiness::Unreachable,
+                declared: Some(crate::declared::Declared::default()),
+                ..facts::measure(name, &facts::Sources::nowhere())
+            };
+            shared.store.put_machine(&machine).expect("it is listed");
+        }
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let mut again = made_by("/usr/bin/lend", "kestrel", later);
+        "kestrel-2".clone_into(&mut again.place);
+        shared.book_for(&again);
+
+        shared.each_minute();
+
+        let standing = book.standing().expect("the book reads");
+        assert_eq!(
+            standing.made,
+            Vec::new(),
+            "each ended make is booked let go"
+        );
+        let left = ["kestrel", "osprey", "wren"].map(|name| shared.store.left_at(name).is_some());
+        assert_eq!(
+            left,
+            [false, true, true],
+            "one booked at its own place or booked no more is said left, but \
+             the machine made since isn't said left with the old make"
+        );
+        let booked = |name: &str| {
+            let booked = shared.lock().booked.get(name).cloned();
+            booked.map(|(place, _)| place)
+        };
+        assert_eq!(
+            booked("kestrel").as_deref(),
+            Some("kestrel-2"),
+            "and stays booked"
+        );
+        assert_eq!(booked("osprey"), None, "as the ended one doesn't");
     }
 
     #[test]
@@ -41212,7 +41446,7 @@ exec sleep 30 >/dev/null 2>&1
                 .expect("what it said is kept");
         }
 
-        let let_go = let_go_ended(&book, &store, now);
+        let let_go = let_go_ended(&book, &store, now, |_| false);
 
         assert_eq!(
             let_go,
