@@ -2850,95 +2850,57 @@ mod tests {
         );
     }
 
-    // Council 000083: passed over, the done file of a session the carry
-    // told was waited on for its whole patience and then said never
-    // written. Council 000086: failed at once instead, the carry of a
-    // session whose done file an earlier carry left broken, or that was
-    // read half written, stopped though the session told was about to
-    // write a good one, and one filed as another session's was still
-    // said never written. So it is waited on as one not yet written,
-    // and a carry whose patience ends says which and why.
+    // Council 000086: a carry was told why nothing starts from a done
+    // file only where it couldn't be read, so a told session's filed as
+    // another's was waited on and then said never written. Council
+    // 000089: a look that failed for the quest's own stopped a carry
+    // that never takes it up, and a whole one before its `pi-carry`
+    // wrote it afresh. Each look passes every such file over and names
+    // each with why, for the carry to judge, until it is written
+    // afresh.
     #[test]
-    fn a_told_sessions_unfit_done_file_is_waited_on_and_said_with_why() {
-        let quest = "QEST-20261205-TOLDUN";
+    fn a_look_names_each_done_file_nothing_starts_from_until_it_is_written_afresh() {
+        use super::Hands;
+        let quest = "QEST-20261205-NAMEDW";
         let (_dir, at, mut hands) = hands_at(quest);
         write_done(&at, "s-first");
-        let junk = at.join("s-junk.done.json");
-        fs::write(&junk, "junk").expect("a file");
-        let told = |address: &str| -> crate::record::Session {
-            serde_json::from_value(json!({
-                "id": format!("r-{address}"), "address": address, "machine": "skiff",
-                "groups": [], "state": "idle", "quest": quest, "at": "2026-12-05T10:00:00Z",
-                "presence": {"session": format!("s-{}", address.to_lowercase())},
-            }))
-            .expect("a session")
-        };
-        let both = [told("FIRST"), told("JUNK")];
-        let mut gathered = |as_it_waits: &dyn Fn()| {
-            let named = (quest, "skiff", "tern");
-            let mut say = |_: String| as_it_waits();
-            let done = crate::carry::gathered(&mut hands, named, (&both, false), &mut say);
-            done.map(|done| {
-                let mut carried: Vec<String> = done.into_iter().map(|one| one.session).collect();
-                carried.sort();
-                carried
-            })
+        fs::write(at.join("s-junk.done.json"), "junk").expect("a file");
+        let other = "{\"session\": \"s-other\", \"trees\": []}";
+        fs::write(at.join("s-misfiled.done.json"), other).expect("a file");
+        fs::write(at.join(format!("{quest}.done.json")), "junk").expect("a file");
+        let mut looked = || {
+            let done = hands.done().expect("no look fails for a done file");
+            let carried: Vec<String> = done.into_iter().map(|one| one.session).collect();
+            (carried, hands.unread())
         };
 
-        // The session told writes its own as the carry waits on it.
-        let carried = gathered(&|| write_done(&at, "s-junk"));
+        let (carried, unread) = looked();
+        assert_eq!(carried, ["s-first"], "what starts is carried");
+        let named: Vec<&str> = unread.iter().map(|(filed, _)| filed.as_str()).collect();
+        assert_eq!(
+            named,
+            [quest, "s-junk", "s-misfiled"],
+            "each passed over is named by the session it is filed as"
+        );
+        let whys: Vec<&str> = unread.iter().map(|(_, why)| why.as_str()).collect();
+        assert!(
+            whys[0] == "it holds no carry's done file"
+                && whys[1] == whys[0]
+                && whys[2].contains("it says its session is s-other"),
+            "with why: {whys:?}"
+        );
+
+        write_done(&at, "s-junk");
+        let (carried, unread) = looked();
         assert_eq!(
             carried,
-            Ok(vec!["s-first".to_owned(), "s-junk".to_owned()]),
-            "one written afresh while it is waited on is carried"
+            ["s-first", "s-junk"],
+            "written afresh, it is carried"
         );
-        // The carry's patience has ended by now.
-        fs::write(&junk, "junk").expect("a file");
-        let failed = gathered(&|| {}).expect_err("nothing of it starts");
         assert!(
-            failed.contains(
-                "JUNK didn't carry its work in time; JUNK left a done file nothing \
-                 starts from, since it holds no carry's done file"
-            ),
-            "one still unread once the patience ends is said, with why: {failed}"
+            unread.iter().all(|(filed, _)| filed != "s-junk"),
+            "and named no longer: {unread:?}"
         );
-        fs::write(&junk, "{\"session\": \"s-other\", \"trees\": []}").expect("a file");
-        let failed = gathered(&|| {}).expect_err("nothing of it starts");
-        assert!(
-            failed.contains("JUNK left a done file nothing starts from, since it says its")
-                && failed.contains("session is s-other"),
-            "as one filed as another session's is: {failed}"
-        );
-    }
-
-    // Council 000086: the quest's own done file, which only its
-    // `pi-carry` writes and which holds the trees no session held, was
-    // passed over as any that can't be read is, and the carry said
-    // whole without them.
-    #[test]
-    fn the_quests_own_done_file_that_cant_be_read_fails_its_carry() {
-        use super::Hands;
-        let quest = "QEST-20261205-OWNDON";
-        let (_dir, at, hands) = hands_at(quest);
-        let began = SystemTime::now() - Duration::from_secs(60);
-        let mut hands = hands.since(jiff::Timestamp::try_from(began).expect("a time"));
-        write_done(&at, "s-first");
-        let own = at.join(format!("{quest}.done.json"));
-        fs::write(&own, "junk").expect("a file");
-        let failed = hands.done().expect_err("nothing of the quest's own starts");
-        assert!(
-            failed.contains(&format!("{quest}'s own done file"))
-                && failed.contains("since it holds no carry's done file"),
-            "the carry fails, saying which and why: {failed}"
-        );
-        // One an earlier carry left is no word of this carry's trees.
-        fs::File::options()
-            .write(true)
-            .open(&own)
-            .and_then(|file| file.set_modified(began - Duration::from_secs(60)))
-            .expect("written before the carry");
-        let done = hands.done().map(|done| done.len());
-        assert_eq!(done, Ok(1), "one older than the carry is passed over");
     }
 
     // Council 000086: a done file past the bound was read to it and

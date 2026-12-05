@@ -1791,9 +1791,15 @@ mod tests {
         /// Whether what no session held is the quest's own trees alone,
         /// with no ended session's work beside them.
         rest_trees_alone: bool,
-        /// The session, by id, whose done file is in the handover no
-        /// longer once what no session held was carried.
-        loses: Option<String>,
+        /// The sessions, by id, whose done files are in the handover
+        /// but start nothing, each with why, until one is written.
+        unfit: Vec<(String, String)>,
+        /// The sessions, by id, whose done files start nothing once
+        /// what no session held was carried, each with why.
+        spoils: Vec<(String, String)>,
+        /// The sessions, by id, that write their done files as the
+        /// carry next waits.
+        writes_as_waited: Vec<String>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -2011,6 +2017,7 @@ mod tests {
                 session: session.to_owned(),
                 started_before: self.marks.get(session).map(usize::to_string),
             };
+            self.unfit.retain(|(filed, _)| *filed != one.session);
             match self
                 .handover
                 .iter_mut()
@@ -2106,6 +2113,9 @@ mod tests {
                 .map(|(one, _)| one.clone())
                 .collect())
         }
+        fn unread(&mut self) -> Vec<(String, String)> {
+            self.unfit.clone()
+        }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
                 return Err("the handover is read-only".to_owned());
@@ -2189,8 +2199,9 @@ mod tests {
                 self.write(QUEST);
             }
             self.rest = Some(format!("{quest} {to}"));
-            if let Some(lost) = &self.loses {
-                self.handover.retain(|(one, _)| one.session != *lost);
+            for (spoilt, why) in self.spoils.clone() {
+                self.handover.retain(|(one, _)| one.session != spoilt);
+                self.unfit.push((spoilt, why));
             }
             self.pass(RESTING);
             Ok(())
@@ -2251,6 +2262,9 @@ mod tests {
             let more = self.patience > 0;
             self.patience = self.patience.saturating_sub(1);
             if more {
+                for session in std::mem::take(&mut self.writes_as_waited) {
+                    self.write(&session);
+                }
                 self.pass(LOOK);
             }
             more
@@ -4610,35 +4624,151 @@ mod tests {
         );
     }
 
-    // Council 000086: a told session's done file that stood while it
-    // was waited on and is gone at the carry's last look, taken once
-    // `pi-carry` had run, was left out unsaid: the carry was said whole
-    // with its session ended here and started nowhere.
+    /// Why these tests' done files start nothing.
+    const NO_CARRYS: &str = "it holds no carry's done file";
+
+    /// How many done files a carry of HARBOR from skiff to tern gathers
+    /// in `realm`, having told the sessions at `addresses`, or why it
+    /// fails.
+    fn gathered_of(realm: &mut Realm, addresses: &[&str], whole: bool) -> Result<usize, String> {
+        let told: Vec<Session> = realm
+            .sessions
+            .iter()
+            .filter(|one| addresses.contains(&one.address.as_str()))
+            .cloned()
+            .collect();
+        let named = (QUEST, "skiff", "tern");
+        super::gathered(realm, named, (&told, whole), &mut |_| {}).map(|done| done.len())
+    }
+
+    /// A session's id and why nothing starts from its done file.
+    fn left_out(session: &str, why: &str) -> (String, String) {
+        (session.to_owned(), why.to_owned())
+    }
+
+    // Council 000083: passed over, the done file of a session the carry
+    // told was waited on for its whole patience and then said never
+    // written. Council 000086: failed at once instead, the carry of a
+    // session whose done file an earlier carry left broken, or that was
+    // read half written, stopped though the session told was about to
+    // write a good one. So it is waited on as one not yet written, and
+    // a carry whose patience ends says which and why.
     #[test]
-    fn a_told_session_whose_done_file_is_gone_at_the_last_look_fails_the_carry() {
+    fn a_told_sessions_done_file_that_starts_nothing_is_waited_on_and_said_with_why() {
         let mut realm = Realm {
-            loses: Some("s-naps02".to_owned()),
+            unfit: vec![left_out("s-naps02", NO_CARRYS)],
+            ..realm()
+        };
+        realm.write("s-busy01");
+        let failed = gathered_of(&mut realm, &["BUSY01", "NAPS02", "OLDNAP"], false);
+        assert_eq!(
+            realm.patience, 0,
+            "it is waited on for the carry's patience"
+        );
+        assert_eq!(
+            failed,
+            Err(format!(
+                "NAPS02, OLDNAP didn't carry its work in time; NAPS02 left a done file \
+                 nothing starts from, since {NO_CARRYS}"
+            )),
+            "which, ended, says who was late, and why of the one whose file is there"
+        );
+
+        // The session told writes its own as the carry waits on it.
+        let mut mended = Realm {
+            unfit: vec![left_out("s-naps02", NO_CARRYS)],
+            writes_as_waited: vec!["s-naps02".to_owned()],
+            ..self::realm()
+        };
+        mended.write("s-busy01");
+        assert_eq!(
+            gathered_of(&mut mended, &["BUSY01", "NAPS02"], false),
+            Ok(2),
+            "one written afresh while it is waited on is carried"
+        );
+    }
+
+    // Council 000086: a told session's done file that was read while it
+    // was waited on and starts nothing at the carry's last look, taken
+    // once `pi-carry` had run, was left out unsaid: the carry was said
+    // whole with its session ended here and started nowhere. Council
+    // 000089: only the first such session was named.
+    #[test]
+    fn a_told_sessions_done_file_that_starts_nothing_at_the_last_look_fails_the_carry() {
+        let mut realm = Realm {
+            spoils: vec![
+                left_out("s-busy01", NO_CARRYS),
+                left_out("s-naps02", "it is no file"),
+            ],
             ..realm()
         };
         realm.write("s-busy01");
         realm.write("s-naps02");
-        let told: Vec<Session> = realm
-            .sessions
-            .iter()
-            .filter(|one| ["BUSY01", "NAPS02"].contains(&one.address.as_str()))
-            .cloned()
-            .collect();
-        let named = (QUEST, "skiff", "tern");
-        let failed = super::gathered(&mut realm, named, (&told, true), &mut |_| {})
-            .map(|done| done.len())
-            .expect_err("one told is carried no longer");
-        assert!(
-            failed.contains("NAPS02 carried its work, but nothing starts from its done file now"),
-            "the carry fails, naming the session: {failed}"
+        assert_eq!(
+            gathered_of(&mut realm, &["BUSY01", "NAPS02"], true),
+            Err(format!(
+                "BUSY01 carried its work, but nothing starts from its done file now, since \
+                 {NO_CARRYS}; NAPS02 carried its work, but nothing starts from its done \
+                 file now, since it is no file: the carry stops rather than be said whole \
+                 without them, and what else was carried waits in the handover"
+            )),
+            "the carry fails, naming each session and why"
         );
-        assert!(
-            failed.contains("it is in the handover no longer"),
-            "and why: {failed}"
+
+        // One no session told is filed as fails no carry, at any look.
+        let mut strays = Realm {
+            unfit: vec![left_out("s-stray", NO_CARRYS)],
+            spoils: vec![left_out("s-other", NO_CARRYS)],
+            ..self::realm()
+        };
+        strays.write("s-busy01");
+        assert_eq!(
+            gathered_of(&mut strays, &["BUSY01"], true),
+            Ok(3),
+            "while a done file that is no told session's fails none"
+        );
+    }
+
+    // Council 000086: the quest's own done file, which names the trees
+    // no session held, was passed over as any that starts nothing is,
+    // and a whole carry said whole without them. Council 000089: failed
+    // at any look, it stopped a carry that isn't whole, which never
+    // takes that file up, and a whole one before its own `pi-carry` had
+    // written it afresh.
+    #[test]
+    fn the_quests_own_done_file_that_starts_nothing_fails_a_whole_carry_at_its_last_look() {
+        let own = || vec![left_out(QUEST, NO_CARRYS)];
+        let gathered_in = |mut realm: Realm, whole: bool| {
+            realm.write("s-busy01");
+            gathered_of(&mut realm, &["BUSY01"], whole)
+        };
+
+        let spoilt = Realm {
+            spoils: own(),
+            ..realm()
+        };
+        assert_eq!(
+            gathered_in(spoilt, true),
+            Err(format!(
+                "{QUEST}'s own done file, which names the trees no session held, starts \
+                 nothing, since {NO_CARRYS}: the carry stops rather than be said whole \
+                 without them, and what else was carried waits in the handover"
+            )),
+            "left so by the carry's own `pi-carry`, it fails a whole carry"
+        );
+        let stale = || Realm {
+            unfit: own(),
+            ..realm()
+        };
+        assert_eq!(
+            gathered_in(stale(), false),
+            Ok(1),
+            "a carry that isn't whole never takes it up, and passes it over"
+        );
+        assert_eq!(
+            gathered_in(stale(), true),
+            Ok(3),
+            "and one an earlier carry left fails none whose `pi-carry` writes it afresh"
         );
     }
 }
