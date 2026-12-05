@@ -355,7 +355,7 @@ enum Action {
     /// a JSON file, any left out taking the starting ones, and says which
     /// it would have placed elsewhere and hindsight on both, and which other
     /// kept answers, asks of where and runs, it would have given elsewhere.
-    #[command(after_help = "Example:\n  mycelium placements --hours 168 --replay weights.json")]
+    #[command(after_help = "Example:\n  mycelium placements --hours 72 --replay weights.json")]
     Placements(PlacementsAsked),
     /// Says how long carries, resumes and forks took, step by step.
     ///
@@ -1915,7 +1915,7 @@ struct TimingsAsked {
 
 #[derive(clap::Args)]
 struct PlacementsAsked {
-    /// How many hours back to judge.
+    /// How many hours back to judge; the log holds about 72.
     #[arg(long, default_value_t = 1)]
     hours: u16,
     /// A JSON file of weights to place the kept starts again under.
