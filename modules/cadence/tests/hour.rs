@@ -506,9 +506,12 @@ fn a_miss_whose_check_ran_before_any_hour_listed_it_is_kept_caught() {
     let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour as JSON");
     assert_eq!(
         (&carried["caught"], carried["open"].as_array().map(Vec::len)),
-        (&serde_json::json!(["the talk line hid"]), Some(1)),
-        "a miss whose check runs here wasn't kept caught, or one whose check the hour \
-         can't see was: {carried}"
+        (
+            &serde_json::json!(["the talk line hid\tcore #4481"]),
+            Some(1)
+        ),
+        "a miss whose check runs here wasn't kept caught with that check, or one whose \
+         check the hour can't see was: {carried}"
     );
 }
 
@@ -837,6 +840,43 @@ fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
         card.contains("the backup notice stayed up after later runs succeeded"),
         "the card wasn't kept: {card}"
     );
+}
+
+/// The hour keeps where the next counts the heavy runs from only once it
+/// has read its ledger: one that files nothing asks of no run, so the
+/// next counts its runs again (#8245's round, F2).
+#[test]
+fn where_the_heavy_runs_are_counted_from_moves_only_once_the_ledger_is_read() {
+    for unreadable in [false, true] {
+        let account = account();
+        let kept = account.path().join("state/cadence");
+        let queue = account
+            .path()
+            .join("state/pi/agentic-harness.pi/priority-workflow");
+        fs::create_dir_all(&kept).expect("cadence's folder");
+        fs::create_dir_all(&queue).expect("the queue's folder");
+        let walk = r#"{"kind": "world-walk", "ended": "2026-11-26T16:40:45.896Z"}"#;
+        fs::write(queue.join("outcomes.jsonl"), format!("{walk}\n")).expect("its record");
+        fs::write(kept.join("hour.json"), r#"{"heavy_through": 1}"#).expect("last hour");
+        if unreadable {
+            fs::create_dir_all(kept.join("findings.jsonl")).expect("a ledger unreadable");
+        }
+
+        let ran = hour(account.path(), &["--to", "WCJQSG"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let carried = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
+        let carried: serde_json::Value = serde_json::from_str(&carried).expect("the hour");
+        assert!(
+            carried.get("open").is_some(),
+            "the hour wasn't kept anew, so nothing is shown of what it kept: {carried} {said}"
+        );
+        assert_eq!(
+            carried["heavy_through"] == 1,
+            unreadable,
+            "an hour that read its ledger left the heavy runs counted from where they \
+             were, or one that couldn't moved it: {carried} {said}"
+        );
+    }
 }
 
 /// One of the work system's findings, two days open and sent to its

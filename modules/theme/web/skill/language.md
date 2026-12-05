@@ -18,6 +18,7 @@ choice below come from it.
 | The Crossing | a harbour at night; new boxes in as old ones drain | a mark of a filled box over a draining one, azure ground, states named starting, accepting, draining, gone |
 | The Spring | water held under stone | teal tint, wave rules, strata in the mark |
 | Slack Water | slack water where rivers meet | teams as waters, status as a tide rising in a ring, priority as a wake, the chart as islands, one buoy for the keys |
+| The Forest Floor | a forest floor at night; work as threads between cells | a mark of threads running to one knot, drawn again as a web; ember for what passes through one point, lichen for what grows as a web; two hyphae meeting at each join |
 
 The world names states and empties too: Slack Water's empty Triage says
 "The tide has turned; go build something." A site with no world falls back
@@ -61,7 +62,8 @@ Network and Code are worth a look.").
 - **Turn the palette to the subject.** Each loved site has its own ground
   and tint: gold on forest green (the Ledger), azure on blue night with a
   warm cream for headings (the Crossing), teal from the kit's program hue
-  (the Spring), buoy orange on bathymetric teal (Slack Water). With the kit,
+  (the Spring), buoy orange on bathymetric teal (Slack Water), spore gold
+  on loam (the Forest Floor). With the kit,
   `--turn` rotates the grounds and `--tint` picks the emphasis hue
   (`sites.md`, The Kit); a site may also name its own pigments as
   Slack Water does, each with one job written beside it.
@@ -75,6 +77,11 @@ Network and Code are worth a look.").
 - **Every state is a colour and always a word**, the colours named in the
   world's terms (starting lavender and dashed, draining amber), never a
   legend to remember.
+- **Two hues can carry an argument.** Where a site sets how things stand
+  against what they become, one hue means the first and one the second on
+  every page, in every drawing, label and bar: the Forest Floor's ember and
+  lichen. A reader learns it on the first screen, and a page's colour then
+  says whether it's a diagnosis or a plan.
 - **One faint radial glow at the top of the ground** gives the dark look
   depth; skip it in the light look, where it reads as a smudge.
 
@@ -119,6 +126,23 @@ Network and Code are worth a look.").
   mono; on a phone the notes go and the names grow.
 - **Captions are honest and italic**: what's drawn and what's measured
   ("The order is illustrative; the counts are the CI's.").
+- **An idea that changes is drawn twice**, side by side: how it stands today,
+  then what it becomes, with the same things in the same places so only the
+  difference shows. Each has its label over a hairline, and one rule set large
+  follows the pair (the Forest Floor; the kit's `.paired` draws the two and
+  their labels, and the rule after them is the page's own).
+- **A count is drawn as a block**: the figure large with its unit small and in
+  the voice under it, what it counts in words beside it, a thin bar against
+  the aim where there is one, and a quiet line saying where it was read and
+  when (the kit's `.tally`, which leaves the bar to the site, drawn inside the
+  words' block).
+- **Something he would use is sketched as a screen**, never described: a
+  hairline frame, short grey strokes for text, real words only where they
+  decide, numbered badges tying parts to the rows under it, at the size he
+  works at. A line says the sketch is a shape and what in it is made up.
+- **Names in a drawing are placed by a rule**, each one's box tested against
+  every other name and mark, and dropped where nothing fits. Names placed by
+  eye collide once the real faces draw them.
 - **A stepped diagram** has Back, Next and Play, a count, and a caption
   that says each step in a sentence (the Crossing).
 - **The proof can be the hero**: a real terminal replay beside the claim,
@@ -136,7 +160,9 @@ nothing autoplays, and a page whose script doesn't run is complete
 - **The way through is typography**: an italic line of numbered stops with
   the numerals in mono and the tint ("01 why deploys fail · 02 the one
   idea"), or the named groups of a several-page site, or a row of place
-  words.
+  words. A few pages that make one case are one numbered thread, the same
+  line on every page with the page being read marked (the Forest Floor;
+  the kit's `.pages`).
 - **The keys are said once, quietly, inside the composition**: a line of
   keycaps under the contents ("j and k step from stop to stop, and ? lists
   every key"), the three-way switch small beneath it, centred. Never a
@@ -156,5 +182,8 @@ nothing autoplays, and a page whose script doesn't run is complete
   is what it costs."
 - **It owns its limits** ("What the ledger won't fix on its own") and may
   close on a signature and a motto.
+- **Rows label and decide**: a short label that recurs and a sentence or two
+  beside it ("Retires", "Known when", "Missing"), in place of a paragraph (the
+  kit's `.entries`; `writing.md`, Words That Label and Decide).
 
 Everything else about words is `writing.md`.
