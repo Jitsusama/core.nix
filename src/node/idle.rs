@@ -73,6 +73,10 @@ const KEPT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 /// The most lanes one notice lists; past it, the rest are counted.
 const LISTED_MOST: usize = 20;
 
+/// The most a harness's note of a session's jobs may hold and be read:
+/// a mebibyte, far past any the harness writes.
+const NOTE_MOST: u64 = 1 << 20;
+
 /// A lane's idle stretch: its session and when its last turn ended.
 type Stretch = (String, jiff::Timestamp);
 
@@ -173,7 +177,12 @@ pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
 /// pi, as a pid reused started at another second. A note that can't be
 /// read counts as waiting, and a folder that can't be read, though there,
 /// is none at all, so a lane at work is never told idle for want of a
-/// read; a machine whose harness notes nothing has no jobs out.
+/// read; a machine whose harness notes nothing has no jobs out. A note
+/// is read only where it is a plain file of at most [`NOTE_MOST`],
+/// never through a link and never waiting on a pipe's writer, since a
+/// session's harness writes the folder and no one note there may hold
+/// its reader or flood it: any other is unread. The notes are not
+/// counted, so a folder of very many still costs a read of each.
 pub fn with_jobs(
     running: &Path,
     runs: impl Fn(i64, Option<i64>) -> bool,
@@ -193,8 +202,8 @@ pub fn with_jobs(
         let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        let read = fs::read_to_string(&path).ok();
-        let Some(note) = read.and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+        let read = forage::read_at_most(&path, NOTE_MOST);
+        let Some(note) = read.and_then(|text| serde_json::from_slice::<Value>(&text).ok()) else {
             waiting.insert(session.to_owned());
             continue;
         };

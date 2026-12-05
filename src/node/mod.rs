@@ -6518,6 +6518,17 @@ impl<S: Store> Shared<S> {
         Some(waiting)
     }
 
+    /// What [`Self::waiting_here`] answers at `now`, read apart from
+    /// the node's one thread, since the leases and the harness's notes
+    /// are files; none where that reading stopped, as where the notes
+    /// can't be read. Each asking reads for itself and waits for as
+    /// long as the disk takes.
+    async fn waiting_here_apart(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
+        let shared = self.clone();
+        let read = tokio::task::spawn_blocking(move || shared.waiting_here(now));
+        read.await.ok().flatten()
+    }
+
     /// Runs the command given for secrets once for each secret ask a
     /// session on another machine raised since last looked at, and stops
     /// each whose want was lowered (`secret_asks`). What each run answers
@@ -9054,9 +9065,11 @@ impl<S: Store> Shared<S> {
                         return Err(why);
                     };
                     let barred = (held, &self.machine[..]);
-                    // As they stand now, past the records' reads above.
+                    let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+                    // As they stand now, past the records' reads above
+                    // and the jobs', which is the older of the two by as
+                    // long as it took to read.
                     let now = self.lock().state.sessions();
-                    let working = self.waiting_here(jiff::Timestamp::now());
                     let inboxes = (self.steers.as_path(), working.as_ref());
                     if let Err(why) = orphan_barred(barred, &orphaned, &now, inboxes) {
                         said!(
@@ -9146,6 +9159,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         if let Some(orphaned) = orphaned {
+            let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
             let sessions = self.lock().state.sessions();
             let inboxes = self.steers.clone();
             // The book here names no starter of a relayed start, since the
@@ -9154,7 +9168,6 @@ impl<S: Store> Shared<S> {
             // node sees its own sessions afresh, so a starter standing
             // here bars it.
             let barred = (held, &self.machine[..]);
-            let working = self.waiting_here(jiff::Timestamp::now());
             let inboxes = (inboxes.as_path(), working.as_ref());
             if let Err(why) = orphan_barred(barred, orphaned, &sessions, inboxes) {
                 said!(
