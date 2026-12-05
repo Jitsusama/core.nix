@@ -1329,21 +1329,21 @@ async fn pull(
 }
 
 /// The next of the frames `queued` by an end that has yet to say its
-/// machine: as [`next_waiting`] takes it, but that nothing goes ahead
-/// of facts. An end says its machine after its Have and before its
+/// machine: as [`next_waiting`] takes it, by the one list of what goes
+/// ahead of shares ([`heard_ahead`]), but that nothing goes ahead of
+/// facts. An end says its machine after its Have and before its
 /// sessions, and what that machine declares decides how all it says
 /// after is weighed ([`Homed::hears_a_worker`]). Its sessions and its
 /// words went ahead of those facts wherever they were read in one
 /// breath with them, so a lasting machine that linked a worker it
 /// never made was heard as a worker until they were taken: a session
-/// it relayed was dropped, and so would a steer be once asks go ahead
-/// of shares.
+/// it relayed was dropped, and a steer was refused.
 fn next_unheard(queued: &mut VecDeque<io::Result<Frame>>) -> Option<io::Result<Frame>> {
     let unshared = queued
         .iter()
         .position(|frame| !matches!(frame, Ok(Frame::Share(_))));
     let at = match unshared {
-        Some(at) if queued[at].as_ref().is_ok_and(jumps_shares) => at,
+        Some(at) if queued[at].as_ref().is_ok_and(heard_ahead) => at,
         _ => 0,
     };
     queued.remove(at)
@@ -2935,7 +2935,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
-        let spoke = self.worker && self.spoke(&frame);
+        let spoke = self.hears_a_worker() && self.spoke(&frame);
         self.held_back.judged = false;
         self.take_as_judged(frame, writing).await?;
         // What a worker's session says it is reached by stands however
@@ -2967,7 +2967,7 @@ impl<S: Store> End<S> {
         } else {
             store::let_go(&self.store, &self.other, |session| living.contains(session));
         }
-        if self.worker {
+        if self.hears_a_worker() {
             self.spoke_before(&living);
         }
         self.has.extend(messages);
@@ -4090,11 +4090,24 @@ impl<S: Store> End<S> {
     /// took of it all a peer may ask: a start, a steer, a run, an end,
     /// a word that holds its sessions, a word said as any session's.
     ///
-    /// Only what is taken goes by it. What this end tells the other,
-    /// and how it holds that end's sessions through a drop, still go by
-    /// the way in.
+    /// Only what is taken goes by it. What this end sends the other
+    /// goes by [`Self::sends_to_a_worker`], and how it holds that end's
+    /// sessions through a drop still goes by the way in.
     const fn hears_a_worker(&self) -> bool {
         self.worker || self.homed.hears_a_worker()
+    }
+
+    /// Whether what this end sends the other is judged as a send to a
+    /// worker is ([`usable`]): the other is one by its way in, or both
+    /// machines declare themselves workers and this one's count of
+    /// sessions holds ([`Homed::tells_few`]), as between two rooms that
+    /// link each other. A worker keeps only its own sessions' messages
+    /// and passes none on, so one for a group none of its sessions
+    /// hears, or for a peer none of them says it is, is of no use
+    /// there, and a room that links its siblings sent each of them
+    /// every such line it held.
+    const fn sends_to_a_worker(&self) -> bool {
+        self.worker || self.homed.tells_few()
     }
 
     /// Whether this end holds an end the other says before carrying it
@@ -5926,7 +5939,8 @@ impl<S: Store> End<S> {
             }
             if judged {
                 let lives = lives.get_or_insert_with(|| {
-                    usable::Lives::of(&self.store.presences(), &self.other, self.worker, now())
+                    let worker = self.sends_to_a_worker();
+                    usable::Lives::of(&self.store.presences(), &self.other, worker, now())
                         .hearing(self.spoken.values())
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
@@ -6229,7 +6243,13 @@ impl<S: Store> End<S> {
     /// Tells the other end this machine's sessions anew where what it is
     /// told of them moved with what either end is: those left out when it
     /// was told `few` go now that it isn't, and those past the most end
-    /// there now that it is.
+    /// there now that it is. What was held back from it as from a
+    /// worker ([`Self::sends_to_a_worker`]) is judged again as well
+    /// once it isn't one, rather than at the next minute's keep, and
+    /// what a keep set aside of it past [`HELD_FOR`] with it: a lasting
+    /// machine whose first `Machine` came after this end's first keep
+    /// would otherwise go without every such line over an hour old for
+    /// as long as the link stood.
     async fn retell(
         &mut self,
         few: bool,
@@ -6239,7 +6259,11 @@ impl<S: Store> End<S> {
         if moved && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM) {
             self.send_presence(writing).await?;
         }
-        Ok(())
+        if moved && few && !self.sends_to_a_worker() {
+            let aged = std::mem::take(&mut self.held_back.aged);
+            self.held_back.ids.extend(aged);
+        }
+        self.send_held_back(moved && few, writing).await
     }
 
     /// Puts into `living` a stub of each session living through another
