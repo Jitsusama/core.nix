@@ -3067,7 +3067,10 @@ impl<S: Store> End<S> {
     }
 
     /// Why a worker's message `id` isn't taken, if it isn't: one this
-    /// machine already holds isn't written over, nothing that steers this
+    /// machine already holds isn't written over, and is said only where
+    /// its words differ from what is held, since the worker's own words
+    /// again write over nothing, as when it says again over a new link
+    /// one that waited here and was taken since; nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -3085,7 +3088,10 @@ impl<S: Store> End<S> {
         presences: &[store::Presence],
     ) -> Option<Untaken> {
         let other = &self.other;
-        if self.store.message(id).is_some() {
+        if let Some(held) = self.store.message(id) {
+            if held == said_on_worker(body.clone(), other) {
+                return Some(Untaken::Held);
+            }
             return Some(Untaken::Dropped(format!(
                 "{other} said {id} again, which a worker can't write over"
             )));
@@ -3325,6 +3331,8 @@ impl<S: Store> End<S> {
                     self.take_message(&id, body, writing).await?;
                 }
                 Some(Untaken::Waits) => self.wait_on(came, id, body),
+                // Taken already as it was said again, so it waits no more.
+                Some(Untaken::Held) => {}
                 Some(Untaken::Dropped(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
@@ -6739,11 +6747,15 @@ enum Refused {
     Renamed(Box<Frame>, String),
 }
 
-/// Why a worker's message isn't taken as it is judged: the two ways one
-/// is refused, so what judges one again says each and can meet no other.
+/// Why a worker's message isn't taken as it is judged: the three ways
+/// one is refused, so what judges one again says each and can meet no
+/// other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
+    /// Let go unsaid: this machine holds it already, in these words as
+    /// the worker's.
+    Held,
     /// Its sender holds no presence through the worker now, so it waits
     /// for one ([`waiting`]).
     Waits,
@@ -6753,6 +6765,7 @@ impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
+            Untaken::Held => Self::Unsaid,
             Untaken::Waits => Self::Waits,
         }
     }

@@ -963,6 +963,10 @@ Three seams shape a link:
   `"worker"`, the
   machine's name, both from the link's own name for it, never from
   what the worker says, so each session reads it as the worker's word.
+  One this node holds already is never written over: other words
+  under its id are let go and named in the log, and the worker's own
+  words again are let go unsaid, as when its next link says again
+  one that waited here and was taken meanwhile.
   Its sessions' presence crosses as any machine's does. Since each
   link carries only its own machine's sessions, a node that is
   nobody's worker tells each link it keeps of the sessions living
