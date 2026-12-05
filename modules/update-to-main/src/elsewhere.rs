@@ -269,7 +269,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn a_path_is_content_addressed_in_either_shape_nix_gives() {
         let older = format!(r#"[{{"path":"{ASKED}","narHash":"h","ca":"fixed:r:sha256:abc"}}]"#);
         let newer = format!(r#"{{"{ASKED}":{{"narHash":"h","ca":"text:sha256:abc"}}}}"#);
