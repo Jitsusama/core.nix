@@ -652,6 +652,12 @@ const NAMED_KEPT: usize = 16;
 /// settles as any file written apart does ([`appended`]).
 const WORKER_README_MERGED: usize = 1 << 18;
 
+/// The most machines a version a worker said may name, and the longest
+/// name among them in bytes, for this end to say its own over it
+/// ([`Exchange::settle_over`]): a worker names what it likes, and one
+/// kept for each file of a quest would otherwise have no bound.
+const SAID_OVER: (usize, usize) = (16, 255);
+
 /// The quest a README's front matter names as its parent, if any.
 fn parent(readme: &str) -> Option<String> {
     let front = readme.strip_prefix("---\n")?.split("\n---").next()?;
@@ -886,6 +892,16 @@ pub struct Exchange {
     /// its own newer for ever. Only while this end's copy is the one that
     /// stood and the worker hasn't held it since ([`Self::stands_yet`]).
     stands_over: BTreeMap<(String, String), (Option<String>, Option<String>)>,
+    /// The version the other end, a worker, last said of each file whose
+    /// copy this end then held alike or settled against its own, by
+    /// quest and file: whatever this end says of the file to that worker
+    /// is said over it ([`Self::over_theirs`]), the counts of other
+    /// machines among them, which no ledger takes of a worker, so one
+    /// holding a count this end's lacks reads this end's copy newer and
+    /// takes it. Forgotten as the worker says the file again, until that
+    /// copy is settled too, so nothing it wrote and hasn't sent is said
+    /// over.
+    settled: BTreeMap<String, BTreeMap<String, Version>>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -1206,6 +1222,7 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             stands_over: BTreeMap::new(),
+            settled: BTreeMap::new(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             users: Box::new(Processes),
@@ -1460,6 +1477,82 @@ impl Exchange {
         wants
     }
 
+    /// Keeps `theirs`, the version the other end, a worker, said of the
+    /// copy of file `key` of quest `id` that this end holds alike or has
+    /// settled against its own, to say its own over
+    /// ([`Self::over_theirs`]). One naming more than [`SAID_OVER`] allows
+    /// isn't kept, and that worker reads this end's as it would have.
+    fn settle_over(&mut self, id: &str, key: &str, theirs: &Version) {
+        if self.worker && theirs.names_within(SAID_OVER.0, SAID_OVER.1) {
+            self.settled
+                .entry(id.to_owned())
+                .or_default()
+                .insert(key.to_owned(), theirs.clone());
+        }
+    }
+
+    /// Forgets the version kept of each of `files` of quest `id` as the
+    /// other end, a worker, says it again, since what it holds now may
+    /// be a copy this end has yet to read, and keeps the version of one
+    /// it holds as this end does, where this end's ledger holds less
+    /// ([`Self::settle_over`]): what this end writes of it next is then
+    /// said over that, and the worker takes it.
+    fn held_alike(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        let Ok(ledger) = self.places.ledgers().look(id) else {
+            return;
+        };
+        for (key, theirs) in files {
+            if let Some(kept) = self.settled.get_mut(id) {
+                kept.remove(key);
+            }
+            let alike = theirs.hash.is_some()
+                && ledger.files.get(key).is_some_and(|ours| {
+                    ours.hash == theirs.hash && !ours.version.holds(&theirs.version)
+                });
+            if alike {
+                self.settle_over(id, key, &theirs.version);
+            }
+        }
+    }
+
+    /// What this end says in `says`, to a worker with the version of each
+    /// file over the one the worker said of the copy settled
+    /// ([`Self::settled`]): a ledger takes only a worker's own changes of
+    /// a worker's version, so the version it holds is newer than the
+    /// worker's only where the worker holds no count of another machine
+    /// that this end lacks, as one does that took the file from another
+    /// of the person's machines. Said so, this end's copy reads newer to
+    /// it whatever it holds, and nothing the worker said is entered or
+    /// said to any other machine.
+    fn over_theirs(&self, mut says: Vec<Say>) -> Vec<Say> {
+        if self.settled.is_empty() {
+            return says;
+        }
+        let over = |quest: &str, file: &str, state: &mut State| {
+            let kept = self.settled.get(quest).and_then(|kept| kept.get(file));
+            if let Some(theirs) = kept {
+                state.version = state.version.joined(theirs);
+            }
+        };
+        for say in &mut says {
+            match say {
+                Say::Holds { quest, files } => {
+                    for (file, state) in files {
+                        over(quest, file, state);
+                    }
+                }
+                Say::File {
+                    quest, file, state, ..
+                }
+                | Say::Piece {
+                    quest, file, state, ..
+                } => over(quest, file, state),
+                Say::Shares { .. } | Say::Want { .. } => {}
+            }
+        }
+        says
+    }
+
     /// Queues `file`, which the worker says it holds under `theirs`, to
     /// be asked in its quest's turn ([`Self::ask_more`]), so one past the
     /// [`ASKED_AT_ONCE`] asked at once waits for a turn rather than for
@@ -1527,7 +1620,7 @@ impl Exchange {
     /// end's beside its own and saying its own newer; outranked, it takes
     /// this end's up instead, where otherwise each end would put the
     /// other's beside for ever.
-    fn outrank(&self, id: &str, theirs: &BTreeMap<String, Version>) -> Vec<Say> {
+    fn outrank(&mut self, id: &str, theirs: &BTreeMap<String, Version>) -> Vec<Say> {
         let outranked = self.places.ledgers().hold(id).and_then(|mut held| {
             let mut files = BTreeMap::new();
             for (key, version) in theirs {
@@ -1545,10 +1638,17 @@ impl Exchange {
         });
         match outranked {
             Ok(files) if files.is_empty() => Vec::new(),
-            Ok(files) => vec![Say::Holds {
-                quest: id.to_owned(),
-                files,
-            }],
+            Ok(files) => {
+                for (key, version) in theirs {
+                    if files.contains_key(key) {
+                        self.settle_over(id, key, version);
+                    }
+                }
+                vec![Say::Holds {
+                    quest: id.to_owned(),
+                    files,
+                }]
+            }
             Err(error) => {
                 said!(
                     "{id}'s copies put beside {}'s weren't said again: {error}",
@@ -2506,12 +2606,12 @@ impl Exchange {
         match looked {
             Ok(mut says) => {
                 says.extend(turns);
-                Ok(says)
+                Ok(self.over_theirs(says))
             }
             Err(error) if turns.is_empty() => Err(error),
             Err(error) => {
                 said!("sharing quests with {}: {error}", self.other);
-                Ok(turns)
+                Ok(self.over_theirs(turns))
             }
         }
     }
@@ -3231,6 +3331,7 @@ impl Exchange {
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.stands_over.retain(|(quest, _), _| quest != id);
+        self.settled.remove(id);
         self.held_journeys.remove(id);
         self.watch.forget(id);
         self.above_again = true;
@@ -3245,6 +3346,7 @@ impl Exchange {
         }
         match say {
             Say::Holds { quest, files } if self.serves(quest) => {
+                self.held_alike(quest, files);
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
                     wants.extend(self.written_by_worker(quest, files));
@@ -3306,8 +3408,19 @@ impl Exchange {
         }
     }
 
-    /// Takes what the other end said, returning what this end says back.
+    /// Takes what the other end said, returning what this end says back,
+    /// to a worker over what it said ([`Self::over_theirs`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::answer`] fails.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let says = self.answer(say)?;
+        Ok(self.over_theirs(says))
+    }
+
+    /// Takes what the other end said, returning what this end says back.
+    fn answer(&mut self, say: Say) -> io::Result<Vec<Say>> {
         if self.worker && !self.undeclared {
             self.begin_theirs(&say);
         }
@@ -4882,6 +4995,9 @@ impl Exchange {
             },
         };
         let entered = entry.is_some();
+        if entered {
+            self.settle_over(id, key, &theirs.version);
+        }
         if let Some(entry) = entry {
             let state = entry.state();
             held.ledger.enter(key.to_owned(), entry);
@@ -14340,6 +14456,78 @@ mod tests {
             skiff.read(&theirs_beside("README.md", "kestrel")),
             None,
             "with no copy beside"
+        );
+    }
+
+    // PUR3W9's rooms, 5 December (90eb4f41, 259FDF08's row): a room kept
+    // offering its copy of a file home had laid beside its own, and never
+    // took home's. Home says its copy newer by its own count and the
+    // worker's, taking nothing the worker says of any other machine, so
+    // a worker whose copy holds a count home's lacks, as one that took
+    // the file from another of the person's machines does, read home's
+    // word as written apart and waited for a settling that had been
+    // made. It takes home's, then and as home writes on.
+    #[test]
+    fn a_worker_holding_another_machines_count_takes_this_ends_copy() {
+        const NOTES: &str = "attachments/notes.md";
+        let kestrel = Machine::new("kestrel");
+        let tern = Machine::new("tern");
+        shared(&kestrel, QUEST, "# A Quest\n");
+        kestrel.write(NOTES, "kestrel's\n");
+        kestrel
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        talked(&kestrel, &tern);
+        assert_eq!(
+            tern.read(NOTES).as_deref(),
+            Some("kestrel's\n"),
+            "tern holds the notes as kestrel wrote them"
+        );
+
+        // skiff holds the quest too, with notes of its own, and has
+        // never heard kestrel's.
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# A Quest\n");
+        skiff.write(NOTES, "skiff's\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            Some("kestrel's\n"),
+            "tern's copy is laid beside skiff's"
+        );
+        assert_eq!(
+            (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+            (Some("skiff's\n"), Some("skiff's\n")),
+            "skiff's stands, and tern takes it"
+        );
+
+        // What skiff writes after reaches tern on the same link: of the
+        // notes, and of a README the two held alike under counts apart.
+        skiff.write(NOTES, "skiff's again\n");
+        skiff.write("README.md", "# A Quest, as skiff has it\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (tern.read(NOTES), tern.read("README.md")),
+            (
+                Some("skiff's again\n".to_owned()),
+                Some("# A Quest, as skiff has it\n".to_owned())
+            ),
+            "tern holds each as skiff wrote it since"
+        );
+        assert!(
+            none_beside(&skiff, "README.md", "tern") && none_beside(&tern, NOTES, "skiff"),
+            "with no copy more beside on either end"
         );
     }
 

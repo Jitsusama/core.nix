@@ -774,6 +774,15 @@ impl Folders {
         self.dir.join("leases")
     }
 
+    /// Lets go of the leases held for `session` as `machine`'s, where
+    /// any are: another's are left as they stand.
+    fn forget_leases(&self, session: &str, machine: &str) -> io::Result<()> {
+        match self.put_leases(session, machine, &[]) {
+            Err(error) if error.kind() != io::ErrorKind::PermissionDenied => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     /// The presence folder and the name of the presence of `session` in
     /// it, if `machine` carries it here.
     fn carried(&self, session: &str, machine: &str) -> io::Result<Option<(Folder, String)>> {
@@ -1025,6 +1034,7 @@ impl Store for Folders {
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
+        let said = body;
         let mut body = body.clone();
         let Some(fields) = body.as_object_mut() else {
             return Err(io::Error::new(
@@ -1051,8 +1061,25 @@ impl Store for Folders {
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        let whose = match (read_facts(&presence, &file), mine) {
+        let held = read_facts(&presence, &file);
+        // A stub and the word of the machine it names settle between
+        // them, where the node holds no session of its own by the id.
+        let stubbed = match (&held, &mine) {
+            (Some((held, was)), None) => {
+                super::Stubbed::of(held.machine.as_deref(), was, machine, said)
+            }
+            _ => super::Stubbed::Apart,
+        };
+        let whose = match (held, mine) {
             (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, _)), _) if stubbed == super::Stubbed::Replaces => {
+                // What the stub's teller held with it goes with it,
+                // first, so the leases its machine says next are kept.
+                if let Some(teller) = held.machine.as_deref() {
+                    self.forget_leases(session, teller)?;
+                }
+                None
+            }
             (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
@@ -1061,6 +1088,9 @@ impl Store for Folders {
         };
         if let Some(whose) = whose {
             let whose = whose.unwrap_or_else(|| "this machine".to_owned());
+            if stubbed == super::Stubbed::Waits {
+                return Err(super::behind(session, machine, &whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),
@@ -2435,6 +2465,167 @@ mod tests {
         folders.put_presence("s-w", "tern", &far).expect("taken");
         let read = found().expect("it stands");
         assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+    }
+
+    /// What a node tells a room of `session`, living on `relayed`
+    /// through another of its links: a stub.
+    fn stub(session: &str, relayed: &str) -> Value {
+        json!({"session": session, "addresses": [], "groups": [], "relayedFrom": relayed})
+    }
+
+    /// The presence `store` holds of `session`, if it holds one.
+    fn held_of(store: &impl Store, session: &str) -> Option<Presence> {
+        let mut held = store.presences().into_iter();
+        held.find(|presence| presence.session == session)
+    }
+
+    /// Whether `store` holds leases of `session`'s as `machine`'s.
+    fn leases_of(store: &impl Store, session: &str, machine: &str) -> bool {
+        let held = store.holdings();
+        held.iter()
+            .any(|one| one["session"] == json!(session) && one["machine"] == json!(machine))
+    }
+
+    /// How `store` takes `said`, kestrel's word of `session`: kept, or
+    /// the kind of refusal and its words.
+    fn kestrel_says(
+        store: &impl Store,
+        session: &str,
+        said: &Value,
+    ) -> Result<(), (io::ErrorKind, String)> {
+        let put = store.put_presence(session, "kestrel", said);
+        put.map_err(|error| (error.kind(), error.to_string()))
+    }
+
+    // Two rooms link each other, and their home tells each of the other's
+    // sessions. Whichever came first stood: where it was home's stub, the
+    // room's own word of its session was refused as not that room's to
+    // say, and the room was reached only through home for as long as
+    // home's link stood.
+    #[test]
+    fn a_machines_own_word_takes_the_place_of_a_stub_of_its_session() {
+        let (_dir, folders) = store();
+        own_word_takes_its_stubs_place(&folders);
+        own_word_takes_its_stubs_place(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps kestrel's stub of tern's session in `store` with a lease,
+    /// then tern's own word of it, and checks whose stands and what
+    /// became of the lease.
+    fn own_word_takes_its_stubs_place(store: &impl Store) {
+        let told = stub("s-t", "tern");
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "the stub is kept"
+        );
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "and kept again, as over kestrel's next link"
+        );
+        // A node tells a stub as holding no lease. One that came with
+        // some is held as any machine's is, until the stub goes.
+        store
+            .put_leases("s-t", "kestrel", &[json!({"name": "told with a stub"})])
+            .expect("held as kestrel's");
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        assert_eq!(
+            store
+                .put_presence("s-t", "osprey", &own)
+                .map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "a machine the stub doesn't name took its session"
+        );
+        assert!(
+            leases_of(store, "s-t", "kestrel"),
+            "a word refused let go of what the stub's teller held"
+        );
+
+        store
+            .put_presence("s-t", "tern", &own)
+            .expect("tern speaks for the session a stub says is tern's");
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(read.body["title"], json!("tern's own"));
+        assert_eq!(read.body.get("relayedFrom"), None, "no stub is left of it");
+        // The stub's leases go with the stub, so tern's are kept.
+        assert!(
+            !leases_of(store, "s-t", "kestrel"),
+            "what the stub's teller held outlived the stub"
+        );
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tern's own"})])
+            .expect("tern's leases are kept with its word");
+        assert!(leases_of(store, "s-t", "tern"));
+        assert!(
+            store
+                .put_leases("s-t", "kestrel", &[json!({"name": "again"})])
+                .is_err(),
+            "the stub's teller took the leases of a session tern speaks for"
+        );
+        store.remove_presence("s-t", "tern").expect("it ends");
+        assert!(
+            held_of(store, "s-t").is_none(),
+            "tern's word of its end left a record standing"
+        );
+    }
+
+    // The same two links the other way round: the room's own word came
+    // first, so home's stub of its session was refused at each link open
+    // in the words a session taken by a stranger is, and the log said so
+    // each time, 2,628 lines on one room of nothing wrong.
+    #[test]
+    fn a_stub_waits_behind_the_word_of_the_machine_it_names() {
+        let (_dir, folders) = store();
+        stub_waits_behind_its_machines_word(&folders);
+        stub_waits_behind_its_machines_word(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps tern's own word of its session in `store` with a lease,
+    /// then puts kestrel's stub of it, tern in reach and out of it, and
+    /// checks that tern's stands until tern's goes.
+    fn stub_waits_behind_its_machines_word(store: &impl Store) {
+        let denied = io::ErrorKind::PermissionDenied;
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        store.put_presence("s-t", "tern", &own).expect("kept");
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tests"})])
+            .expect("its lease is kept");
+        let put = |relayed: &str| kestrel_says(store, "s-t", &stub("s-t", relayed));
+        let waits = put("tern").expect_err("a stub took the place of its machine's own word");
+        let anothers = put("osprey").expect_err("a stub naming another machine took it");
+        assert_eq!((waits.0, anothers.0), (denied, denied));
+        assert_ne!(
+            waits.1, anothers.1,
+            "a stub that waits behind its machine's word is refused in the words one \
+             naming another machine is"
+        );
+
+        // Out of reach, tern's word is still the one that stands: the
+        // stub waits until that word is let go.
+        store
+            .mark_unreachable("s-t", "tern", 1_000, None)
+            .expect("marked out of reach");
+        assert_eq!(
+            put("tern"),
+            Err(waits.clone()),
+            "a stub took the place of a word out of reach"
+        );
+        let stands = held_of(store, "s-t").expect("it stands");
+        assert_eq!(stands.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(stands.unreachable_since, Some(1_000));
+        assert!(leases_of(store, "s-t", "tern"), "with the lease it holds");
+
+        store.remove_presence("s-t", "tern").expect("let go");
+        assert_eq!(
+            put("tern"),
+            Ok(()),
+            "the stub lands once tern's word is let go"
+        );
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("kestrel"));
+        assert_eq!(read.body["relayedFrom"], json!("tern"));
     }
 
     // The hold was judged only where a file of the session read, so with
