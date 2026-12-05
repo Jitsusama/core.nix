@@ -7064,6 +7064,10 @@ mod tests {
             "cores=many",
             "cores=",
             "cores",
+            "cores=+12",
+            "cores= 12",
+            "cores=12 ",
+            "cores=4294967296",
         ] {
             assert!(
                 need(said).is_err_and(|why| why.contains("cores=12")),

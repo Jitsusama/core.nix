@@ -44187,6 +44187,46 @@ exec sleep 30 >/dev/null 2>&1
             .expect("once the relay lets go, it starts here");
     }
 
+    // Cores are a run's need alone: a start naming one, needed or
+    // preferred, is refused as it is read, before anything is counted or
+    // kept, so no record a session writes moves where a session starts.
+    #[tokio::test]
+    async fn a_start_naming_cores_is_refused_as_a_runs_need() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        link.client = Some(1);
+        let four = Need::Cores(std::num::NonZeroU32::new(4).expect("more than none"));
+        let needed = work(vec![four.clone()]);
+        let preferred = Work {
+            prefers: vec![four],
+            ..work(Vec::new())
+        };
+        for naming in [needed, preferred] {
+            let asked = Start {
+                title: None,
+                owner: None,
+                work: naming,
+                folder: Some(dir.path().to_owned()),
+                strict: false,
+                command: vec!["true".to_owned()],
+                may_cost: false,
+                carries: false,
+                once: None,
+                zone: None,
+            };
+            let refused = link.started(asked, 0).await.expect_err("it is refused");
+            assert!(
+                refused.starts_with("cores are a run's need") && refused.ends_with("names none"),
+                "{refused}"
+            );
+        }
+        assert!(
+            link.starts.newest(1).is_empty(),
+            "a start refused as it is read is kept nowhere and counts toward no limit"
+        );
+    }
+
     // Our council's round 13 on the reopen rule (2026-11-20): a name a
     // reopening took to looser ground without its asker's fence, left
     // unanswered there, sends no other start under it there.

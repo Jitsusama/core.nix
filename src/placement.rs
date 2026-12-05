@@ -5449,6 +5449,8 @@ pub(crate) mod tests {
             turned_away: None,
         });
         machine.cpu.busy = busy;
+        // Measured as its room was said.
+        machine.measured_at = "2026-10-29T06:00:00Z".to_owned();
         machine
     }
 
@@ -5508,24 +5510,29 @@ pub(crate) mod tests {
             Some("osprey"),
             "preferred, a room known to fit goes ahead of one that hasn't said"
         );
-        assert!(
-            placed(&place(&preferring(4), &[full, unsaid])).is_some(),
-            "and where none is known to fit the run still goes: the room's own door decides"
+        assert_eq!(
+            placed(&place(&preferring(4), &[full, unsaid])),
+            Some("kestrel"),
+            "where none is known to fit, one known to lack them and one that hasn't said rank \
+             alike and the roomier takes it, as with no cores named: its own queue decides"
         );
+    }
+
+    /// Why `machine` alone is missed by work needing `asked` cores as of
+    /// `now`, or none where the work is placed on it.
+    fn because(machine: &Machine, asked: u32, now: jiff::Timestamp) -> Option<Vec<Because>> {
+        let work = needing(vec![cores(asked)]);
+        let machines = std::slice::from_ref(machine);
+        match place_at(&work, machines, &Loads::new(), now, &mut first) {
+            Placement::Placed { .. } => None,
+            Placement::Pending { misses } | Placement::Refused { misses } => {
+                Some(misses[0].because.clone())
+            }
+        }
     }
 
     #[test]
     fn cores_free_are_those_neither_said_by_its_runs_nor_busy_now() {
-        let because = |machine: &Machine, asked: u32, now: jiff::Timestamp| {
-            let work = needing(vec![cores(asked)]);
-            let machines = std::slice::from_ref(machine);
-            match place_at(&work, machines, &Loads::new(), now, &mut first) {
-                Placement::Placed { .. } => None,
-                Placement::Pending { misses } | Placement::Refused { misses } => {
-                    Some(misses[0].because.clone())
-                }
-            }
-        };
         let kestrel = || machine("kestrel", "linux", 60, &[]);
         let quiet = with_runs(kestrel(), 0, None, Some(0.75));
         assert_eq!(
@@ -5568,22 +5575,119 @@ pub(crate) mod tests {
             None,
             "an idle room takes a run asking every core"
         );
-        let later = now()
-            .checked_add(ROOM_HEARD_WITHIN)
-            .and_then(|at| at.checked_add(jiff::SignedDuration::from_secs(1)))
-            .expect("a later time");
         assert_eq!(
-            because(&with_runs(kestrel(), 0, None, None), 1, later),
-            Some(vec![Because::Unknown(cores(1))]),
-            "a room not heard lately says nothing of its cores now"
+            because(&with_runs(kestrel(), 0, None, Some(0.01)), 8, now()),
+            None,
+            "as does one a hundredth busy: busy cores are counted whole, as its queue counts them"
+        );
+        let stirring = with_runs(kestrel(), 0, None, Some(0.26));
+        assert_eq!(
+            (because(&stirring, 6, now()), because(&stirring, 7, now())),
+            (None, Some(vec![Because::Lacks(cores(7))])),
+            "a little over two of eight busy takes two"
+        );
+
+        // The cores work there may use, where the machine shows more.
+        let mut given = with_runs(kestrel(), 0, None, Some(0.25));
+        given.declared.as_mut().expect("declared").cores = Some(4);
+        assert_eq!(
+            (because(&given, 2, now()), because(&given, 3, now())),
+            (None, Some(vec![Because::Lacks(cores(3))])),
+            "a machine given four of the eight it shows has four, less the two busy of the eight"
         );
         let mut uncounted = with_runs(kestrel(), 0, None, None);
         uncounted.cpu.cores = None;
         assert_eq!(
             because(&uncounted, 1, now()),
             Some(vec![Because::Unknown(cores(1))]),
-            "nor does a machine that doesn't say how many it has"
+            "and a machine that doesn't say how many it has hasn't said"
         );
+    }
+
+    // What nobody said is covered only by what is busy now.
+    #[test]
+    fn cores_no_run_said_are_covered_only_by_those_busy_now() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(cores(asked))]);
+        let in_hand = |change: fn(&mut crate::room::InHand), busy| {
+            let mut machine = with_runs(kestrel(), 2, Some(2), busy);
+            let room = machine.room.as_mut().expect("a room");
+            change(room.in_hand.as_mut().expect("runs in hand"));
+            machine
+        };
+        let one_unsaid = |hand: &mut crate::room::InHand| hand.cores.unsaid = 1;
+        assert_eq!(
+            because(&in_hand(one_unsaid, None), 1, now()),
+            unknown(1),
+            "a run that said no cores takes nobody knows how many"
+        );
+        let covered = in_hand(one_unsaid, Some(0.5));
+        assert_eq!(
+            (because(&covered, 4, now()), because(&covered, 5, now())),
+            (None, Some(vec![Because::Lacks(cores(5))])),
+            "unless its cores say how busy they are, which counts what it takes"
+        );
+        let mut stale = in_hand(one_unsaid, Some(0.5));
+        stale.measured_at = "2026-10-29T05:00:00Z".to_owned();
+        assert_eq!(
+            because(&stale, 1, now()),
+            unknown(1),
+            "a share measured too long ago covers nothing"
+        );
+        let waiting_unsaid = |hand: &mut crate::room::InHand| {
+            hand.waiting_cores = Some(crate::room::Cores { said: 2, unsaid: 1 });
+        };
+        assert_eq!(
+            because(&in_hand(waiting_unsaid, Some(0.5)), 1, now()),
+            unknown(1),
+            "a run waiting uses nothing yet, so nothing covers one that said no cores"
+        );
+        let waiting_untold = |hand: &mut crate::room::InHand| {
+            hand.waiting = 3;
+            hand.waiting_cores = None;
+        };
+        assert_eq!(
+            because(&in_hand(waiting_untold, Some(0.5)), 1, now()),
+            unknown(1),
+            "nor runs waiting whose cores its harness doesn't say"
+        );
+    }
+
+    // A room's word of its runs holds while the room is heard, and a
+    // machine away is missed for being away, whatever its room last said.
+    #[test]
+    fn cores_are_read_of_a_room_heard_lately_and_never_of_a_machine_away() {
+        let kestrel = || machine("kestrel", "linux", 60, &[]);
+        let unknown = |asked| Some(vec![Because::Unknown(cores(asked))]);
+        let said_at: jiff::Timestamp = "2026-10-29T06:00:00Z".parse().expect("a time");
+        let at_the_line = said_at.checked_add(ROOM_HEARD_WITHIN).expect("a time");
+        let later = at_the_line
+            .checked_add(jiff::SignedDuration::from_secs(1))
+            .expect("a later time");
+        assert_eq!(
+            (
+                because(&with_runs(kestrel(), 0, None, None), 1, at_the_line),
+                because(&with_runs(kestrel(), 0, None, None), 1, later),
+            ),
+            (None, unknown(1)),
+            "a room said longer ago than it is heard within says nothing of its cores now"
+        );
+
+        // A machine away is missed for that alone, whatever its room last
+        // said: work that may wait still waits for it.
+        let mut away = with_runs(kestrel(), 8, None, None);
+        away.state = Readiness::Unreachable;
+        let mut waits = needing(vec![cores(4)]);
+        waits.may_wait = true;
+        for at in [now(), later] {
+            let asleep = std::slice::from_ref(&away);
+            let Placement::Pending { misses } =
+                place_at(&waits, asleep, &Loads::new(), at, &mut first)
+            else {
+                panic!("work that may wait waits for a machine out of reach")
+            };
+            assert_eq!(misses[0].because, [Because::Unreachable]);
+        }
     }
 
     #[test]
@@ -5597,6 +5701,7 @@ pub(crate) mod tests {
             Because::Unknown(cores(12)).to_string(),
             "hasn't said 12 cores free"
         );
+        assert_eq!(Because::Lacks(cores(1)).to_string(), "lacks 1 core free");
         assert_eq!(
             serde_json::to_value(cores(12)).expect("a need says itself"),
             serde_json::json!({"cores": 12}),
@@ -5637,15 +5742,13 @@ pub(crate) mod tests {
             judge_offer(&needing(vec![cores(asked)]), &offer).hard
         };
         assert_eq!(
-            hard(Some(8), 8),
-            [],
-            "a machine not yet made has every core free"
-        );
-        assert_eq!(hard(Some(8), 9), [Because::Lacks(cores(9))]);
-        assert_eq!(
-            hard(None, 1),
-            [Because::Unknown(cores(1))],
-            "and a shape that doesn't say its cores hasn't said"
+            (hard(Some(8), 8), hard(None, 1)),
+            (
+                vec![Because::Unknown(cores(8))],
+                vec![Because::Unknown(cores(1))]
+            ),
+            "no machine is made for cores: one just made says no runs in hand, and so \
+             couldn't be shown to have them"
         );
     }
 
