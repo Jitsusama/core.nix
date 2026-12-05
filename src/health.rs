@@ -674,6 +674,77 @@ mod tests {
         );
     }
 
+    // On 5 December 2026 the person asked why a home machine's line
+    // still carried what two rooms said to each other, and no figure
+    // said how much of it that was: what a link passed on told nothing
+    // of where it went.
+    #[test]
+    fn a_link_says_what_it_sent_between_workers() {
+        let machines = [
+            machine("skiff", Readiness::Ready),
+            machine("kestrel", Readiness::Ready),
+            machine("wren", Readiness::Ready),
+        ];
+        let read = Read {
+            realm: "work",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let kept = |machine: &str| -> Tally {
+            let between = if machine == "kestrel" {
+                json!({
+                    "Presence": {"frames": 2, "bytes": 600},
+                    "Share": {"frames": 1, "bytes": 4_000},
+                })
+            } else {
+                json!({"Presence": {"frames": 1, "bytes": 300}})
+            };
+            serde_json::from_value(json!({
+                "since": 5,
+                "kinds": {
+                    "Presence": {"frames": 3, "bytes": 900},
+                    "Share": {"frames": 2, "bytes": 8_000},
+                },
+                "between": between,
+            }))
+            .expect("a tally")
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 0,
+                refused: |_: &str| None,
+                linked: |_: &str| None,
+                tallied: |machine: &str| Some(kept(machine)),
+            },
+        );
+        assert_eq!(
+            line["links"][0]["sent"]["betweenWorkers"],
+            json!({
+                "frames": 3, "bytes": 4_600,
+                "kinds": {
+                    "Presence": {"frames": 2, "bytes": 600},
+                    "Share": {"frames": 1, "bytes": 4_000},
+                },
+            }),
+            "kestrel's link says what it sent on from another worker, by kind: {line}"
+        );
+        assert_eq!(
+            line["sent"]["betweenWorkers"],
+            json!({
+                "frames": 4, "bytes": 4_900,
+                "kinds": {
+                    "Presence": {"frames": 3, "bytes": 900},
+                    "Share": {"frames": 1, "bytes": 4_000},
+                },
+            }),
+            "the line sums what the links sent between workers: {line}"
+        );
+    }
+
     #[test]
     fn a_link_down_says_since_it_last_stood_and_one_never_linked_says_null() {
         let machines = [

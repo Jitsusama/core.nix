@@ -7354,6 +7354,90 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_running_link_counts_a_workers_file_sent_on_to_another_worker() {
+        // Proves a home machine's link to a worker says what of its
+        // shares another worker wrote: kestrel, a worker given a quest
+        // to write, begins a file in its record, skiff takes that home
+        // and sends it on to tern, a worker given the quest to read,
+        // and what that link kept counts the file as sent between
+        // workers, and the README skiff wrote itself as not.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261205-2RM5HN";
+        let shared = |machine: &str| {
+            places(machine)
+                .ledgers()
+                .hold(quest)
+                .expect("its ledger held")
+                .keep()
+                .expect("the quest shared");
+        };
+        let readme = |machine: &str| places(machine).quests.join(quest).join("README.md");
+        std::fs::create_dir_all(places("skiff").quests.join(quest)).expect("the quest made");
+        std::fs::write(readme("skiff"), "# Given\n").expect("its README written");
+        shared("skiff");
+        places("skiff")
+            .give_to_write("kestrel", quest)
+            .expect("the quest given to write");
+        places("skiff")
+            .give("tern", quest)
+            .expect("the quest given to read");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let with_worker = |store: &Memory, machine: &'static str| {
+            let (home, reading, writing) = skiff_over(
+                skiff.clone(),
+                |connection| Connection {
+                    worker: true,
+                    ..connection
+                },
+                Some(places("skiff")),
+            );
+            let far = reading.unsplit(writing);
+            (
+                home,
+                sharing_end(store, machine, far, Some(places(machine))),
+            )
+        };
+        let (giving, taking) = with_worker(&kestrel, "kestrel");
+        until_file(&readme("kestrel"), "# Given\n").await;
+        giving.abort();
+        taking.abort();
+        let _ = giving.await;
+        let _ = taking.await;
+        let notes = |machine: &str| readme(machine).with_file_name("attachments/notes.md");
+        std::fs::create_dir_all(notes("kestrel").parent().expect("a folder")).expect("made");
+        std::fs::write(notes("kestrel"), "begun on kestrel\n").expect("its notes begun");
+        shared("kestrel");
+
+        let _with_kestrel = with_worker(&kestrel, "kestrel");
+        let (passing, reaching) = with_worker(&tern, "tern");
+        until_file(&notes("tern"), "begun on kestrel\n").await;
+        until_file(&readme("tern"), "# Given\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        let bytes = |count: &Value| count["bytes"].as_u64().unwrap_or_default();
+        assert!(
+            bytes(&tally["between"]["Share"]) > 0,
+            "the link says it sent another worker's file on to a worker: {tally}"
+        );
+        assert!(
+            bytes(&tally["between"]["Share"]) < bytes(&tally["kinds"]["Share"]),
+            "and counts what skiff wrote itself as not between workers: {tally}"
+        );
+    }
+
     /// What the far end of a link reads, line by line.
     type FarLines = tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>;
 
@@ -8143,6 +8227,92 @@ mod tests {
             "wren",
             "it says which machine the session lives on: {}",
             told.body
+        );
+    }
+
+    #[tokio::test]
+    async fn a_home_end_counts_what_it_sends_a_worker_for_another_worker() {
+        // Proves a home machine's links say what of their bytes went
+        // between two workers: skiff tells kestrel, a worker, of a
+        // session living on wren, another worker, and of one living on
+        // tern, a peer, and sends it a message said on wren; only the
+        // other worker's session and its message count as between
+        // workers, and nothing skiff sends the peer does.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, wren, tern) = (
+            Memory::default(),
+            Memory::default(),
+            Memory::default(),
+            Memory::default(),
+        );
+        kestrel.start_here(
+            "kest01",
+            json!({"session": "kest01", "addresses": ["K1K1K1"], "groups": []}),
+            true,
+        );
+        wren.start_here(
+            "wren01",
+            json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []}),
+            true,
+        );
+        tern.start_here(
+            "tern01",
+            json!({"session": "tern01", "addresses": ["T1T1T1"], "groups": []}),
+            true,
+        );
+        let (to_kestrel, kestrel_end) = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+        let _to_wren = home_linked(&skiff, &wren, "wren", true, dir.path());
+        let (to_tern, tern_end) = home_linked(&skiff, &tern, "tern", false, dir.path());
+        let holds = |store: &Memory, session: &str| {
+            store
+                .presences()
+                .iter()
+                .any(|presence| presence.session == session)
+        };
+        until(&kestrel, |store| {
+            holds(store, "wren01") && holds(store, "tern01")
+        })
+        .await;
+        until(&tern, |store| {
+            holds(store, "wren01") && holds(store, "kest01")
+        })
+        .await;
+        let said = recent(0, "W1W1W1", 1);
+        wren.send_here(
+            &said,
+            json!({"id": said, "from": "W1W1W1", "to": ["@K1K1K1"], "text": "to a room"}),
+        );
+        until(&kestrel, |store| store.message(&said).is_some()).await;
+
+        kestrel_end.abort();
+        tern_end.abort();
+        for ended in [to_kestrel, to_tern] {
+            let _ended = tokio::time::timeout(PATIENCE, ended)
+                .await
+                .expect("skiff's end ends");
+        }
+        let kept = |machine: &str| {
+            let kept = skiff.tally(machine).expect("the link kept a tally");
+            serde_json::to_value(&kept).expect("a tally writes")
+        };
+        let bytes = |count: &Value| count["bytes"].as_u64().unwrap_or_default();
+        let to_kestrel = kept("kestrel");
+        assert!(
+            bytes(&to_kestrel["between"]["Presence"]) > 0,
+            "the other worker's session counts as between workers: {to_kestrel}"
+        );
+        assert!(
+            bytes(&to_kestrel["between"]["Presence"]) < bytes(&to_kestrel["passed"]["Presence"]),
+            "and the peer's session, passed on too, does not: {to_kestrel}"
+        );
+        assert_eq!(
+            to_kestrel["between"]["Message"]["frames"], 1,
+            "the message said on the other worker counts as between workers: {to_kestrel}"
+        );
+        let to_tern = kept("tern");
+        assert!(
+            bytes(&to_tern["passed"]["Presence"]) > 0 && to_tern.get("between").is_none(),
+            "what goes to a peer is passed on, and never between workers: {to_tern}"
         );
     }
 
