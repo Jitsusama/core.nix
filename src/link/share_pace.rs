@@ -2097,6 +2097,64 @@ mod tests {
             .collect()
     }
 
+    // Our council on the lines an outbox says anew (F62): an ask said
+    // late is said again each hour it stays out, so the line stopping
+    // meant either that it answered or that no file was being sent,
+    // and nothing said which.
+    #[test]
+    fn an_ask_said_late_says_that_it_answered() {
+        /// A person away, slow to answer, whose ask a link gives up on
+        /// as it is out where `given_up` says.
+        struct GivenUpOn {
+            pace: Arc<OnceLock<std::sync::Weak<Pace>>>,
+            given_up: bool,
+        }
+
+        impl Presence for GivenUpOn {
+            fn here(&mut self) -> bool {
+                let pace = self.pace.get().and_then(std::sync::Weak::upgrade);
+                let pace = pace.expect("the pace that asks");
+                if self.given_up {
+                    assert!(
+                        pace.says_given_up_at(at(16), pace.told()),
+                        "the link that waited on it gives up, and says so"
+                    );
+                }
+                false
+            }
+        }
+
+        let answered = |given_up: bool| -> Vec<String> {
+            let rates = Rates {
+                here: RATE,
+                away: None,
+            };
+            let asks = Arc::new(OnceLock::new());
+            let person = GivenUpOn {
+                pace: Arc::clone(&asks),
+                given_up,
+            };
+            let pace = Arc::new(Pace::new(rates, Box::new(person)));
+            assert!(asks.set(Arc::downgrade(&pace)).is_ok(), "set once");
+            let before = crate::lines::said().len();
+            let _: Duration = pace.owed_by(1, pace.told(), at(0), &|| at(40));
+            let said = crate::lines::said().into_iter().skip(before);
+            said.filter(|line| line.contains("the node's ask after the person answered"))
+                .collect()
+        };
+        let said = answered(true);
+        assert_eq!(said.len(), 1, "an ask said late says it answered: {said:?}");
+        assert!(
+            said[0].contains("answered after 40s") && said[0].contains("they are away"),
+            "saying how long it took and what it answered: {said:?}"
+        );
+        assert_eq!(
+            answered(false),
+            Vec::<String>::new(),
+            "one never said late says nothing as it answers, however long it took"
+        );
+    }
+
     // Our council on the outbox's bound of its asks, third round (F24):
     // a link that ended while it waited on its ask gave up nowhere, so
     // a way that then never answered was never said, each later send
