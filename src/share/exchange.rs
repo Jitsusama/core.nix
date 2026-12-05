@@ -11707,6 +11707,14 @@ mod tests {
             .expect("a piece of each crosses as the link falls");
         }
         drop(near);
+        // And a bound's worth more that the worker doesn't say at once.
+        let folder = skiff.places.state.join("pieces").join("tern");
+        let later = |nth: usize| format!("later-{nth}");
+        for nth in 0..WORKER_CROSSINGS {
+            let file = Pieces::name_of(QUEST, &name(&later(nth)));
+            let staged = format!("{file}-{}", content(&whole(b'0')).hash);
+            fs::write(folder.join(staged), &whole(b'0')[..piece]).expect("staged");
+        }
 
         let mut near = skiff.exchange(&tern).for_worker();
         let asks = near.hear(said(b'1')).expect("skiff hears tern again");
@@ -11714,6 +11722,31 @@ mod tests {
             asked_from(&asks),
             [("changed.bin", 0), ("same.bin", PIECE)],
             "the one it wrote again is asked from its start, the other asked on"
+        );
+
+        // Council 000114: at the worker's bound, what an earlier link
+        // left that no ask awaits yet goes with the rest, and nothing
+        // held that it is then asked from its start, not from where
+        // pieces that are gone ended.
+        near.hear(Say::Piece {
+            quest: QUEST.to_owned(),
+            file: name("changed"),
+            state: holding(&whole(b'1')),
+            at: 0,
+            len: 3 * PIECE,
+            body: STANDARD.encode(&whole(b'1')[..piece]),
+            mode: None,
+        })
+        .expect("the one written again begins");
+        let staged = fs::read_dir(&folder).expect("staged").count();
+        assert_eq!(staged, 2, "what was left that no ask awaits goes");
+        let files = BTreeMap::from([(name(&later(0)), holding(&whole(b'0')))]);
+        let quest = QUEST.to_owned();
+        let asks = near.hear(Say::Holds { quest, files });
+        assert_eq!(
+            asked_from(&asks.expect("skiff hears of one more")),
+            [("later-0.bin", 0)],
+            "and one of those, said now, is asked from its start"
         );
     }
 
