@@ -9,7 +9,10 @@
 //! person's table by its fence when it was gathered. A session told to
 //! ask only by what its process names ([`Proof::Named`]) reads only
 //! the records of units that table opens to every cell, since which of
-//! its host's sessions it is, is its own word.
+//! its host's sessions it is, is its own word. The person's own login
+//! reads any cell's ([`Reader::Person`]): what the cells of their
+//! machine are told is theirs to look at, as what a receptor found is
+//! theirs alone to say.
 //!
 //! A sense newly taken is told at once how each change beneath its
 //! unit stands, where its terms take what the change holds, with
@@ -50,7 +53,7 @@ use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
 use crate::sense::{Event, Open, Sense, Unit};
 use crate::store::Store;
-use crate::wire::{Reply, Response};
+use crate::wire::{By, Reply, Response};
 
 /// The file what changes hold rests in, in the receptors' folder.
 const FILE: &str = "sensed.json";
@@ -269,6 +272,15 @@ fn shown(fields: &Fields) -> Value {
     Value::Object(shown.collect())
 }
 
+/// Who reads a cell's tray.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Reader {
+    /// The session proved to be the cell, and how far it is proved.
+    Session(String, Proof),
+    /// The person's own login, looking at the cell at this address.
+    Person(String),
+}
+
 /// What became of the lines of one saying.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Found {
@@ -317,8 +329,9 @@ pub(super) struct Tray {
     resting: Mutex<()>,
     /// Told as any record moves.
     told: watch::Sender<u64>,
-    /// How many asks of each session wait for a record to move.
-    waiting: Mutex<BTreeMap<String, usize>>,
+    /// How many asks wait for a record to move: each session's, and
+    /// the person's on each cell, counted apart.
+    waiting: Mutex<BTreeMap<wait::Counted, usize>>,
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
 }
@@ -546,6 +559,32 @@ impl Tray {
             .collect()
     }
 
+    /// What the person reads of the cell at `cell`: each record cut for
+    /// that address that moved after the count `after`, read as
+    /// [`Self::of`] reads one, whatever session keeps it and whatever
+    /// fence its unit is open to. None where no cell here senses by
+    /// that address. It looks through every cell's records, which only
+    /// the person's own asking costs.
+    fn of_address(&self, cell: &str, after: u64) -> Vec<Value> {
+        let held = self.lock();
+        let after = if after > held.seq { 0 } else { after };
+        held.records
+            .iter()
+            .filter(|(_, record)| record.cell == cell && record.seq > after)
+            .map(|((_, want), record)| record.shown(want))
+            .collect()
+    }
+
+    /// What `reader` reads of the cell at `cell` after the count
+    /// `after`: a session its own records ([`Self::of`]), the person
+    /// every record of that address ([`Self::of_address`]).
+    fn read(&self, reader: &Reader, cell: &str, after: u64) -> Vec<Value> {
+        match reader {
+            Reader::Session(session, proof) => self.of(session, cell, after, *proof),
+            Reader::Person(_) => self.of_address(cell, after),
+        }
+    }
+
     /// Whether what is held is yet to be put to rest.
     pub(super) fn unrested(&self) -> bool {
         self.lock().unrested
@@ -666,12 +705,20 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         })
     }
 
-    /// The session proved to ask ([`asker::session_reading`]), and how
-    /// far, where it is the one whose presence here goes by the address
-    /// `cell`; and otherwise why the asker holds no such cell, which
-    /// says nothing of the cell: an address is no secret, so naming
-    /// one proves nothing. Who asks is proved on a thread of its own.
-    async fn reader(&self, cell: &str) -> Result<Result<(String, Proof), String>, String> {
+    /// Who reads the tray of the cell at `cell`: the person, where
+    /// their own login asks, judged as a run's asker is
+    /// ([`asker::judge`]), so a session's claim above it or a fence's
+    /// marks on it tell an agent's whatever unit it stands in; the
+    /// person is no session and reads any cell's that senses here,
+    /// and is told where none goes by that address. Else the session
+    /// proved to ask ([`asker::session_reading`]), and how far, where
+    /// it is the one whose presence here goes by that address; and
+    /// otherwise why the asker holds no such cell, which says nothing
+    /// of the cell: an address is no secret, so naming one proves
+    /// nothing. On a machine no person works on every asker is an
+    /// agent's, so there only the cell reads. Who asks is proved on a
+    /// thread of its own.
+    async fn reader(&self, cell: &str) -> Result<Result<Reader, String>, String> {
         let standing = self.standing();
         let claims: Vec<asker::Claim> = standing
             .iter()
@@ -685,41 +732,48 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             Arc::clone(&self.spawners),
         );
         let proved = tokio::task::spawn_blocking(move || {
+            let above = asker::claimed_above(client.0, &processes, &claims);
+            if asker::judge(client.0, &processes, &vec![None; above.len()]) == By::Person {
+                return Ok(None);
+            }
             let owners = asker::proved(&claims, &processes, &hosts, &logs)?;
             asker::session_reading(client, &processes, &owners, &claims, &hosts, &spawners)
+                .map(Some)
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))?;
-        Ok(proved.and_then(|(session, proof)| {
-            if holds(&standing, &self.machine, &session, cell) {
-                Ok((session, proof))
-            } else {
-                Err("the session that asks isn't the cell it names".to_owned())
+        Ok(proved.and_then(|proved| match proved {
+            None if holds(&standing, &self.machine, None, cell) => {
+                Ok(Reader::Person(cell.to_owned()))
             }
+            None => Err("no cell of this machine senses by that address".to_owned()),
+            Some((session, proof)) if holds(&standing, &self.machine, Some(&session), cell) => {
+                Ok(Reader::Session(session, proof))
+            }
+            Some(_) => Err("the session that asks isn't the cell it names".to_owned()),
         }))
     }
 
     /// What the cell at `cell` reads of its senses, the records that
     /// moved after the count `after`, where the session proved to ask
-    /// is that cell ([`Self::reader`]). Any other asker is told why it
-    /// holds none.
+    /// is that cell or the person's own login asks ([`Self::reader`]).
+    /// Any other asker is told why it holds none.
     pub(super) async fn sensed(&self, cell: String, after: u64) -> Reply {
         Ok(match self.reader(&cell).await? {
-            Ok((session, proof)) => {
-                Response::Sensed(self.sensing.tray.of(&session, &cell, after, proof))
-            }
+            Ok(reader) => Response::Sensed(self.sensing.tray.read(&reader, &cell, after)),
             Err(why) => Response::Unheld(why),
         })
     }
 }
 
-/// Whether `session` is, by the presences `standing` on `machine`, the
-/// cell at address `cell`: as the gathering tells each session's
-/// address, so a tray is read by the address its records were cut for.
-fn holds(standing: &[store::Presence], machine: &str, session: &str, cell: &str) -> bool {
+/// Whether `session`, or any where none is named, is by the presences
+/// `standing` on `machine` the cell at address `cell`: as the
+/// gathering tells each session's address, so a tray is read by the
+/// address its records were cut for.
+fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cell: &str) -> bool {
     standing_here(standing, machine)
         .iter()
-        .any(|here| here.id == session && here.address == cell)
+        .any(|here| here.address == cell && session.is_none_or(|session| here.id == session))
 }
 
 mod rest;

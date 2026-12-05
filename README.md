@@ -221,8 +221,9 @@ The harness mesh's messages and presence, carried between machines:
   `mycelium receptors found SOURCE` takes what it read, a line a
   unit, and the node tells each cell what moved of what it senses;
   `mycelium sensed --cell ADDRESS` prints what a cell was told, to
-  that cell alone, so no cell reads the source itself, and with
-  `--wait SECONDS` waits for something of the cell's to move.
+  that cell and to the person's own login alone, so no cell reads the
+  source itself, and with `--wait SECONDS` waits for something of the
+  cell's to move.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells
