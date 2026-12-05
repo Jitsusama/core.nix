@@ -2,8 +2,9 @@
   ended pi sessions' work trees are swept by one oneshot unit of their own each quarter
   hour, within ten seconds, catching up a quarter missed while off, among agents' commands
   in jobs-work.slice, with the store's node, the account's git, its hosts' folders,
-  provider modules as a machine gave them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
-  clears, nor bash's start-up variables, rather than on a host's thread; left running through
+  provider modules as a machine gave them, only the agents' SSH proxy its hosts get and
+  none of the variables a pi host's unit clears, nor bash's start-up variables, rather
+  than on a host's thread; left running through
   a switch for up to two hours, started only once it has waited up to 15 minutes for the
   machine to have room, judged by the stalls of Joel's apps, his desktop and the agents
   rather than the machine's, reading when the last sweep ended, and resting after it ended

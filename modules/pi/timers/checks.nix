@@ -264,12 +264,14 @@ onLinux {
   # parent, given alone too, one not named by an absolute path, an
   # empty one or free memory unread warned of once a run, marked only on
   # the journal's own stream, but no folder not there whose parent is,
-  # a wait run out, a stall that clears, a last sweep too long ago to wait for, none or one
-  # ahead of the clock, a stamp aging in the last sleep, a rest within
-  # and past its length, ended early so the next run, a minute late, can
-  # wait, at the unit's own numbers and the timer's own phase too, the
-  # run after it waiting, beside no stamp or one ahead of the clock
-  # unsaid, or given as no number, empty, with a leading zero or too long, by hand
+  # a wait run out, a stall that clears, a last sweep too long ago to
+  # wait for, none or one ahead of the clock, a stamp aging in the last
+  # sleep, a timer's rest within and past its length, saying how to sweep
+  # now, ended early so the next run, a minute late, can wait, at the
+  # unit's own numbers and the timer's own phase too, its spare pinned
+  # within ten seconds, the run after it waiting, no rest for a run
+  # started by hand, beside no stamp or one ahead of the clock unsaid, or
+  # given as no number, empty, with a leading zero or too long, by hand
   # and under a unit, a wait that fails itself, and readings it can't
   # make or that aren't numbers.
   pi-sweep-waits-for-room =

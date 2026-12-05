@@ -59,7 +59,7 @@
 # free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
 # open the gate more cheaply by the stamp, and, given a rest, shut it
-# by dating the stamp afresh. A folder may be
+# to the timer's runs by dating the stamp afresh. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
 # one, any reading it can't make lets the sweep start, as before.
 # Given a REST, it skips a run at once, room or not, while the last
@@ -69,10 +69,14 @@
 # hour's run, a minute late, will find the stamp young enough to wait
 # its whole wait, so the run after a rest reads the machine first; at
 # the unit's numbers that ends a timer's rest at about 86 to 101
-# minutes, whatever the REST past that, which then bounds only a run
-# started by hand late in a quarter. The rest is
+# minutes, whatever the REST past that, which then bounds only a
+# timer's run fired late in a quarter, as on waking. The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
-# or ahead of the clock starts the sweep and never rests it.
+# or ahead of the clock starts the sweep and never rests it. It rests
+# only a run its timer started, which systemd names in TRIGGER_UNIT, so
+# a sweep started by hand, as the rest's line says how, judges the room
+# as any run does: a stamp dated afresh, by a sweep or by hand, holds
+# back the timer alone, and nothing has to be undone to sweep now.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 
@@ -102,13 +106,15 @@ pi-sweep-room  wait for room before the tree sweep
   Reads the kernel's memory and I/O stalls in each of
   PRESSURE's folders, apart by colons, and free memory
   every APART seconds, and ends once the machine has
-  room. While the last sweep, by its STAMP, ended less
+  room. On a run its timer started, as TRIGGER_UNIT
+  says, while the last sweep, by its STAMP, ended less
   than REST seconds ago, if given, it skips this run at
   once when the next quarter hour's run, a minute late,
-  can still wait its whole WAIT. After WAIT seconds
-  without room it skips this run when the next quarter
-  hour's can still start before the hosts sweep, and
-  else lets the sweep start. It ends at once when the
+  can still wait its whole WAIT; a run started by hand
+  never rests. After WAIT seconds without room it
+  skips this run when the next quarter hour's can
+  still start before the hosts sweep, and else lets
+  the sweep start. It ends at once when the
   last sweep, by its STAMP, ended too long ago to wait,
   and on a reading it can't make where one folder is
   given; given several, it judges the readings it can
@@ -286,12 +292,14 @@ fi
 # unit gives it, a run slow to start, and a second ticking between the
 # readings of the clock. That run may still skip when its wait runs
 # out, as any run does while the next can start before the hosts, and
-# the run after it then starts at once.
+# the run after it then starts at once. Only the timer's runs rest: one
+# started by hand is someone asking for a sweep now.
 left=$(to_the_quarter)
 spare=60
-if [ "$ago" -lt "$rest" ] && [ $((ago + left + spare)) -le $((latest - most)) ]; then
+if [ -n "${TRIGGER_UNIT:-}" ] && [ "$ago" -lt "$rest" ] &&
+  [ $((ago + left + spare)) -le $((latest - most)) ]; then
   echo "pi-sweep rests: the last sweep ended $((ago / 60)) minutes ago," \
-    "within its rest of $((rest / 60))"
+    "within its rest of $((rest / 60)); to sweep now: systemctl --user start pi-sweep"
   skipping=true
   exit 1
 fi

@@ -208,23 +208,27 @@ in
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
         # A sweep started by hand on a stalled machine waits and may skip
-        # too, and one within the rest below skips, each ending without a
-        # failure; its journal says which. The
+        # too, ending without a failure; its journal says which. The
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
         # sweep's beside them. It rests after the last sweep ended,
         # skipping each quarter hour's run, as a run judges for its whole
         # 80 minutes while trees wait, and on 5 December twelve ran back to
-        # back, a sweep at every minute of the day. The rest lasts while
+        # back, a sweep at every minute of the day. Only the timer's runs
+        # rest, as systemd names the timer to the condition in
+        # TRIGGER_UNIT, so a run started by hand, as the rest's line says
+        # how, sweeps now: a stamp dated afresh, by a sweep or by hand,
+        # holds back the timer alone. The rest lasts while
         # the next quarter hour's run, even a minute late, past the ten
         # seconds the timer below may fire late and time to start, would
         # still find the stamp under 6150 s old, young enough to wait on.
         # So the timer's runs
         # rest until it is about 86 minutes old, and the first to read the
         # machine finds it 86 to 101 minutes old: the wait and the readings
-        # apart set that length, and the 90 minutes given bound only a run
-        # started by hand late in a quarter. That run waits up to its 15
+        # apart set that length, and the 90 minutes given bound only a
+        # timer's run fired late in a quarter, as on waking or catching
+        # up a quarter missed. That run waits up to its 15
         # minutes, and a wait it runs out of starts the sweep, or, for a
         # sweep that ended in one minute of the fifteen, skips as any wait
         # does while the next run can start before the hosts, which then
