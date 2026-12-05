@@ -6937,9 +6937,48 @@ impl<S: Store> Shared<S> {
             .collect()
     }
 
+    /// Says in the log what became here of the talk `steer` went with,
+    /// once its session on `machine` is told, and keeps the person's
+    /// word where it is one (`person`). `unopened` is why its talk
+    /// didn't open here, where it didn't. The word names its talk only
+    /// where that opened and its file stands as the word is kept: what
+    /// its session answers is kept in a file that stands and read from
+    /// nowhere else (`link::steers`, [`Self::word_records`]).
+    fn keep_told(&self, steer: &Steer, machine: &str, unopened: Option<io::Error>, person: bool) {
+        let stands = |talk: &&str| {
+            let file = steer::replies(&self.steers, &steer.address, talk);
+            unopened.is_none() && file.is_some_and(|file| file.is_file())
+        };
+        let standing = steer.talk().filter(stands);
+        let (address, there) = (&steer.address, machine.escape_debug());
+        match (steer.talk(), unopened) {
+            (Some(talk), Some(error)) => said!(
+                "the talk {talk} of what {address} on {there} is told didn't open here: {error}"
+            ),
+            (Some(talk), None) if standing.is_none() => {
+                let word = if person {
+                    ", so the person's word names no talk"
+                } else {
+                    ""
+                };
+                said!(
+                    "the talk {talk} of what {address} on {there} is told opened here but \
+                     doesn't stand as a file{word}"
+                );
+            }
+            _ => {}
+        }
+        if person {
+            self.keep_word(steer, machine, standing);
+        }
+    }
+
     /// Keeps what the person said to `address`, on `machine`, as `steer`
-    /// put it, and tells the watchers of their words.
-    fn keep_word(&self, steer: &Steer, machine: &str) {
+    /// put it, and tells the watchers of their words. It holds `talk`,
+    /// its steer's own where that stands here ([`Self::keep_told`]),
+    /// and is kept under its steer's id all the same, which the log and
+    /// the machine it went to name it by.
+    fn keep_word(&self, steer: &Steer, machine: &str, talk: Option<&str>) {
         let text = |field: &str| {
             steer
                 .body
@@ -6947,15 +6986,14 @@ impl<S: Store> Shared<S> {
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned)
         };
-        let talk = steer.talk().map(str::to_owned);
         let word = words::Word {
-            id: talk.clone().unwrap_or_else(words::talk_id),
+            id: steer.talk().map_or_else(words::talk_id, str::to_owned),
             at: jiff::Timestamp::now().to_string(),
             address: steer.address.clone(),
             machine: machine.to_owned(),
             text: text("text").unwrap_or_default(),
             act: text("act"),
-            talk,
+            talk: talk.map(str::to_owned),
         };
         if let Err(error) = self.words.keep(word) {
             said!(
@@ -8785,15 +8823,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                if let Some((talk, error)) = steer.talk().zip(unopened) {
-                    said!(
-                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
-                        machine.escape_debug()
-                    );
-                }
-                if person {
-                    self.keep_word(&steer, &machine);
-                }
+                self.keep_told(&steer, &machine, unopened, person);
             }
             return steered;
         }
@@ -8802,9 +8832,7 @@ impl<S: Store> Shared<S> {
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
-        if person {
-            self.keep_word(&steer, &machine);
-        }
+        self.keep_told(&steer, &machine, None, person);
         Ok(Response::Steered {
             machine,
             by: None,
