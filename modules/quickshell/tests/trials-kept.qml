@@ -156,7 +156,10 @@ ShellRoot {
                 if (JSON.stringify(felt) !== JSON.stringify(meant))
                     return Expect.fail(`a key's press timed as ${JSON.stringify(felt)}`);
                 root.made.opened();
-                root.made.timed(2, 45, null, "down", { heardLate: 37, pressed: 63 }, "", true);
+                // What its move spent comes where a search's parts would
+                // (launcher/Arrowed.js).
+                root.made.timed(2, 45, null, "down", { heardLate: 37, pressed: 63,
+                    moved: " (1 placing its ground; 0 rows built, 0 made)" }, "", true);
                 root.made.timed(2, 900, null, "Harbour House", null, "");
                 root.made.timed(2, 900, null, "\u2192 Harbour House", null,
                     "\u2192 Harbour House");

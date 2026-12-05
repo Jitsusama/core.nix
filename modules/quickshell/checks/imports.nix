@@ -145,6 +145,7 @@
     "launcher/Recent.js"
   ];
   "launcher/ApplicationsWindows.qml" = [ "launcher/HeldWindows.js" ];
+  "launcher/Arrowed.js" = [ "launcher/Most.js" ];
   "launcher/Ask.qml" = [
     "Fuzzy.js"
     "launcher/TalkOn.js"
