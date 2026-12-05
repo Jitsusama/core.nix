@@ -58,7 +58,7 @@
       swayidle = (account graphical).services.swayidle;
       service = (account graphical).systemd.user.services.swayidle-away.Service;
       # Home Manager keeps each Exec line as a list.
-      away = lib.splitString " " (toString service.ExecStart);
+      away = lib.splitString " " (toString (service.ExecStart or ""));
       hint = lib.lists.findFirstIndex (arg: arg == "idlehint") null swayidle.extraArgs;
       idleAt = lib.elemAt swayidle.extraArgs (hint + 1);
     in
@@ -75,7 +75,7 @@
   someone-at-the-machine-is-marked =
     let
       service = (account graphical).systemd.user.services.swayidle-away.Service;
-      away = lib.splitString " " (toString service.ExecStart);
+      away = lib.splitString " " (toString (service.ExecStart or ""));
       script = builtins.readFile ./away.sh;
     in
     holds "someone-at-the-machine-is-marked"
@@ -103,9 +103,11 @@
   # takes as one that died: never in none, which systemd reads as no
   # limit at all. And one that can never start, as with a display gone for
   # good, is started further apart, four times the first pause or more
-  # within five starts: two seconds apart for the life of the session,
-  # each start put the mark up and wrote its lines to the journal some
-  # forty thousand times a day. Never over ten seconds apart, though:
+  # by the fifth start, since systemd keeps its longest pause for the
+  # start after its last step: two seconds apart for the life of the
+  # session, each start put the mark up and wrote its lines to the
+  # journal some forty thousand times a day, where ten apart is under
+  # nine thousand. Never over ten seconds apart, though:
   # systemd keeps the longest pause for every later end in the session,
   # each second of it one more with no lock, and past ten a death at
   # night reads to rhythm as Joel awake more than one time in six.
@@ -119,17 +121,22 @@
       # With no limit on its starts, the pause between them is all that
       # keeps a watcher that dies as it starts from spinning, and from two
       # seconds up it keeps a sixth start out of systemd's ten seconds.
+      # The longest pause below is four times it or more and ten seconds
+      # at most, which leaves two the only whole number: a longer first
+      # pause wants the ten argued again.
       && lib.isInt (unit.Service.RestartSec or null)
       && unit.Service.RestartSec >= 2
     ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";
     assert lib.assertMsg (
       lib.isInt (unit.Service.RestartSteps or null)
       && unit.Service.RestartSteps >= 1
-      && unit.Service.RestartSteps <= 5
+      && unit.Service.RestartSteps <= 4
       && lib.isInt (unit.Service.RestartMaxDelaySec or null)
       && unit.Service.RestartMaxDelaySec >= 4 * unit.Service.RestartSec
-      && unit.Service.RestartMaxDelaySec <= 10
-    ) "swayidle-away doesn't slow its starts of a watcher that can't start, or slows them too far.";
+    ) "swayidle-away's longest pause is under four times its first, or comes after a fifth start.";
+    assert lib.assertMsg (
+      unit.Service.RestartMaxDelaySec <= 10
+    ) "swayidle-away pauses over ten seconds, which each later end in the session leaves unlocked.";
     assert lib.assertMsg (
       lib.hasSuffix "-swayidle-away-ended %t/someone-at-the-machine" (
         toString (unit.Service.ExecStopPost or "")
@@ -158,20 +165,19 @@
     let
       units = (account graphical).systemd.user.services;
       unit = units.mark-goes-with-the-session;
+      stops = toString (unit.Service.ExecStop or "");
     in
     holds "the-mark-goes-with-the-session"
       "the mark that someone is at the machine outlives its session, or a switch takes it down."
       (
-        lib.elem "graphical-session.target" unit.Unit.PartOf
-        && lib.elem "graphical-session.target" units.swayidle-away.Unit.PartOf
-        && lib.elem "graphical-session.target" unit.Install.WantedBy
-        && lib.elem "swayidle-away.service" unit.Unit.Before
+        lib.elem "graphical-session.target" (unit.Unit.PartOf or [ ])
+        && lib.elem "graphical-session.target" (units.swayidle-away.Unit.PartOf or [ ])
+        && lib.elem "graphical-session.target" (unit.Install.WantedBy or [ ])
+        && lib.elem "swayidle-away.service" (unit.Unit.Before or [ ])
         && (unit.Unit.X-SwitchMethod or null) == "keep-old"
         && (unit.Service.Type or null) == "oneshot"
         && (unit.Service.RemainAfterExit or false)
-        && lib.hasSuffix "/bin/rm -f %t/someone-at-the-machine" (
-          toString (unit.Service.ExecStop or "")
-        )
+        && lib.hasSuffix "/bin/rm -f %t/someone-at-the-machine" stops
       );
 
   # What happens as Joel steps away asks logind nothing, so no hold of
