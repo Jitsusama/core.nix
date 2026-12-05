@@ -64,7 +64,7 @@ pub fn run(mut args: impl Iterator<Item = String>, pen: &Pen) -> Result<(), Fail
     let now = now_ms() / 1000;
     let mut axes = read(&gather(&folder, &state_home, now));
     let sep = format!(" {} ", pen.mark("separator"));
-    open::attach(&mut axes, &open::gather(&folder), &sep);
+    open::attach(&mut axes, &open::gather(&folder), now, &sep);
     let zoned = Timestamp::from_second(now).map(|t| t.to_zoned(TimeZone::system()));
     let read_at = zoned
         .as_ref()

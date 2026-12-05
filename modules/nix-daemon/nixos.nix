@@ -331,6 +331,14 @@ in
       socketConfig = {
         Accept = true;
         SocketMode = "0600";
+        # Each connection gets a daemon of its own, and systemd refuses
+        # the 65th at once unless told otherwise. On 4 December a machine
+        # running four gates beside a round of VM tests held 46 to 55 at
+        # a door left at that default, one was refused, and a gate's
+        # evaluation ended in a broken pipe nine minutes in. A caller
+        # can't tell a refusal from a broken daemon, so the bound sits
+        # well above what a machine's gates reach rather than at it.
+        MaxConnections = 1024;
       };
     };
 

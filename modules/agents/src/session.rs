@@ -341,12 +341,26 @@ impl JoelCan {
     }
 }
 
+/// The kind of want a secret ask is, as the harness says it and mycelium's
+/// node reads it. A miss falls to the kinds that are Joel's, so a check holds
+/// this line, the shell's and the locked node's to one spelling (checks.nix).
+const SECRET_ASK: &str = "secret-ask";
+
 /// Whether a session's want is truly on Joel (Waiting.asksJoel). A yes it
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not. A question from a session another orchestrates is put
-/// to its orchestrator, who brings Joel what's his.
+/// to its orchestrator, who brings Joel what's his. A secret a session
+/// asks for is never his as a want: the ask itself is put to him where his
+/// yes releases it, a session here's as one of For You's things to do
+/// (modules/secret-asks' Asks.qml) and one on another machine's by a node
+/// given a command for it (mycelium's `--secret-asks-with`, which this
+/// tree passes to no node yet). Its want beside that would ask him twice,
+/// with no answer here that releases anything; where neither is set up,
+/// the session's drawer alone says what it waits for. The harness keeps
+/// the kind out of the one want a presence leads with; were one to lead
+/// with it, what else the session asks would wait unseen behind it.
 pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     let Some(presence) = presence else {
         return false;
@@ -373,6 +387,7 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
                 .unwrap_or("");
             orchestrator.is_empty() || names("addresses").any(|address| address == orchestrator)
         }
+        Some(SECRET_ASK) => false,
         _ => true,
     }
 }
@@ -603,11 +618,36 @@ mod tests {
     fn a_yes_or_a_stuck_run_is_always_joels_and_no_want_never() {
         let yes = json!({"wants": {"kind": "approval"}, "orchestratedBy": "O"});
         assert!(asks_joel(Some(&yes), &can(&[])), "a yes is always Joel's");
+        let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
+        assert!(asks_joel(Some(&stuck), &can(&[])), "as is a run stuck");
         assert!(
             !asks_joel(Some(&json!({"wants": null})), &can(&[])),
             "no want asks nothing"
         );
         assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
+    }
+
+    #[test]
+    fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
+        // The want as mycelium's node reads it (src/node/secret_asks.rs).
+        let wants = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
+            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
+            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
+        let own = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
+        assert!(
+            !asks_joel(Some(&own), &can(&["P", "QEST-A"])),
+            "an orchestrator's own, with something he can do now, still isn't asked here"
+        );
+        let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
+        assert!(
+            !asks_joel(Some(&led), &can(&[])),
+            "nor is one another leads"
+        );
+        let unknown = json!({"wants": {"kind": "secret_ask"}, "addresses": ["P"]});
+        assert!(
+            asks_joel(Some(&unknown), &can(&[])),
+            "a kind named nowhere here, this one misspelt, is still his"
+        );
     }
 
     #[test]

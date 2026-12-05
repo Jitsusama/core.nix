@@ -7,6 +7,9 @@ use std::fmt::Write;
 use crate::stats::spread;
 use crate::watch::Snapshot;
 
+/// How long after it lands the card names a merge not on yet.
+pub const NOT_ON_FOR: i64 = 6 * 3600;
+
 /// The card for the hour before `s.now`, with `clock` turning a time into
 /// the hour and minute it reads as here.
 #[must_use]
@@ -73,7 +76,7 @@ fn delivery(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     let waiting: Vec<String> = s
         .landings
         .iter()
-        .filter(|l| l.on.is_none() && !l.merge.tests_only() && s.now - l.merge.at < 6 * 3600)
+        .filter(|l| l.on.is_none() && !l.merge.tests_only() && s.now - l.merge.at < NOT_ON_FOR)
         .map(|l| format!("{} {} min", l.merge.name(), (s.now - l.merge.at) / 60))
         .collect();
     if !waiting.is_empty() {

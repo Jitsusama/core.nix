@@ -184,7 +184,8 @@ fn owe() -> Help {
     .option("--owner ADDRESS", "who filed it, and closes it")
     .option(
         "--due WHEN",
-        "only an outside time it must beat, as 2026-11-20T18:00; never a date of the owner's",
+        "only an outside time it must beat, as 2026-11-20T18:00; never a date of the owner's. \
+         Filed again without it, one it had stays: --done it and file it anew to drop it",
     )
     .option("--says WORDS", "what it says is owed")
     .option("--kind KIND", "what it is; must by default")

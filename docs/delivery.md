@@ -113,10 +113,21 @@ filled them was runs that told nobody anything new.
   14 to 33 beside three more. A fifth isn't run and doesn't wait: it
   ends 75 at once, saying where to take it, which is the first line of
   the machine's file where it has one, so the load is spread rather
-  than queued. One asked `--lent-only` waits its turn instead, as the
-  merge train's candidate and `merge-net ready`'s run again are: no
-  session reads their words to take them elsewhere, and sessions' runs
-  don't wait, so the next turn let go is theirs. What changed-checks
+  than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
+  instead, as the merge train's candidate, `merge-net ready`'s run
+  again and main's keeper are: no session reads their words to take
+  them elsewhere. While it waits a session's run is turned away though
+  a turn is free, so the next turn let go is the waiting run's. It
+  says which runs hold the turns, by pid and for how long, as it
+  starts to wait and each minute after, and past an hour
+  (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
+  naming them, so four runs that hang don't stall the train unheard.
+  `--lent-only` alone doesn't wait, as it did until 5 December: a
+  fenced session's gate carries it too, and is told where to go.
+  `there --takes` ends with `builds-itself` on such a machine, so
+  changed-checks, turned away there, says nothing was run and leaves
+  nix-offload's word on where to take it standing, where it once said
+  to run it here. What changed-checks
   keeps of each run's time joins the runs brought home from builders,
   for the daily read. A run it starts ends with it, however it ends,
   and takes its checkout with it.
@@ -127,7 +138,15 @@ filled them was runs that told nobody anything new.
   where a fifth gate goes), or made by hand where no home is built for
   the machine (`mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/nix-offload"`,
   then `touch` its `builds-itself`), and outranks `--lent-only`, since
-  such a machine is the builder. What
+  such a machine is the builder. A machine going from the hand-made file
+  to the option has the file removed before its first switch: Home
+  Manager links over a file it didn't make only when the two hold the
+  same, so an empty one passes under `buildsItself = ""` and any other
+  stops the activation at "would be clobbered", leaving the whole new
+  generation unlinked. Going back, by dropping the option or by an
+  earlier generation, takes the file away, and the machine sends its
+  work off again: with no builder lent it, its gates end 75 saying so.
+  What
   it runs there runs as the account that asked, so it goes only on a
   machine whose every session is trusted with that account, never one a
   person's things rest on.

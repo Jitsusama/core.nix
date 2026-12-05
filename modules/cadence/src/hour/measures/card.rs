@@ -117,12 +117,19 @@ const REV_AT_MOST: usize = 40;
 const REV_AT_LEAST: usize = 7;
 
 /// How long past its lift a hold may still be behind the card: the card
-/// reads merges of the last hour, and may be a quarter hour old, so a card
-/// drawn later holds no merge the hold kept back.
-pub const LIFTED_FOR: i64 = 75 * 60;
+/// names a merge not on yet for [`crate::card::NOT_ON_FOR`] after it
+/// lands, so a merge the hold kept back that a switch past it didn't
+/// carry still waits there, its share the holder's, until then. A merge
+/// it kept back landed by its lift, so this is the most it can be.
+pub const LIFTED_FOR: i64 = crate::card::NOT_ON_FOR;
 
 /// How far back the card's merge to on reads: the merges of its hour.
 const CARD_HOUR: i64 = 60 * 60;
+
+/// How long past its lift a card drawn may show the switch that carried
+/// core past a hold: one drawn later reads the merges of an hour after
+/// it, which the hold kept back from none of them.
+const CARRIED_FOR: i64 = CARD_HOUR + CARD_FRESH_FOR;
 
 /// A hold on core's switches as the hour remembers it from one hour to
 /// the next, so the switch that carries core past it is charged to it
@@ -132,9 +139,9 @@ const CARD_HOUR: i64 = 60 * 60;
 pub struct Hold {
     /// The hold as its file last said it.
     pub file: CoreHold,
-    /// When it was lifted, in seconds: the switch that moved core off its
-    /// `rev`, or failing one the hour that first found its file gone; none
-    /// while it stands.
+    /// When it was lifted, in seconds: whichever came first of the switch
+    /// that moved core off its `rev` and the hour that first found its file
+    /// gone; none while it stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifted: Option<i64>,
     /// When the switch that moved core off its `rev` landed, in seconds,
@@ -173,26 +180,97 @@ impl Hold {
     /// isn't.
     #[must_use]
     pub fn carried_by(&self, at: i64) -> bool {
-        !self.carried && self.applies(at) && self.moved_within(at)
+        let lifted_since = self.lifted.is_none_or(|lifted| at - lifted <= CARRIED_FOR);
+        !self.carried && lifted_since && self.moved_within(at)
     }
 
     /// Whether a card drawn at `at` may still hold merges it kept back:
-    /// while it stands, and for `LIFTED_FOR` past its lift.
+    /// while it stands, and for `LIFTED_FOR` past its lift. The hour
+    /// remembers it as long, which takes in every card that may show the
+    /// switch charged to it, since only one within `CARRIED_FOR` of its
+    /// lift is.
     #[must_use]
     pub fn applies(&self, at: i64) -> bool {
         self.lifted.is_none_or(|lifted| at - lifted <= LIFTED_FOR)
     }
 
-    /// Whether the hour must still remember it at `now`: while a card may
-    /// hold merges it kept back, and while a card still fresh may show the
-    /// switch that carried core past it, so that switch, charged to it, is
-    /// charged to no one else.
+    /// Its holder's line in an hour it is remembered but charged nothing,
+    /// as a long quiet hold's, a lifted one's, or one whose card or file the
+    /// hour couldn't read, as `card_read` and `file_read` say: unjudged, so
+    /// the holder's ask neither closes nor comes back in, and goes only once
+    /// the hold is forgotten. Its sentence names the holder, the rev as its
+    /// file's line does, whether it lifted and what the hour couldn't read,
+    /// since the card prints an unjudged hold line's sentence alone.
     #[must_use]
-    pub fn remembered_at(&self, now: i64) -> bool {
-        self.applies(now)
-            || self
-                .moved
-                .is_some_and(|moved| now - moved <= CARD_HOUR + CARD_FRESH_FOR)
+    pub fn unjudged(&self, card_read: bool, file_read: bool) -> Measure {
+        let what = match (file_read, card_read) {
+            (false, _) => "its file unread, so it stands as last seen",
+            (true, true) => "holding no wait the card names this hour",
+            (true, false) => "its card too old, or missing, to say what it holds",
+        };
+        let lifted = if self.lifted.is_some() {
+            "lifted, "
+        } else {
+            ""
+        };
+        let rev: String = self.file.rev.chars().take(12).collect();
+        Measure {
+            key: HELD_BY_A_HOLD.to_owned(),
+            class: Class::Ship,
+            says: format!(
+                "a switch hold by {} on core {rev}, {lifted}remembered: {what}",
+                self.file.by
+            ),
+            now: 0.0,
+            target: None,
+            owner: self.file.by.clone(),
+            behind: vec![self.file.said()],
+        }
+    }
+}
+
+/// The line of an hour whose hold file didn't read, for `why`, with no
+/// hold kept within its window to stand for it: owned by no one and unjudged, so the card
+/// says it whatever merge to on reads, and no holder's ask closes on it.
+/// It names the file and that past holders' asks wait on it, so whoever
+/// reads the card sees what holds them open.
+#[must_use]
+pub fn hold_file_unread(why: &str) -> Measure {
+    let why = why.replace(char::is_control, " ");
+    Measure {
+        says: format!(
+            "a switch hold's file, {}, unread this hour ({why}), with no hold kept within its \
+             window to stand for it, so past holders' asks wait on it",
+            crate::hour::CORE_HELD
+        ),
+        ..hold_unread(false)
+    }
+}
+
+/// The holder's line of an hour that couldn't read the hold the last hour
+/// kept, if it kept one: owned by no one and unjudged, so no holder's ask
+/// closes on the hold taken for forgotten. It says which way the kept file
+/// failed, as one the disk wouldn't give is `left` and so stays unread,
+/// every holder's ask open, the side to err on, while one that didn't
+/// parse is written anew this hour; the journal says why.
+#[must_use]
+pub fn hold_unread(left: bool) -> Measure {
+    let how = if left {
+        "the disk wouldn't give the hour's kept file, so it stands till it reads"
+    } else {
+        "the hour's kept file didn't parse, so this hour writes it anew"
+    };
+    Measure {
+        key: HELD_BY_A_HOLD.to_owned(),
+        class: Class::Ship,
+        says: format!(
+            "a switch hold the last hour kept, if any, unread this hour, as {how}; the \
+             journal says why"
+        ),
+        now: 0.0,
+        target: None,
+        owner: String::new(),
+        behind: Vec::new(),
     }
 }
 
@@ -364,12 +442,16 @@ pub fn merge_to_on(card: &str, owner: &str, hold: Option<&Hold>, at: i64) -> Vec
         _ => return measures,
     };
     most_held.sort_by(|a, b| b.1.total_cmp(&a.1));
-    // Merge to on's owner sees what was moved off it, and to whom.
+    // Merge to on's owner sees what was moved off it, and to whom, first,
+    // since the card names only a measure's first three lines.
     if let Some(on) = measures.first_mut() {
-        on.behind.push(format!(
-            "less what {}'s hold kept back, charged to them as {HELD_BY_A_HOLD}",
-            holder.by
-        ));
+        on.behind.insert(
+            0,
+            format!(
+                "less what {}'s hold kept back, charged to them as {HELD_BY_A_HOLD}",
+                holder.by
+            ),
+        );
     }
     measures.push(Measure {
         key: HELD_BY_A_HOLD.to_owned(),

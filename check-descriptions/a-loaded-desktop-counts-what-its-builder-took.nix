@@ -14,5 +14,22 @@
   bar's share of the frozen time, not its fixed ms, by their middle, the lower of two, over that
   normal builder's, never under one nor past one and a half, where loops under load and a
   subtest with no frozen loop stretch none, so b508ac2e's keys fail the bar unstretched and pass
-  it stretched, and keys six times as slow as its frozen key fail however slow the builder
+  it stretched, and keys six times as slow as its frozen key fail however slow the builder;
+  and from a builder's numa_maps the guest's memory reads as the policy it lies under, whole
+  though it hold a space or a flag, with its pages by node, as the default when given none,
+  while a memory backend holding no page and the mappings of QEMU's screen, heap and stack
+  read as none of the guest's; a VM's processes are its starter's and those they started,
+  read from a stand-in /proc, and its memory is read from each that maps it, none where the
+  builder prints no numa_maps; memory under node 0 preferred, in either of the kernel's
+  wordings, is faulted for nothing, and any other policy, a misplaced mapping beside a
+  placed one and no memory found are each faulted; the builder's balancing reads as its
+  kernel words it, or as unreadable; a VM's threads each say whether the kernel holds them;
+  its minor faults are summed from its processes' own lines with what those they waited
+  on took, so those of threads and processes that ended stay counted; the builder's
+  hinting faults and pages moved are read from its kernel's counts; a load says each
+  one's difference since it began, and a VM gone by then is said as gone; what a
+  placement says names the memory and the balancing, and comes with the verdict; a
+  process whose name is no text, one that ends as the walk reads it or after it found
+  it, and a thread or a process gone from its folder each fail no read, while memory
+  the builder won't let be read fails it; and what else /proc holds is no process
 ''

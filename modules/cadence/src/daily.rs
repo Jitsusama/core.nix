@@ -209,29 +209,51 @@ fn put_late(
     };
     // An owner is on what it holds while its session takes turns, as gone
     // reads it, a must's quest as much as a finding's owner. With no log
-    // read, a session in a turn reads as idle, so the journal says so.
+    // read, a turn reads by its presence alone, so the journal says so.
+    // The time is read afresh, as the presences and logs are read only
+    // after the day's slow reads.
+    let read = Timestamp::now().as_second();
+    let here = terminal_kit::environment::machine();
+    let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let logs = agent_folder().map(|agent| agent.join("sessions"));
     let logged = logs.as_deref().map(mesh::logs_written).unwrap_or_default();
     if logged.is_empty() {
         eprintln!(
-            "cadence day: no session's log was read under {}, so a session in a turn reads \
-             as off its work",
+            "cadence day: no session's log was read under {}, so a turn is read from its \
+             session's presence alone",
             logs.as_deref()
                 .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
         );
     }
-    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &running, now);
+    let at_work = |a: &str| gone::at_work(a, &presences, &logged, &runs, read);
+    // With no session at work at all, as on a machine that slept through
+    // the evening or a day nobody worked, being quiet says nothing of
+    // anyone leaving their work, so nothing is said of who is on what.
+    let anyone = presences
+        .iter()
+        .filter_map(|p| p.addresses.first())
+        .map(String::as_str)
+        .any(at_work);
+    if !anyone {
+        eprintln!(
+            "cadence day: no session is at work now, so nothing is said of who is on what \
+             until one is"
+        );
+        return (Vec::new(), Vec::new());
+    }
+    let takes = |a: &str| gone::takes(a, &presences, &logged, &runs, read);
     // Each hub's cell, read once, as running or not: a hub stands while
     // its cell runs, since it passes nothing on, and a holder takes a
-    // finding only while at work, as its owner keeps one.
+    // finding only while at work and not parked, as a parked one reads
+    // none it's sent.
     let standing: std::collections::BTreeSet<&str> = hubs
         .iter()
         .map(|h| h.cell.as_str())
-        .filter(|a| mesh.presence(a).is_some_and(|p| running(&p)))
+        .filter(|a| mesh.presence(a).is_some_and(|p| runs(&p)))
         .collect();
     let stands = |a: &str| standing.contains(a);
-    let (put, late) = hubs::put_late(ledger, &hubs, stands, at_work, at_work, now);
+    let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
     (order::ranked(late, order), put)
 }
 
