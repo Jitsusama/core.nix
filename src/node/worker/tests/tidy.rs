@@ -443,17 +443,41 @@ async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else(
 // connection that holds its presence, and the node names each kind of
 // file its own tidy clears. A node from before this says "not an
 // ask", which this one never says to it, so those words tell a
-// harness to go on sweeping.
+// harness to go on sweeping. The answer is the store's own: the node
+// answered all three from a list of its own whatever kept the mesh,
+// so over a store that tidies nothing a harness stopped a sweep that
+// nobody then did. Such a store names no kind.
 #[tokio::test]
 async fn a_node_tells_a_session_that_asks_what_it_tidies() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = dir.path().join("mycelium").join("work.sock");
-    let store = Memory::default();
-    let worker = dir.path().join("worker").join("socket");
-    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
-    tokio::task::spawn_blocking(move || {
+    let (files, memory) = (dir.path().join("files"), dir.path().join("memory"));
+    for folder in [&files, &memory] {
+        fs::create_dir(folder).expect("a folder for a node");
+    }
+    assert_eq!(
+        told_what_it_tidies(&mesh(&files).1, &files).await,
+        json!({"Ok": {"Tidies": {"kinds": ["messages", "markers", "staged"]}}}),
+        "each kind of file the tidy of a mesh kept as files clears"
+    );
+    assert_eq!(
+        told_what_it_tidies(&Memory::default(), &memory).await,
+        json!({"Ok": {"Tidies": {"kinds": []}}}),
+        "a store that tidies nothing names no kind"
+    );
+}
+
+/// What a node over `store`, its sockets under `dir`, answers a
+/// session that asks what it tidies on the connection that holds its
+/// presence, once one that opens a connection with the ask is refused
+/// in words of its own, one that names it bare in an old node's and
+/// one that names anything in it as naming what the ask can't hold.
+async fn told_what_it_tidies(store: &impl crate::store::Store, dir: &Path) -> Value {
+    let socket = dir.join("mycelium").join("work.sock");
+    let worker = dir.join("worker").join("socket");
+    let (stop, node) = alone_with(store, &socket, worker_beside(dir, own_uid()));
+    let answered = tokio::task::spawn_blocking(move || {
         let asked = json!({"Tidies": {}});
-        let mut first = Client::connect(&worker);
+        let mut first = Client::connect(&worker).patient(PATIENCE);
         let refused = first.ask(&asked);
         let why = refused["Err"].as_str().unwrap_or_default();
         assert!(
@@ -461,17 +485,28 @@ async fn a_node_tells_a_session_that_asks_what_it_tidies() {
             "one that opens a connection is refused in words of its own: {refused}"
         );
 
-        let mut present = Client::connect(&worker);
+        let mut present = Client::connect(&worker).patient(PATIENCE);
         let taken = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(taken, json!({"Ok": "Present"}));
-        assert_eq!(
-            present.ask(&asked),
-            json!({"Ok": {"Tidies": {"kinds": ["messages", "markers", "staged"]}}}),
-            "each kind of file the node's tidy clears"
+        let unbraced = present.ask(&json!("Tidies"));
+        assert!(
+            unbraced["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("not an ask")),
+            "an ask that isn't `{{\"Tidies\": {{}}}}` names no kind: {unbraced}"
         );
+        // The yes is of the node's own folder, so one that names
+        // another, or anything, isn't told it as though it had been read.
+        let naming = present.ask(&json!({"Tidies": {"folder": "/elsewhere"}}));
+        assert!(
+            (naming["Err"].as_str()).is_some_and(|why| why.contains("names nothing")),
+            "an ask that names anything is refused: {naming}"
+        );
+        present.ask(&asked)
     })
     .await
     .expect("the worker's run");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+    answered
 }
