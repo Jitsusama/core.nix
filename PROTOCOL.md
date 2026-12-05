@@ -93,6 +93,24 @@ a message, a presence, a holding or a folder is read as nothing there,
 and a write takes the link's place by rename rather than writing what it
 names.
 
+The mesh moves a message out of the top of `messages/` once it is six
+hours old, into `messages/<YYYY-MM-DD>/`, the UTC day its id says it
+was sent on, and lets it go a week after it was sent, with its day's
+folder once that is empty. A hold that stands stays at the top, with
+every message that answers or replaces it, until a message that ends
+it is six hours old too: one answering or replacing it that says
+`endsHold` or is from its holder, at the top or among its holder's
+later files in the day folders, judged by its sender and never by the
+process that wrote it. The harness's own sweep does this where its
+sessions may write the folder. A node that serves a worker socket does
+it too, as it starts and each hour after by its own clock, since it
+writes most of what a worker machine's folder holds: both may run,
+each moves or lets go of what the other hasn't, and neither needs the
+other. The node touches only a file named as a message whose id says
+when it was sent, and a day's folder once it is empty; it follows no
+link, and leaves a file that reads as no message at the top until its
+week is over.
+
 A message a link carries in wakes each session parked on this machine
 that it gives a turn, as its sender would on its own machine: a pivot
 reaching it, a question or hold to its own address, a question to a
