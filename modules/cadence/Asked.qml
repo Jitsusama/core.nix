@@ -3,9 +3,11 @@
 // Typing "asked" or "asked for" answers with its headline, "4 of 30
 // with no one on it", and a row a seat: its quest, how many it has open
 // and, only where true, that it isn't on them. A seat steps into what it
-// has open, each in his own words. Return on one talks to its seat, and
-// the act after copies his words. No row says a date to meet: he works
-// by order of importance, which the seats come in.
+// has open: each pain in his own words, then each must, marked as said
+// by its session. Return on one talks to its seat, and the act after
+// copies his words, or a must's key, never its session's words as his.
+// No row says a date to meet but a must's outside time: he works by
+// order of importance, which the seats come in.
 //
 // The rows and the headline are cadence-spec's (./spec), served ready
 // over its socket beside Spec's (ReadyRows.qml), so nothing is read,

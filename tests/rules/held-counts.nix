@@ -39,7 +39,9 @@
 # started, so a node started again is named where it happens and not by
 # a wait that ends at its time, then by 2 for the slices test pacing every
 # wait to the host, an import and a call, as docs/testing.md asks of a
-# timed wait, and
+# timed wait, then by 2 for the held arrow's turns beginning once the
+# shell says its opening's own wrapping of Agents' rows has ended, a run
+# of frames only a VM's niri draws under 300 changing sessions, and
 # repeated lines lowered on 2
 # December to the 10756 that main counted then, below the figure it was
 # held at, then set to 10762: main's 10752 at 1563b50d and 10 for the
@@ -67,7 +69,7 @@
   held = {
     duplicated-lines = 10778;
     suppressions = 564;
-    vm-test-lines = 45992;
+    vm-test-lines = 45994;
   };
   setOn = {
     duplicated-lines = "2026-12-05";

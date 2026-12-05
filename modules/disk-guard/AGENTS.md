@@ -501,10 +501,16 @@ or launchd, and [`home.nix`][2] the account's.
   and one still under way past it fails the call short of a reply, and
   is kept for the next call to wait on rather than dial again, so at
   most one runs and a bus slow to answer is taken up once it does. One
-  kept that failed is dialled afresh, as its failure may be long past.
-  The guard's other dials, the notice's to the session bus, the system
-  bus's and `disk-guard thaw`'s, aren't yet bounded so: a bus that
-  takes the socket and never answers holds them. A step puts the rest
+  kept that failed is dialled afresh, as its failure may be long past,
+  and named whenever a patience runs out until a dial connects, as it
+  may be the only word of why the bus won't connect, and one condition
+  read two ways would be told at every step. Every bus the guard
+  dials is dialled so (`src/dial.rs`): the notice's session bus, the
+  system bus it reads the power profile from, and `disk-guard thaw`'s,
+  so a bus that takes the socket and never answers holds the guard's
+  no longer than a patience. The command waits on its one dial five,
+  as nothing takes up a dial it gave up on, and a person thaws when
+  the machine is slowest. A step puts the rest
   owed off again, keeping when each was first put off, so past the
   first two silences a step makes two spent asks at most, and no count
   of units that never answer, nor a step come late, can hold a writer
@@ -886,6 +892,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
 | `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
 | `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
+| `src/dial.rs`             | dialling a bus no longer than a call waits               |
 | `src/words.rs`            | the sentences the status file carries for the desktop     |
 | `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
 | `tests/guard/`            | the scenarios, one file per module                       |

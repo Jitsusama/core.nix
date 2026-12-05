@@ -26,6 +26,13 @@
 //! one time served for a pain is when he said it, an outside fact, for
 //! the shell to word as a day.
 //!
+//! A must is its session's word throughout: its key, its owner and its
+//! words are whatever `cadence owe` was given. So its row says it is
+//! said by its session and copies its key, never its words for him to
+//! hand on as his own; a must alone gives its seat no rank; and every
+//! owner is read in one form and escaped in a row's key, so none as
+//! written lands on another row (#8227's light round, F37 to F39, F46).
+//!
 //! A ledger that can't be read whole prints a headline saying so and asks
 //! cadence-spec to keep the last rows (`keep`), rather than serving most
 //! of what he asked for as gone.
@@ -44,6 +51,7 @@ use crate::findings::standing::Standing;
 use crate::findings::{self, Entry};
 use crate::hour::measures::asked::{Pain, Seen, asked as pains};
 use crate::hour::measures::cited::agent_folder;
+use crate::hour::measures::first_owner;
 use crate::hour::{Kept, measures};
 use crate::mesh::Mesh;
 use crate::{failed, folders, now_ms, owe, wrongly};
@@ -67,12 +75,16 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let seen = (kept.exists() && hour.unread.is_none()).then_some(Seen {
         open: &hour.open,
         told: &hour.told,
+        caught: &hour.caught,
     });
     // Read by the hour's own rule: a ledger gone, emptied or torn under
     // the misses the hour last listed open is broken, not empty, so it
-    // isn't served as nothing open (#8227's round, F15).
+    // isn't served as nothing open (#8227's round, F15). With the hour's
+    // record unread nothing says what it listed, so an empty ledger then
+    // is unread too (its light round, F40).
     let (misses, read) = measures::ledger(&state_home.join(measures::MISSES), &hour.open);
-    if read.is_none() || torn(&misses) {
+    let unkept = hour.unread.is_some() && misses.trim().is_empty();
+    if read.is_none() || torn(&misses) || unkept {
         unread(&words, "the misses ledger can't be read whole");
         return Ok(());
     }
@@ -188,7 +200,8 @@ fn open(pains: Vec<Pain>, ledger: &[Entry], now: i64) -> Vec<Open> {
         let at = pain
             .at
             .map_or_else(|| "undated".to_owned(), |at| at.to_string());
-        let again = said.entry((pain.owner.clone(), at.clone())).or_default();
+        let owner = pain.owner.to_ascii_uppercase();
+        let again = said.entry((owner.clone(), at.clone())).or_default();
         *again += 1;
         Open {
             id: if *again == 1 {
@@ -196,7 +209,7 @@ fn open(pains: Vec<Pain>, ledger: &[Entry], now: i64) -> Vec<Open> {
             } else {
                 format!("{at}.{again}")
             },
-            owner: pain.owner,
+            owner,
             name: pain.words,
             what: Kind::Pain {
                 at: pain.at,
@@ -211,9 +224,12 @@ fn open(pains: Vec<Pain>, ledger: &[Entry], now: i64) -> Vec<Open> {
         .filter(|entry| entry.open && owe::filed_by_a_session(entry))
         .map(|entry| {
             let beats = owe::beats_an_outside_time(entry).then_some(entry.due);
+            // Read as a pain's owner is, so one seat written two ways,
+            // or with those helping it, is one row.
+            let owner = first_owner(entry.owner.as_deref().unwrap_or_default());
             Open {
                 id: format!("must:{}", entry.key),
-                owner: entry.owner.clone().unwrap_or_default(),
+                owner: owner.to_ascii_uppercase(),
                 name: one_line(&entry.words),
                 what: Kind::Must {
                     beats,
@@ -266,14 +282,14 @@ fn made(open: &[Open], seats: &Seats<'_>, words: &Words) -> (Vec<Value>, Value) 
         .map(|(seat, its)| (seat, its, !seat.is_empty() && (seats.on)(seat)))
         .collect();
     ordered
-        .sort_by_key(|(seat, its, on)| (order::seat(seat, seats.order), *on, Reverse(its.len())));
+        .sort_by_key(|(seat, its, on)| (ranked(seat, its, seats.order), *on, Reverse(its.len())));
     let mut rows = Vec::new();
     let mut off = 0;
     for (seat, its, on) in &ordered {
         if !on {
             off += its.len();
         }
-        rows.push(seat_row(seat, its.len(), *on, seats, words));
+        rows.push(seat_row(seat, its, *on, seats, words));
         rows.extend(its.iter().map(|one| row(one, seats, words)));
     }
     let (count, off_count) = (open.len().to_string(), off.to_string());
@@ -295,10 +311,32 @@ fn made(open: &[Open], seats: &Seats<'_>, words: &Words) -> (Vec<Value>, Value) 
     (rows, head)
 }
 
-/// A seat's key, which each row inside it names as its parent.
+/// Where the seat holding `its` ranks in `order`: by its address where
+/// it holds a pain of his, else past the last. A session chooses the
+/// owner it files a must under, as it chooses its key, so a must alone
+/// would take its seat a rank he never gave it.
+fn ranked(seat: &str, its: &[&Open], order: &[Rank]) -> usize {
+    if its.iter().any(|one| matches!(one.what, Kind::Pain { .. })) {
+        order::seat(seat, order)
+    } else {
+        order.len()
+    }
+}
+
+/// A seat as a key holds it: its `:` escaped, so no owner as written
+/// reads as a seat and a row inside it.
+fn slug(seat: &str) -> String {
+    seat.replace('%', "%25").replace(':', "%3A")
+}
+
+/// A seat's key, which each row inside it names as its parent. An owner
+/// is in capitals, so none as written is the `none` of what nobody
+/// answers for.
 fn seat_key(seat: &str) -> String {
-    let slug = if seat.is_empty() { "none" } else { seat };
-    format!("row:{PLACE}:{slug}")
+    if seat.is_empty() {
+        return format!("row:{PLACE}:none");
+    }
+    format!("row:{PLACE}:{}", slug(seat))
 }
 
 /// A fact as a drawer shows it: `said` under the name the words give `id`.
@@ -314,9 +352,9 @@ fn timed(at: i64, form: &str) -> Value {
 
 /// A seat's row: its quest's title, how many it has open and, only where
 /// true, that it isn't on them, which also wears the failed mark.
-fn seat_row(seat: &str, count: usize, on: bool, seats: &Seats<'_>, words: &Words) -> Value {
+fn seat_row(seat: &str, its: &[&Open], on: bool, seats: &Seats<'_>, words: &Words) -> Value {
     let name = seats.named(seat, words);
-    let count = count.to_string();
+    let count = its.len().to_string();
     let mut side = vec![json!({"said": words.said("asked:seat", "open", &[("count", &count)])})];
     if !on {
         side.push(json!({"said": words.said("asked:seat", "off", &[])}));
@@ -326,7 +364,7 @@ fn seat_row(seat: &str, count: usize, on: bool, seats: &Seats<'_>, words: &Words
         fact(words, "asked:open", json!({"said": count})),
         fact(words, "asked:on", json!({"said": standing})),
     ];
-    if let Some(rank) = seats.order.get(order::seat(seat, seats.order)) {
+    if let Some(rank) = seats.order.get(ranked(seat, its, seats.order)) {
         facts.push(fact(words, "asked:rank", json!({"said": rank.name})));
     }
     let key = seat_key(seat);
@@ -354,12 +392,13 @@ fn seat_row(seat: &str, count: usize, on: bool, seats: &Seats<'_>, words: &Words
 }
 
 /// One open thing as a row inside its seat's. Its side says only what
-/// changes what he'd do: that a fix is named, or that a must's outside
-/// time has passed, which also wears the failed mark.
+/// changes what he'd do: that a fix is named, that a must is said by its
+/// session, not him, or that its outside time has passed, which also
+/// wears the failed mark.
 fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
     let answers = seats.named(&one.owner, words);
     let mut facts = vec![fact(words, "asked:owner", json!({"said": answers}))];
-    let (kind, eyebrow, side) = match &one.what {
+    let (kind, eyebrow, side, copied) = match &one.what {
         Kind::Pain {
             at,
             wrong,
@@ -382,13 +421,19 @@ fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
                     facts.push(fact(words, id, json!({"said": said})));
                 }
             }
-            ("pain", "open", fix.as_ref().map(|_| "fix"))
+            let side: Vec<&str> = fix.iter().map(|_| "fix").collect();
+            ("pain", "open", side, one.name.as_str())
         }
         Kind::Must { beats, past } => {
             if let Some(due) = beats {
                 facts.push(fact(words, "asked:beats", timed(*due, "dated")));
             }
-            ("must", "must", past.then_some("past"))
+            let mut side = vec!["must"];
+            side.extend(past.then_some("past"));
+            // Its words are its session's, so what's copied for him to
+            // say to its seat is the key that session knows it by.
+            let key = one.id.strip_prefix("must:").unwrap_or(&one.id);
+            ("must", "must", side, key)
         }
     };
     let side: Vec<Value> = side
@@ -397,16 +442,16 @@ fn row(one: &Open, seats: &Seats<'_>, words: &Words) -> Value {
         .collect();
     // Return talks to the seat, which the shell does through Agents and
     // drops where no session of the seat is there to hear it, so the act
-    // after, copying the words to say to it, is always there.
+    // after, copying what to say to it, is always there.
     let mut acts = Vec::new();
     if !one.owner.is_empty() {
         acts.push(json!({"key": "verb:agent:talk", "ask": {"ask": "talk", "address": one.owner}}));
     }
-    acts.push(json!({"key": "verb:copy", "copy": one.name}));
+    acts.push(json!({"key": "verb:copy", "copy": copied}));
     let parent = seat_key(&one.owner);
     let mut row = json!({
         "key": format!("{parent}:{}", one.id),
-        "thing": format!("{kind}:{}:{}", one.owner, one.id),
+        "thing": format!("{kind}:{}:{}", slug(&one.owner), one.id),
         "place": PLACE,
         "kind": kind,
         "parent": parent,

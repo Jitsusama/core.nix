@@ -48,7 +48,7 @@ pub use card::{
     CoreHold, HELD_BY_A_HOLD, Hold, LIFTED_FOR, card_if_fresh, card_median, commit_to_merge,
     hold_file_unread, hold_unread, merge_to_on,
 };
-pub use carried::{carried, world_here};
+pub use carried::{WORLD_HERE, carried, world_here};
 #[cfg(test)]
 pub use cells::cells;
 pub use cells::{Quest, cells_since, handed_on, mapped, mid_resume, quest, resuming};
@@ -60,7 +60,7 @@ pub use misses::{
     checked_beside, findings, forget_unfixed, held, held_for_good, held_unseen, hosts_resumed,
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
-pub use pains::{keeper, pains, summary};
+pub use pains::{PAINS_OPEN, keeper, pains, summary};
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
 
 const DAY: i64 = 86_400;

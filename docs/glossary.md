@@ -232,7 +232,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | release | giving back a tree one holds | prune, reap | `work release`; `quest tree-release` |
 | tidy | reporting which trees on the machine are spent, removing nothing | | `work tidy` |
 | reclaim | taking back the trees nobody owns | | `work reclaim` |
-| tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own once 86 to 101 minutes past the last sweep, or past that rest by its second unit, pi-sweep-now, started by hand, once the machine has room, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `pi-sweep-now`, `jitsusama.pi.sweep` |
+| tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own once 86 to 101 minutes past the last sweep, or past that rest by its second unit, pi-sweep-now, started by hand, once the machine has room, whose run the timer's waits for, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `pi-sweep-now`, `jitsusama.pi.sweep` |
 | scratch folder | a quest's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
@@ -254,10 +254,10 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
-| Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, and each inside in his own words; no row says a date to meet | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
-| order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by; no date ranks anything | | `jitsusama.cadence.order` |
-| rank | one step of the order: its name, and what it covers; a late line says the rank it is of | | `--rank` |
-| cover | what a rank takes in: the start of a finding's key, or an address his owner lines lay one to | | `covers` |
+| Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
+| order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by and Asked For lists its sessions by; no date ranks anything | | `jitsusama.cadence.order` |
+| rank | one step of the order: its name, and what it covers; a late line says the rank it is of, and so does a session's drawer in Asked For | | `--rank` |
+| cover | what a rank takes in: the start of a finding's key, or an address, which is the owner his owner lines lay a finding to and the session a row of Asked For is for | | `covers` |
 | AI proxy | the service a work machine's model calls go through, whose feed gives spend-watch its bill | model gateway, LLM gateway, LLM proxy | |
 | Claude plan | Joel's Claude subscription, whose allowances stop turns when spent | subscription | `claude-plan` |
 | allowance | how much of a budget one window allows: a share of a Claude plan's five hours or week, or dollars of the AI proxy's week | limit | `5h`, `wk` |
