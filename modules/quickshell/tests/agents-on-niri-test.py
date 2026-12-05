@@ -4886,7 +4886,7 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
 
 
 # The sessions that come while the launcher's shut, more than a frame wraps, each named for a
-# tree so a word typed finds one alone; and how many rows a frame wraps (WrapAhead.js's EACH).
+# tree so a word typed finds one alone.
 GROVES = (
     "Alder",
     "Birch",
@@ -4899,7 +4899,6 @@ GROVES = (
     "Ironwood",
     "Juniper",
 )
-WRAPPED_A_FRAME = 8
 
 
 def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
@@ -4909,9 +4908,11 @@ def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
 
     Wrapped all in the one frame after home was drawn, the rows that moved while it was shut held
     20 to 86 ms of eight of Joel's openings (his journal, 2026-12-03 and 04). The shell says each
-    frame's count once the last is wrapped, so this holds counts and no time: none past eight,
-    every frame but the last full, and the word typed after them makes no row. Last in the file,
-    and its sessions taken away again, so no other case counts them.
+    frame's count and the frame it ran in once the last is wrapped, as `8@101 8@102 4@103 of 20
+    at most 8`, so this holds counts and no time: no share past what a frame takes, each in a
+    frame of its own after the one before, or on the fallback's timer where no frame came, and
+    the word typed after them makes no row. Last in the file, and its sessions taken away again,
+    so no other case counts them.
     """
     frames: list[str] = []
 
@@ -4932,12 +4933,18 @@ def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
         shell.launcher_ready()
         shell.reported("agents wrapped ahead: ", wrapped, since)
         assert "left" not in frames, f"the frames stopped at home with rows owed: {frames}"
-        counts = [int(count) for count in frames]
-        assert sum(counts) >= len(GROVES), f"the frames wrapped fewer rows than came: {counts}"
-        assert all(count == WRAPPED_A_FRAME for count in counts[:-1]), (
-            f"a frame before the last wrapped other than {WRAPPED_A_FRAME} rows: {counts}"
+        shares = [share.split("@") for share in frames if "@" in share]
+        counts, most = [int(count) for count, _ in shares], int(frames[-1])
+        assert sum(counts) >= len(GROVES), f"the frames wrapped fewer rows than came: {frames}"
+        assert len(counts) > 1, f"every row was wrapped in one frame: {frames}"
+        assert all(0 < count <= most for count in counts), f"a frame wrapped too many: {frames}"
+        # A share run by neither a frame nor the fallback says "?", as one run inside another's
+        # turn would.
+        assert all(at == "timer" or at.isdigit() for _, at in shares), (
+            f"a share ran outside any frame: {frames}"
         )
-        assert 0 < counts[-1] <= WRAPPED_A_FRAME, f"the last frame wrapped too many: {counts}"
+        drawn = [int(at) for _, at in shares if at != "timer"]
+        assert drawn == sorted(set(drawn)), f"two shares ran in one frame: {frames}"
         made_settled(shell)
         opened = made_by_agents(shell)
         shell.type_in("juniper", selecting="Juniper Grove Quest")
