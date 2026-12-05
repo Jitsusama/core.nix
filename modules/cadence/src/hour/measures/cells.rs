@@ -1818,13 +1818,12 @@ pub(super) mod tests {
                  · PARENT",
             ],
             "a parent's children weren't one line to its cell, a driving one saying so, \
-             one benched, put off, \
-             ended or in a move was among them, or a subquest, a sidequest or one \
-             naming its parent in another case wasn't; a quest whose name a cell at \
-             work keeps, in any case or as its own address, counted, or one an ended \
-             cell or one on a machine the node lost keeps didn't; or a quest written \
-             within half an hour, or a minute ahead, counted, or one at or past them \
-             didn't"
+             one benched, put off, ended or in a move was among them, or a subquest, a \
+             sidequest or one naming its parent in another case wasn't; a quest whose \
+             name a cell at work keeps, in any case or as its own address, counted, or \
+             one an ended cell or one on a machine the node lost keeps didn't; or a \
+             quest written within half an hour, or a minute ahead, counted, or one at \
+             or past them didn't"
         );
         assert_eq!(
             measure(&all, UNTAKEN).now,
@@ -2547,8 +2546,9 @@ pub(super) mod tests {
              first of two keeping it on one, passed the cell keeping an ended cell's name \
              on that cell's quest or a sidequest beneath it, whatever case its README \
              names its parent in, took one on a subquest there, on a sidequest of \
-             another quest or two beneath, went to a cell on no quest, or missed a name kept, or a quest \
-             climbed from, in another case; or an ended cell kept a name, or split one"
+             another quest or two beneath, went to a cell on no quest, or missed a name \
+             kept, or a quest climbed from, in another case; or an ended cell kept a \
+             name, or split one"
         );
     }
 
