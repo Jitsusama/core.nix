@@ -280,13 +280,19 @@ impl Holdings {
         self.lock().uncounted_said.rose(session, [uncounted, 0])
     }
 
-    /// Whether a watch that left just now, as its first state was
-    /// read, is to be said, and how many went unsaid since the last
-    /// ([`watch::Left::says`]): once a minute a node, whatever the
-    /// sessions, so a worker that opens watches and leaves them fills
-    /// no log.
-    fn watch_left(&self) -> Option<u64> {
-        (self.lock().watches_left).says(std::time::Instant::now())
+    /// What is said of a watch for `session` that left just now, as
+    /// its first state was read ([`watch::Left::says`]): once a minute
+    /// a node, whatever the sessions, so a worker that opens watches
+    /// and leaves them fills no log.
+    fn watch_left(&self, session: &str) -> watch::Leaving {
+        (self.lock().watches_left).says(tokio::time::Instant::now(), session)
+    }
+
+    /// How many watches left unsaid in the minute now over since a
+    /// line was last said, and the session of the last of them, if
+    /// any did ([`watch::Left::over`]).
+    fn watches_left_unsaid(&self) -> Option<(u64, String)> {
+        (self.lock().watches_left).over(tokio::time::Instant::now())
     }
 
     /// What connection `id` holds.
