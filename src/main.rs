@@ -469,7 +469,9 @@ enum Action {
     /// a path that ended never again and one that didn't at a gap that
     /// doubles from a minute to a day, and prints what it did as a JSON
     /// line a kind. It ends badly where a record can't be read, or its
-    /// node refused a build or didn't answer. A timer runs it.
+    /// node refused a build or didn't answer, which says how this run
+    /// went and not where the machine stands. A timer runs it, started
+    /// as its node is.
     #[command(after_help = "Example:\n  mycelium follow --records /run/takes")]
     Follow {
         /// The folder the records are in.
@@ -1911,7 +1913,8 @@ struct OwnNode<'a>(&'a Path);
 
 impl mycelium::follow::Node for OwnNode<'_> {
     fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
-        match Client::connect(self.0)?.ask(&Request::Machine)? {
+        let within = mycelium::follow::ANSWERS_WITHIN;
+        match Client::connect_within(self.0, within)?.ask(&Request::Machine)? {
             Ok(Response::Machine(machine)) => {
                 // A fact that isn't how a take ended says nothing of one.
                 let taken = machine
@@ -1936,7 +1939,8 @@ impl mycelium::follow::Node for OwnNode<'_> {
             path: take.path.clone(),
             from: None,
         };
-        match Client::connect(self.0)?.ask(&request)? {
+        let within = mycelium::follow::TAKES_WITHIN;
+        match Client::connect_within(self.0, within)?.ask(&request)? {
             Ok(Response::Taken(said)) => {
                 let taken = serde_json::from_value(said).map_err(io::Error::other)?;
                 Ok(Answered::Taken(taken))
@@ -1951,11 +1955,18 @@ impl mycelium::follow::Node for OwnNode<'_> {
 /// ([`mycelium::follow`]), printing what it did with each kind as a
 /// line and ending badly where any failed.
 fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<ExitCode> {
-    let program = std::env::current_exe().and_then(std::fs::canonicalize);
+    let state = place::state();
+    // What the node's link names is what starts it; with no link, this
+    // program is taken to be started as its node is.
+    let started_from = mycelium::take::pointed::named(&mycelium::take::links_in(&state));
+    let program = || {
+        let program = std::env::current_exe().and_then(std::fs::canonicalize);
+        program.ok().as_deref().and_then(mycelium::follow::build)
+    };
     let given = mycelium::follow::Given {
         records,
-        kept: kept.unwrap_or_else(|| place::state().join("followed")),
-        own: program.ok().as_deref().and_then(mycelium::follow::build),
+        kept: kept.unwrap_or_else(|| state.join("followed")),
+        own: started_from.or_else(program),
         now: jiff::Timestamp::now(),
     };
     let lines = mycelium::follow::follow(&given, &mut OwnNode(socket))?;

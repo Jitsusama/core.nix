@@ -9,35 +9,51 @@
 //! again that ended. A timer runs it, so no session's turn and no
 //! person's hand is in a machine's way to a build.
 //!
-//! A record is believed in nothing but which path it names. The node
-//! takes a path only where a key its nix trusts signed it and all it
-//! needs, and a build of mycelium only where its one key signed it and
-//! it is no older than the build it runs ([`crate::take`]), so a record
-//! written by the wrong hand names at worst a build the node refuses.
+//! A record is believed in nothing but which path it names: its `sha`
+//! is its writer's word, kept and printed as said. What the node takes
+//! of a path is the node's to judge ([`crate::take`]). A build of
+//! mycelium it takes only where its one key signed it and it is no
+//! older than the build it runs, so a record written by the wrong hand
+//! names at worst a build the node refuses. A harness it takes where
+//! any key its nix trusts signed the path and all it needs: whoever
+//! writes that record chooses which such path every machine following
+//! it takes, an older harness among them.
 //!
 //! What a run does with a kind, the first of these that holds:
 //!
 //! 1. No record names one, or its record can't be read: nothing, and
 //!    the second fails the run.
-//! 2. The node's `taken` fact says how a take of that path ended, no
-//!    earlier than the follower last asked: that ending is kept, and
-//!    nothing is asked. A take asked by hand is followed so.
-//! 3. An ending is kept already: nothing. The four endings a fact says
-//!    ([`ENDINGS`]) are each the last word on a path.
-//! 4. The node said it restarts on the build, within
-//!    [`SETTLES_WITHIN`]: nothing, and the run ends there, since a
-//!    build on trial may yet be pointed back.
-//! 5. The record names the build of mycelium this program is: nothing.
-//! 6. It was asked and refused, or not answered, less than a gap ago:
+//! 2. The node doesn't say which machine this is: the run fails, but
+//!    where what is kept says the node restarts on the build (4),
+//!    which is nothing, and the run ends there.
+//! 3. The node's `taken` fact says how a take of that path ended, no
+//!    earlier than what is kept and other than it: that ending is
+//!    kept, and nothing is asked. A take asked by hand is followed so,
+//!    and is how a path that ended is tried again.
+//! 4. An ending is kept already: nothing. The four endings a fact says
+//!    ([`ENDINGS`]) are each the last word on a path until its node
+//!    says a newer.
+//! 5. The node said it restarts on the build, or went before it
+//!    answered a take of mycelium, within [`SETTLES_WITHIN`]: nothing,
+//!    and the run ends there, since a build on trial may yet be
+//!    pointed back.
+//! 6. The record names the build of mycelium this machine's node is
+//!    started from: nothing.
+//! 7. It was asked and refused, or not answered, less than a gap ago:
 //!    nothing. The gap is a minute after the first ask and doubles
-//!    with each to a day ([`gap`]), so a build a machine can't take
-//!    costs it a few asks a day and a cache that was away is asked
-//!    again soon.
-//! 7. Otherwise the node is asked, and its answer kept.
+//!    with each to a day ([`gap`]), counted from when the ask began,
+//!    so a build a machine can't take costs it a few asks a day and a
+//!    cache that was away is asked again soon.
+//! 8. Otherwise the ask is kept, the node is asked, and its answer
+//!    kept. Nothing is asked that couldn't first be kept.
 //!
-//! A record that names another path starts again from nothing.
+//! What is kept is one path a kind: a record that names another path
+//! starts again from nothing, and so does one that names the first
+//! again after.
 
+use std::fs::DirBuilder;
 use std::io;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -58,8 +74,23 @@ pub const REFUSED: &str = "refused";
 /// How an ask is kept whose answer never came.
 pub const UNANSWERED: &str = "unanswered";
 
+/// How an ask is kept before its node is asked, and stays kept where
+/// the run ended before its answer was.
+pub const ASKED: &str = "asked";
+
+/// How long the node has to say which machine this is.
+pub const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+
+/// How long the node has to answer a take, past every bound it keeps
+/// on one itself: each of nix's commands a quarter hour, and the
+/// harness's unit a quarter hour more ([`crate::take`]).
+pub const TAKES_WITHIN: Duration = Duration::from_secs(90 * 60);
+
+/// Why nothing is asked of a build its node may be on trial on.
+const WAITS: &str = "its node hasn't said how its start on it ended";
+
 /// The endings a machine's `taken` fact says, each the last word on a
-/// path: it is never asked again.
+/// path until its node says a newer: the follower never asks it again.
 pub const ENDINGS: [&str; 4] = [TOOK, POINTED_BACK, UNPROVED, LET_GO];
 
 /// How long a node that said it restarts on a build has to say how
@@ -93,15 +124,16 @@ pub struct Record {
 pub struct Followed {
     /// Which build it is.
     pub kind: Kind,
-    /// The commit it was built from, as its record said.
+    /// The commit it was built from, as its record said and nothing
+    /// checked.
     pub sha: String,
     /// Its store path.
     pub path: PathBuf,
     /// How many times the node was asked to take it.
     pub asks: u32,
-    /// How the last ask ended: one of [`ENDINGS`], or
-    /// [`RESTARTING`], [`REFUSED`] or [`UNANSWERED`], after which it is
-    /// asked again.
+    /// How the last ask ended: one of [`ENDINGS`], or [`RESTARTING`],
+    /// [`REFUSED`], [`UNANSWERED`] or [`ASKED`], after which it is asked
+    /// again.
     pub ended: String,
     /// Why, where it didn't take.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,8 +176,9 @@ pub struct Given {
     /// The follower's own folder, where it keeps a kind's as
     /// `KIND.json`.
     pub kept: PathBuf,
-    /// The build of mycelium this program is, as its store path, where
-    /// it runs from one.
+    /// The build of mycelium this machine's node is started from, as
+    /// its store path: what the node's link names, or with no link the
+    /// build this program runs from, where it runs from one.
     pub own: Option<PathBuf>,
     /// The time of the run.
     pub now: jiff::Timestamp,
@@ -266,8 +299,8 @@ pub fn build(program: &Path) -> Option<PathBuf> {
 ///
 /// # Errors
 ///
-/// Where the node doesn't say which machine this is, or what the run
-/// did can't be kept.
+/// Where the node doesn't say which machine this is and nothing kept
+/// says it restarts, or what the run does can't be kept.
 pub fn follow(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
     let mut lines = Vec::new();
     let mut here = None;
@@ -284,14 +317,24 @@ pub fn follow(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
                 continue;
             }
         };
+        let kept = kept(&given.kept, &record)?;
+        let kept = kept.as_ref();
         // Asked once, and only where a record names a build.
         if here.is_none() {
-            here = Some(node.machine()?);
+            match node.machine() {
+                Ok(said) => here = Some(said),
+                // A node that restarts on this build is down a while.
+                Err(_) if on_trial(kept, given.now) => {
+                    lines.push(Line::nothing(&record, kept, WAITS.to_owned()));
+                    break;
+                }
+                Err(error) => return Err(error),
+            }
         }
         let Some((machine, taken)) = &here else {
             continue;
         };
-        let (line, on) = one(given, node, (machine, taken.as_ref()), &record)?;
+        let (line, on) = one(given, node, (machine, taken.as_ref()), (&record, kept))?;
         lines.push(line);
         if !on {
             break;
@@ -300,19 +343,27 @@ pub fn follow(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
     Ok(lines)
 }
 
-/// Follows `record` on `machine`, whose `taken` fact is the second of
-/// the pair: what the run did, and whether it goes on to the next
-/// kind.
+/// Whether what is `kept` says the node may be on trial on the build
+/// at `now`: it said it restarts on it, or an ask of mycelium was kept
+/// and no answer after, less than [`SETTLES_WITHIN`] ago.
+fn on_trial(kept: Option<&Followed>, now: jiff::Timestamp) -> bool {
+    kept.is_some_and(|kept| {
+        let unsettled =
+            kept.ended == RESTARTING || (kept.kind == Kind::Mycelium && kept.ended == ASKED);
+        unsettled && since(&kept.at, now).is_some_and(|since| since < SETTLES_WITHIN)
+    })
+}
+
+/// Follows `record`, of whose path `kept` is kept, on `machine`, whose
+/// `taken` fact is the second of the pair: what the run did, and
+/// whether it goes on to the next kind.
 fn one(
     given: &Given,
     node: &mut dyn Node,
     (machine, taken): (&str, Option<&Taken>),
-    record: &Record,
+    (record, kept): (&Record, Option<&Followed>),
 ) -> io::Result<(Line, bool)> {
-    let kept = kept(&given.kept, record)?;
-    let kept = kept.as_ref();
-    let ended = kept.is_some_and(|kept| ENDINGS.contains(&kept.ended.as_str()));
-    if !ended && let Some(said) = taken.filter(|said| speaks(said, record, kept)) {
+    if let Some(said) = taken.filter(|said| speaks(said, record, kept)) {
         let followed = Followed {
             asks: kept.map_or(0, |kept| kept.asks),
             ended: said.ended.clone(),
@@ -324,21 +375,21 @@ fn one(
         return Ok((Line::of(Did::Settled, &followed), true));
     }
     let nothing = |why: String| Line::nothing(record, kept, why);
-    // How long ago the last ask was; an ask whose time can't be read,
-    // or is yet to come, was long ago.
-    let since = kept.and_then(|kept| since(&kept.at, given.now));
     if let Some(kept) = kept {
-        if ended {
+        if ENDINGS.contains(&kept.ended.as_str()) {
             return Ok((nothing(format!("it {} here", kept.ended)), true));
         }
-        if kept.ended == RESTARTING && since.is_some_and(|since| since < SETTLES_WITHIN) {
-            let why = "its node hasn't said how its start on it ended";
-            return Ok((nothing(why.to_owned()), false));
+        if on_trial(Some(kept), given.now) {
+            return Ok((nothing(WAITS.to_owned()), false));
         }
     }
     if record.kind == Kind::Mycelium && given.own.as_deref() == Some(record.path.as_path()) {
-        return Ok((nothing("this machine runs it".to_owned()), true));
+        let why = "this machine's node is started from it";
+        return Ok((nothing(why.to_owned()), true));
     }
+    // How long ago the last ask was; an ask whose time can't be read,
+    // or is yet to come, was long ago.
+    let since = kept.and_then(|kept| since(&kept.at, given.now));
     if let Some(kept) = kept
         && since.is_some_and(|since| since < gap(kept.asks))
     {
@@ -351,23 +402,38 @@ fn one(
         path: record.path.clone(),
     };
     let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
+    // Kept before the node is asked: an ask that can't be kept would be
+    // asked again each run, and a run that ends before the answer is
+    // kept leaves this to say the build was asked.
+    let asked = Followed {
+        asks: kept.map_or(0, |kept| kept.asks).saturating_add(1),
+        ended: ASKED.to_owned(),
+        at: now.to_string(),
+        ..fresh(record)
+    };
+    keep(&given.kept, &asked)?;
     let (ended, why, at, on) = match node.take(machine, &take) {
         Ok(Answered::Taken(taken)) => {
             let on = taken.ended != RESTARTING;
             (taken.ended, taken.why, taken.at, on)
         }
         Ok(Answered::Refused(why)) => (REFUSED.to_owned(), Some(why), now.to_string(), true),
+        // A node asked to take mycelium stops itself to start on it,
+        // and may go before its answer crosses.
+        Err(error) if record.kind == Kind::Mycelium => {
+            let why = format!("its node went before it answered: {error}");
+            (RESTARTING.to_owned(), Some(why), now.to_string(), false)
+        }
         Err(error) => {
             let why = Some(error.to_string());
             (UNANSWERED.to_owned(), why, now.to_string(), false)
         }
     };
     let followed = Followed {
-        asks: kept.map_or(0, |kept| kept.asks).saturating_add(1),
         ended,
         why,
         at,
-        ..fresh(record)
+        ..asked
     };
     keep(&given.kept, &followed)?;
     Ok((Line::of(Did::Asked, &followed), on))
@@ -387,17 +453,21 @@ fn fresh(record: &Record) -> Followed {
 }
 
 /// Whether `said`, a machine's `taken` fact, is how a take of
-/// `record`'s path ended, no earlier than the follower last asked it:
-/// a fact from before that ask is of another take of the same path.
+/// `record`'s path ended, no earlier than what is `kept` of it and
+/// other than it: a fact from before the follower last asked is of
+/// another take of the same path, and the ending kept already is said
+/// once.
 fn speaks(said: &Taken, record: &Record, kept: Option<&Followed>) -> bool {
     let read = |at: &str| at.parse::<jiff::Timestamp>().ok();
-    let since_asked = kept
+    let since_kept = kept
         .and_then(|kept| read(&kept.at))
-        .is_none_or(|asked| read(&said.at).is_some_and(|ended| ended >= asked));
+        .is_none_or(|kept| read(&said.at).is_some_and(|ended| ended >= kept));
+    let is_kept = kept.is_some_and(|kept| kept.ended == said.ended && kept.at == said.at);
     said.kind == record.kind
         && said.path == record.path
         && ENDINGS.contains(&said.ended.as_str())
-        && since_asked
+        && since_kept
+        && !is_kept
 }
 
 /// How long before `now` the time `at` says was; none where it says no
@@ -445,9 +515,12 @@ fn kept(folder: &Path, record: &Record) -> io::Result<Option<Followed>> {
 }
 
 /// Keeps `followed` in `folder` as its kind's, whole, making the
-/// folder where it isn't there.
+/// folder where it isn't there, as this account's alone.
 fn keep(folder: &Path, followed: &Followed) -> io::Result<()> {
-    std::fs::create_dir_all(folder)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
     let mut line = serde_json::to_vec(followed)?;
     line.push(b'\n');
     Folder::open(folder, &[])?.write_whole(&format!("{}.json", followed.kind), &line)
