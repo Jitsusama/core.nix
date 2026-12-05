@@ -1840,12 +1840,18 @@ const MADE: Awaited = Awaited {
     then: "so it is let go",
 };
 
-/// A machine started again, which keeps what its lanes left there.
+/// A machine started again, which no start's failing lets go: it stands
+/// as any machine the node keeps does.
 const STARTED_AGAIN: Awaited = Awaited {
     was: "was started again",
     isnt: "doesn't take the work now",
-    then: "so it is left running",
+    then: "and is kept as it stands",
 };
+
+/// The answer to one asking of a provider to start a machine again, once
+/// it came and when, as each start waiting on it reads it
+/// ([`Shared::started_again`]).
+type StartedAgain = watch::Receiver<Option<(Result<(), String>, tokio::time::Instant)>>;
 
 /// How long a start on a machine just made is given to answer: the first
 /// start there readies what its node runs it with, and on 25 November one
@@ -4470,6 +4476,11 @@ struct Inner {
     /// ([`passes_over`]), and no agent's start passes it over for the
     /// person's; kept only while the node runs.
     passed_over: HashMap<(String, bool), (i64, String)>,
+    /// Each machine whose provider this node last asked to start it
+    /// again, by name, with the asking's answer, so starts that would take
+    /// it meanwhile share the one asking ([`Shared::started_again`]); kept
+    /// only while the node runs.
+    starting_again: HashMap<String, StartedAgain>,
     /// When this node first heard each kit its machines carry, so work
     /// needing a cloud machine goes first to the newest.
     kits: placement::Kits,
@@ -12688,9 +12699,10 @@ impl<S: Store> Shared<S> {
     /// One that costs is started only for a start that may cost. Where
     /// none is started, answers why not, if one would have done, for the
     /// refusal of what is tried next to say: that it costs, that its
-    /// provider is no longer asked, or its provider's refusal. One
-    /// started is never let go for want of a start, since what its lanes
-    /// left there is why it was kept.
+    /// provider is no longer asked, or its provider's refusal. Starts it
+    /// would take meanwhile share one asking ([`Self::started_again`]).
+    /// One started is never let go for want of a start: it stands as any
+    /// machine the node keeps does.
     async fn start_on_stopped(
         &self,
         asked: &Start,
@@ -12711,7 +12723,7 @@ impl<S: Store> Shared<S> {
         let named = |need: &Need| matches!(need, Need::Machine(_));
         let named = asked.work.needs.iter().any(named);
         let mut why_not = None;
-        for mut made in stopped {
+        for made in stopped {
             let machine = made.machine.clone();
             if !admits.takes(made.asker.as_deref(), rooms.contains(&machine), named) {
                 continue;
@@ -12731,28 +12743,76 @@ impl<S: Store> Shared<S> {
                 ));
                 continue;
             };
-            match made::start_again(&provider, &made.place, &who.told).await {
-                Ok(()) => {
-                    said!(
-                        "{machine} was stopped and would take a start asked now, so its \
-                         provider started it again for {}",
-                        who.told
-                    );
-                    made.provider = provider;
-                    // Nothing is told on this Notify, so it is never let go
-                    // as unwanted. The loop runs as long as the node answers.
-                    let _ = self.to_dial.send((made.clone(), Arc::new(Notify::new())));
+            let mut going = self.started_again(&made, provider, who.told.clone());
+            let answer = match going.wait_for(Option::is_some).await {
+                Ok(answer) => answer.as_ref().map(|(answer, _)| answer.clone()),
+                Err(_) => None,
+            };
+            match answer {
+                Some(Ok(())) => {
                     let started =
                         self.start_once_linked(asked.clone(), &made, fence, &STARTED_AGAIN);
                     return Ok(started.await);
                 }
-                Err(refused) => {
-                    said!("{machine} wasn't started again: {refused}");
+                Some(Err(refused)) => {
                     why_not = Some(format!("{machine} wasn't started again: {refused}"));
                 }
+                // Its asking ended with no answer, as the node stops.
+                None => why_not = Some(format!("{machine} wasn't started again")),
             }
         }
         Err(why_not)
+    }
+
+    /// The one asking of `made`'s provider, `provider`, to start it again
+    /// that every start it would take meanwhile shares, begun for `asker`
+    /// where none is going nor ended well within [`LINKED_WITHIN`], the
+    /// time such a machine's link is waited for. A provider starts a
+    /// machine once and refuses it while it is starting, so of a cell's
+    /// starts asked together each asking for itself sent all but the first
+    /// on to a make. It runs apart from the start that began it, so an
+    /// asker that gives up neither ends the program as it starts the
+    /// machine nor leaves one started undialled: once it ends well the
+    /// node's loop is told to dial `made`, once.
+    fn started_again(&self, made: &Made, provider: String, asker: String) -> StartedAgain {
+        let mut inner = self.lock();
+        if let Some(going) = inner.starting_again.get(&made.machine) {
+            let stands = match &*going.borrow() {
+                None => true,
+                Some((answer, at)) => answer.is_ok() && at.elapsed() < LINKED_WITHIN,
+            };
+            if stands {
+                return going.clone();
+            }
+        }
+        let (answered, going) = watch::channel(None);
+        inner
+            .starting_again
+            .insert(made.machine.clone(), going.clone());
+        let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        tokio::spawn(async move {
+            let machine = made.machine.clone();
+            said!(
+                "{machine} is stopped and would take a start asked now, so {provider} is \
+                 asked to start it again for {asker}"
+            );
+            let answer = made::start_again(&provider, &made.place, &asker).await;
+            match &answer {
+                Ok(()) => {
+                    said!("{machine} was started again by its provider");
+                    made.provider = provider;
+                    // Nothing is told on this Notify, so it is never let go
+                    // as unwanted. The loop runs as long as the node answers.
+                    let _ = to_dial.send((made, Arc::new(Notify::new())));
+                }
+                // Quoted, since they are its provider's words.
+                Err(refused) => {
+                    said!("{machine} wasn't started again: {}", refused.escape_debug());
+                }
+            }
+            answered.send_replace(Some((answer, tokio::time::Instant::now())));
+        });
+        going
     }
 
     /// Starts `asked`, asked at `at`, on `machine`, where placement chose
