@@ -7437,6 +7437,32 @@ mod tests {
         );
     }
 
+    // A reader's attachments are given by name, and only to a machine
+    // left to read: never with the writing, which sends them anyway,
+    // nor by a share that says nothing of what the machine may do.
+    #[test]
+    fn a_share_gives_the_attachments_only_to_a_machine_left_to_read() {
+        use clap::error::ErrorKind;
+        let asked = |words: &[&str]| {
+            let share = ["mycelium", "share", "QEST-20261112-HARBOR"];
+            let to = ["--to", "tern", "--wait"];
+            Command::try_parse_from([share.as_slice(), to.as_slice(), words].concat())
+                .map(|parsed| matches!(parsed.action, Some(Action::Share(_))))
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(asked(&["--read", "--attachments"]), Ok(true));
+        assert_eq!(
+            asked(&["--attachments"]),
+            Err(ErrorKind::MissingRequiredArgument),
+            "the attachments are given with --read"
+        );
+        assert_eq!(
+            asked(&["--write", "--attachments"]),
+            Err(ErrorKind::ArgumentConflict),
+            "and never with the writing"
+        );
+    }
+
     #[test]
     fn a_send_proposes_only_in_answer_to_something() {
         let asked = "1793046604647-KESTRL-7-1";
