@@ -514,10 +514,19 @@ fn kept_in(keeps: &Path, faults: &mut Faults) -> BTreeMap<String, String> {
 /// to be gone, where it isn't: its record is a file that is there and
 /// can't be read, as where the node is out of open files, or reads now
 /// and is held at a second look, as one a fault that has passed kept
-/// from the first. `again` is that look, taken once a sweep. What is
-/// there and is no plain file is no record, so a folder or a link left
-/// there keeps nothing standing.
+/// from the first, or is longer than a record is read, as one a
+/// holder that runs may have written. `again` is that look, taken
+/// once a sweep. What is there and is no plain file is no record, so
+/// a folder, a link, a pipe or a socket left there keeps nothing
+/// standing: it is looked at by its name first, which takes no open
+/// file and says what is there on any kernel. The record is then
+/// opened without waiting and through no link, and none of it is read
+/// here, so nothing put at its name since holds up the sweep (rounds
+/// 000093, 000098): the second look reads it, as far as a record
+/// goes, with this one's file closed.
 fn may_stand(dir: &Path, id: &str, again: &mut Option<BTreeSet<String>>) -> Option<String> {
+    use rustix::fs::{Mode, OFlags};
+    use rustix::io::Errno;
     let record = dir.join(format!("{id}.json"));
     match fs::symlink_metadata(&record) {
         Ok(meta) if meta.is_file() => {}
@@ -525,19 +534,34 @@ fn may_stand(dir: &Path, id: &str, again: &mut Option<BTreeSet<String>>) -> Opti
         Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
         Err(error) => return Some(format!("its record couldn't be looked at: {error}")),
     }
-    match fs::read(&record) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => Some(format!("its record is there and couldn't be read: {error}")),
-        Ok(_) => again
-            .get_or_insert_with(|| {
-                crate::hold::held(dir)
-                    .into_iter()
-                    .map(|one| one.id)
-                    .collect()
-            })
-            .contains(id)
-            .then(|| "it is read as held at a second look".to_owned()),
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let looked = match rustix::fs::open(&record, flags, Mode::empty()) {
+        Ok(file) => fs::File::from(file).metadata(),
+        // Gone, or a link put there, since it was looked at.
+        Err(Errno::NOENT | Errno::LOOP) => return None,
+        Err(error) => {
+            let error = io::Error::from(error);
+            return Some(format!("its record is there and couldn't be read: {error}"));
+        }
+    };
+    match looked {
+        Ok(meta) if !meta.is_file() => return None,
+        Ok(meta) if meta.len() > crate::hold::RECORD_MOST => {
+            return Some("its record is longer than is read".to_owned());
+        }
+        Ok(_) => {}
+        Err(error) => return Some(format!("its record couldn't be looked at: {error}")),
     }
+    again
+        .get_or_insert_with(|| {
+            crate::hold::held(dir)
+                .into_iter()
+                .map(|one| one.id)
+                .collect()
+        })
+        .contains(id)
+        .then(|| "it is read as held at a second look".to_owned())
 }
 
 /// Each sprout held in `folder` with the hold it sprouted from, as the
