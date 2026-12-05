@@ -17,7 +17,10 @@
 //! without a name another session holds, held back to be judged, or not
 //! taken at all, and its session hears its address on its machine all
 //! the same. One for a group no presence names still goes, since a
-//! session may hear a group its presence doesn't name. Sent to every
+//! session may hear a group its presence doesn't name. A peer's own
+//! group, or one under it, is the exception: no session of a worker's
+//! may list one, so none is ever named there, and a message for one
+//! is judged as one for that peer's address is. Sent to every
 //! worker, a message for such a peer was of use to none: each time a
 //! peer ended, or its presence was gone for a moment, every room was
 //! sent its last hour of messages. Presences cross a single
@@ -123,8 +126,10 @@ impl Members {
 /// a plain one wouldn't.
 ///
 /// It is one rule for every word, a group to the mesh or not, and a
-/// peer's own spelled as a group among them, which is matched as any
-/// group is and never by the address it names. So two words that
+/// peer's own spelled as a group among them, which over a link not a
+/// worker's is matched as any group is and never by the address it
+/// names; a worker's link judges it by that address
+/// ([`Target::for_a_worker`]). So two words that
 /// matched by their letters in lower case, as every group once was
 /// matched, still do: alike, one under the other, or a quest down
 /// another's chain ([`within`]). The quest groups a worker's stub is
@@ -160,6 +165,29 @@ impl Target {
             Some(Self::Group(group_written(to)))
         } else {
             None
+        }
+    }
+
+    /// This target as a link to a worker judges it: a peer's own
+    /// group, or one under it, is that peer's address. A worker's
+    /// session may list no such group, at its own node's socket or as
+    /// this end keeps its presence, so none is ever named there; left
+    /// a group it was known nowhere and went to every worker at once,
+    /// as a message for a peer no presence names did. The mesh sends
+    /// a peer what is sent to its own group, so it goes only where a
+    /// session of the worker's is that peer. The group of every peer,
+    /// named alone, is no one peer's and stays a group.
+    fn for_a_worker(self) -> Self {
+        let Self::Group(group) = self else {
+            return self;
+        };
+        let peer = group.strip_prefix("#peer/").map(|under| {
+            let (peer, _) = under.split_once('/').unwrap_or((under, ""));
+            peer.to_ascii_uppercase()
+        });
+        match peer {
+            Some(peer) if !peer.is_empty() => Self::Address(peer),
+            _ => Self::Group(group),
         }
     }
 }
@@ -238,7 +266,9 @@ impl Lives {
     /// a group known nowhere, or to a peer known nowhere that, where
     /// the far end is a worker, a session it sent says it is reached
     /// by, or, over a link not a worker's, to any group, or it answers
-    /// a message, as `earlier` finds it, from a peer there.
+    /// a message, as `earlier` finds it, from a peer there. A worker
+    /// is sent one for a peer's own group as it is one for that peer
+    /// ([`Target::for_a_worker`]).
     #[must_use]
     pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
         let Some(to) = body.get("to").and_then(Value::as_array) else {
@@ -254,6 +284,7 @@ impl Lives {
             if !self.worker && matches!(target, Target::Group(_)) {
                 return true;
             }
+            let target = target.for_a_worker();
             // A worker passes nothing on, so a peer known nowhere is no
             // reason to send it there, unless a session it sent says it
             // is reached by that address. A group known nowhere still

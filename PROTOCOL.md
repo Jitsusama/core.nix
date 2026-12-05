@@ -340,9 +340,16 @@ same code, each line a JSON value:
    presence or a message spells it: each `.` read as a `/`, then in
    lower case as Unicode lower-cases it, which is not case folding.
    That is one rule for every word a presence lists as a group or a
-   message is sent to as one, a group to the mesh or not, so a
-   peer's own group spelled as a group is matched as any group is,
-   never by the address it names. The rest are
+   message is sent to as one, a group to the mesh or not. A peer's
+   own group spelled as a group (`#peer/` and its address), or one
+   under it, is the one exception: a worker's session may list
+   none, so none is ever named there, and a message for one is
+   judged over a worker's link as one for that peer's address is.
+   It goes where a session of the worker's is that peer, or says it
+   is reached by that address while no presence names it, and until
+   this rule it went to every worker at once, known nowhere as a
+   group. `#peer` alone, every peer's, is judged as any group. The
+   rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
    its `addresses` or `groups`; one is judged again at once when a
@@ -943,7 +950,10 @@ Three seams shape a link:
   carried one that a session within reach lists only where a
   session of its own is kept listing it; a group no presence names
   still goes over every link, a worker's too, so the cut closes no
-  more than that. A presence is cut as it is said from then on: a record an
+  more than that. A peer's own group is no such group: with none
+  kept listing it, a message for one goes to a worker only as one
+  for that peer's address would, as the link's messages say above.
+  A presence is cut as it is said from then on: a record an
   earlier build kept stands as it was until its session is said
   again, as each is when a link begins, and one never said again
   stays out of reach and counts nowhere ten minutes on. The log
