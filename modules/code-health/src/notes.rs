@@ -17,6 +17,12 @@
 //! larger repository are read, the notes above them aren't, so each of
 //! those says what it holds only by a note or an entry of its own.
 //!
+//! A repository that keeps its tests in a tree of their own, each folder
+//! of it named for the source folder it tests, is passed the same way: a
+//! folder under a top `tests` says what it holds when the folder it
+//! mirrors does, so a note isn't asked for that would only repeat its
+//! source's.
+//!
 //! Hidden folders, such as `.github`, are passed over.
 
 use std::collections::{BTreeMap, HashMap};
@@ -109,7 +115,25 @@ impl Tree<'_> {
         } else {
             self.named_by_parent(parent, last)
         };
-        told || self.entered(folder, names)
+        told || self.mirrors_one_that_says(folder) || self.entered(folder, names)
+    }
+
+    /// Whether a folder under a top `tests` mirrors a folder that says
+    /// what it holds: the one of its path past `tests/`, in the repository
+    /// or in one of its other top folders, as `tests/core/log` mirrors
+    /// `core/log` or `lib/core/log`. A path no folder has mirrors nothing,
+    /// though a note may name it.
+    fn mirrors_one_that_says(&self, folder: &str) -> bool {
+        let Some(path) = folder.strip_prefix("tests/") else {
+            return false;
+        };
+        let says = |source: &str| self.folders.contains_key(source) && self.says(source);
+        let mut tops = self
+            .folders
+            .keys()
+            .filter(|top| !top.is_empty() && !top.contains('/'))
+            .filter(|top| **top != "tests" && !top.starts_with('.'));
+        says(path) || tops.any(|top| says(&format!("{top}/{path}")))
     }
 
     /// Whether a folder's entry, or the file beside it of its name, opens
@@ -281,6 +305,55 @@ mod tests {
             bare(&files),
             ["modules/hue", "modules/hue/tests"],
             "a tests folder was judged apart from the folder it tests"
+        );
+    }
+
+    /// A tree of tests apart from the source: each folder of it is read
+    /// by the folder it mirrors, in the repository or in a top folder of
+    /// it, and one mirroring a bare folder, no folder, or only a name a
+    /// note gives, is bare.
+    #[test]
+    fn a_folder_under_a_top_tests_says_what_it_holds_when_the_folder_it_mirrors_does() {
+        let files = [
+            file(
+                "README.md",
+                concat!(
+                    "# A package\n",
+                    "| `tests/` | the tests, by the source they prove |\n",
+                    "| `lib/` | the library |\n",
+                    "| `panels/` | the panels |\n",
+                    "| `gone/` | a folder since removed |\n",
+                ),
+            ),
+            file("panels/guard/README.md", "# The guard\n"),
+            file("panels/bare/a.ts", "\n"),
+            file("panels/bare/b.ts", "\n"),
+            file("lib/core/README.md", "# The core\n"),
+            file("lib/core/log/README.md", "# Logs\n"),
+            file("lib/wire/README.md", "# The wire\n"),
+            file("tests/panels/guard/a.test.ts", "\n"),
+            file("tests/panels/guard/b.test.ts", "\n"),
+            file("tests/panels/bare/a.test.ts", "\n"),
+            file("tests/panels/bare/b.test.ts", "\n"),
+            file("tests/core/log/a.test.ts", "\n"),
+            file("tests/core/log/b.test.ts", "\n"),
+            file("tests/lib/wire/a.test.ts", "\n"),
+            file("tests/lib/wire/b.test.ts", "\n"),
+            file("tests/lone/a.test.ts", "\n"),
+            file("tests/lone/b.test.ts", "\n"),
+            file("tests/gone/a.test.ts", "\n"),
+            file("tests/gone/b.test.ts", "\n"),
+        ];
+        assert_eq!(
+            bare(&files),
+            [
+                "panels/bare",
+                "tests/gone",
+                "tests/lone",
+                "tests/panels/bare"
+            ],
+            "a folder of tests was judged apart from the source it mirrors, or one with \
+             no source that says what it holds was passed"
         );
     }
 
