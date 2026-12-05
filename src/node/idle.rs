@@ -452,13 +452,14 @@ fn stood(was: &Session, session: &Session, at: jiff::Timestamp) -> bool {
 /// last `changed`, which its harness writes as it first writes the
 /// presence and as its session goes from idle to a run or back, and at
 /// no beat. That last is a mark only where it reads as a time no later
-/// than `at`, the node's clock, since no change the node has seen can
-/// be ahead of it. When the presence was written is no mark where any
-/// of the three reads as a time, since a beat writes it again with
-/// nothing done; where none does it is the one mark left, as its
-/// idleness is counted from it ([`idle_since`]). A harness says the
-/// first only while a run is under way and the second only once a
-/// model call has ended, so a lane idle since it started says neither.
+/// than `at`, the node's clock, since one ahead of that clock can't
+/// be trusted as when it changed. When the presence was written is no
+/// mark where any of the three reads as a time, since a beat writes it
+/// again with nothing done; where none does it is the one mark left,
+/// as its idleness is counted from it ([`idle_since`]). A harness may
+/// say the first only while a run is under way and the second only
+/// once a model call has ended, as pi's does by its owner's reading,
+/// so a lane idle since it started may say neither.
 type Marks<'a> = (Option<&'a str>, &'a Value, Option<&'a str>, Option<&'a str>);
 
 /// The [`Marks`] of `session`, read at `at`.
