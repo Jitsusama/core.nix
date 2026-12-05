@@ -1,7 +1,9 @@
 //! The tray: what each cell of this machine is told of what it senses.
 //!
 //! A receptor says what the changes under its source's cover hold now
-//! ([`Tray::found`]). The tray keeps what each holds, tells which
+//! ([`Tray::found`]), or the units of a source the machine's table
+//! says ([`Sources`](crate::sense::Sources)), each line held to its
+//! source. The tray keeps what each holds, tells which
 //! fields moved since it was last said, and cuts that for every sense
 //! that takes it into the sense's own record. A record is read only by
 //! the cell that holds its sense ([`Tray::of`]), so a cell is told of a
@@ -51,7 +53,7 @@ use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
 use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
-use crate::sense::{Event, Open, Sense, Unit};
+use crate::sense::{Event, Open, Sense, Sources, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
@@ -169,7 +171,7 @@ impl Record {
                     seq,
                     at: at.to_owned(),
                     changed: BTreeSet::new(),
-                    fields: changes::shown(&kept.fields, sense),
+                    fields: told_of(unit, &kept.fields, sense),
                 };
                 record.told.insert(unit.clone(), told);
             }
@@ -208,7 +210,7 @@ impl Record {
         let mut moved = false;
         // What a cell is told changed is cut to the fields it is shown,
         // so a change of names it isn't shown is no word to it.
-        let fields = changes::shown(&event.fields, sense);
+        let fields = told_of(unit, &event.fields, sense);
         let changed: BTreeSet<String> = event
             .changed
             .iter()
@@ -257,7 +259,7 @@ impl Record {
                     "seq": told.seq,
                     "at": told.at,
                     "changed": told.changed,
-                    "fields": shown(&told.fields),
+                    "fields": shown(unit, &told.fields),
                 })
             })
             .collect();
@@ -273,11 +275,24 @@ impl Record {
     }
 }
 
-/// `fields` as a record or the file at rest says them: a list where
-/// the field holds one, and otherwise its one value.
-fn shown(fields: &Fields) -> Value {
+/// The `fields` of `unit` as the cell holding `sense` is told them: a
+/// change's as its source shows them ([`changes::shown`]), and those
+/// of a source the table says whole, each being a kind's value.
+fn told_of(unit: &Unit, fields: &Fields, sense: &Sense) -> Fields {
+    if unit.source() == changes::SOURCE {
+        changes::shown(fields, sense)
+    } else {
+        fields.clone()
+    }
+}
+
+/// The `fields` of `unit` as a record or the file at rest says them:
+/// a list where the field holds one, as a change's failed checks do,
+/// and otherwise its one value.
+fn shown(unit: &Unit, fields: &Fields) -> Value {
+    let lists = unit.source() == changes::SOURCE;
     let shown = fields.iter().map(|(field, held)| {
-        let value = if field == changes::FAILED {
+        let value = if lists && field == changes::FAILED {
             json!(held)
         } else {
             json!(held.first())
@@ -377,9 +392,20 @@ impl Tray {
     }
 
     /// Takes `open` as the person's table of open units, the one the
-    /// node read as it started: the first given stands.
+    /// node read as it started: the first given stands. What rested
+    /// of a source the table says was read by its shape alone, the
+    /// table not yet known, so here it is let go where this table
+    /// wouldn't take it.
     pub(super) fn opened(&self, open: &Open) {
-        self.open.get_or_init(|| open.clone());
+        if self.open.set(open.clone()).is_err() {
+            return;
+        }
+        let mut held = self.lock();
+        let known = held.units.len();
+        held.units.retain(|unit, kept| {
+            unit.source() == changes::SOURCE || open.sources().keeps(unit, &kept.fields)
+        });
+        held.unrested |= held.units.len() != known;
     }
 
     /// The count the newest record moved at.
@@ -446,7 +472,7 @@ impl Tray {
         }
     }
 
-    /// Takes `lines`, what a receptor of `source` said its changes hold
+    /// Takes `lines`, what a receptor of `source` said its units hold
     /// at `now` (milliseconds since the epoch): each of a unit some
     /// sense here is of is kept, and where it moved, every sense that
     /// takes it is told. A line that is none of the source's is refused
@@ -454,15 +480,32 @@ impl Tray {
     ///
     /// # Errors
     ///
-    /// When `source` is one this node keeps nothing of, or more lines
-    /// are said at once than [`changes::MOST_AT_ONCE`].
+    /// When `source` is one this node keeps nothing of, neither
+    /// `changes` nor one the table it read says, or more lines are
+    /// said at once than [`changes::MOST_AT_ONCE`].
     pub(super) fn found(&self, source: &str, lines: &[Value], now: i64) -> Result<Found, String> {
-        if source != changes::SOURCE {
-            return Err(format!(
-                "this node keeps what a receptor finds of {} alone",
-                changes::SOURCE
-            ));
+        let said = self.open.get().map(Open::sources);
+        let table = said.filter(|said| said.says(source));
+        if source != changes::SOURCE && table.is_none() {
+            // A node whose table says no source answers as one built
+            // before a table could, word for word.
+            return Err(if said.is_some_and(|said| *said != Sources::default()) {
+                format!(
+                    "this node keeps what a receptor finds of {} and of each source its table \
+                     of senses says",
+                    changes::SOURCE
+                )
+            } else {
+                format!(
+                    "this node keeps what a receptor finds of {} alone",
+                    changes::SOURCE
+                )
+            });
         }
+        let read = |line: &Value| match table {
+            Some(table) if source != changes::SOURCE => table.said(source, line),
+            _ => changes::said(line),
+        };
         if lines.len() > changes::MOST_AT_ONCE {
             return Err(format!(
                 "at most {} lines are taken at once",
@@ -482,7 +525,7 @@ impl Tray {
         let mut full = false;
         let before = *seq;
         for line in lines {
-            let said = match changes::said(line) {
+            let said = match read(line) {
                 Ok(said) => said,
                 Err(why) => {
                     found.refuse(why);
@@ -633,7 +676,7 @@ impl Tray {
                 .map(|(unit, kept)| {
                     json!({
                         "unit": unit.to_string(),
-                        "fields": shown(&kept.fields),
+                        "fields": shown(unit, &kept.fields),
                         "ends": kept.ended,
                         "said": kept.said,
                     })

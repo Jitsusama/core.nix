@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use super::{FILE, Held, Kept, LARGEST, MOST_UNITS};
 use crate::receptor;
-use crate::sense::changes;
+use crate::sense::{changes, sources};
 
 /// The name the file is written under before it is moved over [`FILE`].
 const STAGED: &str = "sensed.json.new";
@@ -101,9 +101,10 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(resting))
 }
 
-/// What rested in `file`: the count, and each change read as a
+/// What rested in `file`: the count, each change read as a
 /// receptor's line is, so one that is none of its source's is left
-/// out; none where no file is there.
+/// out, and each unit of another source by its shape
+/// ([`sources::rested`]); none where no file is there.
 ///
 /// # Errors
 ///
@@ -140,7 +141,9 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     // ended beside it: a change may have ended by a line that said no
     // state, so that isn't judged again by the state it holds. One
     // with no such time is taken as said long ago, and goes at the
-    // next gathering.
+    // next gathering. A unit of another source is read by its shape
+    // alone, the table that says it not yet read, and judged by that
+    // table once it is ([`Tray::opened`](super::Tray::opened)).
     let units = units
         .iter()
         .take(MOST_UNITS)
@@ -148,7 +151,8 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             let mut line = rested.as_object()?.clone();
             let at = line.remove("said").and_then(|at| at.as_i64()).unwrap_or(0);
             let ended = line.remove("ends").and_then(|ends| ends.as_bool());
-            let said = changes::said(&Value::Object(line)).ok()?;
+            let said =
+                sources::rested(&line).or_else(|| changes::said(&Value::Object(line)).ok())?;
             let kept = Kept {
                 fields: said.fields,
                 ended: ended.unwrap_or(said.ends),

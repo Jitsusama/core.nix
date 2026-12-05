@@ -300,8 +300,10 @@ pub(super) fn sensing<'a>(sessions: &'a [Session], here: &str) -> Vec<(&'a Sessi
 /// What the cell at `address`, judged by `fence`, is taken to sense of
 /// what it `asked`: each sense whose unit `open` opens to a cell so
 /// fenced. A sense of any other unit is refused by its id, saying so,
-/// as is one of a change that its source can never answer
-/// ([`changes::answers`]), so no cell waits on it.
+/// as is one that its source can never answer, a change
+/// ([`changes::answers`]) or a unit of a source the table says
+/// ([`Sources::answers`](crate::sense::Sources::answers)), so no cell
+/// waits on it.
 pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
     let mut cell = Cell {
         address: address.to_owned(),
@@ -311,7 +313,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
         if open.opens(unit, fence.kind()) {
-            match unanswered(&wanted) {
+            match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
                 Some(why) => cell.refused.push(Refused { id: wanted.id, why }),
             }
@@ -331,12 +333,14 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
 }
 
 /// Why the source of what `wanted` senses can never answer it, where
-/// it is a source this node knows the fields of.
-fn unanswered(wanted: &Wanted) -> Option<String> {
+/// it is a source this node knows the fields of: its own, or one the
+/// table `open` says.
+fn unanswered(wanted: &Wanted, open: &Open) -> Option<String> {
     let sense = &wanted.sense;
-    (sense.unit().source() == changes::SOURCE)
-        .then(|| changes::answers(sense).err())
-        .flatten()
+    if sense.unit().source() == changes::SOURCE {
+        return changes::answers(sense).err();
+    }
+    open.sources().answers(sense)?.err()
 }
 
 /// What each cell among `sessions` running on `here` is taken to sense,
