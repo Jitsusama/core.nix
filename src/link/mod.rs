@@ -14967,6 +14967,108 @@ mod tests {
         frame
     }
 
+    /// The groups `store` keeps for `session`, as its presence lists
+    /// them.
+    fn groups_kept(store: &Memory, session: &str) -> Value {
+        let kept = store.presences().into_iter();
+        let kept = kept
+            .filter(|one| one.session == session)
+            .map(|one| one.body);
+        kept.map(|body| body["groups"].clone())
+            .next()
+            .expect("kept")
+    }
+
+    // The owner's review of the change that let a cloud session say to
+    // any group: a worker's own node cuts what its sessions list to the
+    // groups that count, and the home end kept whatever list the
+    // worker's node sent. A node older than the rule, or not what it
+    // says it is, listed a peer's own group for a session and was
+    // carried what is said to that peer, and a list of any length was
+    // read at every message.
+    #[tokio::test]
+    async fn a_workers_presence_is_kept_listing_the_groups_that_count_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let long = format!("#{}", "a".repeat(128));
+        let listed = json!([
+            "#harness",
+            "#Repo.Mycelium",
+            "#peer/wcjqsg",
+            "@WCJQSG",
+            "#peer.wcjqsg/x",
+            "words",
+            7,
+            long,
+            "#harness",
+            "#quest/4uhc5q"
+        ]);
+        says(&mut writing, &[with(lane(), "groups", listed)]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        assert_eq!(
+            groups_kept(&skiff, "lane01"),
+            json!(["#harness", "#repo/mycelium", "#quest/4uhc5q"]),
+            "what a worker's presence is kept listing"
+        );
+        let line = said_holding("groups for lane01").await;
+        assert!(
+            line.contains("tern listed 6 groups for lane01")
+                && line.contains("\"#peer/wcjqsg\" (a peer's own")
+                && line.contains("\"@WCJQSG\" (a peer's own")
+                && !line.contains("words"),
+            "which don't count, the first three with why: {line}"
+        );
+    }
+
+    // And only the first 64 that count are kept, groups that are no
+    // list are kept as none, and what doesn't count is said as the
+    // worker's own node says it of a session: when it is more than
+    // was last said, and nothing was said of it in the last minute.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_presence_is_kept_listing_no_more_groups_than_count() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _reading, mut writing) = home_over(skiff.clone(), true, dir.path());
+        says(&mut writing, &opening("tern")).await;
+        let many: Vec<String> = (0..72).map(|n| format!("#group{n}")).collect();
+        let said = [
+            with(lane(), "groups", json!(many[..70])),
+            with(lane_of("lane02", &["SAK9G2"]), "groups", json!("#harness")),
+        ];
+        says(&mut writing, &said).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        assert_eq!(groups_kept(&skiff, "lane01"), json!(many[..64]));
+        assert_eq!(groups_kept(&skiff, "lane02"), json!([]));
+        let line = said_holding("groups for lane01").await;
+        assert!(
+            line.contains("6 groups") && line.contains("\"#group64\" (past the first 64)"),
+            "{line}"
+        );
+        let line = said_holding("groups for lane02").await;
+        assert!(line.contains("\"#harness\" (not a list)"), "{line}");
+
+        // One more listed within the minute says nothing more; one
+        // more again once the minute is over is said.
+        let more = [with(lane(), "groups", json!(many[..71])), present("first")];
+        says(&mut writing, &more).await;
+        until(&skiff, |store| standing(store, "first")).await;
+        passes(&skiff, &mut writing, Duration::from_secs(61), "second").await;
+        let more = [with(lane(), "groups", json!(many)), present("third")];
+        says(&mut writing, &more).await;
+        until(&skiff, |store| standing(store, "third")).await;
+        let said = crate::lines::said();
+        let said: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("groups for lane01"))
+            .collect();
+        assert!(
+            said.len() == 2 && said[1].contains("8 groups"),
+            "what was said of lane01: {said:?}"
+        );
+        assert_eq!(groups_kept(&skiff, "lane01"), json!(many[..64]));
+    }
+
     /// A machine's word that `session` ended there.
     fn ends(session: &str) -> Frame {
         Frame::Ended {
