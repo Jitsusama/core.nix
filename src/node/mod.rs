@@ -27214,6 +27214,76 @@ esac
         );
     }
 
+    // KP0L6A's a74e5f48, 5 December 2026: a node kept and told its
+    // line of a carry it asked of another machine's node only once that
+    // node answered, which is after that machine asked the arrival on
+    // the machine the carry goes to; so nothing this node told could
+    // say there, in time, that it had ordered the carry.
+    #[tokio::test]
+    async fn a_carry_asked_of_another_machines_node_is_told_from_when_it_is_asked() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut tern = PlayedTern::linked_to(&store, &socket).await;
+        let skiffs = || store.told_carries().remove("skiff").unwrap_or_default();
+        let before = jiff::Timestamp::now();
+        let ask = tern.asked_to_carry(2).await;
+        let told = skiffs();
+        let [asking] = &told[..] else {
+            panic!("skiff tells of the carry by when tern is asked it: {told:?}");
+        };
+        let at = asking["at"].as_str().and_then(|at| at.parse().ok());
+        assert!(
+            at.is_some_and(|at: jiff::Timestamp| before <= at && at <= jiff::Timestamp::now()),
+            "timed by skiff's clock as it asked: {asking}"
+        );
+        let whole = json!({"at": asking["at"], "by": "person", "quest": QUEST,
+                           "from": "tern", "to": "wren", "left": false});
+        assert_eq!(
+            *asking, whole,
+            "as the person's, from where it runs to where the person asked, naming no \
+             session and not left"
+        );
+        assert!(
+            kept::heard(asking).is_none(),
+            "and an end that reads carries by their sessions passes it over"
+        );
+        // Answered by a carry of nothing skiff saw there, which keeps no
+        // line, it is told no longer.
+        let answered = tern.carried(ask, &["GHOST1"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        assert_eq!(
+            skiffs(),
+            Vec::<Value>::new(),
+            "told of no more once answered"
+        );
+        // Answered, what left is told in its place.
+        let ask = tern.asked_to_carry(3).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        let told = skiffs();
+        let [left] = &told[..] else {
+            panic!("only what tern answered went is told once it answers: {told:?}");
+        };
+        assert_eq!(
+            (&left["session"], &left["left"]),
+            (&json!("s-harbour"), &json!(true))
+        );
+        // And one tern refuses is told no longer.
+        let ask = tern.asked_to_carry(4).await;
+        assert_eq!(skiffs().len(), 2, "asked again, it is told again");
+        let reply = Err("tern carries nothing now".to_owned());
+        says(&mut tern.writing, &[link::Frame::Started { ask, reply }]).await;
+        let answered = tern.client.next().await;
+        assert!(!answered["error"].is_null(), "the carry fails: {answered}");
+        assert_eq!(
+            skiffs(),
+            vec![left.clone()],
+            "a carry refused is told no more"
+        );
+    }
+
     // #955's follow-up (259FDF08 ab702082): the file of the carries
     // asked only grew, though no line of it is told past a day.
     #[tokio::test]
