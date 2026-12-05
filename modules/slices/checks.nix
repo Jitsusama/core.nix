@@ -107,15 +107,17 @@
   # own, its template's, each prefix's up to a dash, and its type's. A
   # unit counts when it's agents.slice or a slice inside it, any of its
   # files names one as its slice or is a drop-in that can't be read, it
-  # names no slice and is a scope or written whole nowhere the check reads
-  # (its slice is then given as it starts), or it's user.slice, a user's
-  # slice or manager; a drop-in for every unit of a type counts too. Lines
-  # are read as systemd reads them, comments dropped before continuations.
-  # A drop-in there only a build could read is refused by name; a whole
-  # unit only a build could read is one a package ships, read as naming no
-  # slice. What no evaluation reads stays outside: a unit a package ships, a file
-  # written outside Nix, and a property set as a unit runs, as the job
-  # sorter sets writeback, never a ceiling. The message names each clause
+  # runs processes, names no slice and is a scope or nothing the check
+  # reads writes it or its template whole (its slice is then given as it
+  # starts, or comes from a package NixOS's units only add to), or it's
+  # user.slice, a user's slice or manager; a drop-in for every unit of a
+  # type counts too. Lines are read as systemd reads them, comments
+  # dropped before continuations. A drop-in or a whole folder of units
+  # only a build could read is refused by name; a whole unit only a build
+  # could read is one a package ships, read as naming no slice. What no
+  # evaluation reads stays outside: a unit a package ships, a file written
+  # outside Nix or at run time, and a property set as a unit runs, as the
+  # job sorter sets writeback, never a ceiling. The message names each clause
   # that failed, and each ceiling with its value and the place it's
   # written, once.
   session-memory-is-protected =
@@ -234,13 +236,15 @@
               null;
           # Each unit's settings, with whom they're from (null for the
           # machine, or an account), where they're written, and whether
-          # that place could be read.
+          # that place could be read. NixOS writes a unit as a drop-in when
+          # a package ships one of its name, its default, which only a build
+          # can say, so only one it must write whole is taken as whole.
           fromUnits =
             from: units:
             lib.mapAttrsToList (unit: file: {
               inherit unit from;
               by = null;
-              whole = file.overrideStrategy or "" != "asDropin";
+              whole = file.overrideStrategy or "asDropinIfExists" == "asUnit";
               settings = settingsIn (if file.text or null == null then "" else file.text);
               unread = false;
             }) (lib.filterAttrs (_: file: file.enable or true) units);
@@ -248,9 +252,11 @@
           # unit only a build could read is one a package ships, as
           # home-manager links systemd's own: it's read as naming no
           # slice and writing nothing, so its unit's drop-ins are still
-          # judged. A drop-in only a build could read is refused.
+          # judged. A drop-in only a build could read is refused, and so is
+          # a folder given whole at a unit folder or above it, but the one a
+          # manager writes from the units the check reads.
           fromFiles =
-            by: where: folders: files:
+            by: where: folders: kept: files:
             lib.concatLists (
               lib.mapAttrsToList (
                 name: file:
@@ -259,14 +265,25 @@
                   folder = lib.findFirst (folder: lib.hasPrefix folder target) null folders;
                   place = unitOf (lib.removePrefix folder target);
                   content = contentOf file;
+                  given = lib.removeSuffix "/" target;
+                  over = lib.any (lib.hasPrefix "${given}/") folders && !lib.elem given kept;
+                  written = file.enable or true;
                 in
-                lib.optional (file.enable or true && folder != null && place != null) {
+                lib.optional (written && folder != null && place != null) {
                   inherit (place) unit;
                   inherit by;
                   from = "${where}${target}";
                   whole = place.whole && content != null;
                   settings = if content == null then [ ] else settingsIn content;
                   unread = content == null && !place.whole;
+                }
+                ++ lib.optional (written && over) {
+                  unit = "units";
+                  inherit by;
+                  from = "${where}${target}";
+                  whole = false;
+                  settings = [ ];
+                  unread = true;
                 }
               ) files
             );
@@ -298,11 +315,17 @@
             );
           etc = machine.environment.etc or { };
           userUnits =
+            let
+              folders = [
+                "systemd/user/"
+                "xdg/systemd/user/"
+              ];
+            in
             fromUnits "systemd.user.units" systemd.user.units
-            ++ fromFiles null "/etc/" [ "systemd/user/" "xdg/systemd/user/" ] etc;
+            ++ fromFiles null "/etc/" folders [ "systemd/user" ] etc;
           systemUnits =
             let
-              files = fromFiles null "/etc/" [ "systemd/system/" ] etc;
+              files = fromFiles null "/etc/" [ "systemd/system/" ] [ "systemd/system" ] etc;
             in
             fromUnits "systemd.units" systemd.units ++ files;
           # An account's units join the machine's, as its manager reads
@@ -317,7 +340,7 @@
                 (home.xdg.dataHome or ".local/share")
               ];
             in
-            userUnits ++ own ++ fromFiles user "~/" folders (home.home.file or { });
+            userUnits ++ own ++ fromFiles user "~/" folders [ ] (home.home.file or { });
           # The units whose files systemd reads for a unit, as its
           # unit_file_expand_dropin_names builds them: its own, its
           # template's for an instance, and its prefix's up to the last
@@ -353,9 +376,12 @@
           # any of its files names one as its slice, where systemd reads a
           # slice, which errs toward refusing when another file names
           # another. One whose files name no slice counts too when it's a
-          # scope, or nothing the check read writes it whole, since its
-          # slice is then given as it starts; and so does one with a file
-          # that can't be read, which might name agents.slice.
+          # scope, or nothing the check read writes it or its template
+          # whole (a prefix's whole file is never its own), since its slice
+          # is then given as it starts; and so does one with a file that
+          # can't be read, which might name agents.slice. An empty Slice=
+          # puts the default back, so it names none. Only the types that
+          # run processes take a slice; a slice's place is its name.
           inAgents =
             unit: reached:
             let
@@ -370,13 +396,24 @@
                   "Mount"
                   "Swap"
                 ];
-              named = map (setting: setting.value) (lib.filter placing settings);
-              written = lib.any (entry: entry.whole) reached;
+              named = lib.filter (value: value != "") (
+                map (setting: setting.value) (lib.filter placing settings)
+              );
+              halves = lib.splitString "@" unit;
+              template = "${lib.head halves}@.${lib.last (lib.splitString "." unit)}";
+              owns = [ unit ] ++ lib.optional (lib.length halves > 1) template;
+              written = lib.any (entry: entry.whole && lib.elem entry.unit owns) reached;
+              placed = lib.any (type: lib.hasSuffix ".${type}" unit) [
+                "service"
+                "socket"
+                "mount"
+                "swap"
+              ];
             in
             agentsNamed unit
             || lib.any agentsNamed named
             || lib.any (entry: entry.unread) reached
-            || named == [ ] && (lib.hasSuffix ".scope" unit || !written);
+            || named == [ ] && (lib.hasSuffix ".scope" unit || placed && !written);
           above =
             unit: _:
             unit == "user.slice"
@@ -385,6 +422,7 @@
           # A drop-in for every unit of a type reaches these too; the
           # system's scopes sit above none of them.
           everyUser = {
+            units = "every unit";
             slice = "every slice";
             service = "every service";
             scope = "every scope";
@@ -454,7 +492,8 @@
           inherit (systemd.user.slices) session app;
           agents = systemd.user.slices.agents.sliceConfig;
           keeps = slice: (slice.MemoryZSwapWriteback or true) == false;
-          ceilings = ceilingsOf machine;
+          seen = lib.partition (said: lib.hasSuffix blind said) (ceilingsOf machine);
+          ceilings = seen.wrong;
           clauses = [
             {
               held = same (above "MemoryMin");
@@ -492,10 +531,15 @@
               held = ceilings == [ ];
               said = ceilingClause + lib.concatStringsSep ", " ceilings;
             }
+            {
+              held = seen.right == [ ];
+              said = readClause + lib.concatStringsSep ", " seen.right;
+            }
           ];
         in
         map (clause: clause.said) (lib.filter (clause: !clause.held) clauses);
       ceilingClause = "the compressed pool has a ceiling on agents.slice, above or in it: ";
+      readClause = "a file where a manager reads units, on or near agents.slice, is unread: ";
       machine = {
         inherit (graphical.config) systemd home-manager environment;
       };
@@ -510,6 +554,12 @@
       planted = lib.foldl' lib.recursiveUpdate machine;
       given = puts: ceilingsOf (planted puts);
       userUnit = name: text: lib.setAttrByPath [ "systemd" "user" "units" name "text" ] text;
+      wholeUnit =
+        name: text:
+        lib.setAttrByPath [ "systemd" "user" "units" name ] {
+          overrideStrategy = "asUnit";
+          inherit text;
+        };
       systemUnit = name: text: lib.setAttrByPath [ "systemd" "units" name "text" ] text;
       etcFile = name: text: lib.setAttrByPath [ "environment" "etc" name "text" ] text;
       account = lib.splitString "." "home-manager.users.someone";
@@ -524,6 +574,8 @@
       elsewhere = "[Service]\nSlice=app.slice\n";
       manager = "user@1000.service.d/ceiling.conf";
       conversations = "pi-conversation-@b.service.d/pool.conf";
+      talks = "pi-conversation-.service.d/pool.conf";
+      hosted = "pi-host-home.service.d/pool.conf";
       config = ".config/systemd/user";
       units = "systemd.user.units";
       sections = "home-manager's systemd.user";
@@ -640,7 +692,7 @@
         {
           puts = [
             (userUnit "probe.service" placed)
-            (homeFile "${config}/probe.service.d/ceiling.conf" (service "20G"))
+            (homeFile "${config}/probe.service.d/ceiling.conf" "${elsewhere}${ceiling "20G"}")
           ];
           said = "someone's probe.service at 20G, in ~/${config}/probe.service.d/ceiling.conf";
         }
@@ -661,7 +713,7 @@
         {
           puts = [
             (userUnit "pi-host-home.service" placed)
-            (homeFile "${config}/pi-host-.service.d/pool.conf" (service "23G"))
+            (homeFile "${config}/pi-host-.service.d/pool.conf" "${elsewhere}${ceiling "23G"}")
           ];
           said = "someone's pi-host-.service at 23G, in ~/${config}/pi-host-.service.d/pool.conf";
         }
@@ -707,7 +759,7 @@
         }
         {
           puts = [
-            (userUnit "probe.service" "[Service]\nExecStart=probe\n")
+            (wholeUnit "probe.service" "[Service]\nExecStart=probe\n")
             (lib.setAttrByPath [ "environment" "etc" "systemd/user/probe.service.d/built.conf" ] {
               source = "/nix/store/built.conf";
             })
@@ -739,6 +791,55 @@
           said = "agents.slice at 36G, in ${units}";
         }
         {
+          puts = [ (userUnit "pkg.service" (service "37G")) ];
+          said = "pkg.service at 37G, in ${units}";
+        }
+        {
+          puts = [
+            (etcFile "systemd/user/pi-host-.service" "[Service]\nExecStart=pi\n")
+            (etcFile "systemd/user/${hosted}" (service "38G"))
+          ];
+          said = "pi-host-home.service at 38G, in /etc/systemd/user/${hosted}";
+        }
+        {
+          puts = [
+            (etcFile "systemd/user/run-y.service.d/pool.conf" "[Service]\nSlice=\n${ceiling "39G"}")
+          ];
+          said = "run-y.service at 39G, in /etc/systemd/user/run-y.service.d/pool.conf";
+        }
+        {
+          puts = [
+            (userUnit "pi-host-home-x.service" placed)
+            (etcFile "systemd/user/pi-host-.service.d/pool.conf" "${elsewhere}${ceiling "40G"}")
+          ];
+          said = "pi-host-.service at 40G, in ${pool}";
+        }
+        {
+          puts = [
+            (userUnit "pi-conversation-a@b.service" placed)
+            (etcFile "systemd/user/${talks}" "${elsewhere}${ceiling "41G"}")
+          ];
+          said = "pi-conversation-.service at 41G, in /etc/systemd/user/${talks}";
+        }
+        {
+          puts = [ (wholeUnit "probe.mount" "[Mount]\nSlice=agents.slice\n${ceiling "42G"}") ];
+          said = "probe.mount at 42G, in ${units}";
+        }
+        {
+          puts = [ (wholeUnit "probe.swap" "[Swap]\nSlice=agents.slice\n${ceiling "43G"}") ];
+          said = "probe.swap at 43G, in ${units}";
+        }
+        {
+          puts = [
+            (lib.setAttrByPath [ "environment" "etc" "xdg/systemd" ] { source = "/nix/store/u"; })
+          ];
+          said = "every unit in /etc/xdg/systemd, ${blind}";
+        }
+        {
+          puts = [ (someone [ "home" "file" "${config}" ] { source = "/nix/store/units"; }) ];
+          said = "someone's every unit in ~/${config}, ${blind}";
+        }
+        {
           puts = [
             (lib.setAttrByPath [ "systemd" "user" "units" "niri-probe.service" ] {
               overrideStrategy = "asDropin";
@@ -757,7 +858,7 @@
         {
           puts = [
             (etcFile "systemd/user/service.d/slice.conf" placed)
-            (userUnit "probe.service" (service "33G"))
+            (wholeUnit "probe.service" (service "33G"))
           ];
           said = "probe.service at 33G, in ${units}";
         }
@@ -771,7 +872,7 @@
           said = "a slice outside agents.slice";
         }
         {
-          puts = [ (userUnit "agents-watch.service" (service "1G")) ];
+          puts = [ (wholeUnit "agents-watch.service" (service "1G")) ];
           said = "a service named for agents but written whole with no slice";
         }
         {
@@ -788,7 +889,7 @@
         }
         {
           puts = [
-            (userUnit "probe.service" (service "1G"))
+            (wholeUnit "probe.service" (service "1G"))
             (etcFile "systemd/user/probe.service.d/slice.conf" "[Slice]\nSlice=agents.slice\n")
           ];
           said = "a slice named where systemd reads none";
@@ -820,6 +921,12 @@
         }
         {
           puts = [
+            (userUnit "agents.slice" "[Slice]\nDescription=a \\\n# a note\n${ceiling "1G"}")
+          ];
+          said = "a ceiling systemd reads as the end of the line before, past a comment";
+        }
+        {
+          puts = [
             (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/off.conf" ] {
               enable = false;
               text = slice "1G";
@@ -829,11 +936,11 @@
         }
         {
           puts = [
-            (lib.setAttrByPath [ "environment" "etc" "systemd/user/agents.slice.d/read.conf" ] {
-              source = ../../check-descriptions/session-memory-is-protected.nix;
+            (lib.setAttrByPath [ "environment" "etc" "systemd/user/other.slice.d/read.conf" ] {
+              source = ./pool-ceiling-test.conf;
             })
           ];
-          said = "a drop-in given by a file in the flake, read as it is";
+          said = "a drop-in given by a file in the flake, read rather than refused";
         }
         {
           puts = [
@@ -850,6 +957,13 @@
           ];
           said = "a unit a package ships, linked whole";
         }
+        {
+          puts = [
+            (etcFile "systemd/user/work@.service" "[Service]\nExecStart=work\n")
+            (etcFile "systemd/user/work@big.service.d/pool.conf" (service "1G"))
+          ];
+          said = "an instance its template writes whole, naming no slice";
+        }
       ];
       # A prefix's drop-in reached from two units is said once.
       pool = "/etc/systemd/user/pi-host-.service.d/pool.conf";
@@ -861,9 +975,13 @@
       refusing = lib.any (
         said: lib.hasPrefix ceilingClause said && lib.hasInfix "agents.slice at 1G" said
       ) (failing (planted [ (userUnit "agents.slice" (slice "1G")) ]));
+      blinded = etcFile "systemd/user/agents.slice.d/built.conf" null;
+      reading = lib.any (said: lib.hasPrefix readClause said) (failing (planted [ blinded ]));
       # What the machine is known to write, found through the reader in
-      # each half it reads: its own units, its system's and an account's.
+      # each way it reads: its own units, its system's, an account's
+      # sections and the files home-manager writes from them.
       read = readOf machine;
+      accounts = read.accounts.someone or [ ];
       written =
         entries: from: unit: key:
         lib.any (
@@ -872,10 +990,26 @@
           && lib.hasPrefix from entry.from
           && lib.any (setting: setting.key == key) entry.settings
         ) entries;
-      known =
-        written read.userUnits units "agents.slice" "MemoryZSwapWriteback"
-        && written read.systemUnits "systemd.units" "user.slice" "MemoryMin"
-        && written (read.accounts.someone or [ ]) sections "quickshell.service" "CPUWeight";
+      known = [
+        {
+          held = written read.userUnits units "agents.slice" "MemoryZSwapWriteback";
+          said = "agents.slice's writeback in ${units}";
+        }
+        {
+          held = written read.systemUnits "systemd.units" "user.slice" "MemoryMin";
+          said = "user.slice's hard floor in systemd.units";
+        }
+        {
+          held = written accounts sections "quickshell.service" "CPUWeight";
+          said = "the shell's weight in ${sections}.services";
+        }
+        {
+          held = lib.any (
+            entry: entry.unit == "quickshell.service" && lib.hasPrefix "~/${config}/" entry.from
+          ) accounts;
+          said = "the shell's unit file in ~/${config}";
+        }
+      ];
       failed =
         failing machine
         ++ map (case: "a ceiling put in to test the check went unseen: ${case.said}") unseen
@@ -884,7 +1018,10 @@
           lib.count (said: said == "pi-host-.service at 1G, in ${pool}") once != 1
         ) "a ceiling two units reach was said other than once"
         ++ lib.optional (!refusing) "a ceiling the check found was not refused"
-        ++ lib.optional (!known) "the reader no longer finds what the machine writes in its units";
+        ++ lib.optional (!reading) "a file the check couldn't read was not refused as unread"
+        ++ map (anchor: "the reader no longer finds ${anchor.said}") (
+          lib.filter (anchor: !anchor.held) known
+        );
     in
     holds "session-memory-is-protected"
       "Session, app and agents memory isn't protected as declared: ${lib.concatStringsSep "; " failed}."
