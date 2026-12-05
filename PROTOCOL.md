@@ -1876,7 +1876,19 @@ a gate's or a lend's result, since its ask waits on it; a scratch
 file it asked for by `Name`; and one it has said it holds as this
 end does, as it does the request and the bundle of a gate it
 asked. So what stays home is what it is sent unasked, and no bound
-on what a worker given the quest may read. A file of over 16 MiB
+on what a worker given the quest may read. A share with `--to`
+whose answer lists a scratch folder as shared, named by it or by
+an earlier share, or the handover, and whose machine only reads
+the quest as it answers, says on stderr once the answer is printed
+what that machine is left without: of one this machine's node
+reached as a worker, that it is sent nothing of the scratch
+unasked and the folders listed stay here; of one a link reaches
+that is no worker, nothing, since it is sent the scratch whatever
+its mark; and where the node says neither or doesn't answer, what
+a worker would be left without. It says too that `--write` sends
+a worker the scratch and takes home what it writes of the record.
+A share refused, or of a quest stopped or ended, says none of it.
+A file of over 16 MiB
 that stays home so is judged by this rule alone, and the log says
 nothing of its size. The node's log says how many of a quest's files
 stay home and their bytes in all at the first look that leaves one
