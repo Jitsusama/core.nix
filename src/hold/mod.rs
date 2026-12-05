@@ -296,6 +296,57 @@ pub fn ending(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.ending"))
 }
 
+/// The file the node writes for the hold `id` in `dir` once it holds,
+/// naming the fence it started it in ([`say_fenced`]): the node's own
+/// word for it, where no session's account may write `dir`, as on a
+/// room, whose sessions run as an account of their own.
+#[must_use]
+pub fn fenced(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.fenced"))
+}
+
+/// Says the hold `id` in `dir` was started in the fence `kind`, for
+/// [`fenced_in`] to read back for as long as it is held. A hold's id is
+/// made anew for each start ([`new_id`]) and its holder takes the file
+/// away before its program first runs, so none says an earlier start's
+/// fence; one that can't be written whole is taken away too, so a part
+/// of it never says a fence. What is said only ever tightens: a hold
+/// said to run stricter already, as by a session that said strict
+/// before its start's fence was written, keeps the stricter. The file
+/// is its owner's alone to write whatever the node's mask, and is never
+/// written through a link.
+///
+/// # Errors
+///
+/// When its file can't be written, so nothing says which fence it is in.
+pub fn say_fenced(dir: &Path, id: &str, kind: crate::declared::Kind) -> io::Result<()> {
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Write as _;
+    let kind = fenced_in(dir, id).map_or(kind, |said| said.max(kind));
+    let said = serde_json::to_vec(&kind)?;
+    let file = fenced(dir, id);
+    let flags =
+        OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let own = Mode::RUSR | Mode::WUSR;
+    let written = rustix::fs::open(&file, flags, own)
+        .and_then(|made| rustix::fs::fchmod(&made, own).map(|()| made))
+        .map_err(io::Error::from)
+        .and_then(|made| fs::File::from(made).write_all(&said));
+    if written.is_err() {
+        // Gone already, or never made: either way it says nothing.
+        let _ = fs::remove_file(&file);
+    }
+    written
+}
+
+/// The fence the node said it started the hold `id` in `dir` in
+/// ([`say_fenced`]); none where it said none, as for one held before
+/// nodes said it, or said one this build can't read.
+#[must_use]
+pub fn fenced_in(dir: &Path, id: &str) -> Option<crate::declared::Kind> {
+    serde_json::from_str(read_small(&fenced(dir, id))?.trim()).ok()
+}
+
 /// What a held program is told the path of [`parked`] in.
 pub const PARKED_SAID: &str = "MYCELIUM_PARKED";
 

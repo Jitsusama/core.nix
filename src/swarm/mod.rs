@@ -27,6 +27,7 @@ pub mod steers;
 pub(crate) use asks::{ASKS_FIT, together};
 pub(crate) use asks::{asked, asking};
 pub use asks::{read, records};
+pub(crate) use joining::kept as joiner_kept;
 pub use names::short_names;
 pub(crate) use names::{drawn_form, says_again, shell_word, title_holds, title_holds_unaccented};
 pub use shapes::Shapes;

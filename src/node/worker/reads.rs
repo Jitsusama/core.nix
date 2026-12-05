@@ -1,0 +1,435 @@
+//! The realm as a room's session reads it, where it can't open the node's
+//! own socket: every session, machine and builder, where work would go,
+//! and the records a read of the cells lists, each as the node's own socket
+//! answers it (Joel, 4 December: every cloud machine does everything).
+//! They start, end and steer nothing.
+//!
+//! Who reads is never what the ask says. The kernel names the asking
+//! process, the node's record of its holds names the one it runs in, and
+//! the fence that hold started in is the node's own word, written beside
+//! the hold as it started ([`crate::hold::say_fenced`]). That word is
+//! the node's alone only where its sessions run as an account of their
+//! own and no other account may change the folder of holds or any
+//! above it, so only there is it heeded. A hold in the strict fence,
+//! which reads strangers' text, one whose session has told the node it
+//! runs strict since ([`latch`]), one the node said no fence of, and any
+//! hold where sessions run as the node's account read as before: their
+//! own machine's cells alone ([`super::cells`]), since what a strict
+//! session reads a stranger may be told (WCJQSG f0b41a8a, for Joel; his
+//! to reverse). Every fence on a room runs as the one account, so code a
+//! strict hold gets a fenced hold's program to run reads as that hold
+//! does: that is shut where the fences are, never here.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::watch;
+
+use super::super::{BUILDER, Counts, Shared, Vouched, formed, team, woven, write};
+use super::own;
+use crate::daemon;
+use crate::declared::Kind;
+use crate::placement::Work;
+use crate::receptor;
+use crate::store::Store;
+use crate::wire::{By, Reply, Request};
+
+/// The kinds a read of the cells lists, as `mycelium cells` asks them of
+/// a node's own socket: no other kind is held here.
+const LISTED: [&str; 7] = [
+    team::KIND,
+    "session",
+    "machine",
+    receptor::KIND,
+    BUILDER,
+    formed::KIND,
+    woven::KIND,
+];
+
+/// A read as the node's own socket takes it, a line each, so a client of
+/// that socket reads through this one unchanged.
+#[derive(Debug, Deserialize)]
+pub(super) enum Wire {
+    /// Every session the node knows of, on this machine and others.
+    Sessions,
+    /// What every machine of the realm is.
+    Machines,
+    /// The builders its machines lend, which `mycelium machines` says
+    /// beside them.
+    Builders,
+    /// Which machine of the realm this work should go to, counting
+    /// nothing.
+    Place(Work),
+}
+
+impl Wire {
+    /// What it reads, for the node's log.
+    const fn reads(&self) -> &'static str {
+        match self {
+            Self::Sessions => "the realm's sessions",
+            Self::Machines => "the realm's machines",
+            Self::Builders => "the realm's builders",
+            Self::Place(_) => "where work would go",
+        }
+    }
+}
+
+/// What opens a connection that reads the realm.
+pub(super) enum First {
+    /// One read, and any after it.
+    Wire(Wire),
+    /// The daemon interface's hello, which a read of the cells opens with.
+    Hello(daemon::Ask),
+}
+
+impl First {
+    /// The read `line` opens with, if it opens with one.
+    pub(super) fn of(line: &str) -> Option<Self> {
+        if let Ok(read) = serde_json::from_str(line) {
+            return Some(Self::Wire(read));
+        }
+        match daemon::read(line) {
+            Ok(
+                hello @ daemon::Ask {
+                    what: daemon::What::Hello,
+                    ..
+                },
+            ) => Some(Self::Hello(hello)),
+            _ => None,
+        }
+    }
+}
+
+/// The process that asks, as the kernel named it when its connection
+/// opened, and when it started, read as the node took the connection
+/// up, since the kernel hands no start with the name: a number is taken
+/// again once its process ends, so only the two together name the
+/// process that connected.
+pub(super) type Asker = (i32, Option<u64>);
+
+/// The hold the process `asker` names runs in and the fence the node
+/// started it in, where it reads the realm; or why it reads its own
+/// machine's cells alone, in one line, which the node's log is told
+/// too. It is judged once, as its connection's first line is read, and
+/// reads for as long as that connection stays, a watch included, so a
+/// connection a fenced hold's own program hands on still reads.
+pub(super) fn reader<S: Store>(shared: &Shared<S>, asker: Asker) -> Result<(String, Kind), String> {
+    let judged = judged(shared, asker);
+    if let Err(why) = &judged {
+        told(format!("a worker's session was refused the realm: {why}"));
+    }
+    judged
+}
+
+/// [`reader`], saying nothing to the node's log.
+fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String, Kind), String> {
+    let held = own::hold_of(&shared.held, pid, &shared.processes)?;
+    let alone = "so it reads its own machine's cells alone";
+    if !shared.starts_apart {
+        return Err(format!(
+            "this node's sessions run as its own account, which may write what says {held}'s \
+             fence, {alone}; the realm is read on the node's own socket"
+        ));
+    }
+    let said = crate::hold::fenced(&shared.held, &held);
+    if let Err(why) = nodes_alone(shared, &said) {
+        // Where and how is the node's to know: a strict hold is told
+        // none of its paths.
+        told(format!(
+            "what says {held}'s fence isn't this node's word alone: {why}"
+        ));
+        return Err(format!(
+            "what says {held}'s fence here may be changed by another account, so it isn't \
+             this node's own word, {alone}"
+        ));
+    }
+    let kind = match crate::hold::fenced_in(&shared.held, &held) {
+        Some(kind) if kind < Kind::Strict => kind,
+        Some(_) => return Err(format!("{held} runs in the strict fence, {alone}")),
+        None => {
+            return Err(format!(
+                "this node said no fence it started {held} in, as of one held before it said \
+                 them or one whose start it was stopped in, {alone}"
+            ));
+        }
+    };
+    // The process judged is the one that connected only where it started
+    // when that one did: read again now that all else is judged, as the
+    // node's own socket does, so one that took a dead asker's number
+    // after any of it was read is refused too.
+    if started.is_none() || super::super::started_at(Some(pid), &shared.processes) != started {
+        return Err(format!(
+            "the process that asked can't be told from one that took its number since, {alone}"
+        ));
+    }
+    Ok((held, kind))
+}
+
+/// Whether the file at `said`, in the folder of holds, is this node's
+/// word alone, or why not: the folder, each folder and link on the way
+/// to it from the root, and the file where there is one, each belong to
+/// this account or one trusted to declare this machine's fences, and
+/// let no other write, as what a machine declares is sealed
+/// ([`crate::declared::sealed`]). A session's account that could write
+/// there, or swap a folder above, could say any fence for its own hold.
+fn nodes_alone<S>(shared: &Shared<S>, said: &Path) -> Result<(), String> {
+    let mut trusted = shared.runs.declarers.clone();
+    trusted.push(rustix::process::geteuid().as_raw());
+    crate::declared::sealed(&shared.held, &trusted)?;
+    // One that isn't there says nothing, which its reader tells.
+    if said.symlink_metadata().is_ok() {
+        crate::declared::sealed(said, &trusted)?;
+    }
+    Ok(())
+}
+
+/// Says strict of the hold the process `asker` names runs in, from then
+/// on, where the presence `body` it sends says its session runs strict,
+/// or names a fence this node can't read, as the node's other judges
+/// take one: a session may switch its fence on after its pi began, in a
+/// hold started looser. No word, as a session from before fences were
+/// said sends none, is no claim. The node's word then holds whether or
+/// not that presence is still here when a read is judged, nothing the
+/// session says later loosens it ([`crate::hold::say_fenced`]), and a
+/// connection that reads already reads no more ([`still`]).
+pub(super) fn latch<S: Store>(shared: &Shared<S>, (pid, started): Asker, body: &Value) {
+    let loose = match body.get("fence") {
+        None | Some(Value::Null) => true,
+        Some(said) => matches!(said.as_str(), Some("none" | "fence")),
+    };
+    // Heeded only where sessions run apart, so said only there.
+    if loose || !shared.starts_apart {
+        return;
+    }
+    // A process shown to have taken the number since names a hold that
+    // isn't the sender's; one whose start can't be read is still held to
+    // what was said.
+    let now = super::super::started_at(Some(pid), &shared.processes);
+    if started.is_some() && now.is_some() && now != started {
+        return;
+    }
+    let Ok(held) = own::hold_of(&shared.held, pid, &shared.processes) else {
+        return;
+    };
+    // Said again with each presence, and written the once.
+    if crate::hold::fenced_in(&shared.held, &held) == Some(Kind::Strict) {
+        return;
+    }
+    told(
+        match crate::hold::say_fenced(&shared.held, &held, Kind::Strict) {
+            Ok(()) => format!(
+                "{held}'s session says it runs strict, so {held} reads its own machine's cells \
+             alone from now on"
+            ),
+            Err(error) => format!(
+                "{held}'s session says it runs strict, which couldn't be said beside its hold: \
+             {error}"
+            ),
+        },
+    );
+}
+
+/// Whether the node still says `held` runs in `kind`, as it did when a
+/// connection of its was judged: what is said only tightens, so a
+/// session there that has said strict since ends what a connection
+/// opened before it reads.
+fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
+    crate::hold::fenced_in(&shared.held, held) == Some(kind)
+}
+
+/// The most lines [`told`] remembers having said.
+const TOLD_MOST: usize = 64;
+
+/// How long [`told`] leaves a line unsaid once it has said it.
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
+
+/// Says `line` on the node's log unless it said the same within the
+/// last minute and still remembers it, so a read asked every two
+/// seconds, as a watch of the cells asks it, says which hold reads once
+/// a minute and not at each ask.
+pub(super) fn told(line: String) {
+    static SAID: Mutex<VecDeque<(String, Instant)>> = Mutex::new(VecDeque::new());
+    let mut recent = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    recent.retain(|(_, at)| at.elapsed() < TOLD_AGAIN);
+    if recent.iter().any(|(said, _)| *said == line) {
+        return;
+    }
+    said!("{line}");
+    if recent.len() == TOLD_MOST {
+        recent.pop_front();
+    }
+    recent.push_back((line, Instant::now()));
+}
+
+/// Answers the read `first` opens with, and each after it on `lines`,
+/// for the process `asker` names, until it hangs up or asks anything else; one that
+/// may not read the realm is refused once and hung up on.
+pub(super) async fn keep<S: Store>(
+    first: First,
+    shared: &Shared<S>,
+    asker: Asker,
+    mut lines: Lines<BufReader<OwnedReadHalf>>,
+    mut writing: OwnedWriteHalf,
+) {
+    let (held, kind) = match reader(shared, asker) {
+        Ok(reader) => reader,
+        Err(why) => {
+            // A client that hung up already hears nothing either way.
+            let _ = match first {
+                First::Wire(_) => write(&mut writing, &Reply::Err(why)).await,
+                First::Hello(hello) => {
+                    let refusal = daemon::Refusal::Refused(why);
+                    write(&mut writing, &daemon::refused(&hello.id, &refusal)).await
+                }
+            };
+            return;
+        }
+    };
+    let mut read = match first {
+        First::Hello(hello) => {
+            // Which hold reads, never what it read.
+            told(format!(
+                "the worker's session in {held} reads the realm's cells"
+            ));
+            let listed = Arc::new(Listed(shared.clone(), held, kind));
+            return daemon::speak(listed, hello, lines, writing).await;
+        }
+        First::Wire(read) => read,
+    };
+    // Asked as the node, vouched for as the hold's fence, since no client
+    // of the node's own socket asks: a placement is held to the machines
+    // an agent in that fence may run on.
+    let mut node = shared.clone();
+    node.client = None;
+    node.client_started = None;
+    // A read keeps nothing: a placement asked here isn't one the
+    // placements' log tells its monitor of.
+    node.placements = None;
+    // Which hold reads and what it first read, once for the connection,
+    // never a line for each ask.
+    told(format!(
+        "the worker's session in {held} reads {}",
+        read.reads()
+    ));
+    node.vouched = Some(Arc::new(Vouched {
+        by: By::Agent(kind),
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    loop {
+        let reply = match read {
+            Wire::Sessions => node.answer(Request::Sessions),
+            Wire::Machines => node.answer(Request::Machines),
+            Wire::Builders => node.answer(Request::Builders),
+            Wire::Place(work) => node.place_asked(&work, Counts::Never).await,
+        };
+        if write(&mut writing, &reply).await.is_err() {
+            return;
+        }
+        let Ok(Some(line)) = lines.next_line().await else {
+            return;
+        };
+        read = match serde_json::from_str(&line) {
+            Ok(_) if !still(shared, &held, kind) => {
+                let refused = Reply::Err(format!(
+                    "{held} runs in the strict fence, as its session has said since this \
+                     connection opened, so it reads its own machine's cells alone"
+                ));
+                let _ = write(&mut writing, &refused).await;
+                return;
+            }
+            Ok(read) => read,
+            Err(error) => {
+                let refused = Reply::Err(format!("not a read of the realm: {error}"));
+                let _ = write(&mut writing, &refused).await;
+                return;
+            }
+        };
+    }
+}
+
+/// The node as a read of the cells lists it, for the hold named, in the
+/// fence it was judged in: the kinds in [`LISTED`], each as the node
+/// holds it for as long as the hold is [`still`] said to run so, and
+/// nothing steered. It shares no build with the node's other watches,
+/// which would send a watch records without asking whether its hold
+/// still reads.
+struct Listed<S>(Shared<S>, String, Kind);
+
+impl<S> Listed<S> {
+    /// Whether `kind` is one its hold reads, now.
+    fn reads(&self, kind: &str) -> bool {
+        LISTED.contains(&kind) && still(&self.0, &self.1, self.2)
+    }
+}
+
+impl<S: Store> daemon::Holds for Listed<S> {
+    fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
+        let mut kinds = self.0.kinds();
+        kinds.retain(|kind, _| LISTED.contains(&kind.as_str()));
+        kinds
+    }
+
+    fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        self.reads(kind).then(|| self.0.records(kind)).flatten()
+    }
+
+    fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
+        self.reads(kind).then(|| self.0.told(kind)).flatten()
+    }
+
+    /// That the node answers, and nothing of its sources, which name
+    /// kinds, files and failures beyond what is listed here.
+    fn health(&self) -> Map<String, Value> {
+        let mut health = self.0.health();
+        health.retain(|said, _| ["version", "domain", "state"].contains(&said.as_str()));
+        health
+    }
+
+    fn deep(&self, kind: &str) -> Vec<&'static str> {
+        self.0.deep(kind)
+    }
+
+    fn newest_first(&self, kind: &str) -> bool {
+        self.0.newest_first(kind)
+    }
+
+    fn readies(&self, kind: &str) -> bool {
+        LISTED.contains(&kind) && self.0.readies(kind)
+    }
+
+    fn ready(&self, kind: &str) {
+        if LISTED.contains(&kind) {
+            self.0.ready(kind);
+        }
+    }
+}
+
+/// Why nothing is steered, updated or carried through the worker socket.
+const READS_ALONE: &str = "the worker socket reads the realm and steers, updates and carries \
+                           nothing";
+
+impl<S: Store> daemon::Steers for Listed<S> {
+    fn steer(
+        &self,
+        _address: &str,
+        _said: &Value,
+    ) -> impl Future<Output = Result<String, String>> + Send {
+        std::future::ready(Err(READS_ALONE.to_owned()))
+    }
+
+    fn update(&self, _machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
+        std::future::ready(Err(READS_ALONE.to_owned()))
+    }
+
+    fn carry(&self, _quest: &str, _to: &str) -> impl Future<Output = Result<Value, String>> + Send {
+        std::future::ready(Err(READS_ALONE.to_owned()))
+    }
+}

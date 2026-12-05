@@ -19,7 +19,7 @@ use rustix::fs::{Mode, OFlags};
 use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
-use super::{again, ending, gone, held, next, reached, socket, steers, wake};
+use super::{again, ending, fenced, gone, held, next, reached, socket, steers, wake};
 
 /// How long a held program and its holder have, once told to end, to
 /// save what they hold and go before they are killed.
@@ -227,10 +227,10 @@ fn left_behind(dir: &Path, id: &str) -> bool {
 }
 
 /// Takes away the record and socket of the hold `id` in `dir`, and every
-/// file its program spoke through, which a holder that ended removed
-/// itself and one killed left: a wake written there after would land
-/// where nothing reads it. Each is tried, and every one that couldn't
-/// go is named.
+/// file its program spoke through or its node said of it, which a holder
+/// that ended removed itself and one killed left: a wake written there
+/// after would land where nothing reads it. Each is tried, and every one
+/// that couldn't go is named.
 fn take_away(dir: &Path, id: &str) -> io::Result<()> {
     let stuck: Vec<String> = [
         dir.join(format!("{id}.json")),
@@ -243,6 +243,7 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         gone(dir, id),
         reached(dir, id),
         ending(dir, id),
+        fenced(dir, id),
     ]
     .iter()
     .filter_map(|left| match fs::remove_file(left) {
@@ -416,6 +417,10 @@ mod tests {
         let holding = holder();
         let (holder, program) = (holding.pid(), program.pid());
         let _answers = holds(dir.path(), "ending1", holder, program);
+        // What its node said of it would be read for a hold as that id
+        // after it.
+        let fenced = dir.path().join("ending1.fenced");
+        fs::write(&fenced, "\"fence\"").expect("its fence is said");
 
         assert_eq!(
             end(dir.path(), "ending1", GRACE).expect("it ends"),
@@ -435,8 +440,9 @@ mod tests {
         assert!(
             held(dir.path()).is_empty()
                 && !dir.path().join("ending1.json").exists()
-                && !socket(dir.path(), "ending1").exists(),
-            "its record and socket are taken away"
+                && !socket(dir.path(), "ending1").exists()
+                && !fenced.exists(),
+            "its record and socket, and what its node said of it, are taken away"
         );
     }
 

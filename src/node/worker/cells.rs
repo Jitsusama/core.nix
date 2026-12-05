@@ -8,6 +8,7 @@
 use serde_json::Value;
 
 use super::super::Shared;
+use super::reads::{self, Asker};
 use super::{Reply, Said, own};
 use crate::daemon::Holds as _;
 use crate::mesh::HELD_AS;
@@ -37,14 +38,17 @@ fn as_read_by(record: Value, held: &str) -> Value {
     Value::Object(kept)
 }
 
-/// The cells of this machine alone, read for process `pid`, which runs
-/// in a hold the node keeps here, its ask naming nothing as `named`. The
-/// log says which hold read them, never what they held.
+/// The cells of this machine alone, read for the process `asker`
+/// names, which runs in a hold the node keeps here, its ask naming
+/// nothing as `named`; and whether that hold reads the realm whole, on
+/// a connection of its own, or why it doesn't. The log says which hold
+/// read them, never what they held.
 pub(super) fn here<S: Store>(
     shared: &Shared<S>,
-    pid: i32,
+    asker: Asker,
     named: &serde_json::Map<String, Value>,
 ) -> Reply {
+    let (pid, _) = asker;
     if !named.is_empty() {
         return Err("a read of the cells names nothing".to_owned());
     }
@@ -62,13 +66,16 @@ pub(super) fn here<S: Store>(
         .map(|record| as_read_by(record, &held))
         .collect();
     let machines = records("machine", "name");
-    said!(
+    reads::told(format!(
         "the worker's session in {held} read this machine's cells: {} sessions",
         sessions.len()
-    );
+    ));
+    let alone = reads::reader(shared, asker).err();
     Ok(Said::Cells {
         realm: shared.realm.clone(),
         sessions,
         machines,
+        whole: alone.is_none(),
+        alone,
     })
 }

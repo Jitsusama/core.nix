@@ -2,7 +2,9 @@
 //! how the letters either side of it are drawn, as Unicode's rules for
 //! identifiers (UTS #31, its contexts A1, A2 and B) allow one. Anywhere
 //! else it draws nothing, so a person typing the name as it's drawn types
-//! it without the joiner, and reaches nothing.
+//! it without the joiner, and reaches nothing. A carry's reason keeps one
+//! of a peer's refusal by the same rule, so what draws nothing there is
+//! written as its code.
 
 use unicode_normalization::char::canonical_combining_class;
 
@@ -36,7 +38,7 @@ const BENGALI_RA: char = '\u{9B0}';
 /// refuse a word Bengali can't be written without; no other letter is
 /// let through, so a joiner before another script's virama, drawing
 /// nothing, is still refused.
-pub(super) fn kept(each: &[char], at: usize) -> bool {
+pub(crate) fn kept(each: &[char], at: usize) -> bool {
     let after_a_virama = each[..at]
         .iter()
         .rev()

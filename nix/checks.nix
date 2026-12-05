@@ -46,9 +46,10 @@ let
       ${inUtf8}
       shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
-        scripts/red-first.sh scripts/red-first-test.sh
+        scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh
       bash scripts/red-first-test.sh scripts/red-first.sh
-      bash scripts/merge-gate-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
+      bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
+      bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       mkdir "$TMPDIR/bwk"

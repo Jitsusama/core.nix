@@ -1,15 +1,47 @@
-//! The worker socket's binding: where it goes, who may change its folder,
-//! and how its clients are taken, kept apart from what they say on it.
+//! The worker socket's binding: where it goes and whose sessions it
+//! answers, who may change its folder, and how its clients are taken, kept
+//! apart from what they say on it.
 
 use std::fs;
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tokio::net::{UnixListener, UnixStream};
 
 use super::super::{Socket, in_use, no_socket, staged, sweep_staged, take_over};
-use super::Worker;
+
+/// Where a node takes its worker machine's sessions, and whose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Worker {
+    /// The socket, in a folder no account but the node's, or the
+    /// system's, may change.
+    pub socket: PathBuf,
+    /// The account whose processes it answers; no other is.
+    pub uid: u32,
+}
+
+impl Worker {
+    /// The socket each program the node holds is told to speak through:
+    /// this one, where it answers the account the node runs as, which is
+    /// the account every program the node starts runs as; none where it
+    /// answers another, since it would refuse them.
+    #[must_use]
+    pub fn told_to_starts(&self) -> Option<PathBuf> {
+        // The kernel names a connecting process by its effective account.
+        (self.uid == rustix::process::geteuid().as_raw()).then(|| self.socket.clone())
+    }
+
+    /// Whether the sessions its node starts run as this account rather
+    /// than the node's own, as a room's fence runs them (9R6RA6's image,
+    /// whose launcher runs each as `worker`), so none of them opens the
+    /// node's own socket, which only the node's account may. A machine
+    /// naming its node's own account here keeps nothing apart.
+    #[must_use]
+    pub fn keeps_starts_apart(&self) -> bool {
+        self.uid != rustix::process::geteuid().as_raw()
+    }
+}
 
 /// The worker socket, bound, with the account it answers.
 pub(in crate::node) struct Listening {

@@ -169,6 +169,7 @@ fn stood() -> Stood {
         // Its image's own mycelium, which is no build of its store.
         runs: at("mycelium"),
         key: Some(signing::KEY.to_owned()),
+        realm: Some("work".to_owned()),
         linked: Arc::new(|_| false),
         own: None,
         counted: false,
@@ -468,6 +469,25 @@ async fn a_build_holding_no_mycelium_isnt_taken_as_mycelium() {
     );
     assert_eq!(tern.linked(), None, "no link is pointed");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_build_is_asked_what_it_knows_in_the_nodes_own_realm() {
+    let tern = stood();
+    let path = tern.build("fff-asks-its-realm", false);
+    // A build from before the acts were listed with no realm said: it
+    // says them only where its environment names a realm, which a node
+    // given its realm by flag doesn't hold.
+    crate::stand_in::program(
+        &path.join("bin/mycelium"),
+        "#!/bin/sh\n[ \"$MYCELIUM_REALM\" = work ] || exit 64\necho 'frame Take'\n",
+    );
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&path)).await,
+        Ok(Taken::now(&mycelium_at(&path), RESTARTING, None).value()),
+        "the node names its own realm as it asks, so the build answers and is taken"
+    );
+    assert_eq!(tern.linked(), Some(path));
 }
 
 #[tokio::test]

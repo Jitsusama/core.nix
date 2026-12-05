@@ -116,6 +116,9 @@ const AHEAD: Duration = Duration::from_secs(24 * 60 * 60);
 /// The line of `mycelium ssh --acts` that a build knowing a take says.
 const TAKES: &str = "frame Take";
 
+/// The variable a build reads its realm from where no flag names it.
+const REALM_NAMED: &str = "MYCELIUM_REALM";
+
 /// The variable a unit's own script sets as it starts a node whose
 /// start on a build on trial it counted, having pointed back itself
 /// where that was the second, as `mycelium node --start-counted` says
@@ -253,6 +256,9 @@ pub struct Given {
     /// a key it trusts ([`key`]), or none where the node was given
     /// none and so takes no mycelium.
     pub key: Option<String>,
+    /// The node's realm, named to a build as it is asked what it knows,
+    /// or none where the node said none.
+    pub realm: Option<String>,
     /// Whether the node stands linked with another machine, which a
     /// build of mycelium it then takes must do again to prove itself.
     pub linked: Linked,
@@ -288,6 +294,7 @@ impl Given {
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
             key: None,
+            realm: None,
             // Until the node says what its store marks of its links.
             linked: Arc::new(|_| false),
             own: None,
@@ -510,7 +517,7 @@ async fn passes(
     let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
     // Before its own program is asked anything: the floor only reads.
     floor(path, ran, now)?;
-    takes_builds(path).await
+    takes_builds(path, given.realm.as_deref()).await
 }
 
 /// The build in `store` that holds the program `runs`, if one does.
@@ -532,8 +539,11 @@ fn runs(program: &Path) -> bool {
 /// Why the build at `path` isn't a mycelium that takes builds, if it
 /// isn't: its own program is asked which acts it knows, and names the
 /// take's frame only where it would prove itself or point back once
-/// started, and could be asked to take the next.
-async fn takes_builds(path: &Path) -> Result<(), String> {
+/// started, and could be asked to take the next. It is asked in the
+/// node's own `realm`: a build from before the acts were listed with no
+/// realm said asks for one, and a node given its realm by flag holds
+/// none in its environment for the build to read.
+async fn takes_builds(path: &Path, realm: Option<&str>) -> Result<(), String> {
     let program = path.join("bin/mycelium");
     if !runs(&program) {
         return Err(format!(
@@ -541,11 +551,15 @@ async fn takes_builds(path: &Path) -> Result<(), String> {
             path.display()
         ));
     }
-    let asked = tokio::process::Command::new(&program)
+    let mut asking = tokio::process::Command::new(&program);
+    asking
         .args(["ssh", "--acts"])
         .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output();
+        .kill_on_drop(true);
+    if let Some(realm) = realm {
+        asking.env(REALM_NAMED, realm);
+    }
+    let asked = asking.output();
     let says = match tokio::time::timeout(SAYS_WITHIN, asked).await {
         Ok(Ok(said)) => said.status.success() && names_take(&said.stdout),
         _ => false,

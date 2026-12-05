@@ -10,6 +10,12 @@ use std::time::Duration;
 /// How long a holder has to say it holds before it is given up on.
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
 
+/// How long a held program is watched once its holder holds it, so one
+/// that ends as it starts is said ended rather than started: a room's bar
+/// refusing it, or its holder unable to enter its folder, ends it well
+/// within this, and pi, once running, never does.
+const ENDS_AT_ONCE: Duration = Duration::from_secs(3);
+
 /// The variable a held program is told its worker socket in
 /// ([`Starter::worker_socket`]), which pi speaks on the mesh through.
 pub const WORKER_SOCKET_SAID: &str = "MYCELIUM_WORKER_SOCKET";
@@ -161,6 +167,60 @@ fn says_on_its_log(scope: Scope, by_a_node: bool) -> bool {
     scope == Scope::Apart || by_a_node
 }
 
+/// The most of a held program's last words a start that ended at once
+/// quotes to whoever started it here.
+const QUOTED_MOST: usize = 4;
+
+/// What a start whose hold `id` ended within [`ENDS_AT_ONCE`] answers.
+/// One ended as asked, as `holds <id> end` asks, or well, or whose holder
+/// ended well keeping nothing, was started. Any other is refused, naming
+/// the hold, whose outcome stays kept in the realm's folder of held
+/// sessions. A node's start says no more than that: its reply may go
+/// over a link, and how a held program ended, and its last words, never
+/// leave this machine ([`super::outcome`]), so the node's log alone says
+/// how it ended. One started here is told how, with its last words.
+fn ended_at_once(
+    realm: &str,
+    id: &str,
+    status: Option<std::process::ExitStatus>,
+    by_a_node: bool,
+) -> io::Result<String> {
+    let (how, words) = match super::outcome::read(&crate::place::held(realm), id) {
+        Ok(Some(ended)) if ended.asked || ended.code == Some(0) => return Ok(id.to_owned()),
+        Ok(Some(ended)) => {
+            let from = ended.tail.len().saturating_sub(QUOTED_MOST);
+            let words = ended.tail[from..]
+                .iter()
+                .map(|line| format!("{line:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            (ended.how(), words)
+        }
+        // A holder that ended well keeping no outcome failed at nothing.
+        Ok(None) | Err(_) if status.is_some_and(|status| status.success()) => {
+            return Ok(id.to_owned());
+        }
+        Ok(None) | Err(_) => {
+            let how = status.and_then(|status| status.code()).map_or_else(
+                || "its holder was killed".to_owned(),
+                |code| format!("its holder exited {code}"),
+            );
+            (format!("{how} before its program started"), String::new())
+        }
+    };
+    if by_a_node {
+        said!("hold {id} {how} at once, as it was started");
+        return Err(io::Error::other(format!(
+            "hold {id} ended at once, as it was started; this machine's log says how"
+        )));
+    }
+    let words = if words.is_empty() {
+        ", showing nothing".to_owned()
+    } else {
+        format!(", its last words: {words}")
+    };
+    Err(io::Error::other(format!("hold {id} {how} at once{words}")))
+}
 impl Starter {
     /// Starts holding `command` in `folder` for `realm`, answering its id
     /// once a terminal can join it. With `login`, each start of it, the
@@ -200,14 +260,15 @@ impl Starter {
             let words = serde_json::to_string(within).map_err(io::Error::other)?;
             holder.arg("--within").arg(words);
         }
+        // Only a node's start runs through the login shell, so `login`
+        // says who started it.
+        let on_its_log = says_on_its_log(self.scope, login);
         let mut holder = holder
             .arg("--")
             .args(command)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            // Only a node's start runs through the login shell, so
-            // `login` says who started it.
-            .stderr(if says_on_its_log(self.scope, login) {
+            .stderr(if on_its_log {
                 Stdio::inherit()
             } else {
                 Stdio::null()
@@ -231,9 +292,21 @@ impl Starter {
         }
         // The holder stays this process's child for as long as it holds,
         // so it is waited on, or every session ended would leave a zombie.
-        std::thread::spawn(move || holder.wait());
+        let (gone, ends) = mpsc::channel();
+        std::thread::spawn(move || {
+            let ended = holder.wait();
+            // Nobody hears it once the start has said it started.
+            let _ = gone.send(ended);
+        });
         match said.as_deref().map(str::trim) {
-            Ok("held") => Ok(id),
+            // One that ends as it starts, as one whose folder its holder
+            // can't enter or whose bar refuses it does, is said to its
+            // starter as ended, not started, since the words it ended
+            // with went to a window nobody had (PUR3W9 5a0dbe59).
+            Ok("held") => match ends.recv_timeout(ENDS_AT_ONCE) {
+                Ok(status) => ended_at_once(realm, &id, status.ok(), login),
+                Err(_) => Ok(id),
+            },
             Ok("") => Err(io::Error::other("its holder ended without holding it")),
             Ok(why) => Err(io::Error::other(format!(
                 "couldn't hold {}: {why}",

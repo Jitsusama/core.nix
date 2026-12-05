@@ -6,22 +6,56 @@
 //! whatever lines follow it until the next. Two ends are merged against
 //! the last version both had: an entry either added is kept, one either
 //! took out stays out, and the entries are ordered newest first again,
-//! the other end's new ones above this end's on the same day.
+//! the other end's new ones above this end's on the same day. An end
+//! that may only add, as a worker is, takes none of this end's out.
+
+use std::collections::HashSet;
 
 /// The journey both ends' changes make, from `ours` and `theirs` and the
 /// last version both had, `base`; with no `base`, the union of the two.
 #[must_use]
 pub fn merged(base: Option<&str>, ours: &str, theirs: &str) -> String {
+    joined(base, ours, theirs, false)
+}
+
+/// The journey `ours` makes with each entry `theirs` added since the last
+/// version both had, `base`, and none of this end's taken out, whatever
+/// `theirs` lacks: an entry of `base` this end took out or reworded since
+/// stays as this end has it. With no `base`, the union of the two.
+///
+/// None where the two can't be joined with nothing lost: `theirs` holds
+/// text above its first entry that `ours` doesn't, which is no entry to
+/// add and would be dropped, or either ends short of a line's end, which
+/// would run its last entry into the next.
+#[must_use]
+pub fn added(base: Option<&str>, ours: &str, theirs: &str) -> Option<String> {
+    let whole = |text: &str| text.is_empty() || text.ends_with('\n');
+    (split(ours).0 == split(theirs).0 && whole(ours) && whole(theirs))
+        .then(|| joined(base, ours, theirs, true))
+}
+
+/// `ours` and `theirs` joined against `base`, as [`merged`] says, the
+/// other end taking none of this end's entries out where it `only_adds`.
+/// Each entry is looked up by its text, so a journey of many entries
+/// costs no more by the entry than a short one.
+fn joined(base: Option<&str>, ours: &str, theirs: &str, only_adds: bool) -> String {
     let (heading, our_entries) = split(ours);
     let (_, their_entries) = split(theirs);
-    let base_entries = base.map(|base| split(base).1).unwrap_or_default();
+    let base_held: HashSet<&str> = base
+        .map(|base| split(base).1)
+        .into_iter()
+        .flatten()
+        .collect();
+    let ours_held: HashSet<&str> = our_entries.iter().copied().collect();
+    let theirs_held: HashSet<&str> = their_entries.iter().copied().collect();
 
     let added: Vec<&str> = their_entries
         .iter()
-        .filter(|entry| !base_entries.contains(entry) && !our_entries.contains(entry))
+        .filter(|entry| !base_held.contains(*entry) && !ours_held.contains(*entry))
         .copied()
         .collect();
-    let taken_out = |entry: &&str| base_entries.contains(entry) && !their_entries.contains(entry);
+    let taken_out =
+        |entry: &&str| !only_adds && base_held.contains(*entry) && !theirs_held.contains(*entry);
     let mut entries: Vec<&str> = added;
     entries.extend(our_entries.iter().filter(|entry| !taken_out(entry)));
     // Newest first; a stable sort keeps each day's entries in the order

@@ -16,13 +16,20 @@
 # its first parent. A head main or the train already holds, or one that
 # doesn't merge cleanly onto those before it, is left off, saying why.
 # MERGE_TRAIN_TRAILER, where set, ends each merge's words, such as the
-# Co-Authored-By line naming the model that makes the train.
+# Co-Authored-By line naming the model that makes the train. Each merge
+# is signed where the checkout signs its commits (commit.gpgsign), as
+# every other commit made there is, and make and land each say how many
+# of the train's merges are signed. A setting git can't read as yes or
+# no, or a signer that fails, ends the train with nothing pushed.
 # Each merge is dated when the train is made, never before main's tip,
 # so main's date moves on with each train past every landing before it,
 # for whatever tells a landing by it, as core's agents daemon does; a
 # rider's own date, which its author sets, plays no part. Making the same
 # train again on the same main, in the same checkout, gives the tip
-# already pushed for it, so the checks built there still count; the
+# already pushed for it, so the checks built there still count, and asks
+# nothing of the signer; one pushed unsigned is no longer that tip once
+# the checkout signs, so a checkout that signs lands no unsigned merge
+# of its own. The
 # checkout keeps each tip it pushed in merge-trains in its git folder,
 # and takes no other, since anyone who can push a branch could push a
 # train dated as no landing allows, or under another's name. The tip is pushed as train/<its
@@ -77,6 +84,86 @@ merged() {
   esac
 }
 
+# The merge of rider `sha` onto `tip`, holding `tree` and dated `stamp`,
+# made as whatever follows asks of git, as -S does to sign it. Its words
+# are the rider's subject, read without what git would say of the
+# rider's own signature where the checkout has it shown
+# (log.showSignature), which until 4 December 2026 became part of them.
+# A merge git can't make, as where its signer fails, ends the train
+# saying so, before anything is pushed.
+merge_of() {
+  local tree=$1 tip=$2 sha=$3 stamp=$4 code=0 how=make
+  shift 4
+  [[ " $* " != *" -S "* ]] || how=sign
+  local -a trailer=()
+  # Each merge ends with the trailer the one making the train names, as
+  # every commit an agent writes names the model that wrote it (2
+  # December 2026); none where none is named.
+  [[ -z ${MERGE_TRAIN_TRAILER:-} ]] || trailer=(-m "${MERGE_TRAIN_TRAILER}")
+  git log -1 --no-show-signature --format=%s "${sha}" |
+    GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
+      git commit-tree "$@" "${tree}" -p "${tip}" -p "${sha}" \
+      -m "Merge ${sha:0:12} on the merge train" -F - "${trailer[@]}" ||
+    code=$?
+  ((code == 0)) || {
+    local see=""
+    [[ ${how} != sign ]] ||
+      see=" See that a commit made in this checkout is signed, as its commit.gpgsign asks."
+    echo "merge-train: git couldn't ${how} the merge of ${sha:0:12} (exit" \
+      "${code}), so no train is pushed.${see}" >&2
+    exit 1
+  }
+}
+
+# Whether this checkout signs its commits, as its commit.gpgsign says
+# and git reads it: `true` or `false`. One git can't read as either ends
+# the train, since it can't tell whether its merges are to be signed.
+signs() {
+  git config --type=bool --default=false commit.gpgsign || {
+    echo "merge-train: this checkout's commit.gpgsign is neither a yes nor a" \
+      "no, so the train can't tell whether to sign its merges: set it to" \
+      "true or false." >&2
+    exit 1
+  }
+}
+
+# Whether commit `$1` is signed, as its header says: `signed` where it
+# is, and nothing where it isn't. Whose signature it is, and whether it
+# holds, isn't judged: the train says what its checkout did, and a
+# reader of main checks a signature against the keys they trust.
+signed() {
+  local written
+  written=$(git cat-file commit "$1")
+  # Only what comes before its words is its header.
+  [[ ${written%%$'\n\n'*} != *$'\ngpgsig '* ]] || echo signed
+}
+
+# How many of the merges from `main` to the train's `tip` are signed,
+# then how many there are.
+signed_among() {
+  local merge all=0 count=0 merges is
+  merges=$(git rev-list --first-parent "$1..$2") || exit 1
+  while read -r merge; do
+    [[ -n ${merge} ]] || continue
+    all=$((all + 1))
+    is=$(signed "${merge}")
+    [[ -z ${is} ]] || count=$((count + 1))
+  done <<< "${merges}"
+  echo "${count} ${all}"
+}
+
+# `count` of a train's `all` merges signed, as make and land say it, so
+# a train from a checkout that signs nothing doesn't read as a signed
+# one does.
+signed_of() {
+  local count=$1 all=$2
+  case ${count} in
+    "${all}") echo "each of its ${all} merges signed" ;;
+    0) echo "none of its ${all} merges signed" ;;
+    *) echo "${count} of its ${all} merges signed" ;;
+  esac
+}
+
 make_train() {
   (($# > 0)) || {
     echo "merge-train: name the heads to ride: ${usage}" >&2
@@ -84,19 +171,22 @@ make_train() {
   }
   git fetch -q origin main
   local main tip head sha tree onto
-  local -a riding=() made=() off=() trailer=()
-  # Each merge ends with the trailer the one making the train names, as
-  # every commit an agent writes names the model that wrote it (2
-  # December 2026); none where none is named.
-  [[ -z ${MERGE_TRAIN_TRAILER:-} ]] || trailer=(-m "${MERGE_TRAIN_TRAILER}")
+  local -a riding=() made=() off=() riders=() trees=()
+  # Signed where the checkout signs its commits: commit-tree reads no
+  # commit.gpgsign of its own, so until 4 December 2026 a train's merges
+  # went unsigned onto a main whose every other commit was signed.
+  local signing
+  signing=$(signs)
   main=$(git rev-parse origin/main)
   tip=${main}
   # Dated now, or as main's tip where its clock is ahead, so main's date
   # never steps back.
   local stamp main_date
   stamp=$(date +%s)
-  main_date=$(git log -1 --format=%ct "${main}")
+  main_date=$(git log -1 --no-show-signature --format=%ct "${main}")
   ((stamp >= main_date)) || stamp=${main_date}
+  # Laid unsigned first, to look for the train already pushed by, so a
+  # train found asks nothing of the signer.
   for head in "$@"; do
     sha=$(known "${head}")
     if git merge-base --is-ancestor "${sha}" "${tip}"; then
@@ -113,11 +203,10 @@ make_train() {
       fi
       continue
     fi
-    tip=$(git log -1 --format=%s "${sha}" |
-      GIT_AUTHOR_DATE="${stamp} +0000" GIT_COMMITTER_DATE="${stamp} +0000" \
-        git commit-tree "${tree}" -p "${tip}" -p "${sha}" \
-        -m "Merge ${sha:0:12} on the merge train" -F - "${trailer[@]}")
+    tip=$(merge_of "${tree}" "${tip}" "${sha}" "${stamp}")
     riding+=("${sha:0:12}")
+    riders+=("${sha}")
+    trees+=("${tree}")
     made+=("${tip}")
   done
   local each
@@ -130,18 +219,28 @@ make_train() {
   fi
   sweep "${main}"
   local made_before
-  made_before=$(pushed "${main}" "${main_date}" "${made[@]}")
+  made_before=$(pushed "${signing}" "${main}" "${main_date}" "${made[@]}")
   if [[ -n ${made_before} ]]; then
     tip=${made_before}
     echo "merge-train: this train was already made as train/${tip:0:12}, so" \
       "the checks built there count." >&2
   else
+    if [[ ${signing} == true ]]; then
+      local i
+      tip=${main}
+      for i in "${!riders[@]}"; do
+        tip=$(merge_of "${trees[i]}" "${tip}" "${riders[i]}" "${stamp}" -S)
+      done
+    fi
     git push -q origin "${tip}:refs/heads/train/${tip:0:12}"
     echo "${tip}" >> "${trains_made}"
   fi
+  local among signed_as
+  among=$(signed_among "${main}" "${tip}")
+  signed_as=$(signed_of "${among%% *}" "${among##* }")
   echo "merge-train: the train is ${tip:0:12} on main ${main:0:12}, riding" \
-    "${riding[*]}; ${#off[@]} left off. It's pushed as train/${tip:0:12}:" \
-    "build the checks there, then land it."
+    "${riding[*]}; ${#off[@]} left off, ${signed_as}." \
+    "It's pushed as train/${tip:0:12}: build the checks there, then land it."
   echo "${tip}"
 }
 
@@ -168,16 +267,17 @@ trains_made="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # later, that is the train `made` but for its date, or nothing. Only one
 # it pushed itself is taken, and only where every merge is the one just
 # made, so what rides, every tree main's history gains, who made it and
-# when are still what this checkout said.
+# when are still what this checkout said. Where `signing` is true, as
+# the checkout's commit.gpgsign, only one whose every merge is signed.
 pushed() {
-  local main=$1 main_date=$2 sha ref trains verdict
-  shift 2
+  local signing=$1 main=$2 main_date=$3 sha ref trains verdict
+  shift 3
   [[ -f ${trains_made} ]] || return 0
   trains=$(git ls-remote origin 'refs/heads/train/*')
   while read -r sha ref; do
     [[ -n ${sha} ]] || continue
     grep -qxF "${sha}" "${trains_made}" || continue
-    verdict=$(same_train "${sha}" "${main}" "${main_date}" "$@")
+    verdict=$(same_train "${signing}" "${sha}" "${main}" "${main_date}" "$@")
     if [[ ${verdict} == same ]]; then
       echo "${sha}"
       return
@@ -189,16 +289,20 @@ pushed() {
 # back to `main`, each of `made`: two parents, the same rider, tree and
 # words, and all authored and committed at the tip's one time, from
 # `main_date` to now, so it neither carries what wasn't merged nor steps
-# main's date back or past now. It says `same` where it is, and nothing
-# where it isn't, so it is read rather than run as a condition, which
-# would turn `set -e` off within it.
+# main's date back or past now; and, where `signing` is true, signed,
+# so a train pushed before the checkout signed isn't landed unsigned by
+# one that now does. Whose signature it is isn't judged: the train is
+# one this checkout pushed. It says `same` where it is, and nothing
+# where it isn't or where git can't read it, so a train in doubt is
+# made anew.
 same_train() {
-  local at=$1 main=$2 main_date=$3 i ours authored committed now dated
-  local listed rider theirs_tree our_tree theirs_words our_words stamps
-  shift 3
+  local signing=$1 at=$2 main=$3 main_date=$4 i ours authored committed now
+  local dated listed rider theirs_tree our_tree theirs_words our_words stamps is
+  shift 4
   local -a made=("$@") parents
   now=$(date +%s)
-  dated=$(git log -1 --format=%ct "${at}" 2> /dev/null) || return 0
+  dated=$(git log -1 --no-show-signature --format=%ct "${at}" 2> /dev/null) ||
+    return 0
   for ((i = ${#made[@]} - 1; i >= 0; i--)); do
     ours=${made[i]}
     listed=$(git rev-list --parents -n 1 "${at}" 2> /dev/null) || return 0
@@ -207,9 +311,11 @@ same_train() {
     rider=$(git rev-parse "${ours}^2")
     theirs_tree=$(git rev-parse "${at}^{tree}")
     our_tree=$(git rev-parse "${ours}^{tree}")
-    theirs_words=$(git log -1 --format=%B "${at}")
-    our_words=$(git log -1 --format=%B "${ours}")
-    stamps=$(git log -1 --format='%at %ct' "${at}")
+    theirs_words=$(git log -1 --no-show-signature --format=%B "${at}")
+    our_words=$(git log -1 --no-show-signature --format=%B "${ours}")
+    stamps=$(git log -1 --no-show-signature --format='%at %ct' "${at}")
+    is=$(signed "${at}")
+    [[ ${signing} != true || -n ${is} ]] || return 0
     # Quoted, so a rider's subject is matched as it is, never as a glob.
     [[ ${parents[2]} == "${rider}" ]] || return 0
     [[ ${theirs_tree} == "${our_tree}" ]] || return 0
@@ -224,9 +330,29 @@ same_train() {
 }
 
 land_train() {
-  local tip
+  local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
+  signing=$(signs)
   git fetch -q origin main
+  # Landed already, as where the word that it had never reached who
+  # landed it: nothing is left to judge or to count.
+  if git merge-base --is-ancestor "${tip}" origin/main; then
+    echo "merge-train: main already holds ${tip:0:12}, so there's nothing" \
+      "to land."
+    return
+  fi
+  local among signed_as
+  among=$(signed_among origin/main "${tip}")
+  signed_as=$(signed_of "${among%% *}" "${among##* }")
+  # A checkout that signs lands only a train whose every merge is: until
+  # 4 December 2026 making the train again passed an unsigned one over,
+  # but landing still took it, saying so only once main had moved.
+  if [[ ${signing} == true && ${among%% *} != "${among##* }" ]]; then
+    echo "merge-train: this checkout signs its commits, and train" \
+      "${tip:0:12} has ${signed_as}, so it doesn't land: make the train" \
+      "again, which signs it." >&2
+    exit 1
+  fi
   git show origin/main:scripts/merge-gate.sh | bash -s -- "${tip}"
   if ! git push -q origin "${tip}:refs/heads/main"; then
     echo "merge-train: main moved while the gate judged ${tip:0:12}, so it" \
@@ -235,7 +361,8 @@ land_train() {
   fi
   git push -q origin --delete "train/${tip:0:12}" ||
     echo "merge-train: couldn't delete train/${tip:0:12}; it's spent." >&2
-  echo "merge-train: main is now ${tip:0:12}, each rider's head in it as made."
+  echo "merge-train: main is now ${tip:0:12}, each rider's head in it as" \
+    "made, ${signed_as}."
 }
 
 case ${verb} in

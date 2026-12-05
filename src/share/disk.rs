@@ -165,6 +165,56 @@ impl Quest {
         }
     }
 
+    /// What `machine`'s copy put beside `shared` ([`Self::write_beside`])
+    /// holds as it crossed, its text marked again as `shared`'s own is,
+    /// or `None` if none is there. Its own name says nothing of how it
+    /// was written, so it is read as the file it was put beside.
+    pub fn content_beside(&self, shared: &Shared, machine: &str) -> io::Result<Option<Content>> {
+        let at = Shared {
+            place: shared.place,
+            path: theirs_beside(&shared.path, machine),
+        };
+        let Some(path) = self.unlinked(&at)? else {
+            return Ok(None);
+        };
+        match fs::read(path) {
+            Ok(bytes) if translates(shared) => Ok(Some(content(&portable(&bytes, &self.home)))),
+            Ok(bytes) => Ok(Some(content(&bytes))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Whether the copy from `machine` beside `shared` holds `body` as it
+    /// would be written there, its places named as this machine names
+    /// them: compared as written, since marking it again for a hash isn't
+    /// always the way back to what crossed.
+    pub fn holds_beside(&self, shared: &Shared, machine: &str, body: &[u8]) -> io::Result<bool> {
+        let at = Shared {
+            place: shared.place,
+            path: theirs_beside(&shared.path, machine),
+        };
+        let Some(path) = self.unlinked(&at)? else {
+            return Ok(false);
+        };
+        let written = translates(shared).then(|| local(body, &self.home));
+        let body = written.as_deref().unwrap_or(body);
+        // Told apart by length first, so a large copy that differs isn't
+        // read beside the body already held.
+        let read = fs::metadata(&path).and_then(|held| {
+            if u64::try_from(body.len()).is_ok_and(|len| len == held.len()) {
+                fs::read(&path).map(Some)
+            } else {
+                Ok(None)
+            }
+        });
+        match read {
+            Ok(bytes) => Ok(bytes.is_some_and(|bytes| bytes == body)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Writes what crossed from `machine` for a shared file beside this
     /// end's own, under [`theirs_beside`]'s name, over any copy an earlier
     /// clash left there, answering where. Its places are written as this
@@ -182,6 +232,9 @@ impl Quest {
             place: shared.place,
             path: theirs_beside(&shared.path, machine),
         };
+        // Its owner may always read it, so it is never asked, written and
+        // told again for being unreadable.
+        let mode = mode.or(self.mode_of(&at)?).map(|mode| mode | 0o600);
         if translates(shared) {
             self.write(&at, Some(&local(body, &self.home)), mode)?;
         } else {

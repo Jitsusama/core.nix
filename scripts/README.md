@@ -36,10 +36,11 @@ Programs run beside the repository rather than built into the command:
   never names. It reads only tests added whole, not tests changed.
 - `red-first-test.sh`: its cases, with a stand-in cargo, which
   `merge-gate-holds` runs
-- `merge-gate-test.sh`: the gate's cases and the train's, each in a
-  repository made for it, which `nix/checks.nix` runs as
-  `merge-gate-holds`
+- `merge-gate-test.sh`: the gate's cases, each in a repository made for
+  it, which `nix/checks.nix` runs as `merge-gate-holds`
+- `merge-train-test.sh`: the train's cases, in a repository of its own,
+  run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
-- `gate-test-kit.sh`: what the two share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the three share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`

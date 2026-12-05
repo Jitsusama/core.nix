@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 
 use super::super::Given;
 use super::super::tests::{alone_with, bare};
+
+mod lend;
+mod reads;
 use super::*;
 use crate::store::memory::Memory;
 
@@ -205,12 +208,26 @@ impl Client {
     }
 
     pub(super) fn ask(&mut self, asked: &Value) -> Value {
-        let mut line = asked.to_string();
+        self.say(asked);
+        self.next()
+    }
+
+    /// This client, failing a read that waits past `patience` rather
+    /// than waiting for good, for a line that may never come.
+    pub(super) fn patient(self, patience: Duration) -> Self {
+        self.writing
+            .set_read_timeout(Some(patience))
+            .expect("the stream takes a timeout");
+        self
+    }
+
+    /// Sends `said` as a line, waiting for no answer.
+    pub(super) fn say(&mut self, said: &Value) {
+        let mut line = said.to_string();
         line.push('\n');
         self.writing
             .write_all(line.as_bytes())
-            .expect("the ask is sent");
-        self.next()
+            .expect("the line is sent");
     }
 
     pub(super) fn next(&mut self) -> Value {

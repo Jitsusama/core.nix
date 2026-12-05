@@ -23,7 +23,8 @@
 //! Who may order one session's carry other than the person, its
 //! orchestrator by the quests' record, is [`ordered`]'s to say. Which of
 //! a machine's sessions it carries away to ease itself, while it is over
-//! and another has room, is [`ease`]'s to choose. What a carried
+//! and another has room, is [`ease`]'s to choose, and how its reason
+//! quotes what a peer refused with is `refusal`'s to write. What a carried
 //! session's cell brings, its ties, is [`cell`]'s to say.
 
 pub mod cell;
@@ -33,6 +34,7 @@ pub mod easing;
 pub mod ground;
 pub mod kept;
 pub mod ordered;
+mod refusal;
 pub mod secrets;
 pub mod settle;
 pub mod sleep;
