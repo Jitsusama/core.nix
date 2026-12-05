@@ -79,6 +79,11 @@ impl Drop for Claimed {
 /// How what another machine says it is ends, beside its claim.
 const SAID: &str = ".machine";
 
+/// The file, beside the claims, that says until when a link apart from
+/// this machine's node last stood ([`Store::mark_apart`]). No machine's
+/// mark is named so, as each opens with its machine's name.
+const APART: &str = ".apart";
+
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
 const TOLD: &str = ".carries";
@@ -1256,6 +1261,14 @@ impl Store for Folders {
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
         let file = format!("{}.admitted", safe(machine)?);
         write_whole(&self.claims, &file, &Value::from(at))
+    }
+
+    fn apart_until(&self) -> Option<i64> {
+        mark_in(&self.claims.join(APART))
+    }
+
+    fn mark_apart(&self, at: i64) -> io::Result<()> {
+        write_whole(&self.claims, APART, &Value::from(at))
     }
 
     fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String> {

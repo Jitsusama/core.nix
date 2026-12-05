@@ -419,6 +419,18 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Records that a link with `machine` was let in at `at`.
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()>;
 
+    /// Until when a link that runs apart from this machine's node, as
+    /// the end of one another machine dialled does, last stood over
+    /// what this store holds, in milliseconds since the epoch, if one
+    /// ever did ([`Self::mark_apart`]).
+    fn apart_until(&self) -> Option<i64>;
+
+    /// Records that a link apart from this machine's node stands over
+    /// what this store holds as of `at`. Kept where every store over
+    /// the same folders reads it, the node's among them, which reads
+    /// nothing else such a link notes.
+    fn mark_apart(&self, at: i64) -> io::Result<()>;
+
     /// The ids of the messages held back from `machine`, or let go to it
     /// since without its saying it holds them, kept for the next link to
     /// it ([`Self::keep_held_back`]), less any sent before `since`, in

@@ -26,6 +26,16 @@
 //! such a line, each room among them, and the node that dialled it,
 //! whose end of the link is its own, tells of one that ends there.
 //!
+//! A link that drops marks its far machine's sessions out of reach,
+//! so the presences alone don't say a link apart ever stood: the
+//! round's second reading found the node then told of a line that
+//! link had delivered. Such a link marks that it stands as it
+//! begins, at each keep and as it leaves ([`Store::mark_apart`]),
+//! and a line sent no longer than [`APART_WITHIN`] before the last
+//! mark may have left over it. Nor is a line judged by presences
+//! that read short, which say nothing of the sessions they leave
+//! out.
+//!
 //! What is told is bounded, since any session can send to an address
 //! nobody holds. Only a line whose every target is an address, or a
 //! peer's own group, which counts as its address, is watched, from a
@@ -63,6 +73,13 @@ const LOOKS_EVERY: Duration = Duration::from_secs(5);
 /// notes of ([`store::NOTED_WITHIN`]).
 const STAMPED_WITHIN: i64 = store::NOTED_WITHIN / 2;
 
+/// How long before a link apart from the node last marked that it
+/// stood, in milliseconds, a line may have been sent and still have
+/// left over it: such a link marks at each keep, so one standing
+/// marked within a keep of the line's sending, and a second keep is
+/// allowed for a mark that came late.
+const APART_WITHIN: i64 = 2 * 1000 * link::KEEP_EVERY.as_secs().cast_signed();
+
 /// The most lines watched at once; one kept past them is not told.
 const WATCHED_MOST: usize = 1024;
 
@@ -90,6 +107,9 @@ const PACED_FOR: Duration = Duration::from_secs(10 * 60);
 #[derive(Debug)]
 pub(super) struct Line {
     due: Instant,
+    /// When it was sent, in milliseconds since the epoch, as its id
+    /// says, and no later than the node kept it.
+    sent: i64,
     id: String,
     /// Its sender, as the line says it.
     from: String,
@@ -168,20 +188,23 @@ fn in_reach<'a>(presences: impl IntoIterator<Item = &'a Presence>) -> BTreeSet<&
 ///
 /// It reached somebody where a session standing here answers to the
 /// address, as a link reads one ([`link::stands`]), so one parked for
-/// its holder to start again does, or where the far end of the link
-/// to its session's machine holds the line already, as one that came
-/// from there does.
+/// its holder to start again does, or where the far end of a link to
+/// a machine its session is on holds the line already, as one that
+/// came from there does, in reach or not.
 ///
 /// The node can't know where the line is bound past its store over a
 /// link it doesn't run: to its session's machine, in reach by such a
 /// link; or, where no session here ever went by the address, to any
-/// machine in reach by one, since a link not a worker's sends on a
-/// line for an address it finds named nowhere.
+/// machine such a link reaches, since a link not a worker's sends on
+/// a line for an address it finds named nowhere. Such a link reaches
+/// one where a machine is in reach that is none of `own`, or where
+/// one stood `apart` from the node since the line was sent.
 fn why(
     address: &str,
     presences: &[Presence],
     far: &FarEnds,
     own: &BTreeSet<String>,
+    apart: bool,
 ) -> Option<String> {
     let answers = |presence: &&Presence| {
         let listed = presence.body.get("addresses").and_then(Value::as_array);
@@ -193,16 +216,19 @@ fn why(
     if (known.iter()).any(|one| one.elsewhere.is_none() && link::stands(one)) {
         return None;
     }
+    let mut on = known.iter().filter_map(|one| one.elsewhere.as_deref());
+    if on.any(|one| far.iter().any(|(has, _)| has == one)) {
+        return None;
+    }
     let ours = |machines: &BTreeSet<&str>| machines.iter().all(|one| own.contains(*one));
     let there = in_reach(known.iter().copied());
     if let Some(machine) = there.first() {
-        let held = (there.iter()).any(|one| far.iter().any(|(has, _)| has == one));
-        return (!held && ours(&there)).then(|| {
+        return ours(&there).then(|| {
             format!("its session's machine, {machine}, is in reach and no link has sent it there")
         });
     }
     let was_here = known.iter().any(|one| one.elsewhere.is_none());
-    if !was_here && !ours(&in_reach(presences)) {
+    if !was_here && (apart || !ours(&in_reach(presences))) {
         return None;
     }
     let away = (known.iter())
@@ -272,6 +298,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         watched.lines.push_back(Line {
             due: Instant::now() + TOLD_AFTER,
+            sent: store::folders::sent_at(id).map_or(now, |sent| sent.min(now)),
             id: id.to_owned(),
             from,
             to,
@@ -312,10 +339,20 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// machine, and none it names is answered to here, holds it
     /// already or lies past a link this node doesn't run ([`why`]).
     /// One whose far ends the store can't say is passed over, and so
-    /// said.
+    /// said, as each is while the presences read short.
     fn tell_of(&self, due: &[Line]) {
-        let presences = self.store.presences();
+        let reading = self.store.reading_away();
+        if !reading.whole {
+            said!(
+                "mycelium: {} lines kept a minute are told of to nobody, as the presences \
+                 read short",
+                due.len()
+            );
+            return;
+        }
+        let presences = &reading.presences;
         let own = self.store.claimed_here();
+        let apart_until = self.store.apart_until();
         let mut unsaid = 0;
         for line in due {
             let Some(far) = self.store.far_has(&line.id) else {
@@ -330,8 +367,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             if stays {
                 continue;
             }
+            let apart = apart_until.is_some_and(|until| until >= line.sent - APART_WITHIN);
             let whys: Option<Vec<String>> = (line.to.iter())
-                .map(|address| why(address, &presences, &far, &own))
+                .map(|address| why(address, presences, &far, &own, apart))
                 .collect();
             if let Some(whys) = whys {
                 self.tell_sender(line, &whys);

@@ -72,6 +72,9 @@ struct Held {
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
+    /// Until when a link apart from this machine's node last stood,
+    /// held as the folders hold it, for every store over them.
+    apart_until: Option<i64>,
     /// The messages held back from each machine, kept for its next link.
     kept_back: BTreeMap<String, BTreeSet<String>>,
     /// Each worker's messages that waited as its link ended, kept for
@@ -728,6 +731,15 @@ impl Store for Memory {
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
         self.held().admitted.insert(machine.to_owned(), at);
+        Ok(())
+    }
+
+    fn apart_until(&self) -> Option<i64> {
+        self.held().apart_until
+    }
+
+    fn mark_apart(&self, at: i64) -> io::Result<()> {
+        self.held().apart_until = Some(at);
         Ok(())
     }
 

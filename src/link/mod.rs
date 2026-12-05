@@ -1228,6 +1228,7 @@ async fn run_paced(
         refusals: Refusals::default(),
         _claim: claim,
     };
+    end.stands_apart();
 
     // A link that fails as it opens leaves as one failing later does,
     // keeping again what it took up of what waited, which it hasn't
@@ -2906,6 +2907,7 @@ impl<S: Store> End<S> {
     /// out of reach, and gives back how it ended.
     fn leave(&self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = left_now();
+        self.stands_apart();
         // Had the link died outright, the last minute's mark would stand.
         let _ = self
             .store
@@ -6929,9 +6931,26 @@ impl<S: Store> End<S> {
             .collect()
     }
 
+    /// Marks that this link stands now, where it runs apart from its
+    /// node: as it begins, at each keep and as it leaves. The node reads
+    /// nothing else this link notes, so by the mark alone it knows that
+    /// a line it kept meanwhile may have left over a link it can't see,
+    /// and tells its sender nothing ([`Store::mark_apart`]).
+    fn stands_apart(&self) {
+        if self.housed == Housed::ApartFromItsNode
+            && let Err(error) = self.store.mark_apart(now())
+        {
+            said!(
+                "couldn't mark the link with {} as standing apart from its node: {error}",
+                self.other
+            );
+        }
+    }
+
     /// Says again that every session this link carried here still stands,
     /// and marks the link as standing until the other end was last heard.
     fn keep_carried(&self) -> io::Result<()> {
+        self.stands_apart();
         for session in &self.carried {
             if let Err(error) = self.store.keep_presence(session, &self.other) {
                 said!("couldn't keep {session} from {}: {error}", self.other);
