@@ -151,8 +151,15 @@ fn a_broker_that_gives_no_token_ends_it_as_unavailable_with_each_unit_refused() 
         )]
     );
     assert!(
-        ran.errors.contains("the App isn't installed"),
-        "why the broker gave none wasn't said: {}",
+        ran.errors.contains("the GitHub broker gave no token"),
+        "that the broker gave none wasn't said: {}",
+        ran.errors
+    );
+    // The broker's reason is GitHub's sentence where GitHub refused it,
+    // and the journal that keeps this is no place for one.
+    assert!(
+        !ran.errors.contains("the App isn't installed"),
+        "the broker's own reason was said on: {}",
         ran.errors
     );
 }

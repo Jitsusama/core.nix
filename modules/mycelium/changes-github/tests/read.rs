@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use changes_github::open::{Kept, Open, SAID_ENDED};
-use changes_github::read::{Reading, read};
+use changes_github::read::{Ended, Reading, read};
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use serde_json::{Value, json};
@@ -481,6 +481,30 @@ fn with_every_open_change_asked_after_the_next_reading_starts_afresh() {
 
     assert_eq!(asked_after(&github.asked), [1, 3, 2]);
     assert_eq!(open.kept(TERN).reached, None);
+}
+
+#[test]
+fn a_reading_ends_as_what_it_read_says() {
+    let reading = |answered, refused, unasked: Option<&str>| Reading {
+        lines: Vec::new(),
+        answered,
+        refused,
+        unasked: unasked.map(str::to_owned),
+    };
+    for (reading, unread, ended) in [
+        (reading(2, 0, None), 0, Ended::Whole),
+        (reading(0, 0, None), 0, Ended::Whole),
+        (reading(2, 1, None), 0, Ended::Short),
+        (reading(2, 0, None), 1, Ended::Short),
+        (reading(0, 3, Some("timed out")), 0, Ended::Unasked),
+        // What GitHub did answer is still to be taken, so a reading cut
+        // short never ends as one that couldn't ask.
+        (reading(1, 2, Some("timed out")), 0, Ended::Short),
+        // Nor well, where only the asking after was cut.
+        (reading(1, 0, Some("timed out")), 0, Ended::Short),
+    ] {
+        assert_eq!(reading.ended(unread), ended, "{reading:?}, {unread} unread");
+    }
 }
 
 #[test]

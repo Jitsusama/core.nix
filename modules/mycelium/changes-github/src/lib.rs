@@ -12,8 +12,9 @@
 //! many.
 //!
 //! GitHub is asked through the machine's GitHub App, by the token its
-//! broker mints, which can read and do nothing else (repos' broker.rs),
-//! in one GraphQL query for every ten units (query.rs). A repository the
+//! broker mints, and through repos, which sends a query only where it
+//! reads and writes nothing (repos' github.rs), in one GraphQL query
+//! for every ten units (query.rs). A repository the
 //! App isn't installed on answers as one that isn't there, and its unit
 //! is refused as such. The asking keeps to a time of its own inside the
 //! minute the reader gives the program (asking.rs), so a GitHub that is
@@ -22,7 +23,9 @@
 //! A line says only what mycelium keeps of a change (change.rs): where
 //! it stands, never its title, its words or who wrote them. What is said
 //! of a refusal or a failed asking is this program's own words and the
-//! kind of GitHub's error, never GitHub's message.
+//! kind of GitHub's error, never GitHub's message, nor the broker's
+//! reason for giving no token, which is GitHub's message where GitHub
+//! refused the broker. A reading cut short says why as it ends.
 
 pub mod asked;
 pub mod asking;

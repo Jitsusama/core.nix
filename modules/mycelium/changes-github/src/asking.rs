@@ -9,8 +9,9 @@
 //! what GitHub did answer said and the rest refused.
 //!
 //! What is said of an asking that failed is repos' own words for it,
-//! never the message GitHub sent with its refusal: the journal keeps
-//! this program's errors.
+//! never the message GitHub sent with its refusal, nor the reason the
+//! broker gave for its own, which is GitHub's sentence where GitHub
+//! refused the broker: the journal keeps this program's errors.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,8 +19,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use repos::github::{GRAPHQL, Token};
-use repos::{broker, github};
+use repos::broker::{self, NoToken};
+use repos::github::{self, Failed, GRAPHQL, Token};
 use serde_json::Value;
 
 /// How long a reading may spend asking: the reader's minute, less the
@@ -36,10 +37,17 @@ pub const OUT_OF_TIME: &str = "the reading's time ran out before GitHub was aske
 /// Why a query that was asked has no answer.
 pub const NO_ANSWER_IN_TIME: &str = "GitHub didn't answer in the reading's time";
 
+/// What gives a token, as the machine's broker does.
+type Mint = Arc<dyn Fn() -> Result<Token, NoToken> + Send + Sync>;
+
+/// What asks GitHub a query with a token.
+type Post = Arc<dyn Fn(&Token, &str) -> Result<Value, Failed> + Send + Sync>;
+
 /// Asks GitHub through the machine's broker, for as long as a reading
 /// has.
 pub struct Asker {
-    socket: PathBuf,
+    mint: Mint,
+    post: Post,
     /// The broker's token, once an asking has needed one.
     token: Option<Arc<Token>>,
     began: Instant,
@@ -52,8 +60,26 @@ impl Asker {
     /// from now to ask in, and no asking begun with under `least` of it
     /// to go.
     pub fn new(socket: PathBuf, time: Duration, least: Duration) -> Self {
+        Self::through(
+            move || broker::minted(&socket),
+            |token, query| github::post(GRAPHQL, token, query),
+            time,
+            least,
+        )
+    }
+
+    /// One reading's asking as [`Asker::new`] makes it, with what gives
+    /// a token and what asks with one named, so each can be stood in
+    /// for.
+    pub fn through(
+        mint: impl Fn() -> Result<Token, NoToken> + Send + Sync + 'static,
+        post: impl Fn(&Token, &str) -> Result<Value, Failed> + Send + Sync + 'static,
+        time: Duration,
+        least: Duration,
+    ) -> Self {
         Self {
-            socket,
+            mint: Arc::new(mint),
+            post: Arc::new(post),
             token: None,
             began: Instant::now(),
             time,
@@ -61,22 +87,29 @@ impl Asker {
         }
     }
 
+    /// Whether the broker has given a token, so what failed since is
+    /// GitHub's and not the broker's.
+    pub fn reached(&self) -> bool {
+        self.token.is_some()
+    }
+
     /// GitHub's answer to `query`, or why there is none. The broker is
-    /// asked for a token only once a query needs one.
+    /// asked for a token only once a query needs one, and once a
+    /// reading.
     pub fn ask(&mut self, query: &str) -> Result<Value, String> {
         let left = self
             .time
             .checked_sub(self.began.elapsed())
             .filter(|left| *left >= self.least)
             .ok_or(OUT_OF_TIME)?;
-        let (socket, held, query) = (self.socket.clone(), self.token.clone(), query.to_owned());
+        let (mint, post) = (Arc::clone(&self.mint), Arc::clone(&self.post));
+        let (held, query) = (self.token.clone(), query.to_owned());
         let answered = within(left, move || {
             let token = match held {
                 Some(token) => token,
-                None => Arc::new(broker::token(&socket)?),
+                None => Arc::new(mint().map_err(|none| none.plainly().to_owned())?),
             };
-            let answer =
-                github::post(GRAPHQL, &token, &query).map_err(|failed| failed.plainly().to_owned());
+            let answer = post(&token, &query).map_err(|failed| failed.plainly().to_owned());
             Ok::<_, String>((token, answer))
         });
         let (token, answer) = answered.ok_or(NO_ANSWER_IN_TIME)??;
@@ -102,10 +135,35 @@ fn within<T: Send + 'static>(
 
 #[cfg(test)]
 mod tests {
-    use std::io::Read;
+    use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use serde_json::json;
 
     use super::*;
+
+    /// A stand-in broker at a socket of its own, which gives each caller
+    /// a token, and how many callers it has had.
+    fn giving_broker() -> (tempfile::TempDir, PathBuf, Arc<AtomicUsize>) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let socket = folder.path().join("github-broker.sock");
+        let listener = UnixListener::bind(&socket).expect("the stand-in listens");
+        let callers = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&callers);
+        thread::spawn(move || {
+            for caller in listener.incoming() {
+                let mut caller = caller.expect("a caller");
+                counted.fetch_add(1, Ordering::SeqCst);
+                let mut asked = [0; 6];
+                caller.read_exact(&mut asked).expect("the caller asks");
+                caller
+                    .write_all(b"ok ghs_stand-in 2026-11-15T16:00:00Z\n")
+                    .expect("it answers");
+            }
+        });
+        (folder, socket, callers)
+    }
 
     /// A stand-in broker at a socket of its own, which takes its one
     /// caller's asking and never answers it.
@@ -152,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn a_broker_s_refusal_is_said_as_repos_says_it() {
+    fn no_broker_at_the_socket_is_said_as_repos_says_it() {
         let folder = tempfile::tempdir().expect("a folder");
         let mut asker = Asker::new(folder.path().join("github-broker.sock"), TIME, LEAST);
 
@@ -161,5 +219,74 @@ mod tests {
             .expect_err("no broker listens there");
 
         assert!(why.starts_with("no GitHub broker answers at "), "{why}");
+        assert!(!asker.reached(), "no broker gave a token");
+    }
+
+    #[test]
+    fn no_asking_is_begun_with_less_time_to_go_than_the_least() {
+        // With time to go, the socket nobody listens at would be said.
+        let folder = tempfile::tempdir().expect("a folder");
+        let socket = folder.path().join("github-broker.sock");
+        let mut asker = Asker::new(socket, Duration::from_secs(3), Duration::from_secs(5));
+
+        assert_eq!(
+            asker.ask("query { viewer { login } }"),
+            Err(OUT_OF_TIME.to_owned())
+        );
+    }
+
+    #[test]
+    fn the_broker_s_reason_and_github_s_message_are_never_said() {
+        let refusing = || {
+            Err(NoToken::refused(
+                "GitHub refused a token (401): Bad credentials",
+            ))
+        };
+        let mut asker = Asker::through(refusing, |_, _| Ok(json!({})), TIME, LEAST);
+        assert_eq!(
+            asker.ask("query { viewer { login } }"),
+            Err("the GitHub broker gave no token".to_owned())
+        );
+
+        let refused = |_: &Token, _: &str| {
+            let failed = Failed::from("GitHub refused the sign-in (403 Forbidden)".to_owned());
+            Err(failed.saying(Some("API rate limit exceeded for installation 1234")))
+        };
+        let (_folder, socket, _) = giving_broker();
+        let mint = move || broker::minted(&socket);
+        let mut asker = Asker::through(mint, refused, TIME, LEAST);
+        assert_eq!(
+            asker.ask("query { viewer { login } }"),
+            Err("GitHub refused the sign-in (403 Forbidden)".to_owned())
+        );
+        assert!(asker.reached(), "the broker did give its token");
+    }
+
+    #[test]
+    fn the_broker_is_asked_for_one_token_a_reading() {
+        let (_folder, socket, callers) = giving_broker();
+        let mint = move || broker::minted(&socket);
+        let post = |token: &Token, query: &str| Ok(json!({"by": token.header(), "asked": query}));
+        let mut asker = Asker::through(mint, post, TIME, LEAST);
+
+        for query in ["query { a }", "query { b }"] {
+            assert_eq!(
+                asker.ask(query),
+                Ok(json!({"by": "bearer ghs_stand-in", "asked": query}))
+            );
+        }
+
+        assert_eq!(callers.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn the_reading_s_time_ends_well_inside_the_reader_s() {
+        // What is left is for saying what was read and keeping what was
+        // open, and for a machine under load to do both late.
+        let reader = sense_reader::round::Patience::default().reading;
+        assert!(
+            TIME + Duration::from_secs(10) <= reader,
+            "the reader stops a program at {reader:?}, and it asks for {TIME:?}"
+        );
     }
 }

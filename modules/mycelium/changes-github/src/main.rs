@@ -19,7 +19,7 @@ use std::process::ExitCode;
 
 use changes_github::asking::{Asker, LEAST, TIME};
 use changes_github::open::Open;
-use changes_github::read::{Reading, read};
+use changes_github::read::{Ended, read};
 use sense_reader::line::Line;
 use sense_reader::unit::Unit;
 use terminal_kit::{Exit, Failure, Help, flags};
@@ -41,7 +41,7 @@ fn help() -> Help {
             )
             .exit(
                 Exit::Failed,
-                "some units were refused, each on a line saying why",
+                "some units weren't read, each refused on a line, or the reading was cut short",
             )
             .exit(Exit::Unavailable, "GitHub or the broker answered nothing")
             .exit(Exit::Config, "there's no state folder or runtime folder"),
@@ -93,15 +93,9 @@ fn reading() -> Result<(), Failure> {
     let kept = Open::file(&state);
     let mut open = Open::read(&kept);
     let mut asker = Asker::new(socket, TIME, LEAST);
-    let mut ask = |query: &str| asker.ask(query);
-    let Reading {
-        lines,
-        answered,
-        refused,
-        unasked,
-    } = read(units, &mut open, &mut ask);
+    let reading = read(units, &mut open, &mut |query| asker.ask(query));
     let mut out = io::stdout().lock();
-    for line in &lines {
+    for line in &reading.lines {
         writeln!(out, "{line}").map_err(|why| {
             Failure::new(Exit::Failed, "its lines couldn't be written").because(why.to_string())
         })?;
@@ -111,15 +105,27 @@ fn reading() -> Result<(), Failure> {
     if let Err(why) = open.keep(&kept) {
         eprintln!("changes-github: {} couldn't be kept: {why}", kept.display());
     }
-    match unasked {
-        Some(why) if answered == 0 => {
-            Err(Failure::new(Exit::Unavailable, "GitHub couldn't be asked")
-                .because(why)
-                .try_this("systemctl --user status github-broker.socket"))
+    let refused = reading.refused;
+    let short = format!("{refused} refused, {unread} lines naming no unit");
+    match (reading.ended(unread), reading.unasked) {
+        (Ended::Whole, _) => Ok(()),
+        (Ended::Short, None) => {
+            Err(Failure::new(Exit::Failed, "some units weren't read").because(short))
         }
-        _ if refused + unread > 0 => Err(Failure::new(Exit::Failed, "some units weren't read")
-            .because(format!("{refused} refused, {unread} lines naming no unit"))),
-        _ => Ok(()),
+        // Why the reading was cut short is said wherever it was, since
+        // each line says only that GitHub couldn't be asked.
+        (Ended::Short, Some(why)) => Err(Failure::new(Exit::Failed, "some units weren't read")
+            .because(format!("{short}, since {why}"))),
+        (Ended::Unasked, why) => {
+            let failure = Failure::new(Exit::Unavailable, "GitHub couldn't be asked")
+                .because(why.unwrap_or_default());
+            // A broker that gave its token isn't what failed.
+            Err(if asker.reached() {
+                failure
+            } else {
+                failure.try_this("systemctl --user status github-broker.socket")
+            })
+        }
     }
 }
 

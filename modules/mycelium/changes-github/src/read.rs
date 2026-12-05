@@ -43,7 +43,31 @@ pub struct Reading {
     pub unasked: Option<String>,
 }
 
+/// How a reading ended. sense-reader takes a program's lines only where
+/// it ended well or as having failed, so a reading that GitHub answered
+/// any of never ends as one that couldn't ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// Everything wanted was read.
+    Whole,
+    /// Something wasn't read, and what was is still to be taken.
+    Short,
+    /// GitHub couldn't be asked, and answered nothing.
+    Unasked,
+}
+
 impl Reading {
+    /// How it ended, with `unread` lines of its input naming no unit.
+    pub fn ended(&self, unread: usize) -> Ended {
+        match &self.unasked {
+            Some(_) if self.answered == 0 => Ended::Unasked,
+            // Cut short, if only in asking after what had ended.
+            Some(_) => Ended::Short,
+            None if self.refused + unread > 0 => Ended::Short,
+            None => Ended::Whole,
+        }
+    }
+
     fn holds(&mut self, unit: &Unit, change: &Change) {
         self.lines.push(json!({
             "unit": unit.as_str(), "fields": change.fields, "ends": change.ended,
