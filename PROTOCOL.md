@@ -4236,11 +4236,22 @@ quest's scratch clone is, one with no remote, or in no checkout. What
 a checkout holds uncommitted isn't looked at, so work on it names this
 machine with `on`. Where the machine placement chose refuses the start
 with `<machine> has no folder <folder>, which the start names`, alone
-or wrapped after `: `, before anything starts there, it is placed again
-on this one alone, held to the ground it would be placed here on, within
+or wrapped after `: `, before anything starts there, a strict start
+naming no need is placed again on this one alone, at once, held to
+the ground it would be placed here on, since its folder was found
+here. Any other naming no machine by a need is placed again with that
+machine refused (`lacks-folder`) and asked of the machine chosen
+then: of up to three more so, each after the one before refused it
+the same way, while more than thirty seconds are left of its time to
+answer. So a room that hasn't a folder doesn't fail a start the next
+room has it for. Where placement then chooses this machine, the
+start is placed here as one naming it, its other needs kept; where it
+chooses none, or no more may be asked, the start is answered the last
+refusal. However it ends, it weighs on no machine that refused it so.
+All of it is within
 the same start: booked once, under one wait for room and one time to
-answer, with the refusing machine's load forgotten, though the day's
-placements keep both. Any other answer stands, so one lost on
+answer, with each refusing machine's load forgotten, though the day's
+placements keep each. Any other answer stands, so one lost on
 its way back, which may have started there, is never asked again. A
 node from before `strict` begins a strict start at home and its guard
 ends it, so a realm placing sprouts runs nodes that judge `strict`.
