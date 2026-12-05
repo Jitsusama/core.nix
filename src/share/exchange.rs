@@ -251,16 +251,25 @@ impl Places {
     /// When the quest isn't here, or a folder can't be shared.
     pub fn offer(&self, quest: &str, scratch: &[String]) -> io::Result<String> {
         let record = self.record(quest);
+        let ledgers = self.ledgers();
         if !record.is_dir() {
+            // Nothing here to share, but a person's stop of it is lifted
+            // all the same, so a machine sharing it can bring it here:
+            // no other command lifts one.
+            let lifted = ledgers.unshared(quest) && ledgers.share_anew(quest).is_ok();
+            let lifted = if lifted {
+                "; a person's stop of it here is lifted, so a machine sharing it brings it"
+            } else {
+                ""
+            };
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!(
-                    "{quest} isn't on this machine: {} holds nothing",
+                    "{quest} isn't on this machine: {} holds nothing{lifted}",
                     record.display()
                 ),
             ));
         }
-        let ledgers = self.ledgers();
         {
             // Shared on its own, it no longer stops with the quests under it.
             // Whether its record waits is read under the same hold, so a
@@ -1025,13 +1034,14 @@ impl Exchange {
     /// Whether this link carries quest `id`'s whole record, as `ledger`
     /// holds it, rather than its README alone: a quest shared in its own
     /// right does, at either end, and one shared only for the quests under
-    /// it at both carries only what says what orchestrates them.
+    /// it at both carries only what says what orchestrates them. So does
+    /// one a person stopped sharing here ([`Ledgers::unshared`]), shared
+    /// since only for the quests under it, whoever shares it by name.
     fn whole(&self, id: &str, ledger: &Ledger) -> bool {
+        let theirs = self.theirs.as_ref();
         !ledger.above
-            || self
-                .theirs
-                .as_ref()
-                .is_some_and(|theirs| theirs.quests.contains(id) && !theirs.above.contains(id))
+            || theirs.is_some_and(|theirs| theirs.quests.contains(id) && !theirs.above.contains(id))
+                && !self.places.ledgers().unshared(id)
     }
 
     /// Whether this link carries quest `id`, which this end shares, whole:
@@ -2275,7 +2285,7 @@ impl Exchange {
         let again: Vec<String> = self
             .stopped_holds
             .keys()
-            .filter(|id| ledgers.shares(id))
+            .filter(|id| ledgers.shares(id) && !ledgers.unshared(id))
             .cloned()
             .collect();
         let mut wants = Vec::new();
@@ -2283,14 +2293,18 @@ impl Exchange {
             if let Err(error) = self.take_up_scratch(&quest) {
                 self.refuse_holding(&quest, &error, BTreeMap::new());
             }
-            // What was kept joins it as it is heard ([`Self::over_stopped`]).
+            let files = self.stopped_holds.remove(&quest).unwrap_or_default();
             let holds = Say::Holds {
                 quest: quest.clone(),
-                files: BTreeMap::new(),
+                files: files.clone(),
             };
             match self.hear(holds) {
                 Ok(said) => wants.extend(said),
-                Err(error) => said!("hearing what {} holds of {quest}: {error}", self.other),
+                // Kept on, so it is heard at the next look.
+                Err(error) => {
+                    said!("hearing what {} holds of {quest}: {error}", self.other);
+                    self.stopped_holds.insert(quest, files);
+                }
             }
         }
         wants
@@ -2304,7 +2318,8 @@ impl Exchange {
         match say {
             Say::Holds { quest, files }
                 if self.stopped_holds.contains_key(&quest)
-                    && self.places.ledgers().shares(&quest) =>
+                    && self.places.ledgers().shares(&quest)
+                    && !self.places.ledgers().unshared(&quest) =>
             {
                 let mut kept = self.stopped_holds.remove(&quest).unwrap_or_default();
                 kept.extend(files);
@@ -2946,6 +2961,7 @@ impl Exchange {
         if let Some(named) = named {
             self.refused.retain(|quest| named.contains(quest));
             self.refused_holds.retain(|quest, _| named.contains(quest));
+            self.stopped_holds.retain(|quest, _| named.contains(quest));
             self.owed
                 .retain(|say| say.quest().is_none_or(|quest| named.contains(quest)));
             self.to_want.retain(|quest, _| named.contains(quest));

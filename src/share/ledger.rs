@@ -505,9 +505,17 @@ pub struct Held {
 impl Held {
     /// Writes the ledger back, by rename so no reader sees half of it, and
     /// keeps it as read, so the next hold need not parse what it wrote.
+    /// One of a quest a person stopped sharing here ([`Ledgers::stop`])
+    /// is written only as a quest above another's, for its README: a link
+    /// looks whether a quest is shared before it holds its ledger, so a
+    /// stop made between the two would be undone by the keep after it,
+    /// and the mark never read again with a ledger there.
     pub fn keep(&self) -> io::Result<()> {
         #[cfg(test)]
         KEPT.with(|kept| kept.set(kept.get() + 1));
+        if !self.ledger.above && marked(&self.path.with_extension("unshared")) {
+            return Ok(());
+        }
         let staged = self.path.with_extension("json.mycelium.tmp");
         let text = serde_json::to_vec_pretty(&self.ledger).map_err(io::Error::other)?;
         fs::write(&staged, text)?;
@@ -784,7 +792,7 @@ impl Ledgers {
     /// and it hasn't been shared here by name since.
     #[must_use]
     pub fn unshared(&self, quest: &str) -> bool {
-        is_quest(quest) && self.unshared_mark(quest).exists()
+        is_quest(quest) && marked(&self.unshared_mark(quest))
     }
 
     /// Lifts the mark a person's stop of `quest` left ([`Self::stop`]),
@@ -794,6 +802,9 @@ impl Ledgers {
     ///
     /// When the mark is there and can't be taken away.
     pub fn share_anew(&self, quest: &str) -> io::Result<()> {
+        if !is_quest(quest) {
+            return Ok(());
+        }
         match fs::remove_file(self.unshared_mark(quest)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
@@ -955,6 +966,13 @@ impl Ledgers {
             _lock: lock,
         })
     }
+}
+
+/// Whether the mark of a person's stop at `mark` is there. One that
+/// can't be told counts as there, so a quest a person stopped is never
+/// shared again for a fault in reading its mark.
+fn marked(mark: &Path) -> bool {
+    !matches!(mark.try_exists(), Ok(false))
 }
 
 /// Whether `id` is a quest's: `QEST-`, a date and six letters or digits.

@@ -1044,12 +1044,17 @@ sharing it again starts it again. A quest a person unshares stays
 unshared on that machine, which keeps a mark of it,
 `shared/<QUEST>.unshared`: a machine still sharing the quest doesn't
 share it there again, which the node's log says once a link, until
-`mycelium share` or a carry names it there, which lifts the mark. What
-the other end said it holds of the quest meanwhile is kept by the link,
-up to 10,000 files, and heard at the first look after, so what changed
-there comes without the link being made again. Two things don't lift
-the mark. A quest under it shared there shares its README
-alone, as any quest above one, and leaves it marked; and a share one
+`mycelium share` or a carry names it there, which lifts the mark, as
+`mycelium share` does even where the quest's record isn't on that
+machine and it shares nothing. What a link was hearing of the quest as
+the person stopped it isn't kept in its ledger after. What the other
+end said it holds of the quest meanwhile is kept by the link, up to
+10,000 files and while the other end names the quest, and heard at the
+first look after the mark is lifted, so what changed there comes
+without the link being made again. Two things don't lift the mark. A
+quest under it shared there shares its README alone, as any quest
+above one, and leaves it marked, and marked it carries its README
+alone even where the other end shares it by name; and a share one
 machine stops by itself, as of a quest ended or one above with none
 under it left, leaves no mark, so that one is shared there again as
 another machine shares it anew. `unshare --from` leaves no mark either.
