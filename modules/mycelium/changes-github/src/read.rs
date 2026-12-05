@@ -5,18 +5,25 @@
 //! says why in this program's words. Once GitHub can't be asked, it
 //! isn't asked again in the reading, and each unit still unasked is
 //! refused, so a GitHub that is down costs one wait and not one a query.
+//!
+//! A repository's changes that are no longer shown open are asked after
+//! by number, and what is kept of each repository between readings says
+//! which (open.rs). Only a repository GitHub says isn't there loses what
+//! was kept of it: one refused for another reason, left unasked, or left
+//! out of the reading keeps it, so a change that ends meanwhile is still
+//! heard of.
 
 use std::collections::BTreeSet;
 
 use sense_reader::unit::{Unit, cover};
 use serde_json::{Value, json};
 
-use crate::asked::Asked;
+use crate::asked::{Asked, Repository};
 use crate::change::Change;
-use crate::open::Open;
+use crate::open::{Kept, Open, SAID_ENDED};
 use crate::query::{PER_QUERY, query};
 
-/// The most changes no longer open that are read once more for one
+/// The most changes no longer shown open that are asked after for one
 /// repository in a reading; the rest wait for the next.
 const MOST_ENDED: usize = 50;
 
@@ -53,13 +60,32 @@ impl Reading {
 /// What GitHub said of one unit.
 enum Said {
     Changes(Vec<Change>),
-    Refused(String),
+    /// It answered nothing of the unit, and why; `gone` where it said the
+    /// unit isn't there, rather than that it couldn't be read this time.
+    Refused {
+        why: String,
+        gone: bool,
+    },
     Unasked,
+}
+
+/// One change asked after by its number, since its repository no longer
+/// shows it open.
+struct After {
+    /// The change's own unit.
+    unit: Unit,
+    asked: Asked,
+    /// Its repository's unit, which what is kept of it goes by.
+    repository: Unit,
+    number: u64,
+    /// How many more readings it was to be said in, where it had ended
+    /// by an earlier one; none where it was last seen open.
+    more: Option<u8>,
 }
 
 /// Reads `wanted` by asking GitHub with `ask`, which answers a query
 /// with GitHub's whole answer or why there is none. `open` is what the
-/// last reading saw open, and is left as what this one did.
+/// last reading kept, and is left as what this one keeps.
 pub fn read(
     wanted: Vec<Unit>,
     open: &mut Open,
@@ -74,14 +100,19 @@ pub fn read(
         }
     }
     let mut seen = Open::default();
-    let mut ended = Vec::new();
+    let mut after = Vec::new();
     for ((unit, asked), said) in asking.iter().zip(answers(&asking, ask, &mut reading)) {
-        let was = open.of(unit.as_str());
+        let was = open.kept(unit.as_str());
         match (asked, said) {
-            (_, Said::Refused(why)) => reading.refuses(unit, &why),
+            (_, Said::Refused { why, gone }) => {
+                reading.refuses(unit, &why);
+                if !gone {
+                    seen.unread(unit.as_str(), was);
+                }
+            }
             (_, Said::Unasked) => {
                 reading.refuses(unit, UNASKED);
-                seen.add(unit.as_str(), was);
+                seen.put(unit.as_str(), was);
             }
             (Asked::Change(..), Said::Changes(changes)) => {
                 reading.answered += 1;
@@ -91,19 +122,7 @@ pub fn read(
             }
             (Asked::Open(repository), Said::Changes(changes)) => {
                 reading.answered += 1;
-                let now: BTreeSet<u64> = changes.iter().map(|change| change.number).collect();
-                // The newest first, which are the likeliest just ended.
-                let mut gone = was
-                    .iter()
-                    .rev()
-                    .copied()
-                    .filter(|number| !now.contains(number));
-                for number in gone.by_ref().take(MOST_ENDED) {
-                    if let Some(beneath) = beneath(unit, number) {
-                        ended.push((beneath, Asked::Change(repository.clone(), number), unit));
-                    }
-                }
-                seen.add(unit.as_str(), now.iter().copied().chain(gone));
+                after.extend(unshown(unit, repository, &changes, &was, &mut seen));
                 for change in changes {
                     if let Some(beneath) = beneath(unit, change.number) {
                         reading.holds(&beneath, &change);
@@ -112,25 +131,108 @@ pub fn read(
             }
         }
     }
-    let again: Vec<(Unit, Asked)> = ended
+    let again: Vec<(Unit, Asked)> = after
         .iter()
-        .map(|(unit, asked, _)| (unit.clone(), asked.clone()))
+        .map(|after| (after.unit.clone(), after.asked.clone()))
         .collect();
-    for ((unit, asked, repository), said) in ended.iter().zip(answers(&again, ask, &mut reading)) {
-        match (asked, said) {
-            (_, Said::Changes(changes)) => {
-                for change in changes {
-                    reading.holds(unit, &change);
-                }
-            }
-            // It is asked again at the next reading.
-            (Asked::Change(_, number), Said::Unasked) => seen.add(repository.as_str(), [*number]),
-            // A change GitHub no longer shows has nothing left to say.
-            _ => {}
+    for (after, said) in after.iter().zip(answers(&again, ask, &mut reading)) {
+        asked_after(after, said, &mut reading, &mut seen);
+    }
+    // A repository this reading wasn't asked of keeps what it had.
+    let asked: BTreeSet<&str> = asking.iter().map(|(unit, _)| unit.as_str()).collect();
+    for repository in open.repositories() {
+        if !asked.contains(repository) {
+            seen.unread(repository, open.kept(repository));
         }
     }
     *open = seen;
     reading
+}
+
+/// The changes of `repository`, whose unit is `unit`, to ask after by
+/// number: each that `was` kept and `shown`, the changes it now shows
+/// open, doesn't hold. `seen` is left keeping those shown, and what a
+/// reading has no room to ask after as it was.
+fn unshown(
+    unit: &Unit,
+    repository: &Repository,
+    shown: &[Change],
+    was: &Kept,
+    seen: &mut Open,
+) -> Vec<After> {
+    let now: BTreeSet<u64> = shown.iter().map(|change| change.number).collect();
+    // The newest first, which are the likeliest just ended, and before
+    // those said ended already.
+    let open = was.open.iter().rev().map(|number| (*number, None));
+    let ended = was.ended.iter().rev();
+    let ended = ended.map(|(number, more)| (*number, Some(*more)));
+    let mut unshown = open
+        .chain(ended)
+        .filter(|(number, _)| !now.contains(number));
+    let after = unshown
+        .by_ref()
+        .take(MOST_ENDED)
+        .filter_map(|(number, more)| {
+            Some(After {
+                unit: beneath(unit, number)?,
+                asked: Asked::Change(repository.clone(), number),
+                repository: unit.clone(),
+                number,
+                more,
+            })
+        })
+        .collect();
+    seen.add(unit.as_str(), now.iter().copied());
+    for (number, more) in unshown {
+        keep(seen, unit, number, more);
+    }
+    after
+}
+
+/// Takes what GitHub `said` of a change asked `after` by number: its
+/// line into `reading`, and into `seen` whether it is asked after again.
+fn asked_after(after: &After, said: Said, reading: &mut Reading, seen: &mut Open) {
+    let After {
+        unit,
+        repository,
+        number,
+        more,
+        ..
+    } = after;
+    match said {
+        Said::Changes(changes) => {
+            for change in changes {
+                reading.holds(unit, &change);
+                if change.ended {
+                    let more = more.unwrap_or(SAID_ENDED).saturating_sub(1);
+                    seen.ended(repository.as_str(), *number, more);
+                } else {
+                    seen.add(repository.as_str(), [*number]);
+                }
+            }
+        }
+        // It is asked after again at the next reading.
+        Said::Unasked => keep(seen, repository, *number, *more),
+        // A change GitHub no longer shows has nothing left to say.
+        Said::Refused { gone: true, .. } => {}
+        // One GitHub couldn't read this time is asked after again: for as
+        // long as it takes where it was last seen open, and no longer
+        // than an ended one is said where it had ended.
+        Said::Refused { gone: false, .. } => {
+            let more = more.map(|more| more.saturating_sub(1));
+            keep(seen, repository, *number, more);
+        }
+    }
+}
+
+/// Keeps `number` of `repository` in `seen` as it was: open where `more`
+/// is none, and ended with that many readings more to be said in
+/// otherwise.
+fn keep(seen: &mut Open, repository: &Unit, number: u64, more: Option<u8>) {
+    match more {
+        None => seen.add(repository.as_str(), [number]),
+        Some(more) => seen.ended(repository.as_str(), number, more),
+    }
 }
 
 /// The unit of the change `number` in the repository `unit` is of.
@@ -189,18 +291,30 @@ fn kind(error: &Value) -> &str {
 }
 
 /// What `answer` says of the unit asked under the alias `u{at}`.
+///
+/// An error on the unit itself refuses it. One within a change leaves
+/// that change's field unsaid, or the change unread where GitHub then
+/// answers none of it, and the rest of the unit is still read.
 fn said(answer: &Value, at: usize, asked: &Asked) -> Said {
     let alias = format!("u{at}");
-    let erred = answer["errors"].as_array().and_then(|errors| {
-        errors
-            .iter()
-            .find(|error| error["path"][0] == alias.as_str())
-    });
-    if let Some(error) = erred {
-        return Said::Refused(match kind(error) {
+    let errors: Vec<&Value> = answer["errors"]
+        .as_array()
+        .map(|errors| {
+            errors
+                .iter()
+                .filter(|error| error["path"][0] == alias.as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+    let refused = |error: &Value, gone: bool| Said::Refused {
+        why: match kind(error) {
             "NOT_FOUND" => "not there, or not readable here".to_owned(),
             kind => format!("GitHub answered {kind}"),
-        });
+        },
+        gone,
+    };
+    if let Some(error) = errors.iter().find(|error| of_the_unit(&error["path"])) {
+        return refused(error, kind(error) == "NOT_FOUND");
     }
     let repository = &answer["data"][&alias];
     let changes = match asked {
@@ -211,8 +325,23 @@ fn said(answer: &Value, at: usize, asked: &Asked) -> Said {
             .filter(|change| change.number == *number)
             .map(|change| vec![change]),
     };
-    changes.map_or_else(
-        || Said::Refused("GitHub said nothing of it".to_owned()),
-        Said::Changes,
-    )
+    match (changes, errors.first()) {
+        (Some(changes), _) => Said::Changes(changes),
+        (None, Some(error)) => refused(error, false),
+        (None, None) => Said::Refused {
+            why: "GitHub said nothing of it".to_owned(),
+            gone: false,
+        },
+    }
+}
+
+/// Whether an error's `path` is of a unit itself, its repository or the
+/// change or changes asked of it, rather than of something within a
+/// change.
+fn of_the_unit(path: &Value) -> bool {
+    match path.as_array().map(Vec::as_slice) {
+        Some([_]) => true,
+        Some([_, field]) => field == "pullRequest" || field == "pullRequests",
+        _ => false,
+    }
 }

@@ -5,10 +5,11 @@
 //! and takes a line a change from its output (sense-reader's line.rs). A
 //! change's unit, `changes/github.com/OWNER/NAME/NUMBER`, is answered
 //! with that change; a repository's, with each change open in it, the 50
-//! updated last, and once more with each that was open at the last
-//! reading and isn't now, so a cell hears a change merge or close
-//! (open.rs). An owner's unit, or the whole of GitHub's, is refused as
-//! holding too many.
+//! updated last, and with each that an earlier reading saw open and this
+//! one isn't shown, an ended one in a few readings and one still open
+//! until it ends, so a cell hears a change merge or close (open.rs). An
+//! owner's unit, or the whole of GitHub's, is refused as holding too
+//! many.
 //!
 //! GitHub is asked through the machine's GitHub App, by the token its
 //! broker mints, which can read and do nothing else (repos' broker.rs),
