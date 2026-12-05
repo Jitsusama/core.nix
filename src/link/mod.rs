@@ -2416,8 +2416,16 @@ fn pinned(
         && !reached.iter().any(|kept| kept == said)
         && let Some(known) = known_as(store, said)
     {
+        // A name that only may be known is refused where a way keeps
+        // it or may, and never for the others this way reached: read
+        // short for as long as its folder fails, the store would else
+        // refuse every name new to it over a way that keeps another.
+        let (how, known, reached) = match &known {
+            Known::As(known) => ("knows", known, &reached[..]),
+            Known::Maybe(known) => ("may know", known, &[][..]),
+        };
         let first = format!(
-            "a machine first reached over {way} said hello as {said}, which this node knows \
+            "a machine first reached over {way} said hello as {said}, which this node {how} \
              as {known}"
         );
         // What the way reached may be this very name, so it is taken
@@ -2427,7 +2435,7 @@ fn pinned(
             said!("{why}, so it is refused");
             return Err(refusal(why));
         }
-        match anothers(store, &reached, said) {
+        match anothers(store, reached, said) {
             Some(anothers) => {
                 let why = format!("{first} and {anothers}");
                 said!("{why}, so it is refused");
@@ -2485,18 +2493,22 @@ fn anothers(store: &impl Store, reached: &[String], said: &str) -> Option<String
 /// store lists, which leaves out a record that doesn't read and every
 /// one where they can't be listed; and where even that can't be told
 /// the name is held known, since a name read as new is pinned and
-/// kept under whatever way says it first.
-fn known_as(store: &impl Store, said: &str) -> Option<String> {
+/// kept under whatever way says it first. A name no presence read
+/// names may be known all the same where the reading came up short
+/// ([`Reading::whole`]) or left a file out ([`Reading::left_out`]): a
+/// session or a stub it doesn't hold may name it.
+fn known_as(store: &impl Store, said: &str) -> Option<Known> {
     match store.machine_said(said) {
-        Ok(true) => return Some("a machine that said what it is".to_owned()),
+        Ok(true) => return Some(Known::As("a machine that said what it is".to_owned())),
         Ok(false) => {}
         Err(error) => {
-            return Some(format!(
+            return Some(Known::As(format!(
                 "a machine that may have said what it is, which can't be told ({error})"
-            ));
+            )));
         }
     }
-    let known = store.presences().into_iter().find_map(|presence| {
+    let reading = store.reading();
+    let known = reading.presences.iter().find_map(|presence| {
         let stubbed = presence
             .body
             .get(stubs::RELAYED_FROM)
@@ -2509,7 +2521,21 @@ fn known_as(store: &impl Store, said: &str) -> Option<String> {
             None
         }
     });
-    known.map(str::to_owned)
+    match known {
+        Some(known) => Some(Known::As(known.to_owned())),
+        None if reading.whole && !reading.left_out => None,
+        None => Some(Known::Maybe(
+            "a machine a session or a stub names, as not every presence could be read".to_owned(),
+        )),
+    }
+}
+
+/// What a store knows a name as ([`known_as`]), or may.
+enum Known {
+    /// As this, which it read.
+    As(String),
+    /// As this, which what it couldn't read may say.
+    Maybe(String),
 }
 
 /// Keeps that this store is linked with `machine`, as of now where it
