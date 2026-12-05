@@ -12,6 +12,9 @@
 //! `WRITE_EVERY`, so a reader takes a file older than a few of those as
 //! unsure. It ends when PipeWire goes, for systemd to start it again, and
 //! leaves the file to go stale meanwhile rather than say no call is on.
+//! The first time it writes, it says it's ready and how long that took,
+//! the line health reads to tell a start that came up from one that
+//! didn't.
 //!
 //! The shaper asked a-call-is-on as root, which became each account to run
 //! pw-dump, and a PipeWire that hung left a pw-dump running for each ask,
@@ -96,15 +99,27 @@ fn default_file() -> Result<PathBuf, Failure> {
 /// to run on.
 fn follow(file: &Path) -> Result<(), Failure> {
     let mut keeper = Keeper::default();
+    let mut starting = Some(Instant::now());
     loop {
         keeper.renew();
-        follow_one(file, &mut keeper, Instant::now() + FRESH_EVERY)?;
+        follow_one(
+            file,
+            &mut keeper,
+            &mut starting,
+            Instant::now() + FRESH_EVERY,
+        )?;
     }
 }
 
 /// Follows one pw-dump until `until`, keeping `file` written by `keeper`;
-/// it fails when PipeWire goes first.
-fn follow_one(file: &Path, keeper: &mut Keeper, until: Instant) -> Result<(), Failure> {
+/// it fails when PipeWire goes first. `starting` holds when the follower
+/// started until its first write, which says it's ready and takes it.
+fn follow_one(
+    file: &Path,
+    keeper: &mut Keeper,
+    starting: &mut Option<Instant>,
+    until: Instant,
+) -> Result<(), Failure> {
     let gone = |what: &str| Failure::new(Exit::Unavailable, what.to_owned());
     let mut dump = Command::new("pw-dump")
         .arg("--monitor")
@@ -136,10 +151,15 @@ fn follow_one(file: &Path, keeper: &mut Keeper, until: Instant) -> Result<(), Fa
         if now >= until {
             break false;
         }
-        if let Some(said) = keeper.due(now)
-            && let Err(why) = write(file, said)
-        {
-            eprintln!("<4>couldn't write {}: {why}", file.display());
+        if let Some(said) = keeper.due(now) {
+            match write(file, said) {
+                Ok(()) => {
+                    if let Some(at) = starting.take() {
+                        eprintln!("<6>{}", ready(file, now.saturating_duration_since(at)));
+                    }
+                }
+                Err(why) => eprintln!("<4>couldn't write {}: {why}", file.display()),
+            }
         }
         let wait = keeper.wait(now).min(until.saturating_duration_since(now));
         match heard.recv_timeout(wait) {
@@ -239,6 +259,16 @@ impl Keeper {
         });
         self.call.due(now).map_or(again, |due| due.min(again))
     }
+}
+
+/// The line said once `file` is first written, `took` after the start, in
+/// the shape health reads as a service that came up.
+fn ready(file: &Path, took: Duration) -> String {
+    format!(
+        "calls-heard: keeping {}, ready in {} ms",
+        file.display(),
+        took.as_millis()
+    )
 }
 
 /// Writes `on` or `off` to `file`, whole: it's written beside and moved
@@ -364,6 +394,20 @@ mod tests {
             keeper.due(ended),
             Some(false),
             "a recording the fresh graph lacks kept the call on"
+        );
+    }
+
+    // The first write says it's ready, with how long the start took, in
+    // the words health's reading of the journal looks for.
+    #[test]
+    fn the_first_write_says_its_ready() {
+        let line = ready(
+            Path::new("/run/user/1000/calls-heard"),
+            Duration::from_millis(37),
+        );
+        assert_eq!(
+            line, "calls-heard: keeping /run/user/1000/calls-heard, ready in 37 ms",
+            "the ready line isn't in the shape health reads"
         );
     }
 
