@@ -80,7 +80,7 @@ use std::time::Duration;
 use rustix::process::{Pid, Signal};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 use crate::record::{Session, State};
 
@@ -104,6 +104,10 @@ const GRACE: Duration = Duration::from_secs(5);
 /// ten minutes and what it asks for, after which the session lowers its
 /// want and the command's own bound has long ended it.
 const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
+
+/// How long an answer the machine it is for can't be given is kept, to
+/// be steered again as the sessions are judged ([`awaited`]).
+pub(super) const ANSWER_KEPT: Duration = Duration::from_secs(60 * 60);
 
 /// The most asks one session, by its address on its machine, has
 /// before the person at once.
@@ -303,6 +307,47 @@ pub(super) fn anothers(sessions: &[Session], ask: &Ask) -> bool {
     there.peek().is_some() && there.all(|session| known(session) && session.id != ask.session)
 }
 
+/// Whether the session that raised `ask` still stands where it asked
+/// from, by what `sessions` say, so an answer its machine couldn't be
+/// given is worth keeping for it: out of reach or parked there, when
+/// it says nothing of its wants, or running there and wanting it
+/// still. One ended, said elsewhere or wanting it no more has no use
+/// for the answer.
+pub(super) fn awaited(sessions: &[Session], ask: &Ask) -> bool {
+    let asker = |session: &&Session| {
+        let known = !session.id.is_empty() && !ask.session.is_empty();
+        session.machine == ask.machine
+            && relayed_from(session).is_none()
+            && session.address.eq_ignore_ascii_case(&ask.address)
+            && (!known || session.id == ask.session)
+    };
+    sessions.iter().filter(asker).any(|session| {
+        let parked = session.presence["state"].as_str() == Some("parked");
+        let wants = session.presence["wanting"].as_array().into_iter().flatten();
+        match session.state {
+            State::Busy | State::Idle => wants
+                .filter(|want| want["kind"].as_str() == Some(KIND))
+                .any(|want| want["id"].as_str() == Some(&ask.want)),
+            State::Ended => parked,
+            State::Unreachable => true,
+        }
+    })
+}
+
+/// Whether a steer that failed saying `error` wrote nothing and may yet
+/// be taken, so its answer may be steered again: no link reached its
+/// machine, or its inbox there refused the write. One that went to a
+/// link and had no answer may be in its inbox already, and one refused
+/// in other words would be refused the same again, so neither is; nor
+/// is any failure whose words this doesn't know.
+pub(super) fn unwritten(error: &str) -> bool {
+    let unlinked = error.starts_with("no link reaches ")
+        || (error.starts_with("the link to ") && error.ends_with(" has just dropped"));
+    unlinked
+        || error.contains(" is out of reach, so ")
+        || error.starts_with("its inbox refused it: ")
+}
+
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
 /// reach whose presence is its machine's own, not a stub another node
@@ -385,21 +430,6 @@ fn flag(word: &str) -> bool {
     word.starts_with('-')
 }
 
-/// How long an answer its machine can't be given is kept for it.
-pub(super) const ANSWER_KEPT: Duration = Duration::from_secs(60 * 60);
-
-/// Whether the session that raised `ask` still stands where it asked
-/// from to take an answer kept for it: none is kept yet.
-pub(super) fn awaited(_sessions: &[Session], _ask: &Ask) -> bool {
-    false
-}
-
-/// Whether a steer that failed saying `error` wrote nothing and may yet
-/// be taken: none is steered again yet.
-pub(super) fn unwritten(_error: &str) -> bool {
-    false
-}
-
 /// The answer a session is steered with for its want `want`, from the
 /// machine, carrying `line` as the person's own words would be.
 pub(super) fn answer(want: &str, line: &str) -> Value {
@@ -471,6 +501,9 @@ pub(super) struct Asking {
     /// ([`Self::unsettled`]), and whether they were asked for again
     /// while they were.
     pub(super) looks: super::Reads,
+    /// How many words of the sessions were judged, told to each answer
+    /// kept for a machine that couldn't be given it ([`Self::judged`]).
+    judged: watch::Sender<u64>,
 }
 
 /// Each ask run, by its key, and what the sessions said last, kept
@@ -496,6 +529,28 @@ struct Runs {
     carried: Carried,
     /// The asks refused and not yet said so, each with why.
     refused: Vec<(Ask, String)>,
+    /// How many answers are kept for each machine that couldn't be
+    /// given them.
+    keeping: HashMap<String, usize>,
+}
+
+/// A place among the answers kept for a machine that couldn't be given
+/// them ([`Asking::keeping`]), given back as this is dropped.
+pub(super) struct Keeping<'a> {
+    asking: &'a Asking,
+    machine: String,
+}
+
+impl Drop for Keeping<'_> {
+    fn drop(&mut self) {
+        let mut runs = self.asking.runs();
+        let kept = runs.keeping.get(&self.machine).copied().unwrap_or(1) - 1;
+        if kept == 0 {
+            runs.keeping.remove(&self.machine);
+        } else {
+            runs.keeping.insert(self.machine.clone(), kept);
+        }
+    }
 }
 
 /// What becomes of an ask past what may be before the person at once.
@@ -592,6 +647,39 @@ impl Asking {
             command,
             runs: Mutex::default(),
             looks: super::Reads::default(),
+            judged: watch::Sender::new(0),
+        })
+    }
+
+    /// What tells of each word of the sessions judged after this, as an
+    /// answer kept for its machine waits on.
+    pub(super) fn judged(&self) -> watch::Receiver<u64> {
+        self.judged.subscribe()
+    }
+
+    /// A place among the answers kept for `machine`, held until what
+    /// is returned is dropped. No more are kept for a machine at once
+    /// than it may have asks before the person ([`EACH_MACHINE`]): a
+    /// room's sessions say their own wants, and each answer kept is
+    /// steered again at every word of the sessions, so the count can't
+    /// be the room's to choose.
+    ///
+    /// # Errors
+    ///
+    /// When as many are kept for it already, saying so.
+    pub(super) fn keeping(&self, machine: &str) -> Result<Keeping<'_>, String> {
+        let mut runs = self.runs();
+        let kept = runs.keeping.entry(machine.to_owned()).or_default();
+        if *kept >= EACH_MACHINE {
+            let machine = machine.escape_debug();
+            return Err(format!(
+                "{machine} has {EACH_MACHINE} answers kept for it already"
+            ));
+        }
+        *kept += 1;
+        Ok(Keeping {
+            asking: self,
+            machine: machine.to_owned(),
         })
     }
 
@@ -638,6 +726,7 @@ impl Asking {
             kept.insert(ask.key(), Ran::of(ask, Some(stop)));
             put.push((ask.clone(), stopped));
         }
+        self.judged.send_replace(runs.word);
         put
     }
 

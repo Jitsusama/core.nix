@@ -6437,7 +6437,7 @@ impl<S: Store> Shared<S> {
                 let of = format!("the secret ask from {who}");
                 let answered = [" was answered", " can't be answered"];
                 let answered = answered.map(|answered| format!("{of}{answered}"));
-                shared.answer_ask(&ask, &line, answered).await;
+                shared.answer_kept(&asking, &ask, &line, answered).await;
             });
         }
     }
@@ -6473,16 +6473,95 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Answers `ask` as [`Self::answer_ask`] does; what keeps an answer
-    /// its machine can't be given just then stands here keeping none.
+    /// Answers `ask` with `line` as [`Self::answer_ask`] does, but
+    /// keeps an answer its machine can't be given just then, out of
+    /// reach or its inbox refusing it ([`secret_asks::unwritten`]). It
+    /// is steered again at each word of the sessions `asking` judges,
+    /// for [`secret_asks::ANSWER_KEPT`] at most and while its session
+    /// still stands there to take it ([`secret_asks::awaited`]), which
+    /// is asked before each time it is steered again: the person
+    /// answered, and nothing asks them for that want again. The log
+    /// says once that it waits, and why one kept is let go. One that
+    /// may have been written is never steered twice, and no more are
+    /// kept for a machine at once than [`secret_asks::Asking::keeping`]
+    /// has places for.
     async fn answer_kept(
         &self,
-        _asking: &secret_asks::Asking,
+        asking: &secret_asks::Asking,
         ask: &secret_asks::Ask,
         line: &str,
         said: [String; 2],
     ) {
-        self.answer_ask(ask, line, said).await;
+        let [sent, unsent] = said;
+        let answer = secret_asks::answer(&ask.want, line);
+        let mut judged = asking.judged();
+        let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
+        tokio::pin!(kept);
+        // Its place among those kept for its machine, once it is kept.
+        let mut keeping = None;
+        loop {
+            let failed = keeping.is_some();
+            // The person was shown who asked, so the answer is for that
+            // session, not another come to go by its address.
+            let sessions = self.lock().state.sessions();
+            if secret_asks::anothers(&sessions, ask) {
+                let address = ask.address.escape_debug();
+                said!("{unsent}: another session goes by {address} there now");
+                return;
+            }
+            // One kept is steered again only for a session that still
+            // stands there to take it, and for no longer than it is kept.
+            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+                said!("{unsent}: {why}");
+                return;
+            }
+            // The person was shown the machine it asked from, so its
+            // answer is for the session there and no other.
+            let there = Some(&ask.machine[..]);
+            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+                said!("{sent}");
+                return;
+            };
+            // Only one known to have written nothing is kept, and its
+            // session may have said more while it was steered.
+            let over = self.kept_no_more(ask, kept.is_elapsed());
+            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+                said!("{unsent}: {error}");
+                return;
+            }
+            if let Some(why) = over {
+                said!("{unsent}: {why}");
+                return;
+            }
+            if !failed {
+                // No more are kept for a machine than it may have asks
+                // before the person, so a room can't pile them up.
+                match asking.keeping(&ask.machine) {
+                    Ok(place) => keeping = Some(place),
+                    Err(full) => {
+                        said!("{unsent}: {error}; {full}");
+                        return;
+                    }
+                }
+                said!("{unsent} yet: {error}");
+            }
+            // The watch is the asking's own, which outlives this.
+            tokio::select! {
+                _ = judged.changed() => {}
+                () = &mut kept => {}
+            }
+        }
+    }
+
+    /// Why an answer kept for `ask` is kept no longer, where it isn't,
+    /// `elapsed` saying whether its time is up. What it was kept for
+    /// may hold no more by then, so the log says this.
+    fn kept_no_more(&self, ask: &secret_asks::Ask, elapsed: bool) -> Option<&'static str> {
+        let sessions = self.lock().state.sessions();
+        if !secret_asks::awaited(&sessions, ask) {
+            return Some("its session no longer stands there to take it");
+        }
+        elapsed.then_some("it was kept an hour and its machine couldn't be given it")
     }
 
     /// Says that the secret ask from `who` was taken back, and why.

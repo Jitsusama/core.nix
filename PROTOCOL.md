@@ -6213,12 +6213,25 @@ came from, so its answer goes only to that machine, into the inbox its
 address has there, whoever else goes by the address elsewhere: once no
 session goes by it there, carried off or ended, nothing is answered
 and the log says where it runs now. The node judges that by the
-presence it holds as it steers; the far end writes what it is sent. A
-want the session lowers before then, by a
-presence that no longer holds it or by its end, sends the command's
-process group `TERM`, which takes the ask back, and nothing is
-answered. A link carries no session of another machine once it has
-ended, so a session gone from a machine a link reaches now has ended.
+presence it holds as it steers; the far end writes what it is sent.
+An answer its machine can't be given just then, no link reaching it
+or its inbox refusing the write, is kept by the node while it runs
+and steered again each time the sessions are judged, for an hour at
+most, while its session still stands there to take it: out of reach
+or parked, or running and wanting it still. Four are kept for a
+machine at once, as many as it may have asks before the person; one
+more is steered once. One that went to a link and had no answer may
+be in its inbox already, so it is not steered again. The log says
+once that it can't be answered yet, and then how it ended: answered,
+or let go because its session no longer stands there to take it,
+another goes by its address there, the hour is up, or a later try
+failed another way. What a want past its bound is told is steered
+once and not kept. A want the session lowers before its
+command has answered, by a presence that no longer holds it or by its
+end, sends the command's process group `TERM`, which takes the ask
+back, and nothing is answered. A link carries no session of another
+machine once it has ended, so a session gone from a machine a link
+reaches now has ended.
 A machine this node made, has said left since the ask was put, and
 shows in its book as let go is dialled by this node no more, so a
 session there that is said no more is taken as ended with it: its ask
