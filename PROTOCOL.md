@@ -887,20 +887,23 @@ same code, each line a JSON value:
     An end asks it for its own node, and only of an end saying
     `hyphae`: one too old to know that word is never sent the frame,
     and the node's asker is told that machine's mycelium is too old
-    to answer a quest asked of it. The asking end waits a minute for
-    the answer, from when its node asks: the 25 seconds the answering
-    end gives its node, and the crossing of the two longest lines
-    that end may hold to write, some 13 seconds each over a slow
-    link. Then it tells its asker the machine didn't answer, and an
-    answer that crosses later is dropped; an ask kept behind a start
-    or a carry this end still sends waits on the same minute. It
-    takes a refusal, or an answer whose record is the quest asked,
-    with a document only where one was asked, and tells its asker of
-    any other that the quest or the document wasn't asked, or that
-    no quest is answered so. How long the answer is, the answering
-    end bounds, and the asking end takes it as bounded. The ask
-    needs no file to be there, so it goes ahead of the shares this
-    end has yet to send, as a steer does.
+    to answer a quest asked of it. The asking end waits 90 seconds
+    for the answer, from when its node asks: the 25 the answering
+    end gives its node, and twice the crossing of the two longest
+    lines that end may hold to write, some 13 seconds each over a
+    slow link, since it hears no ask while it writes one and so may
+    write two before it hears an ask and two before that ask's
+    answer has crossed. Then it tells its asker the machine didn't
+    answer, and an answer that crosses later is dropped; an ask kept
+    behind a start or a carry this end still sends waits on the same
+    90 seconds. It takes a refusal, or an answer whose record is the
+    quest asked, with a document where one was asked and only there,
+    and tells its asker of any other that it is another quest or
+    document than was asked, or that no quest is answered so. How
+    long the answer is, the answering end bounds, and the asking end
+    takes it as bounded. The ask needs no file to be there, so it
+    goes ahead of the shares this end has yet to send, as a steer
+    does.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

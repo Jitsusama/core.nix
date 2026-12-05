@@ -54,8 +54,9 @@ pub(super) const MOST_WRITTEN: usize = 320 * 1024;
 
 /// How long this end waits on its node for one answer, the reach's
 /// judging and the connecting counted: past the node's own waits, ten
-/// seconds for a turn and ten for the read, and inside the minute the
-/// asking end waits, which covers this and the two answers' crossing.
+/// seconds for a turn and ten for the read, and inside the 90 seconds
+/// the asking end waits, which cover this and the lines this end may
+/// write before it hears an ask and before that ask's answer crosses.
 const NODE_WITHIN: Duration = Duration::from_secs(25);
 
 /// How many lines a minute a link's log says of the asks its node
