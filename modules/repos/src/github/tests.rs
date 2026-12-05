@@ -424,3 +424,34 @@ fn a_change_holds_the_people_its_review_asks_and_no_team_and_never_keeps_them() 
         "a login whose review was asked was kept: {written}"
     );
 }
+
+#[test]
+fn only_a_repository_not_found_itself_is_said_to_be_unseen() {
+    // GitHub says NOT_FOUND of a repository at its alias alone, and of
+    // what is beneath one it did find, which says nothing of what the
+    // asker sees and may well be read at the next refresh.
+    let answer = serde_json::json!({
+        "data": { "r0": null, "r1": null, "r2": null },
+        "errors": [
+            {
+                "type": "NOT_FOUND",
+                "path": ["r0"],
+                "message": "Could not resolve to a Repository named 'Jitsusama/core.nix'."
+            },
+            {
+                "type": "NOT_FOUND",
+                "path": ["r1", "pullRequests", "nodes", 3],
+                "message": "Could not resolve to a node"
+            }
+        ]
+    });
+    let (_, unread) = parse(&answer, &asked_after(), Through::Gh);
+    assert_eq!(
+        unread,
+        [
+            "github:Jitsusama/core.nix: not readable here: gh's sign-in can't see it, or it's gone",
+            "github:someone/private: not readable here: Could not resolve to a node",
+            "github:someone/once-quiet: GitHub didn't answer for it",
+        ]
+    );
+}
