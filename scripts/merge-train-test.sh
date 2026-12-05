@@ -25,8 +25,8 @@ printf '%s\n' "# Waiting." "src/old.rs 1" > nix/suppressions-waiting.txt
 git add nix src
 first=$(commit first)
 git push -q origin HEAD:main
-# Main moves on once, and a head on it has every check passed there, so
-# the gate would merge it.
+# Main moves on once, and a head on it has every check a merge waits
+# for passed there, so the gate would merge it.
 git checkout -q -b other "${first}"
 moved=$(commit moved)
 git push -q origin HEAD:main

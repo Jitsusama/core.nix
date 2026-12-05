@@ -35,10 +35,18 @@ waited_for=(agents-cargo-goes-through-nix-offload counts-name-their-lines
 left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries)
 
 # Each check named after `sha` and `but` kept as passed at `sha`, but
-# those `but` names, a word each.
+# those `but` names, a word each. A name `but` gives that isn't among
+# them ends the test, since the case that named it would then leave
+# nothing out and pass for another reason.
 keep() {
-  local sha=$1 but=$2 check
+  local sha=$1 but=$2 check name
   shift 2
+  for name in ${but}; do
+    if [[ " $* " != *" ${name} "* ]]; then
+      echo "FAIL ${name} isn't a check kept at ${sha:0:12}, so it can't be left out" >&2
+      exit 1
+    fi
+  done
   for check in "$@"; do
     if [[ " ${but} " != *" ${check} "* ]]; then
       printf '{"check":"checks.x86_64-linux.%s","dir":null}\n' "${check}"

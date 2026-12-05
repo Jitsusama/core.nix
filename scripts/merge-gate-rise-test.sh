@@ -116,7 +116,7 @@ ran_outside="${work}/ran-outside"
 sharper_reader="if [[ \${1:-} == --name-lines ]]; then touch '${ran_outside}'; fi"$'\n'
 sharper_reader+="$(cat "${work}/dull-counts.sh")"
 # A head off this main holding each `path=text` named, with every check
-# passed, its reader named as `named` says.
+# a merge waits for passed, its reader named as `named` says.
 sharpened() {
   git checkout -q -B sharpened "${sharp_main}"
   local pair
