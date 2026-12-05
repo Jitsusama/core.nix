@@ -990,6 +990,55 @@ mod tests {
     }
 
     #[test]
+    fn a_presence_that_lists_no_address_reads_as_a_session_by_its_id() {
+        // Proves another machine's presence that lists no address still
+        // reads as a session, by its id: a home node keeps a worker's
+        // session without each name another session holds, and one
+        // left with none was listed nowhere. On 4 December a room's
+        // seat signed as a name a session at home went by; home kept
+        // it by its id without the name, took none of its 66 messages,
+        // and showed no session there to whoever looked for why. One
+        // that lists a name is still read by the first it lists, and
+        // one of this machine's own that lists none is still none.
+        let id = "019a1d04-d581-7000-8000-0000000001a1";
+        let kept = |addresses: Option<&[&str]>, elsewhere: Option<&str>| {
+            let mut body = json!({
+                "session": id, "groups": ["#quest/4uhc5q"],
+                "state": "idle", "at": "2026-12-04T08:50:00Z",
+            });
+            if let Some(addresses) = addresses {
+                body["addresses"] = json!(addresses);
+            }
+            Presence {
+                session: id.to_owned(),
+                body: body.into(),
+                elsewhere: elsewhere.map(str::to_owned),
+                lives: true,
+                unreachable_since: None,
+            }
+        };
+        let read = |presence: &Presence| {
+            session(presence, "skiff")
+                .map(|session| (session.address, session.machine, session.state))
+        };
+        let by_id = Some((id.to_owned(), "kestrel".to_owned(), State::Idle));
+
+        let unnamed = read(&kept(Some(&[]), Some("kestrel")));
+        let unsaid = read(&kept(None, Some("kestrel")));
+        let named = read(&kept(Some(&["4UHC5Q", "7DD51C6F"]), Some("kestrel")));
+        let here = read(&kept(Some(&[]), None));
+
+        assert_eq!(unnamed, by_id, "one kept without a name isn't listed");
+        assert_eq!(unsaid, by_id, "nor is one that says no list of them");
+        assert_eq!(
+            named.map(|(address, ..)| address).as_deref(),
+            Some("4UHC5Q"),
+            "one that lists a name reads by its first"
+        );
+        assert_eq!(here, None, "one of this machine's own is still none");
+    }
+
+    #[test]
     fn a_presence_reads_as_a_session_where_it_runs() {
         let presence = |lives, elsewhere: Option<&str>| Presence {
             session: "01a1".to_owned(),

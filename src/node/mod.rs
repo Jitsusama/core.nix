@@ -43941,6 +43941,33 @@ exec sleep 30 >/dev/null 2>&1
         assert!(reopens_within(Ok(&other), Some(&source), &all, &starts).is_err());
     }
 
+    // A session a link kept without each name another session holds
+    // goes by its id alone, and says its quest in its own words.
+    #[test]
+    fn a_session_going_by_its_id_alone_is_reopened_only_by_the_person() {
+        // Proves an agent of the quest such a session says isn't let
+        // reopen it with its fence left behind: before it was listed
+        // it read as no session, and only the person reopened it. One
+        // going by a name is still reopened by an agent of its quest.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named = on_quest("s-there", "THERE1", "kestrel", "idle", "QEST-1");
+        let mut unnamed = named.clone();
+        unnamed.address.clone_from(&unnamed.id);
+        let asker = on_quest("s-asks", "ASKS01", "skiff", "busy", "QEST-1");
+        let starts = starts::Starts::at(dir.path().join("starts.jsonl"));
+        let reopens = |reopened: &Session| {
+            let all = [reopened.clone(), asker.clone()];
+            reopens_within(Ok(&asker), Some(reopened), &all, &starts)
+        };
+
+        let of_named = reopens(&named);
+        let of_unnamed = reopens(&unnamed);
+
+        assert_eq!(of_named, Ok(()), "an agent of its quest reopens one");
+        let refused = of_unnamed.expect_err("its own word of a quest let an agent reopen it");
+        assert!(refused.ends_with("only by the person"), "{refused}");
+    }
+
     /// Every timings record kept in `dir`.
     fn timed_in(dir: &Path) -> Vec<crate::timings::Record> {
         let Ok(days) = fs::read_dir(dir.join("timings")) else {

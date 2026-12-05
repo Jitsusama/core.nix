@@ -1295,6 +1295,32 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_asked_for_a_session_that_goes_by_its_id_alone() {
+        // Proves a session going by its id alone, as one a link kept
+        // without each name another session holds, has no ask run for
+        // it: no steer takes an id, so the person would be asked for
+        // a secret whose answer reaches nobody. It is still heard as
+        // standing there, and one going by a name is asked for.
+        let named = wanting("AAAAAA", "tern", KIND, Some("{}"));
+        let mut unnamed = named.clone();
+        unnamed.id = "019a1d04-d581-7000-8000-0000000001a1".to_owned();
+        unnamed.address.clone_from(&unnamed.id);
+
+        let of_named = asked(&[named], "skiff");
+        let of_unnamed = asked(&[unnamed.clone()], "skiff");
+
+        assert_eq!(of_named.asks.len(), 1, "a named session's ask stands");
+        assert!(
+            of_unnamed.asks.is_empty(),
+            "an ask no answer can reach is put to the person"
+        );
+        assert!(
+            of_unnamed.heard.contains(&place(&unnamed)),
+            "it is still heard as running there"
+        );
+    }
+
+    #[test]
     fn an_ask_is_run_once_and_stopped_once_its_session_lowers_it() {
         let asking = Asking::new(shell("true")).expect("a command");
         let standing = asked(&[wanting("AAAAAA", "tern", KIND, Some("{}"))], "skiff");
