@@ -5,7 +5,11 @@
 //! choice too, the kept choice stands, so replaying the weights that
 //! placed it changes nothing; where it couldn't have, the candidate's
 //! choice replaces it. Both are then judged in hindsight by the same
-//! balance readings.
+//! balance readings. A start that stands is judged, as replayed, by
+//! what the candidate would have filled where that differs from what
+//! the weights that placed it would, decided again: a roomier machine
+//! those passed on purpose, to fill a tighter room, the candidate may
+//! have passed for nothing, and the other way about.
 //!
 //! Every other answer that named a machine, an ask of where or a run,
 //! which a record doesn't tell apart, is answered again the same way and
@@ -41,7 +45,7 @@ use crate::placements::Record;
 
 /// The name of what a replay means. A new definition gets a new name, so
 /// lines kept under an old one are never read as the new.
-pub const MEASURES: &str = "replay/3";
+pub const MEASURES: &str = "replay/4";
 
 /// What placing kept work again under other weights says.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,7 +113,8 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
                 weights,
             )
         };
-        if !draws(&decide(&record.decision.weights), kept) {
+        let own = decide(&record.decision.weights);
+        if !draws(&own, kept) {
             stale += 1;
             replayed.push(record.clone());
             continue;
@@ -140,7 +145,8 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
         }
         starts += 1;
         if drawn {
-            replayed.push(record.clone());
+            let stands = standing(record, kept, (&own, &decision));
+            replayed.push(stands);
             continue;
         }
         changed.push(change);
@@ -160,6 +166,35 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
         kept: hindsight::judge(records, readings),
         replayed: hindsight::judge(&replayed, readings),
     }
+}
+
+/// `record`, a start that stands on `kept`, as the candidate is judged
+/// by it: where the candidate would fill `kept` and the weights that
+/// placed it, decided again from the same facts as `own`, wouldn't, or
+/// the other way about, it says what the candidate would. A roomier
+/// machine passed on purpose under one set of weights is passed for
+/// nothing under another. The difference is told against `own`, not
+/// the line, so replaying the weights that placed a start changes
+/// nothing, whatever the line says and whatever a replay can't decide
+/// as the node did.
+fn standing(
+    record: &Record,
+    kept: &str,
+    (own, candidate): (&placement::Decision, &placement::Decision),
+) -> Record {
+    let fills = |decision: &placement::Decision| {
+        let mut judged = decision.judged.iter();
+        judged.any(|one| one.filled && one.machine == kept)
+    };
+    let mut stands = record.clone();
+    if fills(candidate) != fills(own) {
+        for judged in &mut stands.decision.judged {
+            if judged.machine == kept {
+                judged.filled = fills(candidate);
+            }
+        }
+    }
+    stands
 }
 
 /// Where `record` was answered and when, if its answer named a machine at
@@ -226,6 +261,14 @@ mod tests {
 
     /// A balance reading a minute after [`AT`] of `loads` by machine, each
     /// with room.
+    /// A room to fill: one agents share that costs money while it is up.
+    fn room(name: &str, free: u64) -> crate::facts::Machine {
+        let mut one = machine(name, "linux", free, &[]);
+        one.declared.as_mut().expect("declared").costs_money = true;
+        one.held_for = HeldFor::Agents;
+        one
+    }
+
     fn a_minute_on(loads: &[(&str, f64)]) -> Reading {
         Reading {
             measures: crate::balance::MEASURES.to_owned(),
@@ -275,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn a_record_kept_before_running_was_said_replays_as_it_wkeeping_nothing() {
+    fn a_record_kept_before_running_was_said_replays_as_it_was_weighed() {
         // A cool machine with many sessions in a turn, against a pressed
         // one with few: weighed as starts, they sent the ask to osprey.
         let mut cool = pressed(machine("kestrel", "linux", 32, &[]), 10.0);
@@ -324,6 +367,98 @@ mod tests {
                 replayed: Some("kestrel".to_owned()),
             }],
             "and the running weight answers it with the cool machine"
+        );
+    }
+
+    // A start the candidate might also draw stood as it was kept, and
+    // so was judged by the kept line's `filled`: weights that fill no
+    // room read a start onto a filled one as theirs to pass the roomier
+    // for, with no regret, and weights that fill read one kept before
+    // as a regret. What the candidate changes is told against the
+    // weights that placed it, decided again, so those weights change
+    // nothing whatever the line says of `filled`.
+    #[test]
+    fn a_start_that_stands_is_judged_by_what_the_candidate_would_fill() {
+        // Osprey is near wren, the roomiest, and near tern, the
+        // tightest, which are too far apart to be near each other.
+        let machines = vec![room("wren", 51), room("osprey", 48), room("tern", 45)];
+        let spreading = Weights {
+            keeps: None,
+            ..Weights::STARTING
+        };
+        let filling = kept("osprey", machines.clone(), Loads::new());
+        let filled = |record: &Record| {
+            let judged = &record.decision.judged;
+            judged
+                .iter()
+                .any(|one| one.machine == "osprey" && one.filled)
+        };
+        assert!(filled(&filling), "the starting weights filled osprey");
+        let spread = Record {
+            decision: placement::Decision {
+                placement: filling.decision.placement.clone(),
+                ..decide_as(
+                    &filling.work,
+                    &machines,
+                    &Loads::new(),
+                    &[],
+                    AT.parse().expect("a time"),
+                    &spreading,
+                )
+            },
+            ..filling.clone()
+        };
+        assert!(!filled(&spread), "weights that keep nothing fill none");
+        let readings = [a_minute_on(&[
+            ("wren", 0.1),
+            ("osprey", 0.3),
+            ("tern", 0.3),
+        ])];
+        // The regrets and the starts counted as filled, as kept and
+        // as replayed.
+        let judged = |record: &Record, weights: &Weights| {
+            let replay = replay(std::slice::from_ref(record), &readings, weights);
+            assert_eq!(
+                (replay.starts, replay.changed.len(), replay.stale),
+                (1, 0, 0),
+                "either weights might draw osprey, so the start stands"
+            );
+            assert_eq!(
+                (replay.kept.judged, replay.replayed.judged),
+                (1, 1),
+                "and is judged either way"
+            );
+            let counts = |hindsight: &Hindsight| (hindsight.regrets.len(), hindsight.filled);
+            (counts(&replay.kept), counts(&replay.replayed))
+        };
+        assert_eq!(
+            judged(&filling, &spreading),
+            ((0, 1), (1, 0)),
+            "weights that fill nothing passed wren for no reason, and it carried less"
+        );
+        assert_eq!(
+            judged(&spread, &Weights::STARTING),
+            ((1, 0), (0, 1)),
+            "and weights that fill passed it on purpose"
+        );
+        assert_eq!(
+            judged(&filling, &Weights::STARTING),
+            ((0, 1), (0, 1)),
+            "its own weights judge it as it was kept"
+        );
+        // A line kept among rooms to fill before a line said `filled`.
+        let mut before = filling.clone();
+        for one in &mut before.decision.judged {
+            one.filled = false;
+        }
+        assert_eq!(
+            judged(&before, &Weights::STARTING),
+            ((1, 0), (1, 0)),
+            "as they do a line that says less than they would now"
+        );
+        assert_ne!(
+            MEASURES, "replay/3",
+            "what a replay counts changed, so the measures changed their name"
         );
     }
 
@@ -480,12 +615,6 @@ mod tests {
     // weights its node runs.
     #[test]
     fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
-        let room = |name: &str, free: u64| {
-            let mut one = machine(name, "linux", free, &[]);
-            one.declared.as_mut().expect("declared").costs_money = true;
-            one.held_for = HeldFor::Agents;
-            one
-        };
         let machines = vec![room("wren", 48), room("tern", 20)];
         let at: jiff::Timestamp = AT.parse().expect("a time");
         // An answer that was no start, weighed by `weights` as a node

@@ -16,8 +16,8 @@
 //! judges each as it did before.
 
 use std::collections::{BTreeSet, HashMap};
-use std::fs;
-use std::io;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write as _};
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -175,7 +175,7 @@ pub fn lines_of(bytes: &[u8]) -> impl Iterator<Item = &str> {
 /// # Errors
 ///
 /// When the file can't be read.
-pub fn cut_short(file: &mut fs::File) -> io::Result<bool> {
+pub fn cut_short(file: &mut File) -> io::Result<bool> {
     use std::io::{Read, Seek, SeekFrom};
     if file.metadata()?.len() == 0 {
         return Ok(false);
@@ -410,11 +410,10 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
 }
 
 /// The most lines one answer keeps ([`asked`]), of the sessions it
-/// names first: more than a quest usually runs on one machine, and few
-/// enough
-/// that no machine's answer, which is its own word of sessions it
-/// says itself, crowds this node's own carries out of what it tells
-/// ([`MOST_TOLD`]).
+/// names first: more than a quest usually runs on one machine, and
+/// few enough that no machine's answer, which is its own word of
+/// sessions it says itself, crowds this node's own carries out of
+/// what it tells ([`MOST_TOLD`]).
 pub const ASKED_EACH: usize = 16;
 
 /// The lines a node keeps of a carry it asked another machine's node
@@ -469,16 +468,121 @@ pub fn asked(
     kept
 }
 
+/// Keeps `lines`, those of a carry asked ([`asked`]), in `file` after
+/// those it holds, each added in one write as a carry ordered is, and
+/// then lets go of each line it holds that is timed before `since` or
+/// is no line with a time, and of all but the newest [`MOST_TOLD`]:
+/// none older is told, nor more at once, so the file grows no further
+/// than a day's telling reads. The lines are added first, so one that
+/// was kept before any was let go is kept still where none can be,
+/// which the log says. One keeping is made at a time, under a lock on
+/// a file of its own that holds between two nodes given one folder
+/// too; it waits on that lock and on the disk, so a node keeps off
+/// its loop. Where the lock can't be had the lines are added without
+/// it, as they were before any was let go, and none is let go: only
+/// a keeping that holds the lock and is writing the file again at
+/// that moment could then write over one. The log says they went
+/// without the lock, naming its file.
+///
+/// # Errors
+///
+/// When a line can't be added to the file.
+pub fn keep_asked(file: &Path, lines: &[Value], since: jiff::Timestamp) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    // A file of its own, since letting go replaces the lines'.
+    let lock = file.with_extension("jsonl.lock");
+    let locked = |keeping: File| loop {
+        match keeping.lock() {
+            // The wait was only broken in on, so it is taken up again.
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            held => break held.map(|()| keeping),
+        }
+    };
+    let keeping = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock)
+        .and_then(locked);
+    for line in lines {
+        super::ordered::keep(file, line)?;
+    }
+    let shown = file.display();
+    match keeping {
+        Ok(_keeping) => {
+            if let Err(error) = let_go_asked(file, since) {
+                said!(
+                    "the carries asked in {shown} are kept, but those no longer told \
+                     couldn't be let go: {error}"
+                );
+            }
+        }
+        // Unlocked, another's keeping might be written over, so none
+        // is let go.
+        Err(error) => said!(
+            "the carries asked in {shown} are added without their lock {}, so none no \
+             longer told is let go: {error}",
+            lock.display()
+        ),
+    }
+    Ok(())
+}
+
+/// Writes `file`, the carries asked, again without the lines timed
+/// before `since` or that are no line with a time, and with only its
+/// newest [`MOST_TOLD`], where any is to go. It is written whole
+/// beside itself, synced and put in its place, as the settles are
+/// (`carry::settle`), so a node or a machine stopped part way leaves
+/// the lines it held or the new, never half.
+fn let_go_asked(file: &Path, since: jiff::Timestamp) -> io::Result<()> {
+    let held = fs::read(file)?;
+    let fresh = |line: &&str| {
+        let line: Option<Value> = serde_json::from_str(line).ok();
+        let at = line.as_ref().and_then(|line| line.get("at")?.as_str());
+        let at = at.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        at.is_some_and(|at| at >= since)
+    };
+    let kept: Vec<&str> = lines_of(&held).filter(fresh).collect();
+    let past = kept.len().saturating_sub(MOST_TOLD);
+    let mut whole = kept[past..].join("\n");
+    if !whole.is_empty() {
+        whole.push('\n');
+    }
+    if whole.as_bytes() == held {
+        return Ok(());
+    }
+    let aside = file.with_extension("jsonl.new");
+    let written = File::create(&aside).and_then(|mut aside| {
+        aside.write_all(whole.as_bytes())?;
+        aside.sync_all()
+    });
+    if let Err(error) = written.and_then(|()| fs::rename(&aside, file)) {
+        // What was set aside is half the lines at most; the old stand.
+        let _ = fs::remove_file(&aside);
+        return Err(error);
+    }
+    if let Some(folder) = file.parent() {
+        // The lines are in place; a folder that won't sync only leaves
+        // the rename to the system's own time.
+        let _ = File::open(folder).and_then(|folder| folder.sync_all());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
     use std::fs;
+    use std::path::Path;
 
     use serde_json::{Value, json};
 
     use super::{
         ASKED_EACH, Kept, MOST_TOLD, MOST_TOLD_BYTES, STUCK_AFTER, Seen, Session, Sightings, State,
-        asked, begun, bounded, fields, fits, heard, judged, read, shown, standing, told,
+        asked, begun, bounded, fields, fits, heard, judged, keep_asked, read, shown, standing,
+        told,
     };
     use crate::carry::{Arrived, Carried, Stood};
 
@@ -605,6 +709,205 @@ mod tests {
             kept,
             named[1..ASKED_EACH],
             "of those among the first it names, seen or not, and of none past them"
+        );
+    }
+
+    /// The line kept of a carry asked of tern that took `session` to
+    /// wren, timed `at`.
+    fn asked_at(session: &str, at: jiff::Timestamp) -> Value {
+        json!({
+            "at": at.to_string(), "by": "person", "session": session, "address": "HARBOR",
+            "quest": "QEST-20261115-HARBOR", "from": "tern", "to": "wren",
+        })
+    }
+
+    /// The session each line of `file` names, in its order, one that is
+    /// no line of a carry naming none.
+    fn sessions_kept(file: &Path) -> Vec<String> {
+        let kept = fs::read(file).expect("the file reads");
+        let kept = String::from_utf8_lossy(&kept);
+        let session = |line: &str| {
+            let line: Option<Value> = serde_json::from_str(line).ok();
+            line.and_then(|line| Some(line.get("session")?.as_str()?.to_owned()))
+        };
+        kept.lines()
+            .map(|line| session(line).unwrap_or_default())
+            .collect()
+    }
+
+    // #955's follow-up (259FDF08 ab702082): the file of the carries
+    // asked only grew, though no line of it is told past a day.
+    #[test]
+    fn the_lines_of_carries_asked_over_a_day_ago_go_as_more_are_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("state").join("carries-asked.jsonl");
+        let now: jiff::Timestamp = "2026-11-15T20:00:00Z".parse().expect("a time");
+        let ago = |hours: i64| now - jiff::SignedDuration::from_hours(hours);
+        let since = ago(24);
+        keep_asked(&file, &[asked_at("s-day", ago(23))], since).expect("kept where no file was");
+        // Before it, one kept over a day ago, one kept as the day
+        // told began, a line torn inside a letter and three whole lines
+        // that tell no time; after it, one a write cut short, ending no
+        // line.
+        let (old, edge) = (asked_at("s-old", ago(25)), asked_at("s-edge", since));
+        let held = fs::read_to_string(&file).expect("the line kept");
+        let mut lines = format!("{old}\n{edge}\n").into_bytes();
+        lines.extend_from_slice(b"{\"at\": \"\xE2\n");
+        let untimed = [
+            json!({"session": "s-untimed"}),
+            json!({"at": "soon", "session": "s-soon"}),
+            json!({"at": 7, "session": "s-seven"}),
+        ];
+        lines.extend(
+            untimed
+                .iter()
+                .flat_map(|line| format!("{line}\n").into_bytes()),
+        );
+        lines.extend_from_slice(held.as_bytes());
+        lines.extend_from_slice(b"{\"at\": \"2026");
+        fs::write(&file, lines).expect("the older lines");
+        keep_asked(&file, &[asked_at("s-new", now)], since).expect("kept after those held");
+        assert_eq!(
+            sessions_kept(&file),
+            ["s-edge", "s-day", "s-new"],
+            "those of the day told stay, and the old, the torn and the untimed go"
+        );
+        let aside = file.with_extension("jsonl.new");
+        assert!(!aside.exists(), "and nothing is left beside it");
+    }
+
+    // The councils on this change: letting lines go must never cost
+    // the one being kept, which the bare append it follows kept though
+    // its folder took no new file. Only a failure to begin writing
+    // aside is played here; one part way wants a disk that fills.
+    #[test]
+    fn a_line_of_a_carry_asked_is_kept_though_none_can_be_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries-asked.jsonl");
+        let now: jiff::Timestamp = "2026-11-15T20:00:00Z".parse().expect("a time");
+        let since = now - jiff::SignedDuration::from_hours(24);
+        let day = asked_at("s-day", now);
+        fs::write(&file, format!("{day}\n")).expect("a line of the last day");
+        // Where the lines are written again leads nowhere.
+        let aside = file.with_extension("jsonl.new");
+        let nowhere = dir.path().join("gone").join("aside");
+        std::os::unix::fs::symlink(nowhere, &aside).expect("a link in the way");
+        let unsaid = || {
+            let said = crate::lines::said();
+            !said.iter().any(|line| line.contains("couldn't be let go"))
+        };
+        keep_asked(&file, &[asked_at("s-next", now)], since).expect("kept after it");
+        assert!(
+            fs::symlink_metadata(&aside).is_ok() && unsaid(),
+            "with none to let go the file isn't written again"
+        );
+        // One kept over a day ago is to go, and can't.
+        let old = asked_at("s-old", now - jiff::SignedDuration::from_hours(25));
+        let held = fs::read_to_string(&file).expect("the lines kept");
+        fs::write(&file, format!("{held}{old}\n")).expect("an old line after them");
+        keep_asked(&file, &[asked_at("s-new", now)], since).expect("it is kept all the same");
+        assert_eq!(
+            sessions_kept(&file),
+            ["s-day", "s-next", "s-old", "s-new"],
+            "added after what was held, which stays"
+        );
+        assert!(
+            fs::symlink_metadata(&aside).is_err(),
+            "nothing is left aside"
+        );
+        let said = crate::lines::said();
+        assert!(!unsaid(), "and the log says none was let go: {said:?}");
+    }
+
+    // The third council: where the lock can't be had the line is added
+    // as the bare append added it, and none is let go without it.
+    #[test]
+    fn a_line_of_a_carry_asked_is_added_though_its_lock_cant_be_had() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries-asked.jsonl");
+        let now: jiff::Timestamp = "2026-11-15T20:00:00Z".parse().expect("a time");
+        let since = now - jiff::SignedDuration::from_hours(24);
+        let old = asked_at("s-old", now - jiff::SignedDuration::from_hours(25));
+        fs::write(&file, format!("{old}\n")).expect("a line kept over a day ago");
+        let lock = file.with_extension("jsonl.lock");
+        fs::create_dir(&lock).expect("a folder where its lock is");
+        // A link where the file would be written again stays, as it
+        // isn't.
+        let aside = file.with_extension("jsonl.new");
+        let nowhere = dir.path().join("gone").join("aside");
+        std::os::unix::fs::symlink(nowhere, &aside).expect("a link in the way");
+        keep_asked(&file, &[asked_at("s-new", now)], since).expect("it is added all the same");
+        assert_eq!(
+            sessions_kept(&file),
+            ["s-old", "s-new"],
+            "added after what was held, of which none is let go"
+        );
+        assert!(
+            fs::symlink_metadata(&aside).is_ok(),
+            "the file isn't written again"
+        );
+        let said = crate::lines::said();
+        let line = format!(" are added without their lock {}, ", lock.display());
+        let said_so = said.iter().any(|said| said.contains(&line));
+        assert!(said_so, "and the log says so, naming its file: {said:?}");
+    }
+
+    // The councils on this change: kept at once from eight threads, as
+    // a node's carries answered together are, each with an old line to
+    // let go so the file is written again at every one, each line is
+    // kept, and once.
+    #[test]
+    fn the_carries_asked_kept_at_once_lose_no_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries-asked.jsonl");
+        let now: jiff::Timestamp = "2026-11-15T20:00:00Z".parse().expect("a time");
+        let since = now - jiff::SignedDuration::from_hours(24);
+        let old = asked_at("t-old", now - jiff::SignedDuration::from_hours(25));
+        let begin = std::sync::Arc::new(std::sync::Barrier::new(8));
+        let keeping = |thread: usize| {
+            let (file, old, begin) = (file.clone(), old.clone(), begin.clone());
+            std::thread::spawn(move || {
+                begin.wait();
+                for one in 0..10 {
+                    let line = asked_at(&format!("t-{thread}-{one}"), now);
+                    let lines = [old.clone(), line];
+                    keep_asked(&file, &lines, since).expect("kept beside the others");
+                }
+            })
+        };
+        let threads: Vec<_> = (0..8).map(keeping).collect();
+        for thread in threads {
+            thread.join().expect("its keeping ends whole");
+        }
+        let kept = sessions_kept(&file);
+        let apart: BTreeSet<&String> = kept.iter().collect();
+        assert_eq!(
+            (kept.len(), apart.len()),
+            (80, 80),
+            "the old go, and none is lost to another's keeping or kept twice: {kept:?}"
+        );
+    }
+
+    // The same follow-up: no more are told at once than the bound, so
+    // the file keeps no more, however many carries a day asks.
+    #[test]
+    fn no_more_lines_of_carries_asked_are_kept_than_are_told_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries-asked.jsonl");
+        let now: jiff::Timestamp = "2026-11-15T20:00:00Z".parse().expect("a time");
+        let since = now - jiff::SignedDuration::from_hours(24);
+        let full: Vec<Value> = (0..MOST_TOLD)
+            .map(|one| asked_at(&format!("s-{one}"), now))
+            .collect();
+        keep_asked(&file, &full, since).expect("as many as are told");
+        let more = [asked_at("s-a", now), asked_at("s-b", now)];
+        keep_asked(&file, &more, since).expect("two more");
+        let kept = sessions_kept(&file);
+        assert_eq!(kept.len(), MOST_TOLD, "no more than are told at once");
+        assert_eq!(
+            (&kept[0][..], &kept[MOST_TOLD - 2..]),
+            ("s-2", &["s-a".to_owned(), "s-b".to_owned()][..]),
+            "the two oldest go, and the newest are kept last"
         );
     }
 

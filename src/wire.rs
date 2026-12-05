@@ -788,6 +788,12 @@ pub struct Draft {
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
+/// What a worker socket's refusal opens with where its node doesn't
+/// take the ask: one it can't read as any it knows, as a node started
+/// before an ask was added reads it. What the node made of the line
+/// follows, after `: `.
+pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
+
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
 /// apart.

@@ -4,6 +4,8 @@
 //! the message comes.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use serde_json::Value;
 use tokio::io::BufReader;
@@ -18,6 +20,7 @@ use crate::store::Store;
 use crate::wire::Event;
 
 /// A watch of the messages within a worker's session's reach.
+#[derive(Clone)]
 pub(super) struct Watch {
     pub(super) holding: Holding,
     pub(super) pid: i32,
@@ -48,7 +51,14 @@ impl Watch {
         // `recent` had since gone to others. Every message is taken
         // shared while the node is locked, none where none are asked
         // for, and walked once it is let go, where an end of a hold
-        // can be judged by the message it answers.
+        // can be judged by the message it answers. The walk reads a
+        // file for each message it sends, a thousand for a watch
+        // opened again from a marker, so it is run off the node's one
+        // thread, which answers everyone else meanwhile: what the
+        // node says of new messages waits in the watch's backlog. A
+        // client that says anything more or hangs up meanwhile ends
+        // the watch as it does later, and the walk it left reads no
+        // file after the one it is in.
         let mut held = Vec::new();
         let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
             if recent > 0 {
@@ -56,26 +66,57 @@ impl Watch {
             }
             Vec::new()
         });
-        let first = self.first(&held, recent, |id| shared.store.message(id));
-        drop(held);
-        let mut first = Some(Event::MessagesChanged { messages: first });
+        let first = if held.is_empty() {
+            Vec::new()
+        } else {
+            let (watch, store) = (self.clone(), shared.store.clone());
+            let left = Arc::new(AtomicBool::new(false));
+            let leaving = Arc::clone(&left);
+            let read = move |id: &str| {
+                let stays = !leaving.load(Ordering::Relaxed);
+                stays.then(|| store.message(id)).flatten()
+            };
+            let began = Instant::now();
+            let walked = tokio::select! {
+                walked = tokio::task::spawn_blocking(move || watch.first(&held, recent, read)) => {
+                    walked.ok()
+                }
+                _ = lines.next_line() => {
+                    left.store(true, Ordering::Relaxed);
+                    said!(
+                        "a worker's watch for {} left as its first state was read, {} seconds in",
+                        self.holding.session,
+                        began.elapsed().as_secs()
+                    );
+                    None
+                }
+            };
+            let Some(first) = walked else {
+                shared.unwatch(id);
+                return;
+            };
+            first
+        };
+        let mut first = Some(Heard::MessagesChanged { messages: first });
         loop {
             tokio::select! {
                 event = events.recv() => {
                     let Some(event) = event else { break };
-                    // The first messages the node says are the none
-                    // taken above: what was walked stands for them.
-                    let event = match event {
-                        Event::MessagesChanged { .. } => first.take().unwrap_or(event),
-                        event => event,
-                    };
                     // Judged by what the session holds now, so a group it
                     // joined since the watch began is heard.
                     let Some(holding) = holdings.held_by(self.pid, &self.holding.session) else {
                         break;
                     };
                     self.holding = holding;
-                    let Some(heard) = self.heard(&event, |id| shared.store.message(id)) else {
+                    // The first messages the node says are the none
+                    // taken above: what was walked stands for them,
+                    // each read already.
+                    let walked = match event {
+                        Event::MessagesChanged { .. } => first.take(),
+                        _ => None,
+                    };
+                    let read = |id: &str| shared.store.message(id);
+                    let Some(heard) = walked.or_else(|| self.heard(&event, read)) else {
                         continue;
                     };
                     let written =
@@ -91,22 +132,23 @@ impl Watch {
         shared.unwatch(id);
     }
 
-    /// The messages its first state is made of, among `held`, every
-    /// message the node holds in the order they were sent: the latest
-    /// `recent` after its marker that reach it, oldest first, and
-    /// among them each end of a hold it hears only by the hold it
-    /// ends ([`Self::answers`]), as `file` reads the message that
-    /// answers: uncounted, so it takes the place of no word the
-    /// session is sent, and none between others counts for anything.
-    /// Judging one reads a file, so this is asked once the node is
-    /// let go. It walks from the newest and stops once it has enough,
-    /// and not at all where none are asked for.
+    /// The messages its first state is made of, each as `file` reads
+    /// it, among `held`, every message the node holds in the order
+    /// they were sent: the latest `recent` after its marker that
+    /// reach it, oldest first, and among them each end of a hold it
+    /// hears only by the hold it ends ([`Self::answers`]), as `file`
+    /// reads the message that answers: uncounted, so it takes the
+    /// place of no word the session is sent, and none between others
+    /// counts for anything. One whose file is gone counts and is left
+    /// out. Judging one and sending one each read a file, so this is
+    /// asked once the node is let go, off its thread. It walks from
+    /// the newest and stops once it has enough.
     fn first(
         &self,
         held: &[Arc<Message>],
         recent: usize,
         file: impl Fn(&str) -> Option<Value>,
-    ) -> Vec<Message> {
+    ) -> Vec<Value> {
         let mut reached = 0;
         let mut first = Vec::new();
         for message in held.iter().rev() {
@@ -121,7 +163,7 @@ impl Watch {
             } else if !self.answers(message, &file) {
                 continue;
             }
-            first.push(Message::clone(message));
+            first.extend(file(&message.id));
         }
         first.reverse();
         first

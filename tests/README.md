@@ -78,7 +78,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   an allocator of its own, which only a program of its own may hold
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
-  file, where that file isn't there; and reading the file again as it
+  file, where that file isn't there or others may write it; and
+  reading the file again as it
   runs, so a pace changed is said and takes hold on a link it already
   keeps, what went before it is owed at the new rate, lowered or
   raised, and a link whose ask after the person never comes back
@@ -135,17 +136,28 @@ The rest of the tests sit beside the code they prove, in `src/`.
   ending badly, in the state folder it was given; one started beside
   the node that serves leaving a build on trial alone; and a node
   reading the key it takes mycelium by, that its unit counted its
-  start and its unit's own build from its environment, and keeping
-  each from what it starts; one given what is no key starting all the
-  same and taking no mycelium; one that stood linked proving itself
-  only once a link stands again; and one whose unit's own build is
-  newer than the build its link names letting the link go and ending
-  badly
+  start, its unit's own build and its queue's record from its
+  environment, and keeping each from what it starts; one given what is
+  no key starting all the same and taking no mycelium; one that stood
+  linked proving itself only once a link stands again; and one whose
+  unit's own build is newer than the build its link names letting the
+  link go and ending badly
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`
   printing a cell's records a line each, ending 77 where its asker
   isn't the cell and 69 where no node, or an older one, answers
+- `tray_roomed.rs`: `mycelium receptors wants`, `mycelium receptors
+  found` and `mycelium sensed` run with no node's socket and told a
+  worker socket, as a room's reader and lanes are: each asking that
+  socket only where it is told it is held in the realm it asks of, no
+  socket is named and no node's own stands, the cover held to the bar
+  a node's own answer is, what was found said eight sayings a
+  connection and a reading cut short saying what was taken before it
+  and what may be, a node that opens its worker socket to no senses or
+  is from before it could failing `wants` and `found` (1) and ending
+  `sensed` 69, and one that hangs up or says nothing failing `wants`
+  saying which
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

@@ -52,7 +52,7 @@ mod wanted;
 
 pub use cover::cover;
 pub use open::Open;
-pub use wanted::{WANTED, source, wanted};
+pub use wanted::{WANTED, source, wanted, wanted_roomed};
 
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";
@@ -65,6 +65,17 @@ pub const LONGEST: usize = 256;
 
 /// The term naming the fields whose change is wanted.
 pub const ON: &str = "on";
+
+/// The most sayings of what was found a node's worker socket answers
+/// on one connection: twice what a node holds, at the most lines a
+/// saying takes, so no process of the account keeps the node reading
+/// for as long as it stays.
+pub const MOST_SAYINGS: usize = 8;
+
+/// What a node not started to take or say what its cells sense
+/// through its worker socket answers there.
+pub const WORKER_SOCKET_SHUT: &str =
+    "this node wasn't started to take or say what its cells sense through its worker socket";
 
 /// The longest a source's name may be.
 const LONGEST_SOURCE: usize = 16;

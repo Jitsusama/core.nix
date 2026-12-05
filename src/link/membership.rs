@@ -131,6 +131,13 @@ pub struct Hello {
     /// a link that asked.
     #[serde(default)]
     pub takes: bool,
+    /// Whether it answers a quest asked of its node
+    /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub hyphae: bool,
 }
 
 /// Which machines a node links with.
@@ -183,6 +190,7 @@ impl Membership for Realm {
             hands: true,
             patches: true,
             takes: true,
+            hyphae: true,
         }
     }
 
@@ -302,6 +310,21 @@ mod tests {
         assert_eq!(said, Some(serde_json::Value::Bool(true)));
         let older: Hello = serde_json::from_value(older).expect("an older hello is read");
         assert!(!older.takes, "{older:?}");
+    }
+
+    #[test]
+    fn an_older_hello_answers_no_quest() {
+        // Proves a hello from a build before quests were asked over a
+        // link, which names no `hyphae`, reads as answering none, so
+        // no quest is asked of an end that would skip the ask.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("hyphae"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.hyphae, "{older:?}");
     }
 
     fn realm(name: &str, machine: &str) -> Realm {

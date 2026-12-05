@@ -13,6 +13,7 @@ use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
 use mycelium::awake::Awake;
@@ -41,8 +42,8 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Draft, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start, StartsAct,
-    title_refused,
+    Answer, Draft, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start,
+    StartsAct, title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
@@ -326,7 +327,9 @@ enum Action {
     /// Answered to the session that is that cell, and to the person's
     /// own login, which reads any cell's of its machine: any other
     /// asker ends 77, as one asking where no node answers, or a node
-    /// too old to, ends 69.
+    /// too old to, ends 69. A session on a room asks the worker
+    /// socket it is told, which answers the lane the node holds as
+    /// that cell; a node not started to answer there ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
     /// Prints how the realm's network stands, for a daily read.
@@ -1061,6 +1064,23 @@ struct Node {
     /// `{host}` for the builder's host, such as `/run/{host}/health.json`.
     #[arg(long)]
     lent_health: Option<String>,
+    /// The queue's record another account than the node's keeps, as a
+    /// room's worker does, read for what this machine's queue would
+    /// start now, named whole from the root; without it the node reads
+    /// its own account's. A unit says it as `MYCELIUM_QUEUE_RECORD`
+    /// in the node's environment, which a build from before this flag
+    /// reads past.
+    #[arg(
+        long,
+        value_name = "FILE",
+        // A path's own reading refuses an empty name, and a unit that
+        // names no file starts its node all the same.
+        value_parser = clap::builder::TypedValueParser::map(
+            clap::builder::OsStringValueParser::new(),
+            PathBuf::from
+        )
+    )]
+    queue_record: Option<PathBuf>,
     /// The socket this machine's own health daemon answers on in the
     /// daemon interface, whose words its machine record carries as
     /// `health`; PROTOCOL.md says what is asked.
@@ -1176,9 +1196,12 @@ struct Node {
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
-    /// as `mycelium::link::share_pace` says; read as the node starts, and
-    /// again every two seconds as it runs, where one others may write,
-    /// or that isn't such settings, leaves the pace last read. Links
+    /// as `mycelium::link::share_pace` says; read as the node starts,
+    /// which ends where there is none, it isn't a plain file of at
+    /// most 64 KiB, another user owns it, others may write it, it
+    /// isn't such settings or the node couldn't read it, and again
+    /// every two seconds as it runs, where such a file leaves the
+    /// pace last read. Links
     /// other machines dial in run apart, and go unpaced. Unnamed, shares
     /// go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
@@ -1239,6 +1262,44 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 }
 
 impl Node {
+    /// The queue's record it is told of, if any: a unit that names no
+    /// file tells it of none.
+    ///
+    /// # Errors
+    ///
+    /// When the file isn't named whole from the root: the node would
+    /// read it from whatever folder it was started in, find none there,
+    /// and say its room takes none.
+    fn queue_record(&self) -> io::Result<Option<PathBuf>> {
+        let told = self
+            .queue_record
+            .as_deref()
+            .filter(|file| !file.as_os_str().is_empty());
+        match told {
+            Some(file) if !file.is_absolute() => Err(asked_wrongly_by(format!(
+                "a node is told of its queue's record by a file named whole from the root, \
+                 and {} isn't",
+                file.display()
+            ))),
+            told => Ok(told.map(Path::to_path_buf)),
+        }
+    }
+
+    /// The builders it is told of: those its files name and those lent
+    /// it, with where the lender's health is said.
+    fn builders(&self) -> builders::Given {
+        builders::Given {
+            files: self
+                .builders
+                .iter()
+                .chain(&self.lent_builders)
+                .cloned()
+                .collect(),
+            lent_health: self.lent_health.clone(),
+            ssh: "ssh".to_owned(),
+        }
+    }
+
     /// The machines to keep linked with: those it dials, and those its
     /// `--vias-file` and `--ssh-file` name as they are read again.
     fn discovery(&self) -> Filed {
@@ -1664,10 +1725,39 @@ struct Sharing {
     /// what a session there writes of its record comes home: each file
     /// only where built on this machine's copy, and otherwise put beside
     /// it, never its harness log and never a deletion. Sharing it again to
-    /// that machine without `--write` leaves it given so, and `mycelium
-    /// unshare --from` takes it back, writing and all.
+    /// that machine without `--write` leaves it given so, and `--read`
+    /// takes the writing back.
     #[arg(long, requires = "to")]
     write: bool,
+    /// Takes back the writing `--to` was given with `--write` and leaves
+    /// it the quest to read, so what a session there wrote of it that
+    /// this machine hasn't taken, and what it writes from then on, comes
+    /// home no longer. It is taken back though the share is then refused.
+    /// A share that says neither leaves the machine's writing as it
+    /// stands.
+    #[arg(long, requires = "to", conflicts_with = "write")]
+    read: bool,
+}
+
+/// How a share gives its quest to the machine it names.
+#[derive(Clone, Copy)]
+enum Gift {
+    /// As it stands: to read, or to write where it was given so before.
+    Stands,
+    /// To write as well as read.
+    Write,
+    /// Only to read, taking back the writing it was given.
+    Read,
+}
+
+/// A share's answer: what its wait found, and as `writing` what the share
+/// left of the machine's writing, where there is any to speak of.
+#[derive(serde::Serialize)]
+struct Shared<'a> {
+    #[serde(flatten)]
+    reached: &'a Reached,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    writing: Option<&'static str>,
 }
 
 #[derive(clap::Args)]
@@ -1843,6 +1933,8 @@ enum ReceptorAct {
     /// that didn't says nothing of what is wanted. No line and a run
     /// that ended well mean no sense of that source is taken here, as
     /// of a word no unit opens with, since no list of sources is kept.
+    /// A room's reader, with no node's socket, asks the worker socket
+    /// it is told, where it is told the realm asked of too.
     #[command(after_help = "Example:\n  mycelium receptors wants changes")]
     Wants(ReceptorWants),
     /// Hands the node what a reader found a source's units hold now.
@@ -1855,7 +1947,9 @@ enum ReceptorAct {
     /// dropped. One that is none of its source's is refused whole, the
     /// rest are still taken, and the run then ends 1. Prints how many
     /// units moved, held what they held, weren't wanted or were
-    /// refused. Taken only from the person's own login, never a cell.
+    /// refused. Taken only from the person's own login, never a cell;
+    /// or on a room, through the worker socket the reader is told,
+    /// from the account its lanes run as, and marked as its word.
     #[command(
         after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
     )]
@@ -1878,11 +1972,12 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// Prints what the node at `socket` holds for the cell asked of, a
-/// record a line. A node that won't tell the asker to be that cell, and
-/// one that isn't there to ask or doesn't know the ask, each end by a
-/// code of their own with why on stderr, so a caller tells them from a
-/// run that failed.
+/// Prints what the node at `socket`, its own or the worker socket a
+/// session on a room is told, holds for the cell asked of, a record
+/// a line. A node that won't tell the asker to be that
+/// cell, and one that isn't there to ask, doesn't know the ask or
+/// wasn't started to answer it there, each end by a code of their own
+/// with why on stderr, so a caller tells them from a run that failed.
 fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
     let ended = |exit: Exit, why: &str| {
         tell!("mycelium: {why}");
@@ -1914,6 +2009,16 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => ended(
+            Exit::Unavailable,
+            &format!(
+                "the node here was started before it said what a cell senses through its \
+                 worker socket: restart it on this build ({why})"
+            ),
+        ),
+        Err(why) if why.starts_with(mycelium::sense::WORKER_SOCKET_SHUT) => {
+            ended(Exit::Unavailable, &why)
+        }
         Err(why) if why.starts_with("not a request") => ended(
             Exit::Unavailable,
             if asked.wait.is_some() {
@@ -1939,11 +2044,15 @@ struct ReceptorFound {
 /// The most of a reader's input that is read, in bytes.
 const FOUND_AT_MOST: u64 = 64 << 20;
 
-/// Hands the node at `socket` what the lines of `input` say the units
-/// of `source` hold, as many at once as a node takes, and prints what
+/// Hands the node at `socket`, its own or the worker socket a room's
+/// reader is told, what the lines of `input` say the
+/// units of `source` hold, as many at once as a node takes and as many
+/// sayings a connection as a worker socket answers, and prints what
 /// became of them. A line that is no JSON is counted refused here and
 /// the rest still go; any refused, here or by the node, fails the run
-/// once all were handed over, each reason said once.
+/// once all were handed over, each reason said once. A reading cut
+/// short part way fails saying how far it got ([`cut_short`]), and
+/// prints no sum.
 fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Result<()> {
     use std::io::BufRead as _;
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
@@ -1959,50 +2068,157 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
             Err(_) => unread += 1,
         }
     }
-    let (mut moved, mut same, mut unwanted, mut refused) = (0, 0, 0, unread);
-    let mut reasons = BTreeSet::new();
-    if unread > 0 {
-        reasons.insert("a line is one JSON object".to_owned());
-    }
     let mut client = Client::connect(socket)?;
-    for lines in lines.chunks(mycelium::sense::changes::MOST_AT_ONCE) {
-        let found = Request::Found {
-            source: source.to_owned(),
-            lines: lines.to_vec(),
-        };
-        match client.ask(&found)?.map_err(io::Error::other)? {
-            Response::Found {
-                moved: more,
-                same: as_before,
-                unwanted: dropped,
-                refused: turned_back,
-                why,
-            } => {
-                moved += more;
-                same += as_before;
-                unwanted += dropped;
-                refused += turned_back;
-                reasons.extend(why);
-            }
-            other => {
-                return Err(io::Error::other(format!(
-                    "the node answered what was found with {other:?}"
-                )));
-            }
-        }
+    let mut took = Took::default();
+    let sayings = lines.chunks(mycelium::sense::changes::MOST_AT_ONCE);
+    for (said, saying) in sayings.enumerate() {
+        say_found(&mut client, socket, said, source, saying, &mut took)
+            .map_err(|cut| cut_short(cut, &took, saying.len(), lines.len(), unread))?;
     }
-    writeln!(
-        io::stdout().lock(),
-        "moved {moved}, same {same}, unwanted {unwanted}, refused {refused}"
-    )?;
+    let refused = took.refused + unread;
+    writeln!(io::stdout().lock(), "{}", took.sum(refused))?;
     if refused == 0 {
         return Ok(());
+    }
+    let mut reasons = took.why;
+    if unread > 0 {
+        reasons.insert("a line is one JSON object".to_owned());
     }
     let reasons: Vec<String> = reasons.into_iter().collect();
     Err(io::Error::other(format!(
         "{refused} of what was found was refused: {}",
         reasons.join("; ")
     )))
+}
+
+/// What a node answered of the lines a reader said to it so far.
+#[derive(Default)]
+struct Took {
+    /// The lines it answered for.
+    lines: usize,
+    /// Those whose units moved, or were first read.
+    moved: usize,
+    /// Those whose units hold what they held.
+    same: usize,
+    /// Those of a unit no cell there senses.
+    unwanted: usize,
+    /// Those it refused, which counts none this command never said.
+    refused: usize,
+    /// Why it refused them, each reason once.
+    why: BTreeSet<String>,
+}
+
+impl Took {
+    /// What became of the lines, `refused` of them refused.
+    fn sum(&self, refused: usize) -> String {
+        let Self {
+            moved,
+            same,
+            unwanted,
+            ..
+        } = self;
+        format!("moved {moved}, same {same}, unwanted {unwanted}, refused {refused}")
+    }
+}
+
+/// A saying that got no answer to count: why, and whether it was sent
+/// with no refusal coming back, when the node may have taken its lines
+/// all the same.
+struct Cut {
+    /// Why no count came of it.
+    error: io::Error,
+    /// Whether it was sent and not refused.
+    sent: bool,
+}
+
+/// The failure of a reading that `cut` ended part way, the saying it
+/// ended on holding `last` of the `all` lines there were to say and
+/// `unread` more being no JSON. What a node took is told to cells
+/// already, and said again it is found as it was: so where any was
+/// taken, or may have been, the failure says how far the reading got,
+/// for a caller not to read it as none. What the node refused is kept
+/// apart from what this command never said to it. It is a failure of
+/// the node's socket and never of this command's output, so it keeps
+/// no kind that reads as the output's reader having gone.
+fn cut_short(cut: Cut, took: &Took, last: usize, all: usize, unread: usize) -> io::Error {
+    let maybe = if cut.sent { last } else { 0 };
+    if took.lines == 0 && maybe == 0 {
+        return cut.error;
+    }
+    let mut far = Vec::new();
+    if took.lines > 0 {
+        let why: Vec<&str> = took.why.iter().map(String::as_str).collect();
+        let why = if why.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", why.join("; "))
+        };
+        far.push(format!(
+            "before that the node took {} lines ({}{why})",
+            took.lines,
+            took.sum(took.refused)
+        ));
+    }
+    if maybe > 0 {
+        far.push(format!("the last saying, of {maybe}, may be taken too"));
+    }
+    far.push(format!("not taken: {}", all - took.lines - maybe));
+    if unread > 0 {
+        far.push(format!("no JSON: {unread}"));
+    }
+    io::Error::other(format!("{}; {}", cut.error, far.join("; ")))
+}
+
+/// Says the `lines` a reader found of `source` to the node `client`
+/// reaches at `socket`, the saying numbered `said` of its reading, and
+/// adds its answer to `took`. A worker socket answers so many sayings
+/// a connection and no more, so each next lot is said on a fresh one;
+/// and one of a node from before it took a saying is told as that,
+/// the node's own words after. A saying the node refused, or that no
+/// connection was made for, is one it took nothing of; one that went
+/// and was answered by no count, the node going or saying something
+/// else, it may have taken.
+fn say_found(
+    client: &mut Client,
+    socket: &Path,
+    said: usize,
+    source: &str,
+    lines: &[serde_json::Value],
+    took: &mut Took,
+) -> Result<(), Cut> {
+    let cut = |sent: bool| move |error: io::Error| Cut { error, sent };
+    if said > 0 && said.is_multiple_of(mycelium::sense::MOST_SAYINGS) {
+        *client = Client::connect(socket).map_err(cut(false))?;
+    }
+    let found = Request::Found {
+        source: source.to_owned(),
+        lines: lines.to_vec(),
+    };
+    match client.ask(&found).map_err(cut(true))? {
+        Ok(Response::Found {
+            moved,
+            same,
+            unwanted,
+            refused,
+            why,
+        }) => {
+            took.lines += lines.len();
+            took.moved += moved;
+            took.same += same;
+            took.unwanted += unwanted;
+            took.refused += refused;
+            took.why.extend(why);
+            Ok(())
+        }
+        Ok(other) => Err(cut(true)(io::Error::other(format!(
+            "the node answered what was found with {other:?}"
+        )))),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => Err(cut(false)(io::Error::other(format!(
+            "the node here was started before it took what was found through its worker \
+             socket: restart it on this build ({why})"
+        )))),
+        Err(why) => Err(cut(false)(io::Error::other(why))),
+    }
 }
 
 /// Which source's cover a receptor asks.
@@ -2014,13 +2230,18 @@ struct ReceptorWants {
 }
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
-/// a line. Only a word that can't be a source is asked wrongly; the
-/// node failing, whatever way, is the run's failure. Every unit is read
-/// before any is printed and they go in one write, so only a write
-/// that itself fails part way leaves lines behind a run that failed.
-fn receptor_wants(socket: &Path, source: &str) -> io::Result<()> {
+/// a line, asked of the worker socket `roomed` where this process is
+/// told one and has no node's socket, as a room's reader hasn't. Only
+/// a word that can't be a source is asked wrongly; the node failing,
+/// whatever way, is the run's failure. Every unit is read before any
+/// is printed and they go in one write, so only a write that itself
+/// fails part way leaves lines behind a run that failed.
+fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Result<()> {
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
-    let units = mycelium::sense::wanted(socket, source, SWARM_WITHIN)?;
+    let units = match roomed {
+        Some(worker) => mycelium::sense::wanted_roomed(worker, source, SWARM_WITHIN)?,
+        None => mycelium::sense::wanted(socket, source, SWARM_WITHIN)?,
+    };
     let mut lines = Vec::new();
     for unit in &units {
         writeln!(lines, "{unit}")?;
@@ -2718,19 +2939,20 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a room has no node socket, so what it reads of the
-    // realm is asked of the worker socket its node named to it, where
-    // that is its realm's; a sprout below its own hold goes there too,
-    // whatever realm it names, as it always did.
+    // realm, and what it reads and says of what cells sense, is asked
+    // of the worker socket its node named to it, where that is its
+    // realm's; a sprout below its own hold goes there too, whatever
+    // realm it names, as it always did.
     let worker = worker_socket_for_reads(
         named.is_some(),
         &socket,
         std::env::var_os(hold::start::WORKER_SOCKET_SAID),
     );
     let told = std::env::var("MYCELIUM_REALM").ok();
-    let reads = worker
+    let roomed = worker
         .as_deref()
-        .filter(|_| told_this_realm(&realm, told.as_deref()))
-        .unwrap_or(&socket);
+        .filter(|_| told_this_realm(&realm, told.as_deref()));
+    let reads = roomed.unwrap_or(&socket);
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
         let through = match asked {
@@ -2796,10 +3018,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Forage(asked) => forage(&socket, &asked),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
-            ReceptorAct::Wants(asked) => receptor_wants(&socket, &asked.source),
-            ReceptorAct::Found(found) => receptor_found(&socket, &found.source, io::stdin().lock()),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
+            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
-        Action::Sensed(asked) => return sensed(&socket, asked),
+        Action::Sensed(asked) => return sensed(reads, asked),
         Action::Web(asked) => web(asked),
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
@@ -3369,6 +3591,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
+    let (queue_record, builders) = (node.queue_record()?, node.builders());
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded as its realm is settled, below.
@@ -3376,15 +3599,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
-    let builders = builders::Given {
-        files: node
-            .builders
-            .into_iter()
-            .chain(node.lent_builders)
-            .collect(),
-        lent_health: node.lent_health,
-        ssh: "ssh".to_owned(),
-    };
     let mut here = node.here;
     here.machine = Some(machine.clone());
     // Each realm's node on the machine keeps the one book, its makes named.
@@ -3414,6 +3628,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
         counts_busy: true,
+        queue_record,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
@@ -3542,6 +3757,12 @@ fn on_trial_at_start(
     Ok(())
 }
 
+/// The variable a node's unit names the queue's record another account
+/// keeps in, as `--queue-record` names it: a unit starts whichever build
+/// its link names, and a build from before the flag refuses it and
+/// reads past the variable.
+const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -3549,11 +3770,14 @@ fn on_trial_at_start(
 /// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key,
 /// that its start was counted ([`mycelium::take::START_COUNTED`]), and
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
-/// said as nothing is none. Whatever the node starts inherits its
-/// environment, and a node a session started with these there would
-/// take builds by the key, count no start of its own, and let its link
-/// go for a build its own unit never said. It returns only where the
-/// unit said nothing there.
+/// said as nothing is none, and the queue's record another account
+/// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing, or as a name
+/// not whole from the root, is none, the node saying so of the name.
+/// Whatever the node starts inherits its environment, and a node a
+/// session started with these there would take builds by the key,
+/// count no start of its own, let its link go for a build its own unit
+/// never said, and take what another machine's queue would. It returns
+/// only where the unit said nothing there.
 ///
 /// # Errors
 ///
@@ -3563,8 +3787,11 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     use mycelium::take::{KEY_GIVEN, START_COUNTED};
     use std::os::unix::process::CommandExt as _;
     let (key, counted) = (std::env::var_os(KEY_GIVEN), std::env::var_os(START_COUNTED));
-    let own = std::env::var_os(OWN_BUILD);
-    if key.is_none() && counted.is_none() && own.is_none() {
+    let (own, record) = (
+        std::env::var_os(OWN_BUILD),
+        std::env::var_os(QUEUE_RECORD_SAID),
+    );
+    if key.is_none() && counted.is_none() && own.is_none() && record.is_none() {
         return Ok(());
     }
     let mut again = std::process::Command::new(std::env::current_exe()?);
@@ -3572,7 +3799,26 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .args(std::env::args_os().skip(1))
         .env_remove(KEY_GIVEN)
         .env_remove(START_COUNTED)
-        .env_remove(OWN_BUILD);
+        .env_remove(OWN_BUILD)
+        .env_remove(QUEUE_RECORD_SAID);
+    let record = record.filter(|record| !record.is_empty() && node.queue_record.is_none());
+    // A name not whole from the root is refused as a flag, and here is
+    // said and left out: a build from before the flag read past it, and
+    // a node kept down for it before its start is counted could be
+    // mended by no take.
+    match record {
+        Some(record) if Path::new(&record).is_absolute() => {
+            let mut said = std::ffi::OsString::from("--queue-record=");
+            said.push(record);
+            again.arg(said);
+        }
+        Some(record) => tell!(
+            "mycelium: this node is told of no queue's record: {} isn't named whole from the \
+             root, as its unit's {QUEUE_RECORD_SAID} must name it",
+            Path::new(&record).display()
+        ),
+        None => {}
+    }
     if let Some(own) = own.filter(|own| !own.is_empty() && node.own_build.is_none()) {
         let mut said = std::ffi::OsString::from("--own-build=");
         said.push(own);
@@ -4546,10 +4792,6 @@ fn told_this_realm(realm: &str, told: Option<&str>) -> bool {
     told == Some(realm)
 }
 
-/// What a worker socket's node answers a read of the realm with where
-/// it was started before it answered them there.
-const NO_SUCH_ASK: &str = "not an ask of the worker socket";
-
 /// The node's `reply` to a read of the realm, or what to do where a
 /// worker socket's node is from before it answered them, rather than
 /// its words for an ask it doesn't know.
@@ -4782,6 +5024,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         to,
         within,
         write,
+        read,
         ..
     } = sharing;
     let (_, membership, shares) = open(here, realm)?;
@@ -4789,28 +5032,84 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
     };
     let machine = membership.machine;
-    let reached = if to == machine {
-        Ok(Reached::refused(
-            &quest,
-            &to,
-            format!("{to} is this machine, so {quest} is there already"),
-        ))
+    let (reached, writing) = if to == machine {
+        let why = format!("{to} is this machine, so {quest} is there already");
+        (Ok(Reached::refused(&quest, &to, why)), None)
     } else {
         let within = std::time::Duration::from_secs(within);
-        let what = (quest.clone(), scratch, write);
+        let gift = match (write, read) {
+            (true, _) => Gift::Write,
+            (_, true) => Gift::Read,
+            _ => Gift::Stands,
+        };
+        let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), within, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
-    print_line(&reached)?;
-    match reached.why {
-        Some(why) if !reached.held => Err(io::Error::other(why)),
+    let reached = &reached;
+    print_line(&Shared { reached, writing })?;
+    match &reached.why {
+        Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),
     }
 }
 
-/// Offers `quest` and its `scratch` to the machine `to`, to write as well
-/// where `write`, and waits for it to hold them, all `within` its bound,
-/// answering what [`reached::reach`] found. Each waits for whoever on
+/// Whether the machine `to` is marked as writing `quest`, read only where
+/// `to` is one folder's name, so no mark is read outside the gifts'.
+fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
+    let name = std::path::Component::Normal(to.as_ref());
+    Path::new(to).components().eq([name]) && shares.given_to_write(to, quest)
+}
+
+/// Shares `quest` with its `scratch` and gives it to the machine `to` as
+/// `gift` says. Writing `--read` takes back is taken back first, which
+/// needs no ledger, so a share refused or held up after has taken it
+/// back all the same: `taken` is set as it is, and one that can't take
+/// it back fails saying it stands. Writing taken back, or left by a
+/// share that named none, is said on stderr.
+fn given_as(
+    shares: &Places,
+    (to, quest): (&str, &str),
+    scratch: &[String],
+    (gift, taken): (Gift, &AtomicBool),
+) -> io::Result<()> {
+    match gift {
+        Gift::Read if writes_it(shares, to, quest) => {
+            shares.give(to, quest).map_err(|error| {
+                let why = format!(
+                    "{quest} stays given to {to} to write, since its writing couldn't be \
+                     taken back: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            })?;
+            taken.store(true, Ordering::Relaxed);
+            tell!(
+                "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
+                 what it wrote of it that this machine hasn't taken, and what it writes \
+                 from now, comes home no longer"
+            );
+        }
+        Gift::Stands if writes_it(shares, to, quest) => tell!(
+            "mycelium: {quest} stays given to {to} to write, as it was: a share takes \
+             the writing back only with --read"
+        ),
+        _ => {}
+    }
+    shares.offer_to(to, quest, scratch)?;
+    if matches!(gift, Gift::Write) {
+        shares.give_to_write(to, quest)?;
+    }
+    Ok(())
+}
+
+/// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
+/// says ([`given_as`]), and waits for it to hold them, all `within` its
+/// bound, answering what [`reached::reach`] found, and what stands of the
+/// machine's writing as it answers: `given` where its mark says then
+/// that it writes the quest, by this share, one before it or one since
+/// this took it back; `taken-back` where this share took it back and
+/// none gave it since; and nothing where it only reads it. Each of
+/// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
 /// them, which ends [`SHARE_SAYS_PAST`] the bound saying which of them
@@ -4823,28 +5122,22 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
 /// did of the sharing by then stands.
 fn shared_within(
     shares: Places,
-    (quest, scratch, write): (String, Vec<String>, bool),
+    (quest, scratch, gift): (String, Vec<String>, Gift),
     (machine, to): (String, String),
     within: std::time::Duration,
     socket: &Path,
-) -> io::Result<Reached> {
-    use std::sync::atomic::{AtomicBool, Ordering};
+) -> (io::Result<Reached>, Option<&'static str>) {
     use std::sync::mpsc::RecvTimeoutError;
     let began = std::time::Instant::now();
-    let offered = Arc::new(AtomicBool::new(false));
+    // Whether the quest was offered and given, and its writing taken back.
+    let done = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
     let (tell, told) = std::sync::mpsc::channel();
-    let run = (quest.clone(), to.clone(), Arc::clone(&offered));
-    let socket = socket.to_owned();
+    let run = (quest.clone(), to.clone(), Arc::clone(&done));
+    let (marks, socket) = (shares.clone(), socket.to_owned());
     std::thread::spawn(move || {
-        let (quest, to, offered) = run;
-        let given = shares.offer_to(&to, &quest, &scratch).and_then(|_| {
-            if write {
-                shares.give_to_write(&to, &quest)
-            } else {
-                Ok(())
-            }
-        });
-        offered.store(given.is_ok(), Ordering::Relaxed);
+        let (quest, to, done) = run;
+        let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
+        done.0.store(given.is_ok(), Ordering::Relaxed);
         let left = within.saturating_sub(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
@@ -4853,12 +5146,13 @@ fn shared_within(
         // Nobody hears it once the wait for it ended.
         let _ = tell.send(reached);
     });
-    told.recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+    let reached = told
+        .recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
         .unwrap_or_else(|ended| {
             let secs = within.as_secs();
             let why = if ended == RecvTimeoutError::Disconnected {
                 format!("the sharing of {quest} with {to} ended without saying what it found")
-            } else if offered.load(Ordering::Relaxed) {
+            } else if done.0.load(Ordering::Relaxed) {
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
@@ -4878,7 +5172,13 @@ fn shared_within(
                 waited: (began.elapsed().as_secs_f64() * 10.0).round() / 10.0,
                 ..Reached::refused(&quest, &to, why)
             })
-        })
+        });
+    let writing = if writes_it(&marks, &to, &quest) {
+        Some("given")
+    } else {
+        done.1.load(Ordering::Relaxed).then_some("taken-back")
+    };
+    (reached, writing)
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
@@ -6467,6 +6767,31 @@ mod tests {
         );
     }
 
+    // A share takes the writing back only when asked by name, so the
+    // name is a flag of its own: it can't be said with `--write`, which
+    // gives the writing, nor with no machine to take it from.
+    #[test]
+    fn a_share_asks_to_read_of_one_machine_and_never_with_write() {
+        use clap::error::ErrorKind;
+        let asked = |words: &[&str]| {
+            let share = ["mycelium", "share", "QEST-20261112-HARBOR"];
+            Command::try_parse_from([share.as_slice(), words].concat())
+                .map(|parsed| matches!(parsed.action, Some(Action::Share(_))))
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(asked(&["--to", "tern", "--wait", "--read"]), Ok(true));
+        assert_eq!(
+            asked(&["--to", "tern", "--wait", "--read", "--write"]),
+            Err(ErrorKind::ArgumentConflict),
+            "to read and to write are asked apart"
+        );
+        assert_eq!(
+            asked(&["--read"]),
+            Err(ErrorKind::MissingRequiredArgument),
+            "and to read is asked of a machine"
+        );
+    }
+
     #[test]
     fn a_send_proposes_only_in_answer_to_something() {
         let asked = "1793046604647-KESTRL-7-1";
@@ -6728,6 +7053,39 @@ mod tests {
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");
+    }
+
+    #[test]
+    fn a_node_is_told_of_the_queue_s_record_another_account_keeps() {
+        let told = |words: &[&str]| match Command::try_parse_from(
+            [["mycelium", "node"].as_slice(), words].concat(),
+        )
+        .map(|asked| asked.action)
+        {
+            Ok(Some(Action::Node(node))) => node.queue_record().map_err(|why| why.to_string()),
+            Ok(_) => panic!("{words:?} is no node"),
+            Err(error) => panic!("{words:?} is no node: {error}"),
+        };
+        assert_eq!(
+            told(&["--queue-record", "/run/queue/queue.json"]),
+            Ok(Some(std::path::PathBuf::from("/run/queue/queue.json"))),
+            "a node is told of the record by its file"
+        );
+        assert_eq!(
+            told(&["--queue-record", ""]),
+            Ok(None),
+            "a unit naming no file tells it of none"
+        );
+        assert_eq!(told(&[]), Ok(None), "and untold, it is told of none");
+        // Read from wherever the node was started, such a file is never
+        // there, and its room would take none with nothing said at start.
+        for part in ["queue.json", "./jobs/queue.json", " "] {
+            let refused = told(&["--queue-record", part]).expect_err("a part of a name");
+            assert!(
+                refused.contains("whole from the root") && refused.contains(part),
+                "a file not named whole from the root is refused by name: {refused}"
+            );
+        }
     }
 
     #[test]
