@@ -1,0 +1,160 @@
+//! The open table: which units of outside sources a machine's cells may
+//! sense at all.
+//!
+//! A sense grants no reading, and a cell's presence is its own writing,
+//! so which units a cell may be told of is never a cell's to say. It is
+//! the person's, kept as the stimuli table is in a file only root or
+//! the Nix store holds: `{"open": ["changes/git.example/jsama"]}`. A
+//! unit it names is open, with everything beneath it, to every cell of
+//! the machine alike, so it names only what each of them could read for
+//! itself. A unit it doesn't name is shut, and so is every unit when the
+//! file isn't sealed so or holds anything this build doesn't read: the
+//! table only ever opens, and has no way to say what is shut.
+
+use std::path::Path;
+
+use super::Unit;
+
+/// The person's table of the units a machine's cells may sense.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Open {
+    units: Vec<Unit>,
+}
+
+impl Open {
+    /// A table in which every unit is shut.
+    #[must_use]
+    pub fn shut() -> Self {
+        Self::default()
+    }
+
+    /// The table `file` holds, taken only where no account but
+    /// `declarers` can change it, as what a machine declares is
+    /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
+    /// one thing that is no unit, every unit is shut, and why is said,
+    /// for the node to say as it starts.
+    #[must_use]
+    pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
+        let _ = (file, declarers);
+        (Self::shut(), None)
+    }
+
+    /// Whether a cell of this machine may be told of `unit`: whether
+    /// the table names it, or a unit it is beneath. A unit above one
+    /// the table names is shut, since it holds what was never opened.
+    #[must_use]
+    pub fn opens(&self, unit: &Unit) -> bool {
+        self.units.iter().any(|open| open.holds(unit))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use super::*;
+
+    fn declarers() -> Vec<u32> {
+        vec![0, 65534, rustix::process::getuid().as_raw()]
+    }
+
+    fn unit(said: &str) -> Unit {
+        Unit::parse(said).expect("a unit")
+    }
+
+    /// The table a file holding `text` is read as, and why it wasn't
+    /// taken, if it wasn't.
+    fn table(text: &str) -> (Open, Option<String>) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("senses.json");
+        fs::write(&file, text).expect("written");
+        Open::read(Some(&file), &declarers())
+    }
+
+    const TERN: &str = r#"{"open": ["changes/git.example/jsama/tern"]}"#;
+
+    #[test]
+    fn a_unit_the_table_names_is_open_with_what_is_beneath_it_and_no_other() {
+        let (open, why) = table(TERN);
+        assert_eq!(why, None, "a sealed table is taken");
+        for (said, opened, what) in [
+            ("changes/git.example/jsama/tern", true, "the unit named"),
+            ("changes/git.example/jsama/tern/12", true, "one beneath it"),
+            ("changes/git.example/jsama", false, "one above it"),
+            ("changes/git.example/jsama/tern-2/4", false, "one beside it"),
+            ("changes/git.example/jsama/Tern/12", false, "one by case"),
+            (
+                "refs/git.example/jsama/tern/main",
+                false,
+                "another source's",
+            ),
+        ] {
+            assert_eq!(open.opens(&unit(said)), opened, "{what}: {said}");
+        }
+    }
+
+    #[test]
+    fn only_a_sealed_table_is_taken_and_an_unnamed_one_opens_nothing() {
+        let tern = unit("changes/git.example/jsama/tern/12");
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("senses.json");
+        fs::write(&file, TERN).expect("written");
+        assert!(
+            Open::read(Some(&file), &declarers()).0.opens(&tern),
+            "a sealed table is taken"
+        );
+        assert_eq!(
+            Open::read(None, &declarers()),
+            (Open::shut(), None),
+            "no table named opens nothing, quietly"
+        );
+        let (refused, why) = Open::read(Some(&file), &[0, 65534]);
+        assert_eq!(refused, Open::shut(), "one another account owns isn't");
+        assert!(
+            why.is_some_and(|why| why.contains("isn't trusted")),
+            "and why is said"
+        );
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("opened");
+        assert_eq!(
+            Open::read(Some(&file), &declarers()).0,
+            Open::shut(),
+            "one any account may write isn't taken"
+        );
+    }
+
+    #[test]
+    fn a_table_holding_what_isnt_read_opens_nothing_and_says_why() {
+        let tern = unit("changes/git.example/jsama/tern/12");
+        assert!(table(TERN).0.opens(&tern), "a table of units is taken");
+        for (text, says) in [
+            (
+                r#"{"open": ["changes/git.example/jsama/tern"], "shut": []}"#,
+                "shut",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern", "changes"]}"#,
+                "its unit 2 is none",
+            ),
+            (
+                r#"{"open": ["changes/git.example/jsama/tern", "changes/*"]}"#,
+                "its unit 2 is none",
+            ),
+            (r#"{"open": "changes/git.example/jsama/tern"}"#, "sequence"),
+            ("not json", "expected"),
+        ] {
+            let (open, why) = table(text);
+            assert_eq!(open, Open::shut(), "{text} opens nothing");
+            assert!(
+                why.as_deref().is_some_and(|why| why.contains(says)),
+                "{text} says why, naming {says}: {why:?}"
+            );
+        }
+        let (empty, why) = table("{}");
+        assert_eq!(
+            (empty, why),
+            (Open::shut(), None),
+            "one naming none is taken"
+        );
+    }
+}

@@ -44,6 +44,12 @@ use std::fmt;
 
 use serde_json::Value;
 
+mod cover;
+mod open;
+
+pub use cover::cover;
+pub use open::Open;
+
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";
 
