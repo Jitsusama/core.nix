@@ -26,6 +26,9 @@ const OSPREY: &str = "QEST-20261101-OSPREY";
 /// A plan of it.
 const PLAN: &str = "plans/PLAN-20261101-FISHES.md";
 
+/// The README of the room's own quest.
+const README: &str = "---\nstatus: active\n---\n# Skiff Rows Out\n";
+
 /// How long a test waits on a line before it says none came.
 const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -35,8 +38,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
     let store = dir.join("quests");
     fs::create_dir_all(store.join(SKIFF)).expect("the quest's folder");
-    let readme = "---\nstatus: active\n---\n# Skiff Rows Out\n";
-    fs::write(store.join(SKIFF).join("README.md"), readme).expect("its README");
+    fs::write(store.join(SKIFF).join("README.md"), README).expect("its README");
     let mut room = room(dir, Some(said));
     let index = Arc::new(hyphae::Hyphae::at(Some(store.clone())));
     room.documents = Arc::new(document::Documents::of(Some(store), Arc::clone(&index)));
@@ -102,8 +104,13 @@ async fn handed(
 
 /// Osprey's record of its quest, as its node's index holds it.
 fn record() -> Value {
+    record_of(OSPREY)
+}
+
+/// Osprey's record of the quest `quest`.
+fn record_of(quest: &str) -> Value {
     json!({
-        "key": format!("hypha:{OSPREY}"), "kind": "hypha", "id": OSPREY,
+        "key": format!("hypha:{quest}"), "kind": "hypha", "id": quest,
         "title": "Osprey Fishes the Bay", "status": "active", "priority": null,
         "parent": null, "documents": [{"name": PLAN, "size": 12}],
         "heard": 1_796_000_000_000_u64,
@@ -169,10 +176,10 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
     assert_eq!(
         read.await.expect("the reader's run"),
         json!({"Err": format!(
-            "this node holds no {OSPREY} and asked osprey, the machine it hangs from: \
-             osprey answers skiff for a quest it was given"
+            "this node's index holds no {OSPREY}, so it asked osprey, the machine it hangs \
+             from: osprey answers skiff for a quest it was given"
         )}),
-        "osprey's refusal, and that it is osprey's"
+        "osprey's refusal, and that it came of asking osprey"
     );
 
     // A record under another key than the quest's is no answer to it.
@@ -199,6 +206,12 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
         own["Ok"]["Hypha"]["record"]["title"], "Skiff Rows Out",
         "the room's own quest is read from its own store: {own}"
     );
+    let named = json!({"Hyphae": {"quest": SKIFF, "document": "README.md"}});
+    let own = asking(&room, named).await.expect("the reader's run");
+    assert_eq!(
+        own["Ok"]["Hypha"]["document"]["Said"], README,
+        "and so is a document of it: {own}"
+    );
     let mut read = asking(&room, json!({"Hyphae": {"quest": OSPREY}}));
     let next = handed(&mut lines, &mut read).await;
     assert_eq!(
@@ -206,12 +219,18 @@ async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from(
         (&json!(4), &json!(OSPREY)),
         "nothing of the room's own quest was handed: {next}"
     );
+    // The reader still waiting is answered, so none outlives the test.
+    let answer = json!({"Ok": {"Hypha": {"record": record()}}});
+    said(&mut writing, &json!({"ask": 4, "reply": answer})).await;
+    assert_eq!(read.await.expect("the reader's run"), answer);
 }
 
 // HBZALA 8d55ded4, KP0L6A 0a6d7d6f: what a room's sessions cost the
 // machine it hangs from is held to what that machine's link answers
-// at once, and an ask past it is told to ask again, never queued on
-// a machine that isn't the room's.
+// at once. An ask past it waits its turn on the room's own node, in
+// the order it came, and is told to ask again where none comes: our
+// council 000033 found a third refused at once, which failed a
+// session reading three quests together.
 #[tokio::test]
 async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -225,6 +244,8 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
     let mut second = asking(&room, ask.clone());
     let two = handed(&mut lines, &mut second).await;
     assert_eq!((&one["ask"], &two["ask"]), (&json!(0), &json!(1)), "two");
+    // A third waits for a turn, as long as a test's node gives one,
+    // and is then told to ask again with osprey handed nothing of it.
     let third = tokio::select! {
         biased;
         handed = heard(&mut lines) => panic!("a third at once was handed: {handed}"),
@@ -234,14 +255,14 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
         third.expect("the reader's run"),
         json!({"Err":
             "this node is asking osprey for as many quests as it asks at once; ask again"}),
-        "a third is told to ask again, and osprey hears nothing of it"
+        "a third that found no turn is told to ask again"
     );
 
-    // One answered frees its turn for the next.
+    // One that waits is asked as soon as a turn comes back.
+    let mut next = asking(&room, ask);
     let answer = json!({"Ok": {"Hypha": {"record": record()}}});
     said(&mut writing, &json!({"ask": 0, "reply": answer})).await;
     assert_eq!(first.await.expect("the reader's run"), answer, "answered");
-    let mut next = asking(&room, ask);
     let three = handed(&mut lines, &mut next).await;
     assert_eq!(three["ask"], json!(2), "the next is asked: {three}");
     // Each still waiting is answered, so no reader outlives the test.
@@ -253,8 +274,8 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
 
 // KP0L6A 3548e318, 0a6d7d6f: a link from before a quest's ask is
 // handed none, and the session that asked is told so in the node's
-// own words, with what to do about it, while the link's connection
-// and every other ask it carries stand. So is a hold that reads no
+// own words, while the link's connection and every other ask it
+// carries stand. So is a hold that reads no
 // quest refused before anything is asked of anyone.
 #[tokio::test]
 async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none() {
@@ -270,8 +291,8 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
     assert_eq!(
         refused.expect("the reader's run"),
         json!({"Err": format!(
-            "this node holds no {OSPREY} and asked osprey, the machine it hangs from: \
-             osprey's link here is too old to carry a quest's ask"
+            "this node's index holds no {OSPREY}, so it asked osprey, the machine it hangs \
+             from: osprey's link here is too old to carry a quest's ask"
         )}),
         "the node answers for the link, and writes it nothing"
     );
@@ -307,11 +328,7 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
     let room = hanging(strict.path(), "\"strict\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
     let (mut lines, _writing) = dialled(&room, &carry).await;
-    let refused = tokio::select! {
-        biased;
-        handed = heard(&mut lines) => panic!("osprey was asked for a strict hold: {handed}"),
-        refused = asking(&room, json!({"Hyphae": {"quest": OSPREY}})) => refused,
-    };
+    let refused = asking(&room, json!({"Hyphae": {"quest": OSPREY}})).await;
     let refused = refused.expect("the reader's run");
     assert!(
         refused["Err"]
@@ -319,4 +336,183 @@ async fn a_far_quest_is_refused_where_the_link_is_older_or_the_hold_reads_none()
             .is_some_and(|why| why.contains("runs in the strict fence")),
         "a strict hold is refused before anything is asked: {refused}"
     );
+    assert_eq!(first_handed(&room, &mut lines).await, json!(0), "of anyone");
+}
+
+/// The number of the first ask `room`'s link is handed from now, by a
+/// steer asked of osprey: nought where the link was handed nothing
+/// before it, since it counts each ask it is handed.
+async fn first_handed(room: &Shared<Memory>, lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+    let steer = crate::steer::Steer {
+        address: "20KSI7".to_owned(),
+        body: serde_json::Map::new(),
+        checked: false,
+    };
+    let steering = room.asks.steer("osprey", steer);
+    let mut steering = std::pin::pin!(steering);
+    let steered = tokio::select! {
+        biased;
+        handed = heard(lines) => handed,
+        answered = &mut steering => panic!("the link was handed no steer: {answered:?}"),
+    };
+    steered["ask"].clone()
+}
+
+// Our council 000033 (F1, F4, F18): any plain word passed for a
+// quest's id and any text at all for a document's name, so a session
+// could have its node hand the link, and the machine past it, a name
+// as long as a line and a word shaped like a token, and say both in
+// the log. Only an id shaped as a quest's and a name an index could
+// list a document under are asked of anyone, and the log names a
+// quest only once it is answered.
+#[tokio::test]
+async fn only_what_a_record_could_name_is_asked_of_the_machine_a_room_hangs_from() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, mut writing) = dialled(&room, &carry).await;
+    let token = format!("ghp_{}", "0aB1cD2eF3".repeat(4));
+    let long = format!("plans/{}.md", "a".repeat(4096));
+    let tokened = format!("plans/{token}.md");
+    let asks = [
+        json!({"Hyphae": {"quest": "../QEST-20261101-OSPREY"}}),
+        json!({"Hyphae": {"quest": token}}),
+        json!({"Hyphae": {"quest": "hello"}}),
+        json!({"Hyphae": {"quest": "QEST-20261101-osprey"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": "../README.md"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": "attachments/chart.md"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": "plans/notes.txt"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": "plans/deeper/PLAN.md"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": long}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": tokened}}),
+        json!({"Hyphae": {"quest": OSPREY, "after": SKIFF}}),
+    ];
+    for ask in &asks {
+        let refused = asking(&room, ask.clone()).await.expect("the reader's run");
+        assert!(refused["Err"].is_string(), "{ask} is refused: {refused}");
+    }
+    // A folder named as a token is one the store holds and the index
+    // never does: it stays this node's to refuse, in the store's name.
+    let folder = dir.path().join("quests").join(&token);
+    fs::create_dir_all(&folder).expect("the quest's folder");
+    fs::write(folder.join("README.md"), README).expect("its README");
+    let named = json!({"Hyphae": {"quest": token, "document": "README.md"}});
+    assert_eq!(
+        asking(&room, named).await.expect("the reader's run"),
+        json!({"Err": "this node's store holds that quest and its index doesn't; ask again"}),
+        "what the store holds under a token's name is asked of no machine"
+    );
+    assert_eq!(
+        first_handed(&room, &mut lines).await,
+        json!(0),
+        "and osprey's link was handed none of them"
+    );
+
+    // A quest osprey refuses is named in no line of the log, since
+    // its asker made the name; one it answers is.
+    let answered = "QEST-20261101-LOGGED";
+    let made_up = "QEST-20261101-MADEUP";
+    let mut read = asking(&room, json!({"Hyphae": {"quest": made_up}}));
+    let asked = handed(&mut lines, &mut read).await;
+    let refusal = json!({"Err": "osprey answers skiff for a quest it was given"});
+    said(
+        &mut writing,
+        &json!({"ask": asked["ask"], "reply": refusal}),
+    )
+    .await;
+    let _ = read.await.expect("the reader's run");
+    let mut read = asking(&room, json!({"Hyphae": {"quest": answered}}));
+    let asked = handed(&mut lines, &mut read).await;
+    let answer = json!({"Ok": {"Hypha": {"record": record_of(answered)}}});
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(read.await.expect("the reader's run"), answer, "answered");
+    let said = crate::lines::said();
+    for line in [
+        "the worker's session in 5e551011 read osprey's record of QEST-20261101-LOGGED",
+        "the worker's session in 5e551011 asked osprey for a quest and was refused",
+    ] {
+        assert!(
+            said.iter().any(|said| said == line),
+            "the log says {line:?}: {said:?}"
+        );
+    }
+    assert!(
+        !said.iter().any(|line| line.contains("MADEUP")),
+        "and never a name osprey didn't answer for: {said:?}"
+    );
+}
+
+// Our council 000033 (F11, F37): a turn was shown to come back only
+// where osprey answered. One whose ask no link took, or whose link
+// dropped under it, kept none, or two such asks would have left every
+// other hold on the room told to ask again.
+#[tokio::test]
+async fn an_ask_no_link_answers_is_refused_and_gives_its_turn_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let ask = json!({"Hyphae": {"quest": OSPREY}});
+    let after = |why: &str| {
+        json!({"Err": format!(
+            "this node's index holds no {OSPREY}, so it asked osprey, the machine it hangs \
+             from: {why}"
+        )})
+    };
+    // More than are asked at once, one after another, with no link.
+    for _ in 0..3 {
+        assert_eq!(
+            asking(&room, ask.clone()).await.expect("the reader's run"),
+            after("no link reaches osprey now"),
+            "an ask no link takes is refused as that, each time"
+        );
+    }
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, writing) = dialled(&room, &carry).await;
+    let mut first = asking(&room, ask.clone());
+    let _ = handed(&mut lines, &mut first).await;
+    let mut second = asking(&room, ask.clone());
+    let _ = handed(&mut lines, &mut second).await;
+    // The link drops with both waiting on it.
+    drop((lines, writing));
+    for waiting in [first, second] {
+        assert_eq!(
+            waiting.await.expect("the reader's run"),
+            after("the link to osprey dropped before it answered"),
+            "each is told its link dropped"
+        );
+    }
+    let next = asking(&room, ask).await.expect("the reader's run");
+    assert!(
+        next["Err"]
+            .as_str()
+            .is_some_and(|why| !why.ends_with("ask again")),
+        "and each gave its turn back, so the next is asked for: {next}"
+    );
+}
+
+// Our council 000033 (F10, F22): a node that can't read its own store
+// can't say it holds no such quest, so it asks no machine for one.
+#[tokio::test]
+async fn a_node_that_cant_read_its_store_asks_no_machine_for_a_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    // A store that is there and is no folder can't be read.
+    let unread = dir.path().join("a-file");
+    fs::write(&unread, "no folder\n").expect("written");
+    let index = Arc::new(hyphae::Hyphae::at(Some(unread.clone())));
+    room.documents = Arc::new(document::Documents::of(Some(unread), Arc::clone(&index)));
+    room.hyphae = index;
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, _writing) = dialled(&room, &carry).await;
+    for ask in [
+        json!({"Hyphae": {"quest": OSPREY}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": PLAN}}),
+    ] {
+        let refused = asking(&room, ask.clone()).await.expect("the reader's run");
+        assert_eq!(
+            refused,
+            json!({"Err": "this node can't read its quest store now; ask again"}),
+            "{ask} is refused as its own store's to answer first"
+        );
+    }
+    assert_eq!(first_handed(&room, &mut lines).await, json!(0), "unasked");
 }
