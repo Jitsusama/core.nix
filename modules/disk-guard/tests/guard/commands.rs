@@ -163,20 +163,35 @@ fn output_past_the_limit_is_cut_and_the_rest_drained() {
     assert!(output.truncated, "cut at its limit, not said to be");
 }
 
-fn gone(pid: u32) -> bool {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"));
-    stat.map_or(true, |stat| {
-        stat.rsplit(')')
-            .next()
-            .is_some_and(|rest| rest.trim_start().starts_with('Z'))
-    })
+/// Whether the process at `pid` that started at `began`, in clock ticks
+/// since boot as its stat line's 22nd field says, is gone: nothing at the
+/// pid, a zombie or a dead one there, or another process started there
+/// since, as a busy builder's pids come round again. Any other failed
+/// read is no answer, so a look between states is looked again rather
+/// than taken as gone.
+fn gone(pid: u32, began: &str) -> Option<bool> {
+    let stat = match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        Ok(stat) => stat,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(true),
+        Err(error) if error.raw_os_error() == Some(libc::ESRCH) => return Some(true),
+        Err(_) => return None,
+    };
+    // The name in brackets may hold spaces, so fields count from after it,
+    // the state being the third.
+    let fields: Vec<&str> = stat.rsplit(')').next()?.split_whitespace().collect();
+    let dead = matches!(fields.first(), Some(&("Z" | "X" | "x")));
+    Some(dead || fields.get(19).is_some_and(|started| *started != began))
 }
 
 #[test]
 fn a_command_past_its_time_is_killed_with_everything_it_started() {
     let dir = tempfile::tempdir().unwrap();
     let pid_file = dir.path().join("pid");
-    let script = format!("sleep 30 & echo $! > {}; sleep 30", pid_file.display());
+    // The shell says when its child started as well as its pid, which a
+    // process at that pid later can't share.
+    let to = pid_file.display();
+    let said = format!("echo $! $(cut -d' ' -f22 /proc/$!/stat) > {to}");
+    let script = format!("sleep 30 & {said}; sleep 30");
     let mut job = job(&["sh", "-c", &script]);
     job.timeout = Duration::from_millis(500);
     let started = test_pace::Timed::start();
@@ -187,19 +202,26 @@ fn a_command_past_its_time_is_killed_with_everything_it_started() {
         "the timeout came late: {}",
         started.said(Duration::from_secs(5))
     );
-    let pid: u32 = std::fs::read_to_string(&pid_file)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
+    let said = std::fs::read_to_string(&pid_file).unwrap();
+    // A system with no /proc says the pid alone, and has nothing to look in.
+    let (pid, began) = said.trim().split_once(' ').unwrap_or((said.trim(), ""));
+    let pid: u32 = pid.parse().unwrap();
     // Killed is gone at once, but its exit has to be run: a sandbox build
     // at low weight on a machine at load 27 waited past 2 s for it on 28
     // October, so the bound is wide and the wait ends as soon as it's gone.
+    // The look that saw it gone is the verdict: one more, at load above 60
+    // on 5 December, read it there again.
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !gone(pid) && Instant::now() < deadline {
+    let went = || loop {
+        if gone(pid, began) == Some(true) {
+            return true;
+        }
+        if Instant::now() > deadline {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(gone(pid), "the command's own child outlived it");
+    };
+    assert!(went(), "the command's own child outlived it: {said}");
 }
 
 #[test]

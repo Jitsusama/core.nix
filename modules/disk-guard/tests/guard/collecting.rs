@@ -2095,7 +2095,7 @@ fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() 
             Responder::new(theirs),
         ))
         .unwrap();
-    guard.step(&tick(), &CALM).unwrap();
+    guard.step(&in_rest(&store), &CALM).unwrap();
     assert!(
         held.exists(),
         "deleted within its rest for an ask: {:?}",
@@ -2108,6 +2108,83 @@ fn nearly_full_an_ask_for_garbage_a_rest_for_little_keeps_is_answered_waiting() 
         Some(serde_json::json!("waiting")),
         "{passes:?}"
     );
+}
+
+/// A moment a second after the last pass ended, by the journal, inside
+/// the rest of at least eight seconds its two-second delete began, however
+/// long the builder took to come back to the case.
+fn in_rest(store: &Store) -> Tick {
+    let passes = store.passes();
+    let last = passes.last().expect("no pass ran");
+    let ended = last["at"].as_f64().unwrap() + last["seconds"].as_f64().unwrap();
+    Tick {
+        wall: ended + 1.0,
+        ..tick()
+    }
+}
+
+/// Steps `guard` at [`in_rest`] long enough for any pass it starts to end.
+fn step_in_rest(store: &Store, guard: &mut Guard) {
+    let at = in_rest(store);
+    for _ in 0..10 {
+        guard.step(&at, &CALM).unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn nearly_full_a_batch_come_alive_is_credited_none_of_its_size_nor_offered_again() {
+    // A path of a GiB that came alive since the listing was credited
+    // whole, and ended every rest for little beside it, so small garbage
+    // went back to back as on 4 December.
+    let store = Store::new();
+    let alive = store.dead("aaa-alive", 10.0 * DAY, 1 << 30);
+    fs::write(alive.join("alive"), "").unwrap();
+    fs::write(store.root.join("listing-stale"), "").unwrap();
+    let free = store.dead("bbb-free", 10.0 * DAY, 4096);
+    let held = store.dead("ccc-held.drv", 10.0 * DAY, 4096);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", held.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(alive.exists(), "Nix deleted a live path");
+    let before = deletes(&store);
+    // The delete took 4 KiB by the listing, not the GiB that came alive,
+    // so the next rests; and the live path's batch, offered again, would
+    // take the small garbage with it whatever the rest.
+    fs::remove_file(&root).unwrap();
+    step_in_rest(&store, &mut guard);
+    assert!(
+        held.exists(),
+        "deleted within a rest beside a path come alive: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), before, "{:?}", store.log());
+}
+
+#[test]
+fn nearly_full_garbage_of_a_gib_starts_the_garbages_own_pass_through_a_rest_for_little() {
+    // A switch can let tens of GiB go while a rest after a delete of
+    // kilobytes runs, and that isn't the little the rest is for.
+    let store = Store::new();
+    let free = store.dead("aaa-free", 10.0 * DAY, 4096);
+    let large = store.dead("bbb-large", 10.0 * DAY, 1 << 30);
+    let root = store.root.join("temproots/4242");
+    fs::write(&root, format!("{}\0", large.display())).unwrap();
+    fs::write(store.root.join("delete-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "100%"));
+    store.step_until(&mut guard, |_| !free.exists());
+    assert!(large.exists(), "a temporary root holds it");
+    let before = deletes(&store);
+    fs::remove_file(&root).unwrap();
+    step_in_rest(&store, &mut guard);
+    assert!(
+        !large.exists(),
+        "a GiB waited out a rest for little: {:?}",
+        store.log()
+    );
+    assert_eq!(deletes(&store), before + 1, "{:?}", store.log());
 }
 
 #[test]

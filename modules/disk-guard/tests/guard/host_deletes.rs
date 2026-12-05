@@ -93,7 +93,8 @@ fn garbage_kept_for_a_rest_for_little_doesnt_end_a_pass_and_any_other_rest_does(
             );
             let deletes = reclaim.deletes();
             assert!(deletes.rested && deletes.again(), "{little}: {deletes:?}");
-            assert!(reclaim.take_taken().is_empty(), "a kept batch counted");
+            let taken = reclaim.take_collected().taken;
+            assert!(taken.is_empty(), "a kept batch counted");
         });
     }
 }
@@ -112,7 +113,8 @@ fn a_batch_the_listing_sizes_at_a_gib_goes_to_nix_through_a_rest_for_little() {
         assert!(deletes.last.is_some(), "Nix wasn't tried");
         assert!(!deletes.again(), "kept: {deletes:?}");
         // Nix couldn't run, so the delete took nothing to judge.
-        assert!(reclaim.take_taken().is_empty(), "a failed delete counted");
+        let taken = reclaim.take_collected().taken;
+        assert!(taken.is_empty(), "a failed delete counted");
     });
     let dir = tempfile::tempdir().unwrap();
     spaced_batch(
@@ -169,7 +171,7 @@ fn a_batch_temporary_roots_hold_whole_is_no_delete_to_judge() {
             assert_eq!(outcome, Outcome::Reclaimed, "{size}");
             assert_eq!(reclaim.deletes().last, None, "{size}: Nix ran");
             assert!(
-                reclaim.take_taken().is_empty(),
+                reclaim.take_collected().taken.is_empty(),
                 "{size}: a delete Nix never ran counted"
             );
         });
@@ -177,10 +179,12 @@ fn a_batch_temporary_roots_hold_whole_is_no_delete_to_judge() {
 }
 
 #[test]
-fn a_pass_took_what_nix_deleted_across_its_batches_and_none_of_a_batch_come_alive_whole() {
+fn a_pass_took_what_its_deletes_left_gone_however_each_ended() {
     // Nix refuses a call whole when a path in it is alive, and is run again
-    // without it; a batch whose every path is alive ran Nix and took
-    // nothing, so it can neither begin nor end a rest for little.
+    // without it, so a batch whose every path is alive took nothing and can
+    // neither begin nor end a rest for little. A path the system refuses
+    // stops Nix there, and a delete failing part way stops it too, each
+    // keeping what went before, which it took all the same.
     let dir = tempfile::tempdir().unwrap();
     let nix = crate::garbage_delete::deleting_nix(dir.path());
     let offers = batches(
@@ -190,12 +194,18 @@ fn a_pass_took_what_nix_deleted_across_its_batches_and_none_of_a_batch_come_aliv
             (&["aaa-first"], 4096),
             (&["bbb-second", "ccc-alive"], 8192),
             (&["ddd-alive"], DELETE_PAYS),
+            (&["eee-taken", "fff-refused", "ggg-after"], 3 * 4096),
+            (&["hhh-taken", "iii-refused"], 2 * 4096),
         ],
     );
-    for alive in ["ccc-alive", "ddd-alive"] {
-        let path = dir.path().join("store").join(alive);
-        fs::write(format!("{}.alive", path.display()), "").unwrap();
+    let named = |name: &str| dir.path().join("store").join(name);
+    for marked in ["ccc-alive", "ddd-alive", "fff-refused", "iii-refused"] {
+        let (_, mark) = marked.split_once('-').unwrap();
+        fs::write(format!("{}.{mark}", named(marked).display()), "").unwrap();
     }
+    let breaking = [(&["jjj-taken", "kkk-breaks"][..], 2 * 4096)];
+    let breaking = batches(dir.path(), &nix, &breaking);
+    fs::write(format!("{}.breaks", named("kkk-breaks").display()), "").unwrap();
     let proc = tempfile::tempdir().unwrap();
     let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO);
     let mut reclaim = Reclaim::new(&offers, &mut scan)
@@ -206,11 +216,36 @@ fn a_pass_took_what_nix_deleted_across_its_batches_and_none_of_a_batch_come_aliv
         let path = offer.candidate.path.display();
         assert_eq!(outcome, Outcome::Reclaimed, "{path}");
     }
-    let store = |name: &str| store_path(dir.path(), name).to_str().unwrap().to_owned();
-    assert_eq!(
-        reclaim.take_taken(),
-        vec![store("aaa-first"), store("bbb-second")],
-        "took other than what Nix deleted"
-    );
-    assert!(reclaim.take_taken().is_empty(), "taken twice");
+    let taken = [
+        "aaa-first",
+        "bbb-second",
+        "eee-taken",
+        "ggg-after",
+        "hhh-taken",
+    ];
+    let kept = ["ccc-alive", "ddd-alive", "fff-refused", "iii-refused"];
+    for name in taken {
+        assert!(!named(name).exists(), "{name} is still there");
+    }
+    for name in kept {
+        assert!(named(name).exists(), "{name} went");
+    }
+    let store = |name: &str| named(name).to_str().unwrap().to_owned();
+    let collected = reclaim.take_collected();
+    let went = taken.map(store);
+    assert_eq!(collected.taken, went, "took other than what went");
+    let revived = ["ccc-alive", "ddd-alive"].map(store);
+    assert_eq!(collected.revived, revived, "what came alive");
+    let refused = ["fff-refused", "iii-refused"].map(store);
+    assert_eq!(collected.refused, refused, "what the system refused");
+    assert!(reclaim.take_collected().taken.is_empty(), "taken twice");
+    // A delete failing part way is a failure, and took what went before.
+    let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO);
+    let mut reclaim = Reclaim::new(&breaking, &mut scan)
+        .during(Band::NearlyFull)
+        .spacing_deletes(false, false, false);
+    let outcome = reclaim.reclaim(&breaking[0].candidate);
+    assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+    assert!(named("kkk-breaks").exists(), "the breaking path went");
+    assert_eq!(reclaim.take_collected().taken, [store("jjj-taken")]);
 }

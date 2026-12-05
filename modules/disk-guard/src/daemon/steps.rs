@@ -99,6 +99,7 @@ impl Guard {
             tried: BTreeSet::new(),
             stale_listing: false,
             refused: BTreeSet::new(),
+            revived: BTreeSet::new(),
             holding: None,
             owners_at: None,
             produced: Vec::new(),
@@ -246,9 +247,7 @@ impl Guard {
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
             watched.band = thresholds.band(&space, watched.band);
-            if store == Some(device) {
-                self.delete_rest.measured(watched.band);
-            }
+            self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             watched.space = Some(space);
             forgot |= healthy_ends_rest(watched, &mut self.memory);

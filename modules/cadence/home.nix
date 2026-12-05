@@ -62,7 +62,7 @@
 # Each finding stays in findings.jsonl until its owner has said what fixed
 # it, with `cadence owe --done`, and its figure is back two days. It goes
 # once to the owner `owners` names for it, again once its figure is back
-# with no fix said, and once it's still open past its date, to each holder
+# with no fix said, and once it's open with its owner not on it, to each holder
 # of its subject's hub in turn, kept as a need, then to the orchestrator
 # once no holder is left to give it to.
 #

@@ -1,7 +1,8 @@
-//! A finding still open past its date goes back to its subject's hub as a
-//! need, to the holder of that subject who holds the fewest findings,
-//! rather than as a line to the orchestrator, which made the orchestrator
-//! every late finding's funnel. The node names a hub for each subject a
+//! A finding whose owner isn't on it, once its owner has had the time to
+//! answer, goes back to its subject's hub as a need, to the holder of
+//! that subject who holds the fewest findings, rather than as a line to
+//! the orchestrator, which made the orchestrator every late finding's
+//! funnel. The node names a hub for each subject a
 //! cell declares, read through subject-hubs, which pain-points reads them
 //! through too; a finding whose key and axis take in every word of a
 //! subject is that subject's. Each holder is given it once; one no hub
@@ -18,6 +19,7 @@ use subject_hubs::{taking, words};
 
 use super::Entry;
 use crate::DAY;
+use crate::owe::beats_an_outside_time;
 
 /// A late finding put to a hub: whose it was, the subject it went by, and
 /// the holder it went to through which hub.
@@ -29,41 +31,54 @@ pub struct Put {
     pub fit: String,
 }
 
-/// The hub whose subject `entry` is of, and the live holder it names
-/// that hasn't had it, nor holds it now, holding the fewest of `held`:
+/// The hub whose subject `entry` is of, standing while its cell does,
+/// and the holder it names that `takes` work and hasn't had it, nor
+/// holds it now, holding the fewest of `held`:
 /// the subject of most words first, then the order the node names, so
 /// `crashes:chrome` takes a chrome crash before `crashes` does.
 fn holder_for<'a>(
     entry: &Entry,
     hubs: &'a [Hub],
-    live: &impl Fn(&str) -> bool,
+    stands: &impl Fn(&str) -> bool,
+    takes: &impl Fn(&str) -> bool,
     held: &BTreeMap<String, usize>,
 ) -> Option<(&'a Hub, &'a str, Vec<String>)> {
     let mut said = words(&entry.key);
     said.extend(words(&entry.axis));
     let had = |f: &str| entry.owner.as_deref() == Some(f) || entry.put_to.iter().any(|p| p == f);
-    taking(&said, hubs, live)
+    taking(&said, hubs, stands)
         .into_iter()
         .find_map(|(hub, subject)| {
             let fit = hub
                 .fits
                 .iter()
-                .filter(|f| !had(f) && live(f))
+                .filter(|f| !had(f) && takes(f))
                 .min_by_key(|f| held.get(f.as_str()).copied().unwrap_or_default())?;
             Some((hub, fit.as_str(), subject))
         })
 }
 
-/// Puts each open finding past its date at `now`, not yet put or told, to
-/// its subject's hub: its holder takes it with a day to answer and is told
-/// with the day's findings. Those no hub takes are marked late and given
-/// back as the orchestrator's lines, as before. A finding put to a hub
-/// that goes late again goes to the next holder that hasn't had it, and
+/// Puts each open finding not yet put or told whose owner isn't on it at
+/// `now`, once its time to answer has passed, to its subject's hub: its
+/// holder takes it with a day to answer and is told with the day's
+/// findings. One whose owner is on it stays with them however long it's
+/// open, since Joel's order says what they take first, not a date (4
+/// December); only a must's outside time, once passed, says it whatever,
+/// as past that time rather than not on it. One said late whose owner is
+/// back on it is said again should they leave it, so `late` reads as the
+/// last day's word on them.
+/// A hub `stands` by its cell, which passes nothing on, so a cell that
+/// runs will do; only a holder that `takes` work is given it.
+/// Those no hub takes are marked late and given back as the
+/// orchestrator's lines, as before. A finding put to a hub whose holder
+/// isn't on it either goes to the next holder that hasn't had it, and
 /// once each has, to the orchestrator.
 pub fn put_late(
     ledger: &mut [Entry],
     hubs: &[Hub],
-    live: impl Fn(&str) -> bool,
+    stands: impl Fn(&str) -> bool,
+    takes: impl Fn(&str) -> bool,
+    answers: impl Fn(&str) -> bool,
     now: i64,
 ) -> (Vec<Put>, Vec<String>) {
     let mut held: BTreeMap<String, usize> = BTreeMap::new();
@@ -74,6 +89,12 @@ pub fn put_late(
     {
         *held.entry(owner).or_default() += 1;
     }
+    for entry in ledger
+        .iter_mut()
+        .filter(|e| e.open && e.late && !past_outside(e, now) && on_it(e, &answers))
+    {
+        entry.late = false;
+    }
     let mut put = Vec::new();
     let mut lines = Vec::new();
     let mut drags: BTreeSet<String> = BTreeSet::new();
@@ -83,11 +104,15 @@ pub fn put_late(
     // waiting only on the change its owner named going live here, which
     // is the switch's to do.
     for entry in ledger.iter_mut().filter(|e| {
-        e.open && !e.late && e.due < now && e.back.is_none() && !e.shown.awaits_switch(now)
+        e.open
+            && answer_by(e) < now
+            && unsaid(e, &answers, now)
+            && e.back.is_none()
+            && !e.shown.awaits_switch(now)
     }) {
         // A must its owner filed stays its owner's, so it's only ever late.
         let found = if entry.kind.is_none() {
-            holder_for(entry, hubs, &live, &held)
+            holder_for(entry, hubs, &stands, &takes, &held)
         } else {
             None
         };
@@ -115,6 +140,7 @@ pub fn put_late(
             continue;
         }
         entry.late = true;
+        entry.said_past = past_outside(entry, now).then_some(entry.due);
         // The hour files every measure past its target, so its red lines
         // go late together; each is said as one count, which would
         // otherwise crowd the day's worse and better off its note. Which
@@ -124,8 +150,13 @@ pub fn put_late(
             drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
+        let said = if entry.said_past.is_some() {
+            "Past its outside time"
+        } else {
+            "Not on it"
+        };
         lines.push(format!(
-            "Late: {}, open since {}, with {}",
+            "{said}: {}, open since {}, with {}",
             entry.words,
             entry.first,
             owner_said(entry.owner.as_deref())
@@ -134,11 +165,48 @@ pub fn put_late(
     if dragged > 0 {
         let with: Vec<String> = drags.into_iter().collect();
         lines.push(format!(
-            "Late: {dragged} of the hour's red lines asked of their owners, with {}",
+            "Not on it: {dragged} of the hour's red lines asked of their owners, with {}",
             with.join(", ")
         ));
     }
     (put, lines)
+}
+
+/// When `entry`'s owner was to have answered by: its window, or for a
+/// must with an outside time, a day from its filing, should that come
+/// first, so an owner not on it is said before the time it must beat.
+fn answer_by(entry: &Entry) -> i64 {
+    if beats_an_outside_time(entry) {
+        entry.due.min(entry.last_to + DAY)
+    } else {
+        entry.due
+    }
+}
+
+/// Whether `entry` has news for the orchestrator at `now` it hasn't had:
+/// a must's outside time passed, said once, or else its owner not on it,
+/// said once each time they leave it.
+fn unsaid(entry: &Entry, answers: &impl Fn(&str) -> bool, now: i64) -> bool {
+    if past_outside(entry, now) {
+        entry.said_past != Some(entry.due)
+    } else {
+        !entry.late && !on_it(entry, answers)
+    }
+}
+
+/// Whether `entry` is a must whose outside time has passed at `now`.
+fn past_outside(entry: &Entry, now: i64) -> bool {
+    beats_an_outside_time(entry) && entry.due < now
+}
+
+/// Whether `entry`'s owner, or the holder it was put to, is on it: their
+/// session `answers`, by taking turns. Joel's lanes each work the most
+/// important thing they hold until it lands, then the next (4 December),
+/// so one held by a session at work waits its turn in that order, and one
+/// held by none, or by a session gone, or quiet half a day, isn't on it.
+/// No reply is read for it, as most asks have none the hour reads.
+fn on_it(entry: &Entry, answers: &impl Fn(&str) -> bool) -> bool {
+    entry.owner.as_deref().is_some_and(answers)
 }
 
 /// A late line's owner as its note says it: an owner is a peer's word, so
@@ -200,7 +268,7 @@ mod tests {
             Hub::new("crashes:chrome", "H2", &["A", "E", "C", "D"]),
         ];
         let live = |a: &str| a != "E";
-        let (put, lines) = put_late(&mut ledger, &hubs, live, 2 * DAY + 1);
+        let (put, lines) = put_late(&mut ledger, &hubs, live, live, |_| false, 2 * DAY + 1);
         assert_eq!(
             lines,
             Vec::<String>::new(),
@@ -233,7 +301,7 @@ mod tests {
         );
         let mut given = Vec::new();
         for at in [4, 6, 8] {
-            let (again, lines) = put_late(&mut ledger, &hubs, live, at * DAY);
+            let (again, lines) = put_late(&mut ledger, &hubs, live, live, |_| false, at * DAY);
             given.extend(again.into_iter().map(|p| p.fit));
             given.extend(lines);
         }
@@ -242,7 +310,7 @@ mod tests {
             [
                 "C",
                 "B",
-                "Late: crashes:chrome got worse, open since d1, with B"
+                "Not on it: crashes:chrome got worse, open since d1, with B"
             ],
             "late again, it goes to each holder once, the broader hub's last, and then \
              to the orchestrator rather than round them again"
@@ -252,7 +320,7 @@ mod tests {
 
     #[test]
     fn one_no_other_live_holder_takes_is_late_for_the_orchestrator() {
-        let late = "Late: crashes:chrome got worse, open since d1, with A";
+        let late = "Not on it: crashes:chrome got worse, open since d1, with A";
         for (hubs, why) in [
             (vec![], "no hub stands"),
             (
@@ -266,11 +334,166 @@ mod tests {
             ),
         ] {
             let mut ledger = ledger("crashes:chrome");
-            let (put, lines) = put_late(&mut ledger, &hubs, |a| a != "GONE", 2 * DAY + 1);
+            let (put, lines) = put_late(
+                &mut ledger,
+                &hubs,
+                |a| a != "GONE",
+                |a| a != "GONE",
+                |_| false,
+                2 * DAY + 1,
+            );
             assert!(put.is_empty(), "{why}: put {put:?}");
             assert_eq!(lines, [late], "{why}: not said late as before");
             assert!(ledger[0].late, "{why}: not marked late");
         }
+    }
+
+    /// A hub stands while its cell runs, though the cell takes no turns,
+    /// and only a holder at work takes from it, the cell among them.
+    #[test]
+    fn a_hub_stands_by_its_cell_and_hands_work_only_to_holders_at_work() {
+        let mut ledger = ledger("crashes:chrome");
+        let hubs = [Hub::new("crashes:chrome", "H2", &["H2", "B"])];
+        let at_work = |a: &str| a != "H2";
+        let (put, lines) = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            at_work,
+            |_| false,
+            2 * DAY + 1,
+        );
+        let fits: Vec<&str> = put.iter().map(|p| p.fit.as_str()).collect();
+        assert_eq!(
+            (fits, lines),
+            (vec!["B"], Vec::<String>::new()),
+            "a quiet cell dropped its hub, or a holder not at work took a finding"
+        );
+    }
+
+    /// A case of A keeping a finding: what it is, what marks it, when it's
+    /// read and whether one on it keeps it then.
+    type Case<'a> = (&'a str, &'a dyn Fn(&mut Entry), i64, bool);
+
+    /// Makes `entry` a must A filed at `at`, due `due`, with an outside time
+    /// to beat or none.
+    fn must(entry: &mut Entry, outside: bool, at: i64, due: i64) {
+        entry.kind = Some("hole".into());
+        entry.evidence = format!(
+            "filed by A with `cadence owe`{}",
+            if outside {
+                ""
+            } else {
+                ", with no outside time"
+            }
+        );
+        entry.last_to = at;
+        entry.due = due;
+    }
+
+    /// Joel's lanes take what they hold in his order of importance, not by
+    /// a date (4 December), so one held by a session that answers stays
+    /// with it however long it's open, and one whose owner's session is
+    /// parked, quiet or gone goes on; a must past its outside time is said
+    /// whatever, and one with an outside time ahead is checked a day after
+    /// its filing rather than only once that time has passed.
+    #[test]
+    fn an_owner_on_it_keeps_it_past_its_window_and_one_not_on_it_doesnt() {
+        let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
+        let cases: [Case<'_>; 4] = [
+            ("a finding past its window", &|_| {}, 10 * DAY, true),
+            (
+                "a must with no outside time",
+                &|e| must(e, false, DAY, DAY),
+                10 * DAY,
+                true,
+            ),
+            (
+                "an outside time ahead",
+                &|e| must(e, true, DAY, 20 * DAY),
+                10 * DAY,
+                true,
+            ),
+            (
+                "an outside time past",
+                &|e| must(e, true, DAY, 9 * DAY),
+                10 * DAY,
+                false,
+            ),
+        ];
+        for (why, mark, now, kept) in cases {
+            for runs in [true, false] {
+                let mut ledger = ledger("crashes:chrome");
+                mark(&mut ledger[0]);
+                let (put, lines) = put_late(
+                    &mut ledger,
+                    &hubs,
+                    |_| true,
+                    |_| true,
+                    |a| runs && a == "A",
+                    now,
+                );
+                let stayed = put.is_empty() && lines.is_empty() && !ledger[0].late;
+                assert_eq!(
+                    stayed,
+                    kept && runs,
+                    "{why}, its owner's session running {runs}: {put:?} {lines:?}"
+                );
+            }
+        }
+    }
+
+    /// A must past its outside time is said as that, not as its owner not
+    /// on it, since its owner may well be.
+    #[test]
+    fn a_must_past_its_outside_time_is_said_as_past_it() {
+        let mut ledger = ledger("crashes:chrome");
+        must(&mut ledger[0], true, DAY, 9 * DAY);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 10 * DAY);
+        assert_eq!(
+            lines,
+            ["Past its outside time: crashes:chrome got worse, open since d1, with A"],
+            "a must past its time was said as its owner not on it"
+        );
+        let (_, again) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 11 * DAY);
+        assert!(
+            ledger[0].late && again.is_empty(),
+            "a must said past its time lost its mark once its owner was on it, or was said again"
+        );
+    }
+
+    /// `late` reads as the last day's word on its owner, so one back on it
+    /// is late no more and is said again once they leave it; a must said
+    /// late is said once more as its outside time passes, then not each
+    /// day.
+    #[test]
+    fn one_said_late_whose_owner_is_back_on_it_is_said_again_once_they_leave() {
+        let mut ledger = ledger("crashes:chrome");
+        ledger.extend(self::ledger("crashes:tec"));
+        must(&mut ledger[1], true, DAY, 3 * DAY);
+        for entry in &mut ledger {
+            entry.late = true;
+        }
+        let (put, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |a| a == "A", 4 * DAY);
+        let late: Vec<bool> = ledger.iter().map(|e| e.late).collect();
+        assert_eq!(
+            (late, put.is_empty(), lines),
+            (
+                vec![false, true],
+                true,
+                vec![
+                    "Past its outside time: crashes:tec got worse, open since d1, with A"
+                        .to_owned()
+                ]
+            ),
+            "one back on it stayed late, or one said late wasn't said past its outside time"
+        );
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 5 * DAY);
+        assert_eq!(
+            lines,
+            ["Not on it: crashes:chrome got worse, open since d1, with A"],
+            "one whose owner left it again wasn't said again, or one past its time was"
+        );
     }
 
     #[test]
@@ -278,12 +501,19 @@ mod tests {
         let mut ledger = ledger("crashes:chrome");
         ledger[0].kind = Some("hole".into());
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        let (put, lines) = put_late(&mut ledger, &hubs, |_| true, 2 * DAY + 1);
+        let (put, lines) = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         assert!(
             put.is_empty(),
             "a must left the quest that filed it: {put:?}"
         );
-        assert_eq!(lines.len(), 1, "a must past its date wasn't said late");
+        assert_eq!(lines.len(), 1, "a must its owner isn't on wasn't said");
     }
 
     #[test]
@@ -304,14 +534,14 @@ mod tests {
             drag.words = key.to_owned();
             ledger.push(drag);
         }
-        let (_, lines) = put_late(&mut ledger, &[], |_| true, 2 * DAY + 1);
+        let (_, lines) = put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
         assert_eq!(
             lines,
             [
-                "Late: crashes:chrome got worse, open since d1, with A",
-                "Late: hour:miss:the host crashed, open since d1, with D",
-                "Late: hour:date, open since d1, with an owner that reads as no address",
-                "Late: 3 of the hour's red lines asked of their owners, with B, C"
+                "Not on it: crashes:chrome got worse, open since d1, with A",
+                "Not on it: hour:miss:the host crashed, open since d1, with D",
+                "Not on it: hour:date, open since d1, with an owner that reads as no address",
+                "Not on it: 3 of the hour's red lines asked of their owners, with B, C"
             ],
             "the hour's red lines took a line each, the must or Joel's miss lost its own, or \
              an owner carrying words was said"
@@ -319,11 +549,50 @@ mod tests {
         assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
     }
 
+    /// The holder a finding was put to is on it while their session
+    /// answers, as its owner was.
+    #[test]
+    fn a_holder_whose_session_answers_keeps_a_finding_put_to_it() {
+        let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
+        for runs in [true, false] {
+            let mut ledger = ledger("crashes:chrome");
+            let (put, _) = put_late(
+                &mut ledger,
+                &hubs,
+                |_| true,
+                |_| true,
+                |_| false,
+                2 * DAY + 1,
+            );
+            assert_eq!(put.len(), 1, "not put to its hub: {ledger:?}");
+            let (put, lines) = put_late(
+                &mut ledger,
+                &hubs,
+                |_| true,
+                |_| true,
+                |a| runs && a == "D",
+                3 * DAY + 2,
+            );
+            let stayed = put.is_empty() && lines.is_empty() && !ledger[0].late;
+            assert_eq!(
+                stayed, runs,
+                "its holder's session running {runs}: {lines:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_put_finding_stays_with_its_holder_until_it_reopens() {
         let mut ledger = ledger("crashes:chrome");
         let hubs = [Hub::new("crashes:chrome", "H2", &["D"])];
-        let _ = put_late(&mut ledger, &hubs, |_| true, 2 * DAY + 1);
+        let _ = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         let found_again = [found("crashes:chrome")];
         update(
             &mut ledger,
@@ -360,7 +629,14 @@ mod tests {
     fn one_whose_holder_went_goes_back_to_its_owner_and_names_no_flag() {
         let mut ledger = ledger("crashes:chrome");
         let hubs = [Hub::new("crashes:chrome", "H2", &["D", "E"])];
-        let _ = put_late(&mut ledger, &hubs, |_| true, 2 * DAY + 1);
+        let _ = put_late(
+            &mut ledger,
+            &hubs,
+            |_| true,
+            |_| true,
+            |_| false,
+            2 * DAY + 1,
+        );
         let gone: BTreeSet<String> = ["D".to_owned()].into();
         assert_eq!(
             super::super::gone::to_flag(&owners(), &ledger, &gone),
@@ -381,7 +657,14 @@ mod tests {
             (Some("A"), None),
             "it stayed with a holder that went: {back:?}"
         );
-        let (again, _) = put_late(&mut ledger, &hubs, |a| a != "D", 5 * DAY);
+        let (again, _) = put_late(
+            &mut ledger,
+            &hubs,
+            |a| a != "D",
+            |a| a != "D",
+            |_| false,
+            5 * DAY,
+        );
         assert_eq!(
             again.iter().map(|p| p.fit.as_str()).collect::<Vec<_>>(),
             ["E"],
