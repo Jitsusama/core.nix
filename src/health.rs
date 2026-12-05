@@ -514,9 +514,10 @@ mod tests {
     }
 
     /// What the link to `machine` kept: tern's passed some on and shared
-    /// eleven quests, having dropped the names of others, osprey's passed
-    /// on all it sent, of the first of those quests, and any other's
-    /// neither passed on nor shared.
+    /// eleven quests, as much of the first as of the second and all of
+    /// the last passed on, having dropped the names of others; osprey's
+    /// passed on all it sent, of the first of those quests; and any
+    /// other's neither passed on nor shared.
     fn passing(machine: &str) -> Tally {
         let kept = match machine {
             "tern" => json!({
@@ -530,7 +531,13 @@ mod tests {
                     "Presence": {"frames": 1, "bytes": 400},
                 },
                 "quests": (1..=11)
-                    .map(|nth| (quest(nth), json!({"frames": 1, "bytes": nth * 100})))
+                    .map(|nth| {
+                        let mut shared = json!({"frames": 1, "bytes": nth.max(2) * 100});
+                        if nth == 11 {
+                            shared["passed"] = json!({"frames": 1, "bytes": 1_100});
+                        }
+                        (quest(nth), shared)
+                    })
                     .collect::<serde_json::Map<_, _>>(),
                 "others": {"frames": 2, "bytes": 30},
             }),
@@ -538,7 +545,10 @@ mod tests {
                 "since": 5,
                 "kinds": {"Share": {"frames": 1, "bytes": 5_000}},
                 "passed": {"Share": {"frames": 1, "bytes": 5_000}},
-                "quests": {quest(1): {"frames": 1, "bytes": 5_000}},
+                "quests": {quest(1): {
+                    "frames": 1, "bytes": 5_000,
+                    "passed": {"frames": 1, "bytes": 5_000},
+                }},
             }),
             _ => json!({"since": 5, "kinds": {"Presence": {"frames": 1, "bytes": 300}}}),
         };
@@ -550,8 +560,10 @@ mod tests {
         // Proves health says, of what a link sent, how much this machine
         // only passed on, by kind, and the ten quests most was shared of
         // with the rest counted together, for each link and summed, so a
-        // read names the quest a link's bytes went on; a link that passed
-        // nothing on and shared nothing says neither.
+        // read names the quest a link's bytes went on, and beside each
+        // quest what of it was passed on; of two quests as much was
+        // shared of, the first by name is the one named; a link that
+        // passed nothing on and shared nothing says neither.
         let machines = [
             machine("skiff", Readiness::Ready),
             machine("tern", Readiness::Ready),
@@ -575,12 +587,14 @@ mod tests {
                 tallied: |machine: &str| Some(passing(machine)),
             },
         );
-        let named = |from: u64, to: u64, bytes: &dyn Fn(u64) -> u64| -> Vec<Value> {
-            (from..=to)
-                .rev()
-                .map(|nth| json!({"quest": quest(nth), "frames": 1, "bytes": bytes(nth)}))
-                .collect()
-        };
+        // The nine quests most was shared of over tern's link, the most
+        // first, and the tenth, which ties the eleventh.
+        let mut most: Vec<Value> = (3..=11)
+            .rev()
+            .map(|nth| json!({"quest": quest(nth), "frames": 1, "bytes": nth * 100}))
+            .collect();
+        most[0]["passedOn"] = json!({"frames": 1, "bytes": 1_100});
+        let tenth = json!({"quest": quest(1), "frames": 1, "bytes": 200});
         let tern = &line["links"][1]["sent"];
         assert_eq!(
             tern["passedOn"],
@@ -595,12 +609,13 @@ mod tests {
         );
         assert_eq!(
             tern["quests"],
-            Value::Array(named(2, 11, &|nth| nth * 100)),
-            "the ten quests most was shared of, the most first: {line}"
+            Value::Array(most.iter().cloned().chain([tenth]).collect()),
+            "the ten quests most was shared of, the most first, with what of each \
+             was passed on: {line}"
         );
         assert_eq!(
             tern["otherQuests"],
-            json!({"frames": 3, "bytes": 130}),
+            json!({"frames": 3, "bytes": 230}),
             "the eleventh is counted with those the link no longer names: {line}"
         );
         let wren = &line["links"][2]["sent"];
@@ -622,8 +637,11 @@ mod tests {
             }),
             "the line sums what the links passed on: {line}"
         );
-        let mut summed = vec![json!({"quest": quest(1), "frames": 2, "bytes": 5_100})];
-        summed.extend(named(3, 11, &|nth| nth * 100));
+        let mut summed = vec![json!({
+            "quest": quest(1), "frames": 2, "bytes": 5_200,
+            "passedOn": {"frames": 1, "bytes": 5_000},
+        })];
+        summed.extend(most);
         assert_eq!(
             line["sent"]["quests"],
             Value::Array(summed),

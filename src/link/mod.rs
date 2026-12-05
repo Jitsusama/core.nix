@@ -6170,6 +6170,114 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_file_heard_over_a_link_is_passed_on_whatever_its_version_says() {
+        // Proves a file a worker wrote counts as passed on. This
+        // machine puts a change of its own in the version of every file
+        // it takes from a worker, so the version can't tell whose the
+        // bytes are, and the node remembers what its links heard
+        // instead: skiff hears a file from kestrel, and the same bytes
+        // sent on are passed on, where other bytes of that file, with
+        // the same version, are skiff's own.
+        let file = |hash: &str| {
+            Frame::Share(Say::File {
+                quest: "QEST-20261119-7WLK3D".to_owned(),
+                file: "notes.md".to_owned(),
+                state: crate::share::settle::State {
+                    hash: Some(hash.repeat(64)),
+                    version: crate::share::version::Version::default()
+                        .changed_on("kestrel")
+                        .changed_on("skiff"),
+                },
+                body: Some("aGVyb24=".to_owned()),
+                mode: None,
+            })
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(Memory::default(), |c| c, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                file("a"),
+            ],
+        )
+        .await;
+        far_writing.shutdown().await.expect("shut");
+        drop(far_writing);
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+
+        let mut writing = Counted::new(tokio::io::sink(), 0);
+        for frame in [Frame::Hello(realm("skiff").hello()), file("a"), file("b")] {
+            send(&mut writing, &frame).await.expect("a frame goes");
+        }
+        let heard = serde_json::to_vec(&file("a")).expect("a frame writes");
+        let tally = serde_json::to_value(&writing.tally).expect("a tally writes");
+        assert_eq!(
+            tally["passed"],
+            json!({"Share": {"frames": 1, "bytes": heard.len() + 1}}),
+            "only the bytes heard over a link are passed on: {tally}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_running_link_keeps_what_it_passed_on_under_its_quest() {
+        // Proves the count reaches what a running link keeps: kestrel
+        // writes a quest's README, skiff takes it over one link and
+        // sends it on to tern over another, and what that link kept as
+        // it ended says a share passed on, under the quest, with what
+        // of the quest was passed on beside it.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = |machine: &str| Places {
+            quests: dir.path().join(machine).join("quests"),
+            scratch: dir.path().join(machine).join("scratch"),
+            home: dir.path().join(machine).join("home"),
+            state: dir.path().join(machine).join("state"),
+        };
+        let quest = "QEST-20261119-5TR2WN";
+        let written = places("kestrel");
+        std::fs::create_dir_all(written.quests.join(quest)).expect("the quest made");
+        std::fs::write(written.quests.join(quest).join("README.md"), "# Relayed\n")
+            .expect("its README written");
+        written
+            .ledgers()
+            .hold(quest)
+            .expect("its ledger held")
+            .keep()
+            .expect("the quest shared");
+        let reached = places("tern").quests.join(quest).join("README.md");
+
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _writing = sharing_end(&kestrel, "kestrel", far, Some(written));
+        let _taking = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let passing = sharing_end(&skiff, "skiff", near, Some(places("skiff")));
+        let reaching = sharing_end(&tern, "tern", far, Some(places("tern")));
+        until_file(&reached, "# Relayed\n").await;
+        reaching.abort();
+        let _ended = tokio::time::timeout(PATIENCE, passing)
+            .await
+            .expect("skiff's end to tern ends");
+
+        let kept = skiff.tally("tern").expect("the link kept a tally");
+        let tally = serde_json::to_value(&kept).expect("a tally writes");
+        let passed = |count: &Value| count["frames"].as_u64().is_some_and(|frames| frames > 0);
+        assert!(
+            passed(&tally["passed"]["Share"]),
+            "the link says it passed a share on: {tally}"
+        );
+        assert!(
+            passed(&tally["quests"][quest]["passed"]),
+            "and under which quest: {tally}"
+        );
+    }
+
     /// What the far end of a link reads, line by line.
     type FarLines = tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>;
 

@@ -557,10 +557,15 @@ mod tests {
         assert_eq!(
             tally["quests"],
             json!({
-                QUEST: {"frames": 3, "bytes": lines[0] + lines[1] + lines[2]},
+                QUEST: {
+                    "frames": 3,
+                    "bytes": lines[0] + lines[1] + lines[2],
+                    "passed": one(lines[1]),
+                },
                 OTHER: one(lines[3]),
             }),
-            "each share is counted under the quest it names: {tally}"
+            "each share is counted under the quest it names, and what of it was \
+             passed on beside it: {tally}"
         );
 
         let before = json!({"since": 5, "kinds": {"Share": {"frames": 1, "bytes": 9}}});
@@ -596,6 +601,82 @@ mod tests {
             tally["others"],
             json!({"frames": 6, "bytes": lines[..6].iter().sum::<u64>()}),
             "what they were sent is still counted: {tally}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_quest_that_turns_heavy_later_takes_a_name_from_the_least() {
+        // Proves the quests named are the 64 most was shared of however
+        // late one grew: a quest first shared once 64 are named, each
+        // with more than one line, takes a name as soon as more was
+        // shared of it than of the least of them, with all it was sent.
+        // One that only ties the least leaves the names as they are,
+        // and of those that tie as least the first by name gives its up.
+        let quest = |nth: usize| format!("QEST-20261118-{nth:06}");
+        let late = "QEST-20261118-LATE00";
+        let mut frames: Vec<Frame> = (0..128)
+            .map(|nth| want(&quest(nth % 64), "notes.md"))
+            .collect();
+        frames.extend([want(late, "notes.md"), want(late, "notes.md")]);
+        let (tied, lines) = counted(&frames).await;
+        let line = lines[0];
+        assert!(lines.iter().all(|other| *other == line), "{lines:?}");
+        assert_eq!(tied["quests"][late], json!(null), "{tied}");
+        assert_eq!(
+            tied["others"],
+            json!({"frames": 2, "bytes": 2 * line}),
+            "a quest that only ties the least takes no name: {tied}"
+        );
+
+        frames.push(want(late, "notes.md"));
+        let (tally, _) = counted(&frames).await;
+        let named = tally["quests"].as_object().expect("quests are named");
+        assert_eq!(named.len(), 64, "{tally}");
+        assert_eq!(
+            named.get(late),
+            Some(&json!({"frames": 3, "bytes": 3 * line})),
+            "the late quest is named, with all it was sent: {tally}"
+        );
+        assert_eq!(
+            (0..64).find(|nth| !named.contains_key(&quest(*nth))),
+            Some(0),
+            "the first by name of the least gave its name up: {tally}"
+        );
+        assert_eq!(
+            tally["others"],
+            json!({"frames": 2, "bytes": 2 * line}),
+            "and its count is kept with the others': {tally}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_said_as_this_machines_own_or_ended_is_a_workers_no_more() {
+        // Proves each way a link stops counting a session as a
+        // worker's, apart from the other: one said again whole as this
+        // machine's own, as every change goes to an end that takes no
+        // patches, has its ending counted as this machine's; and one
+        // that ended is forgotten, so what a link says of that id after
+        // is this machine's.
+        let (tally, lines) = counted(&[
+            presence("lane", Some("wren")),
+            presence("lane", None),
+            Frame::Ended {
+                session: "lane".to_owned(),
+            },
+            presence("dock", Some("wren")),
+            Frame::Ended {
+                session: "dock".to_owned(),
+            },
+            patch("dock"),
+        ])
+        .await;
+        assert_eq!(
+            tally["passed"],
+            json!({
+                "Presence": {"frames": 2, "bytes": lines[0] + lines[3]},
+                "Ended": one(lines[4]),
+            }),
+            "only the stubs and the ending of the one still a worker's: {tally}"
         );
     }
 
