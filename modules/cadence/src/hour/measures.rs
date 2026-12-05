@@ -56,9 +56,10 @@ pub mod wifi;
 
 pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
-pub use card::{CoreHold, Hold, card_if_fresh, card_median, commit_to_merge, merge_to_on};
-#[cfg(test)]
-pub use card::{HELD_BY_A_HOLD, LIFTED_FOR};
+pub use card::{
+    CoreHold, HELD_BY_A_HOLD, Hold, LIFTED_FOR, card_if_fresh, card_median, commit_to_merge,
+    hold_file_unread, hold_unread, merge_to_on,
+};
 pub use carried::{carried, world_here};
 pub use cells::{Quest, cells, handed_on, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
@@ -1068,12 +1069,12 @@ mod tests {
                 10.0,
                 "80ECO2",
                 vec![
+                    format!(
+                        "less what 16V6F4's hold kept back, charged to them as {HELD_BY_A_HOLD}"
+                    ),
                     "#1 waiting 90 min".to_owned(),
                     "#2 waiting 10 min".to_owned(),
                     "#3 waiting 0 min".to_owned(),
-                    format!(
-                        "less what 16V6F4's hold kept back, charged to them as {HELD_BY_A_HOLD}"
-                    )
                 ]
             ),
             "merge to on kept a wait's minutes since the hold began, or didn't say it gave them"
@@ -1110,8 +1111,110 @@ mod tests {
         }
     }
 
+    /// A hold remembered that charged nothing leaves its holder's line
+    /// unjudged, so their ask neither closes nor comes back in on it, and
+    /// names its holder and rev, saying whether it lifted and whether its
+    /// card and file were read. The line of an hour that couldn't read the
+    /// hold it kept is unjudged and owned by no one, and says why.
+    #[test]
+    fn a_remembered_hold_leaves_its_holders_line_unjudged() {
+        let hold = hold_since(40);
+        let line = hold.unjudged(true, true);
+        assert_eq!(
+            (line.key.as_str(), line.target, line.owner.as_str()),
+            (HELD_BY_A_HOLD, None, "16V6F4"),
+            "a hold charged nothing left its holder's line judged, or someone else's"
+        );
+        assert_eq!(
+            line.behind,
+            [format!(
+                "core held at 48cbfcc2 by 16V6F4 since {}: \"held until the lock relands\"",
+                hold.file.since
+            )],
+            "the unjudged line didn't name the hold it stands for"
+        );
+        let mut lifted = hold_since(40);
+        lifted.lifted = Some(NOW - 60);
+        lifted.file.rev = "48cbfcc2aaaabbbbccccddddeeeeffff00001111".to_owned();
+        assert_eq!(
+            [
+                line.says,
+                hold.unjudged(false, true).says,
+                hold.unjudged(true, false).says,
+                lifted.unjudged(true, true).says,
+            ],
+            [
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: holding no wait the card \
+                 names this hour",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its card too old, or \
+                 missing, to say what it holds",
+                "a switch hold by 16V6F4 on core 48cbfcc2, remembered: its file unread, so it \
+                 stands as last seen",
+                "a switch hold by 16V6F4 on core 48cbfcc2aaaa, lifted, remembered: holding no \
+                 wait the card names this hour",
+            ],
+            "the unjudged line didn't name its holder, rev and lift, or what went unread"
+        );
+        assert_eq!(
+            (
+                hold_file_unread("torn\nhere").says,
+                hold_file_unread("").owner
+            ),
+            (
+                "a switch hold's file, integration/core-held.json, unread this hour (torn \
+                 here), with no hold kept within its window to stand for it, so past holders' \
+                 asks wait on it"
+                    .to_owned(),
+                String::new()
+            ),
+            "an hour whose hold file didn't read, with none kept, didn't say why, or charged it"
+        );
+        let unread = hold_unread(true);
+        assert_eq!(
+            (
+                unread.key.as_str(),
+                unread.target,
+                unread.owner.as_str(),
+                [unread.says.as_str(), hold_unread(false).says.as_str()]
+            ),
+            (
+                HELD_BY_A_HOLD,
+                None,
+                "",
+                [
+                    "a switch hold the last hour kept, if any, unread this hour, as the disk \
+                     wouldn't give the hour's kept file, so it stands till it reads; the journal \
+                     says why",
+                    "a switch hold the last hour kept, if any, unread this hour, as the hour's \
+                     kept file didn't parse, so this hour writes it anew; the journal says why"
+                ]
+            ),
+            "the line of an hour that couldn't read its hold was judged, someone's, or didn't \
+             say which way its kept file failed"
+        );
+    }
+
+    /// The switch that carried core past a hold is its own only on a card
+    /// drawn within the card's hour and freshness of its lift: one drawn
+    /// later reads merges the hold kept back from none.
+    #[test]
+    fn a_hold_carries_a_switch_only_on_a_card_drawn_within_its_hour_past_the_lift() {
+        let mut hold = hold_since(200);
+        hold.moved = Some(NOW - 30 * 60);
+        hold.lifted = Some(NOW - 74 * 60);
+        assert!(
+            hold.carried_by(NOW),
+            "a card drawn 74 minutes past a lift didn't show the switch carrying it"
+        );
+        hold.lifted = Some(NOW - 76 * 60);
+        assert!(
+            !hold.carried_by(NOW),
+            "a card drawn 76 minutes past a lift showed the switch carrying it"
+        );
+    }
+
     /// A lifted hold holds only the minutes up to its lift, and none once
-    /// the card's hour is past it.
+    /// `LIFTED_FOR` is past it, as long as the card names a merge not on.
     #[test]
     fn a_lifted_hold_holds_a_wait_only_up_to_its_lift() {
         let card = "Merge to on (target median 18): none.\n  not on yet: #2 20 min, #1 90 min\n";
@@ -1125,11 +1228,61 @@ mod tests {
             ],
             "a wait's minutes after the lift were the holder's, or those before it weren't"
         );
-        hold.lifted = Some(NOW - super::card::LIFTED_FOR - 60);
+        // A switch past the hold that didn't carry a merge it kept back
+        // leaves the card naming it for hours, its share still the holder's.
+        hold.lifted = Some(NOW - 2 * 3600);
+        let uncarried = "Merge to on (target median 18): none.\n  not on yet: #1 150 min\n";
         assert_eq!(
-            charges(&merge_to_on(card, "80ECO2", Some(&hold), NOW)),
-            [("merge-to-on", 55.0, "80ECO2")],
-            "a hold lifted before the card's hour still held"
+            charges(&merge_to_on(uncarried, "80ECO2", Some(&hold), NOW)),
+            [
+                ("merge-to-on", 120.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 30.0, "16V6F4")
+            ],
+            "a hold lifted two hours since gave its share of a wait still not on to merge to on"
+        );
+        // The card names a merge not on yet for six hours, and a hold lifted
+        // as long ago holds nothing more of it: a 400-minute wait, which no
+        // card prints, stands in so the window can be seen.
+        let older = "Merge to on (target median 18): none.\n  not on yet: #1 400 min\n";
+        let mut long = hold_since(500);
+        long.lifted = Some(NOW - 359 * 60);
+        assert_eq!(
+            charges(&merge_to_on(older, "80ECO2", Some(&long), NOW)),
+            [
+                ("merge-to-on", 359.0, "80ECO2"),
+                (HELD_BY_A_HOLD, 41.0, "16V6F4")
+            ],
+            "a hold lifted just under six hours since held none of a wait it kept back"
+        );
+        long.lifted = Some(NOW - 361 * 60);
+        assert_eq!(
+            charges(&merge_to_on(older, "80ECO2", Some(&long), NOW)),
+            [("merge-to-on", 400.0, "80ECO2")],
+            "a hold lifted over six hours since still held"
+        );
+    }
+
+    /// Of the switches since a hold began, the first to move core off its
+    /// rev carried core past it: one before it began, one keeping core at
+    /// its rev and any later one didn't.
+    #[test]
+    fn the_switch_carrying_core_past_a_hold_is_the_first_to_move_it() {
+        let journal_line = |minutes: i64, core: &str| {
+            let at = Timestamp::from_second(NOW - minutes * 60).expect("a moment");
+            let line = serde_json::json!({"at": at.to_string(), "revs": {"core": core}});
+            format!("{line}\n")
+        };
+        let switches = [
+            journal_line(300, "9f00aa11"),
+            journal_line(150, "48cbfcc2"),
+            journal_line(100, "9f00aa11"),
+            journal_line(30, "cccc3333"),
+        ]
+        .concat();
+        assert_eq!(
+            hold_since(200).file.moved(&switches),
+            Some(NOW - 100 * 60),
+            "a switch before the hold, one keeping its rev, or a later one carried core past it"
         );
     }
 

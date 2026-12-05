@@ -103,6 +103,8 @@ fn a_date_or_a_clock_given_as_when_he_said_it_backs_a_claim() {
         "Joel said yesterday at 15:49 that the lab shuts.",
         "Joel said this morning at 09:12 that the lab shuts.",
         "Joel ruled it on Nov. 22, and it stands.",
+        "It funnels signing through the hub, which Joel ruled out in his own words, \
+         Sun 29 Nov 13:15 (joel-words.jsonl): each machine signs its own work.",
     ];
     for text in backed {
         assert!(
@@ -385,6 +387,15 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
         "The note to Joel says whether the fixes are live.",
         "The draft for Joel says what each change does.",
         "The note to\nJoel says whether the fixes are live.",
+        "The reply (T6E7X6) to Joel says the fixes are live.",
+        "The reply [T6E7X6] to Joel says the fixes are live.",
+        "The line \"ship it\" for Joel says what to do.",
+        "The line \u{201c}ship it\u{201d} for Joel says what to do.",
+        "The summary in `notes.md` for Joel says what each change does.",
+        "The note to Joel said the fixes were live.",
+        "The draft for Joel has said so since Monday.",
+        "My message to Joel asked for a decision on the hold.",
+        "The ping for Joel asks for a review.",
     ] {
         assert_eq!(
             unbacked(text),
@@ -395,7 +406,24 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
     for text in [
         "We keep to Joel's rule.",
         "We did it for Joel's wish.",
-        "We kept it shut, for Joel wants it shut.",
+        "We kept it shut, for Joel said so.",
+        "We kept it shut \u{2014} for Joel said so.",
+        "We kept it shut \u{2013} for Joel says so.",
+        "We kept it shut; for Joel said so.",
+        "We kept it shut - for Joel said so.",
+        "We kept it shut\u{2026} for Joel said so.",
+        "We kept it shut (as agreed.) for Joel said so.",
+        "We kept it shut [as agreed.] for Joel said so.",
+        "We kept it shut (as agreed) for Joel said so.",
+        "We kept it shut \u{201c} for Joel said so.",
+        "We kept it shut \" for Joel said so.",
+        "We kept it shut 'as agreed.' for Joel said so.",
+        "We kept it shut: for Joel said so.",
+        "We kept it shut / for Joel said so.",
+        "We kept it shut \u{2012} for Joel said so.",
+        "For Joel said so, we kept it shut.",
+        "I kept the gate shut for Joel wants it shut.",
+        "The fix Sam asked for Joel wants merged today.",
         "The note to Joel says it's live, and Joel says ship it.",
     ] {
         assert_eq!(
@@ -404,6 +432,29 @@ fn a_claim_naming_him_as_who_its_told_to_claims_nothing() {
             "a claim beside a word of whom it goes to went uncounted: {text}"
         );
     }
+    // A quote glued to a mark quotes a word, read as three dots, and names
+    // nothing.
+    for (text, said) in [
+        (
+            "We kept it shut,\"ok\" for Joel said so.",
+            "We kept it shut,\"...\" for Joel said so.",
+        ),
+        (
+            "We kept it shut;`x` for Joel said so.",
+            "We kept it shut;`...` for Joel said so.",
+        ),
+    ] {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(said),
+            "a claim after a quote glued to a mark went uncounted: {text}"
+        );
+    }
+    assert_eq!(
+        unbacked("We kept it shut, for\nJoel said so.").as_deref(),
+        Some("Joel said so."),
+        "a claim after a for set off by a comma went uncounted across a line break"
+    );
 }
 
 /// A question about his rule asks whether he ruled it, and a sentence
