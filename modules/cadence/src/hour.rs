@@ -1172,16 +1172,29 @@ fn quest_folders() -> Option<Vec<PathBuf>> {
     )
 }
 
-/// Every quest the harness keeps on this machine, from its README; none
-/// where the store can't be read, so it doesn't read as no quests.
+/// Every quest the harness keeps on this machine, from its README, with
+/// when that was last written; none where the store can't be read, so it
+/// doesn't read as no quests.
 fn quests() -> Option<Vec<measures::Quest>> {
     Some(
         quest_folders()?
             .iter()
-            .filter_map(|folder| fs::read_to_string(folder.join("README.md")).ok())
-            .filter_map(|readme| measures::quest(&readme))
+            .filter_map(|folder| {
+                let readme = folder.join("README.md");
+                let mut quest = measures::quest(&fs::read_to_string(&readme).ok()?)?;
+                quest.written = written(&readme);
+                Some(quest)
+            })
             .collect(),
     )
+}
+
+/// When the file at `path` was last written, in seconds, where its
+/// store says.
+fn written(path: &Path) -> Option<i64> {
+    let written = fs::metadata(path).ok()?.modified().ok()?;
+    let written = written.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(written.as_secs()).ok()
 }
 
 /// Every report and review the quests keep written since `since`, with
@@ -1195,12 +1208,7 @@ fn reports(since: i64) -> Vec<measures::Report> {
         .flatten()
         .filter_map(|entry| {
             let path = entry.ok()?.path();
-            let written = fs::metadata(&path).ok()?.modified().ok()?;
-            let written = written
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()?
-                .as_secs();
-            let written = i64::try_from(written).ok()?;
+            let written = written(&path)?;
             (written >= since).then_some(())?;
             measures::report(&fs::read_to_string(&path).ok()?, written)
         })

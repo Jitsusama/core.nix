@@ -545,7 +545,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `cells-idle`, `cells-parked-done`, `quests-without-cells`, `quests-cells-ended`,
   `quests-parked-past-start`
 - Target: 0 sessions idle with work they could do, or parked on finished quests, and 0 moving
-  quests with no cell, with their cells ended, or parked past a step's start.
+  quests with no cell, with their cells ended, or parked past a step's start. A parent's
+  children that no cell took up count once, as one line to the parent's cell, which starts,
+  benches or closes each.
 - Joel, 23 Oct: "i need for them to all run autonomously ... make as much progress as possible
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.
