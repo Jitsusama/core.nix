@@ -14081,6 +14081,83 @@ mod tests {
         );
     }
 
+    // Round 000028 on #1078 (R1, R15, R16): the names held were read
+    // at a rescan, which covers only a loss the store tells. A watch
+    // may lose a mark and say nothing at all, as the minute's keep is
+    // there for, and that keep caught up with no reading of the names,
+    // so the lane went without its name until a change in presence.
+    #[tokio::test(start_paused = true)]
+    async fn a_name_comes_at_the_minutes_keep_where_the_watch_told_nothing_of_its_holder() {
+        let skiff = Memory::default();
+        let left = json!({"session": "heron65", "addresses": ["QUEST65"], "groups": []});
+        skiff
+            .put_presence("heron65", "heron", &left)
+            .expect("its machine's word of it is kept");
+        let ends = json!({"session": "skiff66", "addresses": ["QUEST66"], "groups": []});
+        skiff.start_here("skiff66", ends.clone(), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let both = vec![
+            lane_of("wren65", &["QUEST65", "W6W6W6W5"]),
+            lane_of("wren66", &["QUEST66", "W6W6W6W6"]),
+        ];
+        says(&mut far_writing, &opens_saying("wren", both)).await;
+        let listed = |store: &Memory, session: &str| {
+            let held = store.presences();
+            let held = held.iter().find(|presence| presence.session == session);
+            held.map(|presence| presence.body["addresses"].clone())
+        };
+        until(&skiff, |store| listed(store, "wren66").is_some()).await;
+        assert_eq!(
+            [listed(&skiff, "wren65"), listed(&skiff, "wren66")],
+            [Some(json!(["W6W6W6W5"])), Some(json!(["W6W6W6W6"]))],
+            "a name a session holds is held, on a linked machine or here"
+        );
+        // This end's pass for the lanes' own keeping is over once a
+        // message said after it is sent on.
+        let after = recent(0, "16V6F4", 65);
+        said(&skiff, &after, "@W6W6W6W5");
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        // One holder's machine is marked long out of reach and the
+        // watch tells nothing of it, not even that it lost something.
+        let now = now();
+        let long = 11 * 60_000;
+        skiff.miss_unreachable("heron65", "heron", now - 9 * 3_600_000, Some(now - long));
+        tokio::time::advance(KEEP_EVERY).await;
+        until(&skiff, |store| {
+            listed(store, "wren65") == Some(json!(["QUEST65", "W6W6W6W5"]))
+        })
+        .await;
+        assert_eq!(
+            listed(&skiff, "wren66"),
+            Some(json!(["W6W6W6W6"])),
+            "a name whose holder is here still stays off its lane"
+        );
+        // The keep's own writing of that name is a change in
+        // presence, which would read the names again by itself: its
+        // pass is over once a message said after it is sent on.
+        let later = recent(0, "16V6F4", 66);
+        said(&skiff, &later, "@W6W6W6W6");
+        heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        // The other's holder ends here, which the watch loses and
+        // tells as a rescan: its name is free outright, with no time
+        // to wait for (R7). The rescan alone brings it: the wait gives
+        // up at half the minute the next keep is away.
+        skiff.miss_start("skiff66", ends, false);
+        skiff.overflow();
+        until(&skiff, |store| {
+            listed(store, "wren66") == Some(json!(["QUEST66", "W6W6W6W6"]))
+        })
+        .await;
+    }
+
     // A machine long out of reach may link again, and its session then
     // holds its names as before, while a worker's lane kept with one
     // meanwhile lists it until its presence is next said. What that
