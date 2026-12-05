@@ -40,8 +40,10 @@
 //! longer than a [`LOOK_WAIT`], as one does that finds the first look
 //! under way, and any other that finds one under way is answered with
 //! what the look before it found. A look under way past that wait
-//! goes on, and the log says so once while looks stay so slow. A
-//! store that can't be read leaves the index as it stood. The kind is the node's own socket's: the worker socket lists
+//! goes on, and the log says so once while looks stay so slow; one
+//! under way [`STALLED_WAITS`] such waits reads as a store that can't
+//! be read until it ends. A store that can't be read leaves the
+//! index as it stood. The kind is the node's own socket's: the worker socket lists
 //! no kind of it, and answers a session that reads the realm by an ask
 //! of its own ([`super::worker`]), a page of records at a time
 //! ([`Hyphae::after`]) or one ([`Hyphae::record`]).
@@ -60,9 +62,9 @@ use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, watch};
 use self::readme::Quieted;
 #[cfg(test)]
 use self::readme::{README_READ, read_readme};
-use self::walk::{Indexed, MOST, Most, Read, index};
+use self::walk::{Indexed, MOST, Most, OnDisk, Read, Walk};
 #[cfg(test)]
-use self::walk::{MOST_DOCUMENTS, folder_in, stamp_in};
+use self::walk::{MOST_DOCUMENTS, folder_in, index, stamp_in};
 use super::Shared;
 use crate::daemon;
 use crate::store::Store;
@@ -90,7 +92,15 @@ const LOOKED_EVERY: Duration = Duration::from_secs(1);
 /// under way, which holds nothing to answer it with meanwhile. Past
 /// it a reader is answered with what is held, nothing where that is
 /// nothing, sooner than hold a thread on a store that doesn't answer.
-const LOOK_WAIT: Duration = Duration::from_secs(5);
+/// A test's readers wait a minute, so a machine too busy to end a
+/// look in five seconds fails none of them as a wrong answer.
+const LOOK_WAIT: Duration = Duration::from_secs(if cfg!(test) { 60 } else { 5 });
+
+/// How many of its readers' waits a look is under way before what is
+/// held reads as a store that can't be read ([`Reading::Cant`]): a
+/// minute, past which a reader is told to ask again sooner than
+/// answered with what a store that stopped answering held before.
+const STALLED_WAITS: u32 = 12;
 
 /// How many of the worker socket's readers wait on a look at once
 /// ([`Hyphae::turn`]); a reader past them is answered with what is
@@ -184,8 +194,9 @@ pub(super) enum Reading {
     NotYet = 0,
     /// The last look read the store: what is held is what it held.
     Read = 1,
-    /// The last look couldn't read the store, so what is held is what
-    /// an earlier one found, or nothing.
+    /// The last look couldn't read the store, or the one under way
+    /// has been so for [`STALLED_WAITS`] waits, so what is held is
+    /// what an earlier one found, or nothing.
     Cant = 2,
 }
 
@@ -198,6 +209,8 @@ struct Kept {
     most: Most,
     /// How long a reader waits on a look from when it began.
     patience: Duration,
+    /// What walks the store for a look.
+    walk: Box<dyn Walk>,
     /// What a look keeps for the next, and how the one under way
     /// stands.
     looking: Mutex<Looking>,
@@ -262,11 +275,23 @@ impl Hyphae {
     /// looks held to `most`, a reader waiting on one no longer than
     /// `patience`.
     fn held_to(store: Option<PathBuf>, most: Most, patience: Duration) -> Self {
+        Self::walked_by(store, (most, patience), Box::new(OnDisk))
+    }
+
+    /// Nothing looked at yet, the quests to be read from `store` by
+    /// looks that `walk` makes, held to `most`, a reader waiting on
+    /// one no longer than `patience`.
+    fn walked_by(
+        store: Option<PathBuf>,
+        (most, patience): (Most, Duration),
+        walk: Box<dyn Walk>,
+    ) -> Self {
         Self {
             kept: Arc::new(Kept {
                 store,
                 most,
                 patience,
+                walk,
                 looking: Mutex::default(),
                 ended: Condvar::new(),
                 held: Mutex::default(),
@@ -387,11 +412,21 @@ impl Hyphae {
             {
                 return Some(wait.min(LOOKED_EVERY));
             }
-            if !self.kept.begin(&mut looking, store.clone(), asked) {
+            if let Err(error) = self.kept.begin(&mut looking, store.clone(), asked) {
+                self.kept.unbegun(looking, &error);
                 return None;
             }
-        } else if looking.at.is_some() {
-            return None;
+        } else {
+            // A look that long under way is a store that stopped
+            // answering, which what was held before says nothing of.
+            let stalled = self.kept.patience * STALLED_WAITS;
+            if (looking.under_way).is_some_and(|since| since.elapsed() >= stalled) {
+                let cant = Reading::Cant as u8;
+                self.kept.read.store(cant, Ordering::Relaxed);
+            }
+            if looking.at.is_some() {
+                return None;
+            }
         }
         self.kept.wait(looking, began);
         None
@@ -454,45 +489,58 @@ impl Kept {
     }
 
     /// Begins a look at `store` for a reader that asked at `asked`, on
-    /// a thread of its own, and says whether one began: a machine with
-    /// no thread to give begins none, which the log is told.
-    fn begin(self: &Arc<Self>, looking: &mut Looking, store: PathBuf, asked: Instant) -> bool {
-        // What was read goes with the look, which hands it back as it
-        // ends; one that never begins leaves every README to be read
-        // again.
-        let read = std::mem::take(&mut looking.read);
+    /// a thread of its own.
+    ///
+    /// # Errors
+    ///
+    /// When the machine has no thread to give, so no look began and
+    /// all that is kept stands as it was.
+    fn begin(
+        self: &Arc<Self>,
+        looking: &mut Looking,
+        store: PathBuf,
+        asked: Instant,
+    ) -> io::Result<()> {
         let kept = Arc::clone(self);
-        let began = std::thread::Builder::new()
+        std::thread::Builder::new()
             .name("hyphae-look".to_owned())
-            .spawn(move || kept.look(&store, asked, read));
-        match began {
-            Ok(_) => {
-                looking.under_way = Some(Instant::now());
-                looking.waited = true;
-                true
-            }
-            Err(error) => {
-                looking.at = Some(asked);
-                self.read.store(Reading::Cant as u8, Ordering::Relaxed);
-                said!(
-                    "mycelium: a look at the quest store couldn't begin, so its index stands \
-                     as it was: {error}"
-                );
-                false
-            }
+            .spawn(move || kept.look(&store, asked))?;
+        looking.under_way = Some(Instant::now());
+        looking.waited = true;
+        Ok(())
+    }
+
+    /// Says, once while it stays so, that no look could begin for
+    /// `error`, so the index reads as a store that can't be read. The
+    /// next ask tries again.
+    fn unbegun(&self, mut looking: MutexGuard<'_, Looking>, error: &io::Error) {
+        self.read.store(Reading::Cant as u8, Ordering::Relaxed);
+        let line = format!(
+            "mycelium: a look at the quest store couldn't begin, so its index stands as it \
+             was: {error}"
+        );
+        let said = looking.said.replace(line.clone());
+        drop(looking);
+        if said.as_ref() != Some(&line) {
+            said!("{line}");
         }
     }
 
     /// Looks at `store` for a reader that asked at `asked` and holds
     /// what it finds, telling the kind's watchers where that changed,
     /// then wakes whoever waits on it. It reads the store's folders
-    /// and the READMEs that changed, `read` being what was read of
-    /// each before, so it runs on a thread of its own.
-    fn look(&self, store: &Path, asked: Instant, mut read: Read) {
+    /// and the READMEs that changed, so it runs on a thread of its
+    /// own.
+    fn look(&self, store: &Path, asked: Instant) {
         let began = Instant::now();
+        // What was read of each README goes with the look, which
+        // hands it back as it ends, and is taken here, not as the
+        // look is begun, so one that never begins loses none of it.
+        let mut read = std::mem::take(&mut self.looking().read);
         // A look that stops is one that couldn't read the store, so
         // the next is made and nobody waits on this one for good.
-        let found = catch_unwind(AssertUnwindSafe(|| index(store, &mut read, &self.most)))
+        let walked = || self.walk.index(store, &mut read, &self.most);
+        let found = catch_unwind(AssertUnwindSafe(walked))
             .unwrap_or_else(|_| Err(io::Error::other("the look stopped")));
         let mut looking = self.looking();
         looking.read = read;
@@ -586,21 +634,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 }
 
-/// What looks at a store for the index, which a test puts its own in
-/// the place of.
-#[cfg(test)]
-trait Walk: Send + Sync {
-    /// The record of each quest `store` holds.
-    fn index(&self, store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed>;
-}
-
 #[cfg(test)]
 impl Hyphae {
     /// Nothing looked at yet, the quests of `store` to be read by
-    /// looks that `walk` makes in the store's place; a reader waits
-    /// on one no longer than `patience`. A stub: no look asks `walk`
-    /// anything yet, and each walks the store itself.
-    fn walking(store: PathBuf, patience: Duration, _walk: impl Walk + 'static) -> Self {
-        Self::held_to(Some(store), MOST, patience)
+    /// looks that `walk` makes in the store's place, so a test holds
+    /// a look open, ends it or stops it as it likes; a reader waits
+    /// on one no longer than `patience`.
+    fn walking(store: PathBuf, patience: Duration, walk: impl Walk + 'static) -> Self {
+        Self::walked_by(Some(store), (MOST, patience), Box::new(walk))
     }
 }

@@ -108,7 +108,15 @@ fn heading(lines: impl Iterator<Item = String>) -> Option<String> {
 /// What the README in `folder` says, read no further than
 /// [`README_READ`]; none where it can't be opened as a regular file,
 /// never through a link and without waiting on a writer.
+#[cfg(test)]
 pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
+    read_within(folder, README_READ)
+}
+
+/// What the first `most` bytes of the README in `folder` say; none
+/// where it can't be opened as a regular file, never through a link
+/// and without waiting on a writer.
+pub(super) fn read_within(folder: &impl AsFd, most: u64) -> Result<Option<Readme>, Errno> {
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let opened = if_there(rustix::fs::openat(
         folder,
@@ -122,13 +130,13 @@ pub(super) fn read_readme(folder: &impl AsFd) -> Result<Option<Readme>, Errno> {
     if !file.metadata().is_ok_and(|meta| meta.file_type().is_file()) {
         return Ok(None);
     }
-    said(BufReader::new(file.take(README_READ)))
+    said(BufReader::new(file.take(most.min(README_READ))))
         .map(Some)
         .map_err(|error| Errno::from_io_error(&error).unwrap_or(Errno::IO))
 }
 
 /// What the README read through `reading` says. A line that is no
-/// text ends what is read of it, as its end does.
+/// text ends what is read of it, as its end does, wherever it falls.
 ///
 /// # Errors
 ///
@@ -147,6 +155,9 @@ pub(super) fn said(reading: impl BufRead) -> io::Result<Readme> {
                 None
             }
         })
+        // Once ended it is read no further: the reader has passed the
+        // line that ended it, and would go on from the one after.
+        .fuse()
         // A mark of byte order opens a file and is none of its words.
         .map(|line| {
             if std::mem::take(&mut first) {

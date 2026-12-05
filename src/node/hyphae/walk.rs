@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::super::document;
 use super::KIND;
-use super::readme::{Quieted, README_READ, Readme, read_readme};
+use super::readme::{Quieted, README_READ, Readme, read_within};
 use crate::daemon;
 use crate::forage;
 
@@ -246,7 +246,10 @@ fn documents(folder: &impl AsFd, (most, most_walked): (usize, usize)) -> Result<
 /// `more` of them left unnamed: heard when the newest of its documents
 /// last changed, in milliseconds since the epoch. One that says it
 /// changed later than `now` isn't counted until the clock reaches it,
-/// so a record stands still from look to look.
+/// so a record stands still from look to look; `now` is read after
+/// the documents were measured, so one written while the look was
+/// under way is dated no later. Where every one is dated ahead it is
+/// heard at nought.
 fn record(
     id: &str,
     readme: &Readme,
@@ -330,8 +333,6 @@ struct Look<'a> {
     most: &'a Most,
     /// What was read of each README before this look.
     read: &'a Read,
-    /// When the look began, in milliseconds since the epoch.
-    now: i64,
     /// The documents it may yet name ([`MOST_NAMED`]).
     names_left: usize,
     /// The bytes of READMEs it may yet read ([`LOOK_READS`]).
@@ -369,7 +370,9 @@ impl Look<'_> {
                 return Ok(());
             }
             _ => {
-                let Some(readme) = read_readme(&folder)? else {
+                // Read as far as it measured and no further, so one
+                // that grew since costs no more than it is charged.
+                let Some(readme) = read_within(&folder, cost)? else {
                     return Ok(());
                 };
                 // Charged once it is read, so one that can't be
@@ -387,12 +390,41 @@ impl Look<'_> {
         self.found.unwalked += usize::from(walked.entries > walk && walk < self.most.walked);
         self.walk_left -= walked.entries.min(walk);
         self.names_left -= walked.documents.len();
-        let made = record(id, &readme, (&walked.documents, walked.more), self.now);
+        let made = record(id, &readme, (&walked.documents, walked.more), now());
         self.found
             .records
             .insert(daemon::key(KIND, id), made.into());
         self.kept.insert(id.to_owned(), (stamp, readme));
         Ok(())
+    }
+}
+
+/// The time now, in milliseconds since the epoch.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|since| i64::try_from(since.as_millis()).ok())
+        .unwrap_or(i64::MAX)
+}
+
+/// What looks at a store for the index: the walk of its folders, or
+/// what a test puts in its place to hold a look open or stop it.
+pub(super) trait Walk: Send + Sync {
+    /// The record of each quest `store` holds, as [`index`] says it.
+    ///
+    /// # Errors
+    ///
+    /// As [`index`]'s.
+    fn index(&self, store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed>;
+}
+
+/// The walk of a store's folders on this machine's disk.
+pub(super) struct OnDisk;
+
+impl Walk for OnDisk {
+    fn index(&self, store: &Path, read: &mut Read, most: &Most) -> io::Result<Indexed> {
+        index(store, read, most)
     }
 }
 
@@ -423,16 +455,10 @@ pub(super) fn index(store: &Path, read: &mut Read, most: &Most) -> io::Result<In
         }
         Err(error) => return Err(error.into()),
     };
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|since| i64::try_from(since.as_millis()).ok())
-        .unwrap_or(i64::MAX);
     let (ids, cut) = seen(&root, most.seen)?;
     let mut look = Look {
         most,
         read,
-        now,
         names_left: most.named,
         reads_left: most.reads,
         walk_left: most.walked_in_all,
