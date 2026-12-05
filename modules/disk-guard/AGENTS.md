@@ -488,16 +488,18 @@ or launchd, and [`home.nix`][2] the account's.
   or an error of its own unit's, so it holds back no other. Each step
   asks the two owed longest whatever else goes unanswered, and the
   rest owed while the owed asks spent and those two still to ask come
-  to fewer than two, as an answer and a thaw cost no wait. An owed ask
-  is spent when it goes unanswered or its thaw errs, since a thaw that
-  waits out its patience may be answered after whether the writer is
-  frozen. It puts the rest owed off again, keeping when each was first
-  put off, so past the first two silences a step makes two spent asks
-  at most, and no count of units that never answer, nor a step come
-  late, can hold a writer for good: each put off since is served after
-  it. One owed walked ahead of the two owed longest may still wait a
-  step, as they're counted before they're asked, and one of them not
-  asked this step holds no wait. A writer put off is told of once,
+  to fewer than two, as an answer, a thaw and a refusal cost no wait.
+  An owed ask is spent when it goes unanswered or its thaw fails short
+  of the manager's reply, as by running out its patience, since such
+  a thaw may be answered after whether the writer is frozen; owed asks
+  spent before the two silences count too. It puts the rest owed off
+  again, keeping when each was first put off, so past the first two
+  silences a step makes two spent asks at most, and no count of units
+  that never answer, nor a step come late, can hold a writer for good:
+  each put off since is served after it. One owed walked ahead of the
+  two owed longest may still wait a step, as they're counted before
+  they're asked, and one of them not asked this step holds no wait
+  from the writers walked after it. A writer put off is told of once,
   naming the two, until at most one frozen writer's ask is left
   unanswered, as one unit's own error isn't the manager's. With room
   each ask is a thaw too, refused before the manager is asked, so a
