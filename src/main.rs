@@ -302,6 +302,25 @@ enum Action {
     /// pipe, as `watch` and `less` read it, nothing more is cut.
     #[command(after_help = "Example:\n  mycelium forage HARBOR")]
     Forage(ForageAsked),
+    /// Reads the quests this machine's node holds: its hyphae.
+    ///
+    /// `list` says each quest the node holds, a row each: its id,
+    /// status, priority and title, on a room a page at a time, with
+    /// how many more there are and how to ask on. `show` says one quest's
+    /// record and each document it names with its size, and, named a
+    /// document as the record names it, prints that document whole. A
+    /// document its node keeps isn't read, and why is said: its quest
+    /// is marked to keep its documents home, it holds something shaped
+    /// like a token, or it is longer than an answer may be. Each reads
+    /// what the node answers, never a store, and on a room asks the
+    /// worker socket its node named. `-o json` prints the node's
+    /// answer in one line, each field as it gave it, a kept document
+    /// among them and no failure.
+    #[command(
+        alias = "hypha",
+        after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md"
+    )]
+    Hyphae(HyphaeAsked),
     /// Says how a receptor stands, as the receptor.
     ///
     /// A receptor senses one outside source, intake only, and says how it
@@ -1477,6 +1496,37 @@ struct CellsAsked {
     watching: Watching,
     #[command(flatten)]
     output: Output,
+}
+
+/// What is asked of the quests, by the words after `hyphae`.
+#[derive(clap::Args)]
+struct HyphaeAsked {
+    #[command(subcommand)]
+    act: HyphaeAct,
+}
+
+/// What is read of the quests a node holds.
+#[derive(Subcommand)]
+enum HyphaeAct {
+    /// Lists the quests the node holds, a page at a time.
+    #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
+    List {
+        /// The quest's id the page begins after
+        #[arg(long)]
+        after: Option<String>,
+        #[command(flatten)]
+        output: Output,
+    },
+    /// Shows one quest, or prints one document of it.
+    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md")]
+    Show {
+        /// The quest's id, as `list` says it
+        id: String,
+        /// The document, by the name the quest's record lists
+        document: Option<String>,
+        #[command(flatten)]
+        output: Output,
+    },
 }
 
 /// What is asked of the forages, by the words after `forage`.
@@ -3315,6 +3365,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Networks(asked) => networks(&socket, &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
+        Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, roomed, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
@@ -5114,6 +5165,7 @@ fn read_roomed(action: &Action) -> bool {
             | Action::Sensed(_)
             | Action::Machines { .. }
             | Action::Machine { name: Some(_) }
+            | Action::Hyphae(_)
             | Action::Receptors(ReceptorsAsked {
                 act: ReceptorAct::Wants(_) | ReceptorAct::Found(_)
             })
@@ -6646,6 +6698,44 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
         forage::draw_for_a_pipe(&chosen, asked.cell.as_deref())
     };
     write!(io::stdout().lock(), "{drawn}")
+}
+
+/// Lists the quests a node holds, or shows one quest or prints one
+/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
+/// node at `socket`, or of the worker socket `roomed`, which a session
+/// on a room was told and held in this realm asks instead. Asked for
+/// JSON, the node's answer is printed as it gave it. A document goes
+/// whole into a pipe, and to a terminal with what would steer it
+/// escaped.
+fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
+    use mycelium::hyphae::{self, Through};
+    use std::io::IsTerminal as _;
+    let through = roomed.map_or(Through::Node(socket), Through::Worker);
+    match act {
+        HyphaeAct::List { after, output } => {
+            let page = hyphae::list(through, after.as_deref())?;
+            if output.json() {
+                return print_line(&page);
+            }
+            let listed = hyphae::listed(&page, after.as_deref());
+            write!(io::stdout().lock(), "{listed}")
+        }
+        HyphaeAct::Show {
+            id,
+            document,
+            output,
+        } => {
+            let answer = hyphae::show(through, &id, document.as_deref())?;
+            if output.json() {
+                return print_line(&answer);
+            }
+            let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
+            if document.is_some() && io::stdout().is_terminal() {
+                return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
+            }
+            write!(io::stdout().lock(), "{shown}")
+        }
+    }
 }
 
 /// Draws what waits on the mesh for a person, to the terminal's width,

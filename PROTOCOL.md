@@ -7741,7 +7741,12 @@ runs in no hold, so its node tells it neither variable and what starts
 it names both; one told the socket and not the realm looks for a
 node's socket, which a room's worker account has none of, and where
 none answers is told that the worker socket wasn't asked and which
-realm it was told before it fails. `found` says
+realm it was told before it fails. `mycelium hyphae list` and
+`hyphae show` ask it by that rule too, a connection an ask, and each
+fails saying to restart a node started before it answered them; on a
+machine they list the node's `hypha` records, every one in one page
+and picked from after an id by the command, and ask its own socket's
+`Hypha`. `found` says
 eight sayings a connection, the most the socket answers, and what is
 left on a fresh one, and gives the node ten seconds to read each
 saying whole and ten more to answer it whole, however little of
