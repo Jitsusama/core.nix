@@ -207,7 +207,9 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
         return (AT_ONCE, None);
     };
     let Some(said) = said.to_str().map(str::trim) else {
-        let wrong = format!("{AT_ONCE_SAID} is {said:?}, which is no count");
+        // Its bytes escaped, so a terminal reading the log acts on none.
+        let bytes = said.as_encoded_bytes().escape_ascii();
+        let wrong = format!("{AT_ONCE_SAID} is \"{bytes}\", which is no count");
         return (SPLITS, Some(wrong));
     };
     if said.is_empty() {

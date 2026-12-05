@@ -50,7 +50,8 @@ fn watched(name: &str, count: &OsStr) -> (Vec<String>, String) {
     let errors = said(&watch.stderr);
     assert!(
         watch.status.code() == Some(1) && errors.contains(NO_REPOSITORY),
-        "at {count:?}, the watch didn't go on to the repository: it ended {:?}, saying {errors}",
+        "at {}, the watch didn't go on to the repository: it ended {:?}, saying {errors}",
+        count.display(),
         watch.status
     );
     assert_eq!(status.status.code(), Some(0), "{}", said(&status.stderr));
