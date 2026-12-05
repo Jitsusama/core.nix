@@ -44,8 +44,9 @@ machine() {
 # Fail `$1` unless the check's complaint, in err, has the line `$2`.
 says() {
   if ! grep -qxF -- "$2" "$here/err"; then
+    complaint=$(cat "$here/err")
     printf 'on %s the room check complained\n  %s\nnot\n  %s\n' \
-      "$1" "$(cat "$here/err")" "$2" >&2
+      "$1" "$complaint" "$2" >&2
     failed=1
   fi
 }
@@ -53,7 +54,8 @@ says() {
 # Fail `$1` if the check complained, in err, at all.
 unsaid() {
   if [ -s "$here/err" ]; then
-    printf 'on %s the room check complained\n  %s\n' "$1" "$(cat "$here/err")" >&2
+    complaint=$(cat "$here/err")
+    printf 'on %s the room check complained\n  %s\n' "$1" "$complaint" >&2
     failed=1
   fi
 }
@@ -559,7 +561,8 @@ waiting=$!
 first "$here/said"
 kill "$waiting"
 wait "$waiting"
-judge "$(head -n 1 "$here/said")" 0 "pi-sweep waits for room: $memory $marks" \
+said=$(head -n 1 "$here/said")
+judge "$said" 0 "pi-sweep waits for room: $memory $marks" \
   "the run after a rest"
 touch -d '6160 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
