@@ -1,6 +1,7 @@
 //! Passes on a disk: which are due, how each is run and told, and how a
 //! disk rests after one that fell short.
 
+use super::deletes::Spacing;
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, Why, aim, ending, wall_now};
 use crate::band::{Band, Thresholds};
@@ -631,11 +632,14 @@ impl Guard {
         thresholds: Thresholds,
         scan: &mut Scan,
     ) -> End {
-        let Some((path, spaced)) = self.watched.get(&device).map(|watched| {
-            let forecast = matches!(why, Why::Reach).then_some(band);
-            let spaced = crate::band::spaces_deletes(watched.band, forecast);
-            (watched.path.clone(), spaced)
-        }) else {
+        let Some(Spacing {
+            path,
+            band: measured,
+            spaced,
+            resting,
+            little,
+        }) = self.deletes_on(tick, device, band, why)
+        else {
             return End::Exhausted;
         };
         // Told before it starts, since each beat as it works writes the
@@ -650,10 +654,7 @@ impl Guard {
         let images = self.images(device, here);
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
-            .spacing_deletes(
-                spaced,
-                self.deletes_resting(tick.wall + since.elapsed().as_secs_f64()),
-            )
+            .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
             .giving_way(self.elsewhere(device))
             .hearing(Arc::clone(&self.uses));
@@ -678,7 +679,7 @@ impl Guard {
             .after(images)
             .paced(Rc::clone(&pacer));
         let mut disk = if gentle { disk.patient() } else { disk };
-        let report = pass(
+        let mut report = pass(
             &mut disk,
             &mut reclaim,
             &candidates,
@@ -690,8 +691,11 @@ impl Guard {
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
         self.refused.extend(reclaim.inner.take_refused());
-        let deletes = reclaim.inner.deletes();
-        self.rest_deletes(tick, deletes);
+        let (deletes, taken) = (reclaim.inner.deletes(), reclaim.inner.take_taken());
+        self.rest_deletes(tick, (device, measured), deletes, &taken);
+        if super::deletes::ends_waiting(&report.end, why, deletes, &taken) {
+            report.end = End::Waiting;
+        }
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);

@@ -4,10 +4,14 @@
 //! `trusted_builders` names. The signature stands for its key holder's
 //! word that the system is what this machine's main builds, so a key goes
 //! in the list only when it signs nothing else: never a builder daemon's
-//! key, which signs every path it builds for anyone who asks.
+//! key, which signs every path it builds for anyone who asks. A signature
+//! doesn't age, so the system must say in its own files which machine it
+//! is for and which commit of main it was built from (`built_from`).
 
 use crate::config::{Config, Kind};
+use crate::git;
 use crate::held;
+use crate::hosted;
 use crate::run::{self, Failure};
 use crate::system;
 use crate::update::SYSTEM;
@@ -28,6 +32,12 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
     {
         return Err(Failure::new(format!(
             "{key} isn't a public key, named as name:base64, so no signature is checked against it"
+        )));
+    }
+    if !system.exists() {
+        return Err(Failure::new(format!(
+            "{} isn't in this machine's store yet; ask again once it's copied here",
+            system.display()
         )));
     }
     let needs: &[&str] = match config.kind {
@@ -111,54 +121,85 @@ fn what_nix_said(failure: Failure) -> Failure {
     }
 }
 
-/// Why `system` is refused as one this machine ran before, if it is: a
-/// generation of `profile` other than the one it names now. A signature
-/// doesn't age, so a key that signs this machine's systems has signed
-/// every older one too, which the profile keeps in the store; switching
-/// to one would step back past the floor while every answer named it.
-pub fn ran_before(profile: &Path, system: &Path) -> Result<Option<String>, Failure> {
-    let (Some(folder), Some(name)) = (profile.parent(), profile.file_name()) else {
-        return Err(Failure::new(format!(
-            "{} names no profile in a folder",
-            profile.display()
+/// The file at a system's top naming main's commit it was built from, as
+/// 40 lowercase hex with no newline, which a machine's configuration
+/// writes where its builder gives one: read as text, so judging a system
+/// runs nothing it holds.
+pub const BUILT_FROM: &str = "built-from";
+
+/// The commit of main `system` says it was built from, when it says one,
+/// for this machine, that descends from `floor` without being it and is
+/// the one the ask named as `own`; otherwise why it's refused. A key that
+/// signs every commit's system has signed each older one and each other
+/// machine's too, so the signature alone lets an asker step a machine
+/// back or across; what the system says it was built from closes both.
+pub fn built_from(
+    config: &Config,
+    system: &Path,
+    floor: &str,
+    own: &str,
+) -> Result<Result<String, String>, Failure> {
+    let shown = system.display();
+    let (asked, here) = (machine(system), machine(&config.profile));
+    if asked != here {
+        let named = |name: &Option<String>| name.clone().unwrap_or_else(|| "no machine".to_owned());
+        return Ok(Err(format!(
+            "{shown} was built for {}, and this machine runs {}'s system; ask without a {SYSTEM}",
+            named(&asked),
+            named(&here)
+        )));
+    }
+    // A system without the file says nothing of its commit, which is the
+    // refusal, so its failure to read is that, not a failure here.
+    let Ok(said) = std::fs::read_to_string(system.join(BUILT_FROM)) else {
+        return Ok(Err(format!(
+            "{shown} says no commit of main it was built from in its {BUILT_FROM}, so it \
+             can't be judged newer than what runs; ask without a {SYSTEM}"
         )));
     };
-    let generation = format!("{}-", name.to_string_lossy());
-    let asked = std::fs::canonicalize(system)
-        .map_err(|e| Failure::new(format!("reading {} failed: {e}", system.display())))?;
-    // A profile not made yet names no system, so none is its own now.
-    let now = std::fs::canonicalize(profile).ok();
-    let entries = std::fs::read_dir(folder).map_err(|e| {
-        Failure::new(format!(
-            "reading the profile's generations in {} failed: {e}",
-            folder.display()
-        ))
-    })?;
-    for entry in entries {
-        let entry = entry.map_err(|e| {
-            Failure::new(format!(
-                "reading the profile's generations in {} failed: {e}",
-                folder.display()
-            ))
-        })?;
-        let file = entry.file_name();
-        let file = file.to_string_lossy();
-        if !(file.starts_with(&generation) && file.ends_with("-link")) {
-            continue;
-        }
-        // A generation whose system was collected names none to step to.
-        let Ok(named) = std::fs::canonicalize(entry.path()) else {
-            continue;
-        };
-        if named == asked && now.as_ref() != Some(&named) {
-            return Ok(Some(format!(
-                "{} is the profile's {file}, a system this machine ran before, which a \
-                 signature can't say is newer; ask without a {SYSTEM}",
-                system.display()
-            )));
-        }
+    // Lowercase alone, as git writes it, or the commit that runs, said in
+    // capitals, would differ from the floor as a string and still descend.
+    let lowercase = said.bytes().all(|b| !b.is_ascii_uppercase());
+    if !held::is_commit(&said) || !lowercase {
+        return Ok(Err(format!(
+            "{shown}'s {BUILT_FROM} says {said:?}, which isn't a whole commit in lowercase; \
+             ask without a {SYSTEM}"
+        )));
     }
-    Ok(None)
+    if said != own {
+        return Ok(Err(format!(
+            "{shown} says it was built from {}, and the ask names {}; ask naming the one it says",
+            git::short(&said),
+            git::short(own)
+        )));
+    }
+    // On main as well as newer, or a system built from a branch would move
+    // the floor off main, refusing every update from main after it. Main is
+    // read as an ask pinned to the commit reads it, which leaves the copy
+    // here able to show the commit descends from the floor.
+    let main = git::Repo::main(config);
+    if let Err(why) = crate::update::main_head(config, &main, Some(&said), Some(floor))? {
+        return Ok(Err(format!("{shown}: {why}; ask without a {SYSTEM}")));
+    }
+    if said == floor || !hosted::descends(config, floor, &said)? {
+        return Ok(Err(format!(
+            "{shown} was built from {}, which isn't newer than {}, the commit this machine runs; \
+             ask without a {SYSTEM}",
+            git::short(&said),
+            git::short(floor)
+        )));
+    }
+    Ok(Ok(said))
+}
+
+/// The machine whose system `system` is, by the host name it sets, if it
+/// sets one: a system that sets none reads as none, which another that
+/// sets one isn't.
+fn machine(system: &Path) -> Option<String> {
+    // An unreadable name is no name, which matches only a system with none.
+    std::fs::read_to_string(system.join("etc/hostname"))
+        .ok()
+        .map(|name| name.trim().to_owned())
 }
 
 /// Keeps `system` from being collected while its switch waits, linked as

@@ -336,9 +336,27 @@ in
         # running four gates beside a round of VM tests held 46 to 55 at
         # a door left at that default, one was refused, and a gate's
         # evaluation ended in a broken pipe nine minutes in. A caller
-        # can't tell a refusal from a broken daemon, so the bound sits
-        # well above what a machine's gates reach rather than at it.
-        MaxConnections = 1024;
+        # can't tell a refusal from a broken daemon; only the socket says,
+        # by `systemctl --user show nix-untrusted.socket -p MaxConnections
+        # -p NRefused -p NConnections`, which also shows the bound the
+        # running socket holds. So the bound sits at four times the 64
+        # that refused a caller rather than at it.
+        #
+        # It is also all that counts the daemons a sandbox can start
+        # outside itself through this door, in the account's own slice
+        # rather than the daemon's, so it sits no further out. Nineteen
+        # such daemons under three gates, measured on 5 December, held
+        # 12.6 to 17.8 MB and 18 tasks each: at rest 256 hold some 4.5 GB
+        # and 4,600 tasks, where the 1024 this was first raised to would
+        # hold 18 GB and 18,000. That is what gates' daemons hold, not a
+        # ceiling: nothing here bounds what one daemon holds for a caller
+        # that means it to hold more.
+        #
+        # The door says no a second way. systemd fails an accepting
+        # socket that takes more than 200 connections in 2 seconds, its
+        # trigger limit, and a failed socket refuses each caller until
+        # it is started again, with NRefused left as it was.
+        MaxConnections = 256;
       };
     };
 
