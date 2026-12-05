@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::SENT_WITHIN;
-use super::holding::{GROUP_SHOWN, Holding, LONGEST_GROUP, group_said};
+use super::holding::{GROUP_SHOWN, Holding, LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
 
 /// The mesh's id `id` in its parts, when it is of the mesh's shape
@@ -93,20 +93,17 @@ pub(super) fn rebuilt(
         body["re"] = json!(answered);
     }
     if let Some(withdrawn) = words("supersedes")? {
-        // A session hears every group it lists, so it knows the ids of
-        // others' questions there, and what waits on an answer takes a
-        // message for withdrawn on this field alone.
-        let own = id_parts(withdrawn).is_some_and(|(_, sender, _)| {
-            (holding.names.iter()).any(|name| name.eq_ignore_ascii_case(sender))
-        });
-        if !own {
+        // Held to the name this message is from, not to any name the
+        // presence lists, which a session writes as it likes
+        // ([`mesh::withdraws_anothers`]).
+        body["supersedes"] = json!(withdrawn);
+        if mesh::withdraws_anothers(&body) {
             let shown: String = withdrawn.chars().take(GROUP_SHOWN).collect();
             return Err(format!(
-                "a worker withdraws only what it said, and {shown:?} isn't from a name of {}",
-                holding.session
+                "a worker withdraws only what it said under the same name, and {shown:?} \
+                 isn't from {from}"
             ));
         }
-        body["supersedes"] = json!(withdrawn);
     }
     if message.get("hosted").and_then(Value::as_bool) == Some(true) {
         body["hosted"] = json!(true);
@@ -132,44 +129,65 @@ pub(super) fn rebuilt(
 /// end of one. A group is written as the mesh writes it, lower case
 /// with `/` between its parts, however the session spelled it, so the
 /// file, the link and a watch agree on which it is, and is no longer
-/// than [`LONGEST_GROUP`], as one a presence lists is.
+/// than [`LONGEST_GROUP`], as one a presence lists is, and so is a
+/// peer's address. A message goes to at most [`MOST_GROUPS`], as a
+/// presence lists at most, each once: every one is judged against
+/// every member by each link and watch that carries it.
 fn targets(to: Option<&Value>) -> Result<Vec<String>, String> {
     let to = to
         .and_then(Value::as_array)
         .filter(|to| !to.is_empty())
         .ok_or("a message goes to a list of groups")?;
-    to.iter()
-        .map(|target| {
-            let target = target.as_str().ok_or("each group it goes to is words")?;
-            let peer = target.strip_prefix('@').is_some_and(|address| {
-                !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
-            });
-            if peer {
-                Ok(target.to_owned())
-            } else if target.starts_with('#') && target.len() > LONGEST_GROUP {
-                let shown: String = target.chars().take(GROUP_SHOWN).collect();
-                Err(format!(
-                    "the group starting {shown:?} is {} bytes long, and a worker says to \
-                     one of at most {LONGEST_GROUP}",
-                    target.len()
-                ))
-            } else if let Some(group) = group_said(target) {
-                match mesh::beyond_a_worker(&group) {
-                    Some(why) => Err(format!("{target} is {why}")),
-                    None => Ok(group),
-                }
-            } else if mesh::machine_wide(target) {
-                Err(format!(
-                    "{target} is the whole machine's, which a worker hears and can't say \
-                     to: answer what is said there with a message of its own, by address"
-                ))
-            } else {
-                Err(format!(
-                    "{target} is no group of the mesh's, nor a peer by address"
-                ))
-            }
-        })
-        .collect()
+    if to.len() > MOST_GROUPS {
+        return Err(format!(
+            "a worker says to at most {MOST_GROUPS} groups and peers at once, not {}",
+            to.len()
+        ));
+    }
+    let mut written: Vec<String> = Vec::with_capacity(to.len());
+    for target in to {
+        let target = one_target(target)?;
+        if !written.contains(&target) {
+            written.push(target);
+        }
+    }
+    Ok(written)
+}
+
+/// `target`, one a worker's message goes to, as the mesh writes it,
+/// when a worker may say to it ([`targets`]).
+fn one_target(target: &Value) -> Result<String, String> {
+    let target = target.as_str().ok_or("each group it goes to is words")?;
+    let peer = target.strip_prefix('@').is_some_and(|address| {
+        !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    });
+    if (peer || target.starts_with('#')) && target.len() > LONGEST_GROUP {
+        let shown: String = target.chars().take(GROUP_SHOWN).collect();
+        let what = if peer { "peer" } else { "group" };
+        return Err(format!(
+            "the {what} starting {shown:?} is {} bytes long, and a worker says to one of \
+             at most {LONGEST_GROUP}",
+            target.len()
+        ));
+    }
+    if peer {
+        return Ok(target.to_owned());
+    }
+    if let Some(group) = group_said(target) {
+        return match mesh::beyond_a_worker(&group) {
+            Some(why) => Err(format!("{target} is {why}")),
+            None => Ok(group),
+        };
+    }
+    if mesh::machine_wide(target) {
+        return Err(format!(
+            "{target} is the whole machine's, which a worker hears and can't say to: \
+             answer what is said there with a message of its own, by address"
+        ));
+    }
+    Err(format!(
+        "{target} is no group of the mesh's, nor a peer by address"
+    ))
 }
 
 /// Whether `target` is `holding`'s own quest's group.

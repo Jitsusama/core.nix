@@ -106,7 +106,8 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
             None => {
                 holding.uncounted += 1;
                 if holding.dropped.len() < DROPPED_SHOWN {
-                    // As JSON writes it, so nothing it holds breaks a line.
+                    // As JSON writes it, so what kind of word it was
+                    // shows; the log itself keeps it to one line.
                     let shown = said.to_string().chars().take(GROUP_SHOWN).collect();
                     holding.dropped.push(shown);
                 }
@@ -120,7 +121,11 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
 /// is a group a worker's session may say to or list as its own: of the
 /// mesh's shape, and neither a peer's own group nor one under it,
 /// however it is spelled, nor the machine's, and no longer than
-/// [`LONGEST_GROUP`].
+/// [`LONGEST_GROUP`]. The mesh reads `.` and `/` alike between a
+/// group's parts and writes `/`, so a part can hold no `.`: one
+/// spelled with it is written as two parts, here and in the presence
+/// kept, where a link matches a group by its letters as they are
+/// said.
 pub(super) fn group_said(target: &str) -> Option<String> {
     if !target.starts_with('#') || target.len() > LONGEST_GROUP {
         return None;

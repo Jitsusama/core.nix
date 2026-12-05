@@ -13,7 +13,7 @@
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
 //! started looser than strict on a room, the realm ([`reads`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -147,15 +147,24 @@ pub(super) struct Holdings(Arc<Mutex<Held>>);
 struct Held {
     next: u64,
     connections: BTreeMap<u64, Connection>,
+    /// The sessions whose presence the log last said lists groups
+    /// that don't count, the latest [`UNCOUNTED_KEPT`], each with how
+    /// many it said and when ([`Holdings::uncounted_rose`]).
+    uncounted_said: VecDeque<(String, usize, tokio::time::Instant)>,
 }
+
+/// How many sessions the log's word of groups that don't count is
+/// remembered for.
+const UNCOUNTED_KEPT: usize = 64;
+
+/// How long the log leaves that word unsaid of a session once it has
+/// said it.
+const UNCOUNTED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// A connection holding a presence, from the process the kernel names.
 struct Connection {
     pid: i32,
     holding: Option<Holding>,
-    /// The most groups that don't count that its log line has said of
-    /// a presence of its.
-    uncounted_said: usize,
 }
 
 impl Holdings {
@@ -169,27 +178,37 @@ impl Holdings {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
-        let connection = Connection {
-            pid,
-            holding: None,
-            uncounted_said: 0,
-        };
+        let connection = Connection { pid, holding: None };
         held.connections.insert(id, connection);
         id
     }
 
-    /// Whether `uncounted`, the groups a presence of connection `id`'s
-    /// lists that don't count, is more than was said of any before it,
-    /// which it then counts as said: a session whose count comes and
-    /// goes at each presence fills no log.
-    fn uncounted_rose(&self, id: u64, uncounted: usize) -> bool {
+    /// Whether `uncounted`, the groups a presence of `session` lists
+    /// that don't count, is to be said: it is more than was last said
+    /// of the session, and nothing was said of it in the last minute.
+    /// It then counts as said. So a session whose count comes and
+    /// goes at each presence fills no log, and nor does one that
+    /// lists one more each time or connects again and again, since
+    /// what was said is remembered by session, not by connection.
+    fn uncounted_rose(&self, session: &str, uncounted: usize) -> bool {
         let mut held = self.lock();
-        let Some(connection) = held.connections.get_mut(&id) else {
+        let now = tokio::time::Instant::now();
+        let said = (held.uncounted_said.iter_mut()).find(|(of, _, _)| of == session);
+        if let Some((_, said, when)) = said {
+            let rose = uncounted > *said && now.duration_since(*when) >= UNCOUNTED_AGAIN;
+            if rose {
+                (*said, *when) = (uncounted, now);
+            }
+            return rose;
+        }
+        if uncounted == 0 {
             return false;
-        };
-        let rose = uncounted > connection.uncounted_said;
-        connection.uncounted_said = connection.uncounted_said.max(uncounted);
-        rose
+        }
+        if held.uncounted_said.len() >= UNCOUNTED_KEPT {
+            held.uncounted_said.pop_front();
+        }
+        (held.uncounted_said).push_back((session.to_owned(), uncounted, now));
+        true
     }
 
     /// What connection `id` holds.
@@ -526,7 +545,7 @@ impl<S: Store> Present<'_, S> {
                 was.session
             );
         }
-        if self.holdings.uncounted_rose(self.id, uncounted) {
+        if self.holdings.uncounted_rose(&session, uncounted) {
             said!(
                 "a worker's presence of {session} lists {uncounted} groups that don't count, \
                  {dropped} first: past the first {MOST_GROUPS}, longer than {LONGEST_GROUP} \
@@ -570,8 +589,12 @@ impl<S: Store> Present<'_, S> {
         if let Some(steers) = mesh::steers(&body, |earlier| store.message(earlier)) {
             // What the machine's group says is heard on a watch, and
             // an answer naming it stays the machine's, so it is told
-            // the one way left to answer.
-            let answered = if steers.contains("whole machine") {
+            // the one way left to answer: asked of the message it
+            // answers, never read from the refusal's words.
+            let machines = (body.get("re").and_then(Value::as_str))
+                .and_then(|answered| store.message(answered))
+                .is_some_and(|answered| mesh::to_machine(&answered));
+            let answered = if machines {
                 "; what the whole machine hears is answered by a message of its own, by \
                  address, naming none it answers"
             } else {
@@ -697,12 +720,17 @@ impl Watch {
         (self.groups.as_ref()).is_none_or(|groups| groups.matches(group))
     }
 
-    /// Whether `message` answers what the machine's group said, as
+    /// Whether `message` ends a hold the machine's group said, as
     /// `file` reads the message it answers, wherever the answer goes,
-    /// and the watch asked for the machine's group or for none: a hold
-    /// said to the machine is ended by such an answer, so a session
-    /// that heard the one hears the other.
+    /// and the watch asked for the machine's group or for none: a
+    /// session that heard the hold hears its end. Any other answer to
+    /// what the machine's group said is heard only where it goes, so
+    /// a reply between two other sessions stays theirs, and only the
+    /// end of a hold costs a read of the message it answers.
     fn answers(&self, message: &Message, file: impl Fn(&str) -> Option<Value>) -> bool {
+        if !message.ends_hold {
+            return false;
+        }
         (message.re.as_deref())
             .and_then(file)
             .and_then(|answered| mesh::message(&answered))

@@ -5270,8 +5270,9 @@ id's time to the millisecond, its sender is one of the presence's
 names, and each it goes to is a peer by address or a group of the
 mesh's, written as the mesh writes one however the session spelled
 it and at most 128 bytes long, a longer one refused naming that
-bound: any but the machine's, a whole kind named alone (`#quest`,
-`#repo`, `#orchestration`), which every group of its kind is within,
+bound, as a longer address is, and at most 64 of them, each once:
+any but the machine's, a whole kind named alone (`#quest`, `#repo`,
+`#orchestration`, `#peer`), which every group of its kind is within,
 or the receptors' network (`#outside` and each source's under it),
 where only a receptor speaks. A lane works with cells of other
 quests, so it says to their groups as any session does: a root
@@ -5280,7 +5281,10 @@ such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
 no hold, invites only to its own quest, the group its `quest`
 field's last part names, and withdraws (`supersedes`) only a message
-whose id names one of the presence's names as its sender. What the
+whose id names its own sender, the name it is from. The home end of
+a worker's link judges a whole kind, the receptors' network and
+what a message withdraws the same way, and lets go one its node
+should have refused. What the
 machine's group says it hears, and can answer only by a message of
 its own, by address, naming none it answers: one naming what the
 machine's group said is the machine's too, and refused. Its `pid` is
@@ -5302,16 +5306,20 @@ answered `{"Ok": "Watching"}`. It hears `{"MessagesChanged":
 in its file's shape, and only those the session hears: what goes to
 one of its addresses, to its own quest, to this machine's group, or
 to a group its presence lists in `groups`, to one above such a group
-or, for a quest, to one its chain names; and what answers (`re`) a
-message that went to this machine's group, wherever the answer goes,
-so the end of a hold said there is heard as the hold was. The first
+or, for a quest, to one its chain names; and what ends a hold
+(`endsHold`, answering by `re`) that went to this machine's group,
+wherever that answer goes, so the end of a hold said there is heard
+as the hold was. Any other answer to what the machine's group said
+is heard only where it goes. The first
 64 it lists of the mesh's shape count, each of at most 128 bytes and
 none a peer's own group or one under it. The presence the node keeps
 lists those, each as the mesh writes it, and no others, so a link
 carries the session a group's words by the list its watch hears by.
 The node's log says how many it lists that don't count, the
-machine's own names apart, with the first three, each time that is
-more than it said before on the connection. Each message is judged
+machine's own names apart, with the first three, each cut to 40
+characters, when that is more than it last said of the session and
+it said nothing of it in the last minute; the session itself is
+answered `Present` either way. Each message is judged
 by the presence
 as it stands when the watch reads the message, so a pivot its
 orchestrator sends its orchestration is heard, and a client that

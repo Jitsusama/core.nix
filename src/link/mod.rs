@@ -2343,6 +2343,21 @@ impl<S: Store> End<S> {
                 "{other} said {id} from no session, which a worker can't"
             )));
         };
+        // What the worker's own node refuses its sessions, judged
+        // again here: that node may be older than the rule, or not
+        // what it says it is.
+        if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} to {}, {why}",
+                cut(&target)
+            )));
+        }
+        if mesh::withdraws_anothers(body) {
+            return Some(Untaken::Dropped(format!(
+                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
+                 which a worker can't"
+            )));
+        }
         let (its_own, taken) = self.speaks_as(from, presences);
         if taken {
             let why = format!(
