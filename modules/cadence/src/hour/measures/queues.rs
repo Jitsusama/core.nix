@@ -372,7 +372,8 @@ fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
         }
         return judged;
     }
-    if read.strange {
+    // REDMUT
+    if read.strange && read.untimed {
         return quiet("its record ends on a line the hour can't read");
     }
     if read.untimed {
