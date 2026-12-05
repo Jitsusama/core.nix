@@ -12936,6 +12936,71 @@ mod tests {
         );
     }
 
+    // The owner's ruling on the change that kept what waited past its
+    // link: a worker says again, over its next link, one it sent in
+    // the minute before it was last heard, and where that one had
+    // waited here and was taken meanwhile, the log said "a worker can't
+    // write over" of a message nothing tried to change. Its own words
+    // again are let go unsaid, and other words under an id held are
+    // refused and said as before.
+    #[tokio::test]
+    async fn a_workers_own_words_again_are_let_go_unsaid() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (waited, kept) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let message = |id: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": text}),
+        };
+        says(&mut far_writing, &opening("tern")).await;
+        // One waits for its sender's presence and is taken as it comes;
+        // the other is taken as it is said.
+        let said = [
+            message(&waited, "done"),
+            present("sak9fz"),
+            message(&kept, "and more"),
+        ];
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| {
+            store.message(&waited).is_some() && store.message(&kept).is_some()
+        })
+        .await;
+
+        let again = [
+            message(&waited, "done"),
+            message(&kept, "and more"),
+            message(&kept, "or other words"),
+        ];
+        says(&mut far_writing, &again).await;
+        let refused = "which a worker can't write over";
+        let line = said_holding(refused).await;
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        assert!(
+            said.len() == 1 && line.contains(&kept),
+            "only other words under an id held are said: {said:?}"
+        );
+        let text = |id: &str| {
+            let held = skiff.message(id).expect("held");
+            held["text"].as_str().map(str::to_owned)
+        };
+        assert_eq!(
+            (text(&waited), text(&kept)),
+            (
+                Some("[said on tern, a worker machine] done".to_owned()),
+                Some("[said on tern, a worker machine] and more".to_owned())
+            ),
+            "and each stands as it was first kept"
+        );
+    }
+
     // A worker's node read a fenced session as ended for the moment
     // between its harness's write of its presence and the node's own,
     // said so, and said the session again at its next reading. A message
