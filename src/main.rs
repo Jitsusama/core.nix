@@ -1064,6 +1064,23 @@ struct Node {
     /// `{host}` for the builder's host, such as `/run/{host}/health.json`.
     #[arg(long)]
     lent_health: Option<String>,
+    /// The queue's record another account than the node's keeps, as a
+    /// room's worker does, read for what this machine's queue would
+    /// start now, named whole from the root; without it the node reads
+    /// its own account's. A unit says it as `MYCELIUM_QUEUE_RECORD`
+    /// in the node's environment, which a build from before this flag
+    /// reads past.
+    #[arg(
+        long,
+        value_name = "FILE",
+        // A path's own reading refuses an empty name, and a unit that
+        // names no file starts its node all the same.
+        value_parser = clap::builder::TypedValueParser::map(
+            clap::builder::OsStringValueParser::new(),
+            PathBuf::from
+        )
+    )]
+    queue_record: Option<PathBuf>,
     /// The socket this machine's own health daemon answers on in the
     /// daemon interface, whose words its machine record carries as
     /// `health`; PROTOCOL.md says what is asked.
@@ -1245,6 +1262,44 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 }
 
 impl Node {
+    /// The queue's record it is told of, if any: a unit that names no
+    /// file tells it of none.
+    ///
+    /// # Errors
+    ///
+    /// When the file isn't named whole from the root: the node would
+    /// read it from whatever folder it was started in, find none there,
+    /// and say its room takes none.
+    fn queue_record(&self) -> io::Result<Option<PathBuf>> {
+        let told = self
+            .queue_record
+            .as_deref()
+            .filter(|file| !file.as_os_str().is_empty());
+        match told {
+            Some(file) if !file.is_absolute() => Err(asked_wrongly_by(format!(
+                "a node is told of its queue's record by a file named whole from the root, \
+                 and {} isn't",
+                file.display()
+            ))),
+            told => Ok(told.map(Path::to_path_buf)),
+        }
+    }
+
+    /// The builders it is told of: those its files name and those lent
+    /// it, with where the lender's health is said.
+    fn builders(&self) -> builders::Given {
+        builders::Given {
+            files: self
+                .builders
+                .iter()
+                .chain(&self.lent_builders)
+                .cloned()
+                .collect(),
+            lent_health: self.lent_health.clone(),
+            ssh: "ssh".to_owned(),
+        }
+    }
+
     /// The machines to keep linked with: those it dials, and those its
     /// `--vias-file` and `--ssh-file` name as they are read again.
     fn discovery(&self) -> Filed {
@@ -3537,6 +3592,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
+    let (queue_record, builders) = (node.queue_record()?, node.builders());
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded as its realm is settled, below.
@@ -3544,15 +3600,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
-    let builders = builders::Given {
-        files: node
-            .builders
-            .into_iter()
-            .chain(node.lent_builders)
-            .collect(),
-        lent_health: node.lent_health,
-        ssh: "ssh".to_owned(),
-    };
     let mut here = node.here;
     here.machine = Some(machine.clone());
     // Each realm's node on the machine keeps the one book, its makes named.
@@ -3582,6 +3629,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
         counts_busy: true,
+        queue_record,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
@@ -3710,6 +3758,12 @@ fn on_trial_at_start(
     Ok(())
 }
 
+/// The variable a node's unit names the queue's record another account
+/// keeps in, as `--queue-record` names it: a unit starts whichever build
+/// its link names, and a build from before the flag refuses it and
+/// reads past the variable.
+const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
+
 /// Where this node's unit said something of its start in its
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
@@ -3717,11 +3771,14 @@ fn on_trial_at_start(
 /// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key,
 /// that its start was counted ([`mycelium::take::START_COUNTED`]), and
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
-/// said as nothing is none. Whatever the node starts inherits its
-/// environment, and a node a session started with these there would
-/// take builds by the key, count no start of its own, and let its link
-/// go for a build its own unit never said. It returns only where the
-/// unit said nothing there.
+/// said as nothing is none, and the queue's record another account
+/// keeps ([`QUEUE_RECORD_SAID`]), which said as nothing, or as a name
+/// not whole from the root, is none, the node saying so of the name.
+/// Whatever the node starts inherits its environment, and a node a
+/// session started with these there would take builds by the key,
+/// count no start of its own, let its link go for a build its own unit
+/// never said, and take what another machine's queue would. It returns
+/// only where the unit said nothing there.
 ///
 /// # Errors
 ///
@@ -3731,8 +3788,11 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     use mycelium::take::{KEY_GIVEN, START_COUNTED};
     use std::os::unix::process::CommandExt as _;
     let (key, counted) = (std::env::var_os(KEY_GIVEN), std::env::var_os(START_COUNTED));
-    let own = std::env::var_os(OWN_BUILD);
-    if key.is_none() && counted.is_none() && own.is_none() {
+    let (own, record) = (
+        std::env::var_os(OWN_BUILD),
+        std::env::var_os(QUEUE_RECORD_SAID),
+    );
+    if key.is_none() && counted.is_none() && own.is_none() && record.is_none() {
         return Ok(());
     }
     let mut again = std::process::Command::new(std::env::current_exe()?);
@@ -3740,7 +3800,26 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         .args(std::env::args_os().skip(1))
         .env_remove(KEY_GIVEN)
         .env_remove(START_COUNTED)
-        .env_remove(OWN_BUILD);
+        .env_remove(OWN_BUILD)
+        .env_remove(QUEUE_RECORD_SAID);
+    let record = record.filter(|record| !record.is_empty() && node.queue_record.is_none());
+    // A name not whole from the root is refused as a flag, and here is
+    // said and left out: a build from before the flag read past it, and
+    // a node kept down for it before its start is counted could be
+    // mended by no take.
+    match record {
+        Some(record) if Path::new(&record).is_absolute() => {
+            let mut said = std::ffi::OsString::from("--queue-record=");
+            said.push(record);
+            again.arg(said);
+        }
+        Some(record) => tell!(
+            "mycelium: this node is told of no queue's record: {} isn't named whole from the \
+             root, as its unit's {QUEUE_RECORD_SAID} must name it",
+            Path::new(&record).display()
+        ),
+        None => {}
+    }
     if let Some(own) = own.filter(|own| !own.is_empty() && node.own_build.is_none()) {
         let mut said = std::ffi::OsString::from("--own-build=");
         said.push(own);
@@ -7012,6 +7091,39 @@ mod tests {
         };
         assert_eq!(says(false), Some(false), "a start line without says none");
         assert_eq!(says(true), Some(true), "and one with does");
+    }
+
+    #[test]
+    fn a_node_is_told_of_the_queue_s_record_another_account_keeps() {
+        let told = |words: &[&str]| match Command::try_parse_from(
+            [["mycelium", "node"].as_slice(), words].concat(),
+        )
+        .map(|asked| asked.action)
+        {
+            Ok(Some(Action::Node(node))) => node.queue_record().map_err(|why| why.to_string()),
+            Ok(_) => panic!("{words:?} is no node"),
+            Err(error) => panic!("{words:?} is no node: {error}"),
+        };
+        assert_eq!(
+            told(&["--queue-record", "/run/queue/queue.json"]),
+            Ok(Some(std::path::PathBuf::from("/run/queue/queue.json"))),
+            "a node is told of the record by its file"
+        );
+        assert_eq!(
+            told(&["--queue-record", ""]),
+            Ok(None),
+            "a unit naming no file tells it of none"
+        );
+        assert_eq!(told(&[]), Ok(None), "and untold, it is told of none");
+        // Read from wherever the node was started, such a file is never
+        // there, and its room would take none with nothing said at start.
+        for part in ["queue.json", "./jobs/queue.json", " "] {
+            let refused = told(&["--queue-record", part]).expect_err("a part of a name");
+            assert!(
+                refused.contains("whole from the root") && refused.contains(part),
+                "a file not named whole from the root is refused by name: {refused}"
+            );
+        }
     }
 
     #[test]
