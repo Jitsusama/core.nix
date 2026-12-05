@@ -361,8 +361,10 @@ pub enum Frame {
     Start {
         /// Which ask, so its answer finds it.
         ask: u64,
-        /// What to start.
-        start: Start,
+        /// What to start, boxed as a machine is: a start was the largest
+        /// thing a frame held whole, so a frame was as large as a start
+        /// and grew with each field one gained.
+        start: Box<Start>,
     },
     /// Put a steer into a session's inbox on the other end's machine.
     Steer {
@@ -4079,12 +4081,12 @@ impl<S: Store> End<S> {
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start } if self.starts_for_a_sibling() => {
-                self.answer(ask, start);
+                self.answer(ask, *start);
             }
             Frame::Start { ask, start } if self.hears_a_worker() => {
                 self.answer_gate(ask, &start);
             }
-            Frame::Start { ask, start } => self.answer(ask, start),
+            Frame::Start { ask, start } => self.answer(ask, *start),
             Frame::Steer {
                 ask,
                 address,
@@ -4966,7 +4968,10 @@ impl<S: Store> End<S> {
         }
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
-            Asked::Start(start) | Asked::Reopen(start) => Frame::Start { ask: id, start },
+            Asked::Start(start) | Asked::Reopen(start) => Frame::Start {
+                ask: id,
+                start: Box::new(start),
+            },
             Asked::Steer(steer) => Frame::Steer {
                 ask: id,
                 address: steer.address,
@@ -16984,15 +16989,20 @@ mod tests {
             .map(|_| ())
         });
         let (_far_reading, mut far_writing) = tokio::io::split(far);
-        let start: Start =
-            serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
-                .expect("a start");
+        // Read from the line an end of any build writes, and written
+        // back under the same names: a frame holds its start boxed,
+        // which the line never shows.
+        let line = r#"{"Start":{"ask":1,"start":{"work":{},"command":["pi"],"carries":true}}}"#;
+        let start: Frame = serde_json::from_str(line).expect("a start's line");
+        let said = serde_json::to_value(&start).expect("a frame is said");
+        assert_eq!(
+            (&said["Start"]["ask"], &said["Start"]["start"]["command"]),
+            (&json!(1), &json!(["pi"])),
+            "a start is written as it is read"
+        );
         says(
             &mut far_writing,
-            &[
-                Frame::Hello(realm("kestrel").hello()),
-                Frame::Start { ask: 1, start },
-            ],
+            &[Frame::Hello(realm("kestrel").hello()), start],
         )
         .await;
         // The end asks its node what this machine is too, which isn't
@@ -18147,7 +18157,7 @@ mod tests {
     /// the dialler's, the message `message`, then a start, a steer, an
     /// update, a run, a carry and an end the person asks, as 1 to 6.
     fn a_workers_frames(quest: &str, message: &str) -> Vec<Frame> {
-        let start: Start =
+        let start: Box<Start> =
             serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
         let presence = |session: &str, body: Value| Frame::Presence {
             session: session.to_owned(),
@@ -24429,11 +24439,10 @@ mod tests {
                 living: Some(Vec::new()),
             },
         ];
-        frames.extend(
-            (1..)
-                .zip(starts)
-                .map(|(ask, start)| Frame::Start { ask, start }),
-        );
+        frames.extend((1..).zip(starts).map(|(ask, start)| Frame::Start {
+            ask,
+            start: Box::new(start),
+        }));
         says(&mut far_writing, &frames).await;
         let mut lines = BufReader::new(far_reading).lines();
         let mut answers = BTreeMap::new();
@@ -30105,6 +30114,7 @@ mod tests {
             serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
                 .expect("a start");
         let mut frames = tern_opening(Some(declares(costs)));
+        let start = Box::new(start);
         frames.push(Frame::Start { ask: 1, start });
         let asked = 1 + also.len();
         frames.extend(also);

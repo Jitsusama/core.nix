@@ -2629,9 +2629,11 @@ keeps apart as it keeps a worker's word, so a carry waiting for its
 handover to reach that machine reads it there, and no deletion waits
 on either end for the other. A quest an end speaks of that isn't
 marked is refused whole; what it said is kept, the quests it named,
-1,024 at most, and what it holds of each one's handover, 10,000 files
-at most, and heard at the first look after the mark is made, since
-that end says nothing twice. An ask is answered only for a file under
+1,024 at most, and what it holds of their handovers, 10,000 files in
+all at most, and heard at the first look after the mark is made,
+since that end says nothing twice; what it says it holds between the
+mark and that look is kept for it the same way. An ask is answered
+only for a file under
 the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
 refused of a quest, once a link, of 1,024 at most. A file half
@@ -2640,12 +2642,49 @@ link is made again, as any file crossing in pieces is. Neither end
 takes the other's word that its machine has handed over: what a
 machine holds beyond a carry's handover is never said between them,
 so an end that took the word would let the machine go with its other
-files untaken. An end on a
+files untaken.
+
+The taking end holds a marked quest's handover to what a scratch
+folder named for sharing may hold, so no room fills another's disk
+and what was taken can be shared on. It takes only a file it asked
+for, and stages no piece of a file said to hold more than 512 MiB.
+It takes no file that would leave the quest's handover on
+its machine, every machine's folder of it counted, holding more than
+10,000 files or 4 GiB, each other file of the quest begun on the
+link and still asked counted by the length it is to hold. And it
+hears of no more than 10,000 files of the handover named on one
+link. Past any of these, or where its handover can't be measured,
+the quest is refused whole for the rest of that link: nothing more
+of it is taken or asked, and the log says why once. A link made
+again hears it afresh. The pieces staged of a room's files are held
+to sixteen files, or as many as are asked at once, as a worker's
+are. A file sent unasked is said once a link for its quest. So is
+a piece that ends past the length it says its file is to hold, or
+that says another length than the file's first piece on the link
+did: it is dropped, the length the first said being the one the
+file was weighed by, and nothing else of the quest is refused for
+it, since an end whose file is written as it crosses sends such a
+piece, then says the file anew and is asked for it from its start.
+
+A room's file is taken as a worker's is in three more ways. It lands
+as a file nobody may run, whatever mode that end says. A file named
+at a path longer than a worker may write is not asked for, said once
+a link for its quest. And a file that twice doesn't hold what its
+hash says is only logged, so no name that end chose reaches a
+session as mycelium's word. Unlike a worker's, a file that end
+wrote again apart from the copy here is taken over that copy on
+either end, never merged with it or put beside it: the folder is
+that end's alone to write, a copy beside is counted by no bound
+here, and its name would be told to sessions. Taking a quest's
+handover up from a room
+moves nothing aside: what this machine and its home left in that
+handover stays where a carry reads it.
+
+An end on a
 build before this one shares nothing with another worker and lets go
-what one says of a quest. Three things this leaves as they are: a
+what one says of a quest. Two things this leaves as they are: a
 machine whose hostname differs from the name its link gives it hands
-nothing over so; the taking end bounds what it takes of a marked
-quest's handover only by its disk; and a taking end that held no
+nothing over so; and a taking end that held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker.
 
