@@ -22684,6 +22684,66 @@ mod tests {
         );
     }
 
+    // A second of looks lies between a mark made and the look that
+    // finds it, and a leaving room goes on writing its handover: what
+    // it said it holds in that second was heard as of a quest marked,
+    // while its shares weren't yet, so the files it named were let go
+    // and never asked for. It is kept for that look as what it said
+    // before the mark is.
+    #[test]
+    fn a_worker_beside_speaking_between_a_mark_and_the_next_look_is_heard_at_that_look() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        left_in_scratch(&skiff, QUEST, "handover/skiff/done", b"done\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("tern hears");
+        }
+        carry(far.look().expect("tern looks"), &mut far, &mut near);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/done").as_deref(),
+            Some(&b"done\n"[..]),
+            "what skiff said it holds after the mark, before tern looked, is asked for"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "with what it said it holds before the mark"
+        );
+    }
+
+    // The quests a room beside names are its own to choose, 1,024 of
+    // them, and what it said it holds of each unmarked one was kept to
+    // 10,000 files a quest: ten million a link, in this end's memory,
+    // for a room that agreed to nothing. It is kept to what one
+    // handover may hold, over all the quests that room names.
+    #[test]
+    fn a_worker_keeps_no_more_of_what_a_worker_beside_it_holds_than_one_handover_may() {
+        let (skiff, tern) = skiff_handing_over();
+        skiff.places.give("tern", UNCARRIED).expect("given");
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        let files = (0..MOST_FILES)
+            .map(|nth| {
+                let key = format!("scratch/handover/skiff/{nth}.jsonl");
+                (key, held_as(b"its talk\n"))
+            })
+            .collect();
+        let quest = QUEST.to_owned();
+        far.hear(Say::Holds { quest, files }).expect("tern hears");
+        let holds = |beside: &Beside| beside.holds.values().map(BTreeMap::len).sum::<usize>();
+        let kept = far.beside.as_deref().map(holds);
+        assert_eq!(
+            kept.and_then(|kept| u64::try_from(kept).ok()),
+            Some(MOST_FILES),
+            "what tern keeps of both quests skiff names is one handover's files"
+        );
+    }
+
     /// What tern asks for on hearing `says` as skiff's.
     fn asked_on_hearing(far: &mut Exchange, says: Vec<Say>) -> BTreeSet<(String, String)> {
         let mut asked = Vec::new();
@@ -22935,6 +22995,379 @@ mod tests {
             readme(&tern, QUEST),
             None,
             "with nothing else of the quest beside it"
+        );
+    }
+
+    /// Tern's end of a link with skiff, a worker beside it whose
+    /// [`QUEST`] it holds the mark for, once skiff said it shares the
+    /// quest's handover and holds each of `keys` there as its talk;
+    /// and the files tern asked for on hearing so.
+    fn marked_hearing(
+        (skiff, tern): (&Machine, &Machine),
+        keys: &[String],
+    ) -> (Exchange, BTreeSet<(String, String)>) {
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        let (_, mut far) = beside(skiff, tern);
+        let held = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: keys
+                .iter()
+                .map(|key| (key.clone(), held_as(b"its talk\n")))
+                .collect(),
+        };
+        let asked = asked_on_hearing(&mut far, vec![handover_alone(QUEST), held]);
+        (far, asked)
+    }
+
+    /// Skiff's talk, sent whole as file `key` of [`QUEST`].
+    fn talk_sent(key: &str) -> Say {
+        Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: held_as(b"its talk\n"),
+            body: Some(STANDARD.encode(b"its talk\n")),
+            mode: None,
+        }
+    }
+
+    /// A whole piece of skiff's session file, at `at` of a file it says
+    /// is to hold `len` bytes.
+    fn piece_sent(at: u64, len: u64) -> Say {
+        piece_of(LEFT, at, len)
+    }
+
+    /// A whole piece of skiff's file `key` of [`QUEST`], at `at` of a
+    /// file it says is to hold `len` bytes.
+    fn piece_of(key: &str, at: u64, len: u64) -> Say {
+        let whole = usize::try_from(PIECE).expect("a piece's length fits");
+        Say::Piece {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: held_as(b"its talk\n"),
+            at,
+            len,
+            body: STANDARD.encode(vec![7_u8; whole]),
+            mode: None,
+        }
+    }
+
+    /// How much tern has staged of skiff's session file.
+    fn session_staged(far: &Exchange) -> Option<u64> {
+        let hash = content(b"its talk\n").hash;
+        far.pieces.staged_to(QUEST, LEFT, &hash)
+    }
+
+    /// The lines the log was told since `before` that say tern's end
+    /// takes nothing more of a handover from a worker beside it.
+    fn refused_past(before: usize) -> Vec<String> {
+        crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("so nothing more of"))
+            .cloned()
+            .collect()
+    }
+
+    /// Leaves `files` files of `len` bytes each, none of them written
+    /// to this disk, in skiff's folder of [`QUEST`]'s handover on
+    /// `tern`, as an earlier carry left them.
+    fn left_standing(tern: &Machine, files: u64, len: u64) {
+        let folder = tern.places.scratch.join(QUEST).join("handover/skiff");
+        fs::create_dir_all(&folder).expect("made");
+        for nth in 0..files {
+            let file = fs::File::create(folder.join(format!("{nth}.bin")));
+            let sized = file.and_then(|file| file.set_len(len));
+            sized.expect("sized");
+        }
+    }
+
+    // A room holds seats, and its disk is theirs. What it took of a
+    // carry's handover from a room beside it was bounded only by that
+    // disk, so a room could fill another's a file at a time. It is held
+    // to what a scratch folder named for sharing may hold, as the room
+    // that named it was: past that the quest is refused whole, said
+    // once, and nothing more of it is asked on that link.
+    #[test]
+    fn a_worker_takes_no_handover_past_what_a_shared_folder_may_hold() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        left_standing(&tern, MOST_FILES, 0);
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl"),
+            None,
+            "a file past as many as a handover may hold here isn't written"
+        );
+
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        left_standing(&tern, MOST_BYTES / LARGEST_FILE, LARGEST_FILE);
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        assert_eq!(
+            asked,
+            BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]),
+            "tern asks for the file skiff says it holds"
+        );
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl"),
+            None,
+            "a file that takes the handover here past what one may hold isn't written"
+        );
+        let more = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(
+                "scratch/handover/skiff/later.jsonl".to_owned(),
+                held_as(b"more\n"),
+            )]),
+        };
+        let asked = asked_on_hearing(&mut far, vec![more, talk_sent(LEFT)]);
+        assert!(
+            asked.is_empty(),
+            "and nothing more of the quest is asked on this link: {asked:?}"
+        );
+        let refused = refused_past(before);
+        assert!(
+            refused.len() == 1 && refused[0].contains(&format!("{MOST_BYTES} bytes")),
+            "the log says once what the handover would have come to: {refused:?}"
+        );
+    }
+
+    // A file is counted toward what a handover may hold from its first
+    // piece, by the length it is to hold: counted only once written, a
+    // room beside could begin any number of files that each fit and
+    // together don't.
+    #[test]
+    fn a_worker_counts_what_a_worker_beside_it_began_toward_what_a_handover_may_hold() {
+        const OTHER: &str = "scratch/handover/skiff/other.jsonl";
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        left_standing(&tern, MOST_BYTES / LARGEST_FILE - 1, LARGEST_FILE);
+        let both = [LEFT.to_owned(), OTHER.to_owned()];
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &both);
+        assert_eq!(asked.len(), 2, "tern asks for both files: {asked:?}");
+        asked_on_hearing(&mut far, vec![piece_sent(0, LARGEST_FILE)]);
+        assert_eq!(
+            session_staged(&far),
+            Some(PIECE),
+            "a file that fits with what stands here is begun"
+        );
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![piece_of(OTHER, 0, 2 * PIECE)]);
+        let hash = content(b"its talk\n").hash;
+        assert_eq!(
+            far.pieces.staged_to(QUEST, OTHER, &hash),
+            None,
+            "one that doesn't fit with the first, still crossing, isn't"
+        );
+        let refused = refused_past(before);
+        assert_eq!(refused.len(), 1, "and the log says so once: {refused:?}");
+    }
+
+    // Each piece says how long its file is to be, and is staged as it
+    // comes: a room beside could say any length, or another with each
+    // piece, and so stage a file without end. No piece of a file
+    // longer than one may be is staged, nor one that says another
+    // length than the file's first did.
+    #[test]
+    fn a_worker_stages_no_file_from_a_worker_beside_it_past_its_size_or_its_first_word() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![piece_sent(0, LARGEST_FILE + 1)]);
+        assert_eq!(
+            session_staged(&far),
+            None,
+            "no piece of a file longer than one may be is staged"
+        );
+        let refused = refused_past(before);
+        assert!(
+            refused.len() == 1 && refused[0].contains(&format!("{LARGEST_FILE} bytes")),
+            "and the log says so once: {refused:?}"
+        );
+
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        // What earlier links left staged of files no ask awaits goes
+        // as another begins, as a worker's does, so a room's pieces
+        // fill no more of this disk than sixteen files.
+        for nth in 0..WORKER_CROSSINGS {
+            let key = format!("scratch/handover/skiff/left-{nth}.jsonl");
+            let hash = content(b"its talk\n").hash;
+            let staged = far.pieces.stage(QUEST, &key, &hash, 0, 2 * PIECE, b"begun");
+            staged.expect("staged");
+        }
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![piece_sent(0, 3 * PIECE)]);
+        assert_eq!(
+            session_staged(&far),
+            Some(PIECE),
+            "the first piece of a file within its size is staged"
+        );
+        let staged = far.pieces.files().expect("what is staged is read");
+        assert_eq!(
+            staged.len(),
+            1,
+            "and what no ask awaits of sixteen files staged before it goes: {staged:?}"
+        );
+        asked_on_hearing(&mut far, vec![piece_sent(PIECE, u64::MAX)]);
+        assert_eq!(
+            session_staged(&far),
+            Some(PIECE),
+            "a piece that says another length than the first did isn't"
+        );
+        let refused = refused_past(before);
+        assert!(
+            refused.len() == 1 && refused[0].contains("another length"),
+            "and the log says so once: {refused:?}"
+        );
+    }
+
+    // A room asks for each file it takes, so one sent unasked is no
+    // answer to it: taken, a room beside could write what this one
+    // never weighed.
+    #[test]
+    fn a_worker_takes_no_file_of_a_handover_it_didnt_ask_a_worker_beside_it_for() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, asked) = marked_hearing((&skiff, &tern), &[]);
+        assert!(asked.is_empty(), "skiff named no file, so none is asked");
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT), talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl"),
+            None,
+            "a file tern didn't ask for isn't written"
+        );
+        let unasked = refused_beside(before);
+        assert!(
+            unasked.len() == 1 && unasked[0].contains("didn't ask for"),
+            "and the log says so once: {unasked:?}"
+        );
+    }
+
+    // Each file named is one this end would ask for and keeps in mind
+    // until it does, so a room beside that names files without end
+    // would fill this one's memory. A handover may hold only so many
+    // where it is shared, and one named as more is refused whole.
+    #[test]
+    fn a_worker_asks_nothing_of_a_handover_named_as_more_files_than_one_may_hold() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let keys: Vec<String> = (0..=MOST_FILES)
+            .map(|nth| format!("scratch/handover/skiff/{nth}.jsonl"))
+            .collect();
+        let before = crate::lines::said().len();
+        let (_far, asked) = marked_hearing((&skiff, &tern), &keys);
+        assert!(
+            asked.is_empty(),
+            "nothing is asked of a handover named as more than {MOST_FILES} files: {} asked",
+            asked.len()
+        );
+        let refused = refused_past(before);
+        assert!(
+            refused.len() == 1 && refused[0].contains(&format!("{MOST_FILES} files")),
+            "and the log says so once: {refused:?}"
+        );
+    }
+
+    // A room is a machine others may administer, so a file of its
+    // handover lands as a worker's does: as one nobody may run,
+    // whatever mode it says.
+    #[test]
+    fn a_file_from_a_worker_beside_it_lands_as_one_nobody_may_run() {
+        use std::os::unix::fs::PermissionsExt;
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        let mut sent = talk_sent(LEFT);
+        if let Say::File { mode, .. } = &mut sent {
+            *mode = Some(0o6755);
+        }
+        asked_on_hearing(&mut far, vec![sent]);
+        let landed = tern.places.scratch.join(QUEST);
+        let landed = fs::metadata(landed.join("handover/skiff/session.jsonl"));
+        let mode = landed.expect("skiff's file landed").permissions().mode();
+        assert_eq!(
+            mode & 0o7111,
+            0,
+            "it lands as one nobody may run, whatever mode skiff said: {mode:o}"
+        );
+    }
+
+    // What a room beside sends is its own folder of a handover, so
+    // nothing else this machine holds of that handover moves for it:
+    // moved aside whole, as a folder taken up from a home is, this
+    // machine's own handover and its home's left where a carry reads
+    // them.
+    #[test]
+    fn a_handover_taken_from_a_worker_beside_moves_nothing_held_of_it_aside() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        left_in_scratch(&tern, QUEST, "handover/tern/session.jsonl", b"its own\n");
+        left_in_scratch(&tern, QUEST, "handover/kestrel/session.jsonl", b"home's\n");
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        asked_on_hearing(&mut far, vec![talk_sent(LEFT)]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/tern/session.jsonl").as_deref(),
+            Some(&b"its own\n"[..]),
+            "tern's own folder of the handover stays where it was"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/kestrel/session.jsonl").as_deref(),
+            Some(&b"home's\n"[..]),
+            "and so does the one its home left"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "and skiff's file lands beside them"
+        );
+    }
+
+    // A room beside names its files, so what it names never reaches
+    // this machine's sessions as mycelium's word: a file of its that
+    // twice doesn't hold what its hash says is only logged.
+    #[test]
+    fn a_worker_beside_its_file_names_never_reach_this_machines_sessions() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let (mut far, _) = marked_hearing((&skiff, &tern), &[LEFT.to_owned()]);
+        let mut off = talk_sent(LEFT);
+        if let Say::File { body, .. } = &mut off {
+            *body = Some(STANDARD.encode(b"other\n"));
+        }
+        let before = crate::lines::said().len();
+        asked_on_hearing(&mut far, vec![off.clone()]);
+        let _ = far.hear(off);
+        let told = far.findings();
+        assert!(
+            told.is_empty(),
+            "no session is told of a file in a room's words: {told:?}"
+        );
+        let logged = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("twice not holding what its hash says"))
+            .count();
+        assert_eq!(logged, 1, "its miss is only logged");
+    }
+
+    // A path a worker may not write for its length is one this end
+    // would fail to stage or write, so a room beside that names one
+    // isn't asked for it, and the rest of its handover is.
+    #[test]
+    fn a_worker_asks_a_worker_beside_it_for_no_file_at_a_path_longer_than_it_may_write() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let long = format!(
+            "scratch/handover/skiff/{}.jsonl",
+            "n".repeat(WORKER_NAME + 1)
+        );
+        let before = crate::lines::said().len();
+        let (_far, asked) = marked_hearing((&skiff, &tern), &[long, LEFT.to_owned()]);
+        assert_eq!(
+            asked,
+            BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]),
+            "only the file at a path a worker may write is asked for"
+        );
+        let refused = refused_beside(before);
+        assert!(
+            refused.len() == 1 && refused[0].contains("longer than a worker may write"),
+            "and the log says so once: {refused:?}"
         );
     }
 
