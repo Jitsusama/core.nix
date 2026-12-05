@@ -1188,7 +1188,16 @@ hearing the other end is said at the next look:
   ended at an end and the other says it ended there too, or no longer
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
-  again, its record left as it is. An end that names it live after
+  again, its record left as it is. Where the README that ended it is
+  one a worker given the quest to write wrote, taken as its writing
+  is, the end stops sharing it the same but takes none of its scratch
+  away, and the log says whose writing ended it and where the scratch
+  is: a worker may end a quest it was given to write, never have that
+  machine's files of it swept at its word. The ended README may cross
+  on before the share stops, and another machine sharing the quest,
+  hearing it ended from a machine of the person's, still takes its own
+  scratch away.
+  An end that names it live after
   that brings it back, as reopening it there does, unless its README's
   changes are this machine's alone: one only this machine wrote, as a
   laptop away while the quest ended holds, is no newer than the one

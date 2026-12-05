@@ -1969,6 +1969,26 @@ impl Exchange {
             .is_some_and(|theirs| theirs.ended.contains(id) || !theirs.quests.contains(id))
     }
 
+    /// Stops sharing quest `id`, ended here and at the other end, once
+    /// its scratch here is taken away ([`Self::swept`]), saying whether
+    /// it stopped. One a worker's README ended ([`Ledger::ended_by`])
+    /// stops at once with none of its scratch here taken away, said with
+    /// where that is: a worker given a quest to write may end it, never
+    /// have this machine's files of it swept at its word.
+    fn stops_ended(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
+        let why = match &ledgers.look(id)?.ended_by {
+            Some(worker) => format!(
+                "was ended by what {worker}, a worker, wrote of it, with none of its scratch \
+                 here taken away, which is {}",
+                self.places.scratch.join(id).display()
+            ),
+            None if self.swept(id) => format!("has ended here and on {}", self.other),
+            None => return Ok(false),
+        };
+        self.stop(ledgers, id, &why)?;
+        Ok(true)
+    }
+
     /// Takes ended quest `id`'s scratch away on this machine, as
     /// concluding it did where it ended, saying whether it is gone, but
     /// for this machine's own copies moved aside in it before it was
@@ -2283,9 +2303,7 @@ impl Exchange {
         let mut passed_over = BTreeSet::new();
         for id in quests {
             let ended = self.places.ended(&id);
-            if ended && self.has_ended_there(&id) && self.swept(&id) {
-                let why = format!("has ended here and on {}", self.other);
-                self.stop(&ledgers, &id, &why)?;
+            if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
                 continue;
             }
             if decide && self.spent_here(&ledgers, &id)? {
@@ -3976,6 +3994,12 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
             Whole::As(Settled::Take) => {
                 let written = quest.write(&shared, body, mode)?;
+                if self.worker && key == README {
+                    // Whether its README, now this end's, says the quest
+                    // ended, so its end takes no scratch away here.
+                    let ends = body.is_some_and(|body| has_ended(&String::from_utf8_lossy(body)));
+                    held.ledger.ended_by = ends.then(|| self.other.clone());
+                }
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
                     self.journey_taken(id, &mut held.ledger, theirs, text);
