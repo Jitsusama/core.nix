@@ -1084,6 +1084,45 @@ mod tests {
         assert!(sessions(handover).is_empty(), "and it is carried no more");
     }
 
+    // 259FDF08's b71a7cd9 (1), from council 000066: a session whose id
+    // holds a control character started and was then refused its mark,
+    // so the next carry started it again.
+    #[test]
+    fn a_done_file_whose_session_no_mark_is_named_for_starts_nothing() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        write_done(handover, "s-first");
+        fs::write(
+            handover.join("s\u{1b}odd.done.json"),
+            "{\"session\": \"s\\u001bodd\", \"trees\": []}",
+        )
+        .expect("a done file");
+        let refused = unstarted(handover).expect_err("none is carried beside it");
+        assert!(
+            refused.contains("s\\u{1b}odd.done.json") && !refused.contains('\u{1b}'),
+            "it is named, escaped, to be moved away: {refused}"
+        );
+    }
+
+    // The mark is named for the session a done file says, and looked
+    // for at the name the done file is filed under: where the two
+    // differ no mark ever stood for it, so every carry started it.
+    #[test]
+    fn a_done_file_filed_under_another_sessions_name_starts_nothing() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        fs::write(
+            handover.join("s-filed.done.json"),
+            "{\"session\": \"s-said\", \"trees\": []}",
+        )
+        .expect("a done file");
+        let refused = unstarted(handover).expect_err("it is not carried");
+        assert!(
+            refused.contains("s-filed.done.json") && refused.contains("s-said"),
+            "it is named, with the session it says: {refused}"
+        );
+    }
+
     #[test]
     fn a_session_carried_again_after_it_started_is_carried_again() {
         let handover = tempfile::tempdir().expect("a handover");
