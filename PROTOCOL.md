@@ -9730,7 +9730,8 @@ it started),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
-receptor's `counts`, and the `networks` it joined. A session's `quest`
+receptor's `counts` and how many units are `wanted` of it, and the
+`networks` it joined. A session's `quest`
 is the quest it works on, a field like any other; a cell is known by its
 name alone. A builder is no cell: the machines' network names it among
 its `builders`, and it is a `builder` record. A cell is heard when its
@@ -9967,7 +9968,7 @@ can't read as the source `murmur`, `refused`.
 
 The `receptor` kind holds each receptor of this machine, keyed by the
 source it senses, as [Receptors](#receptors) says; its live fields are
-`state`, `read_at` and `counts`.
+`state`, `read_at`, `counts` and `wanted`.
 
 The `forage` kind holds each forage of this machine's cells, keyed by
 the cell's address, as [Forages](#forages) says; its live fields are
@@ -10174,7 +10175,7 @@ and events under Feeding. It holds counts and times alone, never what was read:
 
 | Field | What it is |
 | --- | --- |
-| `source` | `slack`, `mail`, `calendar`, `calls`, `reviews`, `github` or `messages` |
+| `source` | `slack`, `mail`, `calendar`, `calls`, `reviews`, `github` or `messages`; or `changes` or a source a table of senses says, as below |
 | `realm` | the realm it senses for, which must be the node's |
 | `state` | `reading`, `quiet`, `failing` or `off` |
 | `since` | when the process keeping it began saying so |
@@ -10210,6 +10211,52 @@ some processes' starts from other accounts, is `off`, and one that read
 nothing for three of its rounds is `failing`. Each record is heard at
 its `read_at`, and says the `machine` it runs on.
 
+A receptor may also be of `changes`, or of a source its node's table
+of senses says (`sources`, under [Sensing](#sensing)): a name of 1 to
+16 lowercase letters, read by the one rule a unit's source is. Three
+names no source goes by, so no table says one and no receptor is of
+one: `sensed`, the name the tray rests under in the same folder, whose
+file a record of it would be written over, and `mycelium` and `node`,
+which the node itself speaks as, so a receptor of either would be a
+cell named as its node is.
+`receptors say` writes a record of any other such name, since the
+program that runs it reads no table. The node serves one only where it
+is `changes` or the table it read as it started says it, and leaves
+any other out, as it does every one until it has read its table. One
+left out once the table is read is said in the node's log, a line a
+source for as long as its record stays, since its reader would else
+make its rounds unseen. Of these receptors the node holds at most 17,
+the 16 sources a table may say and `changes`, the first by name, so
+files put in the folder under other names hold it to no more. Such a
+receptor reads for what cells want and counts nothing for its person:
+the table of which sources speak may name none of them, so it never
+signals, and it feeds no cell an item.
+
+A table may say a source one of the seven is named for, as `slack`.
+Its receptor is then both: the one that counts for its person, speaks
+and feeds, and the one cells' senses of the source are read by. One
+program says it and reads for the cells, writing the one file.
+
+A record the node serves says `wanted` where the node knows it: how
+many units of the cover are of its source, counted by the node as it
+serves the record. It is the node's word alone: `wanted` is no field
+of a receptor's file, so a file that says one is malformed and left
+out. A receptor whose `wanted` is 0 is one no cell of its machine
+wants anything of, which `mycelium cells` says as `wanted by no cell`,
+so a receptor that reads for nobody shows as that in its own record.
+The count is of what cells want, whether or not anything reads that
+cover, and says nothing of what the receptor feeds.
+
+`wanted` is absent where the node knows no count, which isn't that no
+cell wants the source: of a receptor whose source no sense is read
+for, as each of the seven is unless the table says a source by its
+name; until the node has gathered its cells' senses once; and once
+its gatherings have stopped for a minute, when every sense is lowered,
+until one is made again. `mycelium cells` then says nothing of what is
+wanted. The records' watchers, and the cells', are told as the count
+moves or comes to be known or unknown; what waits on the receptors'
+files, the signals and the feeding, isn't.
+
 #### Signals
 
 When more is asked of its person, a receptor's node says so on the
@@ -10226,13 +10273,20 @@ Which sources may speak is the person's table, named by `mycelium node
 --stimuli FILE` and shaped `{"say": ["github", "slack"]}`. The file is
 taken only where no account but root could change it, walked link by
 link as `--declared` is, or within the Nix store. A table unnamed,
-refused or naming a source the node doesn't know leaves every source
+refused or naming anything but those seven sources, `changes` and a
+source a table of senses says among them, leaves every source
 silent. The node reads it once, as it starts, so a changed table takes
 its restart.
 
 Only the node speaks as a receptor, and a name reads as a receptor's
-when the part before its `@` is a source's name once case, digits,
-punctuation and spaces are set aside, or holds anything outside ASCII.
+when the part before its `@` is a name a receptor may be of once case,
+digits, punctuation and spaces are set aside: one of the seven
+sources', `changes`, or any 1 to 16 letters a table of senses could
+say, which leaves only `mycelium` and `node`, the names the node
+itself speaks as. A name holding anything outside ASCII reads as one
+too. A receptor of `changes` or of a source a table of senses says
+never speaks, and its cell's name is read so all the same, so nobody
+else speaks as it.
 A client's message from any name with `@` in it is refused, and so is a
 crossing from another realm's node that names a receptor. A link never
 carries a receptor's message and refuses one it is handed. The node
@@ -10713,7 +10767,9 @@ A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32
 lowercase letters, digits and `-`, a letter first, so it is a part of
 a path and a term's value both. `changes` is the node's own, and no
-table says it.
+table says it; nor does one say `sensed`, `mycelium` or `node`, which
+no source goes by, since no receptor could be of one
+([Receptors](#receptors)).
 
 The table is the person's file and is still held to bounds, so of one
 grown by a fault a node keeps no more than these: at most 16

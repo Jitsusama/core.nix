@@ -154,6 +154,14 @@ fn receptor_said(receptor: &Cell) -> String {
             counts.hour, counts.today, counts.addressed
         );
     }
+    match receptor.wanted {
+        Some(0) => said.push_str(" · wanted by no cell"),
+        Some(1) => said.push_str(" · 1 unit wanted"),
+        Some(wanted) => {
+            let _ = write!(said, " · {wanted} units wanted");
+        }
+        None => {}
+    }
     unmarked(&said)
 }
 
