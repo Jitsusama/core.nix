@@ -10095,6 +10095,67 @@ mod tests {
         );
     }
 
+    // The council on the first cut: a gate's bundle past what a worker is
+    // sent, which the worker sent here itself, was withheld back from it.
+    // Its word that it holds the bundle comes before this machine holds
+    // the file, so the ledger kept none of it, and its wait for this
+    // machine to hold what it sent never ended.
+    #[test]
+    fn a_large_bundle_a_worker_sent_is_said_held_back_to_it() {
+        const STRAY: &str = "stray.tar";
+        let (skiff, tern) = given_to_tern();
+        let handover = |machine: &Machine| machine.places.scratch.join(QUEST).join(HANDOVER);
+        fs::create_dir_all(handover(&skiff)).expect("made");
+        let stray = fs::File::create(handover(&skiff).join(STRAY)).expect("made");
+        stray.set_len(WORKER_LARGEST + 1).expect("sized");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        gate_written(&tern, QUEST, "request.json", "{\"repo\":\"a\"}\n");
+        let bundle = vec![b'b'; usize::try_from(WORKER_LARGEST).expect("fits") + 1];
+        fs::write(gate_path(&tern, QUEST, "gate.bundle"), &bundle).expect("written");
+
+        let mut near = skiff
+            .exchange(&tern)
+            .for_worker()
+            .gating(Some(gates_for(&skiff, "tern\n")));
+        let mut far = tern.exchange(&skiff);
+        near.watch.hear_anything();
+        far.watch.hear_anything();
+        let heard = |end: &mut Exchange, says: Vec<Say>| -> Vec<Say> {
+            let hear = |say| end.hear(say).expect("heard");
+            says.into_iter().flat_map(hear).collect()
+        };
+        let mut to_far = near.look().expect("looks");
+        let mut to_near = far.look().expect("looks");
+        // A bundle of this size crosses in some 260 pieces.
+        for _ in 0..2_000 {
+            if to_far.is_empty() && to_near.is_empty() {
+                break;
+            }
+            (to_near, to_far) = (heard(&mut far, to_far), heard(&mut near, to_near));
+        }
+        talk(&mut near, &mut far);
+
+        assert_eq!(
+            fs::metadata(gate_path(&skiff, QUEST, "gate.bundle"))
+                .map(|taken| taken.len())
+                .ok(),
+            Some(WORKER_LARGEST + 1),
+            "the bundle is taken"
+        );
+        let ledger = tern.places.ledgers().read(QUEST).expect("read");
+        let said = ledger.theirs.get("skiff").cloned().unwrap_or_default();
+        let key = format!("scratch/{HANDOVER}/gates/{GATED}/gate.bundle");
+        assert_eq!(
+            said.get(&key).and_then(|state| state.hash.clone()),
+            Some(content(&bundle).hash),
+            "and the worker hears it is held here, though it is past what a worker is sent"
+        );
+        assert!(
+            !handover(&tern).join(STRAY).exists(),
+            "while a file as large that no carry names stays here"
+        );
+    }
+
     /// The id of the lend these tests' workers ask for.
     const LENT: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
