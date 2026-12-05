@@ -246,6 +246,26 @@ QtObject {
                         + " drawn, at most 2 a turn, 3 more given to keys",
                         "2@timer 2@102 of 4 at most 2 undrawn past 3 given to keys"]]]);
 
+        // The arrow Joel holds lands on a run already turning: its first
+        // share wrapped, every turn under the key wraps nothing, and the
+        // run takes the rest once the key is quiet.
+        const late = stood(["a", "b", "c", "d", "e"], [], 2);
+        WrapAhead.ask(late.run, "typing", late.ways, "undrawn");
+        late.step();
+        const before = late.wrapped.slice();
+        late.keyed = true;
+        late.step();
+        late.fire();
+        late.fire();
+        const under = late.wrapped.slice();
+        late.keyed = false;
+        late.fire();
+        late.stepAll();
+        Expect.same("a key come once a run has wrapped a share is given every turn under it",
+            [before, under, late.wrapped, late.gave,
+                late.ends.map(end => end.reported.split(" undrawn")[1])],
+            [["a", "b"], ["a", "b"], ["a", "b", "c", "d", "e"], 1, [" past 3 given to keys"]]);
+
         // An arrow held longer than a run's bound of turns leaves the run
         // whole: a turn given to a key is none of those the bound counts.
         const held = stood(["a", "b"], [], 2);

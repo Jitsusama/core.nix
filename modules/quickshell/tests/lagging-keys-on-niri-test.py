@@ -285,5 +285,5 @@ def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell:
     mark = shell.mark()
     answered = shell.as_account(hold).strip()
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
-    logged = launcher_on_niri.logged_since(shell, mark)
-    assert "agents wrapQuietFor refused" in logged, f"the refusal wasn't written: {logged}"
+    # Waited for, since the shell's log may reach its file a moment after the call answers.
+    logged_until(shell, mark, re.compile(r"(agents wrapQuietFor refused)"))

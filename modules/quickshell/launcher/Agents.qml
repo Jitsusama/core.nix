@@ -711,9 +711,12 @@ Provider {
                 console.info("launcher: agents wrapQuietFor refused, as this shell doesn't report");
                 return "refused";
             }
+            // What it was is said too, so a case reads the quiet the shell
+            // began with, which nothing else tells it.
+            const was = provider.wrapQuiet;
             provider.wrapQuiet = ms > 0 ? ms : WrapAhead.QUIET;
             provider.wrapQuietFrom = ms > 0 ? KeyTimes.now() : -Infinity;
-            return `quiet for ${provider.wrapQuiet} ms`;
+            return `quiet for ${provider.wrapQuiet} ms, from ${was}`;
         }
     }
     // Stands in for a frame niri doesn't send, and is no time judged: two

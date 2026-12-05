@@ -4955,6 +4955,8 @@ def wrap_quiet_for(shell: Shell, ms: int) -> str:
 
 # A quiet no case outlasts, in milliseconds: an hour.
 QUIET_HELD = 3_600_000
+# The shell's own quiet, in milliseconds (WrapAhead.js's QUIET), which it begins with.
+QUIET_OWN = 250
 
 
 def wrapped_of(ended: str) -> tuple[int, int]:
@@ -4986,7 +4988,10 @@ def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
     launcher_on_niri.warmed(shell)
     try:
         arrived_shut(shell, partial(lay, "BROOK", "Brook Quest", listening))
-        assert wrap_quiet_for(shell, QUIET_HELD) == f"quiet for {QUIET_HELD} ms"
+        held = wrap_quiet_for(shell, QUIET_HELD)
+        assert held == f"quiet for {QUIET_HELD} ms, from {QUIET_OWN}", (
+            f"the shell didn't begin with its own quiet, or didn't hold it open: {held}"
+        )
         since = shell.mark()
         shell.as_account(shell.ipc("toggle"))
         try:
@@ -5010,7 +5015,9 @@ def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
             # Marked again, so the run's end is one that came once the quiet was set back.
             since = shell.mark()
             back = wrap_quiet_for(shell, 0)
-            assert back.startswith("quiet for "), f"the quiet wasn't set back: {back}"
+            assert back == f"quiet for {QUIET_OWN} ms, from {QUIET_HELD}", (
+                f"the quiet wasn't set back to the shell's own: {back}"
+            )
             shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
         finally:
             shell.close_launcher()
