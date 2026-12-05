@@ -1,5 +1,5 @@
 use disk_guard::desktop::patient;
-use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all};
+use disk_guard::freezer::{Freeze, Freezer, Session, thaw_all, thaw_by};
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -545,6 +545,11 @@ fn a_kept_dial_that_failed_is_named_when_the_fresh_one_outlasts_the_patience_too
     let why = answer.expect_err("a fresh dial still held connected");
     let named = "within its patience; the dial before it failed: the bus went";
     assert!(why.ends_with(named), "the failure not named: {why}");
+    // The fresh dial still held is the same condition, said the same
+    // way, so what tells a reason once until it changes tells it once.
+    let again = session.frozen(UNIT);
+    let said = again.expect_err("a fresh dial still held connected");
+    assert_eq!(said, why, "one condition said two ways");
     let dials = dialled.load(Ordering::SeqCst);
     assert_eq!(dials, 2, "not dialled afresh once");
     let fresh_dials = freshly.load(Ordering::SeqCst);
@@ -562,6 +567,77 @@ fn thawing_all_thaws_every_scope_the_guard_made_and_says_which() {
     let calls = told.calls();
     assert!(calls.contains(&format!("thaw {UNIT}")), "{calls:?}");
     assert!(calls.contains(&format!("thaw {other}")), "{calls:?}");
+}
+
+#[test]
+fn a_dial_that_failed_at_once_is_named_when_the_next_outlasts_the_patience() {
+    // The dial before is the last that failed, whether it was kept or
+    // failed within its call, so its word is the one said.
+    let (still, stays) = mpsc::channel();
+    let (held, holds) = held_dial(stays, Err(failure("still held")), refused);
+    let (gone, _) = failing();
+    let first = Mutex::new(Some(gone));
+    let dial = move || {
+        let gone = first.lock().unwrap().take();
+        if let Some(gone) = gone {
+            gone()
+        } else {
+            held()
+        }
+    };
+    let mut session = Session::by(dial);
+    let gone = session.frozen(UNIT).expect_err("a bus gone connected");
+    assert!(gone.contains("the bus went"), "not why it failed: {gone}");
+    let late = session.frozen(UNIT);
+    let why = late.expect_err("a dial past its patience connected");
+    let named = "within its patience; the dial before it failed: the bus went";
+    assert!(why.ends_with(named), "the failure not named: {why}");
+    let dials = holds.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "the held dial not dialled once");
+    drop(still);
+}
+
+/// How long a slow bus takes to answer its dial: past the guard's
+/// patience, and short of a command's patiences by more than a busy
+/// host's lateness.
+const SLOW_DIAL: Duration = Duration::from_secs(3);
+
+#[test]
+fn a_thaw_waits_on_a_bus_slower_than_one_patience() {
+    // Nothing takes up a dial a command gave up on, so a command waits
+    // on its one dial a few patiences, and a bus slow to shake hands on a
+    // nearly full machine still thaws.
+    let (connection, told) = manager(&[UNIT]);
+    told.units.lock().unwrap().insert(UNIT.to_owned(), "frozen");
+    let answers = once(connection);
+    let slow = move || {
+        std::thread::sleep(SLOW_DIAL);
+        answers()
+    };
+    let thawed = thaw_by(slow).expect("a bus slower than a patience not waited on");
+    assert_eq!(thawed, [UNIT]);
+    assert_eq!(told.calls(), [format!("thaw {UNIT}")]);
+}
+
+#[test]
+fn a_thaw_whose_dial_fails_says_why_without_dialling_again() {
+    let (dial, dialled) = failing();
+    let why = thaw_by(dial).expect_err("a dial that failed connected");
+    assert!(why.contains("the bus went"), "not why it failed: {why}");
+    let dials = dialled.load(Ordering::SeqCst);
+    assert_eq!(dials, 1, "a failed dial dialled again");
+}
+
+/// A dial that fails at once, as a bus gone would, with a count of its
+/// dials.
+fn failing() -> (Dial, Arc<AtomicU32>) {
+    let dials = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&dials);
+    let dial: Dial = Box::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Err(failure("the bus went"))
+    });
+    (dial, dials)
 }
 
 #[test]

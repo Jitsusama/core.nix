@@ -502,12 +502,15 @@ or launchd, and [`home.nix`][2] the account's.
   is kept for the next call to wait on rather than dial again, so at
   most one runs and a bus slow to answer is taken up once it does. One
   kept that failed is dialled afresh, as its failure may be long past,
-  and named if the fresh one runs out its patience too, as it may be
-  the only word of why the bus won't connect. Every bus the guard
+  and named whenever a patience runs out until a dial connects, as it
+  may be the only word of why the bus won't connect, and one condition
+  read two ways would be told at every step. Every bus the guard
   dials is dialled so (`src/dial.rs`): the notice's session bus, the
   system bus it reads the power profile from, and `disk-guard thaw`'s,
-  so a bus that takes the socket and never answers holds none of them
-  past a patience. A step puts the rest
+  so a bus that takes the socket and never answers holds the guard's
+  no longer than a patience. The command waits on its one dial five,
+  as nothing takes up a dial it gave up on, and a person thaws when
+  the machine is slowest. A step puts the rest
   owed off again, keeping when each was first put off, so past the
   first two silences a step makes two spent asks at most, and no count
   of units that never answer, nor a step come late, can hold a writer

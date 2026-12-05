@@ -34,11 +34,15 @@ pub fn system_bus() -> zbus::Result<Connection> {
 /// waited on no longer than a call's patience. One still under way when
 /// the wait runs out is kept, for the next connect to wait on in turn
 /// rather than dial again: at most one runs, and a bus slow to answer is
-/// taken up once it does.
+/// taken up once it does. What the last dial that failed said is kept
+/// until one connects, and said with every patience run out since,
+/// so one condition reads the same at every call, and each guard that
+/// tells a reason once until it changes tells it once.
 pub struct Dialler {
     bus: &'static str,
     dial: Dial,
     dialling: Option<Dialling>,
+    failed: Option<String>,
 }
 
 impl Dialler {
@@ -52,29 +56,47 @@ impl Dialler {
             bus,
             dial: Arc::new(dial),
             dialling: None,
+            failed: None,
         }
+    }
+
+    /// A connection, waited on `patiences` patiences at most, for a
+    /// command that ends after it: nothing takes up what it keeps, so it
+    /// waits on its one dial under way a patience at a time, as the
+    /// guard's next calls would. A dial that fails isn't dialled again.
+    pub fn connect_within(&mut self, patiences: u32) -> Result<Connection, String> {
+        let mut connected = self.connect();
+        for _ in 1..patiences {
+            if connected.is_ok() || self.dialling.is_none() {
+                break;
+            }
+            connected = self.connect();
+        }
+        connected
     }
 
     /// A connection, waited on one patience at most. A kept dial that
     /// failed, or ended without an answer, may have done so long before,
     /// and says nothing of the bus now, so a fresh dial takes what is left
     /// of the patience both share; if that one runs it out too, what the
-    /// kept one said is said with it, as it may be the only word of why
-    /// the bus won't connect.
+    /// last one that failed said is said with it, as it may be the only
+    /// word of why the bus won't connect.
     pub fn connect(&mut self) -> Result<Connection, String> {
         let by = Instant::now() + crate::desktop::PATIENCE;
         let bus = self.bus;
-        let mut before = None;
         if let Some(kept) = self.dialling.take() {
             match kept.recv_timeout(by.saturating_duration_since(Instant::now())) {
-                Ok(Ok(connection)) => return Ok(connection),
+                Ok(Ok(connection)) => {
+                    self.failed = None;
+                    return Ok(connection);
+                }
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     self.dialling = Some(kept);
-                    return Err(unconnected(bus, None));
+                    return Err(unconnected(bus, self.failed.as_deref()));
                 }
-                Ok(Err(error)) => before = Some(format!("the dial before it failed: {error}")),
+                Ok(Err(error)) => self.failed = Some(format!("the dial before it failed: {error}")),
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    before = Some(format!("the dial before it {ENDED}"));
+                    self.failed = Some(format!("the dial before it {ENDED}"));
                 }
             }
         }
@@ -85,12 +107,22 @@ impl Dialler {
             .spawn(move || answered.send(dial()))
             .map_err(|error| format!("{bus} wasn't dialled: {error}"))?;
         match answer.recv_timeout(by.saturating_duration_since(Instant::now())) {
-            Ok(connected) => connected.map_err(|error| error.to_string()),
+            Ok(Ok(connection)) => {
+                self.failed = None;
+                Ok(connection)
+            }
+            Ok(Err(error)) => {
+                self.failed = Some(format!("the dial before it failed: {error}"));
+                Err(error.to_string())
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 self.dialling = Some(answer);
-                Err(unconnected(bus, before.as_deref()))
+                Err(unconnected(bus, self.failed.as_deref()))
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(format!("{bus}'s dial {ENDED}")),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                self.failed = Some(format!("the dial before it {ENDED}"));
+                Err(format!("{bus}'s dial {ENDED}"))
+            }
         }
     }
 }
