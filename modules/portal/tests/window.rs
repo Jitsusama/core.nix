@@ -1,0 +1,210 @@
+//! The portal as Joel runs it: the command itself, on a pseudo-terminal,
+//! against a node standing in and a cell that is a shell. What's read is
+//! the screen a terminal would show, held as the portal holds a cell's.
+
+mod support;
+
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+use alacritty_terminal::event::Event as Said;
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use portal::cell::{Joined, Size};
+use portal::frame::Frame;
+use portal::keys;
+use serde_json::json;
+use support::{Folder, StandIn, cell, start};
+use test_pace::Timed;
+
+const PORTAL: &str = env!("CARGO_BIN_EXE_portal");
+const SIZE: Size = Size {
+    columns: 80,
+    rows: 24,
+    square: (0, 0),
+};
+/// How long an idle host may take over any one step.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The portal running in a terminal of the test's own.
+struct Running {
+    terminal: Joined,
+    said: Receiver<Said>,
+    node: StandIn,
+    /// Its home, which holds no theme, so it draws by what terminals
+    /// agree on.
+    _home: Folder,
+}
+
+/// Runs `portal gate room` against a node whose one session's cell is
+/// joined by a shell running `script`.
+fn running(script: &str) -> Running {
+    let node = start(
+        json!([
+            cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+            cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
+        ]),
+        json!({"held": "h1", "here": true, "attach": ["sh", "-c", script]}),
+    );
+    let home = Folder::new();
+    let words: Vec<String> = [
+        "env",
+        &format!("HOME={}", home.0.display()),
+        "XDG_CONFIG_HOME=",
+        PORTAL,
+        "--socket",
+        &node.socket.display().to_string(),
+        "gate",
+        "room",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let (tell, said) = mpsc::channel();
+    let terminal = Joined::start(&words, SIZE, move |event| {
+        let _ = tell.send(event);
+    })
+    .expect("the portal starts");
+    Running {
+        terminal,
+        said,
+        node,
+        _home: home,
+    }
+}
+
+impl Running {
+    fn rows(&self) -> Vec<String> {
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        self.terminal.draw(&mut frame);
+        (0..SIZE.rows).map(|row| frame.row_text(row)).collect()
+    }
+
+    /// Waits until the screen reads as `reads` says it should.
+    fn until(&self, what: &str, reads: impl Fn(&[String]) -> bool) -> Vec<String> {
+        let started = Timed::start();
+        loop {
+            let rows = self.rows();
+            if reads(&rows) {
+                return rows;
+            }
+            assert!(
+                started.within(PATIENCE),
+                "the screen never showed {what}: {rows:#?}: it {}",
+                started.said(PATIENCE)
+            );
+            // What the portal asks of its terminal is answered, as a
+            // terminal answers it.
+            if let Ok(Said::PtyWrite(answer)) = self.said.recv_timeout(Duration::from_millis(50)) {
+                self.terminal.write(answer.into_bytes());
+            }
+        }
+    }
+
+    fn press(&self, code: KeyCode, modifiers: KeyModifiers) {
+        let key = Event::Key(KeyEvent::new(code, modifiers));
+        let bytes = keys::typed(&key, self.terminal.mode()).expect("a key the terminal sends");
+        self.terminal.write(bytes);
+    }
+
+    fn type_in(&self, words: &str) {
+        for letter in words.chars() {
+            self.press(KeyCode::Char(letter), KeyModifiers::NONE);
+        }
+    }
+
+    /// Waits for the portal to end, and gives the code it ended with.
+    fn ended(&self) -> Option<i32> {
+        let started = Timed::start();
+        loop {
+            if let Ok(Said::ChildExit(status)) = self.said.recv_timeout(Duration::from_millis(50)) {
+                return status.code();
+            }
+            assert!(
+                started.within(PATIENCE),
+                "the portal never ended: {:#?}: it {}",
+                self.rows(),
+                started.said(PATIENCE)
+            );
+        }
+    }
+}
+
+#[test]
+fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
+    let running = running("echo the held cell; cat");
+    let rows = running.until("the cell over the line", |rows| {
+        rows[0] == "the held cell" && rows[23].contains("Gate on a Room")
+    });
+    assert_eq!(
+        rows[23], " \u{2192} Gate on a Room \u{b7} moving",
+        "the line under the cell"
+    );
+
+    running.type_in("typed here");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("what was typed, said back by the cell", |rows| {
+        rows[1] == "typed here" && rows[2] == "typed here"
+    });
+
+    running
+        .node
+        .say
+        .send(json!({"changed": [{"key": "cell:MIRROR", "standing": "needs-you"}]}))
+        .expect("the stand-in hears");
+    running.until("a cell elsewhere needing him", |rows| {
+        rows[23].ends_with("\u{25cf} 1 needs you")
+    });
+
+    // Escape is the cell's; Shift+Escape stops the typing.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.type_in(":q");
+    running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(0), "closing it isn't a failure");
+}
+
+#[test]
+fn it_ends_when_the_join_does_and_says_a_join_that_failed() {
+    let running = running("echo going; exit 7");
+    assert_eq!(running.ended(), Some(1), "a join that failed ended it well");
+    let rows = running.until("why it ended", |rows| {
+        rows.iter().any(|row| row.contains("ended with 7"))
+    });
+    assert!(
+        rows.iter().any(|row| row.contains("mycelium cells GATE01")),
+        "nothing to try was said: {rows:#?}"
+    );
+}
+
+/// Runs the portal with no terminal, and gives its code and what it said.
+fn typed_blind(words: &[&str]) -> (Option<i32>, String) {
+    let ran = Command::new(PORTAL)
+        .args(words)
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the portal runs");
+    (
+        ran.status.code(),
+        String::from_utf8_lossy(&ran.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn it_refuses_a_line_it_can_t_open_a_window_for() {
+    for (words, why) in [
+        (&[][..], "portal takes a cell to open"),
+        (&["--sideways", "gate"][..], "--sideways"),
+        (&["gate", "--realm"][..], "--realm takes a value"),
+        (
+            &["--socket", "/nowhere.sock", "gate"][..],
+            "draws on a terminal",
+        ),
+    ] {
+        let (code, said) = typed_blind(words);
+        assert_eq!(code, Some(64), "{words:?} ended otherwise: {said}");
+        assert!(said.contains(why), "{words:?} said: {said}");
+    }
+}
