@@ -920,6 +920,24 @@ fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
 }
 
+/// Whether `id` is shaped as the mesh writes a message's id, and no
+/// longer than [`ID_MOST`].
+fn mesh_shaped(id: &str) -> bool {
+    id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// A waiting message's `id` as a line says it: whole where the mesh
+/// could have written it, so a search for the id finds each line of
+/// its story, and otherwise cut as any word another end says is, and
+/// said to be cut, so two that begin alike aren't read as one.
+fn id_said(id: &str) -> String {
+    if mesh_shaped(id) {
+        id.to_owned()
+    } else {
+        format!("{} (cut from {} bytes)", cut(id), id.len())
+    }
+}
+
 /// A frame this end can't read but the link can carry on past, by its
 /// kind.
 #[derive(Debug, PartialEq, Eq)]
@@ -2409,13 +2427,14 @@ impl<S: Store> End<S> {
     }
 
     /// Why a worker's message `id`, signed `from`, waits, by no more
-    /// of either than is shown of any word another end says: a worker
-    /// says what it likes, and one that waits may be large.
+    /// of its sender than is shown of any word another end says, and
+    /// by its id as [`id_said`] says one: a worker says what it likes,
+    /// and one that waits may be large.
     fn without_presence(&self, id: &str, from: &str) -> String {
         format!(
             "{} said {} as {}, which holds no presence through it",
             self.other,
-            cut(id),
+            id_said(id),
             cut(from)
         )
     }
@@ -2424,13 +2443,15 @@ impl<S: Store> End<S> {
     /// time out isn't taken, where `session`, living through `machine`
     /// or here, answers to that name: it waited on for a session of
     /// the worker's kept without the name, to tell, and none came.
-    /// Said so, since its sender's presence may well stand.
+    /// Said so, since its sender's presence may well stand. It says
+    /// who holds the name as its time is found up, the first such the
+    /// reading lists, which isn't to say that one held it all along.
     fn taken_since(&self, id: &str, from: &str, session: &str, machine: Option<&str>) -> String {
         format!(
-            "{} said {} as {}, which {} {} answers to, and no session of its was kept \
-             without that name within {} s of it",
+            "{} said {} as {}, which {} {} answers to now, and no session of its was \
+             kept without that name within {} s of it",
             self.other,
-            cut(id),
+            id_said(id),
             cut(from),
             cut(session),
             machine.map_or_else(
@@ -5067,7 +5088,7 @@ fn refused_to(
 /// quoted only where it is shaped as the mesh writes ids.
 fn refusal_told(here: &str, other: &str, id: &str, from: &str, to: &str) -> Option<Draft> {
     let group = Group::new(format!("peer.{}", to.to_ascii_lowercase())).ok()?;
-    let id = if id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    let id = if mesh_shaped(id) {
         id
     } else {
         "with an id the mesh doesn't write"

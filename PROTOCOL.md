@@ -832,9 +832,10 @@ Three seams shape a link:
   waits on, within its time, until a session of the worker's is kept
   without that name, so whichever judges it first, a look or that
   presence, its refusal is then told. Where none is so kept within
-  its time it is let go untold, and this node's log names the
-  session that holds the name; where the name comes free first, it
-  is kept once a session of the worker's lists the name. When one is
+  its time it is let go untold, and this node's log names a session
+  that holds the name if one still does; where the name comes free
+  first, it is judged as its sender's once a session of the worker's
+  lists the name within that time. When one is
   refused for a name another session answers to, each session there
   kept without it is told,
   once for each such name while the link stands: a finding from
