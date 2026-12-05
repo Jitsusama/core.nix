@@ -6843,17 +6843,22 @@ unless the connection's process ran below a hold the node still
 keeps, as found when it last presented: a hold starts its program
 again in place, as the same session on a new connection, so there the
 presence stands, and the leases the node wrote for it (below), until
-a process below that hold presents or the hold ends. The same session
+a process below that hold presents or the hold ends or parks, since a
+parked hold runs no program to start again. The same session
 presenting there takes both over as they stand, its leases reading as
 they did until it says its own; another session presenting there ends
-them; and the hold's end, which the node looks for as what it holds
-changes and each minute, lets them go. No timer does. A process below
+them, whether or not its own presence is then taken; and the hold's
+end or its park, which the node looks for as what it holds changes
+and each minute, lets them go, though a look that can't read what is
+held ends nothing. No timer does. A process below
 another hold, or below none, neither ends what stands nor may be that
 session, and a watch of a session that only stands is refused. One
 that closes while another connection from its hold still holds a
 session is let go, since a program a session starts by hand is none
-its hold starts again; so is one below no hold.
-Until then the session is read as the node wrote it, whatever file
+its hold starts again; the node can't tell which of the two is the
+hold's own, so where both close it is the last that stands. One below
+no hold is let go too.
+Until the node lets it go the session is read as it wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
 holds, so a link that runs apart from the node, as one another

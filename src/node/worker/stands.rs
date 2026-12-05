@@ -6,36 +6,42 @@
 //! came back. So where the closing connection's process ran in a hold
 //! this node still keeps, what it held stands: until a process in that
 //! hold presents, when the same session takes it over as it stands and
-//! another ends it, or until the hold ends. No timer lets it go, and a
+//! another ends it, or until the hold ends or parks, since a parked
+//! hold runs no program to start again. No timer lets it go, and a
 //! session in no hold is let go as its connection closes.
 
 use std::collections::HashSet;
+use std::fs;
 use std::path::Path;
 
 use super::super::Shared;
 use super::{Holdings, Present};
 use crate::store::Store;
 
-/// The wake files of the holds kept in `held` whose holders run, as
-/// each names its hold to a presence ([`super::own::wake_of`]).
+/// The wake files of the holds kept in `held` whose holders run and
+/// which aren't parked, as each names its hold to a presence
+/// ([`super::own::wake_of`]): those that may start a program again.
 fn living(held: &Path) -> HashSet<String> {
     crate::hold::held(held)
         .iter()
+        .filter(|one| !one.parked)
         .filter_map(|one| crate::hold::wake(held, &one.id).to_str().map(str::to_owned))
         .collect()
 }
 
 impl Holdings {
-    /// Lets go each session that stands whose hold has ended, as what
-    /// is held here changes and each minute after, since a holder that
-    /// ended without letting its hold go says nothing. Nothing is read
-    /// where none stands.
+    /// Lets go each session that stands whose hold has ended or
+    /// parked, as what is held here changes and each minute after,
+    /// since a holder that ended without letting its hold go says
+    /// nothing. Nothing is read where none stands, and a held folder
+    /// that can't be read ends nothing, since every hold would read as
+    /// gone.
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         let standing: Vec<(u64, i32, Option<String>)> = (self.lock().connections.iter())
             .filter(|(_, connection)| connection.stands)
             .map(|(id, connection)| (*id, connection.pid, connection.wake.clone()))
             .collect();
-        if standing.is_empty() {
+        if standing.is_empty() || fs::read_dir(&shared.held).is_err() {
             return;
         }
         let living = living(&shared.held);
@@ -53,7 +59,7 @@ impl Holdings {
             if let Some(session) = stood.let_go() {
                 said!(
                     "a worker's presence of {session}, which stood since its connection \
-                     closed, is let go: the hold it ran in has ended"
+                     closed, is let go: the hold it ran in has ended or parked"
                 );
             }
         }
@@ -79,7 +85,7 @@ impl<S: Store> Present<'_, S> {
 
     /// What becomes of what this connection holds as it closes: it
     /// stands where the hold its process ran in, as its last presence
-    /// was told, still lives, and is let go otherwise. The hold is the
+    /// was told, still lives unparked, and is let go otherwise. The hold is the
     /// one found while the process ran, since a process that has ended
     /// is in none. And it stands only where no other connection from
     /// that hold holds a session still: a program its hold's session
