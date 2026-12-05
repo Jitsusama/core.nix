@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::github::{SCHEMA, UNREADABLE, UNSEEN};
-use crate::model::{Change, Checks, ChecksState, GitHubChange, Review};
+use crate::github::{Asked, SCHEMA, UNREADABLE, UNSEEN, parse};
+use crate::model::{Change, Checks, ChecksState, GitHubChange, Review, Through};
 
 const NOW: u64 = 1_800_000_000;
 
@@ -519,5 +519,76 @@ fn a_change_mycelium_would_refuse_is_left_out_and_no_more_are_named_than_it_keep
         ),
         (Some("kestrel-co/tool#1"), Some("kestrel-co/tool#200")),
         "the newest weren't the ones named"
+    );
+}
+
+#[test]
+fn only_what_a_refresh_writes_of_a_repository_it_cant_see_is_left_out() {
+    let owners = Owners::of(DECLARED, "work");
+    let gone = [Asked {
+        key: "github:kestrel-co/gone".to_owned(),
+        owner: "kestrel-co".to_owned(),
+        name: "gone".to_owned(),
+    }];
+    let answer = serde_json::json!({
+        "data": { "r0": null },
+        "errors": [{
+            "type": "NOT_FOUND",
+            "path": ["r0"],
+            "message": "Could not resolve to a Repository with the name 'kestrel-co/gone'."
+        }]
+    });
+    let asking = numbered(
+        "kestrel-co/tool",
+        12,
+        change("asking", NOW - 60, &["jsama"]),
+    );
+    let read = [("github:kestrel-co/tool", vec![asking])];
+    for through in [Through::App, Through::Gh] {
+        let (_, unread) = parse(&answer, &gone, through);
+        let unread: Vec<&str> = unread.iter().map(String::as_str).collect();
+        assert_eq!(
+            told(&seen(&read, &unread), &owners, &login(), NOW).state,
+            State::Reading,
+            "what a refresh writes of one it can't see read as one that failed: {unread:?}"
+        );
+    }
+    // GitHub words a refusal's reason, so one that only ends as an unseen
+    // repository's does is still a refresh that failed.
+    let ends_so = format!(
+        "github:kestrel-co/other: {UNREADABLE}: the query was refused; GitHub's App {UNSEEN}"
+    );
+    assert_eq!(
+        told(&seen(&read, &[&ends_so]), &owners, &login(), NOW).state,
+        State::Failing,
+        "a reason that only ends as an unseen repository's does was left out"
+    );
+}
+
+#[test]
+fn with_none_of_its_repositories_read_one_it_cant_see_fails_the_refresh() {
+    let owners = Owners::of(DECLARED, "work");
+    let unseen = format!("github:kestrel-co/gone: {UNREADABLE}: GitHub's App {UNSEEN}");
+    // Another realm's repository was read, and none of this one's.
+    let elsewhere = [(
+        "github:jsama/own",
+        vec![change("theirs", NOW - 60, &["jsama"])],
+    )];
+    let nothing_read = seen(&elsewhere, &[&unseen]);
+    assert_eq!(
+        told(&nothing_read, &owners, &login(), NOW).state,
+        State::Failing,
+        "a realm with every repository unseen read as quiet, as if nothing waited"
+    );
+    let said: Vec<String> = receptor("/nix/store/x-mycelium/bin/mycelium")
+        .arguments(&nothing_read, NOW, 4242)
+        .into_iter()
+        .map(|word| word.into_string().expect("words"))
+        .collect();
+    assert!(
+        !said
+            .iter()
+            .any(|word| word == "--owner" || word == "--item"),
+        "it named changes with none read, clearing those mycelium kept: {said:?}"
     );
 }
