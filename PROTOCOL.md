@@ -1519,7 +1519,9 @@ nothing is said back to the worker. The ask is the link's alone: a
 link made again withholds the file until it is named again, unless
 the worker has said it holds the file as this end does, which it can
 say once it was named, having the file or not. A wait for the worker
-still names it `withheld` while it crosses. A file within a git clone
+still names it `withheld` while it crosses, unless it is of the
+handover of a quest the worker was given only to read, which a wait
+for it leaves out uncounted and unnamed. A file within a git clone
 under a shared folder or among the record's attachments, or in a
 shared folder that is one, is sent no end for a `Want`, and a `Name`
 of one is refused as one the link doesn't carry: a clone crosses as
@@ -2217,7 +2219,8 @@ says nothing new of it then.
 `mycelium share QEST-... --to <machine> --wait` returns only once that
 machine's node holds the quest, so a session started there after finds
 all it needs. It counts every file of the record and of the named
-scratch this end holds, and the README of each quest above it, named by
+scratch this end holds, but those a wait for a worker leaves out as
+said below, and the README of each quest above it, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't
@@ -2246,7 +2249,15 @@ the quest was offered:
   shared and `waited` its seconds. A wait for a worker counts no
   scratch file withheld from it for its size, in `files` or as lacking,
   and names up to 20 of those it doesn't hold as `withheld`, with the
-  size they pass, in bytes, as `larger_than`;
+  size they pass, in bytes, as `larger_than`. A wait for a worker
+  given the quest only to read counts nothing of its handover and no
+  attachment larger than 256 KiB either, in `files` or as lacking,
+  and names none of them as `withheld`: the handover holds the
+  carries of the seats that write the quest, and what a reader reads
+  of its attachments, a brief, a rows file or a map, is smaller.
+  Every other file is counted for it as for any worker. The link
+  sends such a worker both kinds all the same, so its wait may end
+  before they have crossed;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the
