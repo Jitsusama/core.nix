@@ -277,8 +277,9 @@ struct Read {
     /// Why its source wasn't there as it was read, as [`absent`] says.
     absent: Option<String>,
     /// When the first of its talks served only as still open passes
-    /// its day, in milliseconds since the epoch; taken out before what
-    /// was read is kept.
+    /// its day, in milliseconds since the epoch. No file changes then,
+    /// so the talks are read again then ([`changed_or_passed`]); it is
+    /// taken out before what was read is kept.
     passes: Option<i64>,
 }
 
@@ -350,7 +351,9 @@ fn read_there(kind: &str, source: &Source) -> Read {
 /// [`JUDGED_EACH`] written before those. Each is one record keyed
 /// `<ADDRESS>/<id>` of its address, its id and its whole lines, in the
 /// order they were written; a line still being written is left for the
-/// next read, and one that isn't JSON is passed over.
+/// next read, and one that isn't JSON is passed over. It says when the
+/// first of those served only as still open passes its day
+/// ([`Read::passes`]).
 fn read_talks(kind: &str, inboxes: &Path) -> Read {
     let addresses = match fs::read_dir(inboxes) {
         Ok(addresses) => addresses,
@@ -384,11 +387,15 @@ fn read_talks(kind: &str, inboxes: &Path) -> Read {
             .collect();
         talks.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| other.1.cmp(&one.1)));
         let older = talks.split_off(talks.len().min(TALKS_EACH));
-        let open = older
+        let open: Vec<_> = older
             .into_iter()
             .take(JUDGED_EACH)
             .filter(|(heard, _, path)| still_open(path, *heard))
-            .take(OPEN_EACH);
+            .take(OPEN_EACH)
+            .collect();
+        let day = i64::try_from(crate::steer::FOLLOWED_FOR.as_millis()).unwrap_or(i64::MAX);
+        let passing = open.iter().map(|(heard, ..)| heard.saturating_add(day));
+        read.passes = passing.chain(read.passes).min();
         for (heard, id, path) in talks.into_iter().chain(open) {
             // One removed since it was listed is no longer a talk.
             let Ok(text) = fs::read_to_string(&path) else {
@@ -983,14 +990,34 @@ fn wall() -> u128 {
     UNIX_EPOCH.elapsed().map_or(0, |now| now.as_millis())
 }
 
-/// Waits for a change to reach `changed`. Answers whether to read
+/// The longest one wait for a talk's day runs before the clock is read
+/// again: a timer stands still while the machine sleeps and follows no
+/// setting of the clock, so it is trusted no longer than this.
+const DAY_LOOKED_AT: Duration = Duration::from_secs(60);
+
+/// Waits for a change to reach `changed`, or for `passes`, the moment a
+/// talk served as still open passes its day ([`Read::passes`]) by the
+/// clock `now` reads, which no change says. Answers whether to read
 /// again: not once nothing watches any more.
 async fn changed_or_passed(
     changed: &mut mpsc::UnboundedReceiver<()>,
-    _passes: Option<i64>,
-    _now: impl Fn() -> u128,
+    passes: Option<i64>,
+    now: impl Fn() -> u128,
 ) -> bool {
-    changed.recv().await.is_some()
+    let Some(passes) = passes else {
+        return changed.recv().await.is_some();
+    };
+    let passes = u128::try_from(passes).unwrap_or(0);
+    loop {
+        let left = u64::try_from(passes.saturating_sub(now())).unwrap_or(u64::MAX);
+        // A moment more, so the clock read after it finds the day past.
+        let left = Duration::from_millis(left.saturating_add(1)).min(DAY_LOOKED_AT);
+        match tokio::time::timeout(left, changed.recv()).await {
+            Ok(heard) => return heard.is_some(),
+            Err(_) if now() >= passes => return true,
+            Err(_) => {}
+        }
+    }
 }
 
 /// Waits until `folder` may have been made, as something changing in the

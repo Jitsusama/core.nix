@@ -7266,7 +7266,11 @@ bounds, and one just answered, the newest written, is served still.
 An open talk is not served once 120 or more are written after it in
 its inbox, or once 20 newer than it, past the newest 20, are open
 too. The inboxes are watched to any depth, so a talk is heard as
-its session writes each line, in an inbox made since.
+its session writes each line, in an inbox made since. No file changes
+as a talk passes its day, so the talks are read again as the first of
+those served only as still open does, and it is served no more: at
+that moment, or within a minute of it where the machine slept or its
+clock was set meanwhile.
 
 ### Receptors
 
