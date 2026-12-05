@@ -161,10 +161,20 @@ struct Unfollowed {
     talks: Vec<(String, String)>,
     /// The reading these were last judged by.
     judged: Option<u64>,
-    /// Whether the telling that opens a link is still owed, the
-    /// reading of presence as this one opened having come up short
-    /// ([`End::send_follow`]).
+    /// Whether the telling that opens a link is still owed
+    /// ([`End::send_follow`]): the reading of presence as this one
+    /// opened came up short or failed, or the other end, no worker by
+    /// its way in, had yet to say what would have it told
+    /// ([`Homed::tells_talks`]).
     opening: bool,
+    /// Whether the last reading a look asked for to judge these by
+    /// failed outright, which the log says once.
+    unread: bool,
+    /// Of each talk this end couldn't write a reply in, how many
+    /// running, and when it is next asked for at the soonest
+    /// ([`End::keep_replies`]). Each is a talk this machine has open,
+    /// as those kept are.
+    unwritten: BTreeMap<(String, String), (u32, tokio::time::Instant)>,
 }
 
 impl Unfollowed {
@@ -973,6 +983,25 @@ impl Homed {
                 (self.here, self.there),
                 (Here::Worker, There::Unheard | There::Worker)
             )
+    }
+
+    /// Whether this end tells the other, no worker by its way in, the
+    /// talks it follows ([`End::send_follow`]): the other made this
+    /// machine, or this machine is no worker by what it declares, or
+    /// the other has said it is none. A machine that declares itself a
+    /// worker drops the word from another that does
+    /// ([`End::refused_of_worker`]), and the names of a room's talks
+    /// are no sibling's to hear. So where either has yet to say what
+    /// it is the telling waits for that word, rather than go on a
+    /// guess. One that `hears` no facts never says what it is, and
+    /// stands as declaring nothing from its hello on
+    /// ([`There::opening`]), which is no word of its own: it is told
+    /// only by the first two.
+    const fn tells_talks(&self, hears: bool) -> bool {
+        self.made
+            || matches!(self.here, Here::Unjudged | Here::Lasting)
+            || matches!(self.there, There::Lasting)
+            || (hears && matches!(self.there, There::Nothing))
     }
 
     /// Whether this end keeps no more than [`stubs::MOST_FROM`] of the
@@ -3801,11 +3830,7 @@ impl<S: Store> End<S> {
                     following.follow(talks);
                 }
             }
-            Frame::Replies(replies) => {
-                if let Some(inboxes) = &self.inboxes {
-                    self.kept(&replies.id, steers::keep(inboxes, &replies));
-                }
-            }
+            Frame::Replies(replies) => self.keep_replies(&replies),
             Frame::HandedOver => self.heard_handed_over(),
             Frame::Started { ask, reply } => self.started(ask, reply),
         }
@@ -6075,8 +6100,92 @@ impl<S: Store> End<S> {
         None
     }
 
+    /// Keeps what the other end carried of a talk in this end's copy
+    /// ([`steers::keep`]), and has the talk asked for again
+    /// ([`Self::follow_again`]) where the copy still ends short of
+    /// what came: the reply began past its end, or couldn't be
+    /// written. The other end has moved on past what it sent, so the
+    /// talk would else go silent for as long as the link stood, and
+    /// where the reply was its last the person would never see how it
+    /// ended. While the writing in a talk fails, the next ask for it
+    /// waits a look, then two, doubling to [`UNSETTLED_LOOKS_MOST`], so
+    /// a disk that stays full costs no ask and no line each second.
+    /// Counted by the talk, so one that writes neither clears another's
+    /// wait nor is held back by it.
+    fn keep_replies(&mut self, replies: &Replies) {
+        let Some(inboxes) = self.inboxes.as_deref() else {
+            return;
+        };
+        let kept = steers::keep(inboxes, replies);
+        // One this machine never opened, or has open no more, is no
+        // talk to ask for.
+        let has = crate::steer::replies(inboxes, &replies.address, &replies.id)
+            .filter(|talk| talk.is_file())
+            .and_then(|talk| std::fs::metadata(talk).ok())
+            .map(|meta| meta.len());
+        let came = u64::try_from(replies.lines.len()).unwrap_or(u64::MAX);
+        let short = has.is_some_and(|has| has < replies.from.saturating_add(came));
+        let talk = (replies.address.clone(), replies.id.clone());
+        if short {
+            self.unfollowed.keep(&replies.address, &replies.id);
+            if kept.is_err() {
+                let now = tokio::time::Instant::now();
+                let unwritten = &mut self.unfollowed.unwritten;
+                // As many as are kept at the most: past them each
+                // begins its count again.
+                if unwritten.len() >= UNFOLLOWED_MOST && !unwritten.contains_key(&talk) {
+                    unwritten.clear();
+                }
+                let (failed, next) = unwritten.entry(talk).or_insert((0, now));
+                *next = now + LOOK_EVERY * looks_after(*failed);
+                *failed = failed.saturating_add(1);
+            }
+        } else {
+            self.unfollowed.unwritten.remove(&talk);
+        }
+        self.kept(&replies.id, kept);
+    }
+
+    /// The reading a worker's talks are judged by, or none where it
+    /// failed outright, as one whose task is lost does. A reply that
+    /// comes by such a one is only dropped, so neither does the link
+    /// end by it here: a link made again would meet the same store,
+    /// and what waited through this one would go with it. The log
+    /// says it once, until a reading is made. Only the readings made
+    /// to judge talks are so outlived: one made to say presence
+    /// ([`Self::read_living`]), as a change, a keep and a link's
+    /// opening make, ends the link still.
+    async fn reading_of_talks(&mut self) -> Option<Arc<Reading>> {
+        match self.reading().await {
+            Ok(reading) => {
+                self.unfollowed.unread = false;
+                Some(reading)
+            }
+            Err(error) => {
+                if !std::mem::replace(&mut self.unfollowed.unread, true) {
+                    said!(
+                        "{}'s talks wait to be judged its own until presence reads: {error}",
+                        self.other
+                    );
+                }
+                None
+            }
+        }
+    }
+
+    /// Whether the talk of `address` is the other end's to be told of:
+    /// a worker's by `reading` ([`Self::talk_refused`]), and any talk
+    /// where the other end is no worker by its way in, whose talks no
+    /// reading judges.
+    fn tells_of(&self, address: &str, reading: Option<&Reading>) -> bool {
+        reading.is_none_or(|reading| self.talk_refused(address, reading).is_none())
+    }
+
     /// Tells an end that carries steers which talks this end follows, so
-    /// it carries on with those whose sessions run on its machine.
+    /// it carries on with those whose sessions run on its machine. An
+    /// end no worker by its way in is told only where the word is sure
+    /// to be wanted ([`Homed::tells_talks`]); where it isn't yet, the
+    /// telling is owed to a look ([`Self::follow_again`]).
     async fn send_follow(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -6084,6 +6193,10 @@ impl<S: Store> End<S> {
         let Some(inboxes) = self.inboxes.clone().filter(|_| self.said.steers) else {
             return Ok(());
         };
+        if !self.worker && !self.homed.tells_talks(self.said.facts) {
+            self.unfollowed.opening = true;
+            return Ok(());
+        }
         let mut talks = tokio::task::spawn_blocking(move || crate::steer::open_talks(&inboxes))
             .await
             .map_err(io::Error::other)?;
@@ -6096,17 +6209,17 @@ impl<S: Store> End<S> {
         // its own are those the store keeps through its machine, as an
         // earlier link left them: the talks a dropped link left open.
         if self.worker {
-            let reading = self.reading().await?;
             // By a reading that came up short none can be judged its
-            // own, so the telling is owed until a look reads a whole
-            // one, rather than left for the next link. The talks are
-            // listed again then: however many are open, none is kept
-            // meanwhile.
-            if !reading.whole {
+            // own, nor by one that failed, so the telling is owed
+            // until a look reads a whole one, rather than left for the
+            // next link. The talks are listed again then: however many
+            // are open, none is kept meanwhile.
+            let reading = self.reading_of_talks().await;
+            let Some(reading) = reading.filter(|reading| reading.whole) else {
                 self.unfollowed.opening = true;
                 self.unfollowed.judged = None;
                 return Ok(());
-            }
+            };
             talks.retain(|talk| self.talk_refused(&talk.address, &reading).is_none());
             if talks.is_empty() {
                 return Ok(());
@@ -6124,11 +6237,22 @@ impl<S: Store> End<S> {
     /// since, so a talk that is never the worker's costs a look
     /// nothing while presence stands still. The telling a link opens
     /// with is made here too where a short reading left it owed, by
-    /// the first whole one.
+    /// the first whole one. A reading that fails outright ends no
+    /// link from here ([`Self::reading_of_talks`]).
+    ///
+    /// An end no worker by its way in is asked the same way for a
+    /// talk this end's copy fell short in ([`Self::keep_replies`]),
+    /// and told the talks its link opened without once it has said
+    /// what has it told ([`Homed::tells_talks`]), each unjudged. One
+    /// that isn't told them is asked for none: it would drop the
+    /// word.
     async fn follow_again(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if !self.worker && !self.homed.tells_talks(self.said.facts) {
+            return Ok(());
+        }
         let Some(inboxes) = self
             .inboxes
             .as_ref()
@@ -6137,15 +6261,32 @@ impl<S: Store> End<S> {
             return Ok(());
         };
         let inboxes = inboxes.clone();
-        let reading = self.reading().await?;
-        if self.unfollowed.judged.replace(reading.id) == Some(reading.id) {
-            return Ok(());
-        }
+        let reading = if self.worker {
+            let Some(reading) = self.reading_of_talks().await else {
+                return Ok(());
+            };
+            if self.unfollowed.judged.replace(reading.id) == Some(reading.id) {
+                return Ok(());
+            }
+            Some(reading)
+        } else {
+            None
+        };
+        let reading = reading.as_deref();
+        // One whose writing failed waits its while, and is judged
+        // again by this reading once that is up.
+        let now = tokio::time::Instant::now();
+        let unwritten = &self.unfollowed.unwritten;
+        let waits = |talk: &(String, String)| unwritten.get(talk).is_some_and(|(_, at)| now < *at);
+        let held = self.unfollowed.talks.iter().any(waits);
         let mut own: Vec<(String, String)> = (self.unfollowed.talks.iter())
-            .filter(|(address, _)| self.talk_refused(address, &reading).is_none())
+            .filter(|talk| !waits(talk) && self.tells_of(&talk.0, reading))
             .cloned()
             .collect();
-        if self.unfollowed.opening && reading.whole {
+        if held {
+            self.unfollowed.judged = None;
+        }
+        if self.unfollowed.opening && reading.is_none_or(|reading| reading.whole) {
             self.unfollowed.opening = false;
             let folder = inboxes.clone();
             let open = tokio::task::spawn_blocking(move || crate::steer::open_talks(&folder))
@@ -6153,7 +6294,7 @@ impl<S: Store> End<S> {
                 .map_err(io::Error::other)?;
             for talk in open {
                 let named = (talk.address, talk.id);
-                if !own.contains(&named) && self.talk_refused(&named.0, &reading).is_none() {
+                if !own.contains(&named) && self.tells_of(&named.0, reading) {
                     own.push(named);
                 }
             }
@@ -6165,8 +6306,9 @@ impl<S: Store> End<S> {
                 .map(|meta| meta.len());
             (self.unfollowed.talks).retain(|(kept, talk)| (kept, talk) != (&address, &id));
             // One whose file is gone is a talk no more.
-            if let Some(has) = has {
-                talks.push(crate::steer::Talk { address, id, has });
+            match has {
+                Some(has) => talks.push(crate::steer::Talk { address, id, has }),
+                None => drop(self.unfollowed.unwritten.remove(&(address, id))),
             }
         }
         if talks.is_empty() {
