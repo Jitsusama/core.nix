@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::exchange::Places;
+use super::exchange::{Places, WORKER_LARGEST, too_large_for_worker};
 use super::ledger::shared_of;
 use super::settle::State;
 use super::version::Standing;
@@ -95,6 +95,15 @@ pub struct Reached {
     /// The same, in words.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// Some of the scratch files the machine, a worker, is never sent for
+    /// their size, and so none it was waited for or counted among
+    /// `files`, by key, at most twenty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub withheld: Vec<String>,
+    /// The size in bytes past which a scratch file no carry names is
+    /// withheld so, where any was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub larger_than: Option<u64>,
 }
 
 impl Reached {
@@ -112,6 +121,8 @@ impl Reached {
             lacking: Vec::new(),
             reason: Some(Reason::Refused),
             why: Some(why),
+            withheld: Vec::new(),
+            larger_than: None,
         }
     }
 }
@@ -129,6 +140,10 @@ pub trait Watching {
     /// Where this machine's own node couldn't be asked, what it last
     /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
+    /// Whether this machine's node reached `machine` as a worker, which
+    /// its link sends no large scratch file no carry names
+    /// ([`too_large_for_worker`]), so a wait counts none.
+    fn worker(&mut self, machine: &str) -> bool;
     /// How long since the wait began.
     fn waited(&self) -> Duration;
     /// Lets a moment pass before the next look.
@@ -142,20 +157,36 @@ pub fn holds_here(
     quest: &str,
     machine: &str,
 ) -> io::Result<BTreeMap<String, State>> {
+    Ok(here(places, quest, machine)?.0)
+}
+
+/// What [`holds_here`] says, and which of those files a worker is never
+/// sent for their size ([`too_large_for_worker`]), by key.
+fn here(
+    places: &Places,
+    quest: &str,
+    machine: &str,
+) -> io::Result<(BTreeMap<String, State>, Vec<String>)> {
     // Copied and let go, never kept: a change entered here would be one
     // the link's look finds nothing new in, and so never says.
     let mut ledger = places.ledgers().hold(quest)?.ledger;
     // A record waiting to move aside is one the look never says.
     let shared = places.quest(quest, &ledger).record_waits(ledger.aside);
     ledger.scan(&shared, machine)?;
-    Ok(ledger
+    let held: BTreeMap<String, State> = ledger
         .files
-        .into_iter()
+        .iter()
         .filter(|(key, entry)| {
             entry.hash.is_some() && shared_of(key).is_some_and(|one| shared.carries(&one))
         })
-        .map(|(key, entry)| (key, entry.state()))
-        .collect())
+        .map(|(key, entry)| (key.clone(), entry.state()))
+        .collect();
+    let large = held
+        .keys()
+        .filter(|key| too_large_for_worker(&shared, &ledger, key))
+        .cloned()
+        .collect();
+    Ok((held, large))
 }
 
 /// Every file a wait for `quest` counts, by key: its own, as
@@ -229,7 +260,9 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// as ended where it did, as stopped where it didn't. The READMEs of
 /// the quests above it
 /// are waited for only while the link serves them to `to`, so a worker,
-/// served the quest alone, holds it once it holds the quest's own files.
+/// served the quest alone, holds it once it holds the quest's own files,
+/// but for the scratch files it is never sent for their size, which are
+/// named as withheld and not waited for.
 pub fn reach(
     places: &Places,
     quest: &str,
@@ -237,8 +270,8 @@ pub fn reach(
     within: Duration,
     watching: &mut impl Watching,
 ) -> io::Result<Reached> {
-    let whole = awaited(places, quest, machine)?;
-    let own = holds_here(places, quest, machine)?;
+    let counted = Counted::of(places, quest, machine)?;
+    let large = &counted.large;
     let scratch: Vec<String> = places
         .ledgers()
         .hold(quest)?
@@ -250,7 +283,10 @@ pub fn reach(
     loop {
         let waited = watching.waited();
         let above = !watching.withholds_above(to);
-        let here = if above { &whole } else { &own };
+        // The link sends a worker no large scratch file no carry names,
+        // so a wait that counted one would read behind for ever.
+        let worker = !large.is_empty() && watching.worker(to);
+        let here = counted.by(worker, above);
         let theirs = held_there(places, quest, to, above)?;
         let lacks = lacking(here, theirs.as_ref().unwrap_or(&BTreeMap::new()));
         let reached = |reason: Option<Reason>, why: Option<String>| Reached {
@@ -264,6 +300,8 @@ pub fn reach(
             lacking: lacks.iter().take(MOST_NAMED).cloned().collect(),
             reason,
             why,
+            withheld: withheld(worker, &counted, theirs.as_ref()),
+            larger_than: worker.then_some(WORKER_LARGEST),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -451,6 +489,68 @@ fn unshared(places: &Places, quest: &str, machine: &str) -> Option<(Reason, Stri
     })
 }
 
+/// The files a wait counts, by what the link sends the machine waited
+/// for: the quest's own or the READMEs above it as well ([`awaited`]),
+/// and each with or without the scratch files a worker is never sent for
+/// their size, which `large` names.
+struct Counted {
+    whole: BTreeMap<String, State>,
+    own: BTreeMap<String, State>,
+    whole_sent: BTreeMap<String, State>,
+    own_sent: BTreeMap<String, State>,
+    large: Vec<String>,
+}
+
+impl Counted {
+    /// What a wait for `quest`, shared from `machine`, may count.
+    fn of(places: &Places, quest: &str, machine: &str) -> io::Result<Self> {
+        let whole = awaited(places, quest, machine)?;
+        let (own, large) = here(places, quest, machine)?;
+        let small = |files: &BTreeMap<String, State>| {
+            let mut sent = files.clone();
+            sent.retain(|key, _| !large.contains(key));
+            sent
+        };
+        Ok(Self {
+            whole_sent: small(&whole),
+            own_sent: small(&own),
+            whole,
+            own,
+            large,
+        })
+    }
+
+    /// The files counted for a machine that is a `worker` or not, served
+    /// the quests `above` or not.
+    fn by(&self, worker: bool, above: bool) -> &BTreeMap<String, State> {
+        match (worker, above) {
+            (true, true) => &self.whole_sent,
+            (true, false) => &self.own_sent,
+            (false, true) => &self.whole,
+            (false, false) => &self.own,
+        }
+    }
+}
+
+/// The first of the large files `counted` left out that a wait for a
+/// worker names as withheld: those it doesn't hold, by what it said it
+/// holds, `theirs`, as one it sent here itself is held there already.
+/// None is named for another machine.
+fn withheld(
+    worker: bool,
+    counted: &Counted,
+    theirs: Option<&BTreeMap<String, State>>,
+) -> Vec<String> {
+    if !worker {
+        return Vec::new();
+    }
+    let large = counted.large.iter();
+    let large = large.filter_map(|key| Some((key.clone(), counted.own.get(key)?.clone())));
+    let mut lacks = lacking(&large.collect(), theirs.unwrap_or(&BTreeMap::new()));
+    lacks.truncate(MOST_NAMED);
+    lacks
+}
+
 /// [`Watching`] through this machine's node: a link reaches a machine the
 /// node holds as ready.
 pub struct Node {
@@ -459,6 +559,9 @@ pub struct Node {
     /// Whether the node last said the quests above are withheld from
     /// the machine waited on, if it has said.
     withheld: Option<bool>,
+    /// Whether the node last said the machine waited on is a worker,
+    /// if it has said.
+    worker: Option<bool>,
 }
 
 impl Node {
@@ -469,6 +572,7 @@ impl Node {
             socket,
             begun: Instant::now(),
             withheld: None,
+            worker: None,
         }
     }
 }
@@ -518,6 +622,23 @@ impl Watching for Node {
         });
         self.withheld = Some(withheld);
         withheld
+    }
+
+    fn worker(&mut self, machine: &str) -> bool {
+        // A node that doesn't answer says nothing of it, so what it last
+        // said stands, as of what is withheld; until it has said
+        // anything the machine counts as no worker, so a wait counts
+        // every file and never says one held for want of an answer.
+        let Ok(Ok(Response::Machines(machines))) = self.machines() else {
+            return self.worker.unwrap_or(false);
+        };
+        // As the link holds it, which is what its sharing goes by.
+        let worker = machines
+            .iter()
+            .skip(1)
+            .any(|one| one.name == machine && one.worker);
+        self.worker = Some(worker);
+        worker
     }
 
     fn waited(&self) -> Duration {
@@ -728,6 +849,10 @@ mod tests {
             self.worker
         }
 
+        fn worker(&mut self, _machine: &str) -> bool {
+            self.worker
+        }
+
         fn waited(&self) -> Duration {
             self.at
         }
@@ -826,6 +951,8 @@ mod tests {
                 lacking: Vec::new(),
                 reason: None,
                 why: None,
+                withheld: Vec::new(),
+                larger_than: None,
             }
         );
     }
@@ -922,6 +1049,80 @@ mod tests {
         .expect("waited");
         assert_eq!(reached.reason, Some(Reason::Behind), "{reached:?}");
         assert!((reached.waited - 10.0).abs() < f64::EPSILON, "{reached:?}");
+    }
+
+    /// A worker is never sent a large scratch file no carry names, so a
+    /// wait for it that counted one would read behind for as long as it
+    /// was let: it counts none, and says which it left out and the size
+    /// past which it does. One a carry names is sent and counted, and one
+    /// the worker holds already isn't named as left out. A machine that
+    /// is no worker is sent it, and waited for.
+    #[test]
+    fn a_wait_for_a_worker_counts_no_large_file_it_is_never_sent() {
+        const LARGE: &str = "scratch/handover/kestrel/dump.tar";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        let handover = places.scratch.join(QUEST).join("handover/kestrel");
+        put(
+            handover.join("one.done.json"),
+            r#"{"session":"one","trees":[{"bundle":"one.bundle"}]}"#,
+        );
+        for name in ["one.bundle", "held.tar"] {
+            let file = fs::File::create(handover.join(name)).expect("made");
+            file.set_len((16 << 20) + 1).expect("sized");
+        }
+        says_skiff_holds(
+            &places,
+            holds_here(&places, QUEST, "kestrel").expect("read"),
+        );
+        // Of a length with nothing written, past the 16 MiB a worker's is.
+        fs::File::create(places.scratch.join(QUEST).join("handover/kestrel/dump.tar"))
+            .expect("made")
+            .set_len((16 << 20) + 1)
+            .expect("sized");
+        let mut to_worker = clock(true);
+        to_worker.worker = true;
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            Duration::from_secs(10),
+            &mut to_worker,
+        )
+        .expect("waited");
+        assert!(reached.held, "held without it: {reached:?}");
+        assert_eq!(
+            (reached.files, reached.holding),
+            (3, 3),
+            "the carry's bundle is counted: {reached:?}"
+        );
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert_eq!(
+            line["withheld"],
+            serde_json::json!([LARGE]),
+            "only what it lacks is left out: {line}"
+        );
+        assert_eq!(line["larger_than"], serde_json::json!(16 << 20), "{line}");
+
+        let reached = reach(
+            &places,
+            QUEST,
+            ("kestrel", "skiff"),
+            Duration::from_secs(10),
+            &mut clock(true),
+        )
+        .expect("waited");
+        assert_eq!(reached.reason, Some(Reason::Behind), "{reached:?}");
+        assert_eq!(
+            reached.lacking,
+            [LARGE],
+            "a machine of the person's is sent it"
+        );
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert!(
+            line.get("withheld").is_none(),
+            "and nothing is left out: {line}"
+        );
     }
 
     #[test]

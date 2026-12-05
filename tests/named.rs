@@ -1,12 +1,15 @@
 //! A machine named by its node's `--machine`: the node records the name
 //! as it starts, and a command run there with no `--machine`, as the
 //! other end of a link starts `mycelium link`, goes by the same name
-//! rather than the system's.
+//! rather than the system's. It records the name before the realm, which
+//! is what lets a link in, so a link that finds the realm finds the name.
 
 use std::fs;
+use std::io::Read as _;
 use std::os::unix::fs::DirBuilderExt;
+use std::path::Path;
 use std::process::{Child, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use process::{made, mycelium};
 
@@ -26,6 +29,110 @@ impl Drop for Running {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+/// How a node named kestrel, of the work realm, ended in `home`, whose
+/// state folder `stands` readies first: what it said, and the name and
+/// the realm its folder records after.
+fn ended(home: &Path, stands: impl FnOnce(&Path)) -> (String, Option<String>, Option<String>) {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let state = home.join("s").join("mycelium");
+    fs::create_dir_all(&state).expect("its state folder is made");
+    stands(&state);
+    let mut node = Running(
+        mycelium(home, &["node", "--machine", "kestrel"])
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the node starts"),
+    );
+    // Read as it is said, so a node saying much never waits on a full
+    // pipe, and what it said is in hand where the guard below fails.
+    let mut errors = node.0.stderr.take().expect("what it said is kept");
+    let saying = std::thread::spawn(move || {
+        let mut said = String::new();
+        let _ = errors.read_to_string(&mut said);
+        said
+    });
+    // A guard against a hang: a node that got past what stands in its
+    // way serves on, and is stopped here, so the test fails with what
+    // it said.
+    let deadline = Instant::now() + PATIENCE;
+    let status = loop {
+        match node.0.try_wait().expect("the node is asked after") {
+            Some(status) => break Some(status),
+            None if Instant::now() >= deadline => break None,
+            None => std::thread::sleep(Duration::from_millis(20)),
+        }
+    };
+    if status.is_none() {
+        let _ = node.0.kill();
+    }
+    let said = saying.join().expect("what it said is read");
+    let status = status.unwrap_or_else(|| panic!("the node never ended: {said}"));
+    assert!(!status.success(), "a node with no realm ends badly: {said}");
+    (
+        said,
+        fs::read_to_string(state.join("machine")).ok(),
+        fs::read_to_string(state.join("realm")).ok(),
+    )
+}
+
+#[test]
+fn a_node_records_its_name_before_its_realm() {
+    // The realm is written beside its place and moved there, so a folder
+    // standing where it is written leaves the realm unrecorded: what
+    // the node had recorded by then is what it records first.
+    let home = tempfile::tempdir().expect("a home");
+    let (said, name, realm) = ended(home.path(), |state| {
+        fs::create_dir(state.join(".realm.staged")).expect("a folder stands in the way");
+    });
+    assert_eq!(realm, None, "no realm could be recorded: {said}");
+    assert_eq!(
+        name.as_deref(),
+        Some("kestrel\n"),
+        "its name was recorded by then: {said}"
+    );
+
+    // A node of another realm than the machine's is refused before it
+    // records anything, so it renames no machine it can't join.
+    let home = tempfile::tempdir().expect("a home");
+    let (said, name, realm) = ended(home.path(), |state| {
+        fs::write(state.join("realm"), "personal\n").expect("its realm is settled");
+        fs::write(state.join("machine"), "osprey\n").expect("its name is recorded");
+    });
+    assert!(said.contains("belongs to the personal realm"), "{said}");
+    assert_eq!(name.as_deref(), Some("osprey\n"), "the name stands");
+    assert_eq!(realm.as_deref(), Some("personal\n"), "and the realm");
+}
+
+#[test]
+fn a_node_whose_name_cant_be_recorded_records_no_realm() {
+    // A folder holding something stands where the name is moved to, so
+    // the name can't be recorded: the realm, which lets a link in, is
+    // then recorded neither, or a link would find it with no name.
+    let home = tempfile::tempdir().expect("a home");
+    let (said, name, realm) = ended(home.path(), |state| {
+        fs::create_dir_all(state.join("machine").join("held")).expect("a folder in the way");
+    });
+    // It ended over the name, saying so and where, rather than over
+    // anything a start checks before it.
+    let record = home.path().join("s").join("mycelium").join("machine");
+    assert!(
+        said.contains("kestrel")
+            && said.contains("couldn't be recorded")
+            && said.contains(&record.display().to_string()),
+        "it says which name couldn't be recorded, and where: {said}"
+    );
+    assert_eq!(name, None, "no name is recorded: {said}");
+    assert_eq!(realm, None, "no realm stands without its name: {said}");
+    assert!(
+        !record.with_file_name(".machine.staged").exists(),
+        "and nothing half written is left beside it"
+    );
 }
 
 #[test]
