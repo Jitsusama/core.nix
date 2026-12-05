@@ -28,7 +28,7 @@ fn here(marked: bool, ago: Option<u64>, call: &[&str]) -> bool {
         fs::write(&seen, format!("{}\n{}\n", now - 86_400, now - ago)).unwrap();
     }
     Pace {
-        per_minute: 6_000,
+        per_minute: Some(6_000),
         away_per_minute: None,
         mark: Some(mark),
         seen: Some(seen),

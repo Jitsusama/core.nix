@@ -231,8 +231,13 @@ impl Drive<'_> {
             .map_err(|why| Fault::Other(format!("can't read {}: {why}", path.display())))?;
         let mut sent = match self.pace {
             Some(pace) => {
-                let mut paced = Paced::new(file, pace.presence(), Wall::started(), pace.per_minute)
-                    .away(pace.away_per_minute);
+                let mut paced = Paced::new(
+                    file,
+                    pace.presence(),
+                    Wall::started(),
+                    pace.per_minute,
+                    pace.away_per_minute,
+                );
                 let sent = self.put(token, &location, bytes, &mut paced);
                 self.waited
                     .set(self.waited.get().saturating_add(paced.held()));

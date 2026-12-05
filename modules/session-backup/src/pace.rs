@@ -5,12 +5,17 @@
 //! minutes, up to 39 MB a minute, over a home line a call shares. So while
 //! he is at the machine a copy goes up at `bytesPerMinute` at most.
 //!
-//! While he is away it goes up at `awayBytesPerMinute` at most, which is
-//! the larger of the two: the line is still shared then, by the links
-//! his agents work over and by everything else at home, and on 5 December
-//! a run with him away sent 93 MB of sealed logs, up to 43 MB a minute.
-//! Sealed logs aren't urgent, and the line is. Without that setting an
-//! away copy goes as fast as the line takes it.
+//! While he is away it goes up at `awayBytesPerMinute` at most: the line
+//! is still shared then, by the links his agents work over and by
+//! everything else at home, and on 5 December a run with him away sent
+//! 93 MB of sealed logs, up to 43 MB a minute. Sealed logs aren't urgent,
+//! and the line is.
+//!
+//! Each rate stands alone: without one, a copy goes as fast as the line
+//! takes it while that rate would hold, and the other still holds in its
+//! turn. Nothing keeps his rate under the away rate. Where it is above,
+//! every answer below that keeps the line his sends faster than the away
+//! rate with him away from this machine, which the module warns of.
 //!
 //! He is at the machine while swayidle-away's mark is there, which it
 //! keeps for two minutes after a key or a touch; while rhythm's last
@@ -89,11 +94,25 @@ impl Clock for Wall {
     }
 }
 
+/// How a run says how long its copies waited on the pace: in seconds
+/// under two minutes, since every paced copy waits a second for its first
+/// step and a run that sent two small logs didn't wait a minute, and in
+/// whole minutes from there.
+#[must_use]
+pub fn waited(held: Duration) -> String {
+    match held.as_secs() {
+        1 => "1 second".to_owned(),
+        seconds @ ..120 => format!("{seconds} seconds"),
+        seconds => format!("{} minutes", seconds / 60),
+    }
+}
+
 /// How the settings say a copy is paced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pace {
-    /// The most a copy sends in a minute while Joel is at the machine.
-    pub per_minute: u64,
+    /// The most a copy sends in a minute while Joel is at the machine, or
+    /// `None` for as fast as the line takes it.
+    pub per_minute: Option<u64>,
     /// The most it sends in a minute while he's away, or `None` for as
     /// fast as the line takes it.
     pub away_per_minute: Option<u64>,
@@ -207,12 +226,12 @@ fn call_on(call: &[String]) -> bool {
 
 /// A reader that hands out what `inner` holds no faster than `per_minute`
 /// while `presence` says Joel is at the machine, and while not, no faster
-/// than its away rate, or at once without one.
+/// than its away rate; without either rate, at once while it would hold.
 pub struct Paced<R, P, C> {
     inner: R,
     presence: P,
     clock: C,
-    per_minute: u64,
+    per_minute: Option<u64>,
     away_per_minute: Option<u64>,
     allowed: u64,
     filled_at: Duration,
@@ -222,31 +241,31 @@ pub struct Paced<R, P, C> {
 }
 
 impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
-    /// `inner`, paced to `per_minute` while `presence` says he's there,
-    /// and not at all while he's away.
+    /// `inner`, paced to `per_minute` while `presence` says he's there
+    /// and to `away_per_minute` while he's away, and not at all for
+    /// `None`. A rate of nothing is no rate, since a copy held to it
+    /// would never end.
     #[must_use]
-    pub fn new(inner: R, presence: P, clock: C, per_minute: u64) -> Self {
+    pub fn new(
+        inner: R,
+        presence: P,
+        clock: C,
+        per_minute: Option<u64>,
+        away_per_minute: Option<u64>,
+    ) -> Self {
         let filled_at = clock.now();
         Paced {
             inner,
             presence,
             clock,
-            per_minute,
-            away_per_minute: None,
+            per_minute: per_minute.filter(|rate| *rate > 0),
+            away_per_minute: away_per_minute.filter(|rate| *rate > 0),
             allowed: 0,
             filled_at,
             asked_at: None,
             here: false,
             held: Duration::ZERO,
         }
-    }
-
-    /// The same reader, paced to `away_per_minute` while he's away, or
-    /// not at all then for `None`. A rate of nothing is no rate.
-    #[must_use]
-    pub fn away(mut self, away_per_minute: Option<u64>) -> Self {
-        self.away_per_minute = away_per_minute.filter(|rate| *rate > 0);
-        self
     }
 
     /// How long the copy has waited on its pace, so a run can say what
@@ -260,7 +279,7 @@ impl<R: Read, P: Presence, C: Clock> Paced<R, P, C> {
     /// takes it.
     fn rate(&self) -> Option<u64> {
         if self.here {
-            Some(self.per_minute)
+            self.per_minute
         } else {
             self.away_per_minute
         }
