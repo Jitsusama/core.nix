@@ -9170,11 +9170,42 @@ mod tests {
         a_persons_end_a_worker_wrote_over_takes_the_scratch_away();
     }
 
-    // The council on the second cut (5 December): a worker's README that
-    // is no text reads as no end here, so whose end it was was let go,
-    // and a merge with the worker's next made text of it that says the
-    // quest ended with nothing asking whose end that is: the scratch was
-    // swept at the worker's word still.
+    // The council on the third cut (5 December): whose end it is was
+    // forgotten at any look that didn't read the README as ended, one
+    // that couldn't read it at all among them, so a README taken away
+    // and put back as it was, as a program that replaces a file does,
+    // left the worker's end nobody's and the scratch swept.
+    #[test]
+    fn a_readme_that_cant_be_read_forgets_no_workers_end() {
+        let (skiff, tern, notes) = written_by_tern();
+        tern.write("README.md", &shared_readme("concluded"));
+        taken_unlooked(
+            &mut skiff.exchange(&tern).for_worker(),
+            &mut tern.exchange(&skiff),
+        );
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+
+        fs::remove_file(&readme).expect("taken away");
+        near.look().expect("it looks");
+        fs::write(&readme, shared_readme("concluded")).expect("put back");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest is shared no longer"
+        );
+        assert!(notes.exists(), "and its scratch here is kept");
+    }
+
+    // The councils on the second and third cuts (5 December): a worker's
+    // README that is no text read as no end here, so whose end it was
+    // was let go, and whatever made text of it after, a merge with the
+    // worker's next or a program here writing it again, ended the quest
+    // with nothing asking whose end that is: the scratch was swept at
+    // the worker's word still. One that is no text isn't taken, and a
+    // merge that ends the quest is the worker's end.
     #[test]
     fn a_workers_end_a_merge_makes_keeps_this_machines_scratch() {
         let ended = |sessions: &[String], tail: &[u8]| {
@@ -9199,17 +9230,19 @@ mod tests {
         let readme = skiff.places.quests.join(QUEST).join("README.md");
 
         // The worker's end, with a byte that is no text.
+        let live = fs::read(&readme).ok();
         let untext = ended(std::slice::from_ref(&old), b"\xff\n");
         near.take_file(QUEST, README, &said(&untext, 1), Some(&untext), None)
             .expect("the worker's README is heard");
-        assert_eq!(fs::read(&readme).ok(), Some(untext), "taken as it is");
-        near.look().expect("it looks");
-        assert!(
-            skiff.places.ledgers().shares(QUEST),
-            "which reads as no end here"
+        assert_eq!(
+            fs::read(&readme).ok(),
+            live,
+            "one that is no text isn't taken"
         );
+        near.look().expect("it looks");
+        assert!(skiff.places.ledgers().shares(QUEST), "so nothing ended");
 
-        // A session here writes it, and the worker's next is its text.
+        // A program here writes one, and the worker's next is its text.
         let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
         fs::write(&readme, here).expect("written");
         let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
