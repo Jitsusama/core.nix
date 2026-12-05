@@ -471,6 +471,34 @@ impl Drop for Files {
     }
 }
 
+/// Why a program that was to start in `folder` didn't, by the system's
+/// `error`: where it is the folder that can't be entered, as a room
+/// login's home can't by the account its node holds as, said as that,
+/// with the folder and how a start names another, since the system's
+/// own words name neither. The folder is its asker's word, so it is
+/// said escaped and within quotes, in one line that ends in these
+/// words, and whoever reads it may stand on another machine or be
+/// starting a parked program again. Only a failure of the kind the
+/// folder itself gives is laid to it; any other is said as it was.
+fn not_started(folder: &Path, error: io::Error) -> io::Error {
+    // A folder is entered where what it holds can be looked up in it.
+    let Err(entering) = fs::metadata(folder.join(".")) else {
+        return error;
+    };
+    if entering.kind() != error.kind() {
+        return error;
+    }
+    let folder = folder.display().to_string();
+    io::Error::new(
+        entering.kind(),
+        format!(
+            "it starts in \"{}\", which the account holding it can't enter ({entering}); \
+             a start names another folder with --folder",
+            folder.escape_debug()
+        ),
+    )
+}
+
 /// How `command` starts, as `holding` says, told its wake, next-command
 /// and steers files.
 fn starting(
@@ -601,8 +629,10 @@ pub async fn hold(
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE)?;
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
-    let start =
-        |command: &[String], size: Size| end.start(starting(holding, command, &files)?, size);
+    let start = |command: &[String], size: Size| {
+        end.start(starting(holding, command, &files)?, size)
+            .map_err(|error| not_started(holding.folder, error))
+    };
     let running = |child: &tokio::process::Child| child.id().unwrap_or_default();
     let mut command = holding.command.to_vec();
     let waits = holding
