@@ -1116,6 +1116,15 @@ struct Node {
     /// of any other is refused.
     #[arg(long, requires = "worker_socket")]
     worker_uid: Option<u32>,
+    /// Lets `--worker-socket` say what this machine's cells want of
+    /// outside sources: the units, and nothing of which cell wants
+    /// one, to any process of the worker's account, as a room's
+    /// reader asks them with `receptors wants`. Given only where
+    /// every session of that account may know them, as on a room;
+    /// without it the worker socket refuses the ask, whatever is said
+    /// to it.
+    #[arg(long, requires = "worker_socket")]
+    worker_says_wanted: bool,
     /// The program, by its absolute path, that answers the gates the
     /// workers `--answers-for` names ask of this machine, and the lends
     /// those `--lends-for` names ask: the one start a worker may ask, run
@@ -2972,16 +2981,17 @@ fn settles_kept(state: &Path, realm: &str) -> Settles {
 }
 
 /// The worker socket the node serves on, answering only `uid`, where it
-/// was given both; clap asks for each with the other.
+/// was given both; clap asks for each with the other. It says the
+/// cover only where the node's start line `says_wanted`.
 fn worker_given(
     socket: Option<PathBuf>,
     uid: Option<u32>,
-    _says_wanted: bool,
+    says_wanted: bool,
 ) -> Option<node::Worker> {
     socket.zip(uid).map(|(socket, uid)| node::Worker {
         socket,
         uid,
-        says_wanted: false,
+        says_wanted,
     })
 }
 
@@ -3233,7 +3243,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         feeds_to: feeds_to(&node.feeds_dir)?,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
-        worker: worker_given(node.worker_socket, node.worker_uid, false),
+        worker: worker_given(node.worker_socket, node.worker_uid, node.worker_says_wanted),
         gates: gates_given(node.answers_with, node.answers_for, node.lends_for)?,
         builds: builds.clone(),
         secret_asks: node.secret_asks_with.unwrap_or_default(),

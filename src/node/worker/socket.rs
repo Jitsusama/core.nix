@@ -48,10 +48,20 @@ impl Worker {
     }
 }
 
-/// The worker socket, bound, with the account it answers.
+/// Whom a worker socket answers, and whether it says them the cover.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::node) struct Answers {
+    /// The account whose processes it answers.
+    pub(super) uid: u32,
+    /// Whether its node was started to say what its cells want
+    /// ([`Worker::says_wanted`]).
+    pub(super) wanted: bool,
+}
+
+/// The worker socket, bound, with whom it answers.
 pub(in crate::node) struct Listening {
     socket: Socket,
-    uid: u32,
+    answers: Answers,
 }
 
 /// Binds `worker`'s socket: in a folder only the node's account or the
@@ -82,7 +92,10 @@ pub(in crate::node) fn bind(worker: &Worker) -> io::Result<Listening> {
             path: path.clone(),
             also: None,
         },
-        uid: worker.uid,
+        answers: Answers {
+            uid: worker.uid,
+            wanted: worker.says_wanted,
+        },
     })
 }
 
@@ -127,13 +140,13 @@ pub(super) fn client(uid: u32, named: Option<(u32, Option<i32>)>) -> Result<i32,
     pid.filter(|pid| *pid > 0).ok_or(NO_PROCESS)
 }
 
-/// The next client of the worker socket, with the account it answers;
-/// never, for a node with none.
+/// The next client of the worker socket, with whom it answers; never,
+/// for a node with none.
 pub(in crate::node) async fn accept(
     listening: Option<&Listening>,
-) -> io::Result<(UnixStream, u32)> {
+) -> io::Result<(UnixStream, Answers)> {
     match listening {
-        Some(listening) => Ok((listening.socket.accept().await?, listening.uid)),
+        Some(listening) => Ok((listening.socket.accept().await?, listening.answers)),
         None => std::future::pending().await,
     }
 }

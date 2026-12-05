@@ -409,8 +409,8 @@ async fn take_clients<S: Store>(
                 Err(error) => Some((error, "client")),
             },
             accepted = worker::accept(workers.as_deref()) => match accepted {
-                Ok((stream, uid)) => {
-                    tokio::spawn(worker::serve(stream, shared.clone(), uid, holdings.clone()));
+                Ok((stream, whom)) => {
+                    tokio::spawn(worker::serve(stream, shared.clone(), whom, holdings.clone()));
                     None
                 }
                 Err(error) => Some((error, "worker")),

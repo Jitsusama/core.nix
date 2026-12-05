@@ -159,8 +159,8 @@ async fn the_cover_is_asked_naming_nothing_on_a_connection_of_its_own() {
             refused(&after).contains("a read is asked on a connection of its own"),
             "{after}"
         );
-        let none = Client::connect(&worker).ask(&json!({"Wanted": {}}));
-        assert_eq!(none, json!({"Ok": {"Wanted": {"units": []}}}));
+        let empty = Client::connect(&worker).ask(&json!({"Wanted": {}}));
+        assert_eq!(empty, json!({"Ok": {"Wanted": {"units": []}}}));
     })
     .await
     .expect("the worker's side ran");
