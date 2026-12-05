@@ -103,6 +103,10 @@ struct Held {
     /// What the next presence the node keeps as its own is refused as,
     /// as a folder its account may not write refuses one.
     own_refused: Option<io::ErrorKind>,
+    /// Whether reading the machines waits, as a slow disk's open of their
+    /// folder does, until the test lets it go on, and what each read
+    /// tells as it begins.
+    machines_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -248,6 +252,19 @@ impl Memory {
             opened: Condvar::new(),
         });
         self.held().holdings_gate = Some((Arc::clone(&gate), begun));
+        ReadsHeld(gate)
+    }
+
+    /// Holds every read of the machines, as a disk too busy to open their
+    /// folder would, until what this answers is dropped, telling `begun`
+    /// as each read begins, held or not. Nothing else waits.
+    #[must_use]
+    pub fn hold_machines(&self, begun: std::sync::mpsc::Sender<()>) -> ReadsHeld {
+        let gate = Arc::new(Gate {
+            shut: Mutex::new(true),
+            opened: Condvar::new(),
+        });
+        self.held().machines_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
     }
 
@@ -889,6 +906,8 @@ impl Store for Memory {
     }
 
     fn machines(&self) -> Vec<Machine> {
+        let gate = self.held().machines_gate.clone();
+        Gate::pass(gate);
         let held = self.held();
         held.machines
             .values()
