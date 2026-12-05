@@ -155,6 +155,14 @@ wanted back (`--apply`, `--out`, `--print-out-paths`) and anything but a
 check are never kept. `nix-offload passed forget <commit>` has it all built
 again.
 
+A build with `--apply` that runs here, as `run-subtests --there` does where
+no builder is lent, reads a git tree's folder as git tracks it, as `nix build
+FOLDER#x` does. So a flake's folder or a file git doesn't track isn't read:
+`git add` it, or ask for the folder as `path:FOLDER`, whose copy holds all of
+it and whose pass is never kept. A folder asked for with a query of its own
+(`FOLDER?rev=...`) is read as written and keeps no pass either, since it may
+name another commit than the tree's.
+
 `--keep-going` lets every check finish when one fails, so the run names all
 the failures rather than the first. Determinate Nix needs it besides: when a
 check fails while others are still building, it cancels them and then aborts
