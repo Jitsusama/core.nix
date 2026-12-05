@@ -589,6 +589,67 @@ mod tests {
         );
     }
 
+    // Round council-20261205T185859974-000004 (F10, F16) on #1098: a
+    // record past what is read is in no list, so its end took a running
+    // hold's record and socket away as a gone holder's, and its program
+    // ran on where nothing could find it.
+    #[test]
+    fn a_hold_whose_record_is_longer_than_is_read_is_left_while_it_answers() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (holding, running) = (holder(), program("echo ready; sleep 1000 & wait"));
+        let (holder, program) = (holding.pid(), running.pid());
+        let answers = holds(dir.path(), "long1", holder, program);
+        let (record, socket) = (dir.path().join("long1.json"), socket(dir.path(), "long1"));
+        // A whole record, then spaces, as JSON lets one be, until it is
+        // a byte past the most that is read of one.
+        let mut long = fs::read(&record).expect("its record");
+        long.resize((8 << 20) + 1, b' ');
+        fs::write(&record, long).expect("it is written longer");
+        assert!(held(dir.path()).is_empty(), "nothing lists it");
+
+        let error = end(dir.path(), "long1", GRACE).expect_err("it is refused");
+        assert!(
+            error.to_string().contains("longer than"),
+            "it says why: {error}"
+        );
+        assert!(
+            record.exists() && socket.exists(),
+            "its record and socket are left"
+        );
+        assert!(
+            runs(holder) && runs(program),
+            "nothing it names is signalled"
+        );
+
+        // Its holder gone, what it left goes as any other's does.
+        drop(answers);
+        unanswered(&socket);
+        let error = end(dir.path(), "long1", GRACE).expect_err("its holder has gone");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(
+            !record.exists() && !socket.exists(),
+            "what it left goes once nothing answers"
+        );
+        assert!(
+            runs(holder) && runs(program),
+            "and what its pids name now is left alone"
+        );
+
+        // A record that is read, of a holder that runs no more, goes
+        // as it did though something answers at its socket: only one
+        // too long to read is taken for a hold that may run.
+        let mut ran = Command::new("true").spawn().expect("it starts");
+        let gone = ran.id();
+        ran.wait().expect("it ends");
+        let _answers = holds(dir.path(), "short1", gone, 0);
+        let error = end(dir.path(), "short1", GRACE).expect_err("its holder has gone");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(
+            !dir.path().join("short1.json").exists(),
+            "a record that reads goes, whatever answers"
+        );
+    }
+
     // The usual end of a pi's hold: it parks, leaving its command and its
     // steers, and is then ended while it waits to be woken.
     #[test]
