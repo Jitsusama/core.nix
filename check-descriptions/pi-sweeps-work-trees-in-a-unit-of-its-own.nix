@@ -12,5 +12,6 @@
   leaves the unit unfailed, at disk weight 100 with its reads of its home's and its state
   folder's disks capped at 40 MB/s, made to give memory back past 6 GiB with no hard
   limit, its own, its slices' or its account manager's, to kill it at, skipped where the
-  harness isn't installed, and never on a Mac
+  harness isn't installed, and never on a Mac; and swept past that rest by hand, by a
+  unit no timer starts that differs from it by its rest and name alone
 ''

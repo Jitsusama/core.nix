@@ -59,7 +59,7 @@
 # free memory alone. That is
 # robustness, not a guard against the account, whose own processes can
 # open the gate more cheaply by the stamp, and, given a rest, shut it
-# to the timer's runs by dating the stamp afresh. A folder may be
+# by dating the stamp afresh. A folder may be
 # /proc/pressure or a cgroup's, whose files end in .pressure; given
 # one, any reading it can't make lets the sweep start, as before.
 # Given a REST, it skips a run at once, room or not, while the last
@@ -72,11 +72,11 @@
 # minutes, whatever the REST past that, which then bounds only a
 # timer's run fired late in a quarter, as on waking. The rest is
 # judged after the stamp's early exits, so a stamp missing, unreadable
-# or ahead of the clock starts the sweep and never rests it. It rests
-# only a run its timer started, which systemd names in TRIGGER_UNIT, so
-# a sweep started by hand, as the rest's line says how, judges the room
-# as any run does: a stamp dated afresh, by a sweep or by hand, holds
-# back the timer alone, and nothing has to be undone to sweep now.
+# or ahead of the clock starts the sweep and never rests it. The rest's
+# line names the unit that sweeps past it, pi-sweep-now, whose run
+# gives no REST and so judges the room as any run does, rather than
+# telling the timer's runs from a run by hand: systemd hands a timer's
+# TRIGGER_UNIT on to the next start by hand of the unit it started.
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
 
@@ -106,15 +106,13 @@ pi-sweep-room  wait for room before the tree sweep
   Reads the kernel's memory and I/O stalls in each of
   PRESSURE's folders, apart by colons, and free memory
   every APART seconds, and ends once the machine has
-  room. On a run its timer started, as TRIGGER_UNIT
-  says, while the last sweep, by its STAMP, ended less
+  room. While the last sweep, by its STAMP, ended less
   than REST seconds ago, if given, it skips this run at
   once when the next quarter hour's run, a minute late,
-  can still wait its whole WAIT; a run started by hand
-  never rests. After WAIT seconds without room it
-  skips this run when the next quarter hour's can
-  still start before the hosts sweep, and else lets
-  the sweep start. It ends at once when the
+  can still wait its whole WAIT. After WAIT seconds
+  without room it skips this run when the next quarter
+  hour's can still start before the hosts sweep, and
+  else lets the sweep start. It ends at once when the
   last sweep, by its STAMP, ended too long ago to wait,
   and on a reading it can't make where one folder is
   given; given several, it judges the readings it can
@@ -122,6 +120,10 @@ pi-sweep-room  wait for room before the tree sweep
   The sweep's unit runs it before each sweep, with the
   arguments this shows:
     systemctl --user show pi-sweep -p ExecCondition
+  and pi-sweep-now, a sweep started by hand, gives it
+  no REST; its journal says what it did:
+    systemctl --user start --no-block pi-sweep-now
+    journalctl --user -u pi-sweep-now
 
 EXAMPLES
   cd ~/.local/state/pi/agentic-harness.pi/work
@@ -292,14 +294,15 @@ fi
 # unit gives it, a run slow to start, and a second ticking between the
 # readings of the clock. That run may still skip when its wait runs
 # out, as any run does while the next can start before the hosts, and
-# the run after it then starts at once. Only the timer's runs rest: one
-# started by hand is someone asking for a sweep now.
+# the run after it then starts at once. The line names the unit that
+# sweeps past the rest, still waiting for room, and --no-block, since
+# a oneshot's start holds the terminal for the wait and the sweep.
 left=$(to_the_quarter)
 spare=60
-if [ -n "${TRIGGER_UNIT:-}" ] && [ "$ago" -lt "$rest" ] &&
-  [ $((ago + left + spare)) -le $((latest - most)) ]; then
+if [ "$ago" -lt "$rest" ] && [ $((ago + left + spare)) -le $((latest - most)) ]; then
   echo "pi-sweep rests: the last sweep ended $((ago / 60)) minutes ago," \
-    "within its rest of $((rest / 60)); to sweep now: systemctl --user start pi-sweep"
+    "within its rest of $((rest / 60)); to sweep past it:" \
+    "systemctl --user start --no-block pi-sweep-now"
   skipping=true
   exit 1
 fi

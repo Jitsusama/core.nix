@@ -6,16 +6,16 @@
 # clears, each time ending 0 and saying why. A wait that runs out skips
 # the run, ending 1, unless the run at the next quarter hour might find
 # the last sweep too long ago to wait on, when it starts as before.
-# Given a rest, it skips a timer's run at once while the last sweep
-# ended less than that long ago, only while the next quarter hour's run
-# could still wait its whole wait, and never a run started by hand.
+# Given a rest, it skips at once while the last sweep ended less than
+# that long ago, only while the next quarter hour's run could still wait
+# its whole wait, naming the unit that sweeps past it.
 set -u
 program=$1
 here=$(mktemp -d)
 failed=0
-# Only a unit's run marks itself so, and a timer's names the timer, and
-# the cases below run none but where they say.
-unset INVOCATION_ID JOURNAL_STREAM TRIGGER_UNIT
+# Only a unit's run marks itself so, and the cases below run none but
+# where they say.
+unset INVOCATION_ID JOURNAL_STREAM
 
 # Set the local clock, by its offset from UTC, `$1` seconds short of the
 # top of an hour, now, and so `$1` modulo 900 seconds short of the next
@@ -503,26 +503,27 @@ said=${said//"waiting 11 s"/"waiting 10 s"}
 judge "$said" "$status" "pi-sweep waits for room: $memory $marks
 pi-sweep starts without room after waiting 10 s: $memory" \
   "a wait that spans a quarter hour"
-# A timer's run given a rest skips at once, room or not, while the last
-# ended less than that long ago, and sweeps once it's that long; but never
+# A run given a rest skips at once, room or not, while the last ended
+# less than that long ago, and sweeps once it's that long; but never
 # past the point where the next quarter hour's run, a minute late, could
 # no longer wait its whole wait, a second apart at most 7077 s, so while
 # the stamp's age at that quarter is at most 7017 s. A rest of two
 # hours, on a stamp 105 minutes old, 800 s before a quarter hour, so
-# lets a quiet machine sweep.
+# lets a quiet machine sweep. A rest's line names the unit that sweeps
+# past it, which gives no rest, and a unit's run rests as one by hand.
 machine 0.00 0.00 40000000 64000000
 resting="pi-sweep rests: the last sweep ended"
-now="to sweep now: systemctl --user start pi-sweep"
+now="to sweep past it: systemctl --user start --no-block pi-sweep-now"
 clock 600
 touch -d '30 minutes ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
-judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep by hand within its rest"
-said=$(INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
-judge "$said" "$?" "pi-sweep starts: $quiet" "a unit started by hand within its rest"
-export TRIGGER_UNIT=pi-sweep.timer
-said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
 judge "$said" "$?" "$resting 30 minutes ago, within its rest of 90; $now" \
   "a sweep within its rest" 1
+said=$(INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
+judge "$said" "$?" "$resting 30 minutes ago, within its rest of 90; $now" \
+  "a unit's run within its rest" 1
+said=$(INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 2 1 "$here/stamp")
+judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep past its rest by hand"
 touch -d '91 minutes ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 2 1 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" "a sweep past its rest"
@@ -551,19 +552,21 @@ said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" "a rest the next quarter hour couldn't wait after"
 # The timer's own runs come on the quarter hour, a full 900 s before the
 # next, so they rest only while the stamp is at most 5190 s old: one
-# 5190 s old rests, and one 5200 s old, which the next run would find
-# 6100 s old and so past 6150 s if it started 51 s late, goes on, which
-# pins the minute spare within ten seconds. Each sets the clock afresh,
-# so a slow case before it leaves its mark where it was, and a second
-# ticking between the clock and the stamp only makes a stamp rest less:
-# 5190 s rests however slow, and 5200 s goes on unless ten pass.
+# 5160 s old rests, and one 5220 s old, which the next run would find
+# 6120 s old and so past 6150 s if it started 31 s late, goes on, which
+# pins the minute spare between 30 s and 90 s. Each sets the clock
+# afresh, so a slow case before it leaves its mark where it was, and a
+# second ticking between the clock and the stamp, or between the
+# check's two reads of the clock, only makes a stamp rest more: 5160 s
+# rests however slow, saying 86 minutes for 59 s of it, and 5220 s goes
+# on unless 30 s pass, as does a spare past 90 s.
 clock 900
-touch -d '5190 seconds ago' "$here/stamp"
+touch -d '5160 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "$resting 86 minutes ago, within its rest of 90; $now" \
   "a timer's rest the next run still waits after" 1
 clock 900
-touch -d '5200 seconds ago' "$here/stamp"
+touch -d '5220 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" \
   "a timer's rest the next run, a minute late, couldn't wait after"
@@ -629,7 +632,7 @@ INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 90m \
   > /dev/null 2> "$here/err"
 judge "" "$?" "" "a unit's rest that isn't a number"
 says "a unit's rest that isn't a number" "pi-sweep-room takes REST in whole seconds, not 90m"
-unset TZ TRIGGER_UNIT
+unset TZ
 # A wait that can't say what it did lets the sweep start rather than skip.
 touch -d '1 minute ago' "$here/stamp"
 "$program" "$here" "$here/meminfo" 0 1 "$here/stamp" >&- 2> /dev/null

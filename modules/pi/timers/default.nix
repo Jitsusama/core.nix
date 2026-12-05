@@ -41,6 +41,12 @@ let
   # sweep, charged to its own slice, doesn't press on; it read 0.2% on 4
   # December against the 3.5% mark, and a skip names the slice, so a
   # ceiling that holds the sweep back shows in its journal.
+  # The wait for room both sweep units start with, given the timer's
+  # unit's rest after it or, by hand, none.
+  sweepWaits = lib.concatStringsSep " " [
+    "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
+    "%S/pi/agentic-harness.pi/work/sweep.lock.outside"
+  ];
   sweepYieldsTo =
     lib.concatMapStringsSep ":"
       (slice: "/sys/fs/cgroup/user.slice/user-%U.slice/user@%U.service/${slice}")
@@ -207,19 +213,17 @@ in
         # pass, as a sleep ages it, and one whose stamp it would outlast
         # starts at once. A condition, so its skip leaves
         # the unit unfailed; the wait starts the sweep if it fails itself.
-        # A sweep started by hand on a stalled machine waits and may skip
-        # too, ending without a failure; its journal says which. The
+        # A sweep started by hand, by pi-sweep-now below, on a stalled
+        # machine waits and may skip too, ending without a failure; its
+        # journal says which. The
         # stalls it reads are those of the slices Joel's apps, his desktop
         # and the agents run in, as sweepYieldsTo says, since the machine's
         # count the waits of the background's own capped reads, the
         # sweep's beside them. It rests after the last sweep ended,
         # skipping each quarter hour's run, as a run judges for its whole
         # 80 minutes while trees wait, and on 5 December twelve ran back to
-        # back, a sweep at every minute of the day. Only the timer's runs
-        # rest, as systemd names the timer to the condition in
-        # TRIGGER_UNIT, so a run started by hand, as the rest's line says
-        # how, sweeps now: a stamp dated afresh, by a sweep or by hand,
-        # holds back the timer alone. The rest lasts while
+        # back, a sweep at every minute of the day. The rest's line names
+        # pi-sweep-now, which sweeps past it. The rest lasts while
         # the next quarter hour's run, even a minute late, past the ten
         # seconds the timer below may fire late and time to start, would
         # still find the stamp under 6150 s old, young enough to wait on.
@@ -234,10 +238,7 @@ in
         # does while the next run can start before the hosts, which then
         # starts at once: with a stall that lasts, a cycle reads the
         # machine for 15 minutes, where back to back each run read it.
-        ExecCondition = lib.concatStringsSep " " [
-          "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
-          "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
-        ];
+        ExecCondition = "${sweepWaits} 5400";
         # At systemd's weight of 100 for the disk, level with a unit
         # started beside it in jobs-work.slice for no quest, rather than
         # under every agent's work. On a machine that names tiers, a
@@ -341,6 +342,27 @@ in
         MemoryHigh = "6G";
       };
     };
+    # The same sweep past its rest, for someone who wants one now, as the
+    # rest's journal line says; nothing starts it but a start by hand. A
+    # unit of its own rather than the timer's told apart by TRIGGER_UNIT,
+    # since systemd hands a timer's trigger on to the next start by hand
+    # of the unit it started, as a probe on systemd 262 showed on 5
+    # December, so the timer's runs rest with nothing to read and no lost
+    # mark can sweep them back to back. It waits for room as theirs do and
+    # may skip too, ending unfailed with its journal saying which; beside
+    # a timer's run, the sweep's lock lets only one sweep.
+    systemd.user.services.pi-sweep-now =
+      let
+        timers = config.systemd.user.services.pi-sweep;
+      in
+      {
+        Unit = timers.Unit // {
+          Description = "Sweeps ended pi sessions' work trees now, past the rest";
+        };
+        Service = timers.Service // {
+          ExecCondition = sweepWaits;
+        };
+      };
     systemd.user.timers.pi-sweep = {
       Unit.Description = "Sweeps ended pi sessions' work trees, each quarter hour past a rest";
       Timer = {

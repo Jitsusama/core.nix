@@ -14,12 +14,12 @@
   would find the stamp young enough to start before the hosts, judged by the stamp as read
   after its last sleep; one whose last sweep ended too long ago for a wait to end before
   the hosts take over, or that left no stamp or one ahead of the clock, lets it start at
-  once, a rest given or not; given a rest, it skips a run its timer started at once while
-  the last sweep ended less than that long ago, saying how to sweep now, only while the
-  next quarter hour's run, a minute late, could still wait its whole wait, at the unit's
-  own numbers and on the quarter hour too, its minute spare within ten seconds, and that
-  run then waits, and never rests a run started by hand, by a unit or not; a rest that
-  isn't a whole number, is empty, starts with a zero or is too
+  once, a rest given or not; given a rest, it skips at once, by hand or under a unit,
+  while the last sweep ended less than that long ago, naming the unit that sweeps past
+  it, only while the next quarter hour's run, a minute late, could still wait its whole
+  wait, at the unit's own numbers and on the quarter hour too, its minute spare within
+  30 s, and that run then waits; a rest that isn't a whole number, is empty, starts with
+  a zero or is too
   long is refused, saying so; one that fails itself, by a command or by bash, lets it
   start, and one asked wrongly ends 64, or under a unit says so and lets it start, rather
   than skip every run unheard;
