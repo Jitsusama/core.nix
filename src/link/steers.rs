@@ -30,6 +30,9 @@ struct Carried {
     /// Whether a stage carried has ended it, so it is followed only until
     /// all its file holds is carried.
     ended: bool,
+    /// Whether its last read failed, which was said then, so a read
+    /// that fails at each look is said once until one works.
+    unread: bool,
 }
 
 impl Carried {
@@ -39,6 +42,7 @@ impl Carried {
         Self {
             bytes,
             ended: false,
+            unread: false,
         }
     }
 }
@@ -127,7 +131,9 @@ impl Following {
     /// after. No more of a talk is looked for once a stage has ended it
     /// and a look finds all its file holds carried, or once nothing has
     /// been written to it for [`steer::FOLLOWED_FOR`]. A file that can't be
-    /// read is said and looked at again next time, until then too.
+    /// read is looked at again next time, until then too, and said once
+    /// until a read of it works: a look comes each second, and a talk
+    /// whose bytes are no text fails each for as long as a day.
     pub(super) fn look(&mut self) -> Vec<Replies> {
         let mut carried = Vec::new();
         let inboxes = &self.inboxes;
@@ -138,10 +144,14 @@ impl Following {
             let (lines, next) = match steer::lines_from(&path, talk.bytes) {
                 Ok(read) => read,
                 Err(error) => {
-                    said!("reading the talk {id} for {address}: {error}");
+                    if !talk.unread {
+                        said!("reading the talk {id} for {address}: {error}");
+                    }
+                    talk.unread = true;
                     return !(talk.ended || stale(&path));
                 }
             };
+            talk.unread = false;
             if lines.is_empty() {
                 // An ended talk whose file holds more is in the midst
                 // of a line, which is carried once it ends.
