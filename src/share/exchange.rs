@@ -3602,7 +3602,7 @@ impl Exchange {
             };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read, as does each that joins them, unsaid: its handover, and \
+                 it only to read, as does each that joins them, unsaid: its scratch, and \
                  each attachment of over {READER_LARGEST} bytes; given it to write, it is \
                  said them as any worker is",
                 home.len(),
@@ -6084,27 +6084,27 @@ pub(super) fn too_large_for_worker(
 
 /// Whether file `key` of `quest` is one a worker given the quest only
 /// to read has no use for, so a wait for it counts none: anything of its
-/// scratch's handover, which holds the carries of the seats that write
-/// it, and an attachment larger than [`READER_LARGEST`], as `ledger`
-/// last saw it or as it stands now. Such a worker reads the quest by its
-/// README, its journey, its documents and what they cite in words; on
-/// 5 December QEST-20261023-Y2YBTS, shared so a seat on a quest under
-/// it could read its README, had a room's start wait on 115 MB of a
-/// gallery's images.
+/// scratch, which holds the carries of the seats that write it and the
+/// folders they work in, and an attachment larger than
+/// [`READER_LARGEST`], as `ledger` last saw it or as it stands now.
+/// Such a worker reads the quest by its README, its journey, its
+/// documents and what they cite in words; on 5 December
+/// QEST-20261023-Y2YBTS, shared so a seat on a quest under it could
+/// read its README, had a room's start wait on 115 MB of a gallery's
+/// images, and each of five rooms that only read QEST-20261120-M6HZ8T
+/// was sent 52 MB of two scratch folders named for the seats that
+/// write it.
 pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
         return false;
     };
-    let under = |folder: &str| {
-        let rest = shared.path.strip_prefix(folder);
-        rest.is_some_and(|rest| rest.starts_with('/'))
-    };
     if shared.place == Place::Scratch {
-        return under(HANDOVER);
+        return true;
     }
+    let rest = shared.path.strip_prefix("attachments");
     let large = |seen: super::ledger::Seen| seen.len > READER_LARGEST;
     let seen = ledger.files.get(key).and_then(|entry| entry.seen);
-    under("attachments")
+    rest.is_some_and(|rest| rest.starts_with('/'))
         && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 

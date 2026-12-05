@@ -1667,8 +1667,8 @@ or write isn't caught. A folder once named stays shared. The
 scratch's `handover/` crosses whenever it is there as the quest is
 shared, named or not, under the same limits, since a carry or a spawn
 leaves there what the other machine needs to start; a worker given
-the quest only to read is sent none of it, as said below. A worker is
-sent no
+the quest only to read is sent none of it, nor of any folder named,
+as said below. A worker is sent no
 scratch file over 16 MiB but one a carry it may yet need names: a file
 in `handover/<machine>/` that a done file beside it,
 `<session>.done.json`, says is its session's file or the bundle or patch
@@ -1735,7 +1735,7 @@ link made again withholds the file until it is named again, unless
 the worker has said it holds the file as this end does, which it can
 say once it was named, having the file or not. A wait for the worker
 still names it `withheld` while it crosses, unless it is of the
-handover of a quest the worker was given only to read, which a wait
+scratch of a quest the worker was given only to read, which a wait
 for it leaves out uncounted and unnamed. A file within a git clone
 under a shared folder or among the record's attachments, or in a
 shared folder that is one, is sent no end for a `Want`, and a `Name`
@@ -1773,8 +1773,9 @@ taken by then comes no longer. The share's answer says which stands,
 as `writing`, and a share with neither flag that finds a machine
 writing says on stderr that it leaves it so. A
 worker given a quest, but not to write, reads it, and is sent
-nothing of the quest's handover, which holds the carries of the seats
-that write it, and no attachment larger than 256 KiB, the source's
+nothing of the quest's scratch, its handover or a folder named,
+which holds the carries of the seats that write it and what they
+work in, and no attachment larger than 256 KiB, the source's
 `READER_LARGEST`: neither is said at a look nor sent for a `Want`.
 Three such files are sent it all the same: a gate's or a lend's
 result, since its ask waits on it; a scratch file it asked for by
@@ -2522,11 +2523,12 @@ the quest was offered:
   scratch file withheld from it for its size, in `files` or as lacking,
   and names up to 20 of those it doesn't hold as `withheld`, with the
   size they pass, in bytes, as `larger_than`. A wait for a worker
-  given the quest only to read counts nothing of its handover and no
+  given the quest only to read counts nothing of its scratch and no
   attachment larger than 256 KiB either, in `files` or as lacking,
-  and names none of them as `withheld`: the handover holds the
-  carries of the seats that write the quest, and what a reader reads
-  of its attachments, a brief, a rows file or a map, is smaller.
+  and names none of them as `withheld`: the scratch holds the carries
+  of the seats that write the quest and what they work in, and what a
+  reader reads of its attachments, a brief, a rows file or a map, is
+  smaller.
   Every other file is counted for it as for any worker. The link
   sends such a worker neither kind, but a gate's or a lend's result,
   one it named and one it holds already, and the wait leaves those
