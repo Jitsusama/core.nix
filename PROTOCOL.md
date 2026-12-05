@@ -5088,10 +5088,16 @@ it needs may be one, since the build's signature names each. One take
 runs at a time, and a second waits its turn.
 
 A `harness` is taken by the harness's own unit, since its profile is
-root's. The node writes the path, one line, as the file `node-harness`
-in `/var/lib/node-harness/ask`, beside it under a name starting with a
-dot and then moved into place. The unit takes the ask away as it
-reads it, checks the path again, and says how it ended, one line, as
+root's. The node writes the path, one space and the hash of the
+path's contents that nix's record holds (its `narHash`, which the
+signature nix checked is over), one line, as the file `node-harness`
+in `/var/lib/node-harness/ask`, beside it under a name starting with
+a dot and then moved into place. Where nix describes that hash as
+anything but one word opening `sha256-`, no ask is written and the
+take is refused. The unit takes the ask away as it reads it, checks
+the path again, taking it only where its own hash of what is there
+(`nix hash path --sri`) is the one the ask names, so root takes what
+was signed, and says how it ended, one line, as
 the file `node-harness` in `/var/lib/node-harness/said`, written
 beside it and moved into place: `took PATH`, or `refused PATH:
 REASON`. The node waits on what the unit does, which watches of those

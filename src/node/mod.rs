@@ -27507,8 +27507,8 @@ esac
     /// Stand-ins for nix beside the node on `socket`, in a folder that is
     /// already there: its `nix-store` fetches every path, and its `nix`
     /// finds every path signed but one naming `unsigned`, refused in
-    /// words of its own, and describes each as no content-addressed one.
-    /// Its store is made beside them.
+    /// words of its own, and describes each as no content-addressed one,
+    /// its hash `sha256-AAAA`. Its store is made beside them.
     fn stand_in_nix(socket: &Path) -> PathBuf {
         crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
         crate::stand_in::program(
@@ -27540,7 +27540,15 @@ esac
             };
             let _ = fs::remove_file(&ask);
             let next = profiles.join(".node-harness.next");
-            if std::os::unix::fs::symlink(asked.trim(), &next).is_ok() {
+            // An ask is the path and, after a space, the hash it must
+            // have, and one that names another, or none, is refused.
+            let mut words = asked.split_whitespace();
+            let (Some(path), Some("sha256-AAAA"), None) =
+                (words.next(), words.next(), words.next())
+            else {
+                return;
+            };
+            if std::os::unix::fs::symlink(path, &next).is_ok() {
                 let _ = fs::rename(&next, profiles.join("node-harness"));
             }
         })
