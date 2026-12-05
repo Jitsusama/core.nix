@@ -517,7 +517,8 @@ pub fn heavy(
     let Some(outcomes) = outcomes else {
         return Counted {
             measure: measure(&["its record unread".to_owned()], 0, false, Vec::new()),
-            through: window.starts().0,
+            // REDMUT
+            through: window.stops(),
         };
     };
     let (from, reach) = window.starts();
