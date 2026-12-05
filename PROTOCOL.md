@@ -113,28 +113,43 @@ week is over. An id says when only where it is of the mesh's whole
 shape, `<millis>-<from>-<pid>-<tail>`, its stamp of thirteen digits
 or more and no zero before them: a name that merely opens with a
 number, as one for a date, a count or a time in seconds does, is no
-message's and is left. A hold a week old goes with the rest, ended
-or not.
+message's and is left. The shape is read one way wherever the node
+reads it, as it keeps a worker's message and as it tidies: digits
+alone for the stamp, with no zero before them, and for the process,
+whose number is one a machine gives, a sender that is all between
+the two and isn't empty, so may hold `-`, `@` or `_`, and letters or
+digits after. No harness or node mints a signed stamp or process,
+or a zero before a stamp, so a worker's message whose id holds one
+is refused. A file at the top whose name opens with such a
+stamp yet is of another shape is never moved or let go, and the log
+says how many there are and the first by name, once and again where
+either changes. A hold a week old goes with the rest, ended or not.
 
 The node's week is counted by its own clock. Where the newest message
 the folder holds was itself sent over a week before that clock, the
-node moves nothing and lets nothing go, and its log says so once:
-either no message was sent for a week or the clock is ahead, and it
-can't tell which. The newest is of those at the top, or where that
-one is as old or none is there, of the latest day's folder that holds
-any. A day's folder the node can't list on the way leaves the newest
-unknown, so nothing goes and the log says that refusal in its place.
+node moves nothing and lets nothing go, and its log says so, with
+the newest's stamp and how many messages the top holds, as it first
+finds it and again each day it stays so: either no message was sent
+for a week or the clock is ahead, and it can't tell which, though a
+count that grows from day to day is the clock's. The newest is of
+those at the top, or where that one is as old or none is there, of
+the latest day's folder that holds any. A day's folder the node
+can't list on the way leaves the newest unknown, so nothing goes
+and the log says that refusal in its place, as often, and that
+nothing is tidied.
 The bound holds only until a message stamped by that clock is kept:
 a clock that stays ahead while sessions go on sending reads as a
 week gone by, and what was kept before it goes. What a tidy is
 refused the reading, moving or letting go of it leaves, and the log
-says how many and the first with its reason; a file gone since the
-tidy listed it is no refusal.
+says how many and the first with its reason, once while the same
+stands and again where it changes; a file gone since the tidy listed
+it is no refusal.
 
 With the messages go what was left beside them. A read marker,
 `.read-<ADDRESS>`, holds the id of the last message its session read,
-and goes once that message is a week old, so older than any message
-kept; one that holds no id of that shape is left, and a node says so
+whole and with nothing after it, a node's own among them, and goes
+once that message is a week old, so older than any message kept;
+one that holds no id of that shape is left, and a node says so
 once, sixteen more of them each tidy up to 256. A write
 staged and never renamed into place goes once it was last touched a
 week ago: a plain file in `messages/.writing/`, or one at the top of
