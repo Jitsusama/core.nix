@@ -10086,7 +10086,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // As a carry gives it, so its handover is the worker's to read.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = |name: &str| format!("scratch/{HANDOVER}/skiff/{name}");
         let looked = holds_said;
@@ -10144,6 +10145,89 @@ mod tests {
         assert!(
             matches!(asked(&mut near).as_slice(), [Say::Piece { .. }]),
             "and sent when asked"
+        );
+    }
+
+    // On 5 December QEST-20261023-Y2YBTS, shared to a room only so a
+    // seat on a quest under it could read its README, sent 94.6 MB of
+    // a gallery's images up the home line, and handovers of 466 MB sit
+    // in quests shared so. A worker given a quest only to read is sent
+    // its README, its journey, its documents, its log and each small
+    // attachment, as a brief is, and neither its handover nor an
+    // attachment past 256 KiB; the log says once how many stay home.
+    // Given it to write, it is sent them all.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_sent_no_handover_and_no_large_attachment() {
+        const GALLERY: &str = "record/attachments/gallery.png";
+        const BRIEF: &str = "record/attachments/brief.md";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff.write("attachments/brief.md", "A brief.\n");
+        // Of a length with nothing written, a byte past the bound.
+        fs::File::create(skiff.places.record(QUEST).join("attachments/gallery.png"))
+            .expect("made")
+            .set_len(READER_LARGEST + 1)
+            .expect("sized");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        fs::create_dir_all(handover.join("skiff")).expect("made");
+        fs::write(handover.join("skiff/note.md"), "small\n").expect("written");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let note = format!("scratch/{HANDOVER}/skiff/note.md");
+        let asked = |near: &mut Exchange, key: &str| {
+            near.hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: key.to_owned(),
+                at: None,
+            })
+            .expect("skiff hears it asked")
+        };
+        let told = |before: usize| {
+            let home = |line: &&String| {
+                line.contains(&format!("2 of the files of {QUEST}"))
+                    && line.contains(&format!("{} bytes in all", READER_LARGEST + 1 + 6))
+                    && line.contains("stay home from tern")
+            };
+            crate::lines::said()[before..].iter().filter(home).count()
+        };
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains("record/README.md") && said.contains(BRIEF),
+            "the README and a small attachment are said: {said:?}"
+        );
+        assert!(
+            !said.contains(GALLERY) && !said.contains(&note),
+            "but neither a large attachment nor the handover: {said:?}"
+        );
+        assert!(
+            asked(&mut near, GALLERY).is_empty() && asked(&mut near, &note).is_empty(),
+            "nor is either sent when asked"
+        );
+        skiff.write("attachments/brief.md", "A brief, changed.\n");
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from([BRIEF.to_owned()]),
+            "nor said at a later look, as what changed is"
+        );
+        assert_eq!(told(before), 1, "and the log says once what stays home");
+
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(GALLERY) && said.contains(&note),
+            "given the quest to write, it is said both: {said:?}"
+        );
+        assert!(
+            !asked(&mut near, GALLERY).is_empty() && !asked(&mut near, &note).is_empty(),
+            "and sent each when asked"
         );
     }
 
@@ -10556,7 +10640,7 @@ mod tests {
         );
         fs::write(handover.join("skiff/one.done.json"), done).expect("written");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = |name: &str| format!("scratch/{HANDOVER}/{name}");
 
         let said = holds_said(&mut skiff.exchange(&kestrel));
@@ -10630,7 +10714,7 @@ mod tests {
         carried("again", &|_| format!("again\ngull\n{before}\n"));
         carried("early", &|_| "early\n".to_owned());
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let bundle = |session: &str| format!("scratch/{HANDOVER}/skiff/{session}.bundle");
 
@@ -10698,7 +10782,7 @@ mod tests {
             .expect("mkfifo runs");
         assert!(made.success(), "mkfifo made no pipe: {made}");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
 
         let (looked, said) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -10740,7 +10824,7 @@ mod tests {
         let says = r#"{"session":"away","trees":[{"bundle":"away.bundle"}]}"#;
         fs::write(handover.join("away.done.json"), says).expect("written");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
         assert!(
@@ -10797,7 +10881,7 @@ mod tests {
         let mark = format!("back\ngull\n{}\n", content(says.as_bytes()).hash);
         written("back.started", &mark);
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let key = format!("scratch/{HANDOVER}/skiff/back.bundle");
         assert!(
@@ -10854,7 +10938,7 @@ mod tests {
         let mark = format!("away\ngull\n{}\n", content(says.as_bytes()).hash);
         written("away.started", &mark);
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
         let mark = handover.join("away.started");
 
@@ -10917,7 +11001,7 @@ mod tests {
         let file = fs::File::options().write(true).open(&done).expect("opened");
         file.set_modified(long_since).expect("timed");
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let key = format!("scratch/{HANDOVER}/skiff/away.bundle");
 
         let (looked, said) = std::sync::mpsc::channel();
