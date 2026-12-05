@@ -761,6 +761,29 @@ fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unrea
     }
 }
 
+/// A carry this node is asking another machine's node to make, as it
+/// is told ([`Shared::tell_asking`]). Dropped, its line is out of
+/// what is told from the next telling on, so an ask dropped as it
+/// waits, or whose task unwinds, leaves none told past the minute.
+/// No closing socket drops one: the daemon runs a carry in a task of
+/// its own.
+struct AskingCarry {
+    /// The carries this node is asking for, this one among them.
+    asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// The line told of this one.
+    line: serde_json::Value,
+}
+
+impl Drop for AskingCarry {
+    fn drop(&mut self) {
+        let asking = self.asking.lock();
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(this) = asking.iter().position(|one| *one == self.line) {
+            asking.remove(this);
+        }
+    }
+}
+
 /// The lines [`said_lapsed`] says of `lapsed`, in order.
 fn lapsed_lines(
     lapsed: &[chain::Lapsed],
@@ -7108,7 +7131,8 @@ impl<S: Store> Shared<S> {
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
     /// went, and those it is asking them to make now
-    /// ([`Self::tell_asking`]), none of them left; and lets go of those
+    /// ([`Self::tell_asking`]), none of them left or asked over a day
+    /// ago; and lets go of those
     /// another machine told of once no link has carried it for a day.
     ///
     /// It reads each carry's handover files every time, which is cheap at
@@ -7132,8 +7156,8 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         let asking = asking.into_iter().filter_map(|line| {
-            let at = line.get("at")?.as_str()?.parse().ok()?;
-            Some((at, line))
+            let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
+            (at >= since).then_some((at, line))
         });
         // The newest first, as each is read, whichever file kept it.
         let mut told: Vec<_> = here.chain(asked).chain(asking).collect();
@@ -9040,7 +9064,7 @@ impl<S: Store> Shared<S> {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
             }
-            self.asking_over(&asking);
+            self.asking_over(asking);
             return carried;
         }
         let shares = self
@@ -9061,7 +9085,10 @@ impl<S: Store> Shared<S> {
     /// the machine `from` to `to` that it is about to ask `from`'s node
     /// to make, until that ask is over ([`Self::asking_over`]): timed
     /// now, as the person's, naming no session, since which go is that
-    /// node's to answer, and not left. What is given back is the line.
+    /// node's to answer, and not left. What is given back takes the
+    /// line out of what is told as it is dropped, so an ask dropped as
+    /// it waits is told no more from the next telling, and one never
+    /// answered is told for a day at most.
     /// It is in the store before the ask is sent, so each link that
     /// tells this node's carries has it to say while that node
     /// carries, which is before that node answers; nothing orders the
@@ -9069,27 +9096,27 @@ impl<S: Store> Shared<S> {
     /// carries: a node stopped as it waits has no answer to keep
     /// either, and what it last told stands in the store only until
     /// its first telling once it starts again.
-    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> serde_json::Value {
+    fn tell_asking(&self, (quest, from, to): (&str, &str, &str)) -> AskingCarry {
         let line = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(), "by": "person",
             "quest": quest, "from": from, "to": to, "left": false,
         });
         let asking = self.carries_asking.lock();
-        (asking.unwrap_or_else(std::sync::PoisonError::into_inner)).push(line.clone());
+        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
+        asking.push(line.clone());
+        drop(asking);
         self.tell_carries();
-        line
+        AskingCarry {
+            asking: Arc::clone(&self.carries_asking),
+            line,
+        }
     }
 
-    /// Tells no more of the carry `line` says this node was asking
+    /// Tells no more of the carry this node was `asking`
     /// ([`Self::tell_asking`]), as the node it asked has answered or
     /// the link to it has ended, whatever the answer kept: the lines
     /// of what left, where it kept any, are told from before this.
-    fn asking_over(&self, line: &serde_json::Value) {
-        let asking = self.carries_asking.lock();
-        let mut asking = asking.unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(this) = asking.iter().position(|one| one == line) {
-            asking.remove(this);
-        }
+    fn asking_over(&self, asking: AskingCarry) {
         drop(asking);
         self.tell_carries();
     }
@@ -27392,6 +27419,121 @@ esac
         assert!(
             answered["error"].is_null() && said_so,
             "a carry whose line can't be kept answers, the log saying so: {answered} {said:?}"
+        );
+    }
+
+    // KP0L6A's 01899948, 5 December 2026: a carry's asking line left
+    // what is told only where the wait on its ask came back, so an ask
+    // dropped as it waited would be told on, as would one a day old
+    // that was never answered.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_or_a_day_old_is_told_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.path().join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let told = || {
+            shared.tell_carries();
+            let mut told = shared.store.told_carries();
+            told.remove("skiff").unwrap_or_default()
+        };
+        let carry = ("QEST-20261115-HARBOR", "tern", "wren");
+        let asking = shared.tell_asking(carry);
+        assert_eq!(told().len(), 1, "told as it is asked");
+        drop(asking);
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "one dropped as it waited is told no more from the next telling"
+        );
+        let _asking = shared.tell_asking(carry);
+        let day = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(25);
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = json!(day.to_string());
+        }
+        assert_eq!(
+            told(),
+            Vec::<Value>::new(),
+            "nor is one asked over a day ago, answered or not"
+        );
+    }
+
+    /// A node of skiff's that reaches no machine and keeps its carries
+    /// under `dir`.
+    fn skiff_alone_keeping(dir: &Path) -> Shared<Memory> {
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        Shared::of(Memory::default(), hello, given, to_dial).0
+    }
+
+    /// The quests of the carries `shared` tells of at a telling now.
+    fn quests_told(shared: &Shared<Memory>) -> Vec<String> {
+        shared.tell_carries();
+        let mut told = shared.store.told_carries();
+        let told = told.remove("skiff").unwrap_or_default();
+        told.iter()
+            .map(|carry| carry["quest"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    }
+
+    // Council 20261205T213149211-000009, 5 December 2026: no test held
+    // two asks at once, so one dropped taking another's line out with
+    // its own would have passed.
+    #[tokio::test]
+    async fn a_carry_asked_and_dropped_takes_out_its_own_line_and_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1", "QEST-20261115-HARBOR"],
+            "both are told as they are asked, the newest first"
+        );
+        drop(first);
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "the first dropped, the second is told on"
+        );
+        drop(second);
+        assert_eq!(quests_told(&shared), Vec::<String>::new());
+    }
+
+    // The same council: the day's bound was never seen red apart from
+    // the drop, and nothing said a line under a day old stays told.
+    #[tokio::test]
+    async fn a_carry_asked_is_told_for_a_day_and_no_longer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_alone_keeping(dir.path());
+        let _first = shared.tell_asking(("QEST-20261115-HARBOR", "tern", "wren"));
+        let _second = shared.tell_asking(("QEST-20261115-JETTY1", "tern", "wren"));
+        let ago = |hours: i64| {
+            let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+            json!(at.to_string())
+        };
+        {
+            let mut asking = shared.carries_asking.lock().expect("the carries asking");
+            asking[0]["at"] = ago(25);
+            asking[1]["at"] = ago(23);
+        }
+        assert_eq!(
+            quests_told(&shared),
+            ["QEST-20261115-JETTY1"],
+            "one asked 23 hours ago is told, and one asked 25 hours ago no more"
         );
     }
 
