@@ -99,7 +99,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
             Path::new(&format!("/proc/{pid}")).exists()
         })
     };
-    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, now);
+    // Judged at the time the presences are read, after the day's slow
+    // reads, so one a session rewrote meanwhile isn't read as ahead of
+    // the clock and its owner gone.
+    let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, afresh());
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     // A typed run tells nobody, so it marks nobody told or late.
@@ -182,10 +185,15 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
     ))
 }
 
-/// The orchestrator's line on a day no session here was at work, so the
-/// note's silence on who is on what isn't read as nothing late.
-const UNJUDGED: &str = "Not judged: no session on this machine was at work, so who is on what \
-                        waits for a day one is";
+/// The orchestrator's line beside a must past its outside time on a day
+/// no session here was at work, so the silence on who is on what isn't
+/// read as nothing else late; the machine follows.
+const UNJUDGED: &str = "Not judged: who is on what, as no session was at work";
+
+/// The time now, read afresh rather than when the day began.
+fn afresh() -> i64 {
+    Timestamp::now().as_second()
+}
 
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
@@ -219,16 +227,19 @@ fn put_late(
     // read, a turn reads by its presence alone, so the journal says so.
     // The time is read afresh, as the presences and logs are read only
     // after the day's slow reads.
-    let read = Timestamp::now().as_second();
+    let read = afresh();
     let here = terminal_kit::environment::machine();
     let runs = |p: &mesh::Presence| gone::seated(p, &here, read, &running);
     let presences = mesh.all();
     let logs = agent_folder().map(|agent| agent.join("sessions"));
-    let logged = logs.as_deref().map(mesh::logs_written).unwrap_or_default();
+    let logged = logs
+        .as_deref()
+        .map(|l| mesh::logs_worked(l, read - gone::QUIET_AT_MOST))
+        .unwrap_or_default();
     if logged.is_empty() {
         eprintln!(
-            "cadence day: no session's log was read under {}, so a turn is read from its \
-             session's presence alone",
+            "cadence day: no session's log under {} held work in the last half day, so a \
+             turn is read from its session's presence alone",
             logs.as_deref()
                 .map_or_else(|| "no home".to_owned(), |l| l.display().to_string())
         );
@@ -237,22 +248,25 @@ fn put_late(
     // With no session of this machine's at work, as on one that slept
     // through the evening or a day nobody worked here, being quiet says
     // nothing of anyone leaving their work, so nothing is said of who is
-    // on what, and the note says so; a seat another machine mirrors says
-    // nothing of this one's. A must past its outside time is said
-    // whatever, as the clock alone says it.
-    let anyone = presences
+    // on what; a seat another machine mirrors says nothing of this one's,
+    // so each of this machine's presences is judged itself. A must past
+    // its outside time is said whatever, as the clock alone says it, and
+    // beside it why nothing else is.
+    let local: Vec<&mesh::Presence> = presences
         .iter()
         .filter(|p| !put::mirrored(p, &here))
-        .filter_map(|p| p.addresses.first())
-        .map(String::as_str)
-        .any(at_work);
-    if !anyone {
+        .collect();
+    if !local.iter().any(|p| gone::works(p, &logged, &runs, read)) {
         eprintln!(
-            "cadence day: no session here is at work now, so who is on what waits for a \
-             day one is"
+            "cadence day: none of the {} sessions here of {} on the mesh is at work now, \
+             so who is on what waits for a day one is",
+            local.len(),
+            presences.len()
         );
         let mut late = order::ranked(hubs::past_outside_alone(ledger, now), order);
-        late.push(UNJUDGED.to_owned());
+        if !late.is_empty() {
+            late.push(format!("{UNJUDGED} on {here}"));
+        }
         return (late, Vec::new());
     }
     let takes = |a: &str| gone::takes(a, &presences, &logged, &runs, read);
@@ -263,7 +277,7 @@ fn put_late(
     let standing: std::collections::BTreeSet<&str> = hubs
         .iter()
         .map(|h| h.cell.as_str())
-        .filter(|a| gone::newest(a, &presences, read).is_some_and(&runs))
+        .filter(|a| gone::newest(a, &presences, read).is_some_and(runs))
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);

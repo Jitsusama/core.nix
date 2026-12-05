@@ -21,14 +21,6 @@ pub const QUIET_AT_MOST: i64 = DAY / 2;
 /// work until it comes round.
 const AHEAD_AT_MOST: i64 = 5 * 60;
 
-/// How soon after its pi started a session's log may be written and still
-/// be its pi resuming it rather than a turn, for a session in a pi of its
-/// own: a pi writes the log it resumes (idle.rs, 18 November). A shared
-/// host's start says nothing of when it resumed a session, as it resumes
-/// them one after another and takes one moved to it any time, so a
-/// hosted session's log alone never reads as a turn.
-const RESUMED_WITHIN: i64 = 10 * 60;
-
 /// The owners with no session to answer them, of those `owners` names and
 /// those holding an open finding of the ledger's, found by a unit's name:
 /// by each address's newest presence, none at all, or one quiet past
@@ -57,19 +49,19 @@ pub fn owners(
 
 /// Whether `address`'s session is at work on what it holds at `now`, so
 /// the day can read whether its owner is on a finding: its newest
-/// presence ended a turn within `QUIET_AT_MOST` and runs or is parked for
-/// its holder to start again, or is in a turn whose log, by `logged`, was
-/// written that recently. A turn's end is read from its log once
-/// midnight clears it from the presence, never from when the presence
-/// was written, since a host rewrites that with no turn taken. One that
-/// runs but has taken no turn for half a day reads nothing it's sent, so
-/// it isn't, nor is one stuck in a turn that writes nothing, nor one
-/// whose process has gone. A turn's end or log more than
-/// `AHEAD_AT_MOST` ahead is passed over, not believed, and so is a log
-/// written within `RESUMED_WITHIN` of its pi starting, as its pi
-/// resuming it, or by a host at all, out of a turn. A presence mirrored
-/// from another machine has no log here, so its own turn's end decides,
-/// and `running` says whether it runs there, as [`seated`] reads it.
+/// presence runs, or is parked for its holder to start again, and worked
+/// within `QUIET_AT_MOST`: ended a turn, or, by `logged`, its log last
+/// held a reply or tool result that recently, as `mesh::logs_worked`
+/// reads it. The log stands in once midnight or a host's restart clears
+/// a turn from the presence, and what it holds, not when it was written,
+/// says when, since a host writes a log as it resumes it and rewrites a
+/// presence with no turn taken. One that runs but has worked on nothing
+/// for half a day reads nothing it's sent, so it isn't, nor is one stuck
+/// in a turn that does nothing, nor one whose process has gone. A turn's
+/// end or work more than `AHEAD_AT_MOST` ahead is passed over, not
+/// believed. A presence mirrored from another machine has no log here,
+/// so its own turn's end decides, and `running` says whether it runs
+/// there, as [`seated`] reads it.
 pub fn at_work(
     address: &str,
     presences: &[Presence],
@@ -93,6 +85,22 @@ pub fn takes(
     working(address, presences, logged, running, now).is_some_and(|p| p.state != "parked")
 }
 
+/// Whether the session `p` is the presence of is at work at `now`, as
+/// [`at_work`] reads a newest presence, for a presence already chosen.
+/// One that says it ended isn't, whatever runs under its pid.
+pub fn works(
+    p: &Presence,
+    logged: &BTreeMap<String, i64>,
+    running: &impl Fn(&Presence) -> bool,
+    now: i64,
+) -> bool {
+    let near = |at: &i64| *at - now <= AHEAD_AT_MOST;
+    let worked = logged.get(&p.session).copied().filter(near);
+    let turn = p.last_turn_ended().filter(near);
+    (p.state == "parked" || (p.state != "ended" && running(p)))
+        && worked.max(turn).is_some_and(|at| now - at <= QUIET_AT_MOST)
+}
+
 /// Whether `p` runs at `now`: one mirrored from a machine other than
 /// `here` while it says it's there, written within `QUIET_AT_MOST`, since
 /// its pid and boot are that machine's; one of this machine's as `running`
@@ -114,23 +122,7 @@ fn working<'a>(
     running: &impl Fn(&Presence) -> bool,
     now: i64,
 ) -> Option<&'a Presence> {
-    newest(address, presences, now).filter(|p| {
-        let near = |at: &i64| *at - now <= AHEAD_AT_MOST;
-        let started = p
-            .owner
-            .as_ref()
-            .and_then(|o| o.started_at)
-            .map(|ms| ms / 1000);
-        let resumed = |at: &i64| started.is_some_and(|s| *at <= s + RESUMED_WITHIN);
-        let log = logged.get(&p.session).copied().filter(near);
-        let turn = p.last_turn_ended().filter(near);
-        let last = if p.state == "busy" {
-            log.max(turn)
-        } else {
-            turn.or(log.filter(|at| p.hosted.is_none() && !resumed(at)))
-        };
-        (p.state == "parked" || running(p)) && last.is_some_and(|at| now - at <= QUIET_AT_MOST)
-    })
+    newest(address, presences, now).filter(|p| works(p, logged, running, now))
 }
 
 /// When `p` was last written, in seconds, if it says.
@@ -340,11 +332,11 @@ mod tests {
         );
     }
 
-    /// An owner is on what it holds while its session takes turns: one in
-    /// a turn that writes its log, or done with one within half a day,
-    /// parked since or not, its process there or not; never one that runs
-    /// but has taken none for longer, however fresh its presence or its
-    /// log, nor one stuck in a turn, nor one whose process has gone.
+    /// An owner is on what it holds while its session works: one whose log
+    /// holds work, or done with a turn within half a day, whichever is
+    /// newer, parked since or not; never one that runs but has done none
+    /// for longer, however fresh its presence, nor one stuck in a turn that
+    /// does nothing, nor one whose process has gone.
     #[test]
     fn an_owner_is_at_work_while_its_session_takes_turns() {
         let now = 10 * DAY;
@@ -376,7 +368,7 @@ mod tests {
             seat("STALEP", "parked", 2, Some(quiet)),
             seat("IDLE01", "listening", 1, Some(quiet)),
             seat("FRESH1", "listening", 1, None),
-            // A presence's old turn outranks a fresher log out of a turn.
+            // Work its log holds since its presence's old turn counts.
             seat("TURNWN", "listening", 1, Some(quiet)),
             seat("TURNED", "listening", 1, Some(hour)),
             seat("LOGGED", "listening", 1, None),
@@ -420,18 +412,20 @@ mod tests {
             working,
             [
                 "AHEAD2", "AHEAD3", "BUSYTN", "EDGE01", "INTURN", "LOGGED", "NEAR01", "PARKED",
-                "TURNED",
+                "TURNED", "TURNWN",
             ],
             "a session not taking turns was read as on its findings, or one that is wasn't"
         );
     }
 
-    /// A log its host wrote resuming a session is no turn, its newest
-    /// presence decides, one stamped far ahead deciding nothing, half a
-    /// day to the second still counts, a parked session takes no work from
-    /// a hub, and one mirrored from another machine runs by its own word.
+    /// A session's newest presence decides, one stamped far ahead deciding
+    /// nothing, half a day to the second still counts, a turn outranks
+    /// older work, a parked session takes no work from a hub, and one
+    /// mirrored from another machine runs by its own word while it says
+    /// it's there, and one of this machine's by its process, unless it
+    /// says it ended.
     #[test]
-    fn a_resume_an_old_presence_and_another_machine_dont_mislead_at_work() {
+    fn an_old_presence_and_another_machine_dont_mislead_at_work() {
         let now = 10 * DAY;
         let stamp = |at: i64| {
             jiff::Timestamp::from_second(at)
@@ -458,15 +452,25 @@ mod tests {
         );
         remote.machine = Some("elsewhere".to_owned());
         remote.owner = None;
-        let mut hosted = seat("HOSTED", "s-hosted", "listening", now, None);
-        hosted.hosted = Some(crate::mesh::Hosted {
-            host: "background".to_owned(),
-            conversation: "s-hosted".to_owned(),
-        });
+        // Mirrored and ended, or last written more than half a day ago.
+        let mut ended = seat("ENDED1", "s-ended", "ended", now - 60, Some(now - 600));
+        ended.machine = Some("elsewhere".to_owned());
+        let mut stale = seat(
+            "STALER",
+            "s-stale",
+            "listening",
+            now - QUIET_AT_MOST - 3600,
+            Some(now - QUIET_AT_MOST + 3600),
+        );
+        stale.machine = Some("elsewhere".to_owned());
+        // This machine's, by name or none, its process gone.
+        let mut gone = seat("GONE01", "s-gone", "busy", now, Some(now - 600));
+        gone.owner = None;
+        let mut named = seat("NAMED1", "s-named", "busy", now, Some(now - 600));
+        named.machine = Some("here".to_owned());
+        named.owner = None;
         let presences = [
-            // Its log written a minute after its pi started an hour ago.
-            seat("RESUME", "s-resume", "listening", now, None),
-            // Its log written half an hour after its pi started.
+            // Its log holding work half an hour ago.
             seat("WROTE1", "s-wrote1", "listening", now, None),
             // Moved to a new session that sits idle; the old one parked
             // with a turn an hour ago, written before it.
@@ -484,25 +488,18 @@ mod tests {
             ),
             seat("PARKD2", "s-parkd2", "parked", now, Some(now - 600)),
             remote,
-            // A host's log, half an hour after the host started.
-            hosted,
-            // Logs written ten minutes after its pi started, and a second
-            // past that.
-            seat("RESEDG", "s-resedg", "listening", now, None),
-            seat("RESOUT", "s-resout", "listening", now, None),
-            // In a turn: a log a minute after its pi started, and a turn
-            // newer than a log half a day old.
-            seat("BUSYRS", "s-busyrs", "busy", now, None),
+            ended,
+            stale,
+            gone,
+            named,
+            // This machine's, its process running, but ended.
+            seat("ENDED2", "s-ended2", "ended", now, Some(now - 600)),
+            // In a turn whose end is newer than its log's work, half a
+            // day old.
             seat("BUSYMX", "s-busymx", "busy", now, Some(now - 600)),
         ];
-        let start = now - 3600;
         let logged: BTreeMap<String, i64> = [
-            ("s-resume", start + 60),
             ("s-wrote1", now - 1800),
-            ("s-hosted", now - 1800),
-            ("s-resedg", start + 10 * 60),
-            ("s-resout", start + 10 * 60 + 1),
-            ("s-busyrs", start + 60),
             ("s-busymx", now - QUIET_AT_MOST - 100),
         ]
         .into_iter()
@@ -511,8 +508,8 @@ mod tests {
         let local = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let running = |p: &Presence| seated(p, "here", now, &local);
         let all = [
-            "BUSYMX", "BUSYRS", "HALFDY", "HOSTED", "MOVED1", "PARKD2", "REMOTE", "RESEDG",
-            "RESOUT", "RESUME", "SHADOW", "WROTE1",
+            "BUSYMX", "ENDED1", "ENDED2", "GONE01", "HALFDY", "MOVED1", "NAMED1", "PARKD2",
+            "REMOTE", "SHADOW", "STALER", "WROTE1",
         ];
         let working: Vec<&str> = all
             .into_iter()
@@ -525,16 +522,12 @@ mod tests {
         assert_eq!(
             (working, taking),
             (
-                vec![
-                    "BUSYMX", "BUSYRS", "HALFDY", "PARKD2", "REMOTE", "RESOUT", "SHADOW", "WROTE1",
-                ],
-                vec![
-                    "BUSYMX", "BUSYRS", "HALFDY", "REMOTE", "RESOUT", "SHADOW", "WROTE1",
-                ],
+                vec!["BUSYMX", "HALFDY", "PARKD2", "REMOTE", "SHADOW", "WROTE1"],
+                vec!["BUSYMX", "HALFDY", "REMOTE", "SHADOW", "WROTE1"],
             ),
-            "a resume or a host's log read as a turn, a turn's log passed over, an older \
-             or far-ahead presence decided, an edge or a remote seat was misread, or a \
-             parked one took work"
+            "a turn or a log's work passed over, an older or far-ahead presence decided, \
+             the half day's edge or a seat's machine was misread, or a parked one took \
+             work"
         );
     }
 

@@ -536,6 +536,65 @@ pub fn stamped_at(id: &str) -> Option<i64> {
 #[must_use]
 pub fn logs_written(logs: &Path) -> BTreeMap<String, i64> {
     let mut written = BTreeMap::new();
+    for (session, _, at) in session_logs(logs) {
+        let newest = written.entry(session).or_insert(at);
+        *newest = (*newest).max(at);
+    }
+    written
+}
+
+/// When each session under `logs` last worked, in seconds, by session id:
+/// the newest reply or tool result its log holds, of those written at
+/// `since` or later. A host writes a log as it resumes a session, with no
+/// turn taken (idle.rs, 18 November), and a restart or midnight clears a
+/// presence's last turn, so when a log was written says nothing of work;
+/// what it holds does. Only its last `TAIL` bytes are read.
+#[must_use]
+pub fn logs_worked(logs: &Path, since: i64) -> BTreeMap<String, i64> {
+    let mut worked = BTreeMap::new();
+    for (session, log, written) in session_logs(logs) {
+        if written < since {
+            continue;
+        }
+        if let Some(at) = last_worked(&log) {
+            let newest = worked.entry(session).or_insert(at);
+            *newest = (*newest).max(at);
+        }
+    }
+    worked
+}
+
+/// How much of a log's end is read for its last work: a turn's tool
+/// results can run long, so a megabyte.
+const TAIL: u64 = 1 << 20;
+
+/// When the log at `log` last held a reply or a tool result, in seconds.
+fn last_worked(log: &Path) -> Option<i64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = fs::File::open(log).ok()?;
+    let size = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail).ok()?;
+    String::from_utf8_lossy(&tail)
+        .lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|entry| {
+            entry["type"] == "message"
+                && matches!(
+                    entry["message"]["role"].as_str(),
+                    Some("assistant" | "toolResult")
+                )
+        })
+        .and_then(|entry| entry["timestamp"].as_str()?.parse::<jiff::Timestamp>().ok())
+        .map(jiff::Timestamp::as_second)
+}
+
+/// Each session log under `logs`: its session, its path and when it was
+/// last written, in seconds.
+fn session_logs(logs: &Path) -> Vec<(String, PathBuf, i64)> {
+    let mut found = Vec::new();
     for folder in fs::read_dir(logs)
         .into_iter()
         .flatten()
@@ -564,11 +623,10 @@ pub fn logs_written(logs: &Path) -> BTreeMap<String, i64> {
             else {
                 continue;
             };
-            let newest = written.entry(session).or_insert(at);
-            *newest = (*newest).max(at);
+            found.push((session, log.path(), at));
         }
     }
-    written
+    found
 }
 
 fn json_files(folder: &Path) -> impl Iterator<Item = PathBuf> {
@@ -609,6 +667,60 @@ mod tests {
             [("01a1be5c-fff0".to_owned(), 1_794_197_847)]
         );
         assert!(logs_written(&dir.path().join("none")).is_empty());
+    }
+
+    /// A log's last work is its newest reply or tool result, not what a
+    /// host wrote resuming it after, nor a mesh message it was given; one
+    /// written before `since`, or holding no work, says none.
+    #[test]
+    fn a_session_s_log_says_when_it_last_worked_not_when_it_was_resumed() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("--home-joel-src--");
+        fs::create_dir_all(&folder).unwrap();
+        let entry = |kind: &str, role: Option<&str>, at: &str| {
+            let mut entry = serde_json::json!({"type": kind, "timestamp": at});
+            if let Some(role) = role {
+                entry["message"] = serde_json::json!({"role": role});
+            }
+            entry.to_string()
+        };
+        let resumed = [
+            entry("message", Some("user"), "2026-11-18T07:19:00Z"),
+            entry("message", Some("assistant"), "2026-11-18T07:19:30Z"),
+            entry("message", Some("toolResult"), "2026-11-18T07:20:00Z"),
+            entry("session_info", None, "2026-11-18T10:18:00Z"),
+            entry("custom_message", None, "2026-11-18T10:19:00Z"),
+            entry("message", Some("user"), "2026-11-18T10:20:00Z"),
+            "not an entry".to_owned(),
+        ]
+        .join("\n");
+        fs::write(
+            folder.join("2026-11-09T03-32-08-305Z_s-resumed.jsonl"),
+            resumed,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("2026-11-09T03-32-08-305Z_s-idle.jsonl"),
+            entry("session", None, "2026-11-18T10:18:00Z"),
+        )
+        .unwrap();
+        let worked: Vec<(String, i64)> = logs_worked(dir.path(), 0).into_iter().collect();
+        let since = logs_worked(dir.path(), i64::MAX);
+        assert_eq!(
+            (worked, since.len()),
+            (
+                vec![(
+                    "s-resumed".to_owned(),
+                    "2026-11-18T07:20:00Z"
+                        .parse::<jiff::Timestamp>()
+                        .unwrap()
+                        .as_second(),
+                )],
+                0,
+            ),
+            "a log's resume, a message it was given or a log with no work read as its \
+             last work, or one written before since was read"
+        );
     }
 
     fn mesh() -> (tempfile::TempDir, Mesh) {
