@@ -150,19 +150,27 @@ const HAVE_LARGEST: usize = 48 << 20;
 /// there is let go with its leases and written among the gone, or
 /// has its end held [`ENDS_AFTER`] where the other end is a worker's
 /// home node, and is kept anew as the presence comes. So the
-/// shortest ids are the ones named, and of ids as long the first
-/// ([`shortest_that_fit`]): no fewer could be left, and an id, which
-/// is whatever a presence's file says, leaves out no session but its
-/// own and ones with ids as long or longer. The presences of those
-/// left are the first sent after the `Have` ([`End::told_first`]),
-/// where they would else have waited their turn among every
-/// session's. The other end takes a presence only once it has
-/// written its own catch-up to the `Have`, so one left unnamed is
-/// ended there that long at the least, and while it is, a lease it
-/// holds is free there for another session to take. A worker's end
-/// that tells another worker few of its sessions ([`End::fewer`])
-/// sends a presence only of those, and says the rest ended, as it
-/// does of any it leaves out.
+/// shortest ids are the ones named, each as long as it is counted,
+/// and of ids as long the first ([`shortest_that_fit`]): no fewer
+/// could be left, and an id, which is whatever a presence's file
+/// says, leaves out no session but its own and ones with ids as long
+/// or longer. The presences of those left are the first this end
+/// sends of those it tells the other of ([`End::told_first`]), in
+/// the order they would have been named, where they would else have
+/// waited their turn among every session's. The other end takes a
+/// presence only once it has written its own catch-up to the `Have`,
+/// so one left unnamed is ended there that long at the least, and
+/// while it is, a lease it holds is free there for another session
+/// to take. A worker's home node, which holds back a message for a
+/// session it counts as gone, counts one left unnamed so until its
+/// presence comes: a message for it over an hour old, held back
+/// across a minute's keep that falls in that wait, is set aside and
+/// not sent on this link or the next. A worker's end that tells
+/// another worker few of its sessions ([`End::fewer`]) sends a
+/// presence only of those, and says the rest ended, as it does of
+/// any it leaves out; one that has yet to hear what the other end is
+/// tells it few too, and those left keep their place until it tells
+/// of them.
 const LIVING_LARGEST: usize = 8 << 20;
 
 /// How long, by when it was sent, a message held back from the other end
@@ -3256,8 +3264,10 @@ struct End<S: Store> {
     /// isn't one, which is told them instead.
     unended: BTreeSet<String>,
     /// The sessions this end's Have left unnamed ([`LIVING_LARGEST`]),
-    /// which the other end takes as ended: the presence of each is
-    /// sent ahead of every other session's, once, as the link opens.
+    /// which the other end takes as ended, and which it has yet to
+    /// tell the other end of: the presence of each is sent ahead of
+    /// every other session's, once, at the first pass that tells of
+    /// it.
     told_first: HashSet<String>,
     /// The unkept a worker said while what judges them couldn't be read:
     /// each gets in only once the carries told say this machine's node
@@ -3789,15 +3799,23 @@ impl<S: Store> End<S> {
         }
         let living = self.living().await?.into_keys().collect();
         let (living, left) = shortest_that_fit(living, LIVING_LARGEST);
-        if let Some(longest) = left.iter().max_by_key(|id| id.len()) {
+        // Of ids counted as long the first were the ones named, so
+        // the first left is the earliest of the shortest left: from
+        // it an operator reads which sessions were left, and from
+        // the longest whether a runaway id was why.
+        let as_left = |id: &&String| taken_in_a_have(id);
+        let ends = (left.iter().min_by_key(as_left)).zip(left.iter().max_by_key(as_left));
+        if let Some((first, longest)) = ends {
             said!(
-                "{} is told of {} sessions living here, those of the shortest ids that fit a \
-                 Have of {LIVING_LARGEST} bytes of them; others left unnamed: {}, the longest \
-                 id among them {}, each of which it takes as ended until a presence of it \
-                 says it lives, which this end sends first of those it tells it of",
+                "{} is told of {} sessions living here, those of the shortest ids, as a Have \
+                 counts them, that fit {LIVING_LARGEST} bytes of them; others left unnamed: \
+                 {}, {} and every one after it by how long its id is counted and then by \
+                 id, the longest of them {}, each of which it takes as ended until a presence \
+                 of it says it lives, which this end sends first of those it tells it of",
                 self.other,
                 living.len(),
                 left.len(),
+                id_said(first),
                 id_said(longest)
             );
         }
@@ -7935,6 +7953,9 @@ impl<S: Store> End<S> {
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
+        // One that ended here has no place left to keep.
+        self.told_first
+            .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
         let stubbed = self.stubs_into(&reading, &mut living);
         let ended: Vec<String> = self
@@ -7957,11 +7978,15 @@ impl<S: Store> End<S> {
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         // Those a Have left unnamed are ended at the other end until
-        // it hears of them, so they go ahead of the rest.
-        let first = std::mem::take(&mut self.told_first);
-        let (first, rest): (Vec<_>, Vec<_>) = living
+        // it hears of them, so they go ahead of the rest, in the order
+        // they would have been named, which lets no id longer than a
+        // session's go ahead of it. One this pass doesn't tell of, as
+        // a worker telling few doesn't, keeps its place for the pass
+        // that does.
+        let (mut first, rest): (Vec<_>, Vec<_>) = living
             .into_iter()
-            .partition(|(session, _)| first.contains(session));
+            .partition(|(session, _)| self.told_first.remove(session));
+        first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
             // A stub is cut to who its session is already.
             let stub = stubbed.contains(&session);

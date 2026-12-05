@@ -430,20 +430,28 @@ The lines are:
 
    A `Have` names as living at most 8 MiB of its machine's sessions'
    ids, counted as the messages' are: those of the shortest ids that
-   fit, and of ids as long the first, so an id too long leaves out
-   only itself. The end's log says how many it left and the longest
-   id among them, cut short. That is over 200,000 sessions as the
-   mesh names them, so it is a ceiling over the line that no machine
-   is meant to reach. One left unnamed is, to the other end, one that
-   ended: what an earlier link kept of it there is let go with its
-   leases, which a session there may then take, and kept among the
-   gone, or has its end held 20 seconds where that end is a worker's
-   home node. A presence of it has it kept anew, and the presences of
-   those left unnamed are the first sent after the `Have`; the other
-   end takes them once its own catch-up to the `Have` is written, so
-   each is ended there that long at the least. A worker's end telling
-   another worker few of its sessions sends a presence only of those,
-   and says the rest ended.
+   fit, each as long as it is counted, and of ids as long the first,
+   so an id too long leaves out only itself. The end's log says how
+   many it left, the first of them, from which every one as long that
+   follows by id and every one longer was left, and the longest, each
+   cut short. That is over 200,000 sessions as the mesh names them,
+   so it is a ceiling over the line that no machine is meant to
+   reach. One left unnamed is, to the other end, one that ended: what
+   an earlier link kept of it there is let go with its leases, which
+   a session there may then take, and kept among the gone, or has its
+   end held 20 seconds where that end is a worker's home node. A
+   presence of it has it kept anew, and the presences of those left
+   unnamed are the first an end sends of those it tells the other of,
+   in the order they would have been named; the other end takes them
+   once its own catch-up to the `Have` is written, so each is ended
+   there that long at the least. A worker's home node holds back a
+   message for a session it counts as gone, as it counts one left
+   unnamed until its presence comes: one over an hour old, held back
+   across a minute's keep that falls in that wait, is set aside and
+   not sent. A worker's end telling another worker few of its
+   sessions sends a presence only of those, and says the rest ended;
+   one yet to hear what the other end is tells it few too, and those
+   left unnamed keep their place until it tells of them.
 3. `{"Message": {"id", "body"}}`: a message the other end lacks, first
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
