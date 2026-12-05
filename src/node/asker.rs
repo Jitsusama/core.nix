@@ -3540,6 +3540,142 @@ mod tests {
         );
     }
 
+    /// A stand-in for `/proc` where pi 58, started at 500 ticks in an
+    /// environment naming no fence, runs below `parent` among `others`,
+    /// each `(pid, name, parent)`, with pi's logs, where it holds
+    /// `s-own`'s open, and no hosts' records.
+    fn pi_below(
+        parent: i32,
+        others: &[(i32, &str, i32)],
+    ) -> (tempfile::TempDir, tempfile::TempDir, tempfile::TempDir) {
+        const SCOPE: &str = "agents.slice/mycelium-pi-f3d9.scope";
+        let mut processes = vec![(58, "pi", parent, SCOPE)];
+        processes.extend(
+            others
+                .iter()
+                .map(|(pid, name, parent)| (*pid, *name, *parent, SCOPE)),
+        );
+        let procs = procs(&processes);
+        started(procs.path(), 58, "pi", 500);
+        fs::write(
+            procs.path().join("58").join("environ"),
+            "HOME=/home/jsama\0",
+        )
+        .expect("its environment is written");
+        let logs = tempfile::tempdir().expect("pi's logs");
+        holds_log(procs.path(), 58, logs.path(), "s-own");
+        (procs, logs, tempfile::tempdir().expect("no hosts"))
+    }
+
+    /// Writes in `procs` that `process`, by its id or as `self`, sees the
+    /// mounts `mounts` names.
+    fn sees_mounts(procs: &Path, process: &str, mounts: &str) {
+        let ns = procs.join(process).join("ns");
+        fs::create_dir_all(&ns).expect("its folder is made");
+        std::os::unix::fs::symlink(mounts, ns.join("mnt")).expect("its mounts are told");
+    }
+
+    #[test]
+    fn a_pi_started_inside_a_fence_shows_it_whatever_its_environment_names() {
+        // The harness fences each command of a pi, not the pi, so a pi
+        // that is itself fenced was started by something a fence held:
+        // its environment may name none, and nothing need run below it.
+        let wrapped = pi_below(41, &[(40, "pi-host", 1), (41, "bwrap", 40)]);
+        assert_eq!(
+            shown(&wrapped, None),
+            Ok(Kind::Strict),
+            "a bubblewrap above it that no session explains reads it the strictest"
+        );
+        let barred = pi_below(1, &[]);
+        let status = barred.0.path().join("58").join("status");
+        let mut text = fs::read_to_string(&status).expect("its status");
+        text.push_str("NoNewPrivs:\t1\n");
+        fs::write(&status, text).expect("it gains less");
+        assert_eq!(
+            shown(&barred, None),
+            Ok(Kind::Strict),
+            "as does being barred from gaining privileges where the node isn't"
+        );
+        let apart = pi_below(1, &[]);
+        sees_mounts(apart.0.path(), "self", "mnt:[4026531832]");
+        sees_mounts(apart.0.path(), "58", "mnt:[4026532901]");
+        assert_eq!(
+            shown(&apart, None),
+            Ok(Kind::Strict),
+            "and seeing other mounts than the node does, as a room's lane sees its own"
+        );
+        let beside = pi_below(1, &[]);
+        sees_mounts(beside.0.path(), "self", "mnt:[4026531832]");
+        sees_mounts(beside.0.path(), "58", "mnt:[4026531832]");
+        assert_eq!(
+            shown(&beside, None),
+            Ok(Kind::None),
+            "one that sees the node's own mounts shows none"
+        );
+        let orphan = pi_below(41, &[]);
+        assert!(
+            shown(&orphan, None).is_err(),
+            "and one whose forebear can't be read can't be told, never told looser"
+        );
+    }
+
+    #[test]
+    fn a_pi_below_anothers_fence_is_held_to_the_fence_above_it() {
+        // Pi 40 owns `s-above`, and a command of its, fenced or not,
+        // started pi 58.
+        let below = |environ: &str, between: &[(i32, &str, i32)]| {
+            let mut others = vec![(40, "pi", 1)];
+            others.extend_from_slice(between);
+            let running = pi_below(between.last().map_or(40, |last| last.0), &others);
+            started(running.0.path(), 40, "pi", 400);
+            fs::write(running.0.path().join("40").join("environ"), environ)
+                .expect("its environment is written");
+            holds_log(running.0.path(), 40, running.1.path(), "s-above");
+            running
+        };
+        let both = |running: &(tempfile::TempDir, tempfile::TempDir, tempfile::TempDir)| {
+            shown_fences(
+                &[
+                    claim("s-own", 58, Some(500), None),
+                    claim("s-above", 40, Some(400), None),
+                ],
+                &folder(running.0.path()),
+                running.2.path(),
+                running.1.path(),
+                &Began::default(),
+            )
+        };
+        let told = |above: Kind, own: Kind| {
+            BTreeMap::from([("s-above".to_owned(), above), ("s-own".to_owned(), own)])
+        };
+        let fenced = [(42, "bash", 40), (43, "bwrap", 42)];
+        assert_eq!(
+            both(&below("PI_SANDBOX=fence\0", &fenced)),
+            told(Kind::Fence, Kind::Fence),
+            "a pi a fenced session's command started runs in that session's fence"
+        );
+        assert_eq!(
+            both(&below("PI_SANDBOX=strict\0", &fenced)),
+            told(Kind::Strict, Kind::Strict),
+            "the strict one's as strictly"
+        );
+        assert_eq!(
+            both(&below("HOME=/home/jsama\0", &fenced)),
+            told(Kind::Fence, Kind::Fence),
+            "a bubblewrap between them reads both fenced, whatever each began in"
+        );
+        assert_eq!(
+            both(&below("PI_SANDBOX=strict\0", &[(42, "bash", 40)])),
+            told(Kind::Strict, Kind::Strict),
+            "and with none between, a pi is still held to the fence of the one above"
+        );
+        assert_eq!(
+            both(&below("HOME=/home/jsama\0", &[(42, "bash", 40)])),
+            told(Kind::None, Kind::None),
+            "an unfenced pi's unfenced command starts one that shows none"
+        );
+    }
+
     /// Writes, for each process in `procs`, the children its kernel tells
     /// under its one thread, from each one's parent, and marks `procs` as
     /// a kernel that tells them, as Linux's does.

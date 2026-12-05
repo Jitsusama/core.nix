@@ -2051,6 +2051,99 @@ mod tests {
         );
     }
 
+    /// The node under `dir` once it has gathered the senses of the one
+    /// cell `address`, whose pi `owner` began in `environ` naming no
+    /// fence and says a sense of tern, open to every cell, and one of
+    /// skiff, open to the unfenced alone, after `fenced` wrote what
+    /// else its stand-in for /proc tells.
+    async fn gathered_of_one(
+        dir: &std::path::Path,
+        address: &str,
+        owner: (i32, u64),
+        environ: &str,
+        fenced: impl FnOnce(&std::path::Path),
+    ) -> Shared<Memory> {
+        let shared = sensing_node(dir);
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let session = address.to_ascii_lowercase();
+        runs_pi(dir, owner, &session, environ);
+        fenced(&dir.join("proc"));
+        let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let body = presence(address, Some(owner), &both);
+        shared.store.start_here(&session, body, true);
+        shared.gather_senses_once(&open).await;
+        shared
+    }
+
+    /// Holds that the one cell `address` of [`gathered_of_one`] was
+    /// judged strictly fenced: it senses what is open to every cell, is
+    /// refused what is open to the unfenced alone, and is kept as seen
+    /// so.
+    fn judged_strictly_fenced(shared: &Shared<Memory>, address: &str) {
+        assert_eq!(
+            covered(&shared.sensing),
+            [format!("wanted:{TERN}/12")],
+            "it senses only what is open to every cell"
+        );
+        let refused = format!(
+            "mycelium: a sense of {address} (sense@1) isn't taken: {SKIFF}/3 isn't open on \
+             this machine to a cell that runs strictly fenced"
+        );
+        assert!(
+            crate::lines::said().contains(&refused),
+            "and is refused what is open to the unfenced alone: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            shared.fences.strictest(&address.to_ascii_lowercase()),
+            Ok(Kind::Strict),
+            "told the strictest, which is kept as seen"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_pi_that_runs_inside_a_fence_is_judged_strictly_fenced_whatever_it_names() {
+        // A pi started inside the agent fence's bubblewrap below a pi
+        // host: barred from gaining privileges as the fence sets, with
+        // its environment and its presence naming no fence, nothing
+        // below it, and no session above it to say which fence it is.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let owner = (82, 820);
+        let fenced = |procs: &std::path::Path| {
+            let said = |pid: i32, holds: &str| {
+                let process = procs.join(pid.to_string());
+                fs::create_dir_all(&process).expect("its folder is made");
+                fs::write(process.join("status"), holds).expect("it is written");
+            };
+            said(82, "Name:\tpi\nPPid:\t81\nNoNewPrivs:\t1\n");
+            said(81, "Name:\tbwrap\nPPid:\t80\n");
+            said(80, "Name:\tpi-host\nPPid:\t1\n");
+        };
+        let shared =
+            gathered_of_one(dir.path(), "DDDDDD", owner, "HOME=/home/jsama\0", fenced).await;
+        judged_strictly_fenced(&shared, "DDDDDD");
+    }
+
+    #[tokio::test]
+    async fn a_room_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
+        // A lane on a room: its pi sees mounts of its own, and the level
+        // its environment names is the lane's own word, of an account
+        // every lane there shares, so it is told no more for a looser one.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let owner = (90, 900);
+        let fenced = |procs: &std::path::Path| {
+            for (process, mounts) in [("self", "mnt:[4026531832]"), ("90", "mnt:[4026532895]")] {
+                let ns = procs.join(process).join("ns");
+                fs::create_dir_all(&ns).expect("its folder is made");
+                std::os::unix::fs::symlink(mounts, ns.join("mnt")).expect("its mounts are told");
+            }
+        };
+        let environ = "PI_ROOM_LEVEL=fence\0";
+        let shared = gathered_of_one(dir.path(), "EEEEEE", owner, environ, fenced).await;
+        judged_strictly_fenced(&shared, "EEEEEE");
+    }
+
     #[tokio::test]
     async fn a_node_with_no_unit_open_refuses_every_sense_without_a_look() {
         let dir = tempfile::tempdir().expect("a temporary folder");
