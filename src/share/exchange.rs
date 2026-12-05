@@ -23384,6 +23384,33 @@ mod tests {
         );
     }
 
+    // A room says its shares again whenever they change, as when a
+    // second quest is given in the same carry, and that may fall in
+    // the second between a mark made and the look that finds it: its
+    // shares heard then took the quest as marked, so the look found
+    // nothing marked since and what was kept of it was never heard
+    // on that link, its handover waiting for the link made again.
+    #[test]
+    fn what_a_worker_beside_holds_is_heard_at_a_look_though_its_shares_came_again_since_a_mark() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        let asked = asked_on_hearing(&mut far, vec![handover_alone(QUEST)]);
+        assert!(
+            asked.is_empty(),
+            "its shares said again name no file to ask for: {asked:?}"
+        );
+        carry(far.look().expect("tern looks"), &mut far, &mut near);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "what skiff said it holds before the mark is asked for at the look"
+        );
+    }
+
     // The quests a room beside names are its own to choose, 1,024 of
     // them, and what it said it holds of each unmarked one was kept to
     // 10,000 files a quest: ten million a link, in this end's memory,
@@ -24063,6 +24090,33 @@ mod tests {
         assert!(
             asked.is_empty(),
             "nor is it asked of at the next look, its shares said again: {asked:?}"
+        );
+    }
+
+    // A quest refused whole keeps its mark, and that end says nothing
+    // twice: left out of what a look counts as marked but put back
+    // among those taken each time its shares were heard again, the
+    // two never agreed, so every look for the rest of the link heard
+    // that end's shares anew and tried each refused take-up again.
+    #[test]
+    fn a_quest_refused_whole_from_a_worker_beside_is_heard_again_at_no_look_after() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let keys: Vec<String> = (0..=MOST_FILES)
+            .map(|nth| format!("scratch/handover/skiff/{nth}.jsonl"))
+            .collect();
+        let (mut far, _) = marked_hearing((&skiff, &tern), &keys);
+        let taken = |far: &Exchange| far.beside.as_deref().map(|beside| beside.taken.clone());
+        assert_eq!(
+            taken(&far),
+            Some(BTreeSet::from([QUEST.to_owned()])),
+            "refused whole, the quest still stands as one taken from skiff"
+        );
+        far.watch.hear_anything();
+        far.look().expect("tern looks");
+        assert_eq!(
+            taken(&far),
+            Some(BTreeSet::new()),
+            "the next look lets it go, so no look after hears skiff's shares anew"
         );
     }
 
