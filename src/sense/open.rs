@@ -10,25 +10,43 @@
 //! itself. A unit it doesn't name is shut, and so is every unit when the
 //! file isn't sealed so or holds anything this build doesn't read: the
 //! table only ever opens, and has no way to say what is shut.
+//!
+//! Cells of one machine differ in what they can read: a fenced one
+//! reaches less than an unfenced one, and a strictly fenced one least.
+//! So the table may open more to the less fenced, under `fenced` for a
+//! cell not strictly fenced and under `unfenced` for one in no fence,
+//! each a list as `open` is. A cell is judged by the strictest fence it
+//! was ever seen in, which its node keeps and it can't lower.
 
 use std::path::Path;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::Unit;
+use crate::declared::Kind;
 
 /// The person's table of the units a machine's cells may sense.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Open {
-    units: Vec<Unit>,
+    /// Each unit opened, with the strictest fence a cell may run in and
+    /// still be told of it.
+    units: Vec<(Kind, Unit)>,
 }
 
 /// The table as its file holds it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Written {
+    /// Open to every cell, whatever its fence.
     #[serde(default)]
-    open: Vec<String>,
+    open: Vec<Value>,
+    /// Open to a cell not strictly fenced.
+    #[serde(default)]
+    fenced: Vec<Value>,
+    /// Open to a cell in no fence.
+    #[serde(default)]
+    unfenced: Vec<Value>,
 }
 
 impl Open {
@@ -41,8 +59,8 @@ impl Open {
     /// The table `file` holds, taken only where no account but
     /// `declarers` can change it, as what a machine declares is
     /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
-    /// one thing that is no unit, every unit is shut, and why is said,
-    /// for the node to say as it starts.
+    /// one thing that is no unit in any of its lists, every unit is
+    /// shut, and why is said, for the node to say as it starts.
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
         let Some(file) = file else {
@@ -54,15 +72,22 @@ impl Open {
                 serde_json::from_slice::<Written>(&text).map_err(|error| error.to_string())
             })
             .and_then(|written| {
-                written
-                    .open
-                    .iter()
-                    .enumerate()
-                    .map(|(at, said)| {
-                        Unit::parse(said)
-                            .map_err(|why| format!("its unit {} is none: {why}", at + 1))
+                [
+                    ("open", Kind::Strict, written.open),
+                    ("fenced", Kind::Fence, written.fenced),
+                    ("unfenced", Kind::None, written.unfenced),
+                ]
+                .iter()
+                .flat_map(|(list, fence, units)| {
+                    units.iter().enumerate().map(move |(at, said)| {
+                        said.as_str()
+                            .ok_or_else(|| "it isn't written as words".to_owned())
+                            .and_then(Unit::parse)
+                            .map(|unit| (*fence, unit))
+                            .map_err(|why| format!("unit {} of `{list}` is none: {why}", at + 1))
                     })
-                    .collect::<Result<Vec<Unit>, String>>()
+                })
+                .collect::<Result<Vec<(Kind, Unit)>, String>>()
             });
         match taken {
             Ok(units) => (Self { units }, None),
@@ -76,13 +101,15 @@ impl Open {
         }
     }
 
-    /// Whether a cell of this machine may be told of `unit`: whether
-    /// the table names it, or a unit it is beneath. A unit above one
+    /// Whether a cell of this machine whose strictest fence is `fence`
+    /// may be told of `unit`: whether the table names it, or a unit it
+    /// is beneath, in a list open to a cell so fenced. A unit above one
     /// the table names is shut, since it holds what was never opened.
     #[must_use]
-    pub fn opens(&self, unit: &Unit, fence: crate::declared::Kind) -> bool {
-        let _ = fence;
-        self.units.iter().any(|open| open.holds(unit))
+    pub fn opens(&self, unit: &Unit, fence: Kind) -> bool {
+        self.units
+            .iter()
+            .any(|(strictest, open)| fence <= *strictest && open.holds(unit))
     }
 }
 
