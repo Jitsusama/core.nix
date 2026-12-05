@@ -6465,11 +6465,14 @@ person's word, never its own, kept as the stimuli table is in a file
 only root or the Nix store holds, shaped
 `{"open": ["changes/git.example/jsama"]}`. A unit it names is open,
 with everything beneath it, to every cell of the machine alike, so it
-names only what each of them could read for itself. Every other unit
-is shut, a unit above an open one among them, and so is every unit
-where the file isn't sealed so, can't be read, or holds anything but
-units under `open`: the table only opens, and has no way to say what
-is shut.
+names only what each of them could read for itself. Cells differ in
+what they can read, so the table may open more to the less fenced: a
+list `fenced` to a cell not strictly fenced, and a list `unfenced` to
+a cell in no fence, each judged by the strictest fence its cell was
+ever seen in. Every other unit is shut, a unit above an open one among
+them, and so is every unit where the file isn't sealed so, can't be
+read, or holds anything but units under those three names: the table
+only opens, and has no way to say what is shut.
 
 No node answers a sense yet; its shape is fixed here so that a harness
 and a node can each be built to it.
