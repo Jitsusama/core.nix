@@ -26,6 +26,7 @@ use crate::gate;
 use crate::health;
 use crate::holders;
 use crate::hour::measures::cited::agent_folder;
+use crate::hour::put;
 use crate::judge;
 use crate::machine;
 use crate::mesh::{self, Mesh};
@@ -178,11 +179,17 @@ fn orchestrators(date: &str, late: &[String], flags: Option<&str>) -> Option<Str
     ))
 }
 
+/// The orchestrator's line on a day no session here was at work, so the
+/// note's silence on who is on what isn't read as nothing late.
+const UNJUDGED: &str = "Not judged: no session on this machine was at work, so who is on what \
+                        waits for a day one is";
+
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
 /// orchestrator of those no hub took, and those put; an owner with no
 /// session to answer, as `gone` reads it, is on nothing. With no node to
-/// ask, every late finding is a line, and the journal says why.
+/// ask, every late finding is a line, and the journal says why. With no
+/// session here at work, only a must past its outside time is said.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
@@ -222,20 +229,26 @@ fn put_late(
         );
     }
     let at_work = |a: &str| gone::at_work(a, &presences, &logged, &runs, read);
-    // With no session at work at all, as on a machine that slept through
-    // the evening or a day nobody worked, being quiet says nothing of
-    // anyone leaving their work, so nothing is said of who is on what.
+    // With no session of this machine's at work, as on one that slept
+    // through the evening or a day nobody worked here, being quiet says
+    // nothing of anyone leaving their work, so nothing is said of who is
+    // on what, and the note says so; a seat another machine mirrors says
+    // nothing of this one's. A must past its outside time is said
+    // whatever, as the clock alone says it.
     let anyone = presences
         .iter()
+        .filter(|p| !put::mirrored(p, &here))
         .filter_map(|p| p.addresses.first())
         .map(String::as_str)
         .any(at_work);
     if !anyone {
         eprintln!(
-            "cadence day: no session is at work now, so nothing is said of who is on what \
-             until one is"
+            "cadence day: no session here is at work now, so who is on what waits for a \
+             day one is"
         );
-        return (Vec::new(), Vec::new());
+        let mut late = hubs::past_outside_alone(ledger, now);
+        late.push(UNJUDGED.to_owned());
+        return (late, Vec::new());
     }
     let takes = |a: &str| gone::takes(a, &presences, &logged, &runs, read);
     // Each hub's cell, read once, as running or not: a hub stands while
@@ -245,7 +258,7 @@ fn put_late(
     let standing: std::collections::BTreeSet<&str> = hubs
         .iter()
         .map(|h| h.cell.as_str())
-        .filter(|a| mesh.presence(a).is_some_and(|p| runs(&p)))
+        .filter(|a| gone::newest(a, &presences, read).is_some_and(&runs))
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);

@@ -22,8 +22,11 @@ pub const QUIET_AT_MOST: i64 = DAY / 2;
 const AHEAD_AT_MOST: i64 = 5 * 60;
 
 /// How soon after its pi started a session's log may be written and still
-/// be its pi resuming it rather than a turn: a host writes every log it
-/// resumes (idle.rs, 18 November), and resumes them one after another.
+/// be its pi resuming it rather than a turn, for a session in a pi of its
+/// own: a pi writes the log it resumes (idle.rs, 18 November). A shared
+/// host's start says nothing of when it resumed a session, as it resumes
+/// them one after another and takes one moved to it any time, so a
+/// hosted session's log alone never reads as a turn.
 const RESUMED_WITHIN: i64 = 10 * 60;
 
 /// The owners with no session to answer them, of those `owners` names and
@@ -63,10 +66,10 @@ pub fn owners(
 /// it isn't, nor is one stuck in a turn that writes nothing, nor one
 /// whose process has gone. A turn's end or log more than
 /// `AHEAD_AT_MOST` ahead is passed over, not believed, and so is a log
-/// written within `RESUMED_WITHIN` of its pi starting, as its host
-/// resuming it. A presence mirrored from another machine has no log here,
-/// so its own turn's end decides, and `running` says whether it runs
-/// there, as [`seated`] reads it.
+/// written within `RESUMED_WITHIN` of its pi starting, as its pi
+/// resuming it, or by a host at all, out of a turn. A presence mirrored
+/// from another machine has no log here, so its own turn's end decides,
+/// and `running` says whether it runs there, as [`seated`] reads it.
 pub fn at_work(
     address: &str,
     presences: &[Presence],
@@ -124,7 +127,7 @@ fn working<'a>(
         let last = if p.state == "busy" {
             log.max(turn)
         } else {
-            turn.or(log.filter(|at| !resumed(at)))
+            turn.or(log.filter(|at| p.hosted.is_none() && !resumed(at)))
         };
         (p.state == "parked" || running(p)) && last.is_some_and(|at| now - at <= QUIET_AT_MOST)
     })
@@ -141,7 +144,7 @@ fn said_at(p: &Presence) -> Option<i64> {
 /// ranks below every dated one, and one stamped more than `AHEAD_AT_MOST`
 /// ahead ranks nowhere, as the hour's does, since ranked it would hide the
 /// session's real presence until the clock caught up.
-fn newest<'a>(address: &str, presences: &'a [Presence], now: i64) -> Option<&'a Presence> {
+pub fn newest<'a>(address: &str, presences: &'a [Presence], now: i64) -> Option<&'a Presence> {
     presences
         .iter()
         .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
@@ -373,7 +376,8 @@ mod tests {
             seat("STALEP", "parked", 2, Some(quiet)),
             seat("IDLE01", "listening", 1, Some(quiet)),
             seat("FRESH1", "listening", 1, None),
-            seat("RESUMD", "listening", 1, Some(quiet)),
+            // A presence's old turn outranks a fresher log out of a turn.
+            seat("TURNWN", "listening", 1, Some(quiet)),
             seat("TURNED", "listening", 1, Some(hour)),
             seat("LOGGED", "listening", 1, None),
             seat("CRASHD", "busy", 2, Some(hour)),
@@ -392,7 +396,7 @@ mod tests {
             ("INTURN", now - 60),
             ("WEDGED", quiet),
             ("FRESH1", quiet),
-            ("RESUMD", now - 60),
+            ("TURNWN", now - 60),
             ("LOGGED", hour),
             ("CRASHD", now - 60),
             ("AHEAD2", now - 60),
@@ -407,7 +411,7 @@ mod tests {
         let working: Vec<&str> = [
             "AHEAD1", "AHEAD2", "AHEAD3", "BUSYTN", "CRASHD", "EDGE01", "EDGE02", "FRESH1",
             "IDLE01", "INTURN", "LOGAH2", "LOGAHD", "LOGGED", "NEAR01", "NOBODY", "PARKED",
-            "RESUMD", "STALEP", "TURNED", "WEDGED",
+            "STALEP", "TURNED", "TURNWN", "WEDGED",
         ]
         .into_iter()
         .filter(|a| at_work(a, &presences, &logged, &running, now))
@@ -454,6 +458,11 @@ mod tests {
         );
         remote.machine = Some("elsewhere".to_owned());
         remote.owner = None;
+        let mut hosted = seat("HOSTED", "s-hosted", "listening", now, None);
+        hosted.hosted = Some(crate::mesh::Hosted {
+            host: "background".to_owned(),
+            conversation: "s-hosted".to_owned(),
+        });
         let presences = [
             // Its log written a minute after its pi started an hour ago.
             seat("RESUME", "s-resume", "listening", now, None),
@@ -475,16 +484,35 @@ mod tests {
             ),
             seat("PARKD2", "s-parkd2", "parked", now, Some(now - 600)),
             remote,
+            // A host's log, half an hour after the host started.
+            hosted,
+            // Logs written ten minutes after its pi started, and a second
+            // past that.
+            seat("RESEDG", "s-resedg", "listening", now, None),
+            seat("RESOUT", "s-resout", "listening", now, None),
+            // In a turn: a log a minute after its pi started, and a turn
+            // newer than a log half a day old.
+            seat("BUSYRS", "s-busyrs", "busy", now, None),
+            seat("BUSYMX", "s-busymx", "busy", now, Some(now - 600)),
         ];
-        let logged: BTreeMap<String, i64> =
-            [("s-resume", now - 3600 + 60), ("s-wrote1", now - 1800)]
-                .into_iter()
-                .map(|(session, at)| (session.to_owned(), at))
-                .collect();
+        let start = now - 3600;
+        let logged: BTreeMap<String, i64> = [
+            ("s-resume", start + 60),
+            ("s-wrote1", now - 1800),
+            ("s-hosted", now - 1800),
+            ("s-resedg", start + 10 * 60),
+            ("s-resout", start + 10 * 60 + 1),
+            ("s-busyrs", start + 60),
+            ("s-busymx", now - QUIET_AT_MOST - 100),
+        ]
+        .into_iter()
+        .map(|(session, at)| (session.to_owned(), at))
+        .collect();
         let local = |p: &Presence| p.owner.as_ref().and_then(|o| o.pid) == Some(1);
         let running = |p: &Presence| seated(p, "here", now, &local);
         let all = [
-            "HALFDY", "MOVED1", "PARKD2", "REMOTE", "RESUME", "SHADOW", "WROTE1",
+            "BUSYMX", "BUSYRS", "HALFDY", "HOSTED", "MOVED1", "PARKD2", "REMOTE", "RESEDG",
+            "RESOUT", "RESUME", "SHADOW", "WROTE1",
         ];
         let working: Vec<&str> = all
             .into_iter()
@@ -497,11 +525,16 @@ mod tests {
         assert_eq!(
             (working, taking),
             (
-                vec!["HALFDY", "PARKD2", "REMOTE", "SHADOW", "WROTE1"],
-                vec!["HALFDY", "REMOTE", "SHADOW", "WROTE1"],
+                vec![
+                    "BUSYMX", "BUSYRS", "HALFDY", "PARKD2", "REMOTE", "RESOUT", "SHADOW", "WROTE1",
+                ],
+                vec![
+                    "BUSYMX", "BUSYRS", "HALFDY", "REMOTE", "RESOUT", "SHADOW", "WROTE1",
+                ],
             ),
-            "a resume read as a turn, an older or far-ahead presence decided, the half \
-             day's edge or a remote seat was misread, or a parked one took work"
+            "a resume or a host's log read as a turn, a turn's log passed over, an older \
+             or far-ahead presence decided, an edge or a remote seat was misread, or a \
+             parked one took work"
         );
     }
 
