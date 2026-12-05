@@ -98,11 +98,19 @@
 //! keeps writing, or one refused and taken by turns, is said some
 //! thirty times a day and fills no journal. Taking a file leaves
 //! that wait as it was, so one refused for something new inside it
-//! is said only once it has passed, which the line saying a file is
-//! taken again says where more than ten seconds of it are left. The
-//! wait starts at five reads again only once more than an hour has
-//! gone since a refusal was said: longer than any wait, so no file
-//! written on a beat, however slow, earns it. Settings that change
+//! is said only once it has passed. So each refusal says how long
+//! the next goes unsaid, and so does the line saying a file is
+//! taken, with its settings changed or not, where more than ten
+//! seconds of the wait are left: a person who writes a file still
+//! refused every few minutes is answered later each time, an hour
+//! later at the most, and is told so. The wait starts at five
+//! reads again only once the wait and an hour more have gone since
+//! a refusal was said, so no file written, or refused and taken by
+//! turns, on a beat of an hour or less earns it; one on a slower
+//! beat is said at each. The most that can be said is a spell of
+//! seven refusals, each as soon as its wait allows, then the wait
+//! and an hour left alone: some hundred and twenty-five lines a
+//! day, and as many saying a file is taken. Settings that change
 //! by turns among ones the node takes are each said, and each take
 //! changes the way the person is asked after, so the next send asks
 //! anew, a call program run again however lately one answered. A
@@ -112,6 +120,10 @@
 //! A file put right by a change of its mode where it lies can still
 //! be written by whoever opened it while others could, and is taken
 //! all the same: written anew and moved into place, it can't be.
+//! And only its owner and mode are read. On a Mac a file can carry
+//! a list of others who may write it, which its mode need not
+//! show, so one such a list opens to another user may be taken. No
+//! Mac was tried.
 //!
 //! The start reads the file as it did before any was read again, held
 //! to nothing but being these settings, so no node that started
@@ -829,10 +841,19 @@ const SAID_AGAIN_AFTER: u64 = 10 / READ_AGAIN_EVERY.as_secs();
 /// The most reads a refusal waits on the one said before it: an
 /// hour's worth. Each waits twice what the one before did, so a file
 /// written over and over, or refused and taken by turns, fills no
-/// journal. Only one said more than this many reads after the one
-/// before it waits [`SAID_AGAIN_AFTER`] again: longer than any wait,
-/// so a file written on a beat, however slow, never earns it.
+/// journal. Only one said more than its wait and this many reads
+/// after the one before it waits [`SAID_AGAIN_AFTER`] again. A
+/// refusal isn't always said at the read its wait ends, a take
+/// and the first refusal running saying none, so a bound of this
+/// many reads alone was met by a file refused and taken by turns;
+/// past the wait as well, no file on a beat of this many reads or
+/// fewer meets it.
 const SAID_AGAIN_AT_MOST: u64 = 3600 / READ_AGAIN_EVERY.as_secs();
+
+// No wait is what a file not yet refused has, and a first wait as
+// long as the longest would never double: a time between reads that
+// made either so would say a refusal at every read, or none.
+const _: () = assert!(SAID_AGAIN_AFTER > 0 && SAID_AGAIN_AFTER < SAID_AGAIN_AT_MOST);
 
 impl Followed {
     /// The settings file `file`, whose settings `taken` its pace has.
@@ -879,22 +900,27 @@ impl Followed {
 
     /// Tells `pace` what `settings`, just read, changed to; and where
     /// a refusal was said since a file was last taken, says this one
-    /// is, and how long a refusal of it would go unsaid where that
-    /// is more than the first wait.
+    /// is, changed or not, and how long a refusal of it would go
+    /// unsaid where that is more than the first wait.
     fn took(&mut self, settings: Settings, pace: &Pace) {
         let file = self.file.display();
         self.refused = 0;
         let was_said = self.said.take().is_some();
-        if settings == self.taken {
-            let left = self.wait.saturating_sub(self.since);
+        let left = self.wait.saturating_sub(self.since);
+        let unsaid = |of: &str| {
             if was_said && left > SAID_AGAIN_AFTER {
-                said!(
-                    "{file} is taken as this node's pace again; a refusal of it in the \
-                     next {} seconds is said only once they have passed",
+                format!(
+                    "; a refusal of {of} in the next {} seconds is said only once they \
+                     have passed",
                     left.saturating_mul(READ_AGAIN_EVERY.as_secs())
-                );
-            } else if was_said {
-                said!("{file} is taken as this node's pace again");
+                )
+            } else {
+                String::new()
+            }
+        };
+        if settings == self.taken {
+            if was_said {
+                said!("{file} is taken as this node's pace again{}", unsaid("it"));
             }
             return;
         }
@@ -903,14 +929,16 @@ impl Followed {
         if rates == self.taken.rates() {
             said!(
                 "shares over this node's links still go {rates}, the person now \
-                 asked after as {file} says"
+                 asked after as {file} says{}",
+                unsaid("the file")
             );
         } else {
             // The outbox asks the pace once for each send, so a wait it
             // was told at the rate before is not shortened by this one.
             said!(
                 "shares over this node's links now go {rates}, as {file} says; a share \
-                 already told how long to wait still waits that long"
+                 already told how long to wait still waits that long{}",
+                unsaid("the file")
             );
         }
         self.taken = settings;
@@ -922,10 +950,11 @@ impl Followed {
     /// after that only where the reason or the file is no longer the
     /// one said, or a file was taken since, once [`SAID_AGAIN_AFTER`]
     /// reads have followed the refusal said, then twice as many, and
-    /// so on up to [`SAID_AGAIN_AT_MOST`]. One said more than
-    /// [`SAID_AGAIN_AT_MOST`] reads after the one before found the
-    /// file left alone longer than any wait, so the next waits
-    /// [`SAID_AGAIN_AFTER`] again.
+    /// so on up to [`SAID_AGAIN_AT_MOST`]. One said more than its
+    /// wait and [`SAID_AGAIN_AT_MOST`] reads after the one before
+    /// found the file left alone an hour, so the next waits
+    /// [`SAID_AGAIN_AFTER`] again. Each says the wait it begins where
+    /// that is more than the first.
     fn refused(&mut self, why: String, next: &str) {
         self.refused = self.refused.saturating_add(1);
         if self.refused < 2 || self.since < self.wait {
@@ -939,17 +968,26 @@ impl Followed {
         {
             return;
         }
-        said!(
-            "{} can't be taken as this node's pace, so shares keep the pace last \
-             read, {next}: {why}",
-            self.file.display()
-        );
-        let quiet = self.since > SAID_AGAIN_AT_MOST;
+        let quiet = self.since > self.wait.saturating_add(SAID_AGAIN_AT_MOST);
         self.wait = if self.wait == 0 || quiet {
             SAID_AGAIN_AFTER
         } else {
             self.wait.saturating_mul(2).min(SAID_AGAIN_AT_MOST)
         };
+        let unsaid = if self.wait > SAID_AGAIN_AFTER {
+            format!(
+                "; another refusal of it in the next {} seconds is said only once they \
+                 have passed",
+                self.wait.saturating_mul(READ_AGAIN_EVERY.as_secs())
+            )
+        } else {
+            String::new()
+        };
+        said!(
+            "{} can't be taken as this node's pace, so shares keep the pace last \
+             read, {next}{unsaid}: {why}",
+            self.file.display()
+        );
         self.since = 0;
         self.said = Some(Said { why, of });
     }
