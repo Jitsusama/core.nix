@@ -7280,12 +7280,14 @@ the lane names. Below a pi host that holds several sessions, this
 look holds a cell to the loosest that could have started it, since a
 sibling must never raise what is kept for good, and a carry's to the
 strictest (Carrying a Session). Where a forebear or a mark can't be
-read, the fence can't be told, and nothing of it is kept. A cell is
-judged by
-the strictest of what the look shows of it, what the node kept of
-fences seen, and the fence its presence names, which can so only
-raise it. Where one of the three can't be
-told, the cell is judged as strictly fenced and a refusal says its
+read, the fence can't be told, and nothing of it is kept. Where this
+look holds a cell above what its own process shows, the log says so
+once for that cell, with its process, both fences and what raised it,
+since that is kept for good and the processes that raised it are soon
+gone. A cell is judged by the strictest of what the look shows of it,
+what the node kept of fences seen, and the fence its presence names,
+which can so only raise it. Where one of the three can't be told, the
+cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
 cell the look leaves out, for every cell while two presences claim one
 session, and for every cell of a machine that can't say when a process
