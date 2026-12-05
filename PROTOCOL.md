@@ -109,12 +109,25 @@ each moves or lets go of what the other hasn't, and neither needs the
 other. The node touches only a file named as a message whose id says
 when it was sent, and a day's folder once it is empty; it follows no
 link, and leaves a file that reads as no message at the top until its
-week is over.
+week is over. An id says when only where it is of the mesh's whole
+shape, `<millis>-<from>-<pid>-<tail>`, its stamp of thirteen digits
+or more: a name that merely opens with a number, as one for a date, a
+count or a time in seconds does, is no message's and is left. A hold
+a week old goes with the rest, ended or not.
+
+The node's week is counted by its own clock. Where the newest message
+the folder holds, at the top or else in its latest day's folder, was
+itself sent over a week before that clock, the node moves nothing and
+lets nothing go, and its log says so once: either no message was sent
+for a week or the clock is ahead, and it can't tell which. What a
+tidy is refused the reading, moving or letting go of it leaves, and
+the log says how many and the first with its reason.
 
 With the messages go what was left beside them. A read marker,
 `.read-<ADDRESS>`, holds the id of the last message its session read,
 and goes once that message is a week old, so older than any message
-kept; one that holds no id is left, and a node says so once. A write
+kept; one that holds no id of that shape is left, and a node says so
+once, sixteen more of them each tidy up to 256. A write
 staged and never renamed into place goes once it was last touched a
 week ago: a plain file in `messages/.writing/`, or one at the top of
 `messages/` whose name ends `.tmp`, as older code and a node stage
