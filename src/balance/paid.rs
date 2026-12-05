@@ -304,10 +304,10 @@ mod tests {
             line(&machines, &[])["paid"],
             json!({
                 "machines": 2, "ready": 2, "stopped": 0, "measured": 1,
-                "cores": 96, "cores_busy": 48.0, "holding": 1, "sessions": 5,
+                "cores": 96, "cores_busy": 48.0, "holding": 1, "sessions": 2,
             }),
-            "osprey's link stands, so it and its sessions count, but how busy \
-             it was that long ago says nothing of now"
+            "osprey's link stands, so it counts, but how busy it was and what \
+             it held that long ago say nothing of now"
         );
         let stale = |name: &str| Flag::Stale {
             machine: name.to_owned(),
