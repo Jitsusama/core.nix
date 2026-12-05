@@ -5,17 +5,41 @@
 //!
 //! Whatever goes wrong goes the old way: a node that isn't there, can't
 //! be reached, is too old to know turns, or restarts while the holder
-//! waits lets the program start at once, so no session is ever left
-//! waiting on a node that won't answer.
+//! waits lets the program start at once, so no session is left
+//! waiting for ever on a node that won't answer. One that took the ask
+//! and then says nothing is such a node too: the holder asks to be
+//! told while its turn waits, so silence longer than [`SILENT_MOST`]
+//! after it was told so, or than [`UNHEARD_MOST`] before any word,
+//! starts the program, and the node's log says it did.
 
 use std::iter::Peekable;
 use std::path::Path;
 use std::str::Chars;
+use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
-use crate::wire::Request;
+use crate::wire::{Reply, Request, Response};
+
+/// How long a holder told that its turn waits hears nothing before it
+/// starts its program: ten of the second a node leaves between saying
+/// so, since a loaded node may stall for some, and starting every
+/// waiting program then is the harm turns are there to stop.
+pub const SILENT_MOST: Duration = Duration::from_secs(10);
+
+/// How long a holder that asked to be told hears nothing at all before
+/// it starts its program: as long as a node has to take clients after
+/// a build it took, since one just started takes none until it has
+/// read its store, for minutes, while the holders it is to hold back
+/// ask. A running holder keeps the bound of the build it started on.
+pub const UNHEARD_MOST: Duration = crate::take::started::TAKES_CLIENTS_WITHIN;
+
+/// Whether `why` is how a node too old to know `TurnTold` refuses it:
+/// by these opening words and that name, which stay as they are.
+fn too_old(why: &str) -> bool {
+    why.starts_with("not a request") && why.contains("`TurnTold`")
+}
 
 /// The words before the session a command resumes.
 const RESUMING: [&str; 2] = ["--session", "--session-id"];
@@ -285,29 +309,80 @@ fn parameter(letters: &mut Peekable<Chars<'_>>, given: &[String]) -> String {
     }
 }
 
-/// Waits until the node serving `socket` gives `session` its turn, or
-/// says it can't, or can't be asked: in every case but the first, the
-/// program starts at once, as it did before nodes gave turns.
+/// Waits until the node serving `socket` gives `session` its turn.
+/// Where it says it can't, can't be asked, or is silent for longer
+/// than [`SILENT_MOST`] while the turn waits or [`UNHEARD_MOST`] before
+/// any word, the program starts at once, as before nodes gave turns;
+/// a start on silence is said on the holder's log, since nothing else
+/// tells it from a turn. A node too old to tell a holder that it waits
+/// is asked the way it knows, which no silence ends.
 pub async fn wait(socket: &Path, session: &str) {
+    let session = session.to_owned();
+    let told = Request::TurnTold {
+        session: session.clone(),
+    };
+    match answered(socket, &told, true).await {
+        Answered::Starts => {}
+        Answered::Refused => {
+            answered(socket, &Request::Turn { session }, false).await;
+        }
+        Answered::Silent(most) => crate::lines::say(&format!(
+            "mycelium: its node said nothing for {} seconds while {session} waited its \
+             turn, so its program starts out of turn",
+            most.as_secs()
+        )),
+    }
+}
+
+/// How a node answered an ask for a turn.
+#[derive(Debug, PartialEq, Eq)]
+enum Answered {
+    /// Its turn came, or its node went, wasn't there, or refused one.
+    Starts,
+    /// The node said nothing for this long, the most it is waited on.
+    Silent(Duration),
+    /// A node too old to know the ask refused it.
+    Refused,
+}
+
+/// What the node serving `socket` answers `ask` for a turn, each line
+/// saying that the turn waits read past. Where it is `bounded`, no line
+/// within [`UNHEARD_MOST`], or [`SILENT_MOST`] once told so, is silence.
+async fn answered(socket: &Path, ask: &Request, bounded: bool) -> Answered {
     let Ok(stream) = UnixStream::connect(socket).await else {
-        return;
+        return Answered::Starts;
     };
     let (reading, mut writing) = stream.into_split();
-    let asked = Request::Turn {
-        session: session.to_owned(),
-    };
-    let Ok(mut line) = serde_json::to_vec(&asked) else {
-        return;
+    let Ok(mut line) = serde_json::to_vec(ask) else {
+        return Answered::Starts;
     };
     line.push(b'\n');
     if writing.write_all(&line).await.is_err() {
-        return;
+        return Answered::Starts;
     }
-    // Any line back is the turn: an older node's refusal too, since it
-    // gives no turns. Its going away, as a node restarting does, ends the
-    // wait the same way.
-    let mut answer = String::new();
-    let _ = BufReader::new(reading).read_line(&mut answer).await;
+    let mut lines = BufReader::new(reading).lines();
+    // Until its first word the node may not have taken the ask at all.
+    let mut silent_most = bounded.then_some(UNHEARD_MOST);
+    loop {
+        let next = lines.next_line();
+        let heard = match silent_most {
+            Some(most) => match tokio::time::timeout(most, next).await {
+                Ok(heard) => heard,
+                Err(_) => return Answered::Silent(most),
+            },
+            None => next.await,
+        };
+        // Its going away, as a node restarting does, ends the wait.
+        let Ok(Some(said)) = heard else {
+            return Answered::Starts;
+        };
+        match serde_json::from_str::<Reply>(&said) {
+            Ok(Ok(Response::Waits)) => silent_most = silent_most.map(|_| SILENT_MOST),
+            Ok(Err(why)) if too_old(&why) => return Answered::Refused,
+            // Any other line is the turn or a refusal: it starts.
+            _ => return Answered::Starts,
+        }
+    }
 }
 
 #[cfg(test)]
