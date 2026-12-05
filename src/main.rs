@@ -1118,10 +1118,14 @@ struct Node {
     lent_health: Option<String>,
     /// The queue's record another account than the node's keeps, as a
     /// room's worker does, read for what this machine's queue would
-    /// start now, named whole from the root; without it the node reads
-    /// its own account's. A unit says it as `MYCELIUM_QUEUE_RECORD`
-    /// in the node's environment, which a build from before this flag
-    /// reads past.
+    /// start now, named whole from the root. A unit says it as
+    /// `MYCELIUM_QUEUE_RECORD` in the node's environment, which a build
+    /// from before this flag reads past. Told of none, the node looks
+    /// for `mycelium/queue.json` in its data home, the folder
+    /// `XDG_DATA_HOME` names or `.local/share` under its home, and
+    /// reads its own account's only where nothing of that name is
+    /// there; a data home not named whole from the root is looked in
+    /// for none, which the node says once as it starts.
     #[arg(
         long,
         value_name = "FILE",
@@ -3992,6 +3996,13 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
     let (queue_record, builders) = (node.queue_record()?, node.builders());
+    if queue_record.is_none()
+        && let Some(why) = place::found_queue_unlooked()
+    {
+        tell!(
+            "mycelium: this node is told of no queue's record and looks for none in its data home: {why}"
+        );
+    }
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded as its realm is settled, below.

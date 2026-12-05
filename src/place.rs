@@ -408,8 +408,15 @@ pub fn found_queue_unlooked() -> Option<String> {
 /// Why no record is looked for in `data_home`, or with none, by the
 /// rule that says where one is ([`found_queue_in`]).
 fn unlooked_in(data_home: Option<&Path>) -> Option<String> {
-    let _ = data_home;
-    None
+    let mend = "name one whole from the root in XDG_DATA_HOME, or name the record to the node";
+    match data_home {
+        None => Some(format!("it has no data home; {mend}")),
+        Some(folder) if found_queue_in(folder).is_none() => Some(format!(
+            "its data home \"{}\" isn't named whole from the root; {mend}",
+            folder.display()
+        )),
+        Some(_) => None,
+    }
 }
 
 #[cfg(test)]
