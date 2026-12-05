@@ -309,7 +309,8 @@ let
     links = [ "one" ];
     alsoJoins.other.links = [ "two" ];
   };
-  bothLinux = (linux both).systemd.user.services;
+  bothOn = linux both;
+  bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
     "--state"
@@ -1319,11 +1320,14 @@ onLinux {
   # away. A machine setting no rate paces nothing. The settings are
   # read as the node will, from the file its line names. A machine that
   # sets its own rates has those in the file, a Mac the one for while
-  # he's there twice, so the file follows the options rather than
-  # happening to equal their defaults. A Linux machine paced faster
-  # while he's there than while he's away is warned at the switch, as
-  # one that set only an away rate under the default is; a Mac, given
-  # one rate, never is.
+  # he's there twice, and its own wait, so the file follows the options
+  # rather than happening to equal their defaults. A Linux machine in a
+  # realm paced faster while he's there than while he's away is warned
+  # at the switch, naming both rates, as one that set only an away rate
+  # under the default is; a Mac, given one rate, and a machine in no
+  # realm, which runs no node, never are. What decides the warning is
+  # asked of pace.nix itself, which reads only the realm and the two
+  # rates for it, and whole machines show only that the switch says it.
   mycelium-paces-its-shares =
     let
       pacedAt =
@@ -1346,54 +1350,86 @@ onLinux {
       unaway = (linux (both // { paceShares.awayBytesPerMinute = null; })).systemd.user.services;
       seen = "/home/someone/.local/state/rhythm/seen";
       call = [ "/etc/profiles/per-user/someone/bin/a-call-is-on" ];
-      # Rates no default is, and unlike each other, so a file holding a
-      # default or the wrong one of the two tells.
+      # Rates and a wait no default is, and the rates unlike each other,
+      # so a file holding a default or the wrong one of the two tells.
       set = both // {
         paceShares = {
           bytesPerMinute = 7000000;
           awayBytesPerMinute = 9000000;
+          afterSeconds = 900;
         };
       };
+      setOn = linux set;
       expectedAt =
-        here: away: mark:
+        afterSeconds: here: away: mark:
         builtins.toJSON (
           {
             bytesPerMinute = here;
-            afterSeconds = 600;
-            inherit seen call;
+            inherit afterSeconds seen call;
           }
           // lib.optionalAttrs (away != null) { awayBytesPerMinute = away; }
           // lib.optionalAttrs (mark != null) { inherit mark; }
         );
-      expectedAway = expectedAt 20000000;
+      expectedAway = expectedAt 600 20000000;
       expected = expectedAway 40000000;
       expectedMac =
-        here:
+        afterSeconds: here:
         builtins.toJSON {
           bytesPerMinute = here;
           awayBytesPerMinute = here;
-          afterSeconds = 600;
-          inherit call;
+          inherit afterSeconds call;
         };
       macPaced = joins: pacedAt (mac joins).launchd.agents.mycelium.config.ProgramArguments;
       files = {
         marked = linuxPaced numbered "mycelium";
         unmarked = linuxPaced bothLinux "mycelium";
         unaway = linuxPaced unaway "mycelium";
-        set = linuxPaced (linux set).systemd.user.services "mycelium";
+        set = linuxPaced setOn.systemd.user.services "mycelium";
         mac = macPaced both;
         setMac = macPaced set;
       };
-      # The switch's warnings of a pace above its away rate, for a
-      # machine setting these of the pace's options.
-      warnedOn =
-        machine: paceShares:
-        lib.filter (lib.hasInfix "paceShares.bytesPerMinute")
-          (machine (both // { inherit paceShares; })).warnings;
+      # The warnings among these that are of a pace above its away rate.
+      ofThePace = lib.filter (lib.hasInfix "paceShares.bytesPerMinute");
+      # What pace.nix warns a machine of this system, in this realm and
+      # at these two rates, asked of the file itself: its warning reads
+      # nothing else, so no machine is evaluated for a case.
+      warnedFor =
+        isLinux: realm: paceShares:
+        (import ./pace.nix {
+          inherit lib isLinux;
+          config.jitsusama.mycelium = { inherit realm paceShares; };
+          osConfig = { };
+          callIsOn = "a-call-is-on";
+        }).warnings;
       backwards = {
         bytesPerMinute = 9000000;
         awayBytesPerMinute = 7000000;
       };
+      # A machine that set only an away rate, under the default pace, as
+      # the one that met this did: the switch itself warns it, once
+      # though it runs two nodes.
+      awayOnly = ofThePace (linux (both // { paceShares.awayBytesPerMinute = 10000000; })).warnings;
+      once = says: warned: lib.length warned == 1 && lib.all (lib.hasInfix says) warned;
+      # Each way the warning could be wrong, and whether it is.
+      wrongly = {
+        "a Linux machine paced faster while he's there isn't warned once, naming both rates" =
+          !once "bytesPerMinute (9000000) is above awayBytesPerMinute (7000000)" (
+            warnedFor true "home" backwards
+          );
+        "one paced the same either way is warned" =
+          warnedFor true "home" (backwards // { awayBytesPerMinute = 9000000; }) != [ ];
+        "one with no away rate is warned" =
+          warnedFor true "home" (backwards // { awayBytesPerMinute = null; }) != [ ];
+        "one with no pace is warned" =
+          warnedFor true "home" (backwards // { bytesPerMinute = null; }) != [ ];
+        "one in no realm, which runs no node, is warned" = warnedFor true null backwards != [ ];
+        "a Mac is warned" = warnedFor false "home" backwards != [ ];
+        "a machine that set only an away rate under the default isn't warned once at its switch" =
+          !once "bytesPerMinute (20000000) is above awayBytesPerMinute (10000000)" awayOnly;
+        "a machine at the defaults is warned at its switch" = ofThePace bothOn.warnings != [ ];
+        "one paced slower while he's there is warned at its switch" = ofThePace setOn.warnings != [ ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: failed: failed) wrongly);
     in
     if
       lib.any (file: file == null) (lib.attrValues files)
@@ -1404,17 +1440,9 @@ onLinux {
       holds "mycelium-paces-its-shares"
         "A realm's node isn't told to pace its shares, or one told to pace none still is."
         false
-    else if
-      lib.length (warnedOn linux backwards) != 1
-      || lib.length (warnedOn linux { awayBytesPerMinute = 10000000; }) != 1
-      || warnedOn linux { } != [ ]
-      || warnedOn linux { bytesPerMinute = 40000000; } != [ ]
-      || warnedOn linux (backwards // { awayBytesPerMinute = null; }) != [ ]
-      || warnedOn linux (backwards // { bytesPerMinute = null; }) != [ ]
-      || warnedOn mac backwards != [ ]
-    then
+    else if wrong != [ ] then
       holds "mycelium-paces-its-shares"
-        "A Linux machine paced faster while Joel is there than while he's away isn't warned once at the switch, or one paced no faster, with no away rate or no pace, or a Mac, is."
+        "Of the warning that a node is paced faster while Joel is there than while he's away: ${lib.concatStringsSep "; " wrong}."
         false
     else
       # Kept in Nix because it holds six files Nix wrote against the
@@ -1427,9 +1455,9 @@ onLinux {
         same ${files.marked} ${lib.escapeShellArg (expected "/run/user/1000/someone-at-the-machine")}
         same ${files.unmarked} ${lib.escapeShellArg (expected null)}
         same ${files.unaway} ${lib.escapeShellArg (expectedAway null null)}
-        same ${files.set} ${lib.escapeShellArg (expectedAt 7000000 9000000 null)}
-        same ${files.mac} ${lib.escapeShellArg (expectedMac 20000000)}
-        same ${files.setMac} ${lib.escapeShellArg (expectedMac 7000000)}
+        same ${files.set} ${lib.escapeShellArg (expectedAt 900 7000000 9000000 null)}
+        same ${files.mac} ${lib.escapeShellArg (expectedMac 600 20000000)}
+        same ${files.setMac} ${lib.escapeShellArg (expectedMac 900 7000000)}
         touch $out
       '';
 
