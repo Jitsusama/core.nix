@@ -435,6 +435,10 @@ fn a_read_whose_writing_is_given_again_says_so_as_it_answers() {
     asked.join().expect("the share ended");
     let (ran, line) = said.expect("it says what it found while its ledger is held");
     assert_eq!(line["writing"], "given", "given again since: {line}");
+    assert!(
+        !ran.status.success() && line["reason"] == "refused",
+        "it ends by what its wait found, held up: {line}"
+    );
     let stderr = String::from_utf8_lossy(&ran.stderr);
     let took = stderr.find("only to read from now");
     let again = stderr.find("is given to skiff to write again");
@@ -442,9 +446,10 @@ fn a_read_whose_writing_is_given_again_says_so_as_it_answers() {
         took.is_some() && took < again,
         "what it said as it took the writing back is mended as it answers: {stderr}"
     );
+    let takes = format!("`mycelium share {QUEST} --to skiff --wait --read` takes it back");
     assert!(
-        stderr[again.unwrap_or_default()..].contains("--read"),
-        "with what takes it back: {stderr}"
+        stderr[again.unwrap_or_default()..].contains(&takes),
+        "with the command that takes it back: {stderr}"
     );
 
     // Asked again, it takes back what was given since, and none gives it.
@@ -455,6 +460,81 @@ fn a_read_whose_writing_is_given_again_says_so_as_it_answers() {
         stderr.contains("only to read from now") && !stderr.contains("to write again"),
         "and a writing that stays taken back is said no more of: {stderr}"
     );
+}
+
+// Council 000088: a --read that found no writing to take back, the
+// machine given it since by another, as a carry of the quest waiting
+// on its ledger gives it, answered `given` with not a word on stderr,
+// though the person asked by name that the machine only read. A pipe
+// at the mark holds the share at its first look, so the writing is
+// given after that look and before any other.
+#[test]
+fn a_read_that_took_nothing_says_a_writing_given_as_it_waited() {
+    use rustix::fs::{Mode, OFlags};
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let mark = home.join("s/mycelium/given/skiff").join(QUEST);
+    fs::create_dir_all(mark.parent().expect("its folder")).expect("the gifts' folder");
+    let piped = Command::new("mkfifo")
+        .arg(&mark)
+        .status()
+        .expect("mkfifo runs");
+    assert!(piped.success(), "a pipe");
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let _ = tell.send(share(&at, &[&to_skiff[..], &["--read"]].concat()));
+    });
+    // A pipe nothing reads can't be opened to write without waiting.
+    let ends = Instant::now() + Duration::from_secs(8);
+    let looking = loop {
+        let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        if let Ok(opened) = rustix::fs::open(&mark, flags, Mode::empty()) {
+            break opened;
+        }
+        assert!(
+            Instant::now() < ends,
+            "the share looked at no mark within eight seconds of its start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    };
+    // Given under its look, which then reads nothing to take back.
+    let given = home.join("given-since");
+    fs::write(&given, "write\n").expect("a mark");
+    fs::rename(&given, &mark).expect("given to write since");
+    drop(looking);
+    let (ran, line) = told
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the share answers");
+    asked.join().expect("the share ended");
+    assert_eq!(line["writing"], "given", "given since: {line}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !stderr.contains("only to read from now"),
+        "it took no writing back: {stderr}"
+    );
+    assert!(
+        stderr.contains("is given to skiff to write as this share answers, though --read"),
+        "and says the machine writes all the same: {stderr}"
+    );
+    let takes = format!("`mycelium share {QUEST} --to skiff --wait --read` takes it back");
+    assert!(
+        stderr.contains(&takes),
+        "with the command that takes it back: {stderr}"
+    );
+
+    // A share that asks no --read is said nothing of taking it back.
+    for gift in [&[][..], &["--write"][..]] {
+        let (ran, line) = share(home, &[&to_skiff[..], gift].concat());
+        assert_eq!(line["writing"], "given", "the writing stands: {line}");
+        let stderr = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !stderr.contains("takes it back"),
+            "and nothing says what takes it back: {stderr}"
+        );
+    }
 }
 
 // 5HJZ8Z 6ae39bcb: a share waits for whoever on its machine holds the
