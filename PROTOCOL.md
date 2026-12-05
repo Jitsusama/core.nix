@@ -1200,10 +1200,24 @@ Anything else is put beside this machine's copy and said, never merged
 in, though a copy already beside as it came, its places read as this
 machine names them, is neither written nor said again. Whichever way
 it settles, the version this machine then holds is newer than the
-worker's, so the worker takes this machine's copy up whichever end's
-name sorts first, and the two hold one copy; a worker whose name sorts
+worker's by this machine's count and the worker's own, and it is said
+to that worker over every count the worker said of the copy settled,
+another machine's among them, none of which is entered or said to any
+other machine. So the worker takes this machine's copy up whichever
+end's name sorts first and whatever counts it holds, as one that took
+the file from another of the person's machines holds a count this
+machine lacks, and the two hold one copy; a worker whose name sorts
 first settles its own end as a node does meanwhile, and may keep this
-machine's copy beside its own. A copy this machine's stands over, said
+machine's copy beside its own. Each later version of that file is said
+to the worker so too, for as long as the link stands, and so is each
+of a file the worker said it holds as this machine does under a
+version this machine's doesn't hold; a file the worker says again is
+said so again only once that copy is settled, so nothing it wrote and
+hasn't sent is said over. A version naming more than 16 machines, or
+one by a name past 255 bytes, is said over no further. A file of a
+quest the worker is given only to read, held other than as this
+machine holds it, is not said over yet, and stays as it is on the
+worker. A copy this machine's stands over, said
 again by the worker as it is, is answered with this machine's said
 newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the

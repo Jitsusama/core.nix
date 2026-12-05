@@ -63,6 +63,14 @@ impl Version {
         )
     }
 
+    /// Whether it names at most `most` machines, each by a name of at
+    /// most `longest` bytes: what an end may keep of a version a worker
+    /// said, which names what it likes.
+    #[must_use]
+    pub fn names_within(&self, most: usize, longest: usize) -> bool {
+        self.0.len() <= most && self.0.keys().all(|machine| machine.len() <= longest)
+    }
+
     /// Whether no machine has changed it yet, as for a file never seen.
     #[must_use]
     pub fn is_unchanged(&self) -> bool {
