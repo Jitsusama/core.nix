@@ -317,7 +317,8 @@ fn used(text: &str, now: i64) -> Used {
     };
     for line in lines(text) {
         let left = line["on"].is_string();
-        let away = line["status"].as_i64() == Some(NOT_TAKEN);
+        // REDMUT
+        let away = [Some(NOT_TAKEN), Some(64)].contains(&line["status"].as_i64());
         match line["at"].as_i64() {
             _ if !(left || away) => {}
             None => read.untimed = true,
