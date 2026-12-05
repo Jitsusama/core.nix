@@ -214,6 +214,8 @@ pub struct Event {
 /// What a cell wants to be told: a unit, and the terms narrowing it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sense {
+    /// As it was said, which is what its cell knows it by.
+    said: String,
     unit: Unit,
     on: BTreeSet<String>,
     terms: BTreeMap<String, BTreeSet<String>>,
@@ -266,13 +268,24 @@ impl Sense {
             }
         }
         let on = terms.remove(ON).unwrap_or_default();
-        Ok(Self { unit, on, terms })
+        Ok(Self {
+            said: said.to_owned(),
+            unit,
+            on,
+            terms,
+        })
     }
 
     /// The unit it is of.
     #[must_use]
     pub fn unit(&self) -> &Unit {
         &self.unit
+    }
+
+    /// The sense as it was said.
+    #[must_use]
+    pub fn said(&self) -> &str {
+        &self.said
     }
 
     /// The fields its terms name: each `on` names, and each a term of

@@ -302,6 +302,26 @@ pub enum Request {
         /// The session its program resumes, by id.
         session: String,
     },
+    /// What a receptor of `source` found its units hold now, a line a
+    /// unit as the source says one, taken only from the person's own
+    /// login and only of a unit some cell here senses. The node keeps
+    /// what each holds and tells the senses that take what moved.
+    Found {
+        /// The source, as a unit opens with it.
+        source: String,
+        /// What each unit holds, a line each.
+        lines: Vec<serde_json::Value>,
+    },
+    /// What the cell at `cell` is told of what it senses: each of its
+    /// senses' records that moved after the count `after`. Answered
+    /// only to the session that is that cell.
+    Sensed {
+        /// The cell's address.
+        cell: String,
+        /// The count the asker has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
     /// The whole state, then each change, for as long as the client stays.
     Watch {
         /// Which groups' messages to send, or none when not given; sessions
@@ -858,6 +878,24 @@ pub enum Response {
     Health(Option<crate::own_health::Health>),
     /// The session asked about may start now.
     Turn,
+    /// What became of the lines a receptor found.
+    Found {
+        /// Units that moved, or were first read.
+        moved: usize,
+        /// Units that hold what they held.
+        same: usize,
+        /// Lines of a unit no cell here senses, which are dropped.
+        unwanted: usize,
+        /// Lines refused, as none of their source's.
+        refused: usize,
+        /// Why, for the first few refused, each reason once.
+        why: Vec<String>,
+    },
+    /// What a cell is told of what it senses, a record a sense.
+    Sensed(Vec<serde_json::Value>),
+    /// The asker isn't the session that holds what it asked to read,
+    /// and why it can't be told to be.
+    Unheld(String),
 }
 
 /// What a node's providers' programs offer, and why any couldn't say.

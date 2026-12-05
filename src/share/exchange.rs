@@ -367,28 +367,50 @@ impl Places {
     /// When the quest isn't here, or a folder can't be shared.
     pub fn offer(&self, quest: &str, scratch: &[String]) -> io::Result<String> {
         let record = self.record(quest);
+        let ledgers = self.ledgers();
         if !record.is_dir() {
+            // Nothing here to share, but a person's stop of it is lifted
+            // all the same, so a machine sharing it can bring it here:
+            // no other command lifts one.
+            let lifted = if ledgers.unshared(quest) {
+                ledgers.share_anew(quest)?;
+                "; a person's stop of it here is lifted, so a machine sharing it brings what \
+                 it says it holds of it"
+            } else {
+                ""
+            };
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!(
-                    "{quest} isn't on this machine: {} holds nothing",
+                    "{quest} isn't on this machine: {} holds nothing{lifted}",
                     record.display()
                 ),
             ));
         }
-        let ledgers = self.ledgers();
         {
             // Shared on its own, it no longer stops with the quests under it.
             // Whether its record waits is read under the same hold, so a
             // share heard from another machine meanwhile can't slip between.
             let mut held = ledgers.hold(quest)?;
             waits(quest, &held.ledger)?;
+            // Shared by name, a person's stop of it is lifted, under the
+            // hold a share heard from another machine judges it under;
+            // never one above it, shared below for its README alone.
+            // It starts again from the ledger the stop kept, less what
+            // was taken away here since, but its README from what its
+            // share last stopped at: shared since as a quest above, its
+            // README moved on past what the mark holds.
+            let kept = ledgers.share_anew(quest)?;
+            ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
+            if let Some(kept) = kept {
+                let was = self.quest(quest, &kept);
+                let here = |key: &str| {
+                    let seen = shared_of(key).map(|shared| was.seen_of(&shared));
+                    matches!(seen, Some(Ok(Some(_))))
+                };
+                held.ledger.resume(kept, here);
+            }
             held.ledger.above = false;
-            // One shared again after it stopped here starts its README
-            // from what it stood at then, so a change made since is newer
-            // than the end at every machine that kept it, where a ledger
-            // begun at nothing would have it older.
-            ledgers.start_from_stopped(quest, &mut held.ledger);
             held.keep()?;
         }
         let handover = (self.scratch.join(quest).join(HANDOVER).is_dir()
@@ -404,7 +426,7 @@ impl Places {
             let mut held = ledgers.hold(parent)?;
             held.ledger.above |= new;
             if new {
-                ledgers.start_from_stopped(parent, &mut held.ledger);
+                ledgers.start_from_stopped(parent, &mut held.ledger, self.has_readme(parent));
             }
             held.keep()?;
         }
@@ -459,6 +481,13 @@ impl Places {
             )
         })?;
         Ok(said)
+    }
+
+    /// Whether quest `id`'s README is on this machine, as far as can be
+    /// told: only one known to be gone is no README.
+    fn has_readme(&self, id: &str) -> bool {
+        let readme = self.record(id).join("README.md");
+        !matches!(fs::symlink_metadata(readme), Err(error) if error.kind() == io::ErrorKind::NotFound)
     }
 
     /// The quests above `id` whose records are on this machine, nearest
@@ -886,6 +915,16 @@ pub struct Exchange {
     /// or clones', was refused here, tried again when [`Self::take_up_again`]
     /// comes.
     refused: BTreeSet<String>,
+    /// What the other end said it holds of each quest of its that a
+    /// person stopped sharing here, taken up or not, heard once that
+    /// stop is lifted ([`Self::hear_stopped_holds`]), since that Holds
+    /// isn't said again until it changes. Only a quest marked here is
+    /// kept, of at most [`MOST_FILES`] files, while the other end names
+    /// it.
+    stopped_holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// The quests of the other end's this link has said aren't taken up
+    /// for a person's stop of them here, each said once a link.
+    stopped_said: BTreeSet<String>,
     /// What the other end said it holds of each refused quest, heard again
     /// once it is taken up ([`Self::hear_refused_holds`]): a Holds heard
     /// while it was refused passed over what wasn't taken up, and isn't
@@ -1176,6 +1215,8 @@ impl Exchange {
             take_up_wait: TAKE_UP_AGAIN,
             owed: Vec::new(),
             refused: BTreeSet::new(),
+            stopped_holds: BTreeMap::new(),
+            stopped_said: BTreeSet::new(),
             refused_holds: BTreeMap::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -1243,13 +1284,14 @@ impl Exchange {
     /// Whether this link carries quest `id`'s whole record, as `ledger`
     /// holds it, rather than its README alone: a quest shared in its own
     /// right does, at either end, and one shared only for the quests under
-    /// it at both carries only what says what orchestrates them.
+    /// it at both carries only what says what orchestrates them. So does
+    /// one a person stopped sharing here ([`Ledgers::unshared`]), shared
+    /// since only for the quests under it, whoever shares it by name.
     fn whole(&self, id: &str, ledger: &Ledger) -> bool {
+        let theirs = self.theirs.as_ref();
         !ledger.above
-            || self
-                .theirs
-                .as_ref()
-                .is_some_and(|theirs| theirs.quests.contains(id) && !theirs.above.contains(id))
+            || theirs.is_some_and(|theirs| theirs.quests.contains(id) && !theirs.above.contains(id))
+                && !self.places.ledgers().unshared(id)
     }
 
     /// Whether this link carries quest `id`, which this end shares, whole:
@@ -2455,6 +2497,7 @@ impl Exchange {
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
+        turns.extend(self.hear_stopped_holds());
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -2672,6 +2715,82 @@ impl Exchange {
         wants
     }
 
+    /// Hears what the other end said it holds of each quest a person had
+    /// stopped sharing here whose stop is lifted
+    /// ([`Exchange::stopped_holds`]), shared here or not, as a live Holds
+    /// is: the quest is taken up as one the other end shares, with the
+    /// scratch and clones its last Shares named, and this end asks for
+    /// what it lacks of them. One that fails is refused and tried again
+    /// as any is.
+    fn hear_stopped_holds(&mut self) -> Vec<Say> {
+        if self.stopped_holds.is_empty() {
+            return Vec::new();
+        }
+        let ledgers = self.places.ledgers();
+        let again: Vec<String> = self
+            .stopped_holds
+            .keys()
+            .filter(|id| !ledgers.unshared(id))
+            .cloned()
+            .collect();
+        let mut wants = Vec::new();
+        for quest in again {
+            let files = self.lifted(&quest);
+            let holds = Say::Holds {
+                quest: quest.clone(),
+                files: files.clone(),
+            };
+            match self.hear(holds) {
+                Ok(said) => wants.extend(said),
+                // Kept on, so it is heard at the next look.
+                Err(error) => {
+                    said!("hearing what {} holds of {quest}: {error}", self.other);
+                    self.stopped_holds.insert(quest, files);
+                }
+            }
+        }
+        wants
+    }
+
+    /// What was kept of quest `id` while a person's stop of it stood
+    /// here, let go of as that stop is lifted, with the quest taken up
+    /// where the other end shares it and this end doesn't yet, and the
+    /// scratch and clones the other end's last Shares named: neither is
+    /// said again until it changes. A quest that can't be taken up is
+    /// judged again as its Holds is heard. One shared here already, as
+    /// one shared by name is, takes up only the folders its ledger
+    /// doesn't name: those it shared as the person stopped it are its
+    /// own still ([`Ledger::resume`]), never moved aside as new for the
+    /// few files the other end said since.
+    fn lifted(&mut self, id: &str) -> BTreeMap<String, State> {
+        let files = self.stopped_holds.remove(id).unwrap_or_default();
+        self.stopped_said.remove(id);
+        if matches!(self.take_up(id, &files), Ok(true))
+            && let Err(error) = self.take_up_scratch(id)
+        {
+            self.refuse_holding(id, &error, BTreeMap::new());
+        }
+        files
+    }
+
+    /// A Holds of a quest whose stop here is lifted, over what the other
+    /// end said of it while the stop stood
+    /// ([`Exchange::stopped_holds`]), so a file it said since outranks
+    /// what it said of that file before.
+    fn over_stopped(&mut self, say: Say) -> Say {
+        match say {
+            Say::Holds { quest, files }
+                if self.stopped_holds.contains_key(&quest)
+                    && !self.places.ledgers().unshared(&quest) =>
+            {
+                let mut kept = self.lifted(&quest);
+                kept.extend(files);
+                Say::Holds { quest, files: kept }
+            }
+            other => other,
+        }
+    }
+
     /// Takes up again, once a look, the quests refused here whose wait is
     /// over ([`Self::take_up_refused_when_due`]), or, where the hold on the
     /// quests above has lifted, all the other end shares, the refused with
@@ -2714,6 +2833,9 @@ impl Exchange {
             // Looked at without holding it, since most looks change
             // nothing, and held only when the look must write it.
             let looked = ledgers.look(&id)?;
+            if !looked.above && self.ends_stopped(&ledgers, &id)? {
+                continue;
+            }
             if self.withholds(&looked) {
                 passed_over.insert(id);
                 continue;
@@ -3071,7 +3193,27 @@ impl Exchange {
     /// heard of it; a quest above it may be spent now, so the next look
     /// decides again.
     fn stop(&mut self, ledgers: &Ledgers, id: &str, why: &str) -> io::Result<()> {
-        ledgers.stop(id)?;
+        ledgers.end(id)?;
+        self.stopped(id, why);
+        Ok(())
+    }
+
+    /// Finishes a person's stop of quest `id` that left its ledger, as
+    /// one cut short between its two writes does, answering whether it
+    /// was one ([`Ledgers::end_stopped`]).
+    fn ends_stopped(&mut self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
+        let ended = ledgers.end_stopped(id)?;
+        if ended {
+            let why = "is one a person stopped sharing here, and a ledger of it was left";
+            self.stopped(id, why);
+        }
+        Ok(ended)
+    }
+
+    /// Forgets what this link heard of quest `id`, shared here no longer,
+    /// which `why` says. What the other end said it holds of one a
+    /// person stopped here is kept on ([`Exchange::stopped_holds`]).
+    fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
         self.too_large.remove(id);
         self.sent_here.remove(id);
@@ -3093,7 +3235,6 @@ impl Exchange {
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
-        Ok(())
     }
 
     /// What a worker says of a gate's files, answered here, or `None`
@@ -3171,6 +3312,7 @@ impl Exchange {
             self.begin_theirs(&say);
         }
         let say = self.over_ungiven(say);
+        let say = self.over_stopped(say);
         self.above_again |= match &say {
             Say::Shares { .. } => true,
             Say::Piece { file, .. } | Say::File { file, .. } => file == README,
@@ -3324,6 +3466,11 @@ impl Exchange {
         // The id is a peer's word, so it is held to a quest's before a
         // README is read under it.
         let brought = is_quest(id) && self.places.ended(id) && !self.places.ledgers().shares(id);
+        // Kept whether or not the quest is taken up, as one above
+        // another is for its README: the rest is heard as the stop lifts.
+        if self.places.ledgers().unshared(id) {
+            self.keep_stopped(id, files);
+        }
         if !self.take_up(id, files)? {
             return Ok(None);
         }
@@ -3359,11 +3506,21 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says.
-    fn take_up(&self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
+    /// here is taken up only as [`Self::brings_back`] says, and one a
+    /// person stopped sharing here ([`Ledgers::unshared`]) only as a
+    /// quest above others, for its README, and only where this machine
+    /// holds no record of it, until it is shared here by name: judged
+    /// before its ledger is held and again under the hold,
+    /// where the stop is marked, so one made meanwhile is seen.
+    fn take_up(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
         let ledgers = self.places.ledgers();
-        if !is_quest(id) || ledgers.shares(id) {
+        if !is_quest(id) {
             return Ok(true);
+        }
+        if ledgers.shares(id) {
+            // One whose ledger a person's stop left takes nothing more:
+            // the next look ends it ([`Ledgers::end_stopped`]).
+            return Ok(!ledgers.unshared(id) || ledgers.look(id)?.above);
         }
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
@@ -3384,12 +3541,57 @@ impl Exchange {
         if self.spent_above(id, above)? || (above && self.above_withheld()) {
             return Ok(false);
         }
+        // One whose record is here isn't taken up as a quest above
+        // either: the other end's README would move that record aside.
+        let whole = !above || self.places.record(id).exists();
+        if whole && ledgers.unshared(id) {
+            self.say_stopped(id);
+            return Ok(false);
+        }
         let mut held = ledgers.hold(id)?;
+        if whole && ledgers.unshared(id) {
+            drop(held);
+            self.say_stopped(id);
+            return Ok(false);
+        }
+        // One shared here while this waited for its ledger, as a share
+        // by name holds it from the lift of a person's stop until the
+        // ledger it starts from is kept, is that share's: taken up over
+        // it, this machine's record would wait to move aside.
+        if ledgers.shares(id) {
+            return Ok(true);
+        }
         held.ledger.above = above;
         held.ledger.aside = self.places.record(id).exists();
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
+    }
+
+    /// Says, once a link, that quest `id` of the other end's isn't taken
+    /// up, a person having stopped sharing it here.
+    fn say_stopped(&mut self, id: &str) {
+        if self.stopped_said.insert(id.to_owned()) {
+            said!(
+                "{} shares {id}, which a person stopped sharing here, so it isn't shared \
+                 here again: `mycelium share {id}` on this machine shares it anew",
+                self.other
+            );
+        }
+    }
+
+    /// Keeps `files`, what the other end says it holds of quest `id`,
+    /// which a person stopped sharing here
+    /// ([`Exchange::stopped_holds`]), up to [`MOST_FILES`] files.
+    fn keep_stopped(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        let kept = self.stopped_holds.entry(id.to_owned()).or_default();
+        for (file, state) in files {
+            let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
+            if full && !kept.contains_key(file) {
+                continue;
+            }
+            kept.insert(file.clone(), state.clone());
+        }
     }
 
     /// Moves this end's own record of `id` aside, if it still waits for
@@ -3469,6 +3671,7 @@ impl Exchange {
         if let Some(named) = named {
             self.refused.retain(|quest| named.contains(quest));
             self.refused_holds.retain(|quest, _| named.contains(quest));
+            self.stopped_holds.retain(|quest, _| named.contains(quest));
             self.owed
                 .retain(|say| say.quest().is_none_or(|quest| named.contains(quest)));
             self.to_want.retain(|quest, _| named.contains(quest));
@@ -8039,8 +8242,12 @@ mod tests {
     }
 
     /// The first piece of `big` skiff sends kestrel as `near` looks and
-    /// `far` asks for what it says.
+    /// `far` asks for what it says. The look walks every file, so it
+    /// finds what the test wrote just before whether or not the watcher
+    /// has heard of it yet: under load it often hadn't, and the look
+    /// then said nothing of the file.
     fn first_piece(near: &mut Exchange, far: &mut Exchange, big: &str) -> Say {
+        near.watch.hear_anything();
         let mut wants = Vec::new();
         for say in near.look().expect("skiff looks") {
             wants.extend(far.hear(say).expect("kestrel hears"));
@@ -8067,7 +8274,6 @@ mod tests {
         );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-        near.watch.hear_anything();
         let first = first_piece(&mut near, &mut far, big);
         let Say::Piece {
             file: key, state, ..
@@ -11540,6 +11746,366 @@ mod tests {
         assert!(
             peer.hear(asked()).expect("heard").is_empty(),
             "and once its share stops, nothing more"
+        );
+    }
+
+    // Round 000055 (F12), from OSPHT4's e0c70bf2: a peer sharing the
+    // quest still says it holds it, and a share a person stopped here
+    // was taken up again at its next Holds, undoing the unshare. Stopped
+    // so, it stays stopped until it is shared here again.
+    #[test]
+    fn a_share_a_person_stopped_here_is_not_taken_up_again_from_a_peer() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            kestrel.places.ledgers().shares(QUEST),
+            "kestrel takes it up"
+        );
+
+        kestrel
+            .places
+            .ledgers()
+            .stop(QUEST)
+            .expect("its share stopped");
+        skiff.write("README.md", "# Changed on skiff\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "a peer's Shares and Holds share it here no more"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "nor bring what changed there"
+        );
+
+        // Without the stop lifted here, nothing more would ever come.
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Changed on skiff\n"),
+            "shared here again, what changed there comes"
+        );
+    }
+
+    // 1OGSE7 on #838: sharing a quest again lifts a person's stop of
+    // that quest alone, never of one above it, whose README it shares.
+    #[test]
+    fn sharing_a_quest_again_lifts_a_persons_stop_of_it_and_of_none_above() {
+        let kestrel = Machine::new("kestrel");
+        let (top, child) = child_of_top_offered(&kestrel);
+        let ledgers = kestrel.places.ledgers();
+        ledgers.stop(child).expect("the child's share stopped");
+        ledgers.stop(top).expect("and the top's");
+        let stopped = |id: &str| {
+            let mark = format!("{id}.unshared");
+            kestrel.places.state.join("shared").join(mark).exists()
+        };
+        assert!(
+            stopped(child) && stopped(top),
+            "each is marked as one a person stopped"
+        );
+
+        kestrel.places.offer(child, &[]).expect("shared again");
+        assert!(!stopped(child), "shared again by name, its stop is lifted");
+        assert!(
+            stopped(top) && ledgers.shares(top),
+            "the one above is shared for its README, and stays stopped as a quest"
+        );
+    }
+
+    // Council 000032: a person's stop was read only where a quest had no
+    // ledger, so one stopped and then shared again only as the quest
+    // above another crossed whole once the other end shared it by name.
+    #[test]
+    fn a_quest_a_person_stopped_crosses_as_one_above_by_its_readme_alone() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&kestrel, top, child);
+        let ledgers = kestrel.places.ledgers();
+        ledgers.stop(top).expect("a person stops the top's share");
+        kestrel.places.offer(child, &[]).expect("its child shared");
+        assert!(ledgers.shares(top), "shared again as the quest above it");
+        put(
+            &skiff.places.quests,
+            &format!("{top}/attachments/notes.md"),
+            "skiff's notes\n",
+        );
+        share(&skiff, top);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md"),
+            None,
+            "what skiff, sharing it by name, holds of it stays there"
+        );
+        for path in BESIDE_ITS_README {
+            assert!(
+                there(&skiff, top, path).is_none(),
+                "and so does kestrel's {path} here"
+            );
+        }
+        assert_eq!(
+            there(&skiff, top, "README.md").as_deref(),
+            Some(TOP_README),
+            "while its README crosses, as a quest above another's does"
+        );
+
+        // Council 000037: what skiff said it holds was let go while the
+        // stop stood, and skiff, which shared it whole all along, says it
+        // again only as it changes.
+        kestrel.places.offer(top, &[]).expect("shared by name");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md").as_deref(),
+            Some("skiff's notes\n"),
+            "shared by name, what skiff holds of it comes with nothing changed there"
+        );
+    }
+
+    // Council 000037: a stop lifted where the quest's record isn't here
+    // said a machine sharing it brings it, and nothing came until that
+    // machine changed a file or the link was made again.
+    #[test]
+    fn a_stop_lifted_where_the_quest_isnt_here_brings_it_from_a_peer() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("a person unshares what was never here");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(kestrel.read("README.md"), None, "stopped, it isn't brought");
+
+        let nothing = kestrel.places.offer(QUEST, &[]);
+        nothing.expect_err("nothing here to share");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "the stop lifted, skiff brings it with nothing changed there"
+        );
+    }
+
+    // Council 000037: a mark left beside a ledger that is no quest
+    // above's, as an unshare cut short between its two writes leaves,
+    // had the quest cross whole on, each keep of its ledger passed over
+    // in silence.
+    #[test]
+    fn a_ledger_left_beside_a_persons_stop_is_ended_at_the_next_look() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert!(kestrel.places.ledgers().shares(QUEST), "taken up");
+
+        let mark = format!("{QUEST}.unshared");
+        fs::write(kestrel.places.state.join("shared").join(mark), "").expect("marked");
+        skiff.write("README.md", "# Changed on skiff\n");
+        let before = crate::lines::said().len();
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert!(
+            !kestrel.places.ledgers().shares(QUEST),
+            "the look ends the share the stop left"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "and nothing more of it crosses"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(QUEST) && line.contains("a ledger of it was left"))
+            .count();
+        assert!(said >= 1, "said in the log");
+    }
+
+    // Our council on the third cut, 5 December: a person's stop took the
+    // ledger away and each file's version with it, so a file changed
+    // here while the quest was unshared began again at nothing as the
+    // stop lifted, stood no newer than the copy another machine held of
+    // what it was, and was written over by that older copy.
+    #[test]
+    fn a_file_changed_here_while_a_person_stopped_its_share_stands_as_the_stop_lifts() {
+        const PLAN: &str = "attachments/plan.md";
+        const MAP: &str = "attachments/map.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write(PLAN, "first\n");
+        kestrel.write(MAP, "a map\n");
+        share(&kestrel, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert_eq!(skiff.read(PLAN).as_deref(), Some("first\n"), "it crosses");
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        kestrel.write(PLAN, "second\n");
+        let map = kestrel.places.quests.join(QUEST).join(MAP);
+        fs::remove_file(map).expect("taken away while it was unshared");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read(PLAN).as_deref(),
+            Some("second\n"),
+            "what changed here while it was unshared stands"
+        );
+        assert_eq!(
+            skiff.read(PLAN).as_deref(),
+            Some("second\n"),
+            "and crosses, as a change made while it was shared does"
+        );
+        // Our council on the fourth cut: nothing held that a file taken
+        // away meanwhile is no deletion, which would have crossed and
+        // taken it from every machine sharing the quest.
+        assert_eq!(
+            (skiff.read(MAP).as_deref(), kestrel.read(MAP).as_deref()),
+            (Some("a map\n"), Some("a map\n")),
+            "one taken away while it was unshared is deleted nowhere, and comes back"
+        );
+    }
+
+    // Our council on the seventh cut, 5 December: the README alone
+    // starts from what its share last stopped at, and did so whether
+    // or not it was still here, so one taken away while the quest was
+    // unshared was said taken away as the stop lifted and deleted on
+    // every machine sharing the quest.
+    #[test]
+    fn a_readme_taken_away_while_its_share_was_stopped_is_deleted_nowhere() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("attachments/map.md", "a map\n");
+        share(&kestrel, QUEST);
+        talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
+        assert_eq!(skiff.read("README.md").as_deref(), Some("# Shared\n"));
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        let readme = kestrel.places.quests.join(QUEST).join("README.md");
+        fs::remove_file(readme).expect("taken away while it was unshared");
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            (
+                skiff.read("README.md").as_deref(),
+                kestrel.read("README.md").as_deref()
+            ),
+            (Some("# Shared\n"), Some("# Shared\n")),
+            "it is deleted nowhere, and comes back"
+        );
+    }
+
+    // The council on the third cut too: a link that stood through the
+    // stop heard the other end's whole Holds before it, into the ledger the stop took
+    // away, so the lift took the scratch folders up as new, moved this
+    // machine's aside, and asked back only what changed there since.
+    #[test]
+    fn a_stop_lifted_on_a_link_that_stood_through_it_moves_no_scratch_aside() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let notes = |machine: &Machine, name: &str| {
+            let path = machine.places.scratch.join(QUEST).join("notes").join(name);
+            fs::read_to_string(path).ok()
+        };
+        skiff.write("README.md", "# Shared\n");
+        put(&skiff.places.scratch, &format!("{QUEST}/notes/a.md"), "a\n");
+        put(&skiff.places.scratch, &format!("{QUEST}/notes/b.md"), "b\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "b.md").as_deref(),
+            Some("b\n"),
+            "they cross"
+        );
+
+        let stopped = kestrel.places.ledgers().stop(QUEST);
+        stopped.expect("its share stopped");
+        put(
+            &skiff.places.scratch,
+            &format!("{QUEST}/notes/a.md"),
+            "a, changed\n",
+        );
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "a.md").as_deref(),
+            Some("a\n"),
+            "stopped, nothing of it comes"
+        );
+
+        kestrel.places.offer(QUEST, &[]).expect("shared here again");
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            notes(&kestrel, "a.md").as_deref(),
+            Some("a, changed\n"),
+            "the stop lifted, what changed there comes"
+        );
+        assert_eq!(
+            notes(&kestrel, "b.md").as_deref(),
+            Some("b\n"),
+            "and what didn't stays where it was, never moved aside"
+        );
+    }
+
+    // The same council: a person's stop was held only against a quest
+    // another machine shares in its own right, so one that named it as
+    // the quest above another had it taken up here on its word, and
+    // this machine's record of it moved aside for that machine's README.
+    #[test]
+    fn a_quest_a_person_stopped_keeps_its_record_from_a_peer_naming_it_above() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&skiff, top, child);
+        let quests = &kestrel.places.quests;
+        put(quests, &format!("{top}/README.md"), "# Kestrel's own\n");
+        put(
+            quests,
+            &format!("{top}/attachments/notes.md"),
+            "kestrel's notes\n",
+        );
+        let stopped = kestrel.places.ledgers().stop(top);
+        stopped.expect("a person stops the top's share");
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert!(
+            there(&kestrel, child, "README.md").is_some(),
+            "the quest under it is taken up"
+        );
+        assert_eq!(
+            there(&kestrel, top, "README.md").as_deref(),
+            Some("# Kestrel's own\n"),
+            "while this machine's README of the one a person stopped stands"
+        );
+        assert_eq!(
+            there(&kestrel, top, "attachments/notes.md").as_deref(),
+            Some("kestrel's notes\n"),
+            "and its record stays where it is"
         );
     }
 

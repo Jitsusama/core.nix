@@ -82,6 +82,7 @@ mod formed;
 pub use formed::Formed;
 mod glyph;
 mod hub;
+mod hyphae;
 mod idle;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
@@ -91,6 +92,7 @@ mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
 mod secret_asks;
+mod sensed;
 mod sensing;
 mod signals;
 mod spares;
@@ -1951,7 +1953,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 21] = [
+pub const HOLDS: [&str; 22] = [
     "session",
     "machine",
     "message",
@@ -1973,6 +1975,7 @@ pub const HOLDS: [&str; 21] = [
     hub::KIND,
     woven::KIND,
     sensing::KIND,
+    hyphae::KIND,
 ];
 
 /// The kind of record that is one thing a session did, as its presence's
@@ -2108,6 +2111,7 @@ where
     let signalling = tokio::spawn(shared.clone().signal_receptors());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
+    let indexing = tokio::spawn(shared.clone().index_hyphae());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let Kept {
         sharing,
@@ -2252,6 +2256,7 @@ where
     signalling.abort();
     feeding.abort();
     sensing.abort();
+    indexing.abort();
     // Neither the easing nor the keeping of receptors outlives the node.
     for task in [&easing, &keeping_receptors].into_iter().flatten() {
         task.abort();
@@ -3890,6 +3895,8 @@ struct Shared<S> {
     stimuli: Option<PathBuf>,
     /// What its cells are taken to sense of outside sources (`sensing`).
     sensing: Arc<sensing::Sensing>,
+    /// The quests this machine's store holds, as last looked at (`hyphae`).
+    hyphae: Arc<hyphae::Hyphae>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
     /// Where the tokens that machine feeds this one are written: nowhere,
@@ -4122,6 +4129,7 @@ impl<S: Clone> Clone for Shared<S> {
             receptors: self.receptors.clone(),
             stimuli: self.stimuli.clone(),
             sensing: Arc::clone(&self.sensing),
+            hyphae: Arc::clone(&self.hyphae),
             lends_from: self.lends_from.clone(),
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
@@ -4179,6 +4187,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             hubs,
             woven,
             wanted,
+            hyphae,
         ] = HOLDS.map(str::to_owned);
         BTreeMap::from([
             (
@@ -4251,6 +4260,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A unit wanted says nothing more until it isn't, when it is
             // gone.
             (wanted, Vec::new()),
+            (hyphae, hyphae::LIVE.to_vec()),
         ])
         .into_iter()
         .chain(served)
@@ -4276,13 +4286,19 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 
     // A network's, a cell's and a network of ties' records are made of
     // the realm's ties woven, which every reader of them shares and
-    // waits on while one weaves, so it is woven before their turn.
+    // waits on while one weaves, so it is woven before their turn. The
+    // quests' index is read from the store, which is looked at before
+    // a reader's turn too, so none reads a store it never looked at.
     fn readies(&self, kind: &str) -> bool {
-        woven::made_of_weaving(kind)
+        kind == hyphae::KIND || woven::made_of_weaving(kind)
     }
 
-    fn ready(&self, _kind: &str) {
-        self.woven();
+    fn ready(&self, kind: &str) {
+        if kind == hyphae::KIND {
+            self.hyphae.ready(std::time::Instant::now());
+        } else {
+            self.woven();
+        }
     }
 
     // A get or a list of them takes the weaving it made ready while that
@@ -4351,6 +4367,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
+            hyphae::KIND => return Some(self.hyphae.records()),
             sensing::KIND => Some(self.sensing.records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
@@ -4416,6 +4433,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A unit is wanted, or no longer, as a gathering of the
             // cells' senses says.
             sensing::KIND => Some(self.sensing.told()),
+            // A quest comes, goes or changes in the store, as a look at it
+            // finds.
+            hyphae::KIND => Some(self.hyphae.told()),
             _ => self.served.told(kind),
         }
     }
@@ -5902,7 +5922,10 @@ impl<S: Store> Shared<S> {
             built: Arc::default(),
             receptors: held,
             stimuli,
-            sensing: Arc::new(sensing::Sensing::at(senses)),
+            sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
+            hyphae: Arc::new(hyphae::Hyphae::at(
+                sharing.as_ref().map(|places| places.quests.clone()),
+            )),
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,
@@ -8072,6 +8095,8 @@ impl<S: Store> Shared<S> {
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
+            Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
+            Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
         }
     }
 
@@ -15038,6 +15063,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             shared.take_build(&machine, take, from).await.into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
+        Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
+        Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
         Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(
@@ -24788,6 +24815,109 @@ esac
         written("- [x] push off\n- [x] row\n");
         watched_until(&mut client, "forage:ROWER1", |one| {
             one["documents"][0]["ticked"] == 2
+        })
+        .await;
+    }
+
+    // Quests looked up across links, its first step (5 December): the
+    // node indexes every quest its store holds, whether or not a cell
+    // works on it, and says no body of any.
+    #[tokio::test]
+    async fn a_node_lists_and_gets_the_quests_its_store_holds_and_tells_a_watch_of_one_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let quests = dir.path().join("quests");
+        let written = |id: &str, title: &str| {
+            fs::create_dir_all(quests.join(id).join("plans")).expect("its folders");
+            fs::write(
+                quests.join(id).join("README.md"),
+                format!("---\nid: {id}\nstatus: active\npriority: queued\n---\n# {title}\n\n## Summary\n\nSkiff rows to tern.\n"),
+            )
+            .expect("its README");
+        };
+        written("QEST-20261116-SKIFFS", "Row");
+        fs::write(
+            quests
+                .join("QEST-20261116-SKIFFS")
+                .join("plans")
+                .join("PLAN-20261116-ROWING.md"),
+            "# Row to Tern\n\n- [ ] push off\n",
+        )
+        .expect("its plan");
+        let places = Places {
+            quests: quests.clone(),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(places),
+        );
+        let (mut client, hello) = Speaking::hello(&socket).await;
+        assert_eq!(
+            hello["kinds"]["hypha"]["live"],
+            json!(["title", "status", "priority", "parent", "documents", "more"]),
+            "hello names hyphae among the kinds it holds: {hello}"
+        );
+        // No cell works on the quest, and it is listed all the same.
+        client
+            .ask(json!({"id": 2, "ask": "list", "kind": "hypha"}))
+            .await;
+        let listed = client.next().await;
+        let one = &listed["records"][0];
+        assert_eq!(
+            (
+                &one["key"],
+                &one["title"],
+                &one["status"],
+                &one["priority"],
+                &one["parent"],
+                &one["documents"][0]["name"],
+                &one["documents"][1],
+            ),
+            (
+                &json!("hypha:QEST-20261116-SKIFFS"),
+                &json!("Row"),
+                &json!("active"),
+                &json!("queued"),
+                &Value::Null,
+                &json!("README.md"),
+                &json!({"name": "plans/PLAN-20261116-ROWING.md", "size": 30}),
+            ),
+            "the quest the store holds is listed: {listed}"
+        );
+        let said = listed.to_string();
+        assert!(
+            !said.contains("rows to tern") && !said.contains("push off"),
+            "no body is said: {said}"
+        );
+        client
+            .ask(json!({"id": 3, "ask": "get",
+                "keys": ["hypha:QEST-20261116-ABSENT", "hypha:QEST-20261116-SKIFFS"]}))
+            .await;
+        let got = client.next().await;
+        assert_eq!(
+            (
+                got["records"].as_array().map(Vec::len),
+                &got["records"][0]["id"]
+            ),
+            (Some(1), &json!("QEST-20261116-SKIFFS")),
+            "a quest is got by its key, and one the store lacks isn't: {got}"
+        );
+        // A quest made while a watch stands is told at the next look.
+        client
+            .ask(json!({"id": 4, "ask": "watch", "kind": "hypha"}))
+            .await;
+        watched_until(&mut client, "hypha:QEST-20261116-SKIFFS", |_| true).await;
+        written("QEST-20261116-TERNS1", "Fish");
+        watched_until(&mut client, "hypha:QEST-20261116-TERNS1", |one| {
+            one["title"] == "Fish"
         })
         .await;
     }
