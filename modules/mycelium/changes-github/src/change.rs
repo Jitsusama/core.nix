@@ -12,6 +12,11 @@ use serde_json::{Map, Value, json};
 /// its first 100 letters.
 const LONGEST_NAME: usize = 400;
 
+/// The most failed checks named: mycelium keeps the first 20, and that
+/// many names, each as long as is said and written as JSON at its
+/// longest, still fit the line sense-reader takes.
+const MOST_NAMED: usize = 20;
+
 /// One change as GitHub has it now.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
@@ -211,6 +216,7 @@ fn checks(node: &Value) -> Vec<(&'static str, Value)> {
         .iter()
         .filter(|(stands, _)| *stands == Stands::Failing)
         .map(|(_, name)| cut(name))
+        .take(MOST_NAMED)
         .collect();
     let all = rollup["contexts"]["totalCount"]
         .as_u64()
@@ -399,6 +405,25 @@ mod tests {
         let contexts = json!([run(&long, "COMPLETED", Some("FAILURE"))]);
         let said = fields(&node_with(rollup("FAILURE", 1, &contexts)));
         assert_eq!(said["failed"], json!(["é".repeat(200)]));
+    }
+
+    #[test]
+    fn more_failed_checks_than_mycelium_keeps_are_counted_and_not_named() {
+        // A name of bytes JSON writes six letters each for, as long as
+        // one is said: what a change's author could name a check.
+        let long = "\u{1}".repeat(LONGEST_NAME);
+        let contexts: Vec<Value> = (0..100)
+            .map(|_| run(&long, "COMPLETED", Some("FAILURE")))
+            .collect();
+        let said = fields(&node_with(rollup("FAILURE", 100, &json!(contexts))));
+        assert_eq!(said["failing"], 100);
+        assert_eq!(said["failed"].as_array().map(Vec::len), Some(MOST_NAMED));
+        let line = json!({"unit": "changes/github.com/jsama/tern/12", "fields": said});
+        assert!(
+            line.to_string().len() < sense_reader::line::LONGEST,
+            "the line is {} bytes, past what sense-reader takes",
+            line.to_string().len()
+        );
     }
 
     #[test]
