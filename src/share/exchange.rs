@@ -223,6 +223,29 @@ impl Places {
         }
     }
 
+    /// Marks quest `id`'s handover as taken from `from` for a carry:
+    /// nothing yet, so the tests of it build and fail on the code as
+    /// it stands.
+    ///
+    /// # Errors
+    ///
+    /// Never yet.
+    pub fn take_for_a_carry(&self, from: &str, id: &str) -> io::Result<()> {
+        let _ = (self, from, id);
+        Ok(())
+    }
+
+    /// Whether quest `id`'s handover is taken from `from` for a carry:
+    /// never yet.
+    ///
+    /// # Errors
+    ///
+    /// Never yet.
+    pub fn takes_carry(&self, from: &str, id: &str) -> io::Result<bool> {
+        let _ = (self, from, id);
+        Ok(false)
+    }
+
     /// Takes quest `id` back from every worker it was given to, to read
     /// or to write: one that ended is no worker's to be served, and
     /// opened and shared again it is no worker's to write until a person
@@ -1841,6 +1864,14 @@ impl Exchange {
             undeclared: true,
             ..self.for_worker()
         }
+    }
+
+    /// This end's talk with a worker as this machine is, neither having
+    /// made the other: as with any machine yet, so the tests of it
+    /// build and fail on the code as it stands.
+    #[must_use]
+    pub fn for_sibling(self) -> Self {
+        self
     }
 
     /// Whether quest `id` was given to the other end, a worker, so a gate
@@ -21677,6 +21708,574 @@ mod tests {
                 && line.contains("its scratch, its attachments being given it whole")
                 && !line.contains("each attachment of over")),
             "the log counts and names its scratch alone: {told:?}"
+        );
+    }
+
+    /// A second quest skiff shares, which no carry names.
+    const UNCARRIED: &str = "QEST-20261014-KEEPME";
+
+    /// The key of the file skiff's session left in its own folder of a
+    /// quest's handover.
+    const LEFT: &str = "scratch/handover/skiff/session.jsonl";
+
+    /// Writes `bytes` at `path` under `machine`'s scratch of quest `id`.
+    fn left_in_scratch(machine: &Machine, id: &str, path: &str, bytes: &[u8]) {
+        let file = machine.places.scratch.join(id).join(path);
+        fs::create_dir_all(file.parent().expect("a folder")).expect("made");
+        fs::write(file, bytes).expect("written");
+    }
+
+    /// What `machine` holds at `path` under its scratch of quest `id`.
+    fn in_scratch(machine: &Machine, id: &str, path: &str) -> Option<Vec<u8>> {
+        fs::read(machine.places.scratch.join(id).join(path)).ok()
+    }
+
+    /// Skiff and tern, two workers neither of which made the other.
+    /// Skiff shares [`QUEST`] and [`UNCARRIED`], each with a README,
+    /// notes in a named scratch folder, and a handover holding skiff's
+    /// own folder and kestrel's, as the home that carried the quest to
+    /// skiff left it. Skiff gave [`QUEST`] to tern, as a carry's share
+    /// does; tern holds nothing.
+    fn skiff_handing_over() -> (Machine, Machine) {
+        let skiff = Machine::new("skiff");
+        for id in [QUEST, UNCARRIED] {
+            shared(&skiff, id, "# Carried\n");
+            left_in_scratch(&skiff, id, "notes/plan.md", b"notes\n");
+            left_in_scratch(&skiff, id, "handover/skiff/session.jsonl", b"its talk\n");
+            left_in_scratch(&skiff, id, "handover/kestrel/session.jsonl", b"older\n");
+            for folder in ["notes", HANDOVER] {
+                skiff.places.name_scratch(id, folder).expect("named");
+            }
+        }
+        skiff.places.give("tern", QUEST).expect("given");
+        (skiff, Machine::new("tern"))
+    }
+
+    /// Each end's part in a link between two workers neither of which
+    /// made the other, as the link sets them once both said so.
+    fn beside(one: &Machine, two: &Machine) -> (Exchange, Exchange) {
+        (
+            one.exchange(two).for_sibling(),
+            two.exchange(one).for_sibling(),
+        )
+    }
+
+    /// Passes what each end says to the other as [`talk`] does, and
+    /// answers all each said.
+    fn talk_heard(one: &mut Exchange, two: &mut Exchange) -> (Vec<Say>, Vec<Say>) {
+        one.watch.hear_anything();
+        two.watch.hear_anything();
+        let mut to_two = one.look().expect("one looks");
+        let mut to_one = two.look().expect("two looks");
+        let (mut by_one, mut by_two) = (Vec::new(), Vec::new());
+        for _ in 0..20 {
+            if to_one.is_empty() && to_two.is_empty() {
+                return (by_one, by_two);
+            }
+            by_one.extend(to_two.iter().cloned());
+            by_two.extend(to_one.iter().cloned());
+            let mut next_two = Vec::new();
+            for say in to_two.drain(..) {
+                next_two.extend(two.hear(say).expect("two hears"));
+            }
+            let mut next_one = Vec::new();
+            for say in to_one.drain(..) {
+                next_one.extend(one.hear(say).expect("one hears"));
+            }
+            to_one = next_two;
+            to_two = next_one;
+        }
+        panic!("the two ends never stopped talking");
+    }
+
+    /// Each quest and file `says` name a file of, however they do.
+    fn files_named(says: &[Say]) -> BTreeSet<(String, String)> {
+        let mut named = BTreeSet::new();
+        for say in says {
+            match say {
+                Say::Holds { quest, files } => {
+                    named.extend(files.keys().map(|file| (quest.clone(), file.clone())));
+                }
+                Say::Want { quest, file, .. }
+                | Say::Piece { quest, file, .. }
+                | Say::File { quest, file, .. }
+                | Say::Name { quest, file } => {
+                    named.insert((quest.clone(), file.clone()));
+                }
+                Say::Shares { .. } => {}
+            }
+        }
+        named
+    }
+
+    /// The shares among `says`, in the order said.
+    fn shares_among(says: &[Say]) -> Vec<&Say> {
+        let shares = |say: &&Say| matches!(say, Say::Shares { .. });
+        says.iter().filter(shares).collect()
+    }
+
+    /// A quest's shares as one worker says them to another beside it:
+    /// the quest alone, its handover the one scratch folder.
+    fn handover_alone(id: &str) -> Say {
+        Say::Shares {
+            quests: vec![id.to_owned()],
+            scratch: BTreeMap::from([(id.to_owned(), BTreeSet::from([HANDOVER.to_owned()]))]),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        }
+    }
+
+    /// The lines the log was told since `before` that say `tern`'s end
+    /// refused something a worker beside it said or asked.
+    fn refused_beside(before: usize) -> Vec<String> {
+        crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("a worker as this machine is"))
+            .cloned()
+            .collect()
+    }
+
+    // Two rooms shared no quest with each other, so a carry from one
+    // room to another sent its handover home and out again, and stood
+    // still while home's link was down. Between two workers a carry's
+    // handover crosses now, and nothing else of that quest or of any
+    // other is said either way.
+    #[test]
+    fn a_carrys_handover_crosses_between_two_workers_and_nothing_else_does() {
+        let (skiff, tern) = skiff_handing_over();
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        let (mut near, mut far) = beside(&skiff, &tern);
+        let (by_skiff, by_tern) = talk_heard(&mut near, &mut far);
+
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "what skiff left in its own folder of the handover stands on tern"
+        );
+        let only = BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]);
+        assert_eq!(
+            files_named(&by_skiff),
+            only,
+            "skiff names no other file of the quest, and none of the one it gave not"
+        );
+        assert_eq!(
+            shares_among(&by_skiff),
+            [&handover_alone(QUEST)],
+            "it shares the quest given alone, its handover the one folder, no clone, \
+             not as ended nor as a quest above"
+        );
+        assert_eq!(
+            files_named(&by_tern),
+            only,
+            "tern asks for that file and says it holds it, and names no other"
+        );
+        assert!(
+            shares_among(&by_tern).is_empty(),
+            "and shares nothing back: {by_tern:?}"
+        );
+        assert_eq!(readme(&tern, QUEST), None, "none of its record crosses");
+        assert_eq!(
+            in_scratch(&tern, QUEST, "notes/plan.md"),
+            None,
+            "nor its other scratch"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/kestrel/session.jsonl"),
+            None,
+            "nor another machine's folder of the handover"
+        );
+        assert!(
+            !tern.places.quests.join(UNCARRIED).exists()
+                && !tern.places.scratch.join(UNCARRIED).exists(),
+            "nor anything of the quest skiff never gave it"
+        );
+        let ledger = skiff.places.ledgers().hold(QUEST).expect("held").ledger;
+        assert!(
+            ledger
+                .read
+                .get("tern")
+                .is_some_and(|read| read.contains_key(LEFT)),
+            "what tern says it holds is kept apart at skiff, so a carry's wait for its \
+             handover to reach tern ends: {:?}",
+            ledger.read
+        );
+        assert!(
+            !ledger.theirs.contains_key("tern"),
+            "and tern is no machine a deletion waits on: {:?}",
+            ledger.theirs
+        );
+    }
+
+    // The mark is the taking end's alone to hold, made on the word of
+    // the end that made it: a worker that says it gave a quest is
+    // believed by no worker beside it. The log says so once a link.
+    #[test]
+    fn a_worker_takes_nothing_of_a_worker_beside_it_without_the_mark_and_says_so_once() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        let before = crate::lines::said().len();
+        let (_, by_tern) = talk_heard(&mut near, &mut far);
+        left_in_scratch(
+            &skiff,
+            QUEST,
+            "handover/skiff/session.jsonl",
+            b"more talk\n",
+        );
+        let (_, again) = talk_heard(&mut near, &mut far);
+
+        assert!(
+            by_tern.is_empty() && again.is_empty(),
+            "tern asks nothing of a quest it holds no mark for: {by_tern:?} {again:?}"
+        );
+        assert!(
+            !tern.places.scratch.join(QUEST).exists() && !tern.places.quests.join(QUEST).exists(),
+            "and nothing of it stands there"
+        );
+        assert!(
+            !tern.places.ledgers().shares(QUEST),
+            "nor is it shared there"
+        );
+        let refused = refused_beside(before);
+        assert!(
+            matches!(refused.as_slice(), [line] if line.starts_with("skiff, a worker as this \
+                machine is, spoke of QEST-20261013-4UHC5Q") && line.contains("for no carry")),
+            "the log says so once, however often skiff speaks of it: {refused:?}"
+        );
+    }
+
+    // The end that made a room marks the quest as that room admits the
+    // carry, which may come after the leaving room spoke of it, and
+    // that room says nothing twice: the mark is found at the next look.
+    // Taken back, the quest is heard of no longer.
+    #[test]
+    fn a_mark_made_after_a_worker_beside_spoke_is_found_at_the_next_look() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, mut far) = beside(&skiff, &tern);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl"),
+            None,
+            "unmarked, nothing of the handover crosses"
+        );
+
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        carry(far.look().expect("tern looks"), &mut far, &mut near);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "marked since, tern asks at its next look for what skiff said it holds"
+        );
+
+        tern.places.take_back("skiff", QUEST).expect("taken back");
+        assert!(
+            !tern.places.takes_carry("skiff", QUEST).expect("looked for"),
+            "taken back from skiff, the mark is gone"
+        );
+        left_in_scratch(
+            &skiff,
+            QUEST,
+            "handover/skiff/session.jsonl",
+            b"more talk\n",
+        );
+        talk(&mut near, &mut far);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "so what skiff leaves there after is taken no longer"
+        );
+    }
+
+    /// What tern asks for on hearing `says` as skiff's.
+    fn asked_on_hearing(far: &mut Exchange, says: Vec<Say>) -> BTreeSet<(String, String)> {
+        let mut asked = Vec::new();
+        for say in says {
+            asked.extend(far.hear(say).expect("tern hears"));
+        }
+        files_named(&asked)
+    }
+
+    /// A file's state as an end holding `text` at its first version
+    /// says it.
+    fn held_as(text: &[u8]) -> State {
+        State {
+            hash: Some(content(text).hash),
+            version: Version::default().changed_on("skiff"),
+        }
+    }
+
+    // A room is a machine others may administer, so what its end says
+    // is held to a carry's handover by the end that hears it too,
+    // whatever a room beside it says: nothing outside that room's own
+    // folder of a marked quest's handover is asked or written, no
+    // deletion is taken, so a handover swept away where it was left
+    // stays where it was taken, and no word that the quest ended.
+    #[test]
+    fn a_worker_hears_only_the_handover_of_a_marked_quest_from_a_worker_beside_it() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        let (_, mut far) = beside(&skiff, &tern);
+        let both = [QUEST, UNCARRIED].map(str::to_owned);
+        let folders = BTreeSet::from(["notes".to_owned(), HANDOVER.to_owned()]);
+        let shares = Say::Shares {
+            quests: both.to_vec(),
+            scratch: both
+                .iter()
+                .map(|id| (id.clone(), folders.clone()))
+                .collect(),
+            clones: BTreeMap::new(),
+            ended: both.iter().cloned().collect(),
+            above: both.iter().cloned().collect(),
+        };
+        let keys = [
+            README,
+            "scratch/notes/plan.md",
+            "scratch/handover/kestrel/session.jsonl",
+            "scratch/handover/tern/session.jsonl",
+            LEFT,
+        ];
+        let held = |id: &str| Say::Holds {
+            quest: id.to_owned(),
+            files: keys
+                .iter()
+                .map(|key| ((*key).to_owned(), held_as(b"its talk\n")))
+                .collect(),
+        };
+        let asked = asked_on_hearing(&mut far, vec![shares, held(QUEST), held(UNCARRIED)]);
+        assert_eq!(
+            asked,
+            BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]),
+            "only skiff's own folder of the marked quest's handover is asked for"
+        );
+        assert!(
+            !tern.places.ended(QUEST) && tern.places.ledgers().shares(QUEST),
+            "and the quest is taken up, not as ended"
+        );
+
+        let sent = |key: &str| Say::File {
+            quest: QUEST.to_owned(),
+            file: key.to_owned(),
+            state: held_as(b"its talk\n"),
+            body: Some(STANDARD.encode(b"its talk\n")),
+            mode: None,
+        };
+        asked_on_hearing(&mut far, keys.iter().map(|key| sent(key)).collect());
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "the file asked for is written"
+        );
+        assert_eq!(readme(&tern, QUEST), None, "a README sent unasked isn't");
+        assert!(
+            in_scratch(&tern, QUEST, "notes/plan.md").is_none()
+                && in_scratch(&tern, QUEST, "handover/kestrel/session.jsonl").is_none()
+                && in_scratch(&tern, QUEST, "handover/tern/session.jsonl").is_none(),
+            "nor any scratch outside skiff's own folder of the handover"
+        );
+
+        let gone = State {
+            hash: None,
+            version: held_as(b"").version.changed_on("skiff"),
+        };
+        let swept = Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(LEFT.to_owned(), gone.clone())]),
+        };
+        let unsent = Say::File {
+            quest: QUEST.to_owned(),
+            file: LEFT.to_owned(),
+            state: gone,
+            body: None,
+            mode: None,
+        };
+        asked_on_hearing(&mut far, vec![swept, unsent]);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl").as_deref(),
+            Some(&b"its talk\n"[..]),
+            "a handover swept away on skiff stays on tern"
+        );
+    }
+
+    // What a room is asked by a room beside it is held to the same: a
+    // file under its own folder of the handover of a quest it gave
+    // that room, and no other, whatever the asking room names. The
+    // log says the first refused of a quest, once a link.
+    #[test]
+    fn a_worker_sends_a_worker_beside_it_only_its_handover_of_a_quest_given_to_it() {
+        let (skiff, tern) = skiff_handing_over();
+        let (mut near, _) = beside(&skiff, &tern);
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        let before = crate::lines::said().len();
+        let ask = |id: &str, key: &str| Say::Want {
+            quest: id.to_owned(),
+            file: key.to_owned(),
+            at: None,
+        };
+        let mut sent = Vec::new();
+        for (id, key) in [
+            (QUEST, README),
+            (QUEST, "scratch/notes/plan.md"),
+            (QUEST, "scratch/handover/kestrel/session.jsonl"),
+            (UNCARRIED, LEFT),
+            (UNCARRIED, README),
+            (QUEST, LEFT),
+        ] {
+            sent.extend(near.hear(ask(id, key)).expect("skiff hears"));
+        }
+        let named = Say::Name {
+            quest: QUEST.to_owned(),
+            file: "scratch/notes/plan.md".to_owned(),
+        };
+        sent.extend(near.hear(named).expect("skiff hears"));
+        near.watch.hear_anything();
+        sent.extend(near.look().expect("skiff looks"));
+
+        assert_eq!(
+            files_named(&sent),
+            BTreeSet::from([(QUEST.to_owned(), LEFT.to_owned())]),
+            "only its own handover of the quest it gave tern is sent, asked by name or not"
+        );
+        let refused = refused_beside(before);
+        let of = |id: &str| {
+            let line = format!("tern, a worker as this machine is, asked for a file of {id} ");
+            refused
+                .iter()
+                .filter(|said| said.starts_with(&line))
+                .count()
+        };
+        assert_eq!(
+            (of(QUEST), of(UNCARRIED), refused.len()),
+            (1, 1, 2),
+            "each quest's first refused ask is said, and no other: {refused:?}"
+        );
+
+        let left = skiff.places.scratch.join(QUEST).join("handover/skiff");
+        fs::remove_file(left.join("session.jsonl")).expect("swept away");
+        near.watch.hear_anything();
+        let swept = near.look().expect("skiff looks");
+        assert!(
+            swept.is_empty(),
+            "a handover swept away here is said to tern no more: {swept:?}"
+        );
+    }
+
+    /// Skiff, whose own folder of [`QUEST`]'s handover holds a session
+    /// file of `pieces` whole pieces, given to tern, which holds the
+    /// mark for it.
+    fn large_handed_over(pieces: u64) -> (Machine, Machine) {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Carried\n");
+        let large = patterned(pieces, 0);
+        left_in_scratch(&skiff, QUEST, "handover/skiff/session.jsonl", &large);
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        skiff.places.give("tern", QUEST).expect("given");
+        let tern = Machine::new("tern");
+        tern.places
+            .take_for_a_carry("skiff", QUEST)
+            .expect("marked");
+        (skiff, tern)
+    }
+
+    /// A link between two workers beside each other made anew: each
+    /// end's part in it, and what tern asks on hearing skiff's first
+    /// look.
+    fn beside_anew(skiff: &Machine, tern: &Machine) -> (Exchange, Exchange, Vec<Say>) {
+        let (mut near, mut far) = beside(skiff, tern);
+        near.watch.hear_anything();
+        far.look().expect("tern looks");
+        let mut asks = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            asks.extend(far.hear(say).expect("tern hears"));
+        }
+        (near, far, asks)
+    }
+
+    /// Where `asks` ask skiff's session file from.
+    fn session_asked_from(asks: &[Say]) -> Vec<u64> {
+        asks.iter()
+            .filter_map(|say| match say {
+                Say::Want {
+                    file, at: Some(at), ..
+                } if file == LEFT => Some(*at),
+                _ => None,
+            })
+            .collect()
+    }
+
+    // A link between two rooms drops as any does, and a session's file
+    // is the largest a carry leaves: half crossed, it is asked on from
+    // where it stopped when the link is made again, as a file crossing
+    // in pieces between any two machines is.
+    #[test]
+    fn a_handover_half_crossed_between_two_workers_is_asked_on_as_their_link_is_made_again() {
+        let (skiff, tern) = large_handed_over(6);
+        let (mut near, mut far, asks) = beside_anew(&skiff, &tern);
+        let crossed = pieces_crossed((&mut near, &mut far), asks, 2);
+        assert_eq!(crossed, [0, PIECE], "two pieces cross as the link falls");
+        drop((near, far));
+
+        let (mut near, mut far, asks) = beside_anew(&skiff, &tern);
+        assert_eq!(
+            session_asked_from(&asks),
+            [2 * PIECE],
+            "made again, the link asks it on from the third piece"
+        );
+        let crossed = pieces_crossed((&mut near, &mut far), asks, usize::MAX);
+        assert_eq!(
+            crossed,
+            [2, 3, 4, 5].map(|piece| piece * PIECE),
+            "only the rest of it crosses"
+        );
+        assert!(
+            in_scratch(&tern, QUEST, "handover/skiff/session.jsonl")
+                .is_some_and(|landed| landed == patterned(6, 0)),
+            "and it lands whole"
+        );
+        assert_eq!(
+            readme(&tern, QUEST),
+            None,
+            "with nothing else of the quest beside it"
+        );
+    }
+
+    // The mark names a machine and a quest and nothing else, so no
+    // name a link gives leads a mark out of its folder, and marking
+    // again, as an ask answered twice does, is no error.
+    #[test]
+    fn a_carrys_mark_is_made_only_under_a_machines_and_a_quests_name() {
+        let tern = Machine::new("tern");
+        let marked = |from: &str, id: &str| tern.places.takes_carry(from, id).expect("looked for");
+        assert!(!marked("skiff", QUEST), "unmarked, nothing is taken");
+        for _ in 0..2 {
+            tern.places
+                .take_for_a_carry("skiff", QUEST)
+                .expect("marked, and again");
+        }
+        assert!(
+            marked("skiff", QUEST) && !marked("kestrel", QUEST) && !marked("skiff", UNCARRIED),
+            "the mark is of that machine and that quest alone"
+        );
+        for (from, id) in [("../skiff", QUEST), ("skiff", "../state"), ("", QUEST)] {
+            let refused = tern.places.take_for_a_carry(from, id);
+            assert!(
+                refused.is_err_and(|error| error.kind() == io::ErrorKind::InvalidInput)
+                    && !marked(from, id),
+                "{from:?} and {id:?} name no machine and quest, so no mark is made"
+            );
+        }
+        let folder = tern.places.state.join("siblings/skiff").join(QUEST);
+        fs::write(folder.join("given"), "").expect("another's mark beside it");
+        tern.places.take_back("skiff", QUEST).expect("taken back");
+        assert!(
+            !marked("skiff", QUEST) && folder.join("given").exists(),
+            "taken back, the carry's mark goes and another's beside it stands"
         );
     }
 }

@@ -28565,6 +28565,122 @@ mod tests {
         );
     }
 
+    /// A quest skiff shares beside the child, which it gave no one.
+    const UNCARRIED: &str = "QEST-20261116-KEEPME";
+
+    /// Two rooms of one home as their nodes run them, neither played by
+    /// hand, both under `places`: skiff and kestrel each declare
+    /// themselves a worker, and neither made the other. Skiff shares
+    /// the child, which it gave kestrel as a carry's share does, with a
+    /// note in its own folder of the child's handover and a plan in
+    /// another scratch folder, and a second quest with a handover of
+    /// its own that it gave no one. Kestrel holds no quest, and the
+    /// mark to take the child from skiff for a carry when `marked`.
+    /// Gives where kestrel keeps its quests.
+    fn two_rooms_linked(places: &std::path::Path, marked: bool) -> Places {
+        let kept = places.join("skiff");
+        let skiff = top_and_child(&kept, None);
+        skiff.give("kestrel", CHILD).expect("given");
+        std::fs::create_dir_all(skiff.quests.join(UNCARRIED)).expect("the quest made");
+        std::fs::write(skiff.quests.join(UNCARRIED).join("README.md"), "# Ours\n")
+            .expect("its README written");
+        for (quest, path) in [
+            (CHILD, "handover/skiff/note.md"),
+            (CHILD, "notes/plan.md"),
+            (UNCARRIED, "handover/skiff/note.md"),
+        ] {
+            let file = skiff.scratch.join(quest).join(path);
+            std::fs::create_dir_all(file.parent().expect("a folder")).expect("made");
+            std::fs::write(file, "left for kestrel\n").expect("written");
+        }
+        let folders = ["handover".to_owned(), "notes".to_owned()];
+        skiff.offer(CHILD, &folders).expect("its scratch shared");
+        skiff.offer(UNCARRIED, &folders[..1]).expect("shared");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = starting_declaring(&kept, &declares(true));
+        tokio::spawn(async move {
+            let skiff_end = connection(reading, writing);
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                skiff_end,
+                Some(skiff),
+                Some(starting),
+            )
+            .await
+        });
+        let kept = places.join("kestrel");
+        let kestrel = Places {
+            quests: kept.join("quests"),
+            scratch: kept.join("scratch"),
+            home: kept.join("home"),
+            state: kept.join("state"),
+        };
+        if marked {
+            kestrel
+                .take_for_a_carry("skiff", CHILD)
+                .expect("the child marked");
+        }
+        let (far_reading, far_writing) = tokio::io::split(far);
+        let starting = starting_declaring(&kept, &declares(true));
+        let shares = kestrel.clone();
+        tokio::spawn(async move {
+            let kestrel_end = connection(far_reading, far_writing);
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                kestrel_end,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+        });
+        kestrel
+    }
+
+    // A carry from one room to another sent its handover home and out
+    // again, since two rooms shared nothing, and stood still while
+    // home's link was down. Two ends as they run, neither played by
+    // hand: what the leaving room left in its own folder of the
+    // handover stands on the room that holds the mark, with nothing
+    // else of that quest and nothing of another, and a room that holds
+    // no mark takes nothing.
+    #[tokio::test(start_paused = true)]
+    async fn two_rooms_hand_a_carrys_handover_to_each_other_and_nothing_else() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kestrel = two_rooms_linked(&dir.path().join("marked"), true);
+        let unmarked = two_rooms_linked(&dir.path().join("unmarked"), false);
+        let note = kestrel.scratch.join(CHILD).join("handover/skiff/note.md");
+        let waited = tokio::time::timeout(PATIENCE, async {
+            while std::fs::read(&note).ok().as_deref() != Some(b"left for kestrel\n") {
+                tokio::time::sleep(LOOK_EVERY / 4).await;
+            }
+        })
+        .await;
+        assert!(
+            waited.is_ok(),
+            "skiff's own folder of the child's handover stands on kestrel, which holds \
+             the mark to take the child from it for a carry"
+        );
+        // The two links began together and look as often, so the one
+        // that carries nothing has had every look the other took it in.
+        tokio::time::sleep(2 * LOOK_EVERY).await;
+        assert!(
+            !kestrel.quests.join(CHILD).join("README.md").exists()
+                && !kestrel.scratch.join(CHILD).join("notes").exists(),
+            "nothing else of the child crosses: neither its record nor its other scratch"
+        );
+        assert!(
+            !kestrel.quests.join(UNCARRIED).exists() && !kestrel.scratch.join(UNCARRIED).exists(),
+            "and nothing of a quest skiff gave it not"
+        );
+        assert!(
+            !unmarked.quests.join(CHILD).exists() && !unmarked.scratch.join(CHILD).exists(),
+            "a kestrel that holds no mark takes nothing of the child skiff gave it"
+        );
+    }
+
     /// Runs `machine`'s end of a link over `pipe` as its node does, on
     /// `store`, sharing `shares`, its machine kept in `dir` and declaring
     /// that it `costs` money, as a room does, or that it doesn't.
