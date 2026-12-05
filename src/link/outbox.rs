@@ -2205,6 +2205,142 @@ mod tests {
         assert_eq!(given(&mut outbox), Some(others_held));
     }
 
+    /// An outbox at a byte a minute whose first piece, of another
+    /// quest, has gone and whose second owes the next four minutes,
+    /// with `after` said behind them; and that second piece as it goes.
+    async fn waiting_on_another_quests_piece(after: &[Frame]) -> (Outbox, Next) {
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        let pace = Arc::new(Pace::new(rates, Box::new(There)));
+        let mut outbox = Outbox::new(Some(pace), OTHER);
+        let pieces = [
+            piece_of(LAGOON, "b", 0, "mnop"),
+            piece_of(LAGOON, "b", 4, "qrst"),
+        ];
+        for frame in pieces.iter().chain(after) {
+            outbox.keep(frame.clone());
+        }
+        let [first, second] = pieces.map(Next::Goes);
+        assert_eq!(given_once_answered(&mut outbox).await, first);
+        told_how_long(&mut outbox).await;
+        (outbox, second)
+    }
+
+    // Round council-20261204T233057793-000023: what this end holds of
+    // the quest was always the last said before the run, so a run
+    // sending all of its quest's said before it, a file's bytes among
+    // them, would have passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_run_sends_ahead_nothing_said_after_what_this_end_holds_of_its_quest() {
+        let after = [holds(QUEST), piece("a", 0, "abcd"), shares()];
+        let (mut outbox, others) = waiting_on_another_quests_piece(&after).await;
+        let [held, file, all] = after.map(Next::Goes);
+
+        assert_eq!(says(&mut outbox, run(1, Some(QUEST))), None);
+        assert_eq!(
+            given(&mut outbox),
+            Some(held),
+            "what this end holds of the quest goes ahead"
+        );
+        assert_eq!(given(&mut outbox), Some(Next::Goes(run(1, Some(QUEST)))));
+        assert_eq!(
+            given(&mut outbox),
+            None,
+            "the quest's file said after that keeps to its pace, and what follows it"
+        );
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(given_once_answered(&mut outbox).await, others);
+        // The pace goes by the machine's clock, which has not moved, so
+        // the file waits out both pieces before it: eight minutes.
+        told_how_long(&mut outbox).await;
+        tokio::time::advance(Duration::from_secs(9 * 60)).await;
+        assert_eq!(given_once_answered(&mut outbox).await, file);
+        assert_eq!(given(&mut outbox), Some(all));
+    }
+
+    // The same round: no run was kept behind another ask while what
+    // this end holds of its quest still waited, so a run looking for
+    // that only as it was said, and not again as its turn came, would
+    // have passed, and gone ahead of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_run_kept_behind_a_carry_still_follows_what_this_end_holds_of_its_quest() {
+        const ESTUARY: &str = "QEST-20261204-ESTUARY";
+        let (mut outbox, others) = waiting_on_another_quests_piece(&[]).await;
+
+        assert_eq!(says(&mut outbox, carry(1, ESTUARY)), None);
+        outbox.keep(holds(QUEST));
+        assert_eq!(says(&mut outbox, run(2, Some(QUEST))), None);
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(carry(1, ESTUARY))),
+            "the carry sends nothing of another quest's ahead"
+        );
+        assert_eq!(
+            given(&mut outbox),
+            Some(Next::Goes(holds(QUEST))),
+            "the run, its turn come, sends what this end holds of its quest"
+        );
+        assert_eq!(given(&mut outbox), Some(Next::Goes(run(2, Some(QUEST)))));
+        assert_eq!(given(&mut outbox), None, "the piece keeps to its pace");
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(given_once_answered(&mut outbox).await, others);
+    }
+
+    // The same round: no ask was said while a run kept its place, so
+    // one that stopped the run could have gone ahead of it, and the
+    // other end heard a stop for a run it had not heard of.
+    #[tokio::test(start_paused = true)]
+    async fn what_is_asked_after_a_run_that_keeps_its_place_follows_it() {
+        let (mut outbox, others) = waiting_on_another_quests_piece(&[holds(QUEST)]).await;
+
+        assert_eq!(says(&mut outbox, run(1, Some(QUEST))), None);
+        for ask in [Frame::Unrun { ask: 1 }, steer(2)] {
+            assert_eq!(
+                says(&mut outbox, ask.clone()),
+                None,
+                "{ask:?} follows the run still waiting"
+            );
+        }
+        let order = [
+            holds(QUEST),
+            run(1, Some(QUEST)),
+            Frame::Unrun { ask: 1 },
+            steer(2),
+        ];
+        for frame in order {
+            assert_eq!(given(&mut outbox), Some(Next::Goes(frame)));
+        }
+        assert_eq!(given(&mut outbox), None, "the piece keeps to its pace");
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(given_once_answered(&mut outbox).await, others);
+    }
+
+    // The same round: nothing said which way a run goes where all that
+    // waits of its quest is what this end asks for of it, or what names
+    // every quest. It goes ahead: the other end takes a quest for a
+    // machine on hearing what that machine holds of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_run_waits_on_no_ask_for_its_quests_files_nor_on_what_names_every_quest() {
+        let want = Frame::Share(Say::Want {
+            quest: QUEST.to_owned(),
+            file: "a".to_owned(),
+            at: Some(0),
+        });
+        let after = [want, shares()];
+        let (mut outbox, others) = waiting_on_another_quests_piece(&after).await;
+        let [want, all] = after.map(Next::Goes);
+
+        let ask = run(1, Some(QUEST));
+        assert_eq!(says(&mut outbox, ask.clone()), Some(ask), "it goes at once");
+        assert_eq!(given(&mut outbox), None, "and sends nothing ahead");
+        tokio::time::advance(Duration::from_secs(5 * 60)).await;
+        assert_eq!(given_once_answered(&mut outbox).await, others);
+        assert_eq!(given(&mut outbox), Some(want));
+        assert_eq!(given(&mut outbox), Some(all));
+    }
+
     #[test]
     fn nothing_comes_while_nothing_waits() {
         let mut outbox = Outbox::new(Some(swift()), OTHER);
