@@ -285,7 +285,7 @@ def watcher_said_it_died(desktop: Desktop, since: str) -> str:
 
 
 def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> None:
-    """Killing swayidle-away marks someone at the machine, says why, and another starts.
+    """Killing swayidle-away marks someone there, says why, starts another and slows the next.
 
     A watcher that died with the mark down saw no key or touch from then on, so Joel read as
     away at the machine until the next one heard a key. The test presses no key meanwhile, so
@@ -310,12 +310,16 @@ def test_a_swayidle_away_that_died_leaves_someone_marked(desktop: Desktop) -> No
             timeout=timedelta(seconds=30),
         )
         # systemd took the unit's longer pauses: with one watcher dead, the start after
-        # the next death is put further off than this one was. No pause is waited out.
-        first = desktop.as_account("systemctl --user show -P RestartUSec swayidle-away")
-        after = desktop.as_account("systemctl --user show -P RestartUSecNext swayidle-away")
-        assert first.strip() and after.strip() not in ("", first.strip()), (
-            f"a second death would wait {after.strip()!r}, no longer than the first's"
-            f" {first.strip()!r}"
+        # the next death is put further off than this one was. Read only now, since the
+        # death is counted as the unit is active again, and no pause is waited out.
+        pauses = desktop.as_account(
+            "busctl --user get-property org.freedesktop.systemd1"
+            " /org/freedesktop/systemd1/unit/swayidle_2daway_2eservice"
+            " org.freedesktop.systemd1.Service RestartUSec RestartUSecNext"
+        )
+        first, after = (int(pause.split()[1]) for pause in pauses.splitlines())
+        assert after > first, (
+            f"a second death would wait {after} microseconds, no longer than the first's {first}"
         )
     finally:
         desktop.as_account("systemctl --user stop swayidle-away || true")
