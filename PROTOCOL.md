@@ -2610,21 +2610,25 @@ in order and says each step:
    what an earlier carry left or what was read half written; a carry
    whose patience ends then says, beside which sessions didn't carry
    in time, why nothing starts from that file. At the carry's last
-   look, taken
-   once `pi-carry` has carried what no session held, a done file
-   passed over so fails the carry where the carry counts on it:
-   that of a session it told, read while it was waited on, or, in
-   a carry of the whole quest, the quest's own, which names the
-   trees no session held. The carry would be said whole without
+   look, taken once each session told has carried and, in a carry
+   of the whole quest, `pi-carry` has carried what no session
+   held, a done file passed over so fails the carry where the
+   carry counts on it: that of a session it told, read while it
+   was waited on, or, in a carry of the whole quest, the quest's
+   own, which names the trees no session held. The carry would be
+   said whole without
    them, so it stops, naming each and why, and what else was
    carried waits in the handover. A carry that isn't whole passes
    the quest's own over at every look, as a whole one does before
    its last, where `pi-carry` has yet to write it afresh; and a
    told session's done file that is in the handover no longer at
    the last look, or was marked started by another carry, fails
-   none. A start that fails doesn't stop the others, since each
-   session told has ended here: every one is asked, and the step
-   fails naming those that didn't start, which stay in the handover.
+   none. A carry taken again after one that failed so tells no
+   session that has ended, so it passes such a done file over as
+   any other's and goes on without it, which the failure says. A
+   start that fails doesn't stop the others, since each session
+   told has ended here: every one is asked, and the step fails
+   naming those that didn't start, which stay in the handover.
 
    The start's command is these words, each in its place, and no
    other: `sh`, `-c`, the script that runs the steps above,

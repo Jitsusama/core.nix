@@ -1317,7 +1317,10 @@ fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> S
 /// behind, with the carry said whole. Every such file is named. One
 /// of `sessions` whose done file that look neither read nor left out
 /// so is in the handover no longer or was marked started by another
-/// carry, and fails nothing here.
+/// carry, and fails nothing here. Nor does any of this fail a carry
+/// taken again: its sessions ended, it tells none of them, and
+/// passes their done files over as any other's, which the failure
+/// says.
 fn none_lost(
     hands: &mut impl Hands,
     (quest, whole): (&str, bool),
@@ -1349,7 +1352,7 @@ fn none_lost(
     }
     Err(format!(
         "{}: the carry stops rather than be said whole without them, and what else \
-         was carried waits in the handover",
+         was carried waits in the handover; taken again, it goes on without them",
         lost.join("; ")
     ))
 }
