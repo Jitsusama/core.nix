@@ -1581,8 +1581,9 @@ fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
 }
 
 /// The word an end passed from a starter that has ended opens its
-/// refusal with while the held session is at work, so a sweep tells
-/// it apart.
+/// refusal with while the held session is at work, or where one came
+/// or changed in the hold as its jobs were read
+/// ([`Shared::orphan_barred_here`]), so a sweep tells it apart.
 const ORPHAN_BUSY: &str = "busy:";
 
 /// The word such an end opens its refusal with while steers wait unread
@@ -1594,9 +1595,10 @@ const ORPHAN_UNREAD: &str = "unread_steers:";
 const ORPHAN_NO_WORD: &str = "no_word:";
 
 /// The word such an end opens its refusal with while the starter it
-/// passes from is on a machine out of reach, or no presence shows what
-/// the held session does, so whether something still answers for the
-/// hold can't be told.
+/// passes from is on a machine out of reach, no presence shows what
+/// the held session does, or the sessions weren't judged again past
+/// its jobs' read, so whether something still answers for the hold
+/// can't be told.
 const ORPHAN_UNREACHABLE: &str = "unreachable:";
 
 /// The word such an end opens its refusal with while the held session
@@ -4044,8 +4046,8 @@ struct Shared<S> {
     /// at work, so the node's loop keeps it awake by what was just read.
     judged: mpsc::UnboundedSender<bool>,
     /// How many judgements apart have begun and which last ended, so an
-    /// ask that weighs who may reopen what waits for one begun after it
-    /// ([`Shared::judged_since_asked`]).
+    /// ask that weighs who may reopen what, or an orphan's end, waits
+    /// for one begun after it ([`Shared::judged_anew`]).
     judgements: Arc<Judgements>,
     /// The lines kept whose senders are told if they reach nobody
     /// ([`nowhere`]).
@@ -4948,7 +4950,12 @@ struct Judgements {
 }
 
 /// The longest an orphan's end waits for a judgement of the sessions
-/// begun once its lane's jobs were read.
+/// begun once its lane's jobs were read
+/// ([`Shared::orphan_barred_here`]). A node relaying such an end waits
+/// 30 s for its answer past the grace a hold has to end in (the
+/// link's `ANSWERED_WITHIN`), so this is kept well short of that: a
+/// refusal a minute on, as [`JUDGED_WITHIN`] would give, could reach
+/// no asker over a link. The jobs' read before it has no bound yet.
 const ORPHAN_JUDGED_WITHIN: Duration = Duration::from_secs(10);
 
 /// The longest an ask that weighs a reopening waits for a judgement of
@@ -6216,6 +6223,24 @@ impl<S: Store> Shared<S> {
     /// ends within [`JUDGED_WITHIN`], since a reopening weighed stale may
     /// slip its fence.
     async fn judged_since_asked(&self) -> Result<(), String> {
+        if self.judged_anew(JUDGED_WITHIN).await {
+            return Ok(());
+        }
+        Err(format!(
+            "the sessions on {} weren't judged again within {} s, so who may reopen what \
+             can't be told yet; ask again",
+            self.machine,
+            JUDGED_WITHIN.as_secs()
+        ))
+    }
+
+    /// Waits for a judgement of the sessions begun after this ask, asking
+    /// for one: whether one ended `within` that long. The sessions then
+    /// hold each presence as the store reads it for a judgement begun
+    /// past the ask: never past a change the store was told of, though
+    /// one its watch hasn't told it of yet isn't in it
+    /// ([`Store::reading`]).
+    async fn judged_anew(&self, within: Duration) -> bool {
         let asked = self
             .judgements
             .begun
@@ -6223,15 +6248,7 @@ impl<S: Store> Shared<S> {
         let mut ended = self.judgements.ended.subscribe();
         drop(self.judge_sessions_apart());
         let judged = async { ended.wait_for(|pass| *pass > asked).await.map(|_| ()) };
-        match tokio::time::timeout(JUDGED_WITHIN, judged).await {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(_)) | Err(_) => Err(format!(
-                "the sessions on {} weren't judged again within {} s, so who may reopen what \
-                 can't be told yet; ask again",
-                self.machine,
-                JUDGED_WITHIN.as_secs()
-            )),
-        }
+        matches!(tokio::time::timeout(within, judged).await, Ok(Ok(())))
     }
 
     /// Judges every session again and sends what changed, with what is
@@ -9102,15 +9119,9 @@ impl<S: Store> Shared<S> {
                     else {
                         return Err(why);
                     };
-                    let barred = (held, &self.machine[..]);
-                    let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
-                    // The sessions as they stand now, past the records'
-                    // reads above. The jobs were read just before, so
-                    // what they say is the older by as long as that read
-                    // waited and took.
-                    let now = self.lock().state.sessions();
-                    let inboxes = (self.steers.as_path(), working.as_ref());
-                    if let Err(why) = orphan_barred(barred, &orphaned, &now, inboxes) {
+                    // Judged on the sessions as they stand past the
+                    // records' reads above.
+                    if let Err(why) = self.orphan_barred_here(held, &orphaned).await {
                         said!(
                             "asked to end {held:?} for {orphaned}, refused: {}",
                             why.escape_debug()
@@ -9137,6 +9148,50 @@ impl<S: Store> Shared<S> {
             .await
     }
 
+    /// Why the end of `held` here, passed from the starter `orphaned`
+    /// names as it has ended, isn't taken, if it isn't
+    /// ([`orphan_barred`]). Its lane's jobs are read apart from the
+    /// node's thread ([`Self::waiting_here_apart`]), between two looks
+    /// at the sessions: the earlier as the node last judged them,
+    /// taken before the jobs are read, the later of a judgement begun
+    /// once they were ([`Self::judged_anew`]), which decides the end.
+    /// A session held as `held` that came between the looks, or stands
+    /// at the later otherwise than at the earlier ([`idle::turned`]),
+    /// bars the end as at work, to be asked again: what it took up
+    /// meanwhile the jobs' read may have missed. So a turn the node
+    /// judged while the jobs were read bars it, and one the store was
+    /// told of that no judgement had taken up; one the store's watch
+    /// hasn't told it of by the later look is still missed. A
+    /// judgement that doesn't end within [`ORPHAN_JUDGED_WITHIN`] bars
+    /// it too, as what the sessions do can't then be told.
+    async fn orphan_barred_here(
+        &self,
+        held: &str,
+        orphaned: &hold::end::Orphaned,
+    ) -> Result<(), String> {
+        let (machine, ender) = (&self.machine[..], &orphaned.ender);
+        let before = self.lock().state.sessions();
+        let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
+        if !self.judged_anew(ORPHAN_JUDGED_WITHIN).await {
+            return Err(format!(
+                "{ORPHAN_UNREACHABLE} the sessions on {machine} weren't judged again within \
+                 {} s of {held}'s jobs being read, so whether a lane of it turned meanwhile \
+                 can't be told, and it isn't ended for {ender}; ask again",
+                ORPHAN_JUDGED_WITHIN.as_secs()
+            ));
+        }
+        let now = self.lock().state.sessions();
+        let inboxes = (self.steers.as_path(), working.as_ref());
+        orphan_barred((held, machine), orphaned, &now, inboxes)?;
+        idle::turned(&before, &now, (held, machine)).map_or(Ok(()), |turned| {
+            Err(format!(
+                "{ORPHAN_BUSY} {} came or changed in {held} since {machine} judged its \
+                 sessions before reading its jobs, so it isn't ended for {ender}; ask again",
+                turned.address
+            ))
+        })
+    }
+
     /// Whether this node's book names `address` as the cell that asked
     /// the start held here as `held`: an agent's, since the book names no
     /// starter of the person's start, and no hold two of `sessions`
@@ -9160,8 +9215,8 @@ impl<S: Store> Shared<S> {
     /// 3305003f). It ends as the person's own end does, and each is said,
     /// with its hold, cell and relaying machine. Where `orphaned` says the
     /// cell has ended and its orchestrator asks in its place, it ends only
-    /// as [`orphan_barred`] lets it, and its quest and the orchestrator's
-    /// word on its tree are said too.
+    /// as [`Self::orphan_barred_here`] lets it, and its quest and the
+    /// orchestrator's word on its tree are said too.
     async fn end_start(
         &self,
         held: &str,
@@ -9198,18 +9253,12 @@ impl<S: Store> Shared<S> {
             ));
         }
         if let Some(orphaned) = orphaned {
-            let working = self.waiting_here_apart(jiff::Timestamp::now()).await;
-            // The sessions past that read, as an end asked here has them.
-            let sessions = self.lock().state.sessions();
-            let inboxes = self.steers.clone();
             // The book here names no starter of a relayed start, since the
             // link's end asked for it, so who started it is the relaying
             // node's word, as for any end of its start above; but this
             // node sees its own sessions afresh, so a starter standing
             // here bars it.
-            let barred = (held, &self.machine[..]);
-            let inboxes = (inboxes.as_path(), working.as_ref());
-            if let Err(why) = orphan_barred(barred, orphaned, &sessions, inboxes) {
+            if let Err(why) = self.orphan_barred_here(held, orphaned).await {
                 said!(
                     "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
                     why.escape_debug()

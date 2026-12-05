@@ -418,13 +418,49 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
 }
 
 /// The session of `machine` held as `held` among `now` that doesn't
-/// stand as it stood among `before`, if there is one.
+/// stand as it stood among `before`, looked at earlier, if there is
+/// one: one that came, ran a turn or changed its state between the two
+/// looks, and so may have taken up work that a read made between them
+/// missed.
 pub(super) fn turned<'a>(
-    _before: &[Session],
-    _now: &'a [Session],
-    _held: (&str, &str),
+    before: &[Session],
+    now: &'a [Session],
+    (held, machine): (&str, &str),
 ) -> Option<&'a Session> {
-    None
+    now.iter().find(|session| {
+        session.machine == machine
+            && session.held.as_deref() == Some(held)
+            && !before.iter().any(|was| stood(was, session))
+    })
+}
+
+/// Whether `session` stands as `was` stood: by its id on its machine,
+/// held as it is, in the state it is in, with the marks a turn moves
+/// ([`turn_marks`]) as they were.
+fn stood(was: &Session, session: &Session) -> bool {
+    was.id == session.id
+        && was.machine == session.machine
+        && was.held == session.held
+        && was.state == session.state
+        && turn_marks(was) == turn_marks(session)
+}
+
+/// What of `session` a turn moves: since when it stands as it does and
+/// when its last turn ended, as its presence says them. When the
+/// presence was written is no mark where either reads as a time, since
+/// a beat writes it again with nothing done; where neither does it is
+/// the one mark left, as its idleness is counted from it
+/// ([`idle_since`]).
+fn turn_marks(session: &Session) -> (Option<&str>, &Value, Option<&str>) {
+    let last = &session.presence["usage"]["turns"]["last"]["at"];
+    let timed =
+        |said: Option<&str>| said.is_some_and(|said| said.parse::<jiff::Timestamp>().is_ok());
+    let unmarked = !timed(session.since.as_deref()) && !timed(last.as_str());
+    (
+        session.since.as_deref(),
+        last,
+        unmarked.then_some(session.at.as_str()),
+    )
 }
 
 /// Whether `session`'s presence lists something of its own it waits on, a
