@@ -11055,19 +11055,37 @@ mod tests {
             "what is held back is read again as the minute judges it"
         );
 
+        // Our round on #932 (F3, F5, F12): the wide one names 65
+        // peers, each another, and only the last comes to live at
+        // kestrel, so one cut to the 64 a link keeps would never go;
+        // and it is read again with the minute alone, so whoever
+        // writes one chooses no read at each presence that moves.
+        let others: Vec<String> = (0..64).map(|n| format!("W{n:05}")).collect();
+        skiff
+            .put_presence(
+                "osprey-2",
+                "osprey",
+                &json!({"session": "osprey-2", "addresses": others}),
+            )
+            .expect("a memory store puts");
         let wide = recent(0, "16V6F4", 2);
-        let many: Vec<Value> = vec![json!("@20KSI7"); 65];
+        let many: Vec<Value> = (others.iter().map(|other| json!(format!("@{other}"))))
+            .chain([json!("@20KSI7")])
+            .collect();
         skiff.send_here(&wide, json!({"id": wide, "to": many, "text": "go"}));
         let later = recent(0, "16V6F4", 3);
         said(&skiff, &later, "@CIJMZQ");
         early.extend(heard_until(&mut lines, |frame| message_of(frame, &later)).await);
+        let read = skiff.messages_read();
         says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
-        let after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
-        let after: Vec<Frame> = if after.iter().any(|frame| message_of(frame, &wide)) {
-            after
-        } else {
-            heard_until(&mut lines, |frame| message_of(frame, &wide)).await
-        };
+        let mut after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read + 1,
+            "only the one that goes is read as a presence there moves"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        after.extend(heard_until(&mut lines, |frame| message_of(frame, &wide)).await);
 
         assert!(
             !early
@@ -11075,7 +11093,159 @@ mod tests {
                 .any(|frame| message_of(frame, &held) || message_of(frame, &wide)),
             "a message for osprey's peer went to kestrel: {early:?}"
         );
-        assert!(!after.is_empty(), "both go once their peer is there");
+        let went = |id: &str| after.iter().filter(|frame| message_of(frame, id)).count();
+        assert_eq!(
+            (went(&held), went(&wide)),
+            (1, 1),
+            "each goes once, its peer there: {after:?}"
+        );
+    }
+
+    /// Kestrel's one session's presence, listing `addresses`.
+    fn kestrel_listing(addresses: &[&str]) -> Frame {
+        Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        }
+    }
+
+    /// Waits until `store` holds kestrel's session as listing `address`.
+    async fn kestrel_lists(store: &Memory, address: &'static str) {
+        until(store, move |store| {
+            store.presences().iter().any(|one| {
+                one.session == "kestrel-1"
+                    && one.body["addresses"]
+                        .as_array()
+                        .is_some_and(|all| all.iter().any(|one| one == address))
+            })
+        })
+        .await;
+    }
+
+    // Our round on #932 (F2, F6, F7, F19): a reply held back was still
+    // read for at each judging, once where the store held the message
+    // it answers and every time where it didn't, so whoever wrote one
+    // answering nothing the store holds kept the reads the change took
+    // away.
+    #[tokio::test(start_paused = true)]
+    async fn a_reply_held_back_is_judged_again_without_a_read() {
+        // Proves a reply a link holds back is judged again with no read:
+        // by who sent the message it answers, found as it is first held,
+        // and, where the store lacks that message, with nothing looked
+        // for until the minute, when one that came since is found and
+        // the reply goes if it is from a peer there. Each is judged by
+        // what was kept more than once, and still goes as it should.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T"])]).await;
+        let asked = recent(0, "9QWJ3X", 0);
+        let body = json!({"id": asked, "from": "9QWJ3X", "to": ["@CIJMZQ"], "text": "asked"});
+        skiff.send_here(&asked, body);
+        let reply = recent(0, "16V6F4", 1);
+        let body = json!({"id": reply, "to": ["@20KSI7"], "re": asked, "text": "a reply"});
+        skiff.send_here(&reply, body);
+        let late = recent(0, "7ARV2T", 2);
+        let unanswered = recent(0, "16V6F4", 3);
+        let body = json!({"id": unanswered, "to": ["@20KSI7"], "re": late, "text": "a reply"});
+        skiff.send_here(&unanswered, body);
+        let marker = recent(0, "16V6F4", 4);
+        said(&skiff, &marker, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+
+        let read = skiff.messages_read();
+        for address in ["2AF2DH", "3BG3EJ"] {
+            says(&mut far_writing, &[kestrel_listing(&["7ARV2T", address])]).await;
+            kestrel_lists(&skiff, address).await;
+            assert_eq!(
+                skiff.messages_read(),
+                read,
+                "a reply held back is read for as {address} comes to live there"
+            );
+        }
+
+        // What one answers comes, from a peer there: the minute finds it.
+        let body = json!({"id": late, "from": "7ARV2T", "to": ["@CIJMZQ"], "text": "asked"});
+        skiff.send_here(&late, body);
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &late)).await);
+        tokio::time::advance(KEEP_EVERY).await;
+        let mut after = heard_until(&mut lines, |frame| message_of(frame, &unanswered)).await;
+        // And who sent what the other answers comes to live there.
+        says(
+            &mut far_writing,
+            &[kestrel_listing(&["7ARV2T", "3BG3EJ", "9QWJ3X"])],
+        )
+        .await;
+        after.extend(heard_until(&mut lines, |frame| message_of(frame, &reply)).await);
+
+        assert!(
+            !early
+                .iter()
+                .any(|frame| message_of(frame, &reply) || message_of(frame, &unanswered)),
+            "a reply for osprey's peer went to kestrel: {early:?}"
+        );
+        let went = |id: &str| after.iter().filter(|frame| message_of(frame, id)).count();
+        assert_eq!(
+            (went(&unanswered), went(&reply)),
+            (1, 1),
+            "each goes once: {after:?}"
+        );
+    }
+
+    // Our round on #932 (F1, F13, F18): each message held back had
+    // what it is judged by kept, as much as 6 KiB of it, with nothing
+    // bounding how many, on every link that held it.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_keeps_only_so_much_of_what_it_holds_back() {
+        // Proves a link keeps what it judges messages held back by only
+        // up to 4 MiB: one held past that is held all the same, read
+        // again with the minute alone, and by no presence that moves.
+        // Each here weighs 4,128 bytes as a link counts it: 64 names of
+        // 31 bytes, 32 more for each name and 96 for the message. So
+        // 1,016 fit, and six more are read each minute.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T"])]).await;
+        let others: Vec<String> = (0..64).map(|n| format!("W{n:029}")).collect();
+        skiff
+            .put_presence(
+                "osprey-2",
+                "osprey",
+                &json!({"session": "osprey-2", "addresses": others}),
+            )
+            .expect("a memory store puts");
+        let many: Vec<Value> = (others.iter())
+            .map(|other| json!(format!("@{other}")))
+            .collect();
+        for n in 0..1022 {
+            let held = recent(0, "16V6F4", n);
+            skiff.send_here(&held, json!({"id": held, "to": many, "text": "held"}));
+        }
+        let marker = recent(0, "16V6F4", 1022);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[kestrel_listing(&["7ARV2T", "2AF2DH"])]).await;
+        kestrel_lists(&skiff, "2AF2DH").await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what is held back is read as a presence there moves"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let minute = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        assert_eq!(
+            skiff.messages_read(),
+            read + 6,
+            "the six a link keeps nothing of are read with the minute, and no other"
+        );
+        assert!(
+            !minute
+                .iter()
+                .any(|frame| matches!(frame, Frame::Message { .. })),
+            "a message for osprey's peers went to kestrel: {minute:?}"
+        );
     }
 
     #[tokio::test]
@@ -11253,17 +11423,17 @@ mod tests {
         let later = recent(0, "16V6F4", 2);
         said(&skiff, &later, "@CIJMZQ");
         let early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
-        says(
-            &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-            }],
-        )
-        .await;
+        // Our round on #932 (F8): what the last link held back is read
+        // as this link first judges it, and not again as it is judged.
+        let read = skiff.messages_read();
+        says(&mut far_writing, &[kestrel_listing(&["2AF2DH"])]).await;
+        kestrel_lists(&skiff, "2AF2DH").await;
+        assert_eq!(
+            skiff.messages_read(),
+            read,
+            "what the last link held back is read again once this one judged it"
+        );
+        says(&mut far_writing, &[kestrel_listing(&["20KSI7"])]).await;
         let after = heard_until(&mut lines, |frame| message_of(frame, &held)).await;
 
         assert!(
