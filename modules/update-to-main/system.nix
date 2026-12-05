@@ -548,17 +548,19 @@ in
       '';
     };
     trustedBuilders = mkOption {
-      type = types.listOf types.str;
+      type = types.listOf (types.strMatching "[^:]+:[A-Za-z0-9+/=]+");
       default = [ ];
-      example = [ "builder-1" ];
+      example = [ "systems-1:6Ux3vGtMbb0Kc+/Lp5Vb0Q2uQfPBRp1aDhGcPI9lPvw=" ];
       description = ''
-        The names of the keys, as Nix names a signing key, whose signature
-        on a system built elsewhere lets `update-to-main ask --at
-        self=COMMIT --at system=PATH` switch to it without fetching,
-        evaluating or building anything here. That it was built from
-        those commits is the builder's word, so name only a builder that
-        builds this machine's systems from its main. None to build every
-        system here.
+        Public keys, as Nix writes them (name:base64), a verified
+        signature by one of which on a system built elsewhere lets
+        `update-to-main ask --at self=COMMIT --at system=PATH` switch to
+        it without fetching, evaluating or building anything here. That
+        the system is this machine's main is the key holder's word, so
+        name only a key that signs nothing but systems its holder built
+        from this machine's main: never a builder daemon's key, which
+        signs every path it builds for anyone who asks. None to build
+        every system here.
       '';
     };
     health = mkOption {
@@ -660,6 +662,10 @@ in
           cfg.holdRestarts ++ cfg.holdChanges == [ ] && cfg.holdAccountRestarts == { }
           || cfg.system ? hold_given;
         message = "jitsusama.update-to-main's holds are for NixOS, where an asker can grant one.";
+      }
+      {
+        assertion = !(cfg.follows ? system);
+        message = "jitsusama.update-to-main.follows can't name an input system: an ask names a built system by it.";
       }
       {
         assertion = (cfg.builders == null && cfg.here == null) || cfg.elsewhere;

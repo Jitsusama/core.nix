@@ -21,7 +21,7 @@ use crate::config::Config;
 use crate::follows::Followed;
 use crate::line::{Applied, Line};
 use crate::update::SYSTEM;
-use crate::{git, held, run, stamped, update};
+use crate::{elsewhere, git, held, run, stamped, update};
 use std::ffi::CString;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -386,8 +386,7 @@ fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
 }
 
 /// Each input's commit, from words naming an input, then a commit's full
-/// id, in turn; and the system built elsewhere, as `system` and its store
-/// path (`crate::elsewhere`).
+/// id, in turn, or `system` and a store path (`elsewhere::at_value`).
 fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     let wrong = || {
         format!(
@@ -401,45 +400,18 @@ fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     }
     let mut at = Followed::new();
     for [name, word] in pairs {
-        let (value, fits) = if *name == SYSTEM {
-            ((*word).to_owned(), is_store_path(word))
-        } else {
-            (word.to_ascii_lowercase(), held::is_commit(word))
-        };
-        let new = at.insert((*name).to_owned(), value).is_none();
-        if !fits || !new {
+        let value = elsewhere::at_value(name, word).ok_or_else(wrong)?;
+        if at.insert((*name).to_owned(), value).is_some() {
             return Err(wrong());
         }
     }
     Ok(at)
 }
 
-/// Whether `word` names a store path itself, as `/nix/store/HASH-NAME`,
-/// with nothing below it.
-fn is_store_path(word: &str) -> bool {
-    let Some((hash, name)) = word
-        .strip_prefix("/nix/store/")
-        .and_then(|rest| rest.split_at_checked(32))
-    else {
-        return false;
-    };
-    hash.bytes()
-        .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
-        && name.starts_with('-')
-        && name.len() > 1
-        && !name.contains('/')
-}
-
 /// The commits an update was asked at, as its line in the journal ends.
 fn at_said(at: &Followed) -> String {
     at.iter()
-        .map(|(name, commit)| {
-            if name == SYSTEM {
-                format!(" with the {name} {commit}")
-            } else {
-                format!(" with {name} at {}", git::short(commit))
-            }
-        })
+        .map(|(name, commit)| format!(" with {name} at {}", git::short(commit)))
         .collect::<Vec<_>>()
         .concat()
 }
@@ -662,14 +634,30 @@ mod tests {
             ]))),
             "an ask at two inputs' commits wasn't read as both"
         );
+        let system = format!("/nix/store/{}-nixos-system-A_b+26.11", "n".repeat(32));
+        assert_eq!(
+            asked_at(&format!("update at self {other} system {system}")),
+            Some(Ok(Followed::from([
+                ("self".to_owned(), other.clone()),
+                (SYSTEM.to_owned(), system.clone()),
+            ]))),
+            "an ask naming its own commit and a built system's path, as it was, wasn't read"
+        );
         let twice = format!("update at core {commit} core {other}");
         let unpaired = format!("update at core {commit} core/mycelium");
+        let below = format!("update at self {other} system {system}/bin");
+        let system_twice = format!("update at system {system} system {system}");
+        let path_as_commit = format!("update at core {system}");
         for ask in [
             "update at",
             "update at core",
             "update at core b2be6ae26c8f",
             &twice,
             &unpaired,
+            &below,
+            &system_twice,
+            &path_as_commit,
+            &format!("update at system {other}"),
         ] {
             assert!(
                 asked_at(ask).is_some_and(|at| at.is_err()),
@@ -679,40 +667,6 @@ mod tests {
         for ask in ["update /nix/store/something", "follow", "stop"] {
             assert_eq!(asked_at(ask), None, "{ask:?} was taken as an update");
         }
-    }
-
-    #[test]
-    fn an_ask_names_a_system_built_elsewhere_by_its_store_path_alone() {
-        let own = "a".repeat(40);
-        let system = format!("/nix/store/{}-nixos-system-a-26.11", "n".repeat(32));
-        assert_eq!(
-            asked_at(&format!("update at self {own} system {system}")),
-            Some(Ok(Followed::from([
-                ("self".to_owned(), own.clone()),
-                (SYSTEM.to_owned(), system.clone()),
-            ]))),
-            "an ask naming its own commit and a built system wasn't read as both"
-        );
-        let upper = format!("/nix/store/{}-nixos-system", "N".repeat(32));
-        let below = format!("{system}/bin/switch-to-configuration");
-        let short = "/nix/store/nnnn-nixos-system".to_owned();
-        let bare = format!("/nix/store/{}", "n".repeat(32));
-        let twice = format!("update at self {own} system {system} system {system}");
-        for path in [&upper, &below, &short, &bare, &own, &"/tmp/x".to_owned()] {
-            let ask = format!("update at self {own} system {path}");
-            assert!(
-                asked_at(&ask).is_some_and(|at| at.is_err()),
-                "{ask:?} wasn't refused"
-            );
-        }
-        assert!(
-            asked_at(&twice).is_some_and(|at| at.is_err()),
-            "a system named twice wasn't refused"
-        );
-        assert!(
-            asked_at(&format!("update at core {system}")).is_some_and(|at| at.is_err()),
-            "a store path was taken as an input's commit"
-        );
     }
 
     #[test]

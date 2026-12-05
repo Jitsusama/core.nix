@@ -263,13 +263,19 @@ self=COMMIT` pins the flake's own repository the same way: the machine
 builds main at COMMIT, once main's head is shown to hold it, rather than
 at a head that moved since, so a switch can build exactly what a build
 made ahead of it was made from. `--at system=PATH` beside `--at
-self=COMMIT` switches to a system built elsewhere at those commits,
-fetching, evaluating and building nothing here, for a machine whose
-person would feel its own build: PATH must be in the store, a system the
-machine's kind switches to, and signed by a key the module's
-`trustedBuilders` names, none by default. That it was built from those
-commits is that builder's word, and every hold, pause and busy check
-judges it as it judges a build. An input of an
+self=COMMIT` switches to a system built elsewhere, fetching, evaluating
+and building nothing here, for a machine whose person would feel its own
+build. PATH must be in the store, a system the machine's kind switches
+to, not content-addressed, and signed by one of the public keys the
+module's `trustedBuilders` names, as Nix verifies; none are named by
+default. That PATH is main's build is the key holder's word, so a key is
+named only when it signs nothing but systems built from the machine's
+main, never a builder daemon's, which signs whatever it builds. Nothing
+the ask names is trusted beyond that: the commit the machine last
+switched to stays the one the next update judges main from, a hold on
+any commit refuses the ask, and a system whose boot is checked is built
+here. A key is taken out by dropping it from the option and switching.
+An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
 main: it moves when an ask names it, or as its lock moves, so a merge to a

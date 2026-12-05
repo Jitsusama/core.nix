@@ -7,10 +7,10 @@
 //! node included, can make the machine run only what main already holds,
 //! signed, or named by its host where the host signs nothing, and descended
 //! from what it ran. No sudoers rule is needed, and the one
-//! ask that takes a path to switch to takes only a system signed by a
-//! builder the module names in `trustedBuilders`, none unless it names
-//! one, so a machine whose person would feel its own build can switch to
-//! one its builder made.
+//! ask that takes a path to switch to takes only a system Nix verifies is
+//! signed by a public key the module names in `trustedBuilders`, none
+//! unless it names one, so a machine whose person would feel its own
+//! build can switch to one its builder made.
 //!
 //! - `config`: what the module tells it.
 //! - `serve`: the socket, and asks joining the update that's running.
