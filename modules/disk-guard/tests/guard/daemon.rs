@@ -4454,7 +4454,10 @@ fn a_failed_look_at_the_guards_own_scopes_is_tried_again_a_minute_on_then_longer
         let looked = looks_by(resting(seconds));
         assert_eq!(looked, expected, "looks at {seconds} s");
     }
-    // Listed, but the scope unanswered.
+    // Listed, but the first scope unanswered, so the look ends there
+    // rather than wait out the manager's patience for each.
+    let first = "disk-guard-freeze-600.scope".to_owned();
+    manager.held.lock().unwrap().insert(first);
     manager.unlisting.store(false, relaxed);
     manager.unanswering.store(1, relaxed);
     let taken = |home: &Home| home.status()["frozen"][0]["unit"].clone();
