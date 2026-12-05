@@ -4,7 +4,8 @@
 //! it ends, so only this shows that a refusal ends it badly, that a
 //! machine's `taken` fact is read as its node writes it, that no node
 //! is asked where no record names a build, which build its node is
-//! started from, and that a node which never answers holds no run.
+//! started from, that a node which never answers holds no run, and
+//! that a run its node stops still prints what it did before.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -213,6 +214,35 @@ fn with_no_record_no_node_is_asked_and_a_record_unread_ends_it_badly() {
     let ran = follows(home.path());
     assert_eq!(ran.status.code(), Some(1), "half a record fails the run");
     assert_eq!(lines(&ran)[1]["did"], "unread");
+}
+
+// A run that stopped where its node didn't say which machine this is
+// printed none of what it had done before: a record it couldn't read
+// went unsaid in the timer's journal for as long as the node was down.
+#[test]
+fn what_a_run_did_before_its_node_went_unanswered_is_still_printed() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    names(home, "harness", HARNESS);
+    std::fs::write(home.join("records/mycelium.json"), "{").expect("half a record");
+    // No node listens at its socket.
+    let ran = follows(home);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a node that doesn't answer ends the run badly"
+    );
+    let said = lines(&ran);
+    assert_eq!(said.len(), 1, "the line of the kind before: {said:?}");
+    assert_eq!(
+        (&said[0]["kind"], &said[0]["did"]),
+        (&json!("mycelium"), &json!("unread")),
+        "{said:?}"
+    );
+    assert!(
+        !ran.stderr.is_empty(),
+        "and why it stopped is said after, as it was"
+    );
 }
 
 // The follower asked which build its own program is. A timer started
