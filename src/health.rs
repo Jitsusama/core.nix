@@ -3,16 +3,19 @@
 //! the last day and, while it is down, for how long, the sessions on
 //! each machine, the presences written in the last day that still say
 //! they run with their process gone, how long the node took to answer,
-//! what each link up has sent by the kind of frame, and all of them
-//! together, and, while this machine's node refuses its kit, why.
+//! what each link up has sent by the kind of frame, how much of that
+//! this machine only passed on and the quests most of it was shared of,
+//! and all of them together, and, while this machine's node refuses its
+//! kit, why.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use crate::facts::{Machine, Readiness};
-use crate::link::tally::{Count, Tally};
+use crate::link::tally::{self, Count, Tally};
 use crate::record::{Session, State};
 
 /// What one read of a node found.
@@ -57,7 +60,10 @@ pub struct Kept<Ended, Refused, Linked, Tallied> {
 /// A link up says what it has sent since it began as `sent`, where it
 /// kept a tally, and the line says all those links' tallies summed as its
 /// own `sent`; a link down sends nothing, so what its last one sent is
-/// left out of both.
+/// left out of both. Each `sent` says, where there is any, what this
+/// machine only passed on as `passedOn`, and the [`QUESTS_SAID`] quests
+/// most was shared of as `quests`, the most first, with the rest counted
+/// together as `otherQuests`.
 #[must_use]
 pub fn line<Ended, Refused, Linked, Tallied>(
     read: &Read<'_>,
@@ -69,7 +75,7 @@ where
     Linked: Fn(&str) -> Option<i64>,
     Tallied: Fn(&str) -> Option<Tally>,
 {
-    let mut summed: BTreeMap<String, Count> = BTreeMap::new();
+    let mut summed = Tally::default();
     let mut links: Vec<Value> = read
         .machines
         .iter()
@@ -81,11 +87,8 @@ where
                     let mut link =
                         json!({"machine": machine.name, "state": "up", "ended24h": ended});
                     if let Some(tally) = (kept.tallied)(&machine.name) {
-                        for (kind, count) in &tally.kinds {
-                            let all = summed.entry(kind.clone()).or_default();
-                            *all = all.and(*count);
-                        }
-                        link["sent"] = sent(&tally.kinds, Some(tally.since));
+                        summed.add(&tally);
+                        link["sent"] = sent(&tally, Some(tally.since));
                     }
                     return link;
                 }
@@ -149,7 +152,7 @@ where
         "deadPresences": dead,
         "slowestAsk": u64::try_from(slowest).unwrap_or(u64::MAX),
     });
-    if !summed.is_empty() {
+    if !summed.kinds.is_empty() {
         line["sent"] = sent(&summed, None);
     }
     // A kit this machine's node refused stays off every path until the
@@ -167,14 +170,42 @@ where
     line
 }
 
-/// What `kinds` of frames went, each kind's frames and bytes and all of
-/// them together, and since when, in milliseconds since the epoch, where
-/// that is one link's.
-fn sent(kinds: &BTreeMap<String, Count>, since: Option<i64>) -> Value {
-    let whole = kinds
-        .values()
-        .fold(Count::default(), |all, one| all.and(*one));
-    let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": kinds});
+/// How many quests a `sent` names: enough to say where a link's bytes
+/// went, in a line read daily.
+const QUESTS_SAID: usize = 10;
+
+/// What `tally` says went: each kind's frames and bytes and all of them
+/// together, what of them was only passed on, the quests most was shared
+/// of, and since when, in milliseconds since the epoch, where that is
+/// one link's.
+fn sent(tally: &Tally, since: Option<i64>) -> Value {
+    let whole = tally.whole();
+    let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": tally.kinds});
+    if !tally.passed.is_empty() {
+        let passed = tally::whole(&tally.passed);
+        sent["passedOn"] =
+            json!({"frames": passed.frames, "bytes": passed.bytes, "kinds": tally.passed});
+    }
+    // The most first, and of those that tie the first by name, so two
+    // reads of the same tallies say the same quests.
+    let mut quests: Vec<(&String, &Count)> = tally.quests.iter().collect();
+    quests.sort_by_key(|(_, count)| Reverse(count.bytes));
+    let said = quests.len().min(QUESTS_SAID);
+    let (named, rest) = quests.split_at(said);
+    if !named.is_empty() {
+        sent["quests"] = named
+            .iter()
+            .map(|(quest, count)| {
+                json!({"quest": quest, "frames": count.frames, "bytes": count.bytes})
+            })
+            .collect();
+    }
+    let others = rest
+        .iter()
+        .fold(tally.others, |all, (_, count)| all.and(**count));
+    if others != Count::default() {
+        sent["otherQuests"] = json!(others);
+    }
     if let Some(since) = since {
         sent["since"] = json!(since);
     }

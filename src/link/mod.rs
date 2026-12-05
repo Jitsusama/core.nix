@@ -4808,7 +4808,8 @@ fn parked_in(body: &Value, boot: Option<&str>) -> bool {
 /// the link past every keep that judges silence: a cloud machine's end of
 /// a link went on holding its claim on a node restarted at 18:48 on 25
 /// November, so the node's new link was refused there for minutes.
-/// Each line written is counted by its frame's kind ([`tally`]).
+/// Each line written is counted by its frame's kind, and by whose it was
+/// and which quest's ([`tally`]).
 async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> io::Result<()> {
     let mut line = serde_json::to_vec(frame).map_err(io::Error::other)?;
     line.push(b'\n');
@@ -4824,7 +4825,7 @@ async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> 
                 format!("the other end took nothing for {SILENT_AFTER:?}"),
             ))
         })?;
-    writing.tally.count(tally::kind(frame), line.len());
+    writing.count(frame, line.len());
     Ok(())
 }
 

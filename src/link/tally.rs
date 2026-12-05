@@ -4,12 +4,25 @@
 //! counts every line it writes, keeps the count in its store each minute
 //! and as it ends, and `mycelium health` says it for each link up and
 //! summed over them.
+//!
+//! The kind alone left two things unsaid. A machine that sits between
+//! others sends on what they wrote, so a measured hour read 264 MB of
+//! shares from one machine and didn't say how much of it that machine
+//! had written; and nothing said which quest's files they were. So each
+//! end also counts, of what it wrote, what it only passed on, and what
+//! it shared by the quest each line names.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::Frame;
+use super::{Frame, stubs};
+use crate::share::exchange::Say;
+
+/// How many quests a tally keeps by name. A link shares hundreds, and
+/// its tally is written each minute, so past this the quest least was
+/// shared of gives up its name.
+const QUESTS_NAMED: usize = 64;
 
 /// How many frames of one kind went, and the bytes their lines took,
 /// each line's newline counted.
@@ -30,6 +43,33 @@ impl Count {
             bytes: self.bytes.saturating_add(other.bytes),
         }
     }
+
+    /// One line of `bytes`.
+    fn line(bytes: usize) -> Self {
+        Self {
+            frames: 1,
+            bytes: u64::try_from(bytes).unwrap_or(u64::MAX),
+        }
+    }
+
+    /// Whether nothing was counted.
+    const fn is_none(&self) -> bool {
+        self.frames == 0 && self.bytes == 0
+    }
+}
+
+/// `counts` with `count` more under `name`.
+fn add(counts: &mut BTreeMap<String, Count>, name: &str, count: Count) {
+    let counted = counts.entry(name.to_owned()).or_default();
+    *counted = counted.and(count);
+}
+
+/// Every count of `counts` together.
+#[must_use]
+pub fn whole(counts: &BTreeMap<String, Count>) -> Count {
+    counts
+        .values()
+        .fold(Count::default(), |all, one| all.and(*one))
 }
 
 /// What one link has sent since it began, by the kind of frame.
@@ -39,6 +79,21 @@ pub struct Tally {
     pub since: i64,
     /// What went of each kind, by the kind's name as the line says it.
     pub kinds: BTreeMap<String, Count>,
+    /// How much of `kinds` this machine only passed on, by kind: what
+    /// another machine wrote and this one sent on. A tally kept before
+    /// this was told apart says none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub passed: BTreeMap<String, Count>,
+    /// How much of the shares went on each quest, for the
+    /// [`QUESTS_NAMED`] most was shared of: every share's line that
+    /// names one quest, a file's bytes and what is said of them alike.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub quests: BTreeMap<String, Count>,
+    /// What went on the quests `quests` no longer names. A quest that
+    /// gave up its name and is shared again is named again from there,
+    /// with what it had counted left here.
+    #[serde(default, skip_serializing_if = "Count::is_none")]
+    pub others: Count,
 }
 
 impl Tally {
@@ -48,25 +103,59 @@ impl Tally {
         Self {
             since,
             kinds: BTreeMap::new(),
+            passed: BTreeMap::new(),
+            quests: BTreeMap::new(),
+            others: Count {
+                frames: 0,
+                bytes: 0,
+            },
         }
     }
 
     /// Counts a line of `bytes` that said a frame of `kind`.
     pub fn count(&mut self, kind: &str, bytes: usize) {
-        let line = Count {
-            frames: 1,
-            bytes: u64::try_from(bytes).unwrap_or(u64::MAX),
-        };
-        let counted = self.kinds.entry(kind.to_owned()).or_default();
-        *counted = counted.and(line);
+        add(&mut self.kinds, kind, Count::line(bytes));
+    }
+
+    /// Counts a line of `bytes` that shared something of `quest`'s,
+    /// past what [`Self::count`] counts of it. Past [`QUESTS_NAMED`]
+    /// quests, the one least was shared of gives up its name, the first
+    /// by name of those that tie, and its count joins `others`.
+    fn shared(&mut self, quest: &str, bytes: usize) {
+        add(&mut self.quests, quest, Count::line(bytes));
+        if self.quests.len() <= QUESTS_NAMED {
+            return;
+        }
+        let least = self
+            .quests
+            .iter()
+            .min_by_key(|(_, count)| count.bytes)
+            .map(|(quest, _)| quest.clone());
+        if let Some(count) = least.and_then(|quest| self.quests.remove(&quest)) {
+            self.others = self.others.and(count);
+        }
+    }
+
+    /// Adds what `other` counted to this, as health sums a realm's
+    /// links: every quest keeps its name, since a sum is read once and
+    /// never kept.
+    pub fn add(&mut self, other: &Self) {
+        for (kind, count) in &other.kinds {
+            add(&mut self.kinds, kind, *count);
+        }
+        for (kind, count) in &other.passed {
+            add(&mut self.passed, kind, *count);
+        }
+        for (quest, count) in &other.quests {
+            add(&mut self.quests, quest, *count);
+        }
+        self.others = self.others.and(other.others);
     }
 
     /// Every kind's count together.
     #[must_use]
     pub fn whole(&self) -> Count {
-        self.kinds
-            .values()
-            .fold(Count::default(), |all, one| all.and(*one))
+        whole(&self.kinds)
     }
 }
 
@@ -76,6 +165,11 @@ pub struct Counted<W> {
     pub writing: W,
     /// What has gone.
     pub tally: Tally,
+    /// This machine's name, once the link has said its hello: the name
+    /// a file's version counts this machine's changes under.
+    here: Option<String>,
+    /// The sessions this link last said as a worker's, by id.
+    relayed: BTreeSet<String>,
 }
 
 impl<W> Counted<W> {
@@ -84,6 +178,83 @@ impl<W> Counted<W> {
         Self {
             writing,
             tally: Tally::since(since),
+            here: None,
+            relayed: BTreeSet::new(),
+        }
+    }
+
+    /// Counts the line of `bytes` that said `frame`: by its kind, as
+    /// passed on where this machine didn't write it, and by its quest
+    /// where it shares something of one.
+    pub fn count(&mut self, frame: &Frame, bytes: usize) {
+        let kind = kind(frame);
+        self.tally.count(kind, bytes);
+        if self.passes_on(frame) {
+            add(&mut self.tally.passed, kind, Count::line(bytes));
+        }
+        if let Frame::Share(
+            Say::Holds { quest, .. }
+            | Say::Want { quest, .. }
+            | Say::Piece { quest, .. }
+            | Say::File { quest, .. },
+        ) = frame
+        {
+            self.tally.shared(quest, bytes);
+        }
+    }
+
+    /// Whether this machine only passes `frame` on, told from the frame
+    /// and what the link said before it:
+    ///
+    /// - a file's bytes, whole or a piece, whose version holds a change
+    ///   and none of this machine's. One this machine changed at all is
+    ///   counted as its own, though others changed it too, so what is
+    ///   passed on is never said as more than it was;
+    /// - a worker's session, which a link says as a stub, and what
+    ///   moves of it and its ending, by the id the stub went under,
+    ///   until the link says that id as a session of this machine's;
+    /// - a message said on a worker, which this machine keeps labelled
+    ///   `worker`.
+    ///
+    /// A message written on another machine that is no worker of this
+    /// one's says nothing of where it was written, so it counts as this
+    /// machine's own. Everything else a link says is its own end's.
+    fn passes_on(&mut self, frame: &Frame) -> bool {
+        match frame {
+            Frame::Hello(hello) => {
+                self.here = Some(hello.machine.clone());
+                false
+            }
+            Frame::Share(Say::Piece { state, .. } | Say::File { state, .. }) => {
+                self.here.as_deref().is_some_and(|here| {
+                    !state.version.is_unchanged() && state.version.of(here).is_unchanged()
+                })
+            }
+            Frame::Presence { session, body, .. } => {
+                let relayed = body.get(stubs::RELAYED_FROM).is_some();
+                if relayed {
+                    self.relayed.insert(session.clone());
+                } else {
+                    self.relayed.remove(session);
+                }
+                relayed
+            }
+            Frame::Patch {
+                session,
+                set,
+                unset,
+                ..
+            } => {
+                if set.contains_key(stubs::RELAYED_FROM) {
+                    self.relayed.insert(session.clone());
+                } else if unset.iter().any(|gone| gone == stubs::RELAYED_FROM) {
+                    self.relayed.remove(session);
+                }
+                self.relayed.contains(session)
+            }
+            Frame::Ended { session } => self.relayed.remove(session),
+            Frame::Message { body, .. } => body.get("worker").is_some(),
+            _ => false,
         }
     }
 }
