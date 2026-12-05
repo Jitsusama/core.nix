@@ -1079,11 +1079,16 @@ mod tests {
         // process's number.
         let kept = planted(&folder, "mail.json", 60 * minute);
         let unstaged = planted(&folder, ".slack.kept", 60 * minute);
-        // A link at a staged name, to a file outside the folder.
-        let elsewhere = planted(state.path(), "elsewhere", 60 * minute);
+        // A link at a staged name, itself staged long ago, to a file
+        // outside the folder written just now; and one made just now
+        // to a file written long ago: a link's own age decides.
+        let elsewhere = planted(state.path(), "elsewhere", Duration::ZERO);
         let linked = folder.join(format!(".slack.{}", me + 3));
         std::os::unix::fs::symlink(&elsewhere, &linked).expect("linked");
         long_ago(&linked);
+        let long_written = planted(state.path(), "long-written", 60 * minute);
+        let new_link = folder.join(format!(".slack.{}", me + 6));
+        std::os::unix::fs::symlink(&long_written, &new_link).expect("linked");
         // A folder at one, which no writer makes.
         let a_folder = folder.join(format!(".slack.{}", me + 4));
         fs::create_dir(&a_folder).expect("made");
@@ -1125,6 +1130,10 @@ mod tests {
             "half",
             "what a staged link named was touched"
         );
+        assert!(
+            fs::symlink_metadata(&new_link).is_ok(),
+            "a link staged just now was taken for the age of what it names"
+        );
         assert!(a_folder.is_dir(), "a folder at a staged name was taken");
         assert!(
             ahead.exists(),
@@ -1132,6 +1141,84 @@ mod tests {
         );
         let read = judged(&folder, "work", at("2026-11-15T19:11:00Z"), &Lives(true));
         assert_eq!(read.get(&Source::Slack), Some(&slack()));
+    }
+
+    #[test]
+    fn a_write_takes_only_the_shapes_a_writer_stages() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        fs::create_dir_all(&folder).expect("made");
+        let hour = Duration::from_secs(3600);
+        // Both shapes, of a source no build reads any longer.
+        let staged =
+            [".retired.71", ".retired.items.json.71"].map(|name| planted(&folder, name, hour));
+        // As old, and no shape a writer stages: no dot before, no
+        // source, no number or not a number, a word between, and a
+        // source that isn't lowercase letters alone.
+        let others = [
+            "slack.71",
+            "..71",
+            "..items.json.71",
+            ".slack.",
+            ".slack.7a",
+            ".slack.old.71",
+            ".slack.items.71",
+            ".items.json.71",
+            ".Slack.71",
+            ".slack-old.71",
+            ".slack2.71",
+        ]
+        .map(|name| planted(&folder, name, hour));
+
+        write(&folder, "work", slack()).expect("written");
+        for path in &staged {
+            assert!(!path.exists(), "{} was left", path.display());
+        }
+        for path in &others {
+            assert!(path.exists(), "{} was taken", path.display());
+        }
+    }
+
+    #[test]
+    fn a_write_whose_staged_name_was_taken_says_so_and_leaves_what_stood() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = folder(state.path());
+        let kept = write(&folder, "work", slack()).expect("written");
+        // Another write's taking of this process's staged name, again
+        // and again, until one falls between a write's staging and its
+        // rename.
+        let staged = folder.join(format!(".slack.{}", std::process::id()));
+        let taking = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let taker = {
+            let taking = Arc::clone(&taking);
+            std::thread::spawn(move || {
+                while taking.load(std::sync::atomic::Ordering::Relaxed) {
+                    // Gone already, most times.
+                    let _ = fs::remove_file(&staged);
+                }
+            })
+        };
+        let lost = (0..1_000_000).find_map(|_| {
+            let stood = fs::read(&kept).expect("read");
+            write(&folder, "work", slack())
+                .err()
+                .map(|error| (error, stood))
+        });
+        taking.store(false, std::sync::atomic::Ordering::Relaxed);
+        taker.join().expect("the taker ended");
+        let (error, stood) = lost.expect("no write lost its staged name");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("was gone before it could be renamed to slack.json: another write"),
+            "a write whose staged name was taken said only: {error}"
+        );
+        assert_eq!(
+            fs::read(&kept).expect("read"),
+            stood,
+            "what stood before the write that failed was touched"
+        );
     }
 
     #[test]
