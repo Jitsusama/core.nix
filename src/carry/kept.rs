@@ -16,9 +16,10 @@
 //! judges each as it did before.
 
 use std::collections::{BTreeSet, HashMap};
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write as _};
+use std::fs::{self, File};
+use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
@@ -477,35 +478,36 @@ pub fn asked(
 /// was kept before any was let go is kept still where none can be,
 /// which the log says. One keeping is made at a time, under a lock on
 /// a file of its own that holds between two nodes given one folder
-/// too; it waits on that lock and on the disk, so a node keeps off
-/// its loop. Where the lock can't be had the lines are added without
-/// it, as they were before any was let go, and none is let go: only
-/// a keeping that holds the lock and is writing the file again at
-/// that moment could then write over one. The log says they went
-/// without the lock, naming its file.
+/// too; it waits on that lock, a minute at most
+/// ([`super::settle::LOCK_WAITED_APART`]), and on the disk, so a node
+/// keeps off its loop. Where the lock can't be had, or another held
+/// it each time it was asked for through that minute, the lines are
+/// added without it, as they were before any was let go, and none is
+/// let go. A keeping that holds the lock and had read the file to
+/// write it again before they were added then writes over them, which
+/// one stopped part way for over that minute does as it goes on. The
+/// log says they went without the lock, naming its file.
 ///
 /// # Errors
 ///
 /// When a line can't be added to the file.
 pub fn keep_asked(file: &Path, lines: &[Value], since: jiff::Timestamp) -> io::Result<()> {
+    keep_asked_within(file, lines, since, super::settle::LOCK_WAITED_APART)
+}
+
+/// Keeps as [`keep_asked`] does, waiting on the lock `waited` at most.
+fn keep_asked_within(
+    file: &Path,
+    lines: &[Value],
+    since: jiff::Timestamp,
+    waited: Duration,
+) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }
     // A file of its own, since letting go replaces the lines'.
     let lock = file.with_extension("jsonl.lock");
-    let locked = |keeping: File| loop {
-        match keeping.lock() {
-            // The wait was only broken in on, so it is taken up again.
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            held => break held.map(|()| keeping),
-        }
-    };
-    let keeping = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&lock)
-        .and_then(locked);
+    let keeping = super::settle::locked(&lock, waited);
     for line in lines {
         super::ordered::keep(file, line)?;
     }
@@ -530,22 +532,12 @@ pub fn keep_asked(file: &Path, lines: &[Value], since: jiff::Timestamp) -> io::R
     Ok(())
 }
 
-/// Keeps as [`keep_asked`] does.
-fn keep_asked_within(
-    file: &Path,
-    lines: &[Value],
-    since: jiff::Timestamp,
-    _waited: std::time::Duration,
-) -> io::Result<()> {
-    keep_asked(file, lines, since)
-}
-
 /// Writes `file`, the carries asked, again without the lines timed
 /// before `since` or that are no line with a time, and with only its
 /// newest [`MOST_TOLD`], where any is to go. It is written whole
 /// beside itself, synced and put in its place, as the settles are
-/// (`carry::settle`), so a node or a machine stopped part way leaves
-/// the lines it held or the new, never half.
+/// ([`super::settle::put_whole`]), so a node or a machine stopped
+/// part way leaves the lines it held or the new, never half.
 fn let_go_asked(file: &Path, since: jiff::Timestamp) -> io::Result<()> {
     let held = fs::read(file)?;
     let fresh = |line: &&str| {
@@ -563,22 +555,7 @@ fn let_go_asked(file: &Path, since: jiff::Timestamp) -> io::Result<()> {
     if whole.as_bytes() == held {
         return Ok(());
     }
-    let aside = file.with_extension("jsonl.new");
-    let written = File::create(&aside).and_then(|mut aside| {
-        aside.write_all(whole.as_bytes())?;
-        aside.sync_all()
-    });
-    if let Err(error) = written.and_then(|()| fs::rename(&aside, file)) {
-        // What was set aside is half the lines at most; the old stand.
-        let _ = fs::remove_file(&aside);
-        return Err(error);
-    }
-    if let Some(folder) = file.parent() {
-        // The lines are in place; a folder that won't sync only leaves
-        // the rename to the system's own time.
-        let _ = File::open(folder).and_then(|folder| folder.sync_all());
-    }
-    Ok(())
+    super::settle::put_whole(file, whole.as_bytes())
 }
 
 #[cfg(test)]
