@@ -84,6 +84,10 @@ pub struct Kept {
     /// and charged, so the switch that carries core past it is its holder's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core_held: Option<super::measures::Hold>,
+    /// The quests meant to move that no cell ran when the hour last read
+    /// them, by id, so a move spares a quest one read and no more.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_less: Vec<String>,
     /// Why what the last hour kept couldn't be read, so this hour says the
     /// asks list unread rather than read against nothing seen of it. Never
     /// kept: the hour after reads what this one saw.
@@ -320,6 +324,7 @@ pub fn compose(
         red: kept.red.clone(),
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
+        cell_less: kept.cell_less.clone(),
         unread: None,
         left: false,
     };
@@ -983,20 +988,23 @@ mod tests {
                     since: "2026-12-04T04:47:29-05:00".to_owned(),
                 },
             )),
+            cell_less: vec!["QEST-20261205-AAAAAA".to_owned()],
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.asks, &next.core_held),
-            (&kept.asks, &kept.core_held),
-            "the hour forgot what it saw of the asks, or of a hold on core's switches"
+            (&next.asks, &next.core_held, &next.cell_less),
+            (&kept.asks, &kept.core_held, &kept.cell_less),
+            "the hour forgot what it saw of the asks, of a hold on core's switches, or \
+             of the quests no cell ran"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            read.asks, kept.asks,
-            "hour.json lost what the hour saw of the asks"
+            (&read.asks, &read.cell_less),
+            (&kept.asks, &kept.cell_less),
+            "hour.json lost what the hour saw of the asks, or of the quests no cell ran"
         );
         // As an hour.json already on the machine says it, so a renamed key
         // isn't read as nothing seen by the first hour after a switch.
