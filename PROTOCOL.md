@@ -10770,9 +10770,14 @@ the thirty a steer is answered in; one silent past that may still
 end it. A holder that no longer answers on its socket has
 its stale record taken away, and nothing it names is signalled. One
 whose record is longer than is read (below), so that what it names
-can't be told, is refused its end while its holder answers there,
-nothing signalled and nothing of it taken away; once nothing
-answers, what it left goes as a stale record does. The
+can't be told, stands in no list. An end asked of its own machine's
+node is answered as one of an id held nowhere, since that node
+looks in the list first. An end that reaches the hold without the
+list, a person's over a link, a starter's of a start it relayed or
+that of a sprout never present, is refused while anything answers
+at its socket, nothing signalled and nothing of it taken away;
+once nothing answers, such an end takes what it left as a stale
+record goes. The
 program's process group is told to end (`TERM`) and has ten seconds,
 then its holder is told; what still runs is killed, and the answer's
 `ending` says which, `gently` or `killed`. Its record and socket go,
@@ -10792,8 +10797,9 @@ and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,
 wherever what is held is listed. A record passed over for its
 length is named in the log of whatever read it, once for each
-record while that process runs, since its holder may well run and
-stands in no list meanwhile. Each start of
+record's path while that process runs, and not again where it
+comes back within the bound and passes it once more, since its
+holder may well run and stands in no list meanwhile. Each start of
 the program, the first and every one after a park, has the person's
 environment as their service manager has it then (systemd's user
 manager's `Environment`, read with `busctl`), over the one its holder
