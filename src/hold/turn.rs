@@ -5,17 +5,41 @@
 //!
 //! Whatever goes wrong goes the old way: a node that isn't there, can't
 //! be reached, is too old to know turns, or restarts while the holder
-//! waits lets the program start at once, so no session is ever left
-//! waiting on a node that won't answer.
+//! waits lets the program start at once, so no session is left
+//! waiting for ever on a node that won't answer. One that took the ask
+//! and then says nothing is such a node too: the holder asks to be
+//! told while its turn waits, so silence longer than [`SILENT_MOST`]
+//! after it was told so, or than [`UNHEARD_MOST`] before any word,
+//! starts the program, and the node's log says it did.
 
 use std::iter::Peekable;
 use std::path::Path;
 use std::str::Chars;
+use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
-use crate::wire::Request;
+use crate::wire::{Reply, Request, Response};
+
+/// How long a holder told that its turn waits hears nothing before it
+/// starts its program: ten of the second a node leaves between saying
+/// so, since a loaded node may stall for some, and starting every
+/// waiting program then is the harm turns are there to stop.
+pub const SILENT_MOST: Duration = Duration::from_secs(10);
+
+/// How long a holder that asked to be told hears nothing at all before
+/// it starts its program: as long as a node has to take clients after
+/// a build it took, since one just started takes none until it has
+/// read its store, for minutes, while the holders it is to hold back
+/// ask. A running holder keeps the bound of the build it started on.
+pub const UNHEARD_MOST: Duration = crate::take::started::TAKES_CLIENTS_WITHIN;
+
+/// Whether `why` is how a node too old to know `TurnTold` refuses it:
+/// by these opening words and that name, which stay as they are.
+fn too_old(why: &str) -> bool {
+    why.starts_with("not a request") && why.contains("`TurnTold`")
+}
 
 /// The words before the session a command resumes.
 const RESUMING: [&str; 2] = ["--session", "--session-id"];
@@ -285,33 +309,88 @@ fn parameter(letters: &mut Peekable<Chars<'_>>, given: &[String]) -> String {
     }
 }
 
-/// Waits until the node serving `socket` gives `session` its turn, or
-/// says it can't, or can't be asked: in every case but the first, the
-/// program starts at once, as it did before nodes gave turns.
+/// Waits until the node serving `socket` gives `session` its turn.
+/// Where it says it can't, can't be asked, or is silent for longer
+/// than [`SILENT_MOST`] while the turn waits or [`UNHEARD_MOST`] before
+/// any word, the program starts at once, as before nodes gave turns;
+/// a start on silence is said on the holder's log, since nothing else
+/// tells it from a turn. A node too old to tell a holder that it waits
+/// is asked the way it knows, which no silence ends.
 pub async fn wait(socket: &Path, session: &str) {
+    let session = session.to_owned();
+    let told = Request::TurnTold {
+        session: session.clone(),
+    };
+    match answered(socket, &told, true).await {
+        Answered::Starts => {}
+        Answered::Refused => {
+            answered(socket, &Request::Turn { session }, false).await;
+        }
+        Answered::Silent(most) => crate::lines::say(&format!(
+            "mycelium: its node said nothing for {} seconds while {session} waited its \
+             turn, so its program starts out of turn",
+            most.as_secs()
+        )),
+    }
+}
+
+/// How a node answered an ask for a turn.
+#[derive(Debug, PartialEq, Eq)]
+enum Answered {
+    /// Its turn came, or its node went, wasn't there, or refused one.
+    Starts,
+    /// The node said nothing for this long, the most it is waited on.
+    Silent(Duration),
+    /// A node too old to know the ask refused it.
+    Refused,
+}
+
+/// What the node serving `socket` answers `ask` for a turn, each line
+/// saying that the turn waits read past. Where it is `bounded`, no line
+/// within [`UNHEARD_MOST`], or [`SILENT_MOST`] once told so, is silence.
+async fn answered(socket: &Path, ask: &Request, bounded: bool) -> Answered {
     let Ok(stream) = UnixStream::connect(socket).await else {
-        return;
+        return Answered::Starts;
     };
     let (reading, mut writing) = stream.into_split();
-    let asked = Request::Turn {
-        session: session.to_owned(),
-    };
-    let Ok(mut line) = serde_json::to_vec(&asked) else {
-        return;
+    let Ok(mut line) = serde_json::to_vec(ask) else {
+        return Answered::Starts;
     };
     line.push(b'\n');
     if writing.write_all(&line).await.is_err() {
-        return;
+        return Answered::Starts;
     }
-    // Any line back is the turn: an older node's refusal too, since it
-    // gives no turns. Its going away, as a node restarting does, ends the
-    // wait the same way.
-    let mut answer = String::new();
-    let _ = BufReader::new(reading).read_line(&mut answer).await;
+    let mut lines = BufReader::new(reading).lines();
+    // Until its first word the node may not have taken the ask at all.
+    let mut silent_most = bounded.then_some(UNHEARD_MOST);
+    loop {
+        let next = lines.next_line();
+        let heard = match silent_most {
+            Some(most) => match tokio::time::timeout(most, next).await {
+                Ok(heard) => heard,
+                Err(_) => return Answered::Silent(most),
+            },
+            None => next.await,
+        };
+        // Its going away, as a node restarting does, ends the wait.
+        let Ok(Some(said)) = heard else {
+            return Answered::Starts;
+        };
+        match serde_json::from_str::<Reply>(&said) {
+            Ok(Ok(Response::Waits)) => silent_most = silent_most.map(|_| SILENT_MOST),
+            Ok(Err(why)) if too_old(&why) => return Answered::Refused,
+            // Any other line is the turn or a refusal: it starts.
+            _ => return Answered::Starts,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use serde_json::{Value, json};
+
     use super::*;
 
     fn words(all: &[&str]) -> Vec<String> {
@@ -534,6 +613,175 @@ mod tests {
             ),
         ];
         resumes(cases);
+    }
+
+    /// A stand-in node at `socket`, answering each ask as `answers` says
+    /// of it and of how many came before: each line after so many
+    /// milliseconds. An empty line hangs up; else it keeps the connection.
+    fn node_saying(
+        socket: &Path,
+        answers: impl Fn(&str, usize) -> Vec<(u64, &'static str)> + Send + 'static,
+    ) -> tokio::sync::mpsc::UnboundedReceiver<String> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node's socket binds");
+        let (asks, asked) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut before = 0;
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(ask)) = lines.next_line().await else {
+                    continue;
+                };
+                let says = answers(&ask, before);
+                before += 1;
+                let _ = asks.send(ask);
+                tokio::spawn(async move {
+                    for (after, line) in says {
+                        tokio::time::sleep(Duration::from_millis(after)).await;
+                        if line.is_empty() {
+                            return;
+                        }
+                        let _ = writing.write_all(format!("{line}\n").as_bytes()).await;
+                    }
+                    // It keeps the connection, as a silent node does.
+                    let _ = lines.next_line().await;
+                });
+            }
+        });
+        asked
+    }
+
+    /// How long `wait` takes at `socket` on the test's paused clock.
+    async fn waited(socket: &Path, most: u64) -> Duration {
+        let began = tokio::time::Instant::now();
+        tokio::time::timeout(Duration::from_secs(most), wait(socket, "01a1-ab"))
+            .await
+            .expect("its program starts");
+        began.elapsed()
+    }
+
+    const WAITS: &str = r#"{"Ok":"Waits"}"#;
+    const TURN: &str = r#"{"Ok":"Turn"}"#;
+
+    // Council 000037: a node that took the ask and never answered kept
+    // a woken program waiting. 000070: one yet to say a word may be
+    // reading its store at start, for minutes.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_that_says_nothing_is_waited_on_for_seconds_only() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        let mut asked = node_saying(&socket, |_, _| vec![(0, WAITS)]);
+        let took = waited(&socket, 40).await;
+        assert_eq!(
+            took.as_secs(),
+            10,
+            "told that it waits and then nothing, it starts ten seconds on"
+        );
+        let ask = asked.recv().await.expect("the node was asked");
+        assert_eq!(
+            serde_json::from_str::<Value>(&ask).ok(),
+            Some(json!({"TurnTold": {"session": "01a1-ab"}})),
+            "it asks to be told while its turn waits"
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("said nothing for 10 seconds")
+                && one.contains("01a1-ab") && one.contains("out of turn")),
+            "its node's log says it started on silence: {said:?}"
+        );
+        // One that has said nothing at all is waited on for minutes.
+        let unheard = dir.path().join("unheard.sock");
+        let _asked = node_saying(&unheard, |_, _| Vec::new());
+        let took = waited(&unheard, 3600).await;
+        assert_eq!(took.as_secs(), 900, "as long as a node has, no longer");
+        // As is one that takes no client yet, the ask left unread.
+        let unread = dir.path().join("unread.sock");
+        let _bound = std::os::unix::net::UnixListener::bind(&unread).expect("it binds");
+        assert_eq!(waited(&unread, 3600).await.as_secs(), 900, "the same");
+        let said = crate::lines::said();
+        let long = |one: &String| one.contains("nothing for 900 seconds");
+        assert!(said.len() == 3 && said[1..].iter().all(long), "{said:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_holder_told_its_turn_waits_goes_on_waiting_for_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        // A node late by nine of its seconds, over and over, is live.
+        let late = [vec![(0, WAITS)], vec![(9000, WAITS); 3], vec![(9000, TURN)]].concat();
+        let _asked = node_saying(&socket, move |_, _| late.clone());
+        let took = waited(&socket, 60).await;
+        assert_eq!(
+            took.as_secs(),
+            36,
+            "a node that keeps saying it waits, however late, is waited on"
+        );
+        // Its first word may be minutes late, as a starting node's.
+        let slow = dir.path().join("slow.sock");
+        let _asked = node_saying(&slow, |_, _| vec![(840_000, WAITS), (1000, TURN)]);
+        assert_eq!(waited(&slow, 3600).await.as_secs(), 841, "its turn");
+        // One told so each second, for longer than either bound, waits.
+        let long = dir.path().join("long.sock");
+        let told = [vec![(1000, WAITS); 1199], vec![(1000, TURN)]].concat();
+        let _asked = node_saying(&long, move |_, _| told.clone());
+        assert_eq!(waited(&long, 3600).await.as_secs(), 1200, "its turn");
+        // One that goes away while it waits ends the wait as a turn.
+        let gone = dir.path().join("gone.sock");
+        let _asked = node_saying(&gone, |_, _| vec![(0, WAITS), (2000, "")]);
+        assert_eq!(waited(&gone, 60).await.as_secs(), 2, "its node went");
+        let said = crate::lines::said();
+        assert!(said.is_empty(), "none started on silence: {said:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_node_too_old_to_tell_is_asked_the_way_it_knows() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        // It refuses the first ask, and gives the second its turn late.
+        let mut asked = node_saying(&socket, |_, before| match before {
+            0 => vec![(0, r#"{"Err":"not a request: unknown variant `TurnTold`"}"#)],
+            _ => vec![(1_000_000, TURN)],
+        });
+        let took = waited(&socket, 3600).await;
+        assert_eq!(
+            took.as_secs(),
+            1000,
+            "asked the old way, it waits however long"
+        );
+        let _told = asked.recv().await.expect("the node was asked");
+        let again = asked.recv().await.expect("and asked again");
+        assert_eq!(
+            serde_json::from_str::<Value>(&again).ok(),
+            Some(json!({"Turn": {"session": "01a1-ab"}})),
+            "the way an older node knows"
+        );
+        // One that answers the second ask with no reply at all starts it.
+        let older = dir.path().join("older.sock");
+        let mut asked = node_saying(&older, |_, before| match before {
+            0 => vec![(0, r#"{"Err":"not a request: unknown variant `TurnTold`"}"#)],
+            _ => vec![(0, "neither")],
+        });
+        assert_eq!(waited(&older, 60).await.as_secs(), 0, "refused both ways");
+        let both = [asked.recv().await, asked.recv().await].map(|ask| {
+            let ask: Value = serde_json::from_str(&ask.expect("it was asked")).expect("JSON");
+            ask.as_object().and_then(|ask| ask.keys().next().cloned())
+        });
+        assert_eq!(both, [Some("TurnTold".to_owned()), Some("Turn".to_owned())]);
+        // A refusal for any other reason, one in like words included,
+        // isn't an older node's, nor is a reply this holder doesn't
+        // know: the program starts, and nothing is asked the old way.
+        for says in [
+            r#"{"Err":"stopping"}"#,
+            r#"{"Err":"not a request this node answers: `Turn`"}"#,
+            r#"{"Ok":"Later"}"#,
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let refusing = dir.path().join("work.sock");
+            let mut asked = node_saying(&refusing, move |_, _| vec![(0, says)]);
+            assert_eq!(waited(&refusing, 60).await.as_secs(), 0, "{says}");
+            let _told = asked.recv().await.expect("the node was asked");
+            assert!(asked.try_recv().is_err(), "and asked once only: {says}");
+        }
     }
 
     #[tokio::test]

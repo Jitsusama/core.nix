@@ -30,6 +30,11 @@ area, each a module of `tests.rs` that shares its helpers:
   over the link it dialled, answers as it started it, and refuses a lend
   for another quest, one asked wrongly, or one where it borrows from no
   machine.
+- `omni.rs`: what a worker's message carries for its harness alone.
+  One `omni` object, kept as said within its bounds, in bytes and
+  in how deep it nests; nothing in it is read as the message's own,
+  and one that is no object or past a bound refuses the message,
+  saying nothing it held.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
@@ -56,7 +61,10 @@ area, each a module of `tests.rs` that shares its helpers:
   go of each a week old, as it starts and each hour after; a node
   that serves none tidies nothing. A read marker naming a message a
   week old and a staged write last touched a week ago go too, and
-  nothing else does. A session that asks is told which kinds of file
+  nothing else does: a name or a marker's id of no message's shape is
+  left, and so is everything where the newest message is itself over
+  a week old. It names sixteen more unread markers each tidy, and
+  says what it was refused. A session that asks is told which kinds of file
   the node tidies.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever

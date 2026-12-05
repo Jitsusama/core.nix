@@ -38,8 +38,9 @@ pub(super) struct Left {
 /// read.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Leaving {
-    /// It is said, with how many left unsaid since the last one said.
-    Said(u64),
+    /// It is said: none waits to be counted, and none was said within
+    /// [`LEFT_SAID_EVERY`].
+    Said,
     /// It isn't, and is the first to go unsaid since the last one
     /// said: those unsaid are said together once this long is over
     /// ([`Left::over`]), so a burst that ends is counted in the log
@@ -51,20 +52,25 @@ pub(super) enum Leaving {
 
 impl Left {
     /// What is said of one for `session` that left at `now`. It is
-    /// said where none was within [`LEFT_SAID_EVERY`], and then counts
-    /// as said; one that isn't said is counted, and is the last of
-    /// those unsaid.
+    /// said where none was within [`LEFT_SAID_EVERY`] and none waits
+    /// to be counted, and then counts as said; one that isn't said is
+    /// counted, and is the last of those unsaid. So one that leaves as
+    /// the minute ends, ahead of the count ([`Left::over`]), is counted
+    /// with those waiting and named as their last, where it would else
+    /// take their count onto a line of its own that named none of them.
     pub(super) fn says(&mut self, now: tokio::time::Instant, session: &str) -> Leaving {
         let since = self.said.map(|said| now.saturating_duration_since(said));
-        let Some(since) = since.filter(|since| *since < LEFT_SAID_EVERY) else {
+        let lately = since.filter(|since| *since < LEFT_SAID_EVERY);
+        if self.unsaid == 0 && lately.is_none() {
             self.said = Some(now);
-            self.last.clear();
-            return Leaving::Said(std::mem::take(&mut self.unsaid));
-        };
+            return Leaving::Said;
+        }
         self.unsaid += 1;
         session.clone_into(&mut self.last);
-        match self.unsaid {
-            1 => Leaving::Later(LEFT_SAID_EVERY.saturating_sub(since)),
+        match lately {
+            Some(since) if self.unsaid == 1 => {
+                Leaving::Later(LEFT_SAID_EVERY.saturating_sub(since))
+            }
             _ => Leaving::Counted,
         }
     }
@@ -87,23 +93,16 @@ impl Left {
 /// Says in the log that the watch for `session` left as its first
 /// state was read, `seconds` in: once [`LEFT_SAID_EVERY`] a node,
 /// whatever the sessions, and those that went unsaid by their count
-/// and the last of their sessions, once that long is over, so a
-/// worker that keeps leaving them is still named each minute.
+/// and the session of the last to leave, once that long is over, so
+/// a minute in which any went unsaid names one of them. The count is
+/// said by a task of its own, so a node that stops inside that minute
+/// says the first to leave and no count.
 fn say_left(holdings: &Holdings, session: &str, seconds: u64) {
     match holdings.watch_left(session) {
-        Leaving::Said(unsaid) => {
-            let more = match unsaid {
-                0 => String::new(),
-                unsaid => format!(
-                    "; {unsaid} more of this node's workers' watches left so since that was \
-                     last said"
-                ),
-            };
-            said!(
-                "a worker's watch for {session} left as its first state was read, {seconds} \
-                 seconds in{more}"
-            );
-        }
+        Leaving::Said => said!(
+            "a worker's watch for {session} left as its first state was read, {seconds} \
+             seconds in"
+        ),
         Leaving::Later(over) => {
             let holdings = holdings.clone();
             tokio::spawn(async move {

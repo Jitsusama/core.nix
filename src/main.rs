@@ -173,7 +173,10 @@ enum Action {
     /// Its record is kept the same on each and written on any, with the
     /// folders of its scratch named, and its handover whenever it is
     /// there. A machine that held its own copy of either moves it aside
-    /// first. With `--to` and `--wait`, it returns once that machine holds
+    /// first. A worker given the quest only to read, as `--to` gives
+    /// it unless it was given to write, is sent none of its scratch
+    /// unasked and no attachment over 256 KiB. With `--to` and
+    /// `--wait`, it returns once that machine holds
     /// it, printing a JSON line, `{"quest", "machine", "held", ...}`.
     #[command(
         after_help = "Example:\n  mycelium share QEST-20261112-HARBOR --scratch notes \
@@ -299,6 +302,25 @@ enum Action {
     /// pipe, as `watch` and `less` read it, nothing more is cut.
     #[command(after_help = "Example:\n  mycelium forage HARBOR")]
     Forage(ForageAsked),
+    /// Reads the quests this machine's node holds: its hyphae.
+    ///
+    /// `list` says each quest the node holds, a row each: its id,
+    /// status, priority and title, on a room a page at a time, with
+    /// how many more there are and how to ask on. `show` says one quest's
+    /// record and each document it names with its size, and, named a
+    /// document as the record names it, prints that document whole. A
+    /// document its node keeps isn't read, and why is said: its quest
+    /// is marked to keep its documents home, it holds something shaped
+    /// like a token, or it is longer than an answer may be. Each reads
+    /// what the node answers, never a store, and on a room asks the
+    /// worker socket its node named. `-o json` prints the node's
+    /// answer in one line, each field as it gave it, a kept document
+    /// among them and no failure.
+    #[command(
+        alias = "hypha",
+        after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md"
+    )]
+    Hyphae(HyphaeAsked),
     /// Says how a receptor stands, as the receptor.
     ///
     /// A receptor senses one outside source, intake only, and says how it
@@ -471,8 +493,9 @@ enum Action {
     /// doubles from a minute to a day, and prints what it did as a JSON
     /// line a kind. It ends badly where a record can't be read, or its
     /// node refused a build or didn't answer, which says how this run
-    /// went and not where the machine stands. A timer runs it, started
-    /// as its node is.
+    /// went and not where the machine stands. A run that stops part-way
+    /// prints the lines it got to first. A timer runs it, started as
+    /// its node is.
     #[command(after_help = "Example:\n  mycelium follow --records /run/takes")]
     Follow {
         /// The folder the records are in.
@@ -1475,6 +1498,37 @@ struct CellsAsked {
     output: Output,
 }
 
+/// What is asked of the quests, by the words after `hyphae`.
+#[derive(clap::Args)]
+struct HyphaeAsked {
+    #[command(subcommand)]
+    act: HyphaeAct,
+}
+
+/// What is read of the quests a node holds.
+#[derive(Subcommand)]
+enum HyphaeAct {
+    /// Lists the quests the node holds, a page at a time.
+    #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
+    List {
+        /// The quest's id the page begins after
+        #[arg(long)]
+        after: Option<String>,
+        #[command(flatten)]
+        output: Output,
+    },
+    /// Shows one quest, or prints one document of it.
+    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md")]
+    Show {
+        /// The quest's id, as `list` says it
+        id: String,
+        /// The document, by the name the quest's record lists
+        document: Option<String>,
+        #[command(flatten)]
+        output: Output,
+    },
+}
+
 /// What is asked of the forages, by the words after `forage`.
 #[derive(clap::Args)]
 struct ForageAsked {
@@ -1726,15 +1780,17 @@ struct Sharing {
     quest: String,
     /// A folder of the quest's scratch to share too, such as `notes`;
     /// none is shared unless named, but its handover, and one holding
-    /// more than 10,000 files or 1 GiB is refused.
+    /// more than 10,000 files or 4 GiB is refused. A worker given the
+    /// quest only to read is sent none of it unasked, which a share
+    /// with `--to` says as it answers.
     #[arg(long)]
     scratch: Vec<String>,
     /// The machine to wait for, by name.
     #[arg(long, requires = "wait")]
     to: Option<String>,
-    /// Waits until `--to` holds the quest's record and named scratch, and
-    /// the READMEs above it, at this machine's versions, failing past
-    /// `--within`.
+    /// Waits until `--to` holds what it is sent of the quest's record
+    /// and named scratch, and the READMEs above it, at this machine's
+    /// versions, failing past `--within`.
     #[arg(long, requires = "to")]
     wait: bool,
     /// How many seconds to wait at most. Past 120, a linked
@@ -2039,7 +2095,8 @@ impl mycelium::follow::Node for OwnNode<'_> {
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a
-/// line and ending badly where any failed.
+/// line and ending badly where any failed, or where the run stopped
+/// before the rest, the lines before it printed first.
 fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<ExitCode> {
     let state = place::state();
     // What the node's link names is what starts it; with no link, this
@@ -2055,16 +2112,34 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
         own: started_from.or_else(program),
         now: jiff::Timestamp::now(),
     };
-    let lines = mycelium::follow::follow(&given, &mut OwnNode(socket))?;
-    for line in &lines {
-        print_line(line)?;
+    let ran = mycelium::follow::follow(&given, &mut OwnNode(socket));
+    followed(ran, print_line)
+}
+
+/// Prints by `print` what a run did, a line a kind, and says how it
+/// ended, whoever reads the lines: a reader that left ends a run well
+/// only where the run itself went well.
+fn followed(
+    ran: mycelium::follow::Ran,
+    print: impl FnMut(&mycelium::follow::Line) -> io::Result<()>,
+) -> io::Result<ExitCode> {
+    let printed = ran.lines.iter().try_for_each(print);
+    // Said after what it did before, which a run that stops still did.
+    // A stop that is itself a broken pipe is its node hanging up, and
+    // is never read as the lines' reader having left.
+    if let Some(stopped) = ran.stopped {
+        return Err(match stopped.kind() {
+            io::ErrorKind::BrokenPipe => io::Error::other(stopped),
+            _ => stopped,
+        });
     }
-    let failed = lines.iter().any(mycelium::follow::Line::failed);
-    Ok(if failed {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
+    let failed = ran.lines.iter().any(mycelium::follow::Line::failed);
+    match printed {
+        // A run that failed ends badly though nobody reads its lines.
+        Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
+        _ if failed => Ok(ExitCode::FAILURE),
+        _ => Ok(ExitCode::SUCCESS),
+    }
 }
 
 /// Prints what the node at `socket`, its own or the worker socket a
@@ -3290,6 +3365,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Networks(asked) => networks(&socket, &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
+        Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, roomed, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
@@ -5089,6 +5165,7 @@ fn read_roomed(action: &Action) -> bool {
             | Action::Sensed(_)
             | Action::Machines { .. }
             | Action::Machine { name: Some(_) }
+            | Action::Hyphae(_)
             | Action::Receptors(ReceptorsAsked {
                 act: ReceptorAct::Wants(_) | ReceptorAct::Found(_)
             })
@@ -5398,6 +5475,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let reached = &reached;
     print_line(&Shared { reached, writing })?;
+    scratch_left(reached, writing, socket);
     match &reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),
@@ -5452,6 +5530,60 @@ fn given_as(
         shares.give_to_write(to, quest)?;
     }
     Ok(())
+}
+
+/// Says on stderr, as a share that offered a quest still shared
+/// answers, what of its scratch the machine it was given to is left
+/// without: the
+/// folders the answer lists as shared, where the machine only reads
+/// the quest as the share answers (`writing` isn't `given`). A worker
+/// given a quest so is sent nothing of its scratch unasked, and the
+/// answer lists the folders all the same. Whether the machine is a
+/// worker is this machine's node's to say, asked at `socket` once the
+/// answer is printed, so the asking holds no answer up: of one it
+/// reached as a worker it is said plainly; of one a link reaches that
+/// is none, which is sent the scratch whatever its mark, nothing; and
+/// where the node says neither, or doesn't answer, as what a worker
+/// would be left without. With it goes what `--write` gives besides.
+fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
+    use reached::{Reason, Watching};
+    // Refused, it may not be given; stopped or ended, none is sent it.
+    let unsent = matches!(
+        reached.reason,
+        Some(Reason::Refused | Reason::Stopped | Reason::Ended)
+    );
+    if unsent || reached.scratch.is_empty() || writing == Some("given") {
+        return;
+    }
+    let (to, quest) = (&reached.machine, &reached.quest);
+    let mut node = reached::Node::new(socket.to_owned());
+    let linked = match reached.reason {
+        Some(Reason::NoNode) => None,
+        _ => node.linked(to),
+    };
+    let worker = linked.map(|linked| (node.worker(to), linked));
+    let folders = reached
+        .scratch
+        .iter()
+        .map(|folder| format!("{folder:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let writes = "--write sends a worker the scratch, and takes home what it writes of the \
+                  quest's record";
+    match worker {
+        Some((true, _)) => tell!(
+            "mycelium: {to}, a worker, is given {quest} only to read, so it is sent \
+             nothing of its scratch unasked, and what the answer lists as shared stays \
+             on this machine: {folders}. {writes}"
+        ),
+        Some((false, true)) => {}
+        _ => tell!(
+            "mycelium: {to} is given {quest} only to read, and whether it is a worker \
+             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             unasked, so what the answer lists as shared would stay on this machine: \
+             {folders}. {writes}"
+        ),
+    }
 }
 
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
@@ -6568,6 +6700,44 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
     write!(io::stdout().lock(), "{drawn}")
 }
 
+/// Lists the quests a node holds, or shows one quest or prints one
+/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
+/// node at `socket`, or of the worker socket `roomed`, which a session
+/// on a room was told and held in this realm asks instead. Asked for
+/// JSON, the node's answer is printed as it gave it. A document goes
+/// whole into a pipe, and to a terminal with what would steer it
+/// escaped.
+fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
+    use mycelium::hyphae::{self, Through};
+    use std::io::IsTerminal as _;
+    let through = roomed.map_or(Through::Node(socket), Through::Worker);
+    match act {
+        HyphaeAct::List { after, output } => {
+            let page = hyphae::list(through, after.as_deref())?;
+            if output.json() {
+                return print_line(&page);
+            }
+            let listed = hyphae::listed(&page, after.as_deref());
+            write!(io::stdout().lock(), "{listed}")
+        }
+        HyphaeAct::Show {
+            id,
+            document,
+            output,
+        } => {
+            let answer = hyphae::show(through, &id, document.as_deref())?;
+            if output.json() {
+                return print_line(&answer);
+            }
+            let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
+            if document.is_some() && io::stdout().is_terminal() {
+                return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
+            }
+            write!(io::stdout().lock(), "{shown}")
+        }
+    }
+}
+
 /// Draws what waits on the mesh for a person, to the terminal's width,
 /// or whole into a pipe; or, asked for JSON, prints each record as the
 /// node holds it.
@@ -6937,8 +7107,8 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        asked_wrongly_by, demand_given, ended_line, gone_before_joining, held_through, in_place,
-        is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining, held_through,
+        in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
         orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width, within,
         words_of, write_line,
     };
@@ -7620,6 +7790,24 @@ mod tests {
         assert!(
             !processes_here(false).is_unattended(),
             "without it the machine's processes are read as they are"
+        );
+    }
+
+    // A stop whose own error was a broken pipe, as a node hanging up
+    // part-way through an ask gives, was taken for the reader of the
+    // lines having left where it had: the run ended well and silent.
+    #[test]
+    fn a_stop_that_is_a_broken_pipe_is_not_its_reader_leaving() {
+        let (reader, gone) = io::pipe().expect("a pipe");
+        drop(reader);
+        let ran = mycelium::follow::Ran {
+            lines: Vec::new(),
+            stopped: Some(io::Error::from(io::ErrorKind::BrokenPipe)),
+        };
+        let stopped = followed(ran, |_| Ok(())).expect_err("a stop ends the run badly");
+        assert!(
+            !reader_left(&stopped, &gone),
+            "the node hung up, whoever reads the lines: {stopped}"
         );
     }
 

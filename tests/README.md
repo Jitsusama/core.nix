@@ -37,7 +37,9 @@ reader.
   keeping a refusal in mycelium's own folder and ending badly for it;
   following what the machine's `taken` fact says it took without
   asking; and asking no node where no record names a build, while a
-  record it can't read ends it badly
+  record it can't read ends it badly; printing what a run did before
+  its node went unanswered; and ending badly for a run that failed
+  though nobody reads its lines
 - `forages.rs`: the node's forage records made for ten thousand cells
   within 64 MB, what was read for them included, in time that grows
   with the cells; short of the 30 MB target while each record carries
@@ -63,6 +65,11 @@ reader.
   characters, made within 612 MB and read within 152 MB, so a copy of
   each subject kept beside the records, or of each presence's subjects
   kept while the holders are read, fails them
+- `hyphae.rs`: `mycelium hyphae` listing the quests a node holds,
+  showing one and reading one document of it, asked of the node's own
+  socket on a machine and of the worker socket a room's session was
+  told, each printed as JSON just as the node answered it; and a
+  refusal, or a document its node keeps, said and failing
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
   words read as the run's shell gives them, an empty `HOME` among them
 - `kept.rs`: a node given `--mesh`, `--state`, `--steer` and `--waiting`

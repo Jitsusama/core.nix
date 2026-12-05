@@ -506,6 +506,14 @@ impl Places {
             held.keep()?;
         }
         let folders = ledgers.hold(quest)?.ledger.scratch;
+        // A worker given the quest only to read is sent none of its
+        // scratch, so a share that lists some doesn't say that every
+        // link carries all of it.
+        let reader = if folders.is_empty() {
+            ""
+        } else {
+            ", a worker given it only to read being sent none of its scratch unasked"
+        };
         let with = if folders.is_empty() {
             "none of its scratch".to_owned()
         } else {
@@ -518,7 +526,7 @@ impl Places {
             format!("{with}, and the READMEs of {}", above.join(", "))
         };
         Ok(format!(
-            "{quest} is shared, with {with}; each link carries it from its next look"
+            "{quest} is shared, with {with}; each link carries it from its next look{reader}"
         ))
     }
 
@@ -1399,12 +1407,20 @@ struct Told {
 /// What a look tells of a shared quest whose ledger is `ledger` and
 /// which has `ended` or not: the scratch folders and clones it shares,
 /// none where its README alone crosses, since no scratch of such a
-/// quest is named.
-fn told_of(ledger: &Ledger, readme_alone: bool, ended: bool) -> Told {
-    let (folders, clones) = if readme_alone {
-        (BTreeSet::new(), BTreeMap::new())
+/// quest is named. A worker that only `reads` the quest is told the
+/// folders, so a file it asks for by name has a shared folder to land
+/// in, and no clone: it is sent no file of its scratch
+/// ([`home_from_a_reader`]), so it makes none of the clones there.
+fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) -> Told {
+    let folders = if readme_alone {
+        BTreeSet::new()
     } else {
-        (ledger.scratch.clone(), ledger.clones.clone())
+        ledger.scratch.clone()
+    };
+    let clones = if readme_alone || reads {
+        BTreeMap::new()
+    } else {
+        ledger.clones.clone()
     };
     Told {
         folders,
@@ -3445,7 +3461,8 @@ impl Exchange {
                     files,
                 });
             }
-            shares.insert(id, told_of(&ledger, carried.readme_alone, ended));
+            let reads = self.worker && !self.writes(&id);
+            shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
         }
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
@@ -3591,7 +3608,7 @@ impl Exchange {
     /// Whether file `key` of quest `id` stays home from the other end, a
     /// worker given the quest only to read, as one such a worker has no
     /// use for ([`home_from_a_reader`]): anything of the quest's
-    /// handover, and an attachment past [`READER_LARGEST`]. Three are
+    /// scratch, and an attachment past [`READER_LARGEST`]. Three are
     /// sent it all the same: a gate's or a lend's result, since its ask
     /// waits on it; one it asked for by name ([`Self::hear_name`]); and
     /// one it said it holds as this end does, as it does the request
@@ -3687,7 +3704,7 @@ impl Exchange {
             };
             said!(
                 "{} of the files of {}, {} bytes in all, stay home from {}, a worker given \
-                 it only to read, as does each that joins them, unsaid: its handover, and \
+                 it only to read, as does each that joins them, unsaid: its scratch, and \
                  each attachment of over {READER_LARGEST} bytes; given it to write, it is \
                  said them as any worker is",
                 home.len(),
@@ -6287,27 +6304,27 @@ pub(super) fn too_large_for_worker(
 
 /// Whether file `key` of `quest` is one a worker given the quest only
 /// to read has no use for, so a wait for it counts none: anything of its
-/// scratch's handover, which holds the carries of the seats that write
-/// it, and an attachment larger than [`READER_LARGEST`], as `ledger`
-/// last saw it or as it stands now. Such a worker reads the quest by its
-/// README, its journey, its documents and what they cite in words; on
-/// 5 December QEST-20261023-Y2YBTS, shared so a seat on a quest under
-/// it could read its README, had a room's start wait on 115 MB of a
-/// gallery's images.
+/// scratch, which holds the carries of the seats that write it and the
+/// folders they work in, and an attachment larger than
+/// [`READER_LARGEST`], as `ledger` last saw it or as it stands now.
+/// Such a worker reads the quest by its README, its journey, its
+/// documents and what they cite in words; on 5 December
+/// QEST-20261023-Y2YBTS, shared so a seat on a quest under it could
+/// read its README, had a room's start wait on 115 MB of a gallery's
+/// images, and each of five rooms that only read QEST-20261120-M6HZ8T
+/// was sent 52 MB of two scratch folders named for the seats that
+/// write it.
 pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
         return false;
     };
-    let under = |folder: &str| {
-        let rest = shared.path.strip_prefix(folder);
-        rest.is_some_and(|rest| rest.starts_with('/'))
-    };
     if shared.place == Place::Scratch {
-        return under(HANDOVER);
+        return true;
     }
+    let rest = shared.path.strip_prefix("attachments");
     let large = |seen: super::ledger::Seen| seen.len > READER_LARGEST;
     let seen = ledger.files.get(key).and_then(|entry| entry.seen);
-    under("attachments")
+    rest.is_some_and(|rest| rest.starts_with('/'))
         && (seen.is_some_and(large) || quest.seen_of(&shared).ok().flatten().is_some_and(large))
 }
 
@@ -8228,6 +8245,31 @@ mod tests {
             .expect("held")
             .keep()
             .expect("shared");
+    }
+
+    // Council 000098: a share that lists a folder of the quest's
+    // scratch said each link carries it, which is untrue of a link to a
+    // worker given the quest only to read, sent none of its scratch.
+    #[test]
+    fn a_share_that_lists_scratch_says_a_reader_is_sent_none_of_it() {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(bench).expect("made");
+        let said = skiff.places.offer(QUEST, &[]).expect("shared");
+        assert!(
+            said.ends_with("each link carries it from its next look"),
+            "with none of its scratch, nothing is said of a reader: {said}"
+        );
+        let folders = ["bench".to_owned()];
+        let said = skiff.places.offer(QUEST, &folders).expect("shared");
+        assert!(
+            said.contains("with its scratch's bench; each link carries it")
+                && said.ends_with(
+                    "a worker given it only to read being sent none of its scratch unasked"
+                ),
+            "listing a folder, it says a reader is sent none: {said}"
+        );
     }
 
     /// Quest `id`'s file at `path` on `machine`, if it is there.
@@ -11309,6 +11351,118 @@ mod tests {
         assert!(said.is_empty(), "and said them at no look after: {said:?}");
     }
 
+    // On 5 December each of five rooms that only read
+    // QEST-20261120-M6HZ8T was sent its two named scratch folders whole,
+    // 52 MB over the home line (K205V7's finding 93b5a03a): only the
+    // handover of a quest's scratch stayed home from a reader. Nothing of
+    // its scratch is sent one, but a file it asks for by name. Given the
+    // quest to write, it is said the rest.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_sent_nothing_of_a_named_scratch_folder() {
+        const RUN: &str = "scratch/logs/run.log";
+        const MORE: &str = "scratch/logs/more.log";
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let logs = skiff.places.scratch.join(QUEST).join("logs");
+        fs::create_dir_all(&logs).expect("made");
+        fs::write(logs.join("run.log"), "a run\n").expect("written");
+        fs::write(logs.join("more.log"), "more\n").expect("written");
+        skiff.places.name_scratch(QUEST, "logs").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+
+        let before = crate::lines::said().len();
+        let said = holds_said(&mut near);
+        assert_eq!(
+            said,
+            BTreeSet::from(["record/README.md".to_owned()]),
+            "it is said the record, and nothing of a folder named"
+        );
+        assert!(
+            sent(&mut near, RUN).is_empty(),
+            "nor is a file there sent when asked"
+        );
+        fs::write(logs.join("run.log"), "a run, longer\n").expect("written");
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "nor said as it changes: {said:?}");
+        let told = stay_home_said(before);
+        assert_eq!(told.len(), 1, "the log says once what stays home: {told:?}");
+        assert!(
+            told[0].starts_with(&format!("2 of the files of {QUEST}, 11 bytes in all")),
+            "as the first look to leave one home found them: {told:?}"
+        );
+        assert!(
+            told[0].contains("unsaid: its scratch, and each attachment of over"),
+            "naming its scratch as what stays home: {told:?}"
+        );
+
+        near.hear(asks_by_name(RUN)).expect("heard");
+        assert_eq!(
+            holds_said(&mut near),
+            BTreeSet::from([RUN.to_owned()]),
+            "one it asks for by name is said at the next look, and no other"
+        );
+        assert!(!sent(&mut near, RUN).is_empty(), "and sent when asked");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains(MORE),
+            "given the quest to write, it is said the rest: {said:?}"
+        );
+        assert!(!sent(&mut near, MORE).is_empty(), "and sent it when asked");
+    }
+
+    // Council 000097: a reader was still told each clone under a folder
+    // named, so its node made each from its remote, though it is sent no
+    // file of the folder. It is told the folder, so a file it asks for
+    // by name lands, and no clone until it is given the quest to write.
+    #[test]
+    fn a_worker_given_a_quest_to_read_is_told_a_named_folder_and_no_clone_in_it() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        let scratch = skiff.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = https://nowhere.invalid/ttc.git\n";
+        put(&scratch, "notes/ttc/.git/config", origin);
+        put(&scratch, "notes/ttc/.git/HEAD", "ref: refs/heads/main\n");
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        // Whether the look tells of the folder, and how many clones.
+        let told = |near: &mut Exchange| {
+            near.watch.hear_anything();
+            let says = near.look().expect("it looks");
+            says.into_iter().find_map(|say| match say {
+                Say::Shares {
+                    scratch, clones, ..
+                } => Some((
+                    scratch.get(QUEST).is_some_and(|all| all.contains("notes")),
+                    clones.get(QUEST).map_or(0, BTreeMap::len),
+                )),
+                _ => None,
+            })
+        };
+
+        assert_eq!(
+            told(&mut near),
+            Some((true, 0)),
+            "it is told the folder, and no clone in it"
+        );
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        assert_eq!(
+            told(&mut near),
+            Some((true, 1)),
+            "given the quest to write, it is told the clone"
+        );
+    }
+
     /// Skiff, and its end of a link to tern, a worker given [`QUEST`]
     /// only to read, whose handover holds each of `files` at its length.
     fn read_by_tern(files: &[(&str, u64)]) -> (Machine, Exchange) {
@@ -11682,7 +11836,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so its size alone withholds it (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let asked = |near: &mut Exchange| {
             near.hear(Say::Want {
@@ -11759,7 +11914,8 @@ mod tests {
         put(&scratch, "notes/ttc/weights.bin", "weights\n");
         put(&scratch, "notes/plan.md", "plan\n");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, since a reader is said nothing of a folder named.
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         let asked = |near: &mut Exchange, at: Option<u64>| {
             near.hear(Say::Want {
@@ -11921,7 +12077,8 @@ mod tests {
         (0..=KEPT).for_each(|at| put(&large(at)));
         put("unshared/corpus.tar");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so their size alone withholds them (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         assert!(
             holds_said(&mut near)
@@ -12008,7 +12165,8 @@ mod tests {
             .set_len(WORKER_LARGEST + 1)
             .expect("sized");
         skiff.places.name_scratch(QUEST, "notes").expect("named");
-        skiff.places.give("tern", QUEST).expect("given to read");
+        // To write, so its size alone would withhold it (council 000097).
+        skiff.places.give_to_write("tern", QUEST).expect("given");
         let mut near = skiff.exchange(&tern).for_worker();
         near.hear(asks_by_name(CORPUS)).expect("heard");
         let said = near.look().expect("it looks");

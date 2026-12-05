@@ -3,6 +3,14 @@
 //! moves and before anything of it runs. Nor is one timed more than a
 //! day ahead taken, which would raise the floor past every build made
 //! before then.
+//!
+//! A harness is held to the same floor by the file it says its own
+//! revision in, against the harness its profile names, once nix found
+//! it signed and before its unit is asked anything. Rooms ran harnesses
+//! that said none when this began, so one that says none is refused
+//! only where the harness the profile names says one.
+
+use std::time::Duration;
 
 use super::*;
 
@@ -62,7 +70,7 @@ fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
     let ahead = now + DAY + 1;
     let path = tern.build_at("ggg-ahead", true, Some(&format!("{ahead}\n")));
     assert_eq!(
-        floor(&path, None, now),
+        floored::MYCELIUM.passes(&path, None, now),
         Err(format!(
             "{} is revision {ahead}, more than a day after {now}, the time by this machine's \
              clock, so it isn't taken: once it was, no build timed before it could be",
@@ -71,7 +79,7 @@ fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
     );
     let soon = tern.build_at("hhh-soon", true, Some(&format!("{}\n", now + DAY)));
     assert_eq!(
-        floor(&soon, None, now),
+        floored::MYCELIUM.passes(&soon, None, now),
         Ok(()),
         "a clock a little behind the builder's refuses nothing"
     );
@@ -137,4 +145,207 @@ async fn a_node_running_no_build_with_a_revision_takes_one_that_says_its_own() {
     let path = tern.build_at("eee-first", true, Some("5\n"));
     assert!(here(&tern.given, &mycelium_at(&path)).await.is_ok());
     assert_eq!(tern.linked(), Some(path));
+}
+
+/// A harness in `tern`'s store named `name`, which says `revision` as a
+/// harness says its own, or says none.
+fn harness_at(tern: &Stood, name: &str, revision: Option<&str>) -> PathBuf {
+    let path = tern.path(name);
+    let file = path.join("share/agentic-harness/revision");
+    std::fs::create_dir_all(file.parent().expect("its folder")).expect("its folder");
+    if let Some(revision) = revision {
+        std::fs::write(&file, revision).expect("its revision is written");
+    }
+    path
+}
+
+/// A machine whose harness's profile names a harness that says
+/// `revision`, or says none, as nix keeps a profile: a link to the
+/// generation beside it, which links to the harness.
+fn linked_at(revision: Option<&str>) -> Stood {
+    let tern = stood();
+    let linked = harness_at(&tern, "aaa-linked", revision);
+    let profiles = &tern.given.harness.profiles;
+    std::os::unix::fs::symlink(&linked, profiles.join("node-harness-1-link"))
+        .expect("its generation");
+    std::os::unix::fs::symlink("node-harness-1-link", profiles.join(harness::NAME))
+        .expect("its profile");
+    tern
+}
+
+/// Whether `tern`'s nix was asked to fetch a build.
+fn fetched(tern: &Stood) -> bool {
+    tern.asked_of_nix()
+        .iter()
+        .any(|asked| asked.starts_with("nix-store --realise"))
+}
+
+/// A take of the harness at `path`.
+fn harness_take(path: &Path) -> Take {
+    Take {
+        kind: Kind::Harness,
+        path: path.to_owned(),
+    }
+}
+
+/// How a take of the harness at `path` ended on `tern`, given half a
+/// minute: one left waiting on a unit that isn't there didn't end.
+async fn ended(tern: &Stood, path: &Path) -> Option<Result<Value, String>> {
+    tokio::time::timeout(
+        Duration::from_secs(30),
+        here(&tern.given, &harness_take(path)),
+    )
+    .await
+    .ok()
+}
+
+/// Nothing was asked of `tern`'s unit, and no take is kept.
+fn unasked(tern: &Stood, of: &str) {
+    assert!(
+        !tern.given.harness.asks.join(harness::NAME).exists(),
+        "its unit is asked nothing: {of}"
+    );
+    assert_eq!(tern.fact(), None, "and no take is kept: {of}");
+}
+
+#[tokio::test]
+async fn a_harness_older_than_the_one_its_profile_names_isnt_taken() {
+    let tern = linked_at(Some("2000\n"));
+    let path = harness_at(&tern, "bbb-older", Some("1999\n"));
+    assert_eq!(
+        ended(&tern, &path).await,
+        Some(Err(format!(
+            "{} is revision 1999, older than the 2000 the harness's profile names, so it \
+             isn't taken: a take never goes back to an older build",
+            path.display()
+        )))
+    );
+    unasked(&tern, "an older harness");
+    assert!(
+        fetched(&tern),
+        "nothing of it is read before nix found it signed, though the store holds it"
+    );
+
+    for revision in ["2000\n", "2001\n", "2000"] {
+        let tern = linked_at(Some("2000\n"));
+        let path = harness_at(&tern, "ccc-newer", Some(revision));
+        assert_eq!(
+            asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
+            format!("{} sha256-AAAA\n", path.display()),
+            "one as new or newer is asked of its unit: {revision:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_harness_that_says_no_revision_is_refused_only_where_the_one_linked_says_one() {
+    // A harness built from a tree with no commit to time says 0.
+    for said in [None, Some("soon\n"), Some(""), Some("-1\n"), Some("0\n")] {
+        let tern = linked_at(Some("2000\n"));
+        let path = harness_at(&tern, "ddd-unsaid", said);
+        assert_eq!(
+            ended(&tern, &path).await,
+            Some(Err(format!(
+                "{} says no revision in share/agentic-harness/revision, and the harness's \
+                 profile names one that says 2000, so it isn't taken: one that says none \
+                 could be any build, of any age",
+                path.display()
+            ))),
+            "{said:?}"
+        );
+        unasked(&tern, "a harness that says no revision");
+    }
+
+    // A room on a harness from before any said its time takes another
+    // such, as it did before, and the first that says one.
+    for said in [None, Some("2000\n")] {
+        let tern = linked_at(None);
+        let path = harness_at(&tern, "eee-first", said);
+        assert_eq!(
+            asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
+            format!("{} sha256-AAAA\n", path.display()),
+            "{said:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_harness_timed_more_than_a_day_ahead_isnt_taken() {
+    for linked in [None, Some("2000\n")] {
+        let tern = linked_at(linked);
+        // Some three thousand years on.
+        let path = harness_at(&tern, "fff-ahead", Some("99999999999\n"));
+        assert!(
+            ended(&tern, &path).await.is_some_and(|ended| ended
+                .is_err_and(|why| why.contains("is revision 99999999999, more than a day after"))),
+            "a harness timed far ahead is refused: {linked:?}"
+        );
+        unasked(&tern, "a harness timed far ahead");
+    }
+}
+
+#[tokio::test]
+async fn a_harness_the_store_lacks_is_held_to_the_floor_once_nix_fetched_it() {
+    let mut tern = linked_at(Some("2000\n"));
+    let path = tern.path("ggg-fetched");
+    // Its nix fetches the harness as it is asked to: an older one.
+    let fetches = tern.dir.path().join("fetches");
+    crate::stand_in::program(
+        &fetches,
+        &format!(
+            "#!/bin/sh\nmkdir -p '{0}/share/agentic-harness'\n\
+             echo 1999 > '{0}/share/agentic-harness/revision'\nexec '{1}' \"$@\"\n",
+            path.display(),
+            tern.given.realise.display()
+        ),
+    );
+    tern.given.realise = fetches;
+    assert_eq!(
+        ended(&tern, &path).await,
+        Some(Err(format!(
+            "{} is revision 1999, older than the 2000 the harness's profile names, so it \
+             isn't taken: a take never goes back to an older build",
+            path.display()
+        )))
+    );
+    unasked(&tern, "an older harness fetched");
+    assert!(
+        fetched(&tern),
+        "it was fetched first, since only then does it say its revision"
+    );
+}
+
+#[tokio::test]
+async fn a_harness_isnt_taken_where_what_its_profile_names_cant_be_found() {
+    // A profile that leads round to itself, and one whose harness is gone.
+    for names in [harness::NAME, "node-harness-1-link"] {
+        let tern = stood();
+        let profile = tern.given.harness.profiles.join(harness::NAME);
+        std::os::unix::fs::symlink(names, &profile).expect("its profile");
+        let path = harness_at(&tern, "hhh-unheld", Some("2000\n"));
+        let refused = ended(&tern, &path)
+            .await
+            .expect("it ends")
+            .expect_err("it is refused");
+        assert!(
+            refused.starts_with(&format!(
+                "{} names a harness that can't be found (",
+                profile.display()
+            )) && refused.ends_with(&format!(
+                "), so {} can't be held against it and isn't taken",
+                path.display()
+            )),
+            "{names}: {refused}"
+        );
+        unasked(&tern, "a harness with nothing found to hold it against");
+    }
+
+    // A machine that never took a harness has no profile, and takes its
+    // first, held to its clock alone.
+    let tern = stood();
+    let path = harness_at(&tern, "iii-first", Some("2000\n"));
+    assert_eq!(
+        asking::asked_of_its_unit(&tern, &harness_take(&path)).await,
+        format!("{} sha256-AAAA\n", path.display())
+    );
 }

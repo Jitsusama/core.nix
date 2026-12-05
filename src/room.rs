@@ -345,16 +345,50 @@ fn in_hand(record: &[u8]) -> Option<InHand> {
                 .and_then(|queue| read(&queue.room.written))
         }};
     }
-    let kinds: std::collections::BTreeMap<String, u32> = part!("running")?;
+    let Summed(running) = part!("running")?;
     Some(InHand {
-        running: kinds
-            .values()
-            .fold(0, |sum, runs| sum.saturating_add(*runs)),
+        running,
         waiting: part!("waiting")?,
         cores: part!("runningCores")?,
         waiting_cores: part!("waitingCores"),
         turned_away: part!("turnedAway"),
     })
+}
+
+/// The runs of every kind in a record's `running`, summed, as many as
+/// a count holds at most. A kind named twice is no sum: a map would
+/// keep the last of them, and which was meant nobody can tell.
+struct Summed(u32);
+
+impl<'de> Deserialize<'de> for Summed {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Kinds;
+
+        impl<'de> serde::de::Visitor<'de> for Kinds {
+            type Value = Summed;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a count of runs for each kind, each kind named once")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut kinds: A,
+            ) -> Result<Summed, A::Error> {
+                let mut seen = BTreeSet::new();
+                let mut sum = 0_u32;
+                while let Some((kind, runs)) = kinds.next_entry::<String, u32>()? {
+                    if !seen.insert(kind) {
+                        return Err(serde::de::Error::custom("a kind of run named twice"));
+                    }
+                    sum = sum.saturating_add(runs);
+                }
+                Ok(Summed(sum))
+            }
+        }
+
+        deserializer.deserialize_map(Kinds)
+    }
 }
 
 /// The whole of the plain file at `path`, where it is one of
@@ -909,19 +943,20 @@ mod tests {
         );
     }
 
+    /// The room a record says with `part` of its room swapped for
+    /// `written`, as text: what a record may hold that no value built
+    /// here can, as a part named twice or a number past any count.
+    fn room_with(part: &str, written: &str) -> Option<Room> {
+        let mut record = counting(KEPT_AT);
+        record["room"][part] = serde_json::json!("swapped");
+        let record = record.to_string();
+        let swapped = record.replace(&format!(r#""{part}":"swapped""#), written);
+        assert_ne!(swapped, record, "the {part} is swapped");
+        said(&swapped.into_bytes(), KEPT_AT)
+    }
+
     #[test]
     fn runs_in_hand_that_are_no_counts_are_left_out_and_the_room_still_read() {
-        // `part` of the room swapped for `written`, as text: what a
-        // record may hold that no value built here can, as a part named
-        // twice or a number past any count.
-        let room_with = |part: &str, written: &str| {
-            let mut record = counting(KEPT_AT);
-            record["room"][part] = serde_json::json!("swapped");
-            let record = record.to_string();
-            let swapped = record.replace(&format!(r#""{part}":"swapped""#), written);
-            assert_ne!(swapped, record, "the {part} is swapped");
-            said(&swapped.into_bytes(), KEPT_AT)
-        };
         for (part, written) in [
             ("running", r#""running":{"build":-1}"#),
             ("running", r#""running":"many""#),
@@ -1005,6 +1040,56 @@ mod tests {
                 .map(|in_hand| in_hand.running),
             Some(u32::MAX),
             "kinds that sum past what a count holds say the most it holds"
+        );
+    }
+
+    #[test]
+    fn a_kind_of_run_named_twice_says_no_runs_in_hand_and_the_room_is_still_read() {
+        let takes = Takes {
+            builds: 8,
+            vm_tests: 1,
+        };
+        for written in [
+            r#""running":{"build":2,"build":1}"#,
+            r#""running":{"build":2,"vm-test":1,"build":2}"#,
+            r#""running":{"build":0,"build":0}"#,
+            // One kind spelt two ways is one kind still.
+            r#""running":{"\u0062uild":2,"build":1}"#,
+        ] {
+            let room = room_with("running", written).expect("a room still");
+            assert_eq!(
+                (room.takes, room.in_hand),
+                (takes, None),
+                "{written} counts one kind twice or not at all, and which nobody can \
+                 tell, so no runs in hand are said, and the room is"
+            );
+        }
+        // Summed as they are read, the kinds are held to what a map of
+        // them was: each a count, in a record's own braces.
+        for written in [
+            r#""running":{"build":4294967296}"#,
+            r#""running":{"build":"2"}"#,
+            r#""running":{"build":1.5}"#,
+            r#""running":{"build":null}"#,
+            r#""running":{"build":{"runs":2}}"#,
+            r#""running":2"#,
+            r#""running":[2]"#,
+            r#""running":[["build",2]]"#,
+        ] {
+            let room = room_with("running", written).expect("a room still");
+            assert_eq!(
+                (room.takes, room.in_hand),
+                (takes, None),
+                "{written} is no count of each kind, so no runs in hand are said"
+            );
+        }
+        let apart = room_with("running", r#""running":{"build":2,"Build":1,"":4}"#)
+            .and_then(|room| room.in_hand)
+            .map(|in_hand| in_hand.running);
+        assert_eq!(
+            apart,
+            Some(7),
+            "kinds that differ by a letter's case, or one with no name, are each a kind"
         );
     }
 

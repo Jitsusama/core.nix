@@ -95,10 +95,7 @@ impl Holdings {
         let leaving = kind.pace(&mut self.lock()).says(now, last);
         let many = kind.many();
         match leaving {
-            Leaving::Said(0) => said!("{line}"),
-            Leaving::Said(unsaid) => {
-                said!("{line}; {unsaid} more {many} since that was last said");
-            }
+            Leaving::Said => said!("{line}"),
             Leaving::Later(over) => {
                 let holdings = self.clone();
                 tokio::spawn(async move {

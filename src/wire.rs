@@ -301,6 +301,10 @@ pub enum Request {
         /// reopenings can't read; a link that doesn't say carries none.
         #[serde(default)]
         reopens: bool,
+        /// Whether the link carries a quest's ask, which one older than
+        /// those can't read; a link that doesn't say is handed none.
+        #[serde(default)]
+        hyphae: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -318,8 +322,9 @@ pub enum Request {
     /// A turn as [`Self::Turn`] asks one, for a holder that is told
     /// while it waits: where the turn isn't given at once, the node
     /// says [`Response::Waits`] at once and again each second or so
-    /// until it answers the turn, so a holder that hears nothing for
-    /// longer knows its node won't answer and starts its program.
+    /// until it answers the turn, so a holder that then hears nothing
+    /// for ten such seconds knows its node won't answer and starts its
+    /// program.
     TurnTold {
         /// The session its program resumes, by id.
         session: String,
