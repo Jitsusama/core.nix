@@ -50,7 +50,9 @@ fn runs_below(dir: &Path, program: u32) {
 // and go once the hold ends. No timer lets them go. The hold is the
 // one its process ran in as it presented, since a process that has
 // ended runs in none; and one whose hold ended before it hung up
-// stands for nothing.
+// stands for nothing. A hold's end lets go what stood for it alone:
+// the look that lets one session go leaves one standing for a hold
+// that lives.
 #[tokio::test]
 async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -63,6 +65,12 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     let (stop, node) = alone_with(&store, &socket, given);
     let (kept, folder) = (store.clone(), dir.path().to_owned());
     tokio::task::spawn_blocking(move || {
+        // One stands for the other hold, all the while.
+        runs_below(&folder, 4343);
+        drop(present_as(&worker, "03d4", "9WRKR3"));
+        left(&worker, "03d4");
+        runs_below(&folder, 4242);
+
         let mut present = present_as(&worker, "01b2", "7WRKR1");
         let said = [lease("mycelium:src/a.rs")];
         assert_eq!(present.ask(&leases(&said)), json!({"Ok": "Leased"}));
@@ -85,6 +93,10 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
         fs::remove_file(&hold).expect("the hold's record is taken away");
         gone(&kept, "01b2");
         assert_eq!(held_for(&kept, "01b2"), None, "its leases go with it");
+        assert!(
+            stands(&kept, "03d4"),
+            "the look that let it go leaves one whose hold lives"
+        );
 
         // In a hold that ends before it hangs up, it is let go as it
         // hangs up, as it was.
