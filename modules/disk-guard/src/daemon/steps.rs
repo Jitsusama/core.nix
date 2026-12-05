@@ -316,10 +316,15 @@ impl Guard {
             self.passes(tick, &due)?;
         }
         let was = (self.memory.frozen.len(), self.memory.unfrozen.clone());
-        self.runaways(tick)?;
-        // A failed freeze is saved at once too: a guard restarted before
-        // the next save would never try its writer again.
-        let passed = passed || was != (self.memory.frozen.len(), self.memory.unfrozen.clone());
+        let looked = self.runaways(tick);
+        // A freeze, or a failed one, is saved at once, and at each step after
+        // until a save lands, though this step fails before its save or in
+        // it: a guard restarted before then would never look at its writer
+        // again, and a disk full enough to freeze on is one that refuses.
+        if was != (self.memory.frozen.len(), self.memory.unfrozen.clone()) {
+            self.saved_at = None;
+        }
+        looked?;
         if passed || forgot || self.saved_at.is_none_or(|at| tick.wall - at >= SAVE_EVERY) {
             let save = state::save::<Memory>;
             save_memory(&self.memory_path, &self.memory, &mut self.damaged, save)?;

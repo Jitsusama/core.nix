@@ -456,7 +456,9 @@ or launchd, and [`home.nix`][2] the account's.
   restarted meanwhile included. The writer is saved as one a freeze may
   leave before systemd is asked, unflushed, so a flush behind the
   runaway's writes doesn't put off the freeze, and a save the full disk
-  refuses doesn't stop it. A guard a switch stops mid-freeze thus
+  refuses doesn't stop it. A freeze the disk wouldn't save is tried
+  again at each step until a save lands, not five minutes on. A guard a
+  switch stops mid-freeze thus
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed with room as any other, rather than
   left stopped with nothing ever thawing it. Any

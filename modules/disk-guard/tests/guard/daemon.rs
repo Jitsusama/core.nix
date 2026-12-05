@@ -4298,13 +4298,24 @@ fn a_freeze_a_stop_cut_short_is_taken_as_frozen_by_the_next_guard() {
 fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
     // Freezing comes only on a critically full disk, where the record
     // saved before systemd is asked may well not save: the freeze matters
-    // more, so it's asked for regardless.
+    // more, so it's asked for regardless, and the record is saved at the
+    // first step after that the disk takes it.
     let home = Home::new();
     let manager = Manager::default();
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     home.writer(700, &app(uid()), 0);
-    guard.step(&tick(), &CALM).unwrap();
+    // The measure of what holds the disks ends first: its thread saves
+    // through the folder for writing, and its end forces a save itself.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let measured = |home: &Home| home.memory()["holders_measured"]["took"].as_f64() > Some(0.0);
+    let mut at = 3600.0;
+    while !(at > 3600.0 && measured(&home)) && std::time::Instant::now() < deadline {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(measured(&home), "the measure of holders never ended");
     // Nothing more is saved once its folder for writing is a file.
     let writing = home.root.join("state/.writing");
     fs::remove_dir_all(&writing).unwrap();
@@ -4312,13 +4323,27 @@ fn a_writer_is_frozen_though_the_disk_refuses_the_record_saved_before() {
     home.writer(700, &app(uid()), 2 * GIB);
     let later = Tick {
         wall: wall() + 30.0,
-        monotonic: 3630.0,
+        monotonic: at + 30.0,
         ..tick()
     };
     let stepped = guard.step(&later, &CALM);
     assert!(stepped.is_err(), "the disk took the step's save");
     let asked = ["freeze disk-guard-freeze-700.scope [700, 701]"];
     assert_eq!(manager.calls(), asked, "not asked to freeze");
+    let unsaved = &home.memory()["frozen"];
+    assert_eq!(unsaved, &serde_json::json!([]), "saved though refused");
+    // Room for the record a step on, long before a save is due, and it's
+    // saved there.
+    fs::remove_file(&writing).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
+    let after = Tick {
+        wall: wall() + 35.0,
+        monotonic: at + 35.0,
+        ..tick()
+    };
+    guard.step(&after, &CALM).unwrap();
+    let frozen = &home.memory()["frozen"];
+    assert_eq!(frozen[0]["pid"], 700, "unsaved with room: {frozen}");
 }
 
 #[test]
