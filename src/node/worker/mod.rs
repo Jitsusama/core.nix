@@ -11,7 +11,9 @@
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
 //! ([`lend`]), each asked by the session the kernel's word names, and it
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
-//! started looser than strict on a room, the realm ([`reads`]).
+//! started looser than strict on a room, the realm ([`reads`]). A
+//! node started to say so says what its cells want of outside sources
+//! as well ([`wanted`]), as a room's reader asks it.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -52,6 +54,16 @@ enum Asked {
         /// The message.
         message: Value,
     },
+    /// The leases its session holds, the whole of them, as the harness
+    /// writes them in its holding: on the connection that holds its
+    /// presence, and again whenever they change.
+    Leases {
+        /// Each lease, as the mesh writes one: a list, which the node
+        /// asks for itself, so that one that is none is refused in
+        /// words a node from before the ask never says.
+        #[serde(default)]
+        leases: Value,
+    },
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
     End {
@@ -72,6 +84,11 @@ enum Asked {
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
     Lend(lend::Lending),
+    /// The cover: the units this machine's cells are taken to sense of
+    /// outside sources, as the first and only ask of a connection of
+    /// its own, answered only by a node started to say it. It names
+    /// nothing, so nothing said narrows or widens what is answered.
+    Wanted(serde_json::Map<String, Value>),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -112,6 +129,8 @@ enum Said {
     },
     /// Its message is kept, as the node wrote it.
     Sent(Value),
+    /// Its leases are kept, as the node wrote its holding.
+    Leased,
     /// Its watch has begun.
     Watching,
     /// The hold it runs in is ending, as it asked: its program is told
@@ -135,6 +154,9 @@ enum Said {
         #[serde(skip_serializing_if = "Option::is_none")]
         alone: Option<String>,
     },
+    /// The cover, each unit as it is written, and nothing of which
+    /// cell wants one.
+    Wanted { units: Vec<String> },
 }
 
 /// The node's answer to one ask.
@@ -175,6 +197,8 @@ const UNCOUNTED_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 struct Connection {
     pid: i32,
     holding: Option<Holding>,
+    /// What it has said of the leases its session holds ([`leases`]).
+    leased: leases::Leased,
 }
 
 impl Holdings {
@@ -188,7 +212,11 @@ impl Holdings {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
-        let connection = Connection { pid, holding: None };
+        let connection = Connection {
+            pid,
+            holding: None,
+            leased: leases::Leased::default(),
+        };
         held.connections.insert(id, connection);
         id
     }
@@ -278,17 +306,18 @@ impl Holdings {
 }
 
 /// Serves one client of the worker socket: a presence and what it sends,
-/// or a watch, as its first line asks. A client of any account but
-/// `uid`'s, or one the kernel won't name a process for, is refused.
+/// or a watch, as its first line asks. A client of any account but the
+/// one it `answers`, or one the kernel won't name a process for, is
+/// refused.
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
-    uid: u32,
+    answers: socket::Answers,
     holdings: Holdings,
 ) {
     let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
     let (reading, mut writing) = stream.into_split();
-    let pid = match socket::client(uid, its) {
+    let pid = match socket::client(answers.uid, its) {
         Ok(pid) => pid,
         Err(why) => {
             // A client that hung up already hears nothing either way.
@@ -365,11 +394,15 @@ pub(super) async fn serve<S: Store>(
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::Wanted(named)) => {
+            let reply = wanted::here(&shared, answers.wanted, &named);
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. }) => {
+        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. }) => {
             let refused: Reply = Err("a connection opens with a presence or a watch".to_owned());
             let _ = write(&mut writing, &refused).await;
         }
@@ -409,6 +442,7 @@ impl<S: Store> Present<'_, S> {
                 let reply = match serde_json::from_str::<Asked>(&line) {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
+                    Ok(Asked::Leases { leases }) => self.lease(&leases),
                     Ok(Asked::End { held }) => {
                         let owned = self.own_hold(&held);
                         if owned.is_ok() {
@@ -423,7 +457,7 @@ impl<S: Store> Present<'_, S> {
                             Said::Ending
                         })
                     }
-                    Ok(Asked::Watch { .. } | Asked::Cells(_)) => {
+                    Ok(Asked::Watch { .. } | Asked::Cells(_) | Asked::Wanted(_)) => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
                     Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
@@ -445,6 +479,9 @@ impl<S: Store> Present<'_, S> {
                     break;
                 }
             }
+        }
+        if let Some(holding) = self.holdings.of(self.id) {
+            self.unlease(&holding.session);
         }
         if let Some(holding) = self.holdings.close(self.id)
             && let Err(error) = self.shared.store.remove_own_presence(&holding.session)
@@ -491,6 +528,7 @@ impl<S: Store> Present<'_, S> {
                 if let Err(error) = self.shared.store.remove_own_presence(&session) {
                     said!("a worker's presence of {session} couldn't be let go: {error}");
                 }
+                self.unlease(&session);
                 self.holdings.restore(self.id, None);
                 said!("a worker's hold of {session} ended: it reads as another machine's");
             }
@@ -536,6 +574,7 @@ impl<S: Store> Present<'_, S> {
                 // kept as it refused, so the two end together. A refusal
                 // of the same kind that isn't this verdict, as a folder
                 // the account may not write gives, ends nothing.
+                self.unlease(&session);
                 self.holdings.restore(self.id, None);
                 said!("a worker's hold of {session} ended: {error}");
             } else {
@@ -546,13 +585,14 @@ impl<S: Store> Present<'_, S> {
             }
             return Err(format!("the presence of {session} isn't kept: {error}"));
         }
-        if let Some(was) = was.filter(|was| was.session != session)
-            && let Err(error) = self.shared.store.remove_own_presence(&was.session)
-        {
-            said!(
-                "a worker's presence of {} couldn't be let go: {error}",
-                was.session
-            );
+        if let Some(was) = was.filter(|was| was.session != session) {
+            self.unlease(&was.session);
+            if let Err(error) = self.shared.store.remove_own_presence(&was.session) {
+                said!(
+                    "a worker's presence of {} couldn't be let go: {error}",
+                    was.session
+                );
+            }
         }
         if self.holdings.uncounted_rose(&session, uncounted.count) {
             said!(
@@ -662,11 +702,13 @@ use crate::record::Message;
 use watch::Watch;
 
 mod cells;
+mod leases;
 mod lend;
 mod own;
 mod reads;
 mod socket;
 mod sprout;
+mod wanted;
 
 pub(super) use sprout::end_orphans;
 

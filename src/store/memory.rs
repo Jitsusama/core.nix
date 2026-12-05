@@ -270,9 +270,10 @@ impl Memory {
     }
 
     /// Has the presence of each of `sessions` refuse to be read from
-    /// here on, as a file a disk refuses for a while does, and every
-    /// other read: a reading that leaves one out says it came up short,
-    /// as the folders' does. With none named, each reads again.
+    /// here on, as a file a disk refuses for a while does, every other
+    /// presence still read: a reading that leaves one out says it came
+    /// up short, as the folders' does. With none named, each reads
+    /// again.
     pub fn refuse_presences(&self, sessions: &[&str]) {
         self.held().unread = sessions
             .iter()
@@ -753,10 +754,28 @@ impl Store for Memory {
                 "the presence names another session",
             ));
         }
-        if held.presences.contains_key(session)
+        // As the folders settle a stub and its machine's own word.
+        let (stubbed, whose) =
+            held.presences
+                .get(session)
+                .map_or((super::Stubbed::Apart, None), |presence| {
+                    let whose = presence.elsewhere.clone();
+                    let stubbed =
+                        super::Stubbed::of(whose.as_deref(), &presence.body, machine, body);
+                    (stubbed, whose)
+                });
+        if stubbed == super::Stubbed::Replaces {
+            // What the stub's teller held with it goes with it.
+            if whose.is_some_and(|teller| held.holds_for(session, &teller)) {
+                held.holdings.remove(session);
+            }
+        } else if held.presences.contains_key(session)
             && !held.carries(session, machine)
             && (!held.ended_here(session) || held.parked_here(session) || held.woken_here(session))
         {
+            if let (super::Stubbed::Waits, Some(whose)) = (stubbed, &whose) {
+                return Err(super::behind(session, machine, whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "not that machine's session",
@@ -973,6 +992,50 @@ impl Store for Memory {
             );
         }
         held.tell(&Change::Presence);
+        Ok(())
+    }
+
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
+        let mut held = self.held();
+        let mine = i64::from(std::process::id());
+        let owned = held.presences.get(session).is_some_and(|was| {
+            was.elsewhere.is_none()
+                && was.body.pointer("/owner/pid").and_then(Value::as_i64) == Some(mine)
+        });
+        if !owned {
+            return Err(super::not_the_nodes(session));
+        }
+        let standing = held.holdings.get(session);
+        if leases.is_empty() {
+            if standing.is_some_and(|standing| super::own_holding(session, standing)) {
+                held.holdings.remove(session);
+                held.tell(&Change::Presence);
+            }
+            return Ok(());
+        }
+        if let Some(anothers) =
+            standing.and_then(|standing| super::anothers_holding(session, standing))
+        {
+            return Err(anothers);
+        }
+        held.holdings.insert(
+            session.to_owned(),
+            serde_json::json!({"session": session, "leases": leases}),
+        );
+        held.tell(&Change::Presence);
+        Ok(())
+    }
+
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()> {
+        let mut held = self.held();
+        let stands = held.holdings.get(session).is_some_and(|standing| {
+            super::own_holding(session, standing)
+                && standing.get("leases").and_then(Value::as_array) == Some(&wrote.to_vec())
+        });
+        if stands {
+            held.holdings.remove(session);
+            held.tell(&Change::Presence);
+        }
         Ok(())
     }
 

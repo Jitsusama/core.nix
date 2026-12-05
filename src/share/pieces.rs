@@ -7,8 +7,10 @@
 //! kept in mycelium's own folder, apart for each machine they come from and
 //! named by the file and the content it is to hold, so two crossings of
 //! different content never mix, and a crossing a link left unfinished is
-//! cleared when that machine links again.
+//! cleared when that machine links again, or sooner where the machine is
+//! a worker and its staged files reach their bound ([`Pieces::keep_only`]).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -50,6 +52,56 @@ impl Pieces {
     pub fn from(state: &Path, other: &str) -> Self {
         Self {
             folder: state.join("pieces").join(other),
+        }
+    }
+
+    /// Begins a crossing of file `key` of quest `id` under `hash`, where
+    /// the other end is held to one a file: what was staged of the file
+    /// under another hash goes, and the crossings of other files staged
+    /// here are counted. The other end names the hash each piece is
+    /// staged under, so without this one file could be staged under any
+    /// number of them.
+    pub fn begin(&self, id: &str, key: &str, hash: &str) -> io::Result<usize> {
+        let path = self.staged_at(id, key, hash);
+        let prefix = format!("{}-", Self::name_of(id, key));
+        let mut others = 0;
+        for entry in self.staged()? {
+            if !entry.file_name().to_string_lossy().starts_with(&prefix) {
+                others += 1;
+            } else if entry.path() != path {
+                remove(&entry.path())?;
+            }
+        }
+        Ok(others)
+    }
+
+    /// Drops each crossing staged here of a file `asked` doesn't name
+    /// ([`Self::name_of`]), answering how many went: what a crossing
+    /// that ended unfinished left, which nothing else clears before the
+    /// link is made again.
+    pub fn keep_only(&self, asked: &BTreeSet<String>) -> io::Result<usize> {
+        let mut dropped = 0;
+        for entry in self.staged()? {
+            if !asked.contains(&file_of(&entry)) {
+                remove(&entry.path())?;
+                dropped += 1;
+            }
+        }
+        Ok(dropped)
+    }
+
+    /// The files with a crossing staged here, each by its name
+    /// ([`Self::name_of`]).
+    pub fn files(&self) -> io::Result<BTreeSet<String>> {
+        Ok(self.staged()?.iter().map(file_of).collect())
+    }
+
+    /// Each crossing staged here, none where nothing was staged yet.
+    fn staged(&self) -> io::Result<Vec<fs::DirEntry>> {
+        match fs::read_dir(&self.folder) {
+            Ok(entries) => entries.collect(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(error),
         }
     }
 
@@ -153,11 +205,31 @@ impl Pieces {
             .join(format!("{}-{hash}", Self::name_of(id, key)))
     }
 
-    /// What names the staged pieces of file `key` of quest `id`.
-    fn name_of(id: &str, key: &str) -> String {
+    /// What names the staged pieces of file `key` of quest `id`, under
+    /// whatever hash.
+    #[must_use]
+    pub fn name_of(id: &str, key: &str) -> String {
         blake3::hash(format!("{id}/{key}").as_bytes())
             .to_hex()
             .to_string()
+    }
+}
+
+/// The name of the file a staged crossing is of ([`Pieces::name_of`]):
+/// its own name up to the hash it is staged under.
+fn file_of(entry: &fs::DirEntry) -> String {
+    let name = entry.file_name();
+    let name = name.to_string_lossy();
+    name.rsplit_once('-')
+        .map_or(&*name, |(file, _)| file)
+        .to_owned()
+}
+
+/// Removes the staged file at `path`, one gone already being removed.
+fn remove(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 

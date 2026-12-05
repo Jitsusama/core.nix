@@ -103,6 +103,30 @@ const GONE_KEPT: i64 = 7 * 24 * 60 * 60 * 1000;
 /// so a process whose end no watch tells is still judged again this often.
 const JUDGED_FOR: Duration = Duration::from_secs(60);
 
+/// How long one presence file that isn't read keeps readings short,
+/// where no other is unread beside it: under the minute a sense stands
+/// while gatherings stop, so a file the disk fails on for good lowers
+/// no cell's senses but its own.
+const UNREAD_FOR: Duration = Duration::from_secs(30);
+
+/// How soon a presence file read as none is tried again while its file
+/// stands as it was, at the first scan made this long on: a session
+/// parked never writes its own again, so no change to it would bring
+/// it back.
+const TRIED_EACH: Duration = Duration::from_secs(30);
+
+/// How many presence files given up are named in the log each
+/// [`NAMED_IN`]: a session writes its own presence and may refuse the
+/// node its file and allow it again, so it must not set how fast the
+/// node's log grows.
+const MOST_NAMED: u32 = 12;
+
+/// The time [`MOST_NAMED`] is counted in.
+const NAMED_IN: Duration = Duration::from_secs(60);
+
+/// How often a scan of the presence folder says why it came up short.
+const SHORT_SAID_EACH: Duration = Duration::from_secs(60);
+
 /// Numbers each staged write of this process, so no two share a file.
 static STAGED: AtomicU64 = AtomicU64::new(0);
 
@@ -124,6 +148,9 @@ pub struct Folders {
     /// reads the map as it stood and puts a new one in its place, so a
     /// read beside a scan still finds every presence kept.
     kept: Arc<Mutex<Arc<BTreeMap<String, Kept>>>>,
+    /// The presence files the scans couldn't read, and when one last said
+    /// why it came up short.
+    patience: Arc<Mutex<Patience>>,
     /// The one reading of every presence the links share, made again only
     /// once presence has changed.
     reading: Arc<Shared>,
@@ -229,12 +256,62 @@ struct Counted {
     /// Whether the next presence read is refused by permission, as a
     /// file this account may not open is.
     refusing_shut: std::sync::atomic::AtomicBool,
+    /// The presence files each read of which fails, by how their names
+    /// start, and how, for as long as that is named here.
+    failing: Mutex<Option<(String, io::ErrorKind)>>,
+    /// Each read tried of the file `failing` names.
+    tried: AtomicU64,
     /// Whether the next listing of the presence folder is refused, as for
     /// a while.
     refusing_listing: std::sync::atomic::AtomicBool,
     /// Whether the next open of the presence folder is refused, as for a
     /// while.
     refusing_folder: std::sync::atomic::AtomicBool,
+}
+
+/// What the scans of the presence folder keep of where they fell short.
+#[derive(Debug, Default)]
+struct Patience {
+    /// Each presence file the last scan couldn't read and found still
+    /// there, by its name. Kept apart from the presences read, so it
+    /// outlasts a folder that couldn't be opened.
+    unread: BTreeMap<String, Unread>,
+    /// When a scan last said why it came up short.
+    said: Option<Instant>,
+    /// When the time now counted began, and the files named in it as
+    /// given up.
+    named: Option<(Instant, u32)>,
+}
+
+/// A presence file a scan couldn't read, for as long as none reads it.
+#[derive(Debug, Clone, Copy)]
+struct Unread {
+    /// Its file's stamp as it was last tried.
+    stamp: Stamp,
+    /// When it first wasn't read, whatever its file has been since: a
+    /// session rewrites its own each half minute, so counting from each
+    /// change would never reach [`UNREAD_FOR`].
+    since: Instant,
+    /// When it was last tried.
+    tried: Instant,
+    /// Whether it is read as none, in readings that are whole: so until
+    /// it is read or gone, and tried only a [`TRIED_EACH`] on or as its
+    /// file changes.
+    given_up: bool,
+    /// Whether the log has named it as given up; where it hasn't, for
+    /// the many named lately, a later try names it.
+    named: bool,
+}
+
+/// What a scan made of one presence file it tried.
+enum Tried {
+    /// Read, or refused for what the file is: kept until its stamp moves.
+    Kept(Kept),
+    /// Gone since it was stamped.
+    Gone,
+    /// Not read: what is kept of that, and why the scan is short of it,
+    /// where it is.
+    Unread(Unread, Option<String>),
 }
 
 /// A presence the node holds as its own: what it says of its session, and
@@ -246,6 +323,23 @@ type Own = (Arc<Facts>, Arc<Value>);
 struct Records {
     read: Vec<(Arc<Value>, Option<Arc<Facts>>)>,
     whole: bool,
+    /// When a file read as none is next tried, so no reading made of
+    /// these stands past it.
+    again: Option<Instant>,
+}
+
+#[cfg(test)]
+impl Counted {
+    /// How a read of the presence file `name` fails, where a test has
+    /// it fail, counting the try.
+    fn fails(&self, name: &str) -> Option<io::ErrorKind> {
+        let failing = self.failing.lock().unwrap_or_else(PoisonError::into_inner);
+        let (_, kind) = failing
+            .as_ref()
+            .filter(|(named, _)| name.starts_with(named.as_str()))?;
+        self.tried.fetch_add(1, Ordering::Relaxed);
+        Some(*kind)
+    }
 }
 
 #[cfg(test)]
@@ -307,6 +401,32 @@ struct Kept {
 }
 
 impl Folders {
+    /// Writes `holding` as `file` among `holdings`, the leases folder, or
+    /// takes the file away where there is none.
+    fn put_holding(
+        &self,
+        holdings: &Folder,
+        file: &str,
+        holding: Option<&Value>,
+    ) -> io::Result<()> {
+        let path = self.leases().join(file);
+        let was = stamp_at(&path).ok().flatten();
+        let put = match holding {
+            Some(holding) => write_in(holdings, file, holding),
+            None => holdings.remove(file),
+        };
+        // Once the write has landed, whether or not it took, and only
+        // where it changed the file: no clone serves the leases as they
+        // were read before from here, and a watch that sees the write
+        // after finds it seen. Letting go of a holding that was never
+        // there, as most sessions' are, moves nothing.
+        let stamp = stamp_at(&path).ok().flatten();
+        if stamp != was {
+            self.leased.moved.saw(file, stamp);
+        }
+        put
+    }
+
     /// The mesh kept in `dir`, its two folders made if they are missing,
     /// with claims kept as locks in `claims`.
     pub fn open(dir: &Path, claims: &Path) -> io::Result<Self> {
@@ -322,6 +442,7 @@ impl Folders {
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
+            patience: Arc::default(),
             reading: Arc::default(),
             leased: Arc::default(),
             judged: Arc::default(),
@@ -398,6 +519,12 @@ impl Folders {
     /// read, and none kept of one gone; each shared, not copied, with what
     /// reads it.
     fn presence_records(&self) -> Records {
+        self.presence_records_at(Instant::now())
+    }
+
+    /// [`Self::presence_records`] as of `now`, which times how long a
+    /// file has gone unread and when a scan last said it came up short.
+    fn presence_records_at(&self, now: Instant) -> Records {
         // What was kept is shared, not taken, and the lock let go before
         // the scan, which looks at every file for as long as a contended
         // disk takes: held across it, every other reader of presence
@@ -418,16 +545,23 @@ impl Folders {
         } else {
             self.folder("presence")
         };
-        let Ok(folder) = folder else {
-            *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
-            return Records {
-                read: Vec::new(),
-                whole: false,
-            };
+        let folder = match folder {
+            Ok(folder) => folder,
+            Err(error) => {
+                *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+                let why = format_args!("its folder couldn't be opened: {error}");
+                return self.short_of(Vec::new(), now, why);
+            }
         };
         #[cfg(test)]
         self.at_scan();
-        let mut whole = true;
+        // Why this scan is short, where it is: the first cause met.
+        let mut short: Option<String> = None;
+        // The files the last scan left unread, each carried on while it
+        // is still there and unread.
+        let waited = self.patience().unread.clone();
+        let pending = waited.values().filter(|one| !one.given_up).count();
+        let mut unread = BTreeMap::new();
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
         // A listing that fails says nothing of what the folder holds, so it
@@ -443,11 +577,12 @@ impl Folders {
         } else {
             folder.names()
         };
-        let Ok(names) = names else {
-            return Records {
-                read: read_of(&kept),
-                whole: false,
-            };
+        let names = match names {
+            Ok(names) => names,
+            Err(error) => {
+                let why = format_args!("its folder couldn't be listed: {error}");
+                return self.short_of(read_of(&kept), now, why);
+            }
         };
         // The one place what a presence says of its session is read from
         // it: once as its file changes, and kept beside it.
@@ -465,8 +600,13 @@ impl Folders {
                 Ok(Some(stamp)) => stamp,
                 // Gone since it was listed, or not a plain file.
                 Ok(None) => continue,
-                Err(_) => {
-                    whole = false;
+                Err(error) => {
+                    short.get_or_insert_with(|| {
+                        format!("couldn't look at {}: {error}", name.escape_debug())
+                    });
+                    if let Some(one) = waited.get(&name) {
+                        unread.insert(name, *one);
+                    }
                     continue;
                 }
             };
@@ -474,44 +614,186 @@ impl Folders {
                 seen.insert(name, same);
                 continue;
             }
-            // As a test asks, the next read refused: for a while, or by
-            // permission.
-            #[cfg(test)]
-            let refused = if self.counted.refusing.swap(false, Ordering::AcqRel) {
-                Some(io::ErrorKind::Interrupted)
-            } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
-                Some(io::ErrorKind::PermissionDenied)
-            } else {
-                None
-            };
-            #[cfg(not(test))]
-            let refused: Option<io::ErrorKind> = None;
-            let read = match refused {
-                Some(kind) => Err(io::Error::from(kind)),
-                None => folder.read(&name),
-            };
-            if let Err(error) = &read
-                && error.kind() == io::ErrorKind::PermissionDenied
-            {
-                // Said once: it is kept unread until its file changes.
-                said!(
-                    "couldn't open the presence {}, so it is read as none until its file \
-                     changes: {error}",
-                    name.escape_debug()
-                );
+            let last = waited.get(&name);
+            // Whether another file is unread and not given up, so that
+            // what fails this one may be no fault of its own.
+            let beside = pending > usize::from(last.is_some_and(|one| !one.given_up));
+            match self.presence_tried(&folder, &name, stamp, (last, beside), now) {
+                Tried::Kept(mut read) => {
+                    read.facts = read.body.as_deref().and_then(facts_of);
+                    seen.insert(name, read);
+                }
+                Tried::Gone => {}
+                Tried::Unread(one, why) => {
+                    if let Some(why) = why {
+                        short.get_or_insert(why);
+                    }
+                    unread.insert(name, one);
+                }
             }
-            let Some(mut read) = kept_from(stamp, read) else {
-                // Gone since it was stamped, or not read for a cause that
-                // may pass, which leaves the reading short.
-                whole &= matches!(folder.stamp(&name), Ok(None));
-                continue;
-            };
-            read.facts = read.body.as_deref().and_then(facts_of);
-            seen.insert(name, read);
         }
+        let again = unread
+            .values()
+            .filter(|one| one.given_up)
+            .map(|one| one.tried + TRIED_EACH)
+            .min();
         let read = read_of(&seen);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
-        Records { read, whole }
+        self.patience().unread = unread;
+        if let Some(why) = &short {
+            self.says_short(now, format_args!("{why}"));
+        }
+        Records {
+            read,
+            whole: short.is_none(),
+            again,
+        }
+    }
+
+    /// What a scan at `now` makes of the presence file `name`, whose
+    /// `stamp` is new to it or which the last scan `waited` on unread,
+    /// with whether that scan left another unread `beside` it.
+    ///
+    /// A file not read for a cause that may pass leaves the scan short,
+    /// since it says nothing of its session. One that stays so would
+    /// leave every scan short, so every gathering stopped and each cell's
+    /// senses lowered for it: so once it alone has gone unread for
+    /// [`UNREAD_FOR`] it is read as none, the scan whole. Files unread
+    /// together are not given up, since what fails them, as a want of
+    /// descriptors does, is then no one file's fault, and a whole scan
+    /// would have every session that wrote meanwhile read as gone. A
+    /// file this account may not open is read as none from the first,
+    /// whatever is unread beside it, since that fault is its own. One
+    /// given up is named ([`Folders::names_unread`]), and tried again as
+    /// its file changes or at the first scan a [`TRIED_EACH`] on.
+    fn presence_tried(
+        &self,
+        folder: &Folder,
+        name: &str,
+        stamp: Stamp,
+        (waited, beside): (Option<&Unread>, bool),
+        now: Instant,
+    ) -> Tried {
+        if let Some(one) = waited
+            && one.given_up
+            && one.stamp == stamp
+            && now < one.tried + TRIED_EACH
+        {
+            return Tried::Unread(*one, None);
+        }
+        // As a test asks, a read refused: the next for a while or by
+        // permission, or each of one file.
+        #[cfg(test)]
+        let refused = if self.counted.refusing.swap(false, Ordering::AcqRel) {
+            Some(io::ErrorKind::Interrupted)
+        } else if self.counted.refusing_shut.swap(false, Ordering::AcqRel) {
+            Some(io::ErrorKind::PermissionDenied)
+        } else {
+            self.counted.fails(name)
+        };
+        #[cfg(not(test))]
+        let refused: Option<io::ErrorKind> = None;
+        let read = match refused {
+            Some(kind) => Err(io::Error::from(kind)),
+            None => folder.read(name),
+        };
+        let error = match read {
+            Err(error) if !fails_for_the_file(&error) => Some(error),
+            read => match kept_from(stamp, read) {
+                Some(kept) => return Tried::Kept(kept),
+                None => None,
+            },
+        };
+        if matches!(folder.stamp(name), Ok(None)) {
+            return Tried::Gone;
+        }
+        let shut = error
+            .as_ref()
+            .is_some_and(|error| error.kind() == io::ErrorKind::PermissionDenied);
+        // One gone as it was read and there again is a new file.
+        let why = error.map_or_else(
+            || "it was put again as it was read".to_owned(),
+            |e| e.to_string(),
+        );
+        let mut one = waited.copied().unwrap_or(Unread {
+            stamp,
+            since: now,
+            tried: now,
+            given_up: false,
+            named: false,
+        });
+        one.stamp = stamp;
+        one.tried = now;
+        let waits = beside || now.saturating_duration_since(one.since) < UNREAD_FOR;
+        if !one.given_up && !shut && waits {
+            let name = name.escape_debug();
+            return Tried::Unread(one, Some(format!("couldn't read {name}: {why}")));
+        }
+        one.given_up = true;
+        one.named = one.named || self.names_unread(now, name, &why);
+        Tried::Unread(one, None)
+    }
+
+    /// Names in the log the presence file `name`, given up at `now` for
+    /// `why`, unless [`MOST_NAMED`] were named in the [`NAMED_IN`] before:
+    /// whether it did, so one held back is named at a later try.
+    fn names_unread(&self, now: Instant, name: &str, why: &str) -> bool {
+        let mut patience = self.patience();
+        let (since, named) = match patience.named {
+            Some((since, named)) if now.saturating_duration_since(since) < NAMED_IN => {
+                (since, named)
+            }
+            _ => (now, 0),
+        };
+        if named >= MOST_NAMED {
+            return false;
+        }
+        patience.named = Some((since, named + 1));
+        drop(patience);
+        said!(
+            "couldn't read the presence {}, so it is read as none, and tried again as its \
+             file changes or at a reading half a minute on: {why}",
+            name.escape_debug()
+        );
+        true
+    }
+
+    /// What the scans keep of where they fell short.
+    fn patience(&self) -> MutexGuard<'_, Patience> {
+        self.patience.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What a scan at `now` answers where it read no more than `read`
+    /// before the folder failed it, saying `why`.
+    fn short_of(
+        &self,
+        read: Vec<(Arc<Value>, Option<Arc<Facts>>)>,
+        now: Instant,
+        why: std::fmt::Arguments<'_>,
+    ) -> Records {
+        self.says_short(now, why);
+        Records {
+            read,
+            whole: false,
+            again: None,
+        }
+    }
+
+    /// Says `why` a scan at `now` came up short, at most once each
+    /// [`SHORT_SAID_EACH`]: a gathering that stops for it says only that
+    /// it did, and a folder that fails at every scan would otherwise
+    /// fill the log.
+    fn says_short(&self, now: Instant, why: std::fmt::Arguments<'_>) {
+        let mut patience = self.patience();
+        if patience
+            .said
+            .is_some_and(|said| now.saturating_duration_since(said) < SHORT_SAID_EACH)
+        {
+            return;
+        }
+        patience.said = Some(now);
+        drop(patience);
+        said!("a reading of the presences came up short: {why}");
     }
 
     /// Tells a test that shut the scan gate that a scan began, then waits
@@ -535,7 +817,7 @@ impl Folders {
     fn read_presences(&self) -> Made {
         let boot = boot_id();
         let ended = self.ended_processes().clone();
-        let Records { read, whole } = self.presence_records();
+        let Records { read, whole, again } = self.presence_records();
         let read: Vec<(Arc<Facts>, Arc<Value>)> = read
             .into_iter()
             .filter_map(|(body, facts)| Some((facts?, body)))
@@ -576,8 +858,10 @@ impl Folders {
             })
             .collect();
         Made {
-            // One that missed a file, the listing or the folder says so,
-            // so no reader takes a session it leaves out as gone.
+            // One that missed a file, the listing or the folder says so:
+            // a gathering of senses heeds that and stops, rather than
+            // take a session it leaves out as gone. No other reader
+            // does yet.
             reading: if whole {
                 Reading::new(presences)
             } else {
@@ -587,7 +871,8 @@ impl Folders {
             // ask: a session parked never writes its own again, so no
             // change would bring it back.
             until: if whole {
-                self.judged_until()
+                let judged = self.judged_until();
+                again.map_or(judged, |again| again.min(judged))
             } else {
                 Instant::now()
             },
@@ -772,6 +1057,15 @@ impl Folders {
 
     fn leases(&self) -> PathBuf {
         self.dir.join("leases")
+    }
+
+    /// Lets go of the leases held for `session` as `machine`'s, where
+    /// any are: another's are left as they stand.
+    fn forget_leases(&self, session: &str, machine: &str) -> io::Result<()> {
+        match self.put_leases(session, machine, &[]) {
+            Err(error) if error.kind() != io::ErrorKind::PermissionDenied => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// The presence folder and the name of the presence of `session` in
@@ -1025,6 +1319,7 @@ impl Store for Folders {
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
+        let said = body;
         let mut body = body.clone();
         let Some(fields) = body.as_object_mut() else {
             return Err(io::Error::new(
@@ -1051,8 +1346,25 @@ impl Store for Folders {
         let presence = self.folder("presence")?;
         let boot = boot_id();
         let mine = self.own_presences().get(session).cloned();
-        let whose = match (read_facts(&presence, &file), mine) {
+        let held = read_facts(&presence, &file);
+        // A stub and the word of the machine it names settle between
+        // them, where the node holds no session of its own by the id.
+        let stubbed = match (&held, &mine) {
+            (Some((held, was)), None) => {
+                super::Stubbed::of(held.machine.as_deref(), was, machine, said)
+            }
+            _ => super::Stubbed::Apart,
+        };
+        let whose = match (held, mine) {
             (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, _)), _) if stubbed == super::Stubbed::Replaces => {
+                // What the stub's teller held with it goes with it,
+                // first, so the leases its machine says next are kept.
+                if let Some(teller) = held.machine.as_deref() {
+                    self.forget_leases(session, teller)?;
+                }
+                None
+            }
             (Some((held, was)), mine) => (self.stands(&held, &was, boot.as_deref())
                 || mine
                     .is_some_and(|(mine, _)| self.gives_way(&mine, &held, &was, boot.as_deref())))
@@ -1061,6 +1373,9 @@ impl Store for Folders {
         };
         if let Some(whose) = whose {
             let whose = whose.unwrap_or_else(|| "this machine".to_owned());
+            if stubbed == super::Stubbed::Waits {
+                return Err(super::behind(session, machine, &whose));
+            }
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 format!("{session:?} is a session of {whose}'s, not {machine}'s"),
@@ -1336,25 +1651,49 @@ impl Store for Folders {
                 format!("{session:?} holds leases of {whose}'s, not {machine}'s"),
             ));
         }
-        let path = self.leases().join(&file);
-        let was = stamp_at(&path).ok().flatten();
-        let put = if leases.is_empty() {
-            holdings.remove(&file)
-        } else {
-            let holding =
-                serde_json::json!({"session": session, "leases": leases, MACHINE: machine});
-            write_in(&holdings, &file, &holding)
-        };
-        // Once the write has landed, whether or not it took, and only
-        // where it changed the file: no clone serves the leases as they
-        // were read before from here, and a watch that sees the write
-        // after finds it seen. Letting go of a holding that was never
-        // there, as most sessions' are, moves nothing.
-        let stamp = stamp_at(&path).ok().flatten();
-        if stamp != was {
-            self.leased.moved.saw(&file, stamp);
+        let holding = (!leases.is_empty())
+            .then(|| serde_json::json!({"session": session, "leases": leases, MACHINE: machine}));
+        self.put_holding(&holdings, &file, holding.as_ref())
+    }
+
+    fn put_own_leases(&self, session: &str, leases: &[Value]) -> io::Result<()> {
+        let file = format!("{}.json", safe(session)?);
+        let presence = self.folder("presence")?;
+        let owned = read_in::<Facts>(&presence, &file)
+            .is_some_and(|held| held.owner == Some(Owner::mine()) && held.machine.is_none());
+        if !owned {
+            return Err(super::not_the_nodes(session));
         }
-        put
+        let holdings = self.folder("leases")?;
+        // One that doesn't read is no holding anyone reads: written
+        // over, but never taken away as the session's own.
+        let standing = read_in::<Value>(&holdings, &file);
+        if leases.is_empty() {
+            if standing.is_some_and(|standing| super::own_holding(session, &standing)) {
+                return self.put_holding(&holdings, &file, None);
+            }
+            return Ok(());
+        }
+        if let Some(anothers) =
+            standing.and_then(|standing| super::anothers_holding(session, &standing))
+        {
+            return Err(anothers);
+        }
+        let holding = serde_json::json!({"session": session, "leases": leases});
+        self.put_holding(&holdings, &file, Some(&holding))
+    }
+
+    fn let_go_own_leases(&self, session: &str, wrote: &[Value]) -> io::Result<()> {
+        let file = format!("{}.json", safe(session)?);
+        let holdings = self.folder("leases")?;
+        let stands = read_in::<Value>(&holdings, &file).is_some_and(|standing| {
+            super::own_holding(session, &standing)
+                && standing.get("leases").and_then(Value::as_array) == Some(&wrote.to_vec())
+        });
+        if stands {
+            return self.put_holding(&holdings, &file, None);
+        }
+        Ok(())
     }
 
     fn machines(&self) -> Vec<Machine> {
@@ -1780,10 +2119,9 @@ fn mark_in(path: &Path) -> Option<i64> {
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
 /// body; no body until the stamp moves, when the file was refused for what
-/// it is or this account may not open it, as a fix to either moves the
-/// stamp; or nothing kept at all, so the next pass reads it again, when it
-/// was gone since its stat or not read for a cause that may pass, such as
-/// a want of descriptors.
+/// it is, as a fix to that moves the stamp; or nothing kept at all, so a
+/// later pass reads it again, when it was gone since its stat or not read
+/// for a cause that may pass, such as a want of descriptors.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
         Ok(Some(bytes)) => Some(Kept {
@@ -1803,18 +2141,14 @@ fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
 
 /// Whether a read was refused for what the file is, so that only a change
 /// to the file can mend it: as the store judges it from the file's own
-/// stat (not plain, of two names, or too large), which its stamp holds, or
-/// as the kernel refuses this account the file, by its mode or its owner,
-/// which a change to either moves the stamp for. Every other failure may
-/// pass with nothing about the file changed, as descriptors or memory may
-/// run short for a while, so a reading that met one came up short. A
-/// refusal by permission never does that: one file the node may not open
-/// would otherwise leave every reading short for as long as it stood.
+/// stat (not plain, of two names, or too large), which its stamp holds.
+/// Every other failure may pass with nothing about the file changed, as
+/// descriptors or memory may run short for a while and as a policy that
+/// refused this account the file may lift, so the file is tried again:
+/// [`Folders::presence_tried`] says how soon, and for how long a reading
+/// that met one comes up short.
 fn fails_for_the_file(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied
-    )
+    error.kind() == io::ErrorKind::InvalidData
 }
 
 /// Reads the plain file `name` in the mesh's `folder` as `T`, or nothing
@@ -2437,6 +2771,167 @@ mod tests {
         assert_eq!(read.elsewhere.as_deref(), Some("tern"));
     }
 
+    /// What a node tells a room of `session`, living on `relayed`
+    /// through another of its links: a stub.
+    fn stub(session: &str, relayed: &str) -> Value {
+        json!({"session": session, "addresses": [], "groups": [], "relayedFrom": relayed})
+    }
+
+    /// The presence `store` holds of `session`, if it holds one.
+    fn held_of(store: &impl Store, session: &str) -> Option<Presence> {
+        let mut held = store.presences().into_iter();
+        held.find(|presence| presence.session == session)
+    }
+
+    /// Whether `store` holds leases of `session`'s as `machine`'s.
+    fn leases_of(store: &impl Store, session: &str, machine: &str) -> bool {
+        let held = store.holdings();
+        held.iter()
+            .any(|one| one["session"] == json!(session) && one["machine"] == json!(machine))
+    }
+
+    /// How `store` takes `said`, kestrel's word of `session`: kept, or
+    /// the kind of refusal and its words.
+    fn kestrel_says(
+        store: &impl Store,
+        session: &str,
+        said: &Value,
+    ) -> Result<(), (io::ErrorKind, String)> {
+        let put = store.put_presence(session, "kestrel", said);
+        put.map_err(|error| (error.kind(), error.to_string()))
+    }
+
+    // Two rooms link each other, and their home tells each of the other's
+    // sessions. Whichever came first stood: where it was home's stub, the
+    // room's own word of its session was refused as not that room's to
+    // say, and the room was reached only through home for as long as
+    // home's link stood.
+    #[test]
+    fn a_machines_own_word_takes_the_place_of_a_stub_of_its_session() {
+        let (_dir, folders) = store();
+        own_word_takes_its_stubs_place(&folders);
+        own_word_takes_its_stubs_place(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps kestrel's stub of tern's session in `store` with a lease,
+    /// then tern's own word of it, and checks whose stands and what
+    /// became of the lease.
+    fn own_word_takes_its_stubs_place(store: &impl Store) {
+        let told = stub("s-t", "tern");
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "the stub is kept"
+        );
+        assert_eq!(
+            kestrel_says(store, "s-t", &told),
+            Ok(()),
+            "and kept again, as over kestrel's next link"
+        );
+        // A node tells a stub as holding no lease. One that came with
+        // some is held as any machine's is, until the stub goes.
+        store
+            .put_leases("s-t", "kestrel", &[json!({"name": "told with a stub"})])
+            .expect("held as kestrel's");
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        assert_eq!(
+            store
+                .put_presence("s-t", "osprey", &own)
+                .map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "a machine the stub doesn't name took its session"
+        );
+        assert!(
+            leases_of(store, "s-t", "kestrel"),
+            "a word refused let go of what the stub's teller held"
+        );
+
+        store
+            .put_presence("s-t", "tern", &own)
+            .expect("tern speaks for the session a stub says is tern's");
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(read.body["title"], json!("tern's own"));
+        assert_eq!(read.body.get("relayedFrom"), None, "no stub is left of it");
+        // The stub's leases go with the stub, so tern's are kept.
+        assert!(
+            !leases_of(store, "s-t", "kestrel"),
+            "what the stub's teller held outlived the stub"
+        );
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tern's own"})])
+            .expect("tern's leases are kept with its word");
+        assert!(leases_of(store, "s-t", "tern"));
+        assert!(
+            store
+                .put_leases("s-t", "kestrel", &[json!({"name": "again"})])
+                .is_err(),
+            "the stub's teller took the leases of a session tern speaks for"
+        );
+        store.remove_presence("s-t", "tern").expect("it ends");
+        assert!(
+            held_of(store, "s-t").is_none(),
+            "tern's word of its end left a record standing"
+        );
+    }
+
+    // The same two links the other way round: the room's own word came
+    // first, so home's stub of its session was refused at each link open
+    // in the words a session taken by a stranger is, and the log said so
+    // each time, 2,628 lines on one room of nothing wrong.
+    #[test]
+    fn a_stub_waits_behind_the_word_of_the_machine_it_names() {
+        let (_dir, folders) = store();
+        stub_waits_behind_its_machines_word(&folders);
+        stub_waits_behind_its_machines_word(&crate::store::memory::Memory::default());
+    }
+
+    /// Keeps tern's own word of its session in `store` with a lease,
+    /// then puts kestrel's stub of it, tern in reach and out of it, and
+    /// checks that tern's stands until tern's goes.
+    fn stub_waits_behind_its_machines_word(store: &impl Store) {
+        let denied = io::ErrorKind::PermissionDenied;
+        let own = json!({"session": "s-t", "title": "tern's own"});
+        store.put_presence("s-t", "tern", &own).expect("kept");
+        store
+            .put_leases("s-t", "tern", &[json!({"name": "tests"})])
+            .expect("its lease is kept");
+        let put = |relayed: &str| kestrel_says(store, "s-t", &stub("s-t", relayed));
+        let waits = put("tern").expect_err("a stub took the place of its machine's own word");
+        let anothers = put("osprey").expect_err("a stub naming another machine took it");
+        assert_eq!((waits.0, anothers.0), (denied, denied));
+        assert_ne!(
+            waits.1, anothers.1,
+            "a stub that waits behind its machine's word is refused in the words one \
+             naming another machine is"
+        );
+
+        // Out of reach, tern's word is still the one that stands: the
+        // stub waits until that word is let go.
+        store
+            .mark_unreachable("s-t", "tern", 1_000, None)
+            .expect("marked out of reach");
+        assert_eq!(
+            put("tern"),
+            Err(waits.clone()),
+            "a stub took the place of a word out of reach"
+        );
+        let stands = held_of(store, "s-t").expect("it stands");
+        assert_eq!(stands.elsewhere.as_deref(), Some("tern"));
+        assert_eq!(stands.unreachable_since, Some(1_000));
+        assert!(leases_of(store, "s-t", "tern"), "with the lease it holds");
+
+        store.remove_presence("s-t", "tern").expect("let go");
+        assert_eq!(
+            put("tern"),
+            Ok(()),
+            "the stub lands once tern's word is let go"
+        );
+        let read = held_of(store, "s-t").expect("it stands");
+        assert_eq!(read.elsewhere.as_deref(), Some("kestrel"));
+        assert_eq!(read.body["relayedFrom"], json!("tern"));
+    }
+
     // The hold was judged only where a file of the session read, so with
     // its file half-written, or gone, another machine's presence was
     // written over a session the node holds, and the node's next refused.
@@ -2701,6 +3196,10 @@ mod tests {
             1,
             "a file made unreadable drops out"
         );
+        assert!(
+            folders.presence_records().whole,
+            "of a reading that is whole"
+        );
         std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o644);
         fs::set_permissions(&two, mode).expect("made readable again");
         let titles: Vec<Value> = folders
@@ -2734,15 +3233,12 @@ mod tests {
             );
         }
         // As the read path's own failures arrive, through rustix. A file
-        // this account may not open is mended by a change to it as well.
-        for shut in [rustix::io::Errno::ACCESS, rustix::io::Errno::PERM] {
-            let refused = kept_from(stamp, Err(io::Error::from(shut)));
-            assert!(
-                refused.is_some_and(|one| one.body.is_none()),
-                "{shut} is kept unread until its stamp moves"
-            );
-        }
+        // this account may not open may open with nothing about it
+        // changed, as where an access policy refused it, so it is tried
+        // again as the rest are, though at a slow pace from the first.
         for passing in [
+            rustix::io::Errno::ACCESS,
+            rustix::io::Errno::PERM,
             rustix::io::Errno::MFILE,
             rustix::io::Errno::NFILE,
             rustix::io::Errno::NOMEM,
@@ -3353,13 +3849,270 @@ mod tests {
         assert!(read.whole, "and is whole");
     }
 
+    /// The sessions `store` reads at a scan of its presence folder made
+    /// `seconds` after `start`, in order, and whether the scan was
+    /// whole.
+    fn scanned(store: &Folders, start: Instant, seconds: u64) -> (Vec<String>, bool) {
+        let records = store.presence_records_at(start + Duration::from_secs(seconds));
+        let mut sessions: Vec<String> = records
+            .read
+            .iter()
+            .filter_map(|(body, _)| body["session"].as_str().map(str::to_owned))
+            .collect();
+        sessions.sort();
+        (sessions, records.whole)
+    }
+
+    /// What [`scanned`] answers where it read `sessions` and was `whole`.
+    fn read_as(sessions: &[&str], whole: bool) -> (Vec<String>, bool) {
+        let sessions = sessions.iter().map(|one| (*one).to_owned()).collect();
+        (sessions, whole)
+    }
+
+    /// How many lines said so far hold `words`.
+    fn said_with(words: &str) -> usize {
+        crate::lines::said()
+            .iter()
+            .filter(|line| line.contains(words))
+            .count()
+    }
+
+    #[tokio::test]
+    async fn a_presence_that_stays_unread_stops_leaving_readings_short_and_is_tried_again() {
+        // Proves one file the disk fails on for good costs its own cell
+        // alone: a reading it leaves short stops every gathering, and a
+        // minute of those lowers every sense on the machine. So past
+        // half a minute of failing as it stands, it is read as none in a
+        // reading that is whole, named once with its error, and tried
+        // again each half minute, since its file may never change.
+        let (_dir, store) = store();
+        for session in ["s-near", "s-bad"] {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        }
+        let fails = |how: Option<io::ErrorKind>| {
+            *store.counted.failing.lock().expect("the knob") =
+                how.map(|kind| ("s-bad.json".to_owned(), kind));
+        };
+        let tried = || store.counted.tried.load(Ordering::Relaxed);
+        let start = Instant::now();
+        fails(Some(io::ErrorKind::Other));
+        let short = read_as(&["s-near"], false);
+        let whole = read_as(&["s-near"], true);
+        assert_eq!(scanned(&store, start, 0), short, "short while it may pass");
+        assert_eq!(scanned(&store, start, 29), short, "for half a minute");
+        assert_eq!(said_with("read as none"), 0, "its file not given up yet");
+        assert_eq!(
+            scanned(&store, start, 31),
+            whole,
+            "past that it is read as none, in a reading that is whole"
+        );
+        assert_eq!(
+            said_with("couldn't read the presence s-bad.json"),
+            1,
+            "which is said"
+        );
+        let before = tried();
+        assert_eq!(
+            store
+                .presence_records_at(start + Duration::from_secs(40))
+                .again,
+            Some(start + Duration::from_secs(61)),
+            "a reading made of it stands no longer than until its next try"
+        );
+        assert_eq!(scanned(&store, start, 45), whole, "whole still");
+        assert_eq!(tried(), before, "with the file not tried again so soon");
+        assert_eq!(scanned(&store, start, 62), whole, "and half a minute on");
+        assert_eq!(tried(), before + 1, "when it is tried again");
+        assert_eq!(said_with("read as none"), 1, "it is said once");
+        fails(None);
+        assert_eq!(scanned(&store, start, 70), whole, "not before its turn");
+        assert_eq!(
+            scanned(&store, start, 93),
+            read_as(&["s-bad", "s-near"], true),
+            "its file untouched, it is read at the first try that reads"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_refused_by_permission_is_tried_again_with_its_file_untouched() {
+        // Proves a refusal that lifts with nothing about the file changed,
+        // as an access policy's does, doesn't leave a parked session, which
+        // never writes its presence again, unread until the node restarts.
+        let (_dir, store) = store();
+        for session in ["s-near", "s-bad"] {
+            store
+                .put_presence(session, "tern", &json!({"session": session}))
+                .expect("kept");
+        }
+        let shut = ("s-bad.json".to_owned(), io::ErrorKind::PermissionDenied);
+        *store.counted.failing.lock().expect("the knob") = Some(shut);
+        let start = Instant::now();
+        let whole = read_as(&["s-near"], true);
+        assert_eq!(scanned(&store, start, 0), whole, "whole at once");
+        assert_eq!(said_with("s-bad.json"), 1, "its file named");
+        let before = store.counted.tried.load(Ordering::Relaxed);
+        assert_eq!(scanned(&store, start, 10), whole, "and soon after");
+        assert_eq!(
+            store.counted.tried.load(Ordering::Relaxed),
+            before,
+            "with the file not tried again so soon"
+        );
+        *store.counted.failing.lock().expect("the knob") = None;
+        assert_eq!(
+            scanned(&store, start, 31),
+            read_as(&["s-bad", "s-near"], true),
+            "its file untouched, it is read once the refusal lifts"
+        );
+        assert_eq!(said_with("s-bad.json"), 1, "and was named once");
+    }
+
+    #[tokio::test]
+    async fn a_reading_that_comes_up_short_says_why_at_most_once_a_minute() {
+        // Proves the one line before a stopped gathering has a cause
+        // beside it in the log, and that a folder failing at every scan
+        // can't fill the log with it.
+        let (_dir, store) = store();
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        let start = Instant::now();
+        let unlisted = |seconds: u64| {
+            store
+                .counted
+                .refusing_listing
+                .store(true, Ordering::Release);
+            scanned(&store, start, seconds).1
+        };
+        assert!(!unlisted(0), "a listing refused leaves the scan short");
+        assert_eq!(
+            said_with("came up short"),
+            1,
+            "which is said, with why: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(said_with("listed"), 1, "naming the listing");
+        assert!(!unlisted(10), "short again");
+        assert_eq!(said_with("came up short"), 1, "it isn't said again so soon");
+        assert!(!unlisted(61), "and a minute on");
+        assert_eq!(said_with("came up short"), 2, "it is");
+    }
+
+    #[tokio::test]
+    async fn files_that_fail_together_are_not_given_up_and_one_rewritten_still_is() {
+        // Proves the bound is for one file's own failure. A cause many
+        // files share, as a want of descriptors is, would otherwise read
+        // every session that wrote meanwhile as gone in a reading that
+        // says it is whole. And the half minute is counted from a file's
+        // first failure, since a live session rewrites its own that often
+        // and counting from each change would never reach it.
+        let put = |store: &Folders, session: &str, title: &str| {
+            store
+                .put_presence(
+                    session,
+                    "tern",
+                    &json!({"session": session, "title": title}),
+                )
+                .expect("kept");
+        };
+        let fails = |store: &Folders, start: &str| {
+            *store.counted.failing.lock().expect("the knob") =
+                Some((start.to_owned(), io::ErrorKind::Other));
+        };
+        let short = read_as(&["s-near"], false);
+        let (_dir, one) = store();
+        put(&one, "s-near", "first");
+        put(&one, "s-bad", "first");
+        fails(&one, "s-bad.json");
+        let start = Instant::now();
+        assert_eq!(scanned(&one, start, 0), short, "short while it may pass");
+        put(&one, "s-bad", "written again");
+        assert_eq!(scanned(&one, start, 20), short, "and as it is rewritten");
+        assert_eq!(
+            scanned(&one, start, 31),
+            read_as(&["s-near"], true),
+            "given up half a minute from its first failure, not its last change"
+        );
+        let named = said_with("read as none");
+        assert_eq!(named, 1, "and named");
+        let (_dir, two) = store();
+        for session in ["s-near", "s-bad", "s-bad-too"] {
+            put(&two, session, "first");
+        }
+        fails(&two, "s-bad");
+        assert_eq!(scanned(&two, start, 0), short, "short while they may pass");
+        assert_eq!(
+            scanned(&two, start, 31),
+            short,
+            "two that fail together are not given up: the cause isn't one file's"
+        );
+        assert_eq!(scanned(&two, start, 95), short, "however long it lasts");
+        assert_eq!(said_with("read as none"), named, "and neither is named");
+    }
+
+    #[tokio::test]
+    async fn a_presence_that_flips_is_named_no_faster_than_a_bound() {
+        // Proves a session, which writes its own presence and may refuse
+        // the node its file and allow it again, can't set how fast the
+        // node's log grows: a file given up is named once each time, so
+        // the naming is held to twelve lines a minute, and one left
+        // unnamed is named at a later try.
+        let (_dir, store) = store();
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        let shuts = |shut: bool| {
+            *store.counted.failing.lock().expect("the knob") =
+                shut.then(|| ("s-bad.json".to_owned(), io::ErrorKind::PermissionDenied));
+        };
+        let start = Instant::now();
+        for flip in 0..40 {
+            for shut in [true, false] {
+                shuts(shut);
+                store
+                    .put_presence(
+                        "s-bad",
+                        "tern",
+                        &json!({"session": "s-bad", "flip": flip, "shut": shut}),
+                    )
+                    .expect("written again");
+                let read = if shut {
+                    vec!["s-near"]
+                } else {
+                    vec!["s-bad", "s-near"]
+                };
+                assert_eq!(scanned(&store, start, 0), read_as(&read, true));
+            }
+        }
+        let named = || said_with("couldn't read the presence s-bad.json");
+        assert_eq!(
+            named(),
+            12,
+            "forty refusals in a minute name it twelve times"
+        );
+        shuts(true);
+        store
+            .put_presence(
+                "s-bad",
+                "tern",
+                &json!({"session": "s-bad", "flip": "last"}),
+            )
+            .expect("written again");
+        assert_eq!(scanned(&store, start, 1), read_as(&["s-near"], true));
+        assert_eq!(named(), 12, "given up unnamed within the minute");
+        assert_eq!(scanned(&store, start, 61), read_as(&["s-near"], true));
+        assert_eq!(named(), 13, "and named at its next try, a minute on");
+    }
+
     #[tokio::test]
     async fn a_presence_this_account_may_not_open_is_read_as_none_until_it_changes() {
-        // Proves a presence refused by permission, which only a change to
-        // its file mends, is kept as no presence until its stamp moves
+        // Proves a presence refused by permission is kept as no presence
         // rather than tried at every reading, and said once by its file:
         // the readings that leave it out are whole, so one file the node
         // may not open never has a reader take every session as untold.
+        // Its file as it was, it is tried only each half minute, which
+        // this test never reaches; changed, it is read at once.
         let (_dir, store) = store();
         let _changes = store.changes().expect("the store tells its changes");
         let holds = |reading: &Reading| -> Vec<String> {

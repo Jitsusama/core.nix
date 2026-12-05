@@ -80,6 +80,7 @@ mod feeding;
 mod fences;
 mod formed;
 pub use formed::Formed;
+mod document;
 mod glyph;
 mod hub;
 mod hyphae;
@@ -411,8 +412,8 @@ async fn take_clients<S: Store>(
                 Err(error) => Some((error, "client")),
             },
             accepted = worker::accept(workers.as_deref()) => match accepted {
-                Ok((stream, uid)) => {
-                    tokio::spawn(worker::serve(stream, shared.clone(), uid, holdings.clone()));
+                Ok((stream, whom)) => {
+                    tokio::spawn(worker::serve(stream, shared.clone(), whom, holdings.clone()));
                     None
                 }
                 Err(error) => Some((error, "worker")),
@@ -2577,6 +2578,10 @@ fn redial_waits(wait: Duration, stood: Duration, up: bool, ever: bool) -> (Durat
 /// provider's words, as [`Keeping`] keeps it.
 type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 
+/// Says a made machine left at a time, ending its link by the second
+/// it is handed, as [`Keeping`] keeps it.
+type SaysLeft = Box<dyn FnOnce(jiff::Timestamp, &mut dyn FnMut()) + Send>;
+
 /// Where a machine made from an offer is kept: the book of what was made
 /// and let go, its leaving from the realm's machines once let go, and
 /// its booking, taken away then, so no start is held to a machine that
@@ -2584,8 +2589,9 @@ type SaysStopped = Box<dyn FnOnce(jiff::Timestamp, &str) + Send>;
 struct Keeping {
     book: Book,
     /// Says, whole, that the machine left at the time given, unless a
-    /// make of its name was booked since.
-    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    /// make of its name was booked since, ending its link by what it
+    /// is handed as it does ([`Shared::leaves`]).
+    leaves: SaysLeft,
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
@@ -2763,9 +2769,12 @@ async fn keep_made(
     // A room's link keeps it past its handover ([`keep_linked`]), so it is
     // let go here once nothing has run there a while.
     let emptied = demand::emptied(used);
+    // Kept past the choice below, so its link is ended by the leaving
+    // and nowhere before it.
+    let mut linked = Box::pin(linked);
     // A link lets its machine go itself once its work has handed over.
     let (release, gone) = tokio::select! {
-        linked = linked => match linked {
+        linked = &mut linked => match linked {
             Linked::HandedOver => (None, false),
             Linked::Gone(said) => (Some(format!("its provider says it is gone ({said})")), true),
             Linked::Stopped(said) => {
@@ -2775,7 +2784,10 @@ async fn keep_made(
                 let by = refused::stopped_by(&said).to_owned();
                 return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
-            Linked::Unnamed => return unlinked(&made, "nothing names it now", leaves, unbook),
+            Linked::Unnamed => {
+                let leaves = Box::new(move |at: jiff::Timestamp| leaves(at, &mut || ()));
+                return unlinked(&made, "nothing names it now", leaves, unbook);
+            }
         },
         () = unwanted.notified() => {
             (Some("nothing started on it once it was made".to_owned()), false)
@@ -2787,8 +2799,11 @@ async fn keep_made(
     };
     // A make of the same name since stands, so its sessions and its
     // record are its own: the leaving is said whole under the bookings'
-    // lock, where no such make can be booked meanwhile.
-    leaves(jiff::Timestamp::now());
+    // lock, where no such make can be booked meanwhile. Its link, where
+    // it stands yet, is dropped by the leaving, which tells what that
+    // kept of what waited from what was kept before.
+    let mut link = Some(linked);
+    leaves(jiff::Timestamp::now(), &mut || drop(link.take()));
     unbook();
     let why = match release {
         None => "its work handed over".to_owned(),
@@ -3897,6 +3912,8 @@ struct Shared<S> {
     sensing: Arc<sensing::Sensing>,
     /// The quests this machine's store holds, as last looked at (`hyphae`).
     hyphae: Arc<hyphae::Hyphae>,
+    /// The documents of those quests, each got by name (`document`).
+    documents: Arc<document::Documents>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
     /// Where the tokens that machine feeds this one are written: nowhere,
@@ -4130,6 +4147,7 @@ impl<S: Clone> Clone for Shared<S> {
             stimuli: self.stimuli.clone(),
             sensing: Arc::clone(&self.sensing),
             hyphae: Arc::clone(&self.hyphae),
+            documents: Arc::clone(&self.documents),
             lends_from: self.lends_from.clone(),
             feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
@@ -5850,6 +5868,8 @@ impl<S: Store> Shared<S> {
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
         let (held, keeping_receptors) = keep_receptors(receptors.clone(), &hello.realm, &said);
         let demand = Arc::new(demand::Demand::of(demand, &hello.realm));
+        let quests = sharing.as_ref().map(|places| places.quests.clone());
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
             began: jiff::Timestamp::now().as_millisecond(),
             processes: processes.into(),
@@ -5923,9 +5943,8 @@ impl<S: Store> Shared<S> {
             receptors: held,
             stimuli,
             sensing: Arc::new(sensing::Sensing::at(senses).resting_in(receptors.as_deref())),
-            hyphae: Arc::new(hyphae::Hyphae::at(
-                sharing.as_ref().map(|places| places.quests.clone()),
-            )),
+            documents: Arc::new(document::Documents::of(quests, Arc::clone(&hyphae))),
+            hyphae,
             lends_from: lends_from.map(Into::into),
             feeds_to: Arc::new(feeds_to.map_or_else(
                 crate::lend::lender::feeds::Writing::nowhere,
@@ -6424,9 +6443,9 @@ impl<S: Store> Shared<S> {
         self.read_reached_apart(&asking);
         for (ask, why) in asking.refused() {
             let shared = self.clone();
+            let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
+            said!("the secret ask from {who} wasn't put: {why}");
             tokio::spawn(async move {
-                let who = format!("{} ({})", Self::asker(&ask), ask.want.escape_debug());
-                said!("the secret ask from {who} wasn't put: {why}");
                 let of = format!("the session of the secret ask from {who}");
                 let told = [" was told it wasn't put", " can't be told it wasn't put"];
                 let told = told.map(|told| format!("{of}{told}"));
@@ -6434,6 +6453,15 @@ impl<S: Store> Shared<S> {
                     .answer_ask(&ask, &secret_asks::unasked(&why), told)
                     .await;
             });
+        }
+        // A room names its wants, so what is said of those refused is
+        // paced, with one line for the rest after those that are said.
+        for machine in asking.paced() {
+            let (machine, each) = (machine.escape_debug(), secret_asks::REFUSALS_EACH);
+            said!(
+                "more secret asks from {machine} weren't put: {each} refusals a minute \
+                 are said for a machine, so the rest wait"
+            );
         }
         for (ask, stopped) in new {
             let (shared, asking) = (self.clone(), Arc::clone(&asking));
@@ -6460,7 +6488,7 @@ impl<S: Store> Shared<S> {
                 let of = format!("the secret ask from {who}");
                 let answered = [" was answered", " can't be answered"];
                 let answered = answered.map(|answered| format!("{of}{answered}"));
-                shared.answer_ask(&ask, &line, answered).await;
+                shared.answer_kept(&asking, &ask, &line, answered).await;
             });
         }
     }
@@ -6494,6 +6522,97 @@ impl<S: Store> Shared<S> {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
+    }
+
+    /// Answers `ask` with `line` as [`Self::answer_ask`] does, but
+    /// keeps an answer its machine can't be given just then, out of
+    /// reach or its inbox refusing it ([`secret_asks::unwritten`]). It
+    /// is steered again at each word of the sessions `asking` judges,
+    /// for [`secret_asks::ANSWER_KEPT`] at most and while its session
+    /// still stands there to take it ([`secret_asks::awaited`]), which
+    /// is asked before each time it is steered again: the person
+    /// answered, and nothing asks them for that want again. The log
+    /// says once that it waits, and why one kept is let go. One that
+    /// may have been written is never steered twice, and no more are
+    /// kept for a machine at once than [`secret_asks::Asking::keeping`]
+    /// has places for.
+    async fn answer_kept(
+        &self,
+        asking: &secret_asks::Asking,
+        ask: &secret_asks::Ask,
+        line: &str,
+        said: [String; 2],
+    ) {
+        let [sent, unsent] = said;
+        let answer = secret_asks::answer(&ask.want, line);
+        let mut judged = asking.judged();
+        let kept = tokio::time::sleep(secret_asks::ANSWER_KEPT);
+        tokio::pin!(kept);
+        // Its place among those kept for its machine, once it is kept.
+        let mut keeping = None;
+        loop {
+            let failed = keeping.is_some();
+            // The person was shown who asked, so the answer is for that
+            // session, not another come to go by its address.
+            let sessions = self.lock().state.sessions();
+            if secret_asks::anothers(&sessions, ask) {
+                let address = ask.address.escape_debug();
+                said!("{unsent}: another session goes by {address} there now");
+                return;
+            }
+            // One kept is steered again only for a session that still
+            // stands there to take it, and for no longer than it is kept.
+            if failed && let Some(why) = self.kept_no_more(ask, kept.is_elapsed()) {
+                said!("{unsent}: {why}");
+                return;
+            }
+            // The person was shown the machine it asked from, so its
+            // answer is for the session there and no other.
+            let there = Some(&ask.machine[..]);
+            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+                said!("{sent}");
+                return;
+            };
+            // Only one known to have written nothing is kept, and its
+            // session may have said more while it was steered.
+            let over = self.kept_no_more(ask, kept.is_elapsed());
+            if !secret_asks::unwritten(&error) || (over.is_some() && !failed) {
+                said!("{unsent}: {error}");
+                return;
+            }
+            if let Some(why) = over {
+                said!("{unsent}: {why}");
+                return;
+            }
+            if !failed {
+                // No more are kept for a machine than it may have asks
+                // before the person, so a room can't pile them up.
+                match asking.keeping(&ask.machine) {
+                    Ok(place) => keeping = Some(place),
+                    Err(full) => {
+                        said!("{unsent}: {error}; {full}");
+                        return;
+                    }
+                }
+                said!("{unsent} yet: {error}");
+            }
+            // The watch is the asking's own, which outlives this.
+            tokio::select! {
+                _ = judged.changed() => {}
+                () = &mut kept => {}
+            }
+        }
+    }
+
+    /// Why an answer kept for `ask` is kept no longer, where it isn't,
+    /// `elapsed` saying whether its time is up. What it was kept for
+    /// may hold no more by then, so the log says this.
+    fn kept_no_more(&self, ask: &secret_asks::Ask, elapsed: bool) -> Option<&'static str> {
+        let sessions = self.lock().state.sessions();
+        if !secret_asks::awaited(&sessions, ask) {
+            return Some("its session no longer stands there to take it");
+        }
+        elapsed.then_some("it was kept an hour and its machine couldn't be given it")
     }
 
     /// Says that the secret ask from `who` was taken back, and why.
@@ -7257,6 +7376,11 @@ impl<S: Store> Shared<S> {
         here.health.clone_from(&self.health.borrow());
         here.kit = self.given_kit().and_then(start::Kit::said);
         here.fences_held = self.fences_held;
+        // Where a person works, their link's end relays an arrival as
+        // theirs, in the fence it declares; a room keeps a proven
+        // relay's where its agent fence opens nothing
+        // ([`Self::relayed_as_an_agents`]).
+        here.arrival_fence = self.keeps_an_arrivals_fence().into();
         here.holds = Some(hold::running(&self.held));
         here
     }
@@ -8070,6 +8194,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
+            Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
@@ -8097,6 +8222,7 @@ impl<S: Store> Shared<S> {
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
             Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
             Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
         }
     }
 
@@ -8435,10 +8561,12 @@ impl<S: Store> Shared<S> {
         running.sort();
         running.dedup();
         let machine = steered_to(&address, &running, only, &sessions)?;
-        if let Some(talk) = steer.talk() {
-            steer::open_talk(&self.steers, &address, talk)
-                .map_err(|error| format!("its talk didn't open here: {error}"))?;
-        }
+        // Only what a session elsewhere answers lands in its talk here,
+        // so its words still go to it; one here is told nothing, since
+        // the person would never see it take them up.
+        let unopened = steer
+            .talk()
+            .and_then(|talk| steer::open_talk(&self.steers, &address, talk).err());
         if machine != self.machine {
             // The far end of a link puts a steer in the inbox there but
             // wakes nothing, so a wake carried would only be left unread.
@@ -8448,10 +8576,23 @@ impl<S: Store> Shared<S> {
                 ));
             }
             let steered = self.asks.steer(&machine, steer.clone()).await;
-            if person && matches!(steered, Ok(Response::Steered { .. })) {
-                self.keep_word(&steer, &machine);
+            if matches!(steered, Ok(Response::Steered { .. })) {
+                // Said only once it is told, so the log never speaks of
+                // an answer to words that didn't arrive.
+                if let Some((talk, error)) = steer.talk().zip(unopened) {
+                    said!(
+                        "the talk {talk} of what {address} on {} is told didn't open here: {error}",
+                        machine.escape_debug()
+                    );
+                }
+                if person {
+                    self.keep_word(&steer, &machine);
+                }
             }
             return steered;
+        }
+        if let Some(error) = unopened {
+            return Err(format!("its talk didn't open here: {error}"));
         }
         self.keep_persons_carry(&steer, &sessions)?;
         self.steer_here(&steer, &sessions)?;
@@ -9503,7 +9644,9 @@ impl<S: Store> Shared<S> {
     /// watches when one rose.
     async fn see_fences(self) {
         let mut told = self.said.sessions.subscribe();
-        let began = Arc::new(asker::Began::default());
+        // The gathering's own, so a session either look raises is said
+        // once between them.
+        let began = Arc::clone(&self.sensing.began);
         loop {
             let looked = tokio::time::Instant::now();
             let (claims, processes, hosts, logs, began) = (
@@ -11546,6 +11689,42 @@ impl<S: Store> Shared<S> {
         asked
     }
 
+    /// `asked`, and whether it is a carried session's arrival from
+    /// `from`, the machine relaying it: word for word the start a carry
+    /// asks ([`Self::carried_back`]), and one that opens a session
+    /// ([`crate::carry::arrives`]), not the arrival of a quest's own
+    /// trees. The session it opens is told, and it ran on the machine
+    /// that sends it, whose node declared the fence it ran in there:
+    /// that node raises it only where the arrival names it exactly
+    /// ([`declaring_carried`]), so one naming `from` in other letters
+    /// isn't told, nor one whose session isn't an id's letters, as a
+    /// log's path, which pi takes for a session and no fence seen is
+    /// kept by. Here it declares at least the strictest fence it was seen
+    /// in, strict where that can't be read, and the one this node's book
+    /// says a start here ran it in, so one carried away from here and
+    /// back comes back no looser than it ran. One never seen here
+    /// declares as it was sent, unlike a reopening, which must have
+    /// ended here.
+    fn arrived_no_looser_than_it_ran(&self, from: &str, mut asked: Start) -> (Start, bool) {
+        use crate::declared::Kind;
+        let an_id = |session: &str| {
+            session
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        };
+        let names_it_exactly = crate::carry::arrives(&asked.command)
+            .is_some_and(|arrives| arrives.from == from && an_id(arrives.session));
+        let Some(session) = Self::carried_back(from, &asked).filter(|_| names_it_exactly) else {
+            return (asked, false);
+        };
+        let seen = self.fences.strictest(&session).unwrap_or(Kind::Strict);
+        asked.work.fence = declaring_at_least(asked.work.fence, Some(seen));
+        let sessions = self.lock().state.sessions();
+        let booked = self.starts.fence_of(&session, &self.machine, &sessions);
+        asked.work.fence = declaring_at_least(asked.work.fence, booked);
+        (asked, true)
+    }
+
     /// `asked` declaring at least the fence its session ran in here, where
     /// it brings one carried from here back ([`declaring_carried`]): the
     /// fence its carry was judged by, as the newest carry of it kept here
@@ -12100,6 +12279,7 @@ impl<S: Store> Shared<S> {
         // looser than it ran, as a start asked here does, so a room taking
         // a proven relay's declaration never lets it down to that.
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
+        let (asked, a_carrys_arrival) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
         let judged = judged_as(
             by,
@@ -12131,9 +12311,11 @@ impl<S: Store> Shared<S> {
         // opened any other way, or any program but pi, which may run pi
         // itself, can't be told, so its start keeps no looser fence than
         // strict. A new session of a bare pi, as a sprout or a harness's
-        // held spawn opens one, reopens nothing, so it is told too.
-        let told =
-            starts::tells_what_it_opens(&asked.command) || starts::opens_a_new_pi(&asked.command);
+        // held spawn opens one, reopens nothing, so it is told too, and
+        // so is the session a carry from the relaying machine brings.
+        let told = a_carrys_arrival
+            || starts::tells_what_it_opens(&asked.command)
+            || starts::opens_a_new_pi(&asked.command);
         let opens_nothing = self.opens_nothing();
         let room = unattended && proven && speaks && told && opens_nothing;
         let declares_looser = asked.work.fence.is_some_and(|fence| {
@@ -12193,6 +12375,22 @@ impl<S: Store> Shared<S> {
                 relay_refused(&self.machine, unattended, &judged, &why)
             }
         })
+    }
+
+    /// Whether this node could start a carried session's arrival in the
+    /// fence it declares, as it says of itself
+    /// ([`facts::Machine::arrival_fence`]): where a person works, whose
+    /// link's end relays it as theirs, and on a room that could keep a
+    /// proven relay's ([`Self::relayed_as_an_agents`]), as far as can be
+    /// told ahead of one: its agent fence opens nothing, its kernel can
+    /// prove a link's end ([`link_end::speaks_for_a_link`]), as a Mac's
+    /// can't, and the fences its sessions were seen in can be told, since
+    /// it raises every arrival to strict where they can't.
+    fn keeps_an_arrivals_fence(&self) -> bool {
+        !self.processes.is_unattended()
+            || (self.opens_nothing()
+                && matches!(self.processes.kernel(), Processes::Folder(_))
+                && self.fences.strictest("").is_ok())
     }
 
     /// Whether a session in this machine's agent fence holds nothing of
@@ -14379,8 +14577,8 @@ impl<S: Store> Shared<S> {
         let (stopping, stopped) = (self.clone(), made.clone());
         Keeping {
             book: self.book.clone(),
-            leaves: Box::new(move |at| {
-                leaving.leaves(&left, at);
+            leaves: Box::new(move |at, ends| {
+                leaving.leaves(&left, at, ends);
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
@@ -14443,7 +14641,20 @@ impl<S: Store> Shared<S> {
     /// lock, so a make booked meanwhile ([`Shared::book_for`]) forgets it
     /// after rather than finding its record stamped. The store's claim is
     /// only tried, so nothing here waits under the lock.
-    fn leaves(&self, made: &Made, at: jiff::Timestamp) -> bool {
+    ///
+    /// What waited as its links ended goes with it, and is said
+    /// ([`link::let_go_with_its_machine`]), since a machine let go
+    /// makes no next link to take it up. `ends` ends the link it has
+    /// yet, whose drop keeps what waited through it, and it is ended
+    /// here, with nothing awaited from what was kept before to the
+    /// letting go, so what the drop kept is told from the rest: where
+    /// a newer make stands, that alone goes, since it is the old
+    /// make's for sure. What links that left kept before is kept by
+    /// the machine's name alone, and may be the newer one's, so it
+    /// stays for its time.
+    fn leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) -> bool {
+        let before = self.store.take_waited(&made.machine, None);
+        ends();
         let inner = self.lock();
         let ours = inner
             .booked
@@ -14451,6 +14662,11 @@ impl<S: Store> Shared<S> {
             .is_none_or(|(place, _)| *place == made.place);
         if ours {
             store::left(&self.store, &made.machine, at);
+            self.store.keep_waited(&made.machine, before);
+            link::let_go_with_its_machine(&self.store, &made.machine, true);
+        } else {
+            link::let_go_with_its_machine(&self.store, &made.machine, false);
+            self.store.keep_waited(&made.machine, before);
         }
         drop(inner);
         ours
@@ -14983,6 +15199,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, lines, writing).await;
             return;
         }
+        if let Ok(Request::SensedWithin {
+            cell,
+            after,
+            within,
+        }) = request
+        {
+            // A cell that waits says nothing more; anything it does
+            // send, or its hanging up, ends its wait.
+            tokio::select! {
+                sensed = shared.sensed_within(cell, after, within) => {
+                    let _ = write(&mut writing, &sensed).await;
+                }
+                _ = lines.next_line() => {}
+            }
+            return;
+        }
         if let Ok(Request::Carry { machine, reopens }) = request {
             let carrier = shared.carries_hands().await;
             let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
@@ -15027,6 +15259,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
+        Ok(Request::Hypha { quest, document }) => shared.hypha(quest, document).await.into(),
         Ok(Request::Steer { address, steer }) => shared.steer(&address, &steer).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
@@ -16421,7 +16654,7 @@ mod tests {
     /// Runs a node of skiff in the work realm on `socket`, as `given`
     /// says and linked to nothing, until `stop` is dropped.
     pub(super) fn alone_with(
-        store: &Memory,
+        store: &impl Store,
         socket: &Path,
         given: Given,
     ) -> (
@@ -16540,8 +16773,19 @@ mod tests {
             worker: None,
             gates: None,
             builds: builds_of(socket),
-            secret_asks: Vec::new(),
+            secret_asks: asks_secrets_with(socket),
         }
+    }
+
+    /// The command a node on `socket` runs for each secret ask: the
+    /// script a test of those leaves beside the socket before its node
+    /// starts, as `secret-asks`, and none where it left none.
+    fn asks_secrets_with(socket: &Path) -> Vec<String> {
+        let script = fs::read_to_string(socket.with_file_name("secret-asks"));
+        let run = |script| ["/bin/sh".to_owned(), "-c".to_owned(), script];
+        script
+            .map(|script| run(script).to_vec())
+            .unwrap_or_default()
     }
 
     /// What a node on `socket` takes builds with, each place beside it: a
@@ -17788,6 +18032,316 @@ mod tests {
             None,
             "with no mark of the node's"
         );
+    }
+
+    /// A dial to a worker over a pipe: [`Piped`], its machine one a
+    /// provider lent.
+    #[derive(Clone)]
+    struct PipedToWorker(Piped);
+
+    impl Dial for PipedToWorker {
+        fn describe(&self) -> String {
+            self.0.describe()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let dialled = self.0.dial(realm);
+            async move {
+                let connection = dialled.await?;
+                Ok(Connection {
+                    worker: true,
+                    ..connection
+                })
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.0.there(words)
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.0.machine()
+        }
+    }
+
+    // Our round on what waits as a node ends a link itself (F18): the
+    // link's own tests drop a bare link, and this is the node's way to
+    // it. A worker's line leaves with a message waiting that the
+    // worker's next link won't say again, said more than a minute
+    // before, and its machine leaves the realm; the line put back,
+    // its sender's presence comes and the message is taken.
+    #[tokio::test]
+    async fn what_waits_for_a_worker_whose_line_leaves_is_taken_once_the_line_is_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let dial = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let near_store = Memory::default();
+        let keep = |named| {
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            tokio::spawn(keep_linked(
+                Arc::new(dial.clone()),
+                near_store.clone(),
+                membership,
+                (None, starting_in(dir.path()), Refusals::default()),
+                Whose::Given(named),
+                || false,
+            ))
+        };
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+        let lives = |session: &str, address: &str| {
+            let at = jiff::Timestamp::now().to_string();
+            json!({"session": session, "addresses": [address], "groups": [],
+                   "busy": true, "state": "working", "at": at})
+        };
+        let kept = |store: &Memory, session: &str| {
+            let kept = store.presences();
+            kept.iter().any(|one| one.session == session)
+        };
+
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = keep(named);
+        near_store.start_here("hub001", lives("hub001", "WCJQSG"), true);
+        comes("tern hears whom the message is for", &|| {
+            kept(&far_store, "hub001")
+        })
+        .await;
+        let said = jiff::Timestamp::now().as_millisecond() - 90_000;
+        let id = format!("{said}-SAK9FZ-1-1");
+        far_store.send_here(
+            &id,
+            json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        );
+        let waits = format!("said {id} as SAK9FZ");
+        comes("the message waits for its sender's presence", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(&waits))
+        })
+        .await;
+
+        naming.unname();
+        let linked = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("a machine no longer named has its link ended")
+            .expect("the link ends");
+        assert_eq!(linked, Linked::Unnamed);
+        assert_eq!(near_store.message(&id), None, "it waits still");
+
+        let (_naming, named) = link::discovery::naming(2);
+        let _keeping = keep(named);
+        // Our round on #893 (F22): the worker's next link says again
+        // what it said in the last minute, so only the line that the
+        // new link took up what was kept tells this from that.
+        let taken_up = "the link with tern takes up 1 of its messages that waited";
+        comes("the line put back takes up what was kept", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(taken_up) && line.contains(&id))
+        })
+        .await;
+        far_store.start_here("sak9fz", lives("sak9fz", "SAK9FZ"), true);
+        comes("it is taken once its sender's presence comes", &|| {
+            near_store.message(&id).is_some()
+        })
+        .await;
+    }
+
+    // Our round on #893 (F18, F19): the node drops a made machine's
+    // link too, as it lets the machine go, and nothing drove that
+    // with a message waiting. What the drop kept stood for its time,
+    // said to be kept for a next link that a machine let go never
+    // makes, and a machine made under its name within that time took
+    // it up as its own. It goes with the machine now, and is said.
+    // The line the link's drop says first, that it is kept, isn't
+    // asked for (our second round, F51): it holds for no longer than
+    // the call that follows it.
+    #[tokio::test]
+    async fn what_waits_for_a_made_machine_goes_with_it_as_it_is_let_go() {
+        let (near_store, id) = tern_let_go_with_one_waiting(|_| ()).await;
+        assert!(
+            line_names("tern has left the realm, let go by this node", &id),
+            "what waited goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            near_store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    // Our second round on #893 (F46): where a newer make of the name
+    // was booked while the old one's link stood, the old make's end
+    // says no leaving, and let what its dropped link kept stand too,
+    // for the newer machine's link to take up as its own. What the
+    // drop kept goes with the old make; what was kept before, by the
+    // name alone, may be the newer one's and stays.
+    #[tokio::test]
+    async fn what_an_old_makes_link_kept_goes_though_a_newer_make_stands() {
+        let earlier = "1-SAK9G3-1-1";
+        let (near_store, id) = tern_let_go_with_one_waiting(|shared| {
+            let body = json!({"id": earlier, "from": "SAK9G3", "to": ["@WCJQSG"], "text": "done"});
+            let came = tokio::time::Instant::now();
+            (shared.store).keep_waited("tern", vec![(came, earlier.to_owned(), body)]);
+            let mut newer = made_by("/nowhere/lend", "tern", a_day_out());
+            newer.place = "tern-elsewhere".to_owned();
+            shared.book_for(&newer);
+        })
+        .await;
+        let goes = "the tern that said them is let go by this node";
+        assert!(
+            line_names(goes, &id) && !line_names(goes, earlier),
+            "what the old make's link kept goes with it, and is said: {:?}",
+            crate::lines::said()
+        );
+        let kept = near_store.take_waited("tern", None).into_iter();
+        assert_eq!(
+            kept.map(|(_, id, _)| id).collect::<Vec<_>>(),
+            [earlier],
+            "and what was kept before stays, since it may be the newer make's"
+        );
+        assert_eq!(near_store.left_at("tern"), None, "which isn't held left");
+    }
+
+    // And F48: a machine that dies has no link to drop. Its link left
+    // of itself, keeping what waited, and its provider then says it
+    // is gone, so what was kept before its end goes with it too.
+    #[tokio::test]
+    async fn what_a_made_machines_links_left_goes_with_it_once_it_is_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let id = "1-SAK9FZ-1-1";
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        let came = tokio::time::Instant::now();
+        (shared.store).keep_waited("tern", vec![(came, id.to_owned(), body)]);
+        let gone = async { Linked::Gone("mycelium-gone: tern no longer exists".to_owned()) };
+        let keeps = keep_made(dial, made, keeping, Arc::new(Notify::new()), gone);
+        Box::pin(tokio::time::timeout(PATIENCE, keeps))
+            .await
+            .expect("a machine gone is let go");
+        assert!(
+            line_names("tern has left the realm, let go by this node", id),
+            "what its links left goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            shared.store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
+    }
+
+    /// Whether a line this thread's node said holds `words` and `id`.
+    fn line_names(words: &str, id: &str) -> bool {
+        let lines = crate::lines::said();
+        (lines.iter()).any(|line| line.contains(words) && line.contains(id))
+    }
+
+    /// Lets go a made worker, tern, whose link holds one message
+    /// waiting for its sender's presence, as nothing started on it,
+    /// once `first` has had its way with the node: the node's store
+    /// and the message's id.
+    async fn tern_let_go_with_one_waiting(first: impl FnOnce(&Shared<Memory>)) -> (Memory, String) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let piped = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let near_store = shared.store.clone();
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let carries = (None, starting_in(dir.path()), Refusals::default());
+        let linked = keep_linked(
+            Arc::new(piped),
+            near_store.clone(),
+            membership,
+            carries,
+            Whose::Made,
+            || false,
+        );
+        let unwanted = Arc::new(Notify::new());
+        let keeps = keep_made(dial, made, keeping, Arc::clone(&unwanted), linked);
+        let keeps = tokio::spawn(keeps);
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+
+        let at = jiff::Timestamp::now().to_string();
+        let hub = json!({"session": "hub001", "addresses": ["WCJQSG"], "groups": [],
+                         "busy": true, "state": "working", "at": at});
+        near_store.start_here("hub001", hub, true);
+        comes("tern hears whom the message is for", &|| {
+            let kept = far_store.presences();
+            kept.iter().any(|one| one.session == "hub001")
+        })
+        .await;
+        let id = format!("{}-SAK9FZ-1-1", jiff::Timestamp::now().as_millisecond());
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        far_store.send_here(&id, body);
+        comes("the message waits for its sender's presence", &|| {
+            line_names("as SAK9FZ", &format!("said {id}"))
+        })
+        .await;
+
+        first(&shared);
+        unwanted.notify_one();
+        tokio::time::timeout(PATIENCE, keeps)
+            .await
+            .expect("a machine nothing started on is let go")
+            .expect("its keeping ends");
+        (near_store, id)
     }
 
     #[tokio::test]
@@ -23689,6 +24243,7 @@ esac
             worker: Some(Worker {
                 socket: dir.join("worker").join("socket"),
                 uid: rustix::process::getuid().as_raw(),
+                says_wanted: false,
             }),
             ..given_beside(&socket, None, Some(sharing))
         };
@@ -24920,6 +25475,83 @@ esac
             one["title"] == "Fish"
         })
         .await;
+    }
+
+    // Quests looked up across links, its second step (5 December): one
+    // document of one quest is got by the name its hypha lists it under,
+    // whole or kept and why, and nothing its hypha doesn't name.
+    #[tokio::test]
+    async fn a_node_answers_one_document_of_a_quest_by_the_name_its_hypha_lists() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let quests = dir.path().join("quests");
+        let quest = quests.join("QEST-20261116-SKIFFS");
+        fs::create_dir_all(quest.join("plans")).expect("its folders");
+        fs::create_dir_all(quest.join("attachments")).expect("its folders");
+        fs::write(quest.join("README.md"), "---\nstatus: active\n---\n# Row\n")
+            .expect("its README");
+        fs::write(quest.join("attachments").join("chart.md"), "a chart").expect("a chart");
+        let plan = "# Row to Tern\n\n- [ ] push off\n";
+        fs::write(quest.join("plans").join("PLAN-20261116-ROWING.md"), plan).expect("its plan");
+        let home = quests.join("QEST-20261116-TERNS1");
+        fs::create_dir_all(&home).expect("its folder");
+        fs::write(
+            home.join("README.md"),
+            "---\ndocuments: home\n---\n# Fish\n",
+        )
+        .expect("its README");
+        let places = Places {
+            quests: quests.clone(),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().to_owned(),
+            state: dir.path().join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(places),
+        );
+        let asked = |quest: &str, document: &str| {
+            let asked = Request::Hypha {
+                quest: quest.to_owned(),
+                document: document.to_owned(),
+            };
+            ask(socket.clone(), asked)
+        };
+        let Ok(Response::Hypha(got)) =
+            asked("QEST-20261116-SKIFFS", "plans/PLAN-20261116-ROWING.md").await
+        else {
+            panic!("the node answers with the plan");
+        };
+        assert_eq!(
+            (&got.record["title"], &got.document),
+            (&json!("Row"), &crate::wire::Document::Said(plan.to_owned())),
+            "the plan comes whole with its quest's record"
+        );
+        assert_eq!(
+            asked("QEST-20261116-SKIFFS", "attachments/chart.md").await,
+            Err("the quest's hypha names no such document".to_owned()),
+            "an attachment is never sent"
+        );
+        assert_eq!(
+            asked("QEST-20261116-ABSENT", "README.md").await,
+            Err("this node holds no such quest".to_owned()),
+        );
+        let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
+            panic!("the node answers with the record alone");
+        };
+        assert_eq!(
+            (&kept.record["title"], &kept.document),
+            (
+                &json!("Fish"),
+                &crate::wire::Document::Kept(crate::wire::Kept::Home)
+            ),
+            "a quest that keeps its documents home is answered by its record"
+        );
     }
 
     // H2VYOB's lineage (2026-11-18): a cell this node started is told its
@@ -26607,6 +27239,114 @@ esac
         }
     }
 
+    // 259FDF08 (b7da977f) on #803, and #720's fix-after: nothing drove
+    // a secret ask's answer over a real link into its room's inbox, and
+    // an answer its room couldn't be given just then was dropped.
+    #[tokio::test]
+    async fn a_secret_asks_answer_lands_in_its_rooms_inbox_once_it_can() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let answers = r#"cat > /dev/null; echo '{"state":"ran"}'"#;
+        fs::write(near_socket.with_file_name("secret-asks"), answers).expect("a command");
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        // It wants two asks, one more than a session may have at once.
+        let wants = ["2026-10-29T06:00:00Z", "2026-10-29T06:01:00Z"].map(|since| {
+            let id = format!("secret-ask@{since}");
+            json!({"id": id, "kind": "secret-ask", "since": since, "asked": "{}"})
+        });
+        let wanting = |groups: &[&str]| {
+            json!({
+                "session": "0e50", "addresses": ["SAK9FZ"], "groups": groups,
+                "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242}, "wanting": wants,
+            })
+        };
+        far_store.start_here("0e50", wanting(&[]), true);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        // A file stands where kestrel's inbox for it would be made.
+        let inbox = inboxes(&far_socket).join("SAK9FZ");
+        fs::create_dir_all(inboxes(&far_socket)).expect("the inboxes are made");
+        fs::write(&inbox, "").expect("a file in its place");
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let near_store = Memory::default();
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        let who = "the secret ask from SAK9FZ on kestrel";
+        let unanswered = node_says("can't be answered yet").await;
+        assert!(
+            unanswered.starts_with(&format!("{who} can't be answered yet: ")),
+            "the answer is kept while its room can't take it: {unanswered}"
+        );
+        // What the want past its bound is told is said once and not
+        // kept: a room names its wants, and no word of the person's is
+        // lost with it.
+        let untold = node_says("06:01:00Z) can't be told it wasn't put: ").await;
+        assert!(
+            untold.contains(": its inbox refused it: "),
+            "what a refused want is told is not kept: {untold}"
+        );
+        // Its inbox can be made now, and its session says more: a group
+        // is a word a link sends at once, where a later time waits.
+        fs::remove_file(&inbox).expect("the file goes");
+        far_store.start_here("0e50", wanting(&["#asks"]), true);
+        node_says("the secret ask from SAK9FZ on kestrel was answered").await;
+        let mut sent: Vec<_> = fs::read_dir(&inbox)
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .map(|entry| {
+                let steer = fs::read_to_string(entry.path()).expect("the steer is read");
+                let steer: Value = serde_json::from_str(&steer).expect("a steer");
+                assert_eq!(steer["act"], "answer", "each is an answer: {steer}");
+                let said = |name: &str| steer[name].as_str().map(str::to_owned);
+                (said("want"), said("other"))
+            })
+            .collect();
+        sent.sort();
+        let said = |want: &str, other: &str| (Some(want.to_owned()), Some(other.to_owned()));
+        let kept = [said(
+            "secret-ask@2026-10-29T06:00:00Z",
+            r#"{"state":"ran"}"#,
+        )];
+        assert_eq!(
+            sent, kept,
+            "the answer is in its inbox there, once, and alone"
+        );
+    }
+
+    /// The first line the node says that holds `part`, once it has.
+    async fn node_says(part: &'static str) -> String {
+        // Nothing tells the test when the node says a line, so it looks
+        // again every few milliseconds until its log holds one.
+        let saying = async {
+            loop {
+                let said = crate::lines::said();
+                if let Some(line) = said.into_iter().find(|line| line.contains(part)) {
+                    return line;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let line = tokio::time::timeout(PATIENCE, saying).await;
+        line.unwrap_or_else(|_| panic!("the node says a line holding {part:?}"))
+    }
+
     #[tokio::test]
     async fn another_machines_node_starts_joins_and_steers_its_sessions_for_this_one() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -26706,6 +27446,106 @@ esac
             let stopped = node.await.expect("the node runs to its end");
             assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
+    }
+
+    // The council on #721 (round -000058 F1): a talk that couldn't
+    // open here failed a steer for a session on another machine,
+    // though only what it answers lands here.
+    #[tokio::test]
+    async fn a_steer_for_a_session_elsewhere_goes_without_a_talk_that_cant_open_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("kestrel").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["kestrel", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        let far_steers = inboxes(&far_socket);
+        let _far = alone(&far_store, "kestrel", &far_socket);
+        let dial = Piped {
+            machine: "kestrel",
+            store: far_store.clone(),
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        // One runs here too, and a file stands where the inbox of each,
+        // its talks in it, would be made here.
+        let near_store = Memory::default();
+        let here = json!({
+            "session": "1e51", "addresses": ["OAR002"],
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        near_store.start_here("1e51", here, true);
+        let near_steers = inboxes(&near_socket);
+        fs::create_dir_all(&near_steers).expect("the inboxes are made");
+        for address in ["SAK9FZ", "OAR002"] {
+            fs::write(near_steers.join(address), "").expect("a file in its place");
+        }
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        listed(near_socket.clone(), "0e50").await;
+        let said = |address: &str| Request::Steer {
+            address: address.to_owned(),
+            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        };
+        let unopened = || -> Vec<String> {
+            let said = crate::lines::said().into_iter();
+            said.filter(|line| line.contains("didn't open here"))
+                .collect()
+        };
+        // Nothing tells the near node who asks, so kestrel refuses the
+        // steer, and of words that never arrived the log says nothing.
+        let unseen = ask(near_socket.clone(), said("sak9fz")).await;
+        assert!(
+            unseen
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the machine it was asked on didn't say")),
+            "a steer as Joel nobody saw is refused across the link: {unseen:?}"
+        );
+        assert!(
+            unopened().is_empty(),
+            "it was told nothing: {:?}",
+            unopened()
+        );
+        asks_as_person(&near_socket);
+        assert_eq!(
+            ask(near_socket.clone(), said("sak9fz")).await,
+            Ok(Response::Steered {
+                machine: "kestrel".to_owned(),
+                by: None,
+                carries_on: false,
+                carries_with: false,
+            }),
+            "its words go to it there all the same"
+        );
+        let inbox = fs::read_dir(far_steers.join("SAK9FZ"))
+            .expect("kestrel's inbox for it is made")
+            .flatten()
+            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
+            .count();
+        assert_eq!(inbox, 1, "the steer is in its inbox there, once");
+        let unopened = unopened();
+        let line = "the talk t1 of what SAK9FZ on kestrel is told didn't open here: ";
+        assert!(
+            unopened.len() == 1 && unopened[0].starts_with(line),
+            "the log says once that it couldn't: {unopened:?}"
+        );
+        // One running here is told nothing without its talk, as before.
+        let refused = ask(near_socket, said("oar002")).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.starts_with("its talk didn't open here: ")),
+            "a steer for a session here fails where its talk can't open: {refused:?}"
+        );
     }
 
     #[tokio::test]
@@ -27209,8 +28049,8 @@ esac
     /// Stand-ins for nix beside the node on `socket`, in a folder that is
     /// already there: its `nix-store` fetches every path, and its `nix`
     /// finds every path signed but one naming `unsigned`, refused in
-    /// words of its own, and describes each as no content-addressed one.
-    /// Its store is made beside them.
+    /// words of its own, and describes each as no content-addressed one,
+    /// its hash `sha256-AAAA`. Its store is made beside them.
     fn stand_in_nix(socket: &Path) -> PathBuf {
         crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
         crate::stand_in::program(
@@ -27242,7 +28082,15 @@ esac
             };
             let _ = fs::remove_file(&ask);
             let next = profiles.join(".node-harness.next");
-            if std::os::unix::fs::symlink(asked.trim(), &next).is_ok() {
+            // An ask is the path and, after a space, the hash it must
+            // have, and one that names another, or none, is refused.
+            let mut words = asked.split_whitespace();
+            let (Some(path), Some("sha256-AAAA"), None) =
+                (words.next(), words.next(), words.next())
+            else {
+                return;
+            };
+            if std::os::unix::fs::symlink(path, &next).is_ok() {
                 let _ = fs::rename(&next, profiles.join("node-harness"));
             }
         })
@@ -34774,6 +35622,7 @@ esac
             worker: Some(Worker {
                 socket: worker.clone(),
                 uid,
+                says_wanted: false,
             }),
             ..bare(dir.path().join("steer"), Some(holds))
         };
@@ -34858,6 +35707,7 @@ esac
             let said = serve_workers(Some(Worker {
                 socket: socket.clone(),
                 uid: own + 1,
+                says_wanted: false,
             }))
             .map(|served| served.map(|(worker, _)| worker))
             .expect_err("it isn't served");
@@ -38426,7 +39276,10 @@ exec sleep 30 >/dev/null 2>&1
         let at = jiff::Timestamp::now();
         shared.book_for(&old);
         describes(&shared);
-        assert!(shared.leaves(&old, at), "alone, a make's end leaves");
+        assert!(
+            shared.leaves(&old, at, &mut || ()),
+            "alone, a make's end leaves"
+        );
         assert_eq!(
             shared.store.left_at("tern"),
             Some(at),
@@ -38446,7 +39299,7 @@ exec sleep 30 >/dev/null 2>&1
             "made again, tern hasn't left"
         );
         assert!(
-            !shared.leaves(&old, at),
+            !shared.leaves(&old, at, &mut || ()),
             "the old make's end, once a newer one is booked, leaves nothing"
         );
         assert_eq!(
@@ -38459,7 +39312,10 @@ exec sleep 30 >/dev/null 2>&1
             None,
             "nor is its record stamped with the old one's leaving"
         );
-        assert!(shared.leaves(&new, at), "the new make's own end leaves");
+        assert!(
+            shared.leaves(&new, at, &mut || ()),
+            "the new make's own end leaves"
+        );
     }
 
     pub(super) fn made_by(provider: &str, machine: &str, until: jiff::Timestamp) -> Made {
@@ -39398,6 +40254,171 @@ exec sleep 30 >/dev/null 2>&1
             fenced_as(&link, &given, true, agent).await,
             Some("FENCED=fence"),
             "and the agent is still held in a fence that declares no such thing"
+        );
+    }
+
+    // 4 December: a session carried to a room ended where it ran and
+    // started nowhere. A room starts strict every relay whose session it
+    // can't tell, a carry's arrival among them, and its strict fence
+    // holds no session of the agent's, so the arrival was refused once
+    // the session had ended. An arrival names its session and the
+    // machine it left, word for word as a carry asks it: relayed by that
+    // machine over a link its key proved, it keeps the agent fence it
+    // declares, as a new pi does, no looser than the session ran here.
+    #[tokio::test]
+    async fn a_room_keeps_the_fence_a_carried_sessions_arrival_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        declares_no_agent_held(&link.declared, "strict");
+        let arriving = |session: &str, from: &str, by: Option<&str>| {
+            let ordered = by.map(|by| crate::carry::Ordered {
+                by: by.to_owned(),
+                why: "to spread load".to_owned(),
+            });
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            let quest = "QEST-20261107-HARBOR";
+            let asked = crate::carry::arriving(quest, from, "skiff", &one, ordered.as_ref());
+            Start {
+                command: asked.command,
+                ..fenced.clone()
+            }
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, arriving("s-harbour", "tern", None)).await,
+            Some("FENCED=fence"),
+            "a session's arrival from the machine it left, in the agent fence declared"
+        );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("s-heron", "tern", Some("WCJQSG"))
+            )
+            .await,
+            Some("FENCED=fence"),
+            "and one an orchestrator ordered"
+        );
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                arriving("QEST-20261107-HARBOR", "tern", None)
+            )
+            .await,
+            Some("FENCED=strict"),
+            "the arrival of a quest's own trees, which opens no session, strict"
+        );
+        // Council 000038 (F10): a room's own session, saying its link
+        // was proved, speaks for no link.
+        let mut session = link.clone();
+        session.client = Some(50);
+        session.client_started = Some(500);
+        session
+            .relayed_over("tern", arriving("s-wren", "tern", None), true)
+            .await
+            .expect_err("asked by a room's own session, it starts strict");
+        let ran = ("s-crane".to_owned(), crate::declared::Kind::Strict);
+        link.fences.raise(&BTreeMap::from([ran]));
+        let mut shaped = arriving("s-wren", "tern", None);
+        shaped.command.push("one word more".to_owned());
+        for (asked, proven, what) in [
+            (arriving("s-wren", "tern", None), false, "no key proved"),
+            // Council 000038 (F1, F13): the machine it left raises its
+            // fence only where it is named exactly, so only that is told.
+            (
+                arriving("s-wren", "TERN", None),
+                true,
+                "naming the machine that relayed it in other letters",
+            ),
+            // (F14): pi takes a log's path for a session, which no fence
+            // seen is kept by.
+            (
+                arriving("logs/2026-12-04T00-00-00-000Z_s-crane.jsonl", "tern", None),
+                true,
+                "whose session is named by its log's path",
+            ),
+            (
+                arriving("s-wren", "kestrel", None),
+                true,
+                "naming another machine than relayed it",
+            ),
+            (
+                arriving("s-crane", "tern", None),
+                true,
+                "of a session seen strict here",
+            ),
+            (shaped, true, "only shaped as a carry's"),
+        ] {
+            let refused = link
+                .relayed_over("tern", asked, proven)
+                .await
+                .expect_err("it starts strict, where no agent is held");
+            assert!(
+                refused.contains("strictly fenced"),
+                "an arrival {what} is held strict: {refused}"
+            );
+        }
+    }
+
+    // A node carrying a session away can't see how the machine taking
+    // it would start its arrival, so each node says whether an arrival
+    // keeps the fence it declares there: a room that would raise it to
+    // strict, or a node from before the word, doesn't say so. Read as
+    // its realm hears it.
+    #[tokio::test]
+    async fn a_node_says_whether_a_carrys_arrival_keeps_its_fence_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let says = |link: &Shared<Memory>| {
+            let said = serde_json::to_value(link.measure()).expect("it is JSON");
+            said.get("arrives_as_declared").cloned()
+        };
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a room whose agent fence opens nothing keeps an arrival's fence"
+        );
+        // Council 000038 (F2, F18, F20): said only where the node could
+        // keep one, so a node carrying a session there isn't told a
+        // fence its arrival never gets.
+        let room = link.processes.clone();
+        link.processes = Arc::new(Processes::Listed.unattended());
+        assert_eq!(
+            says(&link),
+            None,
+            "a room whose kernel proves no link's end, as a Mac's, starts it strict"
+        );
+        link.processes = room;
+        let seen = link.fences.clone();
+        link.fences = Arc::new(fences::Seen::at(dir.path().to_owned()));
+        assert_eq!(
+            says(&link),
+            None,
+            "one that can't tell the fence a session was seen in starts it strict"
+        );
+        link.fences = seen;
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "and says so again once it can"
+        );
+        link.starts_apart = false;
+        assert_eq!(
+            says(&link),
+            None,
+            "one whose sessions run as its node's own account starts it strict"
+        );
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            says(&link),
+            Some(json!(true)),
+            "a machine a person works at starts it in the fence it declares"
         );
     }
 

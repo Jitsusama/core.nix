@@ -98,6 +98,17 @@ pub enum Request {
     /// to read and write where its node does whatever its own login's
     /// environment says: answered with [`Response::Keeps`].
     Keeps {},
+    /// One document of one quest this node's store holds, by the name
+    /// the quest's hypha lists it under: answered with
+    /// [`Response::Hypha`], the document whole or kept and why, and
+    /// refused for a quest this node doesn't hold or a document its
+    /// hypha doesn't name.
+    Hypha {
+        /// The quest's id.
+        quest: String,
+        /// The document's name, as the hypha's `documents` name it.
+        document: String,
+    },
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -321,6 +332,21 @@ pub enum Request {
         /// The count the asker has read up to, or none for all.
         #[serde(default)]
         after: u64,
+    },
+    /// As `Sensed`, held open: answered once a record of the cell's
+    /// own has moved after `after`, or with none once `within` seconds
+    /// pass; an asker that hangs up leaves the wait. An ask of its own
+    /// rather than a word more on `Sensed`, which a node that can't
+    /// wait would pass over and answer at once, as though it had
+    /// waited and nothing moved.
+    SensedWithin {
+        /// The cell's address.
+        cell: String,
+        /// The count the asker has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+        /// How long to wait for a record to move, in seconds.
+        within: u32,
     },
     /// The whole state, then each change, for as long as the client stays.
     Watch {
@@ -657,6 +683,41 @@ pub struct Started {
     pub attach: Vec<String>,
 }
 
+/// One document of one quest, as the node whose store holds it answers
+/// an ask for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hypha {
+    /// The quest's record, as the node's index holds it: its hypha.
+    pub record: serde_json::Value,
+    /// The document, or why it stays where it is.
+    pub document: Document,
+}
+
+/// A document asked of the node that holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Document {
+    /// What it says, whole and never cut.
+    Said(String),
+    /// It isn't sent, and why.
+    Kept(Kept),
+}
+
+/// Why a document stays on the node that holds it. A later node may
+/// give a reason this one doesn't know, which it reads as
+/// [`Kept::Otherwise`] rather than failing to read the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kept {
+    /// Its quest is marked to keep its documents home.
+    Home,
+    /// It holds something shaped like a token, by its name or its text.
+    Token,
+    /// It is longer than an answer may be.
+    Long,
+    /// For a reason this reader doesn't know.
+    #[serde(other)]
+    Otherwise,
+}
+
 /// The folders a node was started with, as it reads and writes them,
 /// each a whole path from the root. A later node may say more, and an
 /// asker passes over what it doesn't know.
@@ -771,6 +832,9 @@ pub enum Response {
     /// The folders the node was started with, boxed since they are larger
     /// than any answer but a machine.
     Keeps(Box<Keeps>),
+    /// The document asked for with its quest's record, boxed since a
+    /// document is larger than any other answer.
+    Hypha(Box<Hypha>),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started.
