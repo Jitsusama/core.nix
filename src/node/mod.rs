@@ -41094,6 +41094,61 @@ exec sleep 30 >/dev/null 2>&1
             theirs.join("src").join("reef"),
             "in that account's home, not the node's"
         );
+        // That home is the one this machine's records give the account
+        // its worker socket serves, found once as the node is made: here
+        // the first account they name that isn't this one and whose
+        // home is another folder than this one's, as those records and
+        // as its environment give it, so the node's own home found in
+        // its place would show.
+        let own = rustix::process::geteuid().as_raw();
+        let ours = [enters::home_of(own), std::env::home_dir()];
+        let accounts = match fs::read_to_string("/etc/passwd") {
+            Ok(accounts) => accounts,
+            Err(error) => {
+                eprintln!("proved nothing: /etc/passwd here can't be read: {error}");
+                return;
+            }
+        };
+        let another = accounts.lines().find_map(|line| {
+            let uid = line.split(':').nth(2)?.parse::<u32>().ok()?;
+            let home = enters::home_of(uid)?;
+            (uid != own && !ours.contains(&Some(home.clone()))).then_some((uid, home))
+        });
+        let Some((uid, home)) = another else {
+            eprintln!(
+                "proved nothing: /etc/passwd here names no account but this \
+                 one with a home of its own"
+            );
+            return;
+        };
+        eprintln!(
+            "account {uid}, whose home is {}, stands for the other",
+            home.display()
+        );
+        let room = dir.path().join("room");
+        fs::create_dir(&room).expect("made");
+        let given = Given {
+            worker: Some(Worker {
+                socket: room.join("worker").join("socket"),
+                uid,
+                senses: false,
+            }),
+            runs: run::Given::at(&room),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let at = (membership.hello(), room.join("node.sock"));
+        let (made, _) = Shared::of(Memory::default(), at, given, to_dial);
+        assert_eq!(made.launches_as, Some(uid), "its launcher runs them as it");
+        assert_eq!(
+            made.launches_home,
+            Some(home),
+            "a node serving another account's sessions finds that account's home"
+        );
     }
 
     /// Skiff as a room: its sessions run apart, as the account its fences'
