@@ -78,7 +78,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         body: serde_json::Map::new(),
         checked: false,
     };
-    let mut steering = std::pin::pin!(shared.asks.steer("tern", steer));
+    let mut steering = std::pin::pin!(shared.asks.steer("tern", steer.clone()));
     let steered = tokio::select! {
         biased;
         steered = heard(&mut lines) => steered,
@@ -105,6 +105,27 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         tokio::time::timeout(PATIENCE, steering).await,
         Ok(Ok(Response::Carrying)),
         "an ask that waited on the link still hears its answer"
+    );
+    // An answer said again, as one that crosses once its asker went, is
+    // dropped: the next ask is handed under the next number and hears
+    // its own.
+    said(&mut writing, &json!({"ask": 0, "reply": {"Err": "late"}})).await;
+    let mut again = std::pin::pin!(shared.asks.steer("tern", steer));
+    let next = tokio::select! {
+        biased;
+        next = heard(&mut lines) => next,
+        answered = &mut again => panic!("the link was handed no steer: {answered:?}"),
+    };
+    assert_eq!(next["ask"], json!(1), "the next ask is handed: {next}");
+    said(
+        &mut writing,
+        &json!({"ask": 1, "reply": {"Ok": "Carrying"}}),
+    )
+    .await;
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, again).await,
+        Ok(Ok(Response::Carrying)),
+        "and a late answer ends nothing on the link"
     );
     // A link that says it carries one is handed it, as it was asked.
     let newer = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
