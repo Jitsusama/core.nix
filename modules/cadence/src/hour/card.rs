@@ -88,6 +88,11 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
+    /// When a build last left this machine for a builder, and when one
+    /// last asked to and didn't, as the hour last saw: it reads the end
+    /// of the sends' record alone, which the last can leave.
+    #[serde(default)]
+    pub sends: super::measures::queues::Sent,
     /// Why what the last hour kept couldn't be read, so this hour says
     /// its hold unread, and Asked For the asks list unread rather than
     /// read against nothing seen of it. Never kept: the hour after reads
@@ -324,6 +329,7 @@ pub fn compose(
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
         cell_less: kept.cell_less.clone(),
+        sends: kept.sends,
         unread: None,
         left: false,
     };
@@ -972,22 +978,27 @@ mod tests {
                 },
             )),
             cell_less: vec!["QEST-20261205-AAAAAA".to_owned()],
+            sends: super::super::measures::queues::Sent {
+                left: Some(1_796_427_688),
+                away: Some(1_796_500_000),
+            },
             ..Kept::default()
         };
         let none_open = measure("misses", Class::Miss, 0.0, Some(0.0));
         let (_, next) = compose("06:10", &[none_open], &kept, &none());
         assert_eq!(
-            (&next.asks, &next.core_held, &next.cell_less),
-            (&kept.asks, &kept.core_held, &kept.cell_less),
-            "the hour forgot what it saw of the asks, of a hold on core's switches, or \
-             of the quests no cell ran"
+            (&next.asks, &next.core_held, &next.cell_less, next.sends),
+            (&kept.asks, &kept.core_held, &kept.cell_less, kept.sends),
+            "the hour forgot what it saw of the asks, of a hold on core's switches, of \
+             the quests no cell ran, or of when a build last left for a builder"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
-            (&read.asks, &read.cell_less),
-            (&kept.asks, &kept.cell_less),
-            "hour.json lost what the hour saw of the asks, or of the quests no cell ran"
+            (&read.asks, &read.cell_less, read.sends),
+            (&kept.asks, &kept.cell_less, kept.sends),
+            "hour.json lost what the hour saw of the asks, of the quests no cell ran, or \
+             of when a build last left for a builder"
         );
         // As an hour.json already on the machine says it, so a renamed key
         // isn't read as nothing seen by the first hour after a switch.

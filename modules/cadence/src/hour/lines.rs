@@ -187,7 +187,7 @@ mod tests {
             landed: Some(""),
             aboard: Some(&[]),
         };
-        let measures = queues::queues(&read, 1_795_262_400);
+        let measures = queues::queues(&read, 1_795_262_400, &mut queues::Sent::default());
         let shown = shown_lines(Class::Queues, &measures.iter().collect::<Vec<_>>());
         assert_eq!(
             shown,

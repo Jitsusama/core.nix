@@ -130,7 +130,7 @@ fn of_sends(sends: &str) -> Vec<Measure> {
         landed: None,
         aboard: None,
     };
-    queues(&records, NOW)
+    queues(&records, NOW, &mut Sent::default())
 }
 
 #[test]
@@ -174,9 +174,33 @@ fn unsent_line(at: i64) -> String {
     format!(r#"{{"at":{at},"on":null,"seconds":0,"status":0,"sent":null}}"#)
 }
 
+/// A line as nix-offload notes a build that asked to leave this machine
+/// and didn't, exiting `status`: 75 where no builder took it, 64 where
+/// none can.
+fn turned_away(at: i64, status: i64) -> String {
+    format!(r#"{{"at":{at},"on":null,"seconds":1800,"status":{status},"sent":null,"waited":1800}}"#)
+}
+
+/// What the sends' row says before what holds it quiet or unsent.
+const ROW: &str = "seconds waiting for a VM run's builder";
+
+/// The sends' row at `now` and whether it answers their ask, from their
+/// `record` and what the last hour `kept` of their use.
+fn sends_row(record: &str, now: i64, kept: &mut Sent) -> (String, bool) {
+    let records = Records {
+        outcomes: None,
+        sends: Some(record),
+        landed: None,
+        aboard: None,
+    };
+    let measures = queues(&records, now, kept);
+    let row = found(&measures, "sends");
+    (row.says.clone(), answered("queue:sends", &measures))
+}
+
 #[test]
 fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
-    let read = of_sends;
+    let read = |record: &str| sends_row(record, NOW, &mut Sent::default());
     // The last send of any kind left ten days ago; the lines since were
     // sent nowhere, one of them within the hour.
     let gone = [
@@ -186,13 +210,13 @@ fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
         unsent_line(NOW - 60),
     ]
     .join("\n");
-    let measures = read(&gone);
+    let measures = of_sends(&gone);
     let sent = found(&measures, "sends");
     assert_eq!(
         (sent.says.as_str(), sent.target, sent.owner.as_str()),
         (
-            "seconds waiting for a VM run's builder: none sent from here in over a week, the \
-             last 10 days ago",
+            "seconds waiting for a VM run's builder: no build sent from here in over a week, \
+             the last 10 days ago",
             None,
             KEEPER
         ),
@@ -203,51 +227,185 @@ fn sends_with_none_sent_for_longer_than_an_ask_is_given_answer_their_ask() {
         answered("queue:sends", &measures),
         "an ask of sends nothing sends any more stayed open"
     );
-    // Silent on the edge, a day past an ask's week, the sends are unsent;
-    // a second inside they are quiet, which keeps the ask, as a machine
-    // idle a weekend or one whose every send is wedged reads so.
-    let edge = read(&send(NOW - DUE - DAY, "nearby", 0));
-    assert!(
-        found(&edge, "sends").says.contains(UNSENT) && answered("queue:sends", &edge),
-        "sends silent a day past an ask's week weren't said unsent"
-    );
-    for (what, record) in [
+    // Silent on the edge, nine days: two past the week an ask is given,
+    // so a day's run has said the ask late before silence answers it.
+    assert_eq!(
+        read(&send(NOW - 9 * 86_400, "nearby", 0)),
         (
-            "silent a second less",
-            send(NOW - DUE - DAY + 1, "nearby", 0),
+            format!("{ROW}: no build sent from here in over a week, the last 9 days ago"),
+            true
         ),
-        ("silent two days", send(NOW - 2 * DAY, "vm-12", 450)),
+        "sends silent two days past an ask's week weren't said unsent, with how long"
+    );
+    // A build no builder took as long ago doesn't hold the row quiet.
+    let both = [
+        send(NOW - 12 * DAY, "vm-12", 450),
+        turned_away(NOW - 9 * 86_400, 64),
+    ]
+    .join("\n");
+    assert_eq!(
+        read(&both),
+        (format!("{ROW}{UNSENT}, the last 12 days ago"), true),
+        "a build turned away nine days ago kept the ask of sends long gone"
+    );
+    // A time as far back as a line can say leaves a span to say, not a
+    // count past what the hour can hold, nor one below nothing.
+    let far = format!(r#"{{"at":{},"on":"vm-12"}}"#, i64::MIN);
+    assert_eq!(
+        read(&far),
+        (
+            format!("{ROW}{UNSENT}, the last 106751991167300 days ago"),
+            true
+        ),
+        "a send timed before any day wasn't said unsent, or its span ran over"
+    );
+}
+
+/// Quiet keeps the ask, as a machine idle a weekend or one whose every
+/// send is wedged reads so, and the row says what holds it quiet, so an
+/// ask that stays open can be told from the card.
+#[test]
+fn quiet_sends_keep_their_ask_and_say_what_holds_them_quiet() {
+    let old = send(NOW - 10 * DAY, "vm-12", 450);
+    let untimed = r#"{"at":"2026-11-01T00:00:00Z","on":"vm-12","waited":450}"#;
+    let none = "no build sent in its record";
+    let no_time = "a send in its record has no time the hour can read";
+    for (what, record, holds) in [
+        (
+            "silent a second less than nine days",
+            send(NOW - 9 * 86_400 + 1, "nearby", 0),
+            "the last build sent 8 days ago",
+        ),
+        // Hours under two days, days from there.
+        (
+            "silent two days",
+            send(NOW - 2 * DAY, "vm-12", 450),
+            "the last build sent 2 days ago",
+        ),
+        (
+            "silent a second less than two days",
+            send(NOW - 2 * DAY + 1, "vm-12", 450),
+            "the last build sent 47 h ago",
+        ),
         // A send ahead of a clock set back says something still sends.
         (
             "sent ahead of the hour",
-            [
-                send(NOW - 10 * DAY, "vm-12", 450),
-                send(NOW + 60, "vm-12", 5),
-            ]
-            .join("\n"),
+            [old.clone(), send(NOW + 60, "vm-12", 5)].join("\n"),
+            "a send in its record is timed after this hour",
         ),
         // No send the hour can read may be a record it can't.
-        ("unread lines", "not a line\n".to_owned()),
-        ("no line", String::new()),
-        ("no send", unsent_line(NOW - 10 * DAY)),
+        ("unread lines", "not a line\n".to_owned(), none),
+        ("no line", String::new(), none),
+        ("no send", unsent_line(NOW - 10 * DAY), none),
+        ("a time that is no count", untimed.to_owned(), no_time),
+        // A writer that changed how it says a time still sends.
         (
-            "a time that is no count",
-            r#"{"at":"2026-11-01T00:00:00Z","on":"vm-12","waited":450}"#.to_owned(),
+            "an old send beside one whose time is no count",
+            [old.as_str(), untimed].join("\n"),
+            no_time,
+        ),
+        // A build no builder took is the queue at its worst, not gone.
+        (
+            "a build no builder took since the last left",
+            [old.clone(), turned_away(NOW - 3600, 75)].join("\n"),
+            "the last build sent 10 days ago, one no builder took 60 min ago",
+        ),
+        (
+            "a build no builder can take since the last left",
+            [old.clone(), turned_away(NOW - 3 * 3600, 64)].join("\n"),
+            "the last build sent 10 days ago, one no builder took 3 h ago",
+        ),
+        (
+            "one turned away a second less than nine days ago",
+            [old.clone(), turned_away(NOW - 9 * 86_400 + 1, 75)].join("\n"),
+            "the last build sent 10 days ago, one no builder took 8 days ago",
+        ),
+        (
+            "builds no builder took and none that left",
+            turned_away(NOW - 3600, 75),
+            "one no builder took 60 min ago",
+        ),
+        // One turned away before the last left says no more than it.
+        (
+            "a build turned away before the last left",
+            [
+                turned_away(NOW - 5 * DAY, 75),
+                send(NOW - 3 * DAY, "nearby", 0),
+            ]
+            .join("\n"),
+            "the last build sent 3 days ago",
         ),
     ] {
-        let measures = read(&record);
-        let sent = found(&measures, "sends");
-        assert!(
-            sent.says.ends_with(QUIET) && !answered("queue:sends", &measures),
-            "sends {what} answered the ask, or weren't said quiet: {sent:?}"
+        assert_eq!(
+            sends_row(&record, NOW, &mut Sent::default()),
+            (format!("{ROW}{QUIET}, {holds}"), false),
+            "sends {what} answered the ask, or didn't say what holds them quiet"
         );
     }
-    // A time as far back as a line can say leaves a span to say, not a
-    // count past what the hour can hold.
-    let far = format!(r#"{{"at":{},"on":"vm-12"}}"#, i64::MIN);
-    assert!(
-        found(&read(&far), "sends").says.contains(UNSENT),
-        "a send timed before any day wasn't said unsent"
+}
+
+/// The hour reads only the end of the sends' record, which a busy
+/// machine's last send leaves before it is nine days old.
+#[test]
+fn the_hour_keeps_when_the_sends_were_last_used_past_what_it_reads() {
+    let mut kept = Sent::default();
+    let first = [
+        turned_away(NOW - 6 * DAY, 75),
+        send(NOW - 5 * DAY, "vm-12", 450),
+        send(NOW + 60, "nearby", 0),
+    ]
+    .join("\n");
+    sends_row(&first, NOW, &mut kept);
+    let seen = Sent {
+        left: Some(NOW - 5 * DAY),
+        away: Some(NOW - 6 * DAY),
+    };
+    assert_eq!(
+        kept, seen,
+        "the hour didn't keep when a build last left and when one was last turned away, \
+         or kept one timed after it"
+    );
+    // Later hours read a record whose end holds neither any more.
+    let end = unsent_line(NOW + 3 * DAY);
+    assert_eq!(
+        sends_row(&end, NOW + 4 * DAY - 1, &mut kept),
+        (
+            format!("{ROW}{QUIET}, the last build sent 8 days ago"),
+            false
+        ),
+        "a send that had left the read wasn't known a second before nine days"
+    );
+    assert_eq!(
+        sends_row(&end, NOW + 4 * DAY, &mut kept),
+        (format!("{ROW}{UNSENT}, the last 9 days ago"), true),
+        "a send that had left the read kept its ask open for good"
+    );
+    // An older read moves nothing back, and an unread record nothing.
+    sends_row(&send(NOW - 20 * DAY, "nearby", 0), NOW, &mut kept);
+    let unread = Records {
+        outcomes: None,
+        sends: None,
+        landed: None,
+        aboard: None,
+    };
+    let _ = queues(&unread, NOW, &mut kept);
+    assert_eq!(
+        kept, seen,
+        "an older read, or a record unread, lost what the hour kept"
+    );
+    // What was kept under a clock since set back still says one sends.
+    let mut ahead = Sent {
+        left: Some(NOW + 3600),
+        away: None,
+    };
+    assert_eq!(
+        sends_row(&unsent_line(NOW - 60), NOW, &mut ahead),
+        (
+            format!("{ROW}{QUIET}, a send in its record is timed after this hour"),
+            false
+        ),
+        "a send kept from a clock since set back answered the ask, or gave a span below \
+         nothing"
     );
 }
 
@@ -325,7 +483,7 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
         landed: Some(""),
         aboard: Some(&[]),
     };
-    let measures = queues(&records, NOW);
+    let measures = queues(&records, NOW, &mut Sent::default());
     assert_eq!(measures.len(), 4, "every queue has its line: {measures:?}");
     let walks = found(&measures, "world-walks");
     assert_eq!(
@@ -370,7 +528,8 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
                 aboard: None,
                 ..records
             },
-            NOW
+            NOW,
+            &mut Sent::default()
         )
         .iter()
         .any(|m| m.key == "queue:trains" && m.says.ends_with(UNREAD)),
@@ -410,6 +569,7 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
                 ..records
             },
             NOW,
+            &mut Sent::default(),
         );
         let builds = found(&read, "builds");
         assert!(
@@ -425,6 +585,7 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
             ..records
         },
         NOW,
+        &mut Sent::default(),
     );
     let sent = found(&sent, "sends");
     assert!(
@@ -530,7 +691,10 @@ fn every_queue_the_card_reads_is_one_the_definition_of_good_is_checked_against()
         landed: Some(""),
         aboard: Some(&[]),
     };
-    let read: Vec<String> = queues(&read, NOW).into_iter().map(|m| m.key).collect();
+    let read: Vec<String> = queues(&read, NOW, &mut Sent::default())
+        .into_iter()
+        .map(|m| m.key)
+        .collect();
     let all: Vec<String> = ALL.iter().map(|q| format!("{QUEUE}{}", q.key)).collect();
     assert_eq!(
         read, all,
