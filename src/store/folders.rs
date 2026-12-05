@@ -245,8 +245,8 @@ struct Counted {
     /// Whether the next presence read is refused by permission, as a
     /// file this account may not open is.
     refusing_shut: std::sync::atomic::AtomicBool,
-    /// The presence file each read of which fails, and how, for as long
-    /// as it is named here.
+    /// The presence files each read of which fails, by how their names
+    /// start, and how, for as long as that is named here.
     failing: Mutex<Option<(String, io::ErrorKind)>>,
     /// Each read tried of the file `failing` names.
     tried: AtomicU64,
@@ -317,7 +317,9 @@ impl Counted {
     /// it fail, counting the try.
     fn fails(&self, name: &str) -> Option<io::ErrorKind> {
         let failing = self.failing.lock().unwrap_or_else(PoisonError::into_inner);
-        let (_, kind) = failing.as_ref().filter(|(named, _)| named == name)?;
+        let (_, kind) = failing
+            .as_ref()
+            .filter(|(named, _)| name.starts_with(named.as_str()))?;
         self.tried.fetch_add(1, Ordering::Relaxed);
         Some(*kind)
     }
@@ -3717,12 +3719,119 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn files_that_fail_together_are_not_given_up_and_one_rewritten_still_is() {
+        // Proves the bound is for one file's own failure. A cause many
+        // files share, as a want of descriptors is, would otherwise read
+        // every session that wrote meanwhile as gone in a reading that
+        // says it is whole. And the half minute is counted from a file's
+        // first failure, since a live session rewrites its own that often
+        // and counting from each change would never reach it.
+        let put = |store: &Folders, session: &str, title: &str| {
+            store
+                .put_presence(
+                    session,
+                    "tern",
+                    &json!({"session": session, "title": title}),
+                )
+                .expect("kept");
+        };
+        let fails = |store: &Folders, start: &str| {
+            *store.counted.failing.lock().expect("the knob") =
+                Some((start.to_owned(), io::ErrorKind::Other));
+        };
+        let short = read_as(&["s-near"], false);
+        let (_dir, one) = store();
+        put(&one, "s-near", "first");
+        put(&one, "s-bad", "first");
+        fails(&one, "s-bad.json");
+        let start = Instant::now();
+        assert_eq!(scanned(&one, start, 0), short, "short while it may pass");
+        put(&one, "s-bad", "written again");
+        assert_eq!(scanned(&one, start, 20), short, "and as it is rewritten");
+        assert_eq!(
+            scanned(&one, start, 31),
+            read_as(&["s-near"], true),
+            "given up half a minute from its first failure, not its last change"
+        );
+        let named = said_with("read as none");
+        assert_eq!(named, 1, "and named");
+        let (_dir, two) = store();
+        for session in ["s-near", "s-bad", "s-bad-too"] {
+            put(&two, session, "first");
+        }
+        fails(&two, "s-bad");
+        assert_eq!(scanned(&two, start, 0), short, "short while they may pass");
+        assert_eq!(
+            scanned(&two, start, 31),
+            short,
+            "two that fail together are not given up: the cause isn't one file's"
+        );
+        assert_eq!(scanned(&two, start, 95), short, "however long it lasts");
+        assert_eq!(said_with("read as none"), named, "and neither is named");
+    }
+
+    #[tokio::test]
+    async fn a_presence_that_flips_is_named_no_faster_than_a_bound() {
+        // Proves a session, which writes its own presence and may refuse
+        // the node its file and allow it again, can't set how fast the
+        // node's log grows: a file given up is named once each time, so
+        // the naming is held to twelve lines a minute, and one left
+        // unnamed is named at a later try.
+        let (_dir, store) = store();
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        let shuts = |shut: bool| {
+            *store.counted.failing.lock().expect("the knob") =
+                shut.then(|| ("s-bad.json".to_owned(), io::ErrorKind::PermissionDenied));
+        };
+        let start = Instant::now();
+        for flip in 0..40 {
+            for shut in [true, false] {
+                shuts(shut);
+                store
+                    .put_presence(
+                        "s-bad",
+                        "tern",
+                        &json!({"session": "s-bad", "flip": flip, "shut": shut}),
+                    )
+                    .expect("written again");
+                let read = if shut {
+                    vec!["s-near"]
+                } else {
+                    vec!["s-bad", "s-near"]
+                };
+                assert_eq!(scanned(&store, start, 0), read_as(&read, true));
+            }
+        }
+        let named = || said_with("couldn't read the presence s-bad.json");
+        assert_eq!(
+            named(),
+            12,
+            "forty refusals in a minute name it twelve times"
+        );
+        shuts(true);
+        store
+            .put_presence(
+                "s-bad",
+                "tern",
+                &json!({"session": "s-bad", "flip": "last"}),
+            )
+            .expect("written again");
+        assert_eq!(scanned(&store, start, 1), read_as(&["s-near"], true));
+        assert_eq!(named(), 12, "given up unnamed within the minute");
+        assert_eq!(scanned(&store, start, 61), read_as(&["s-near"], true));
+        assert_eq!(named(), 13, "and named at its next try, a minute on");
+    }
+
+    #[tokio::test]
     async fn a_presence_this_account_may_not_open_is_read_as_none_until_it_changes() {
-        // Proves a presence refused by permission, which only a change to
-        // its file mends, is kept as no presence until its stamp moves
+        // Proves a presence refused by permission is kept as no presence
         // rather than tried at every reading, and said once by its file:
         // the readings that leave it out are whole, so one file the node
         // may not open never has a reader take every session as untold.
+        // Its file as it was, it is tried only each half minute, which
+        // this test never reaches; changed, it is read at once.
         let (_dir, store) = store();
         let _changes = store.changes().expect("the store tells its changes");
         let holds = |reading: &Reading| -> Vec<String> {
