@@ -150,11 +150,15 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
 }
 
 /// Ends the session held as `id` in `dir` as [`end`] does, but only one
-/// that stands parked, with no wake said beside it ([`wake`]), as it
-/// is read here, last: whoever judged it parked did so earlier, and
-/// whatever writes beside a hold wakes it. None where it is kept. One
-/// woken after this read is still ended, its holder ending the program
-/// it just started.
+/// that stands parked, with no wake standing beside it ([`wake`]), as
+/// it is read here, last: whoever judged it parked did so earlier.
+/// None where it is kept. Only a wake not yet taken keeps it: a holder
+/// takes one within a second and its record says parked until the
+/// program it starts has had its turn, and a key or a steer wakes one
+/// with no file at all. One woken so, or after this read, is still
+/// ended: a holder told to end before its program started starts
+/// none, and a program just started goes as its holder ends it or as
+/// its terminal goes.
 ///
 /// # Errors
 ///

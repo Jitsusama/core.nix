@@ -802,6 +802,19 @@ fn lapsed_lines(
         .collect()
 }
 
+/// Whether `machine` holds `session`, as a carry's hold here waits on:
+/// the one presence the node keeps of the session, among `sessions`,
+/// stands on that machine, and its node says a holder there keeps it,
+/// which its link writes into the presence it carries. A presence
+/// alone is its session's word; that a holder keeps whoever said it is
+/// its node's. One on any other machine, or back on this one, is
+/// that one presence, so it holds nothing there.
+fn held_on(sessions: &[Session], session: &str, machine: &str) -> bool {
+    sessions
+        .iter()
+        .any(|one| one.id == session && stands(one) && one.machine == machine && one.held.is_some())
+}
+
 /// Whether `session` stands where a carry reaches it: running, or parked
 /// to read its inbox as it wakes.
 fn stands(session: &Session) -> bool {
@@ -6627,15 +6640,18 @@ impl<S: Store> Shared<S> {
     /// this machine holds the session until the other does. Only where
     /// no person works, each session's newest carry alone, as its line
     /// names the hold (`held`). The other machine holds it once the
-    /// session wrote here that it left, that machine's node says a
-    /// holder there keeps it, and it stands nowhere else
-    /// ([`Self::held_on`]); one refused or back keeps its hold. So does
-    /// one whose program runs: the look passes it over, and the end,
-    /// run off the node's loop, reads it again and keeps one woken
-    /// since (`hold::end::end_parked`). A look says each hold it lets
-    /// go, and starts no second end of one being let go, nor of one
-    /// that couldn't be, which is said once and left to `holds <id>
-    /// end`.
+    /// session wrote here that it left and the one presence the node
+    /// keeps of it is that machine's, its node saying a holder there
+    /// keeps it ([`held_on`]); one refused or back keeps its hold. So
+    /// does a hold another session stands in here, since a hold
+    /// outlives a conversation and the line names it as it was when
+    /// the carry was ordered, and one whose program runs: the look
+    /// passes it over, and the end, run off the node's loop, reads it
+    /// again and keeps one that no longer says parked or has a wake
+    /// beside it (`hold::end::end_parked`). A look says each hold it
+    /// lets go, and starts no second end of one being let go, nor of
+    /// one that couldn't be, which is said once and left to `holds
+    /// <id> end`.
     fn let_go_carried(&self) {
         if !self.processes.is_unattended() {
             return;
@@ -6644,16 +6660,18 @@ impl<S: Store> Shared<S> {
         if !holds.iter().any(|one| one.parked) {
             return;
         }
+        let sessions = self.lock().state.sessions();
         for carry in settle::newest_each(self.carries_looked_at()) {
             let (id, to) = (carry.said("held"), carry.said("to"));
             let parked = holds.iter().any(|one| one.parked && one.id == id);
-            if !parked || carry.said("from") != self.machine {
+            let stood_in = sessions.iter().any(|one| {
+                stands(one) && one.machine == self.machine && one.held.as_deref() == Some(id)
+            });
+            if !parked || stood_in || carry.said("from") != self.machine {
                 continue;
             }
             let mut seen = self.handed(&carry);
-            seen.runs_on = self
-                .held_on(carry.said("session"), to)
-                .then(|| to.to_owned());
+            seen.runs_on = held_on(&sessions, carry.said("session"), to).then(|| to.to_owned());
             let arrived = kept::standing(&carry, &seen) == kept::State::Arrived;
             // Remembered last, so only a hold let go is.
             if !(arrived && seen.left && self.letting_go().insert(id.to_owned())) {
@@ -6700,27 +6718,6 @@ impl<S: Store> Shared<S> {
             }
         }
         self.letting_go().remove(id);
-    }
-
-    /// Whether `machine` holds `session`, as a carry's hold here waits
-    /// on: that machine's node says a holder there keeps it, which its
-    /// link writes into the presence it carries, and no presence of the
-    /// session stands on any other machine, this one among them. A
-    /// presence alone is its session's word; the holder is its node's.
-    fn held_on(&self, session: &str, machine: &str) -> bool {
-        let sessions = self.lock().state.sessions();
-        let mut its = sessions.iter().filter(|one| {
-            let named = one
-                .presence
-                .get("session")
-                .and_then(serde_json::Value::as_str);
-            stands(one) && named.unwrap_or(&one.id) == session
-        });
-        let mut held = false;
-        its.all(|one| {
-            held |= one.held.is_some();
-            one.machine == machine
-        }) && held
     }
 
     /// Tells the session at `address`, wherever it runs now, what settling

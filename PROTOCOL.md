@@ -4237,17 +4237,25 @@ program ended, and this machine holds the session until the other
 does. At each look the node lets go, as `holds <id> end` does, each
 hold named by a session's newest carry from here that stands parked
 once the machine it went `to` holds that session, and says so in
-its log. That machine holds it once three things are so: the session
-wrote its done file here since the carry was ordered; that machine's
-node says a holder there keeps it, which its link writes into the
-presence it carries as `heldAs`; and no presence of the session
-stands on any other machine, this one among them. A presence alone
-is its session's word, so it lets no hold go. One refused or back
-keeps its hold, as does one whose program runs: the look passes it
-over, and the end reads the hold again as it starts and keeps one
-whose record no longer says parked, or beside which a wake is said,
-saying so. One woken after that read is ended with the program it
-just started, as its session is held elsewhere. A hold being let go
+its log. That machine holds it once two things are so: the session
+wrote its done file here since the carry was ordered; and the one
+presence this node keeps of the session stands on that machine,
+whose node says a holder there keeps it, which its link writes into
+the presence it carries as `heldAs`. A presence alone is its
+session's word, so it lets no hold go, and one on any other machine,
+or back on this one, is all the node sees of the session, so neither
+does it. One refused or back keeps its hold, as does a hold another
+session stands in here, running or parked, and one whose program
+runs: the look passes it over, and the end reads the hold again as
+it starts and keeps one whose record no longer says parked, or
+beside which a wake stands, saying so; while that wake stands each
+look says both lines again. Only a wake not yet taken keeps a hold:
+its holder takes one within a second, its record says parked until
+the program it starts has had its turn, and a key or a steer wakes
+one with no file. One woken so, or after that read, is ended all
+the same, as its session is held elsewhere: a holder told to end
+before its program started starts none, and a program just started
+goes as its holder ends it or as its terminal goes. A hold being let go
 is not ended a second time, and one that couldn't be ended is said
 once and left to `mycelium holds <id> end`, until the node starts
 again. A carry whose line names no hold lets none go: the person's
