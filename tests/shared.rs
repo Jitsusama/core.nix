@@ -159,6 +159,11 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
         );
         assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
         let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert_eq!(
+            said.contains("stays given to skiff to write"),
+            more.is_empty() && line["writing"] == "given",
+            "a share that names no writing says where it leaves a machine writing: {said}"
+        );
         (line, said.contains("only to read from now"))
     };
 
