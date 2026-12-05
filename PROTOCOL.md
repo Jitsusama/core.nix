@@ -437,8 +437,10 @@ same code, each line a JSON value:
    once a minute by each node, in one finding, and of every line:
    its lines judged at one look are told together, the finding's
    `re` the first of them, and those judged within the minute after
-   are held with their reasons and told together once it is up,
-   whether or not the sender says more. A finding names eight lines
+   are held and told together once it is up, whether or not the
+   sender says more. A held line is judged again as it is told, so
+   one a session came to answer meanwhile is told of to nobody. A
+   finding names eight lines
    and counts the rest. A line that ends at two nodes is told of by
    each. A node watches 1,024 lines at once and paces 256 senders;
    a line past either is told of to nobody, and the node's log says

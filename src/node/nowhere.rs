@@ -57,6 +57,8 @@
 //! once a minute, in one finding: its lines judged at one look are
 //! told together, and those judged within the minute after are held
 //! and told together once it is up, whether or not it says more. A
+//! held line is judged again as it is told, so one a session came to
+//! answer meanwhile is not told of. A
 //! finding names [`TOLD_MOST`] lines and counts the rest. A line
 //! passed over at either bound is counted, and the node's log says
 //! how many at its next look.
@@ -142,29 +144,28 @@ pub(super) struct Line {
     stood: Option<Vec<bool>>,
 }
 
-/// A line that reached nobody: its id, each address it names and why
-/// it reached none there.
+/// A line that reached nobody, and why it reached none at each
+/// address it names.
 #[derive(Debug)]
 struct Reached {
-    id: String,
-    to: Vec<String>,
+    line: Line,
     whys: Vec<String>,
 }
 
 /// When a sender was last told, and its lines that reached nobody
-/// since: those held to be named in its next telling, and how many
-/// more than a telling names.
+/// since: those held to be judged again and named in its next
+/// telling, and how many more than a telling names.
 #[derive(Debug)]
 struct Paced {
     told: Instant,
-    held: Vec<Reached>,
+    held: Vec<Line>,
     more: usize,
 }
 
 impl Paced {
-    /// Holds `lines` for the next telling, the first [`TOLD_MOST`] by
-    /// name and the rest as a count.
-    fn hold(&mut self, lines: Vec<Reached>) {
+    /// Holds `lines` for the next telling, the first [`TOLD_MOST`] to
+    /// be named and the rest as a count.
+    fn hold(&mut self, lines: impl IntoIterator<Item = Line>) {
         for line in lines {
             if self.held.len() < TOLD_MOST {
                 self.held.push(line);
@@ -344,9 +345,10 @@ fn maybe_read(whys: &[String]) -> bool {
     whys.iter().any(|why| why == ENDED_SINCE)
 }
 
-/// Each address `line` names and why it reached none there.
-fn each_why(line: &Reached) -> String {
-    let each: Vec<String> = (line.to.iter().zip(&line.whys))
+/// Each address the line of `reached` names and why it reached none
+/// there.
+fn each_why(reached: &Reached) -> String {
+    let each: Vec<String> = (reached.line.to.iter().zip(&reached.whys))
         .map(|(to, why)| format!("@{to}: {why}"))
         .collect();
     each.join("; ")
@@ -377,7 +379,7 @@ fn telling(
         String::new()
     } else {
         let rest: Vec<String> = (rest.iter())
-            .map(|line| format!("{} ({})", line.id, each_why(line)))
+            .map(|reached| format!("{} ({})", reached.line.id, each_why(reached)))
             .collect();
         format!(
             " Nor have these lines of yours a session to answer them: {}.",
@@ -399,10 +401,10 @@ fn telling(
             "Your line {} {reached}. {}. {here} keeps it, and a link sends it on if a \
              session where it leads comes to answer to that address within the hour.\
              {rest}{more}",
-            first.id,
+            first.line.id,
             each_why(first),
         ),
-        re: Some(first.id.clone()),
+        re: Some(first.line.id.clone()),
         realm: None,
         proposes: false,
     })
@@ -446,7 +448,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 continue;
             };
             let shared = self.clone();
-            if let Err(error) = tokio::task::spawn_blocking(move || shared.look(&due)).await {
+            if let Err(error) = tokio::task::spawn_blocking(move || shared.look(due)).await {
                 said!("mycelium: lines that reached nobody couldn't be judged: {error}");
             }
         }
@@ -489,26 +491,45 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Looks at the watched lines, away from the node's thread: notes
     /// of each not looked at before whom it names that stands here
-    /// ([`Self::note_standing`]), and judges each of `due`
-    /// ([`Self::tell_of`]). Neither is done by presences that read
-    /// short, which say nothing of the sessions they leave out. Then
-    /// tells each sender what was held for it a minute
-    /// ([`Self::tell_held`]), which was judged as it came due.
-    fn look(&self, due: &[Line]) {
+    /// ([`Self::note_standing`]), and judges each of `due`, after
+    /// each line held a minute for its sender, which is judged again
+    /// ([`Self::tell_of`]). None of it is done by presences that read
+    /// short, which say nothing of the sessions they leave out: what
+    /// is due then is told of to nobody, and what is held stays held
+    /// for the next look.
+    fn look(&self, due: Vec<Line>) {
         let reading = self.store.reading_away();
-        if reading.whole {
-            self.note_standing(&reading.presences);
+        if !reading.whole {
             if !due.is_empty() {
-                self.tell_of(due, &reading.presences);
+                said!(
+                    "mycelium: {} lines kept a minute are told of to nobody, as the \
+                     presences read short",
+                    due.len()
+                );
             }
-        } else if !due.is_empty() {
-            said!(
-                "mycelium: {} lines kept a minute are told of to nobody, as the presences \
-                 read short",
-                due.len()
-            );
+            return;
         }
-        self.tell_held();
+        self.note_standing(&reading.presences);
+        let mut lines = self.take_held();
+        lines.extend(due);
+        if !lines.is_empty() {
+            self.tell_of(lines, &reading.presences);
+        }
+    }
+
+    /// Takes the lines held for each sender last told [`ONCE_EVERY`]
+    /// ago or more, to be judged again and told of, whether or not
+    /// their sender said another.
+    fn take_held(&self) -> Vec<Line> {
+        let now = Instant::now();
+        let mut watched = self
+            .nowhere
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let owing = (watched.paced.values_mut()).filter(|paced| paced.owes(now));
+        owing
+            .flat_map(|paced| std::mem::take(&mut paced.held))
+            .collect()
     }
 
     /// Notes, of each watched line not looked at before, which of the
@@ -526,19 +547,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
     }
 
-    /// Judges each of `due` by `presences`, and tells the sender of
+    /// Judges each of `lines` by `presences`, and tells the sender of
     /// one that reached nobody: no link sent it on, it is none that
     /// stays on this machine, and none it names is answered to here,
     /// holds it already or lies past a link this node doesn't run
     /// ([`why`]). A sender's lines are told together, in the order
-    /// they came. One whose far ends the store can't say is passed
+    /// given. One whose far ends the store can't say is passed
     /// over, and so said.
-    fn tell_of(&self, due: &[Line], presences: &[Presence]) {
+    fn tell_of(&self, lines: Vec<Line>, presences: &[Presence]) {
         let own = self.store.claimed_here();
         let apart_until = self.store.apart_until();
         let mut unsaid = 0;
-        let mut senders: Vec<(&str, Vec<Reached>)> = Vec::new();
-        for line in due {
+        let mut senders: Vec<(String, Vec<Reached>)> = Vec::new();
+        for line in lines {
             let Some(far) = self.store.far_has(&line.id) else {
                 unsaid += 1;
                 continue;
@@ -562,18 +583,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             let Some(whys) = whys else {
                 continue;
             };
-            let reached = Reached {
-                id: line.id.clone(),
-                to: line.to.clone(),
-                whys,
-            };
             match senders.iter_mut().find(|(from, _)| *from == line.from) {
-                Some((_, lines)) => lines.push(reached),
-                None => senders.push((&line.from, vec![reached])),
+                Some((_, lines)) => lines.push(Reached { line, whys }),
+                None => senders.push((line.from.clone(), vec![Reached { line, whys }])),
             }
         }
         for (from, lines) in senders {
-            self.tell_sender(from, lines);
+            self.tell_sender(&from, lines);
         }
         if unsaid > 0 {
             said!(
@@ -583,14 +599,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
     }
 
-    /// Tells `from` that its `lines` reached nobody, unless it was
-    /// told within [`ONCE_EVERY`], when they are held for its next
-    /// telling instead, which takes what was held before them along.
-    /// A sender with no seat among [`SENDERS_MOST`] is told nothing,
-    /// and its lines are counted for the log.
-    fn tell_sender(&self, from: &str, lines: Vec<Reached>) {
+    /// Tells `from` that its `lines` reached nobody, the first
+    /// [`TOLD_MOST`] by name, unless it was told within
+    /// [`ONCE_EVERY`], when they are held for its next telling
+    /// instead. A sender with no seat among [`SENDERS_MOST`] is told
+    /// nothing, and its lines are counted for the log.
+    fn tell_sender(&self, from: &str, mut lines: Vec<Reached>) {
         let now = Instant::now();
-        let (lines, more) = {
+        let more = {
             let mut watched = self
                 .nowhere
                 .lock()
@@ -607,40 +623,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 held: Vec::new(),
                 more: 0,
             });
-            paced.hold(lines);
             if seated && since(paced) < ONCE_EVERY {
+                paced.hold(lines.into_iter().map(|reached| reached.line));
                 return;
             }
             paced.told = now;
-            (
-                std::mem::take(&mut paced.held),
-                std::mem::take(&mut paced.more),
-            )
+            std::mem::take(&mut paced.more) + lines.len().saturating_sub(TOLD_MOST)
         };
+        lines.truncate(TOLD_MOST);
         self.tell(from, &lines, more);
-    }
-
-    /// Tells each sender the lines held for it since it was last told
-    /// ([`ONCE_EVERY`] ago or more), whether or not it said another.
-    fn tell_held(&self) {
-        let now = Instant::now();
-        let owed: Vec<(String, Vec<Reached>, usize)> = {
-            let mut watched = self
-                .nowhere
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let owing = (watched.paced.iter_mut()).filter(|(_, paced)| paced.owes(now));
-            owing
-                .map(|(from, paced)| {
-                    paced.told = now;
-                    let held = std::mem::take(&mut paced.held);
-                    (from.clone(), held, std::mem::take(&mut paced.more))
-                })
-                .collect()
-        };
-        for (from, lines, more) in owed {
-            self.tell(&from, &lines, more);
-        }
     }
 
     /// Says to `from`, in one finding, that its `lines` reached
@@ -658,8 +649,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             );
             return;
         }
-        for line in lines {
-            let reached = if maybe_read(&line.whys) {
+        for Reached { line, whys } in lines {
+            let reached = if maybe_read(whys) {
                 "has no session left to answer it"
             } else {
                 "reached nobody"
@@ -667,7 +658,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             said!(
                 "mycelium: told {from} that its line {} {reached}: {}",
                 line.id,
-                line.whys.join("; ")
+                whys.join("; ")
             );
         }
         if more > 0 {
