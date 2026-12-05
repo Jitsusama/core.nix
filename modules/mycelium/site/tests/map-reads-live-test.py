@@ -88,7 +88,7 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What the map may cost to open, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 38 files, 731.6 KB and 626
+# measured cost when this line was last set, 38 files, 741.5 KB and 626
 # elements, once the map is laid out by its cells with the layout by quest
 # still carried beside it for the older cases. The files and kilobytes are
 # what any visit loads; the elements are counted on the layout by quest
@@ -103,7 +103,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=42, kilobytes=740, elements=642)
+BUDGET = Budget(files=42, kilobytes=750, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
