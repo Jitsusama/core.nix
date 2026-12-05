@@ -239,7 +239,8 @@ fn goes_on(words: &str) -> bool {
         (at > 0 && bytes[at - 1] == b'>') || bytes.get(at + 1).is_some_and(|next| *next == b'>')
     };
     words.contains([';', '|', '\n', '`'])
-        || ["$(", "<(", ">("]
+        // REDMUT
+        || ["$(", ">("]
             .iter()
             .any(|opens| words.contains(*opens))
         || bytes
