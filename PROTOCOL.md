@@ -4927,7 +4927,7 @@ what it is.
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
 `{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
-`"cloud"` or `"trees"`,
+`{"other": name}`, `"cloud"` or `"trees"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
@@ -4936,7 +4936,10 @@ and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
 hasn't said one where it says no kit, nor has a machine not yet made;
 it has `cores`, a count of one or more, where that many of its cores
-are free, as below); the
+are free, as below; it is `other` where it is any machine but the one
+named, which no machine not yet made is shown to be, so none is made
+for it, and that need is met where the work is placed and never asked
+of the machine chosen); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -5016,7 +5019,8 @@ run just placed against its machine: every run placed until the
 machine's room next says its runs in hand reads the same cores free.
 Several placed together may so all be sent to the last cores of one
 machine, whose queue takes what fits and turns the rest away, and one
-asked again at once may be sent there again.
+asked again at once may be sent there again unless it asks for another
+machine, as `mycelium run` does (`"Run"`, below).
 
 A machine carries the taints its configuration
 declares, and while they last, `on-battery`, `memory-pressure` (past
@@ -7039,6 +7043,30 @@ HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
+
+A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
+asker as turned away by the machine it was sent to, as a machine's
+queue turns away a run past its cores. Where its work needs `cores`
+and no machine by name, `mycelium run` asks the node again, the work
+now needing `{"other": machine}` for each machine that turned it away
+beside what its asker said, and says so on its standard error, a line
+each; a run that needs no cores was sent nowhere for them, one that
+only prefers them would go on to machines that never said them free,
+and a machine the asker named has no second, so each ends 75 as it
+ended. A program that itself exits 75 is asked again the same way, so
+it starts once on each machine that says the cores free, and whatever
+it wrote before then is already printed: a command run so must be safe
+to start more than once, and its asker names a machine to have it
+asked once. Nothing of the asker's is lost by asking again: a run
+reads no input. Nothing waits between one asking and the next. It ends
+as the first run that ends any other way ended, which is 255 where the
+next machine couldn't run it. It ends 75, so its asker may ask again
+later, once the node asked again answers anything but a machine that
+hasn't turned it away: with a refusal, said in the node's own words
+after each machine that turned it away, whether or not it is of
+placement; or with a machine that already did, as a node too old to
+read `other` sends it, which is then run there a second time and no
+third. A run the node never sent anywhere still ends 255.
 
 A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
