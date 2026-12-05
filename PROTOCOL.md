@@ -7239,11 +7239,16 @@ each of which may stand as it did: nothing is judged from it, and the
 gathering stops. A reading is short where the presence folder, its
 listing or the look at a file failed, or where a file still there
 wasn't read for a cause that may pass with nothing about it changed,
-such as a want of descriptors or of memory. A file the node's account
-may not open is no such cause: only a change to the file mends it, so
-it is read as no presence until it changes, the reading stays whole,
-the file is named once in the node's log, and its cell's senses are
-lowered as a cell gone. A gathering that stops, so or by falling over
+such as a want of descriptors or of memory. Why it is short is said in
+the node's log, at most once a minute. A file that stayed unread would
+stop every gathering for as long as it did, so once it has gone unread
+for half a minute it is read as no presence, the reading whole, and
+its cell's senses are lowered as a cell gone. A file the node's
+account may not open is read so from the first, as no later look is
+likelier to open it. Either is named once in the node's log, with why,
+and tried again each half minute and as its file changes, so a session
+parked, which never writes its presence again, is read once its file
+does. A gathering that stops, so or by falling over
 on that thread, changes nothing held and is made again a second on.
 That is said at the first to stop, with why cut to 200 bytes, and not
 again until a gathering is kept. Once they have stopped for a minute
