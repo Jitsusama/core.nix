@@ -137,6 +137,54 @@ fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
     assert!(record.join("README.md").exists(), "and its record stays");
 }
 
+// KP0L6A fa0993b6, 5 December: a share that says nothing of writing
+// leaves a quest given to write as it stands, so taking the writing back
+// is asked by name, and said in the answer and on stderr when it took
+// any.
+#[test]
+fn a_share_takes_the_writing_back_only_when_asked_by_name() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let record = home
+        .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+        .join(QUEST);
+    fs::create_dir_all(&record).expect("its record made");
+    fs::write(record.join("README.md"), "# Shared\n").expect("its README written");
+    let mark = || fs::read(home.join("s/mycelium/given/skiff").join(QUEST)).expect("its mark");
+    let to_skiff = |more: &[&str]| {
+        let (ran, line) = share(
+            home,
+            &[&["--to", "skiff", "--wait", "--within", "1"], more].concat(),
+        );
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        (line, said.contains("only to read from now"))
+    };
+
+    to_skiff(&["--write"]);
+    assert_eq!(mark(), b"write\n", "given to write");
+    let (line, said) = to_skiff(&[]);
+    assert_eq!(
+        mark(),
+        b"write\n",
+        "a share that names no writing leaves it"
+    );
+    assert_eq!((&line["writing"], said), (&Value::Null, false), "{line}");
+
+    let (line, said) = to_skiff(&["--read"]);
+    assert_eq!(mark(), b"", "asked by name, the writing is taken back");
+    assert_eq!(line["writing"], "taken-back", "the answer says so: {line}");
+    assert!(said, "and so does stderr");
+
+    let (line, said) = to_skiff(&["--read"]);
+    assert_eq!(mark(), b"", "asked again, it stays given to read");
+    assert_eq!(
+        (&line["writing"], said),
+        (&Value::Null, false),
+        "and nothing is said taken back that wasn't: {line}"
+    );
+}
+
 // 5HJZ8Z 6ae39bcb: a share waits for whoever on its machine holds the
 // quest's ledger, as the node's link does while it reads a handover's
 // bundles, and did so before its clock began, so `--within` bound nothing

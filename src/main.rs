@@ -6402,6 +6402,31 @@ mod tests {
         );
     }
 
+    // A share takes the writing back only when asked by name, so the
+    // name is a flag of its own: it can't be said with `--write`, which
+    // gives the writing, nor with no machine to take it from.
+    #[test]
+    fn a_share_asks_to_read_of_one_machine_and_never_with_write() {
+        use clap::error::ErrorKind;
+        let asked = |words: &[&str]| {
+            let share = ["mycelium", "share", "QEST-20261112-HARBOR"];
+            Command::try_parse_from([share.as_slice(), words].concat())
+                .map(|parsed| matches!(parsed.action, Some(Action::Share(_))))
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(asked(&["--to", "tern", "--wait", "--read"]), Ok(true));
+        assert_eq!(
+            asked(&["--to", "tern", "--wait", "--read", "--write"]),
+            Err(ErrorKind::ArgumentConflict),
+            "to read and to write are asked apart"
+        );
+        assert_eq!(
+            asked(&["--read"]),
+            Err(ErrorKind::MissingRequiredArgument),
+            "and to read is asked of a machine"
+        );
+    }
+
     #[test]
     fn a_send_proposes_only_in_answer_to_something() {
         let asked = "1793046604647-KESTRL-7-1";
