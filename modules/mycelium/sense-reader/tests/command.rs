@@ -208,7 +208,10 @@ fn told_nothing_of_its_rounds_it_says_nothing_of_itself() {
     let machine = Machine::new(0, 0);
     let (code, said) = ends(&mut machine.command());
     assert_eq!(code, Some(0), "{said}");
-    assert!(!machine.at("mycelium.said").exists());
+    assert!(
+        !machine.at("mycelium.said").exists(),
+        "mycelium was run to say a receptor, though no round's length was given"
+    );
 }
 
 #[test]

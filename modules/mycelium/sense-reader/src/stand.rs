@@ -78,6 +78,8 @@ impl Unsaid {
     /// The refusals `file` keeps: none where it holds none or can't be
     /// read, when a refusal is only said once more.
     pub fn read(file: &Path) -> Self {
+        // A file not there, or not read, holds no refusal already said:
+        // the worst of it is one said a second time.
         fs::read_to_string(file)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
