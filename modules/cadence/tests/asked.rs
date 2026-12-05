@@ -83,7 +83,7 @@ fn his_open_pains_and_filed_musts_are_read_from_cadences_own_records() {
     let lines = [
         pain(1, "the bar is slow", "HOLDER", &json!({})),
         pain(2, "the bar hid", "HOLDER", &check),
-        pain(3, "once carried", "OTHER1", &json!({"carried": "a1"})),
+        pain(3, "once carried", "OTHER1", &json!({"carried": true})),
         pain(4, "said none", "OTHER1", &said_none),
         pain(5, "the two of them", "OTHER1", &json!({})),
     ];
@@ -126,16 +126,27 @@ fn his_open_pains_and_filed_musts_are_read_from_cadences_own_records() {
         "a seat his order covers didn't lead: {ranked}"
     );
 
-    // The hour lists the pain with a fix named no more, as that fix has
-    // merged and runs here, so it leaves; the one with none named stays.
-    let seen = json!({"open": ["the bar is slow, as its owner put it · HOLDER"]}).to_string();
+    // The hour hasn't listed the pain with a fix named, nor told him it's
+    // fixed, as when its fix was named since the hour last kept: it stays.
+    let open = ["the bar is slow, as its owner put it · HOLDER"];
+    fs::write(&hour, json!({"open": open}).to_string()).expect("the hour's record");
+    let unjudged = made(&asked(folder, &[]));
+    assert_eq!(
+        keys(&unjudged).len(),
+        7,
+        "a pain with a fix named that the hour hasn't judged yet left: {unjudged}"
+    );
+
+    // The hour has told him it's fixed, as that fix has merged and runs
+    // here, so it leaves; the one with none named stays.
+    let told = ["the bar hid, as its owner put it"];
+    let seen = json!({"open": open, "told": told}).to_string();
     fs::write(&hour, &seen).expect("the hour's record");
     let fixed = made(&asked(folder, &[]));
     assert_eq!(
         keys(&fixed)[4..],
         ["row:asked:HOLDER", "row:asked:HOLDER:1795712401"],
-        "a pain whose fix the hour no longer lists stayed, or one with no fix named \
-         left: {fixed}"
+        "a pain the hour told him is fixed stayed, or one with no fix named left: {fixed}"
     );
     assert_eq!(
         fs::read_to_string(&hour).expect("the hour's record"),
@@ -156,17 +167,30 @@ fn a_ledger_that_cant_be_read_whole_keeps_the_last_rows() {
     let folder = account.path();
     let misses = folder.join("state/mission/misses.jsonl");
     let ledger = folder.join("state/cadence/findings.jsonl");
+    let hour = ledger.with_file_name("hour.json");
     fs::create_dir_all(misses.parent().expect("its folder")).expect("a mission folder");
+    fs::create_dir_all(hour.parent().expect("its folder")).expect("cadence's folder");
     let whole = pain(1, "the bar is slow", "HOLDER", &json!({})) + "\n";
 
-    // A line caught half-written, then cadence's ledger a folder, which
-    // can't be read as a file.
+    // A line caught half-written.
     fs::write(&misses, format!("{whole}{{\"at\": ")).expect("a torn ledger");
     let torn = asked(folder, &[]);
+    // The ledger emptied, then gone, under a miss the hour last listed
+    // open, and then a folder, which can't be read as a file.
+    let open = ["the bar is slow, as its owner put it · HOLDER"];
+    fs::write(&hour, json!({"open": open}).to_string()).expect("the hour's record");
+    fs::write(&misses, "").expect("the ledger emptied");
+    let emptied = asked(folder, &[]);
+    fs::remove_file(&misses).expect("the ledger gone");
+    let gone = asked(folder, &[]);
+    fs::create_dir_all(&misses).expect("a misses ledger that can't be read");
+    let unreadable = asked(folder, &[]);
+    // The misses whole again, and cadence's ledger a folder.
+    fs::remove_dir(&misses).expect("the folder gone");
     fs::write(&misses, whole).expect("the ledger whole");
     fs::create_dir_all(&ledger).expect("a ledger that can't be read");
     let unread = asked(folder, &[]);
-    for ran in [torn, unread] {
+    for ran in [torn, emptied, gone, unreadable, unread] {
         let said = String::from_utf8_lossy(&ran.stderr).into_owned();
         assert_eq!(
             made(&ran),

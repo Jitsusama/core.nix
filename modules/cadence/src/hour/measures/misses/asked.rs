@@ -3,8 +3,12 @@
 //! and the fix its owner named. It reads the misses ledger by the hour's
 //! own rule of what is open, so no pain is open in one place and closed
 //! in the other, and takes what only the hour can see, whether a named
-//! fix has merged and runs here, from the open misses the hour last kept
-//! rather than walking a repository on each read.
+//! fix has merged and runs here, from what the hour last kept rather than
+//! walking a repository on each read: a pain leaves on the hour's word
+//! that it's fixed, never on its not being listed, since one named a fix
+//! or moved to another owner since the hour last kept, or any while the
+//! hour is paused, is listed nowhere yet (#8227's round, F1, F9, F16,
+//! F21).
 
 use std::collections::BTreeMap;
 
@@ -31,24 +35,50 @@ pub struct Pain {
     pub held: Option<String>,
 }
 
-/// The pains in `text`, the misses ledger, still open, oldest first.
-/// `listed` is the open misses the hour last kept, as its card lines
-/// them, or none where it kept nothing that reads. A pain with no fix
-/// named is open by the ledger alone. One with a fix named is open only
-/// while the hour still lists it: the hour drops it once that fix has
-/// merged and runs here, and says so on its card. With nothing kept to
-/// read, every such pain stays, as nothing says its fix runs.
+/// What the hour last kept of his misses: those `open`, as its card lines
+/// them, and those it `told` him are fixed, by their words.
+#[derive(Debug, Clone, Copy)]
+pub struct Seen<'a> {
+    pub open: &'a [String],
+    pub told: &'a [String],
+}
+
+/// The pains in `text`, the misses ledger, still open, as the ledger has
+/// them. `seen` is what the hour last kept, or none where it kept nothing
+/// that reads. A pain with no fix named is open by the ledger alone. One
+/// with a fix named leaves only once the hour has told him it's fixed,
+/// which it does when that fix has merged and runs here, and doesn't list
+/// it open again: one the hour has neither listed nor told is one it
+/// hasn't judged yet, and stays. A pain is the hour's by its words under
+/// any owner, as the hour's card tells one fixed, so one moved to another
+/// owner is still found. With nothing kept to read, every such pain
+/// stays, as nothing says its fix runs. The hour keeps the newest few
+/// hundred it told, so one fixed before those shows again, fix named,
+/// rather than any unfixed one going unseen.
 #[must_use]
-pub fn asked(text: &str, listed: Option<&[String]>) -> Vec<Pain> {
-    let listed = listed.map(notes);
+pub fn asked(text: &str, seen: Option<Seen<'_>>) -> Vec<Pain> {
+    let listed = seen.map(|seen| notes(seen.open));
     lines(text)
         .filter(|miss| !left_unfixed(miss) && !closed(miss))
         .filter_map(|miss| {
             let owner = first_owner(miss["owner"].as_str().unwrap_or_default());
             let fix = said(&miss["check"]);
-            let named = (named_as(&miss).to_owned(), owner);
-            let line = listed.as_ref().map(|open| open.get(&named));
-            if fix.is_some() && line == Some(None) {
+            // The hour names a miss by what went wrong, else by his words,
+            // so one whose owner has since said what went wrong is found
+            // by either.
+            let names = [named_as(&miss), miss["words"].as_str().unwrap_or_default()];
+            let line = listed.as_ref().and_then(|open| {
+                let its = names.iter().find_map(|name| open.get(name))?;
+                its.iter()
+                    .find(|(by, _)| *by == owner)
+                    .or_else(|| its.first())
+            });
+            let told = seen.is_some_and(|seen| {
+                seen.told
+                    .iter()
+                    .any(|told| names.iter().any(|name| *name == told.as_str()))
+            });
+            if fix.is_some() && line.is_none() && told {
                 return None;
             }
             let what = said(&miss["what"]).unwrap_or_default();
@@ -60,8 +90,11 @@ pub fn asked(text: &str, listed: Option<&[String]>) -> Vec<Pain> {
                     .and_then(|at| at.parse::<Timestamp>().ok())
                     .map(Timestamp::as_second),
                 fix,
-                held: line.flatten().filter(|note| !note.is_empty()).cloned(),
-                owner: named.1,
+                held: line
+                    .map(|(_, note)| *note)
+                    .filter(|note| !note.is_empty())
+                    .map(str::to_owned),
+                owner,
             })
         })
         .collect()
@@ -73,19 +106,20 @@ fn said(value: &Value) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-/// Each of the hour's `open` lines by what it names and its owner, with
-/// the note after them: a line is its words, then its owner, then any
-/// note, which opens ", though ", as the open misses write each.
-fn notes(open: &[String]) -> BTreeMap<(String, String), String> {
-    open.iter()
-        .map(|line| {
-            let (what, rest) = line.rsplit_once(" · ").unwrap_or((line.as_str(), ""));
-            let (owner, note) = rest.split_once(',').unwrap_or((rest, ""));
-            let note = note.trim_start();
-            let note = note.strip_prefix("though ").unwrap_or(note);
-            ((what.to_owned(), owner.to_owned()), note.to_owned())
-        })
-        .collect()
+/// Each of the hour's `open` lines by what it names: its owner and the
+/// note after them, for each owner the hour lists those words under. A
+/// line is its words, then its owner, then any note, which opens
+/// ", though ", as the open misses write each.
+fn notes(open: &[String]) -> BTreeMap<&str, Vec<(&str, &str)>> {
+    let mut notes: BTreeMap<&str, Vec<(&str, &str)>> = BTreeMap::new();
+    for line in open {
+        let (what, rest) = line.rsplit_once(" · ").unwrap_or((line.as_str(), ""));
+        let (owner, note) = rest.split_once(',').unwrap_or((rest, ""));
+        let note = note.trim_start();
+        let note = note.strip_prefix("though ").unwrap_or(note);
+        notes.entry(what).or_default().push((owner, note));
+    }
+    notes
 }
 
 #[cfg(test)]
@@ -107,6 +141,11 @@ mod tests {
         lines.iter().map(|line| (*line).to_owned()).collect()
     }
 
+    /// What the hour kept: those `open` and those `told` fixed.
+    fn seen<'a>(open: &'a [String], told: &'a [String]) -> Option<Seen<'a>> {
+        Some(Seen { open, told })
+    }
+
     #[test]
     fn a_pain_is_open_until_its_owner_or_its_fix_running_here_closes_it() {
         let text = ledger(&[
@@ -121,7 +160,7 @@ mod tests {
             serde_json::json!({"at": "soon", "what": "no words kept", "owner": ""}),
         ]);
         assert_eq!(
-            asked(&text, Some(&[])),
+            asked(&text, seen(&[], &[])),
             [
                 Pain {
                     words: "why is it slow?".to_owned(),
@@ -145,8 +184,12 @@ mod tests {
         );
     }
 
+    /// A pain with a fix named leaves only on the hour's word that it's
+    /// fixed. At #8227's first head one the hour hadn't listed yet, as
+    /// one named a fix or moved to another owner since the hour last
+    /// kept, read as fixed and left his screen (its round, F1).
     #[test]
-    fn a_pain_with_a_fix_named_is_open_while_the_hour_still_lists_it() {
+    fn a_pain_with_a_fix_named_is_open_until_the_hour_tells_him_its_fixed() {
         let named = |what: &str, owner: &str| {
             serde_json::json!({"at": AT, "words": "w", "what": what, "owner": owner,
                 "check": " core #1's  red case "})
@@ -155,12 +198,24 @@ mod tests {
             named("unmerged", "ABC123"),
             named("merged, not live", "ABC123"),
             named("fixed and live", "ABC123"),
+            // Moved to another owner since the hour listed it.
             named("unmerged", "XYZ789"),
+            // Named a fix since the hour last kept: neither listed nor told.
+            named("not judged yet", "ABC123"),
+            // Told fixed once, and listed open again since.
+            named("back again", "ABC123"),
+            // Told fixed by his words, before its owner said what went wrong.
+            serde_json::json!({"at": AT, "words": "his words", "what": "said since",
+                "owner": "ABC123", "check": "core #2"}),
+            // Words the hour told fixed, on a pain that names no fix.
+            serde_json::json!({"at": AT, "words": "fixed and live", "owner": "ABC123"}),
         ]);
         let listed = open(&[
             "unmerged · ABC123",
             "merged, not live · ABC123, though its check core #1 merged, but a switch waits",
+            "back again · ABC123",
         ]);
+        let told = open(&["fixed and live", "back again", "his words"]);
         let of = |pains: &[Pain]| -> Vec<(String, String, Option<String>)> {
             pains
                 .iter()
@@ -172,22 +227,32 @@ mod tests {
         };
         let held = Some("its check core #1 merged, but a switch waits");
         assert_eq!(
-            of(&asked(&text, Some(&listed))),
+            of(&asked(&text, seen(&listed, &told))),
             [
                 pain("unmerged", "ABC123", None),
                 pain("merged, not live", "ABC123", held),
+                pain("unmerged", "XYZ789", None),
+                pain("not judged yet", "ABC123", None),
+                pain("back again", "ABC123", None),
+                pain("", "ABC123", None),
             ],
-            "a pain whose fix the hour no longer lists stayed, another owner's in the same \
-             words was taken for it, or the hour's reason for holding one was lost"
+            "a pain the hour told him is fixed stayed, one it hasn't judged, has listed under \
+             another owner or lists open again left, one that names no fix left on words \
+             told fixed, or the hour's reason for holding one was lost"
         );
         assert_eq!(
-            asked(&text, Some(&listed))[0].fix.as_deref(),
+            of(&asked(&text, seen(&listed, &[]))).len(),
+            8,
+            "a pain with a fix named left though the hour told nothing fixed"
+        );
+        assert_eq!(
+            asked(&text, seen(&listed, &told))[0].fix.as_deref(),
             Some("core #1's red case"),
             "the fix named wasn't given on one line"
         );
         assert_eq!(
             asked(&text, None).len(),
-            4,
+            8,
             "with nothing kept by the hour, a pain with a fix named was taken as fixed"
         );
     }

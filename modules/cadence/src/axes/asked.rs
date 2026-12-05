@@ -42,7 +42,7 @@ use super::words::Words;
 use crate::findings::order::{self, Rank};
 use crate::findings::standing::Standing;
 use crate::findings::{self, Entry};
-use crate::hour::measures::asked::{Pain, asked as pains};
+use crate::hour::measures::asked::{Pain, Seen, asked as pains};
 use crate::hour::measures::cited::agent_folder;
 use crate::hour::{Kept, measures};
 use crate::mesh::Mesh;
@@ -64,8 +64,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     // Read, never written: the hour alone keeps what it saw.
     let kept = folder.join(crate::hour::KEPT);
     let hour = Kept::last(&kept);
-    let listed = (kept.exists() && hour.unread.is_none()).then_some(hour.open.as_slice());
-    let (misses, read) = measures::ledger(&state_home.join(measures::MISSES), &[]);
+    let seen = (kept.exists() && hour.unread.is_none()).then_some(Seen {
+        open: &hour.open,
+        told: &hour.told,
+    });
+    // Read by the hour's own rule: a ledger gone, emptied or torn under
+    // the misses the hour last listed open is broken, not empty, so it
+    // isn't served as nothing open (#8227's round, F15).
+    let (misses, read) = measures::ledger(&state_home.join(measures::MISSES), &hour.open);
     if read.is_none() || torn(&misses) {
         unread(&words, "the misses ledger can't be read whole");
         return Ok(());
@@ -77,7 +83,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             return Ok(());
         }
     };
-    let open = open(pains(&misses, listed), &ledger, now);
+    let open = open(pains(&misses, seen), &ledger, now);
     let owners: BTreeSet<&str> = open
         .iter()
         .map(|one| one.owner.as_str())
