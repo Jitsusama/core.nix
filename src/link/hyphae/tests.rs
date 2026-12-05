@@ -1,9 +1,10 @@
-//! Proves which quests an end reaches by this machine's own marks, and
-//! what a link answers of them through its node: one reached is the
-//! node's to answer, any other is refused before the node is asked, as
-//! many as two are answered at once, each keeping its turn until its
-//! line is written, no reply past the most crosses, and the log says
-//! who asked for which and never what was answered.
+//! Proves what a link answers of the quests an end reaches, through
+//! its node: one reached is the node's to answer, any other is refused
+//! before the node is asked, as many as two are answered at once, each
+//! keeping its turn until its line is written, no reply past the most
+//! crosses, and the log says who asked for which and never what was
+//! answered. Which quests an end reaches is proved in [`reach`], over
+//! the quests made here.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -13,8 +14,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, watch};
 
 use super::*;
-use crate::share::exchange::Begun;
 use crate::wire::Hypha;
+
+mod reach;
 
 /// How long a test waits on what must come.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -95,140 +97,6 @@ fn kept(dir: &Path) -> Places {
     places.give("tern", GIVEN).expect("given to tern");
     places.give("osprey", OSPREYS).expect("given to osprey");
     places
-}
-
-// KP0L6A's rulings of 5 December 2026 (07601f76, b40fb479), on HBZALA's
-// word that lanes on a room run unfenced: an end reads what it was
-// given and what hangs under it, by this machine's own record, never
-// by an id it supplies alone; nothing above, until the store keeps a
-// record of whose word a README is; and nothing of a quest a person
-// stopped sharing, whatever mark stands.
-#[test]
-fn an_end_reaches_a_quest_it_was_given_and_those_under_it_and_none_above() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let places = kept(dir.path());
-    for (id, how) in [
-        (GIVEN, "the quest it was given"),
-        (UNDER, "one under it, which skiff shares with nobody"),
-        (DEEPER, "one under that"),
-    ] {
-        assert!(reaches(&places, "tern", id), "tern reaches {how}");
-    }
-    // Folders that are no quest's, each naming the given quest above it.
-    for stray in ["notes", "QEST-20261116-under2"] {
-        quest(&places, stray, Some(GIVEN));
-    }
-    for (id, how) in [
-        (ABOVE, "the quest above the one it was given"),
-        (TOP, "the one above that"),
-        (SIBLING, "a sibling of the quest it was given"),
-        (STRANGER, "a quest apart from its own"),
-        (OSPREYS, "a quest given to another end"),
-        (ABSENT, "a quest this machine doesn't hold"),
-        ("", "no id"),
-        (
-            "../QEST-20261116-KESTRL",
-            "a path to the quest it was given",
-        ),
-        ("notes", "a folder that is no quest's, whatever it names"),
-        ("QEST-20261116-under2", "an id shaped as no quest's is"),
-    ] {
-        assert!(!reaches(&places, "tern", id), "tern doesn't reach {how}");
-    }
-    assert!(
-        reaches(&places, "osprey", OSPREYS) && !reaches(&places, "osprey", GIVEN),
-        "each end reaches by its own marks"
-    );
-    assert!(
-        !reaches(&places, "kestrel", GIVEN),
-        "an end given nothing reaches nothing"
-    );
-    // A quest under the given one that a person stopped sharing is
-    // answered nothing, and nor is what hangs under it.
-    shared(&places, UNDER);
-    (places.ledgers().stop(UNDER)).expect("stopped by a person");
-    assert!(
-        reaches(&places, "tern", GIVEN)
-            && !reaches(&places, "tern", UNDER)
-            && !reaches(&places, "tern", DEEPER),
-        "a quest a person stopped sharing is answered to nobody, with what is under it"
-    );
-    // And the given quest itself, whatever mark stands.
-    (places.ledgers().stop(GIVEN)).expect("stopped by a person");
-    assert!(places.given("tern", GIVEN), "its mark stands");
-    assert!(
-        !reaches(&places, "tern", GIVEN),
-        "a quest given and shared no longer is answered nothing"
-    );
-}
-
-// Our council's round of 5 December 2026 broke the first rule three
-// ways, each through a README a worker may have written: a quest's
-// parent is its README's word. So nothing above a quest is reached,
-// and the walk up from one reads no README of a quest the asking end
-// was given or any worker began.
-#[test]
-fn a_readme_a_worker_may_have_written_leads_to_no_quest() {
-    const FORGED: &str = "QEST-20261116-FORGED";
-    const CHILD: &str = "QEST-20261116-CHILD1";
-    const BEGUN: &str = "QEST-20261116-BEGUN1";
-    const NAMES: &str = "QEST-20261116-NAMES1";
-    const OSPREY_BEGAN: &str = "QEST-20261116-OBEGUN";
-    const NAMES_OSPREYS: &str = "QEST-20261116-ONAMES";
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let places = kept(dir.path());
-    let reached = |id: &str| reaches(&places, "tern", id);
-
-    // A quest tern writes names any quest above it.
-    quest(&places, VICTIM, Some(STRANGER));
-    quest(&places, WRITTEN, Some(VICTIM));
-    shared(&places, WRITTEN);
-    (places.give_to_write("tern", WRITTEN)).expect("given to tern to write");
-    assert!(reached(WRITTEN), "tern reaches the quest it writes");
-    for id in [VICTIM, STRANGER] {
-        assert!(
-            !reached(id),
-            "the parent a quest tern writes names is tern's own word, so {id} isn't reached"
-        );
-    }
-
-    // A quest tern wrote names the quest tern was given above it, and a
-    // person then stops sharing it: its README is tern's word still.
-    quest(&places, FORGED, Some(GIVEN));
-    quest(&places, CHILD, Some(FORGED));
-    shared(&places, FORGED);
-    (places.give_to_write("tern", FORGED)).expect("given to tern to write");
-    assert!(
-        reached(FORGED) && reached(CHILD),
-        "while it is shared, it and what is under it are reached"
-    );
-    (places.ledgers().stop(FORGED)).expect("stopped by a person");
-    assert!(
-        !reached(FORGED) && !reached(CHILD),
-        "once a person stopped sharing it, what its README names above it leads nowhere"
-    );
-
-    // A quest tern began is here by tern's word alone, at an id tern
-    // chose: it is tern's to read, and anchors nothing that names it.
-    assert!(matches!(places.begin_for("tern", BEGUN), Ok(Begun::Taken)));
-    quest(&places, BEGUN, Some(GIVEN));
-    quest(&places, NAMES, Some(BEGUN));
-    assert!(reached(BEGUN), "the quest it began is its own");
-    assert!(
-        !reached(NAMES),
-        "a quest naming one tern began above it is under no quest skiff gave tern"
-    );
-    // Nor does one another worker began lead to the quest tern was given.
-    assert!(matches!(
-        places.begin_for("osprey", OSPREY_BEGAN),
-        Ok(Begun::Taken)
-    ));
-    quest(&places, OSPREY_BEGAN, Some(GIVEN));
-    quest(&places, NAMES_OSPREYS, Some(OSPREY_BEGAN));
-    assert!(
-        !reached(OSPREY_BEGAN) && !reached(NAMES_OSPREYS),
-        "the README of a quest any worker began is never walked"
-    );
 }
 
 /// The answers a link gives, as they come.
@@ -563,27 +431,23 @@ async fn a_node_slow_to_answer_is_waited_on_no_longer_and_keeps_its_turn_until_i
     );
 }
 
-#[tokio::test]
-async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_said() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
-    for id in [SIBLING, STRANGER] {
-        shared(&places, id);
-        places.give("tern", id).expect("given to tern");
-    }
+/// A quest's answer with a document of `plain` letters that JSON writes
+/// as they are.
+fn sized(quest: &str, plain: usize) -> Response {
+    Response::Hypha(Box::new(Hypha {
+        record: json!({"id": quest}),
+        document: Some(Document::Said("a".repeat(plain))),
+    }))
+}
+
+/// A node at `socket` whose answers are long: for the given quest's
+/// document one written at twice its length, for the one under it one
+/// of `most` letters and for the one under that a letter more, and a
+/// record past any reply for that one asked alone and for the sibling's
+/// document. Any other quest it refuses.
+fn long_winded(socket: &Path, most: usize) -> mpsc::UnboundedReceiver<Request> {
     let (_opened, open) = watch::channel(true);
-    // A reply's length with a document of `plain` letters that JSON
-    // writes as they are.
-    let sized = |quest: &str, plain: usize| {
-        Response::Hypha(Box::new(Hypha {
-            record: json!({"id": quest}),
-            document: Some(Document::Said("a".repeat(plain))),
-        }))
-    };
-    let empty = serde_json::to_vec(&sized(UNDER, 0)).expect("a reply");
-    // The most a reply is written at, 320 KiB, in a document's letters.
-    let most = 320 * 1024 - empty.len();
-    let _asks = node(&socket, open, move |asked| {
+    node(socket, open, move |asked| {
         let Request::Hypha { quest, document } = asked else {
             panic!("a link asks its node for a quest alone: {asked:?}");
         };
@@ -606,7 +470,21 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
             })),
             _ => return Err("this node holds no such quest".to_owned()),
         })
-    });
+    })
+}
+
+#[tokio::test]
+async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    for id in [SIBLING, STRANGER] {
+        shared(&places, id);
+        places.give("tern", id).expect("given to tern");
+    }
+    let empty = serde_json::to_vec(&sized(UNDER, 0)).expect("a reply");
+    // The most a reply is written at, 320 KiB, in a document's letters.
+    let most = 320 * 1024 - empty.len();
+    let _asks = long_winded(&socket, most);
     let answering = Answering::new();
     let (replies, mut answers) = mpsc::unbounded_channel();
     let hands = Ok((socket.as_path(), &places));
