@@ -152,11 +152,8 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     }
     let mut note = judge::note(&today, &judged, before.len(), &late);
     let flags = gone::flags(&told.owners, &flagged, told.watcher.as_deref());
-    // A rank given that couldn't be read is said each day it is, so an
-    // order that ranks less than Joel gave never reads as whole.
-    let unranked = order::unread(&told.order);
-    let beside = || flags.iter().chain(&unread).chain(&unranked);
-    said_beside(&mut note, beside(), put.len());
+    let beside = beside_the_findings(flags, unread, &told.order);
+    said_beside(&mut note, beside.iter(), put.len());
     let mut record = serde_json::to_value(&today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
@@ -172,7 +169,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         for (to, text) in asks {
             mesh.send(&message(&to, "finding", text))?;
         }
-        let beside = beside().map(String::as_str);
+        let beside = beside.iter().map(String::as_str);
         if let Some(text) = orchestrators(&today.date, &late, beside) {
             mesh.send(&message(orchestrator, "finding", text))?;
         }
@@ -200,6 +197,22 @@ fn orchestrators<'a>(
         "cadence day {date}, yours to act on (the whole note is in cadence's day/{date}.txt):\n- {}\n",
         lines.join("\n- ")
     ))
+}
+
+/// What the day says beside its findings: the owners gone, as `flags`
+/// has them, that the session logs went `unread`, and each rank of
+/// `order` that was given but couldn't be read, each day it is, so an
+/// order that ranks less than Joel gave never reads as whole.
+fn beside_the_findings(
+    flags: Option<String>,
+    unread: Option<String>,
+    order: &[Rank],
+) -> Vec<String> {
+    flags
+        .into_iter()
+        .chain(unread)
+        .chain(order::unread(order))
+        .collect()
 }
 
 /// Adds to `note` each of `lines` as its own line past the note's room,
@@ -861,6 +874,32 @@ mod tests {
              unit:pi-relay to a live cell\n- the logs went unread\n",
             "the orchestrator wasn't sent each late finding and each line beside them, or \
              was sent more"
+        );
+    }
+
+    /// A rank that was given but couldn't be read is said beside the
+    /// day's findings, after an owner gone and the logs unread, though
+    /// nothing was late.
+    #[test]
+    fn a_rank_that_went_unread_is_said_beside_the_days_findings() {
+        let order = [
+            Rank::passed_over("typing"),
+            Rank::parse("receptors=RECEPT").unwrap_or_default(),
+        ];
+        let said = beside_the_findings(
+            Some("an owner gone".to_owned()),
+            Some("the logs unread".to_owned()),
+            &order,
+        );
+        assert_eq!(
+            said,
+            [
+                "an owner gone",
+                "the logs unread",
+                "Rank 1 of the order of importance, given as \"typing\", names nothing or \
+                 covers nothing, so it ranks nothing",
+            ],
+            "a rank that couldn't be read went unsaid, or one that could was said unread"
         );
     }
 
