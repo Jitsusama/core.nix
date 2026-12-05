@@ -4852,8 +4852,13 @@ the host's restarts), says its `host` and `conversation` too, and is
 never `held`: its process is the host's, which many share, so the
 host's holder is none of its own. A part of `hosted` it can't read is
 left out. Its `attach` is `mycelium --realm REALM attach --host HOST
---session CONVERSATION`, or the dial's words for it elsewhere, which
-joins it through its host's socket in the login's runtime folder,
+--session CONVERSATION`, or the dial's words for it elsewhere; on
+this machine, where its presence says the words that view it
+(`hosted.view`), its `attach` is those words in their place, the
+session's own text and no word of the node's, which a launcher
+opens a window with and `mycelium attach` never runs (A Held
+Session). The node's words
+join it through its host's socket in the login's runtime folder,
 `pi-host/HOST.sock`, or the folder it moved from while only that has
 one (The Socket); closing that terminal only leaves, and a frame of
 a kind it doesn't know is passed over rather than ending the join. Its
@@ -11393,10 +11398,13 @@ started, and a closing window hangs up on its own session only.
 `mycelium attach <name>`, where no hold of this login's has or had
 `<name>` as its id, joins a session by its cell's name. It reads the
 node's cells, finds the one `<name>` names as `mycelium cells <name>`
-does, by its address in either case or by words of its title, which
-are one argument, and reads that session in the node's `Sessions`
-and the node's own machine in its `Machine` (The Socket), each
-answer whole within four seconds. A session on another machine is
+does, by its address in either case or by words of its title, and
+reads that session in the node's `Sessions` and the node's own
+machine in its `Machine` (The Socket). Each of those two answers is
+waited for whole for four seconds, and one that doesn't come is said
+as `it didn't answer within 4s`; the cells are read as `mycelium
+cells` reads them. The words after `attach` are one name, joined by
+a space, so a title needs no quotes. A session on another machine is
 joined by becoming its `attach` words, which its node builds, so it
 is joined on whichever machine holds it. One on the node's own
 machine is joined by this command itself and its `attach` is never
@@ -11406,7 +11414,14 @@ is joined as `attach <id>` joins its hold, and one in a pi host
 there as `mycelium attach --host <key> --session <conversation>`
 does, ending as that does, 3 once its host releases the
 conversation and 69 where no host answers. Where a session runs is
-its node's word, never its presence's. It first says which session
+what its node says of it, never what its cell's line does. On the
+node's own machine the node reads that from the session's presence,
+which names the process or the wake of the hold that keeps it and
+the pi host and conversation it runs in, so there the hold or host
+joined is one the session chose among those that stand. A hold said
+for a session here is joined only where it is shaped as a hold's id,
+and refused otherwise as `NAME says it is held as "ID", which is no
+hold's id`. It first says which session
 the name picked and what of it is joined, as `mycelium: joining
 FAR001 (Far Harbour) on tern, held as 5e55aaaa` or `..., in its pi
 host work-attended as c0ffee`, since a title, a hold and a
@@ -11416,7 +11431,11 @@ ended here says how, whatever cell goes by the same name. A word
 shaped as a hold's id, eight digits of lower-case hex, names a hold
 alone and is looked for in no cell: the words a node says join a
 hold here are this command with that id, which a window keeps past
-its hold, and a cell's address is said in capitals. A name
+its hold, and a cell's address is said in capitals; where nothing
+is held as such a word, what is said ends `a word shaped as a
+hold's id names a hold alone, so no cell was looked for`. An
+address that is another cell's but for its case joins neither,
+whichever was typed: `<name> could be A or B`. A name
 that picks no session to join runs nothing and exits 1, saying why: that
 nothing is held as it and no cell is named it, or why no cell could
 be read; `<name> could be A or B` where several go by it, as every
@@ -11430,7 +11449,24 @@ machine; that it went as it was read; or that the words that join
 it didn't run, naming them. One picked whose hold has gone says, as
 `attach <id>` does, that nothing is held as it. `holds <name>
 attach` reads the same. An attach asked through a machine's link
-key takes a hold's id alone.
+key takes a hold's id alone, and `attach --on` that names neither a
+hold's id nor a host and its conversation is a usage error, 64.
+
+`mycelium attach`, with no name, joins the cell that has needed its
+person longest. Of the cells standing `needs-you` (`mycelium cells
+--standing needs-you`), it takes the one whose session's want began
+first, as `wants.since` in the node's `Sessions` says, one that says
+no time after those that do, and of two that began together the one
+whose name sorts first. It joins that session as a name joins it.
+One that can't be joined from here, as a session in a window of its
+own can't, is said, `mycelium: NAME needs you and isn't joined from
+here: WHY`, and passed over for the next, so what is joined is said
+after what was not. It keeps nothing: a cell joined and left
+unanswered is the one joined again. Where no cell needs the person
+it says `nothing needs you`; where none that does is joined from
+here, `no cell that needs you is joined from here`; where the cells
+can't be read, `no cell that needs you is read:` and why; and it
+exits 1 at each, having run nothing.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
