@@ -9458,11 +9458,11 @@ mod tests {
         );
         assert!(near.findings().is_empty(), "the other end tells nothing");
 
-        // Our council of 4 December (F1, then F14): the settler's copy
-        // only goes on from the other's. Between two nodes it stands and
-        // is said all the same, the other's beside it: the end that
-        // doesn't settle asks for no copy, so a longer one kept in
-        // silence, as a worker's appended to is, would never reach it.
+        // The settler's copy only goes on from the other's, which is
+        // then behind it and not apart from it: a day's journal one end
+        // keeps adding to, shared to a room that held what it was, had
+        // a copy put beside and the quest's sessions told for every
+        // share. The settler's stands, said newer, and the other takes it.
         let longer = "there\nmore\nyet\n";
         kestrel.write(plan, longer);
         skiff.write(plan, "there\nmore\n");
@@ -9474,16 +9474,65 @@ mod tests {
             "the settler's longer copy stands and reaches the other end"
         );
         assert_eq!(
-            kestrel
-                .read(&format!("{}.2", theirs_beside(plan, "skiff")))
-                .as_deref(),
-            Some("there\nmore\n"),
-            "the other's, though it only begins the settler's, is kept beside"
+            kestrel.read(&format!("{}.2", theirs_beside(plan, "skiff"))),
+            None,
+            "the other's, which only begins the settler's, isn't put beside"
         );
+        let told = (far.findings(), near.findings());
+        assert_eq!(told, (Vec::new(), Vec::new()), "nor told of as apart");
         assert_eq!(
             kestrel.read(&theirs_beside(plan, "skiff")),
             Some(at(&kestrel)),
-            "under a name of its own, the earlier copy beside left as it is"
+            "and the earlier copy beside is left as it is"
+        );
+    }
+
+    // The other way about: the settler's copy is the one that only
+    // begins the other's, so it takes the other's, and takes what the
+    // other adds to it after as well.
+    #[test]
+    fn a_settlers_copy_that_only_begins_the_other_nodes_takes_it() {
+        const DAY: &str = "attachments/journey/2026-12-05-from-skiff.md";
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write(DAY, "one\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+
+        // Written on both, so apart: kestrel, which settles, holds
+        // what skiff's begins with.
+        kestrel.write(DAY, "one\ntwo\n");
+        skiff.write(DAY, "one\ntwo\nthree\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        let held = |machine: &Machine| machine.read(DAY);
+        assert_eq!(
+            (held(&kestrel).as_deref(), held(&skiff).as_deref()),
+            (Some("one\ntwo\nthree\n"), Some("one\ntwo\nthree\n")),
+            "the longer copy is taken by the end that settles"
+        );
+
+        skiff.write(DAY, "one\ntwo\nthree\nfour\n");
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            held(&kestrel).as_deref(),
+            Some("one\ntwo\nthree\nfour\n"),
+            "and so is what is added to it after"
+        );
+        assert!(
+            none_beside(&kestrel, DAY, "skiff") && none_beside(&skiff, DAY, "kestrel"),
+            "with no copy put beside on either end"
+        );
+        let told = (far.findings(), near.findings());
+        assert_eq!(
+            told,
+            (Vec::new(), Vec::new()),
+            "and nothing told of as apart"
         );
     }
 
