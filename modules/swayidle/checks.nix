@@ -103,8 +103,11 @@
     assert lib.assertMsg (
       unit.Service.Restart == "always"
       && (unit.Unit.StartLimitIntervalSec or null) == 0
-      && unit.Service ? RestartSec
-    ) "swayidle-away gives up once a few of its watchers have died.";
+      # With no limit on its starts, the pause between them is all that
+      # keeps a watcher that dies as it starts from spinning.
+      && lib.isInt (unit.Service.RestartSec or null)
+      && unit.Service.RestartSec >= 1
+    ) "swayidle-away gives up once a few of its watchers have died, or starts them back to back.";
     pkgs.runCommandLocal "a-watcher-that-died-leaves-someone-marked" { } ''
       ${lib.getExe pkgs.bash} ${./watcher-ended-test.sh} ${./watcher-ended.sh} $PWD/stand-ins
       touch $out
@@ -117,15 +120,19 @@
   # unit of the session's own takes the mark down as the session stops,
   # once swayidle-away has, and a switch leaves that unit be: stopping it
   # would take the mark from under Joel's hands. The desktop's VM test
-  # stops it; only a session ending proves the order, which this holds.
-  the-mark-goes-with-its-session =
+  # ends a session whose watcher died; this holds the shape that makes
+  # the order, on both units: each stops with the session, and the mark's
+  # after the watcher.
+  the-mark-goes-with-the-session =
     let
-      unit = (account graphical).systemd.user.services.mark-goes-with-the-session;
+      units = (account graphical).systemd.user.services;
+      unit = units.mark-goes-with-the-session;
     in
-    holds "the-mark-goes-with-its-session"
+    holds "the-mark-goes-with-the-session"
       "the mark that someone is at the machine outlives its session, or a switch takes it down."
       (
         lib.elem "graphical-session.target" unit.Unit.PartOf
+        && lib.elem "graphical-session.target" units.swayidle-away.Unit.PartOf
         && lib.elem "graphical-session.target" unit.Install.WantedBy
         && lib.elem "swayidle-away.service" unit.Unit.Before
         && unit.Unit.X-SwitchMethod == "keep-old"

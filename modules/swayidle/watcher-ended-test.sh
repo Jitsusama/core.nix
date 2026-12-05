@@ -29,7 +29,12 @@ echo "systemctl $*" >> "$STAND_IN_SAID"
 EOF
 sed -i "1i #!$BASH" "$stand_ins/bin/systemctl"
 chmod +x "$stand_ins/bin/systemctl"
-export PATH=$stand_ins/bin:$PATH
+# The unit runs the script with coreutils alone to find its programs in
+# (home.nix), so here it finds those and the stand-ins and nothing more:
+# one that came to reach for another program would pass on a build's
+# whole PATH and find nothing on the machine.
+touch=$(command -v touch)
+finds=$stand_ins/bin:${touch%/*}
 
 # Runs the script with the mark up or down before it and the watcher ended
 # as systemd names it, or `unsaid` for nothing saying how, and checks the
@@ -41,9 +46,9 @@ expect() {
   [[ $before == down ]] || touch "$mark"
   local status=0
   if [[ $result == unsaid ]]; then
-    env -u SERVICE_RESULT "$BASH" "$script" "$mark" 2> "$told" || status=$?
+    env -u SERVICE_RESULT PATH="$finds" "$BASH" "$script" "$mark" 2> "$told" || status=$?
   else
-    SERVICE_RESULT=$result "$BASH" "$script" "$mark" 2> "$told" || status=$?
+    PATH=$finds SERVICE_RESULT=$result "$BASH" "$script" "$mark" 2> "$told" || status=$?
   fi
   local when="with the mark $before and the watcher ended $result"
   [[ $status == 0 ]] || fails "exited $status $when"
@@ -76,7 +81,7 @@ done
 # Without the mark's path it does nothing and says so.
 rm -f "$mark" "$said" "$told"
 status=0
-"$BASH" "$script" 2> "$told" || status=$?
+PATH=$finds "$BASH" "$script" 2> "$told" || status=$?
 [[ $status != 0 ]] || fails "ran with no mark named"
 grep -q 'needs the path of the mark' "$told" || fails "didn't say it needs the mark's path"
 [[ ! -e $mark && ! -e $said ]] || fails "did something with no mark named"
