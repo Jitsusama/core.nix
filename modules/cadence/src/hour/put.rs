@@ -99,7 +99,7 @@ fn written(presence: &Presence) -> Option<jiff::Timestamp> {
 }
 
 /// When `presence` says it was written, in seconds, if it says so readably.
-fn said_at(presence: &Presence) -> Option<i64> {
+pub(crate) fn said_at(presence: &Presence) -> Option<i64> {
     written(presence).map(jiff::Timestamp::as_second)
 }
 

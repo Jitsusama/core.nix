@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::hour::put::{AHEAD_AT_MOST, mirrored, newest, says_there, there_within};
+use crate::hour::put::{AHEAD_AT_MOST, mirrored, newest, said_at, says_there};
 use crate::hour::{measures, reached_here};
 use crate::mesh::{self, Mesh, Message, Presence, Rosters};
 
@@ -13,6 +13,11 @@ use crate::mesh::{self, Mesh, Message, Presence, Rosters};
 /// on another machine still reads as there: two hours, twice the hour
 /// between its cards.
 pub const SAID_WITHIN: i64 = 2 * 3600;
+
+/// What a presence says while its session sits idle with a want standing
+/// for its person, as the harness writes it: one of its five states,
+/// with listening, busy, paused and parked.
+const WAITING: &str = "waiting";
 
 /// This machine as a watcher running on it is judged: its name, the boot
 /// it is in, when that could be read, what its pi hosts hold, and
@@ -99,12 +104,16 @@ pub fn read<'a>(
 /// written again and one told gone then would be started a second
 /// time beside its host's own resume. One mirrored from another machine, as a
 /// seat in a room is, has no pid here to ask after, so its word decides:
-/// its presence says it's there and was written within `SAID_WITHIN`,
-/// or, where the mirror went stale, it still says a state a session is
-/// there in and sent a message within `SAID_WITHIN`, none stamped more
-/// than `AHEAD_AT_MOST` ahead counted; one that says it ended, or says
-/// no state, is gone whatever it sent. With no presence nothing says
-/// which machine it is on, so it is gone, as it was read before.
+/// its presence says a state a watcher is there in and was written
+/// within `SAID_WITHIN`, or, where the mirror went stale, it still says
+/// one and sent a message within `SAID_WITHIN`, none stamped more than
+/// `AHEAD_AT_MOST` ahead counted. Those states are the hour's for a
+/// mirrored session and `WAITING`: a watcher with a want standing for
+/// its person still answers, and read as gone it would be started a
+/// second time while it runs. One that says it ended, that its person
+/// paused it, or no state, is gone whatever it sent. With no presence
+/// nothing says which machine it is on, so it is gone, as it was read
+/// before.
 ///
 /// Read by its pid alone, a room's watcher was told gone to the
 /// orchestrator while it landed changes (5 December 2026). The two hours
@@ -124,12 +133,12 @@ fn watcher(
     now: i64,
     process_exists: impl Fn(u32) -> bool,
 ) -> bool {
-    let lately = said
-        .iter()
-        .any(|at| now - at <= SAID_WITHIN && at - now <= AHEAD_AT_MOST);
+    let within = |at: i64| now - at <= SAID_WITHIN && at - now <= AHEAD_AT_MOST;
+    let lately = said.iter().any(|&at| within(at));
     presence.is_some_and(|p| {
         if mirrored(p, here.name) {
-            there_within(p, now, SAID_WITHIN) || (says_there(p) && lately)
+            let says = says_there(p) || p.state == WAITING;
+            says && (said_at(p).is_some_and(within) || lately)
         } else {
             reached_here(p, here.boot, here.rosters, process_exists)
                 || (p.state != "ended" && (here.resuming)())
@@ -173,8 +182,9 @@ mod tests {
     /// its presence and never by what it sent, and not once it ended or
     /// by a pid or a park of the boot before; one in a room by its
     /// presence's word or a message, each within two hours to the second
-    /// and not from far ahead, never by a pid here, and not once it says
-    /// it ended or says no state; one with no presence is gone.
+    /// and not from far ahead, never by a pid here, waiting on its person
+    /// as much as at work, and not once it says it ended, that it is
+    /// paused or no state; one with no presence is gone.
     #[test]
     fn a_watcher_is_there_as_reached_here_and_by_its_word_elsewhere() {
         let (stale, up, no, late) = (DAY, true, false, [NOW - 60]);
@@ -223,6 +233,12 @@ mod tests {
             (is(room("busy", stale), &[NOW + 300], no), true),
             (is(room("busy", stale), &[NOW + 301], no), false),
             (is(room("busy", stale), &[NOW - 60, NOW + DAY], no), true),
+            // A room's with a want standing for its person, fresh, or
+            // stale with a message and without; and one paused.
+            (is(room("waiting", 60), &[], no), true),
+            (is(room("waiting", stale), &late, no), true),
+            (is(room("waiting", stale), &[], up), false),
+            (is(room("paused", 60), &late, up), false),
             // One with no presence, whatever it sent.
             (is(None, &late, up), false),
         ];
