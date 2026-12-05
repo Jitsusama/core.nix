@@ -304,6 +304,13 @@ impl Far {
 /// made this one where `maker`, in a hello otherwise the end's own
 /// that says it passes ways.
 fn linked(home: &Path, far: &str, maker: bool) -> Far {
+    linked_after(home, far, maker, || ())
+}
+
+/// A link's end as [`linked`] gives it, with `first` done once the end
+/// said its hello and before the far end says its own: ahead of
+/// anything the end asks its node about a link that stands.
+fn linked_after(home: &Path, far: &str, maker: bool, first: impl FnOnce()) -> Far {
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
@@ -323,6 +330,7 @@ fn linked(home: &Path, far: &str, maker: bool) -> Far {
     ours["Hello"]["machine"] = json!(far);
     ours["Hello"]["releases"] = json!(maker);
     ours["Hello"]["ways"] = json!(true);
+    first();
     let mut hears = end.0.stdin.take().expect("what it hears is kept");
     writeln!(hears, "{ours}").expect("the far end says hello");
     let (telling, says) = mpsc::channel();
@@ -560,6 +568,40 @@ fn a_machine_that_is_no_worker_keeps_no_way_from_one_that_says_it_made_it() {
         assert!(
             !ways.join(unkept).exists(),
             "a way to {unkept} is kept on a machine nobody made, from one that says it did"
+        );
+    }
+}
+
+// What a machine declares is its node's to say, and a link asks it
+// as it opens. Until it answers, an end can't tell a worker from a
+// machine nobody made, so what one that says it made it says of ways
+// is neither kept nor let go: it waits, and the log says so (our
+// council's second round, 5 December 2026).
+#[test]
+fn a_makers_ways_wait_while_the_node_has_yet_to_say_what_its_machine_declares() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (node, ways) = kestrel(home);
+    // The node goes once the link stands, so it answers nothing the
+    // end asks it from its hello on.
+    let mut far = linked_after(home, "skiff", true, || drop(node));
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), minute),
+        (way("osprey", "10.0.0.8"), minute),
+    ]));
+    let log = far.ended();
+
+    assert!(
+        log.contains("said ways it holds, which wait"),
+        "its log says nothing of ways that wait: {log}"
+    );
+    for unkept in ["skiff", "osprey"] {
+        assert!(
+            !ways.join(unkept).exists(),
+            "a way to {unkept} is kept before the node said what its machine declares"
         );
     }
 }
