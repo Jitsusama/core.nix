@@ -7052,6 +7052,57 @@ its node was asked a take, answered or not, then says why it stopped
 and ends 1. A run that stopped or failed ends 1 whether or not
 anything still reads its lines.
 
+The records come to a machine by `mycelium records --from REMOTE
+--branch NAME --into DIR`, which a timer runs beside the follower's,
+so nothing stands between whoever builds and a machine but the remote
+the builds are made from: no machine that must be awake to hand a
+record on. The builder publishes a kind's record as a file at the tip
+of a branch of its own on that remote, `mycelium.json` and
+`harness.json`, once the build a record names is signed and where
+machines fetch builds. A run fetches the branch's tip with git,
+without its history, into a store made anew each run under mycelium's
+own folder, so what a branch any hand could push makes a machine keep
+is one commit's files until the next run; and, given `--line NAME`,
+that branch of the same remote into a store beside it, kept from run
+to run and removed where a fetch into it fails, so the next run makes
+it anew. Each fetch has two minutes and asks no password of a
+terminal; git is asked to end, then killed two seconds on. A branch
+that isn't fetched ends the run badly, saying what git called fatal
+or an error, else its last words, and nothing a run before fetched
+is read. One run at a time holds the stores: a second waits two
+seconds for them, then ends 1, saying so. For each kind, mycelium
+before the harness, it does the first of these that holds:
+
+1. The tip holds no file of the kind's name: nothing, and what is
+   laid in `DIR` stays, so a branch that loses a record takes no
+   machine off the build it follows.
+2. The tip holds the name as other than a plain file, a link, a
+   folder or a program, or as more than 64 KiB, or the follower
+   wouldn't read it as the kind's record (its `v`, `kind`, `sha` and
+   `path` as above): it is unread, and what is laid stays.
+3. The record is mycelium's, the run is given `--line NAME`, and its
+   `sha` isn't the whole name of a commit on the branch `NAME` of
+   the same remote as this run fetched it: it is refused, and what
+   is laid stays. The branch of records may be one any hand that
+   pushes to the remote could move; this holds a record of mycelium
+   to commits the line the builds are made from holds, and no more:
+   it says nothing of who published it, nor that `path` is that
+   commit's build, and a harness's record names a commit of another
+   remote, so it is held to none.
+4. What is laid in `DIR` is the same, byte for byte: nothing.
+5. Otherwise it lays the record whole in `DIR` as the follower reads
+   one, making `DIR` where it isn't there as its account's alone.
+
+It prints a line a kind, `{"kind", "did", "sha"?, "path"?, "why"?}`,
+`did` being `nothing`, `unread`, `refused`, `same` or `laid`, and
+ends 1 where a record was unread or refused, whether or not anything
+still reads its lines. Where the machine itself couldn't tell or lay
+a kind's record, a store of its own that doesn't answer or a folder
+it can't write, it prints no line of that kind, which is no word on
+the record: it says why after the lines of the others, naming the
+folder, and ends 1. What a node takes of a path laid is the node's
+to judge, as said above.
+
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
 person's login shell there without a terminal (the person's run sent

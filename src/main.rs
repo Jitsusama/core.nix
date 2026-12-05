@@ -505,6 +505,40 @@ enum Action {
         #[arg(long, value_name = "DIR")]
         kept: Option<PathBuf>,
     },
+    /// Lays the records of the builds this machine follows, from a
+    /// branch.
+    ///
+    /// Fetches the tip of the branch named from the remote into a
+    /// store of its own, and lays each record it holds, `mycelium.json`
+    /// and `harness.json`, whole in the folder named, which is the
+    /// folder `follow` reads. A record is laid only where `follow`
+    /// would read it and it differs from the one laid; with a line
+    /// named, one of mycelium only where the commit it names is on
+    /// that branch of the same remote as this run fetched it. What the
+    /// branch lacks, or holds as no record, leaves what is laid. It
+    /// prints what it did as a JSON line a kind, and ends badly where
+    /// the branch isn't fetched, holds what isn't a record to lay, or
+    /// this machine can't lay one. One run at a time: a second waits
+    /// two seconds, then ends saying so. A timer runs it, beside the
+    /// one that runs `follow`.
+    #[command(
+        after_help = "Example:\n  mycelium records --from https://example.org/mycelium.git --branch green-records --line main --into /run/takes"
+    )]
+    Records {
+        /// The remote the branch is fetched from, as git names one.
+        #[arg(long, value_name = "REMOTE")]
+        from: String,
+        /// The branch whose tip holds the records.
+        #[arg(long, value_name = "NAME")]
+        branch: String,
+        /// The branch the builds are made from: a record of mycelium
+        /// naming a commit not on it is refused.
+        #[arg(long, value_name = "NAME")]
+        line: Option<String>,
+        /// The folder the records are laid in.
+        #[arg(long, value_name = "DIR")]
+        into: PathBuf,
+    },
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
     /// Stopping holds till resumed, through a restart, and only on this
@@ -2162,6 +2196,38 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
     followed(ran, print_line)
 }
 
+/// Lays in `into` the records the branch `branch` of `remote` holds,
+/// fetched into stores under mycelium's own folder, and prints what
+/// it did with each kind; it ends badly where the branch isn't
+/// fetched or holds what isn't a record to lay, and where this
+/// machine couldn't tell or lay one, which it says after the lines,
+/// whoever reads them.
+fn records(remote: &str, branch: &str, line: Option<&str>, into: PathBuf) -> io::Result<ExitCode> {
+    use mycelium::follow::laid;
+    let own = place::state().join("records");
+    let mut published =
+        laid::Branch::fetched(&own, remote, branch, line).map_err(io::Error::other)?;
+    let given = laid::Given {
+        into,
+        staged: own.join("staged"),
+    };
+    let did = laid::lay(&given, &mut published);
+    let lines = did.iter().filter_map(|did| did.as_ref().ok());
+    let failed = lines.clone().any(laid::Line::failed);
+    let printed = lines.cloned().try_for_each(|line| print_line(&line));
+    let faults = did.iter().filter_map(|did| did.as_ref().err());
+    let faults = faults.map(String::as_str).collect::<Vec<_>>();
+    if !faults.is_empty() {
+        return Err(io::Error::other(faults.join("; ")));
+    }
+    match printed {
+        // A run that failed ends badly though nobody reads its lines.
+        Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
+        _ if failed => Ok(ExitCode::FAILURE),
+        _ => Ok(ExitCode::SUCCESS),
+    }
+}
+
 /// Prints by `print` what a run did, a line a kind, and says how it
 /// ended, whoever reads the lines: a reader that left ends a run well
 /// only where the run itself went well.
@@ -3436,6 +3502,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &take)
         }
         Action::Follow { records, kept } => return follow(&socket, records, kept),
+        Action::Records {
+            from,
+            branch,
+            line,
+            into,
+        } => return records(&from, &branch, line.as_deref(), into),
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();

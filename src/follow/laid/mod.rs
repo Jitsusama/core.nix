@@ -30,17 +30,41 @@
 //! stopped may leave what fails every fetch after. One run at a time
 //! has the stores: a second waits two seconds, then ends saying so.
 
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::time::Duration;
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use super::Record;
+use crate::store::folder::Folder;
 use crate::take::Kind;
 
 /// The most a record published may hold: one line of four words is a
 /// few hundred bytes, and what it says more is read past.
 pub const AT_MOST: u64 = 64 * 1024;
+
+/// How long git has to fetch the branch's tip, and as long again its
+/// line.
+const FETCHES_WITHIN: Duration = Duration::from_secs(120);
+
+/// How long a program asked to end has before it is killed, and a
+/// run that holds the stores to let them go.
+const ENDS_WITHIN: Duration = Duration::from_secs(2);
+
+/// How long git has to answer of what it holds already.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(20);
+
+/// Where a run keeps the branch's tip, in the store of it.
+const TIP: &str = "refs/records/tip";
+
+/// Where a run keeps the line's tip, in the store of it.
+const LINE: &str = "refs/records/line";
 
 /// What a branch's tip holds of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,55 +154,334 @@ impl Line {
     }
 }
 
-/// Lays nothing yet.
-pub fn lay(_given: &Given, _published: &mut dyn Published) -> Vec<Result<Line, String>> {
-    Vec::new()
+/// Lays in `given`'s folder each kind's record `published` holds,
+/// mycelium's before the harness's, and says what it did with each: a
+/// line, or why this machine couldn't tell or lay it, which is a fault
+/// of the machine's and says nothing of the record.
+pub fn lay(given: &Given, published: &mut dyn Published) -> Vec<Result<Line, String>> {
+    [Kind::Mycelium, Kind::Harness]
+        .into_iter()
+        .map(|kind| laid(given, published, kind))
+        .collect()
 }
 
-/// A branch fetched by git into stores of this program's own.
+/// What laying `kind`'s record did, or why this machine couldn't tell
+/// or lay it.
+fn laid(given: &Given, published: &mut dyn Published, kind: Kind) -> Result<Line, String> {
+    let name = format!("{kind}.json");
+    let line = |did, record: Option<&Record>, why| Line {
+        kind,
+        did,
+        sha: record.map(|record| record.sha.clone()),
+        path: record.map(|record| record.path.clone()),
+        why,
+    };
+    let held = match published.held(&name)? {
+        Held::Nothing => return Ok(line(Did::Nothing, None, None)),
+        Held::Other(why) => return Ok(line(Did::Unread, None, Some(why))),
+        Held::File(held) => held,
+    };
+    // Read as the follower will read it, by the follower's own reader,
+    // from a folder only this program writes.
+    own(&given.staged)
+        .and_then(|staged| staged.write_whole(&name, &held))
+        .map_err(|error| format!("{} can't hold {name}: {error}", given.staged.display()))?;
+    let record = match super::record(&given.staged, kind) {
+        Ok(Some(record)) => record,
+        Ok(None) => return Err(format!("{name} went from {}", given.staged.display())),
+        Err(why) => {
+            let why = format!("the branch's {name} is no record: {why}");
+            return Ok(line(Did::Unread, None, Some(why)));
+        }
+    };
+    if kind == Kind::Mycelium && published.lined() {
+        let whole = matches!(record.sha.len(), 40 | 64);
+        let commit = whole && record.sha.bytes().all(|b| b.is_ascii_hexdigit());
+        // A name that is no commit's whole name is never asked of git.
+        if !(commit && published.on_line(&record.sha)?) {
+            let why = format!(
+                "{:?} isn't a commit on the line its builds are made from",
+                record.sha
+            );
+            return Ok(line(Did::Refused, Some(&record), Some(why)));
+        }
+    }
+    let unlaid = |error: io::Error| {
+        format!(
+            "{name}, naming {:?}, isn't laid in {}: {error}",
+            record.sha,
+            given.into.display()
+        )
+    };
+    let into = own(&given.into).map_err(unlaid)?;
+    if into.read(&name).map_err(unlaid)?.as_deref() == Some(held.as_slice()) {
+        return Ok(line(Did::Same, Some(&record), None));
+    }
+    into.write_whole(&name, &held).map_err(unlaid)?;
+    Ok(line(Did::Laid, Some(&record), None))
+}
+
+/// The folder at `path`, made where it isn't there as this account's
+/// alone.
+fn own(path: &Path) -> io::Result<Folder> {
+    DirBuilder::new().recursive(true).mode(0o700).create(path)?;
+    Folder::open(path, &[])
+}
+
+/// A branch's tip, and the line the builds are made from where one
+/// is named, fetched by git into stores of this program's own.
 #[derive(Debug)]
 pub struct Branch {
+    /// The store of the branch's tip.
+    tip: PathBuf,
+    /// The store of the line, where the run is given one.
+    line: Option<PathBuf>,
     /// Held for as long as the stores are read.
-    _held: std::fs::File,
+    _held: File,
 }
 
 impl Branch {
-    /// Fetches nothing yet.
+    /// Fetches into `own`, a folder of this program's, the tip of the
+    /// branch `branch` of `remote`, and the branch `line` the builds
+    /// are made from, where one is named. The tip's store is made anew
+    /// and holds the tip without its history; the line's is kept from
+    /// run to run, and removed where a fetch into it fails, so the
+    /// next run makes it anew. Nothing a run before fetched is read
+    /// where this fetch fails.
     ///
     /// # Errors
     ///
-    /// Always, yet.
+    /// Where a name could be read as one of git's own words, another
+    /// run holds the folder, a store can't be made, or git doesn't
+    /// fetch each within two minutes, saying what git said.
     pub fn fetched(
-        _own: &Path,
-        _remote: &str,
-        _branch: &str,
-        _line: Option<&str>,
+        own: &Path,
+        remote: &str,
+        branch: &str,
+        line: Option<&str>,
     ) -> Result<Self, String> {
-        Err(why(&ended(Command::new("git"), Duration::ZERO)?))
+        let named = |what: &str, name: &str| {
+            let plain = !name.is_empty()
+                && !name.starts_with('-')
+                && !name.contains("..")
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._/-".contains(&b));
+            plain.then_some(()).ok_or_else(|| {
+                format!("{name:?} is no name for {what}: letters, digits, `.`, `_`, `/` and `-`, and it starts with no `-`")
+            })
+        };
+        named("the records' branch", branch)?;
+        line.map_or(Ok(()), |line| named("the builds' line", line))?;
+        if remote.is_empty() || remote.starts_with('-') {
+            return Err(format!("{remote:?} is no remote to fetch from"));
+        }
+        let unmade = |error: io::Error| format!("{} can't be made: {error}", own.display());
+        let held = alone(own).map_err(unmade)?;
+        let fetched = Self {
+            tip: own.join("tip"),
+            line: line.map(|_| own.join("line")),
+            _held: held,
+        };
+        let unfetched =
+            |what: &str, why: String| format!("{what} of {remote} isn't fetched: {why}");
+        // What a branch any hand could push made a run before bring is
+        // gone before this run brings its own.
+        remove(&fetched.tip).map_err(unmade)?;
+        let tip = format!("refs/heads/{branch}:{TIP}");
+        fetch(&fetched.tip, &["--depth", "1", remote, &tip])
+            .map_err(|why| unfetched(branch, why))?;
+        if let (Some(store), Some(line)) = (&fetched.line, line) {
+            let its_line = format!("+refs/heads/{line}:{LINE}");
+            fetch(store, &[remote, &its_line]).map_err(|why| {
+                // A git that was stopped may leave what fails every
+                // fetch after it: the next run starts from none.
+                let _ = remove(store);
+                unfetched(line, why)
+            })?;
+        }
+        Ok(fetched)
     }
 }
 
-/// Says nothing yet.
-fn why(_said: &Output) -> String {
-    String::new()
+/// The folder `own`, made where it isn't there as this account's
+/// alone, held for this run alone by the lock the file answered is. A
+/// run that holds it is waited for two seconds: one just ended may
+/// still be letting go.
+fn alone(own: &Path) -> io::Result<File> {
+    DirBuilder::new().recursive(true).mode(0o700).create(own)?;
+    let lock = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(own.join("lock"))?;
+    let began = Instant::now();
+    loop {
+        match rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => return Ok(lock),
+            Err(rustix::io::Errno::WOULDBLOCK) if began.elapsed() < ENDS_WITHIN => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(rustix::io::Errno::WOULDBLOCK) => {
+                return Err(io::Error::other("another run of `records` holds it"));
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
 }
 
-/// Runs nothing yet.
-fn ended(_program: Command, _within: Duration) -> Result<Output, String> {
-    Err(String::new())
+/// Removes the store at `store`, if one is there.
+fn remove(store: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(store) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Fetches by `words` into the bare store at `store`, made where it
+/// isn't there, checking what comes as git checks what it is pushed.
+fn fetch(store: &Path, words: &[&str]) -> Result<(), String> {
+    if !store.join("HEAD").exists() {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(store)
+            .map_err(|error| format!("{} can't be made: {error}", store.display()))?;
+        git(store, &["init", "--quiet", "--bare"], ANSWERS_WITHIN)?;
+    }
+    let mut fetch = vec!["-c", "fetch.fsckObjects=true", "fetch", "--quiet"];
+    fetch.extend(["--no-tags", "--no-write-fetch-head"]);
+    fetch.extend(words);
+    git(store, &fetch, FETCHES_WITHIN).map(drop)
+}
+
+/// What git printed of the store at `store` when asked `words`, where
+/// it ended well within `within`; what it said of why, where it
+/// didn't.
+fn git(store: &Path, words: &[&str], within: Duration) -> Result<Vec<u8>, String> {
+    let said = asked(store, words, within)?;
+    if said.status.success() {
+        return Ok(said.stdout);
+    }
+    Err(why(&said))
+}
+
+/// Why a git that ended badly says it did: the first line it calls
+/// fatal or an error, else its last, since what follows the cause is
+/// advice.
+fn why(said: &Output) -> String {
+    let words = String::from_utf8_lossy(&said.stderr);
+    let mut lines = words.lines().filter(|line| !line.trim().is_empty());
+    let cause = lines
+        .clone()
+        .find(|line| line.starts_with("fatal:") || line.starts_with("error:"));
+    cause
+        .or_else(|| lines.next_back())
+        .map_or_else(|| format!("git ended by {}", said.status), str::to_owned)
+}
+
+/// How git ended when asked `words` of the store at `store`, and what
+/// it printed and said.
+fn asked(store: &Path, words: &[&str], within: Duration) -> Result<Output, String> {
+    let mut git = Command::new("git");
+    git.arg("--git-dir")
+        .arg(store)
+        .args(words)
+        // A fetch needing a password fails rather than waiting on one
+        // nobody is there to give.
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("SSH_ASKPASS_REQUIRE", "never")
+        .env_remove("GIT_ASKPASS")
+        .env_remove("SSH_ASKPASS");
+    let word = words
+        .iter()
+        .find(|word| !word.starts_with('-') && !word.contains('='))
+        .unwrap_or(&"git");
+    ended(git, within).map_err(|why| format!("git {word} {why}"))
+}
+
+/// How `program` ended within `within`, and what it printed and said.
+/// One that hasn't ended by then is asked to end with all it started,
+/// which lets it take down what it was writing, killed two seconds on
+/// if it hasn't, and is an error.
+fn ended(mut program: Command, within: Duration) -> Result<Output, String> {
+    let program = program
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // A group of its own, so what it started ends with it.
+        .process_group(0)
+        .spawn()
+        .map_err(|error| format!("doesn't start: {error}"))?;
+    let group = rustix::process::Pid::from_child(&program);
+    let (read, reading) = mpsc::channel();
+    // Waited for beside, so one that never ends holds no run.
+    let waiter = std::thread::Builder::new().spawn(move || {
+        let _ = read.send(program.wait_with_output());
+    });
+    let answer = waiter
+        .map_err(|error| error.to_string())
+        .and_then(|_| reading.recv_timeout(within).map_err(|_| String::new()));
+    match answer {
+        Ok(Ok(said)) => Ok(said),
+        Ok(Err(error)) => Err(format!("wasn't waited for: {error}")),
+        Err(_) => {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::TERM);
+            let _ = reading.recv_timeout(ENDS_WITHIN);
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+            Err(format!("didn't end within {within:?}"))
+        }
+    }
 }
 
 impl Published for Branch {
-    fn held(&mut self, _name: &str) -> Result<Held, String> {
-        Ok(Held::Nothing)
+    fn held(&mut self, name: &str) -> Result<Held, String> {
+        let listed = git(&self.tip, &["ls-tree", TIP, "--", name], ANSWERS_WITHIN)?;
+        let listed = String::from_utf8_lossy(&listed);
+        let Some(entry) = listed.lines().next() else {
+            return Ok(Held::Nothing);
+        };
+        // `MODE TYPE OBJECT<tab>NAME`: a record is a plain file, never a
+        // link, a folder or a program.
+        let mut words = entry.split_whitespace();
+        let (mode, kind, object) = (words.next(), words.next(), words.next());
+        let (Some("100644"), Some("blob"), Some(object)) = (mode, kind, object) else {
+            let why = format!("{name} at the branch's tip is no plain file");
+            return Ok(Held::Other(why));
+        };
+        let size = git(&self.tip, &["cat-file", "-s", object], ANSWERS_WITHIN)?;
+        let size = String::from_utf8_lossy(&size).trim().parse::<u64>().ok();
+        if size.is_none_or(|size| size > AT_MOST) {
+            let why =
+                format!("{name} at the branch's tip is past the {AT_MOST} bytes a record may be");
+            return Ok(Held::Other(why));
+        }
+        git(&self.tip, &["cat-file", "blob", object], ANSWERS_WITHIN).map(Held::File)
     }
 
     fn lined(&self) -> bool {
-        false
+        self.line.is_some()
     }
 
-    fn on_line(&mut self, _sha: &str) -> Result<bool, String> {
-        Ok(false)
+    fn on_line(&mut self, sha: &str) -> Result<bool, String> {
+        let Some(store) = &self.line else {
+            return Ok(false);
+        };
+        // Git says no by ending with one, and ends otherwise where it
+        // can't tell, which is no word on the commit.
+        let told = |words: &[&str]| {
+            let said = asked(store, words, ANSWERS_WITHIN)?;
+            match said.status.code() {
+                Some(0) => Ok(true),
+                Some(1) => Ok(false),
+                _ => Err(format!("{} doesn't say: {}", store.display(), why(&said))),
+            }
+        };
+        // A commit the line's store never fetched is on no line.
+        let commit = format!("{sha}^{{commit}}");
+        Ok(told(&["rev-parse", "--verify", "--quiet", &commit])?
+            && told(&["merge-base", "--is-ancestor", sha, LINE])?)
     }
 }
 
