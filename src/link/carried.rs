@@ -197,7 +197,16 @@ impl Carries {
         let unread = match carried.0 {
             Carried::Reopen(_) if !self.reopens => "a reopening",
             Carried::Hypha { .. } if !self.hyphae => "a quest's ask",
-            _ => return Ok(carried),
+            // Each named, so a kind added later says here whether a
+            // link older than it is handed one.
+            Carried::Start(_)
+            | Carried::Reopen(_)
+            | Carried::Steer { .. }
+            | Carried::Update
+            | Carried::Carry { .. }
+            | Carried::End { .. }
+            | Carried::Lend(_)
+            | Carried::Hypha { .. } => return Ok(carried),
         };
         Err(format!(
             "{machine}'s link here is too old to carry {unread}"
