@@ -9772,10 +9772,13 @@ clears and which goes only as the file does
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
 receptor's lines, so nothing else is taken from that file. A count
-past 2^53 is no node's, so a file holding one is said and left, as one
-that is no tray's is; and a change that rested as said over a day
-after now is let go as one said over a day ago is. Nothing of the tray
-is served by the daemon interface or crosses a link.
+past 2^52 is no node's, so nothing of a file holding one is taken, the
+node says so and counts from none, as with a file that is no tray's;
+one counted on from 2^52 is still a count a number holds whole. A
+change held as said after now, as a planted file or a clock since set
+back has it, is held as said now, so it stands a day from then and no
+longer. Nothing of the tray is served by the daemon interface or
+crosses a link.
 
 ### Forages
 
