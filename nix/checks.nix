@@ -67,6 +67,11 @@ let
           echo "but the flake has these:"; echo "$has"
           exit 1
         fi
+        left=$(sed -n '/^after=(/,/^)/{/^  /s/^  //p}' scripts/merge-gate.sh | tr '\n' ' ')
+        if [[ "$left" != "mycelium mycelium-as-shipped mycelium-needs-no-libraries " ]]; then
+          echo "the merge gate leaves these for main, where only the release builds are: $left"
+          exit 1
+        fi
       ''}
     '';
 
@@ -107,12 +112,13 @@ let
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
     # The tests pass in a debug build, the one check of them a merge waits
-    # for. On 5 December 2026 the release check above took 32 minutes of a
-    # train's 33, 21 of them rustc building the tests in release, and the
-    # tests themselves two; a debug build ran them all in under six. So a
-    # join that breaks a test is found before main moves, and the release
-    # build's own bars, which this holds none of, are left for main. It
-    # builds no command to ship, only what the tests ask for.
+    # for. On 5 December 2026 the release check above took 32 minutes, 21
+    # of them rustc building the tests in release, and the tests themselves
+    # two; a debug build ran them all in under seven. So a join that breaks
+    # a test is found before main moves, and the bars tests/cells.rs and
+    # tests/ties.rs keep for a release build alone are left for main. It
+    # builds no command to ship, only what the tests ask for, and fails
+    # unless cargo left its tests in the debug folder and none in release.
     mycelium-tests-pass-in-dev =
       let
         dev = (package.override { gateTests = true; }).overrideAttrs {
@@ -120,6 +126,22 @@ let
           cargoBuildType = "debug";
           cargoCheckType = "debug";
           dontBuild = true;
+          postCheck = ''
+            dev=0
+            for built in target/*/debug/deps/mycelium-*; do
+              if [ -e "$built" ]; then dev=1; fi
+            done
+            if [ "$dev" = 0 ]; then
+              echo "no test of mycelium's was left in a debug folder"
+              exit 1
+            fi
+            for built in target/*/release/deps/mycelium-*; do
+              if [ -e "$built" ]; then
+                echo "the tests were built for release, which the mycelium check does"
+                exit 1
+              fi
+            done
+          '';
           installPhase = ''
             touch $out
           '';
@@ -127,7 +149,6 @@ let
         mac = pkgs.stdenv.hostPlatform.isDarwin;
       in
       assert dev.doCheck;
-      assert dev.cargoCheckType == "debug";
       if mac then dev.overrideAttrs { __noChroot = true; } else dev;
 
     # The package itself, as a machine takes it, so the gate builds the very

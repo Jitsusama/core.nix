@@ -26,13 +26,21 @@
 //! it. It gives no name the right to speak through the link it went over:
 //! what is said to it still crosses this node, which judges each word as
 //! ever.
+//!
+//! A stub says the same to every link told it, so it is made once for
+//! each reading of presence and shared by the links that read it, and
+//! one made again that says what it said is the stub made before: a
+//! link sees by that alone that it has nothing new to send. Made by
+//! each link at each pass, a node of 46 links spent a fifth of a core
+//! on 5 December making them and as much again judging each as moved.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
-use crate::store::Presence;
+use crate::store::{Presence, Reading};
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
@@ -62,7 +70,113 @@ pub struct Told {
     pub unsaid: BTreeMap<String, String>,
 }
 
-/// What `there`, a link to a `worker` or not, is told of `presences`:
+/// The stub of each presence of a reading, in the reading's order: none
+/// of one no link is told a stub of. By its place and not its session,
+/// since two presences may name one session, on two machines, and each
+/// link is told the stub of the one its own rule lets by.
+type Made = Vec<Option<Arc<Value>>>;
+
+/// The most stubs kept to be said again as they were, past which only
+/// those last made are.
+const KEPT_MOST: usize = 4096;
+
+/// The stubs made before.
+#[derive(Default)]
+struct Kept {
+    /// Each stub last made, by its session's id.
+    stubs: HashMap<String, Arc<Value>>,
+    /// The stubs of the reading last asked for, and its id.
+    read: Option<(u64, Arc<Made>)>,
+}
+
+thread_local! {
+    /// The stubs made before on this thread. A node runs on one, so
+    /// every link of it shares them and none waits on another for
+    /// them; a link on a thread of its own makes its own, which costs
+    /// it only the making.
+    static KEPT: RefCell<Kept> = RefCell::default();
+}
+
+/// The stubs of `reading`'s sessions ([`make`]), made only by the first
+/// link to ask for that reading.
+fn made(reading: &Reading) -> Arc<Made> {
+    KEPT.with_borrow_mut(|kept| {
+        if let Some((id, made)) = &kept.read
+            && *id == reading.id
+        {
+            return Arc::clone(made);
+        }
+        let made = Arc::new(make(&reading.presences, &mut kept.stubs));
+        kept.read = Some((reading.id, Arc::clone(&made)));
+        made
+    })
+}
+
+/// A stub of each of `presences` that lives on another machine, is
+/// carried by a link now and is no stub already, whichever link is told
+/// it, each in its presence's place. One that says what the stub of its
+/// session in `before` says is that stub, and `before` then holds each
+/// made.
+fn make(presences: &[Presence], before: &mut HashMap<String, Arc<Value>>) -> Made {
+    let held = held_by(presences);
+    let made: Made = presences
+        .iter()
+        .map(|presence| {
+            if !living(presence) || presence.body.get(RELAYED_FROM).is_some() {
+                return None;
+            }
+            let stub = stub_of(presence, presence.elsewhere.as_deref()?, &held);
+            let same = before.get(&presence.session).filter(|was| ***was == stub);
+            Some(same.map_or_else(|| Arc::new(stub), Arc::clone))
+        })
+        .collect();
+    if before.len() + made.iter().flatten().count() > KEPT_MOST {
+        before.clear();
+    }
+    for (presence, stub) in presences.iter().zip(&made) {
+        if let Some(stub) = stub {
+            before.insert(presence.session.clone(), Arc::clone(stub));
+        }
+    }
+    made
+}
+
+/// What `there` is told of `reading`'s sessions, as [`chosen`] says,
+/// each stub the one every link is told of that reading ([`made`]).
+pub fn told_of(
+    reading: &Reading,
+    there: &str,
+    worker: bool,
+    is_worker: impl Fn(&str) -> bool,
+    told_before: impl Fn(&str) -> bool,
+) -> Told {
+    let made = made(reading);
+    chosen(
+        (&reading.presences, &made),
+        there,
+        worker,
+        is_worker,
+        told_before,
+    )
+}
+
+/// What `there` is told of `presences`, as [`chosen`] says, for a test
+/// that holds no reading.
+#[cfg(test)]
+pub fn told(
+    presences: &[Presence],
+    there: &str,
+    worker: bool,
+    is_worker: impl Fn(&str) -> bool,
+    told_before: impl Fn(&str) -> bool,
+) -> Told {
+    let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs));
+    chosen((presences, &made), there, worker, is_worker, told_before)
+}
+
+/// What `there`, a link to a `worker` or not, is told of `presences`,
+/// each by the stub in its place in `made`, which holds none of a
+/// session that doesn't live, isn't carried now or is a stub already:
 /// a stub of each session living through another link, where `there` or
 /// the machine it lives on is a worker, as `is_worker` says, but none of
 /// `there`'s own, none out of reach, and none that is a stub already.
@@ -79,20 +193,20 @@ pub struct Told {
 /// `told_before` says `there` was told keep their place first, so one
 /// new of the same kind can't take it and end a living session there,
 /// and the rest go in the order of their ids.
-pub fn told(
-    presences: &[Presence],
+fn chosen(
+    (presences, made): (&[Presence], &Made),
     there: &str,
     worker: bool,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
-    let held = held_by(presences);
-    let mut sorted: Vec<(bool, bool, &str, &Presence)> = presences
+    let mut sorted: Vec<(bool, bool, &str, &Presence, &Arc<Value>)> = presences
         .iter()
-        .filter_map(|presence| {
+        .zip(made)
+        .filter_map(|(presence, stub)| {
             let machine = presence.elsewhere.as_deref()?;
             let new = !told_before(&presence.session);
-            Some((new, is_worker(machine), machine, presence))
+            Some((new, is_worker(machine), machine, presence, stub.as_ref()?))
         })
         .collect();
     sorted.sort_by(|one, other| {
@@ -102,12 +216,8 @@ pub fn told(
     });
     let mut told = Told::default();
     let mut from: HashMap<&str, usize> = HashMap::new();
-    for (_, of_worker, machine, presence) in sorted {
-        if machine == there
-            || !living(presence)
-            || presence.body.get(RELAYED_FROM).is_some()
-            || !(worker || of_worker)
-        {
+    for (_, of_worker, machine, presence, stub) in sorted {
+        if machine == there || !(worker || of_worker) {
             continue;
         }
         let count = from.entry(machine).or_default();
@@ -122,9 +232,9 @@ pub fn told(
             told.unsaid.insert(presence.session.clone(), full);
             continue;
         }
-        let stub = stub_of(presence, machine, &held);
         *count += 1;
-        told.stubs.insert(presence.session.clone(), Arc::new(stub));
+        told.stubs
+            .insert(presence.session.clone(), Arc::clone(stub));
     }
     told
 }
@@ -301,6 +411,79 @@ mod tests {
             to_kestrel.stubs["w1"][RELAYED_FROM], "wren",
             "and is told which machine it lives on"
         );
+    }
+
+    #[test]
+    fn a_stub_said_again_as_it_was_is_the_one_made_before() {
+        // Proves a stub made again of a session that says what it said
+        // is the very stub made before, for every link told it, so a
+        // link that sent it sees nothing moved without reading it; one
+        // whose session changed is made anew, and the others' stand. On
+        // 5 December a node of 46 links spent a fifth of a core making
+        // each stub anew for each link at each change of presence, and
+        // as much again judging each as though it had moved.
+        let lanes = || {
+            [
+                lane("once-k1", "kestrel", &["K1ONCE"]),
+                lane("once-w1", "wren", &["W1ONCE"]),
+            ]
+        };
+
+        let first = told(&lanes(), "tern", false, workers, |_| false);
+        let again = told(&lanes(), "tern", false, workers, |_| true);
+        let to_wren = told(&lanes(), "wren", true, workers, |_| false);
+
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-k1"], &again.stubs["once-k1"]),
+            "said again as it was, it is the stub made before"
+        );
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-k1"], &to_wren.stubs["once-k1"]),
+            "and the one every other link is told"
+        );
+
+        let mut moved = lanes();
+        Arc::make_mut(&mut moved[0].body)["title"] = json!("another lane");
+        let after = told(&moved, "tern", false, workers, |_| true);
+
+        assert_eq!(
+            after.stubs["once-k1"]["title"], "another lane",
+            "one whose session changed says what it says now"
+        );
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-w1"], &after.stubs["once-w1"]),
+            "and the other's stands as made"
+        );
+
+        // One reading's stubs are made by the first link to ask for it,
+        // and are those made before of sessions that say the same.
+        let reading = Reading::new(lanes().to_vec());
+        let of = |there: &str, worker| told_of(&reading, there, worker, workers, |_| false);
+        assert!(
+            Arc::ptr_eq(
+                &of("tern", false).stubs["once-k1"],
+                &of("wren", true).stubs["once-k1"]
+            ),
+            "one reading's stub is the same for every link told it"
+        );
+        assert!(
+            Arc::ptr_eq(&first.stubs["once-w1"], &of("tern", false).stubs["once-w1"]),
+            "and the one made before the reading"
+        );
+
+        // Two presences may name one session, on two machines: each
+        // link is told the stub of the one its own rule lets by, never
+        // the other's, which may be its own machine's.
+        let twins = Reading::new(vec![
+            lane("twin", "kestrel", &["TWINK1"]),
+            lane("twin", "wren", &["TWINW1"]),
+        ]);
+        let from = |there: &str| {
+            let told = told_of(&twins, there, true, workers, |_| false);
+            told.stubs["twin"][RELAYED_FROM].clone()
+        };
+        assert_eq!(from("wren"), "kestrel", "wren is told kestrel's");
+        assert_eq!(from("kestrel"), "wren", "and kestrel wren's");
     }
 
     #[test]

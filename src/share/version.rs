@@ -71,6 +71,11 @@ impl Version {
         self.0.len() <= most && self.0.keys().all(|machine| machine.len() <= longest)
     }
 
+    /// The machines that have changed it, by name.
+    pub fn machines(&self) -> impl Iterator<Item = &str> {
+        self.0.keys().map(String::as_str)
+    }
+
     /// Whether no machine has changed it yet, as for a file never seen.
     #[must_use]
     pub fn is_unchanged(&self) -> bool {

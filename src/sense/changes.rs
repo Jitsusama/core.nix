@@ -36,6 +36,9 @@ pub const SOURCE: &str = "changes";
 /// that names it.
 pub const FAILED: &str = "failed";
 
+/// The most lines a node takes of what a receptor found at once.
+pub const MOST_AT_ONCE: usize = 1024;
+
 /// The most names of failed checks held of one change: the first of
 /// them as they sort.
 const MOST_FAILED: usize = 20;
