@@ -8676,53 +8676,73 @@ mod tests {
     // A handover keeps every carry ever made through it, and on 4 December
     // the whole of one crossed to a room given its quest to read, where
     // only the carry then being made was wanted. A worker is sent the
-    // large files of a carry only until its session starts: one whose
-    // done file is newer than the mark its start left, as a carry taken
-    // again writes it afresh, whatever it says.
+    // large files of a carry until its session starts on another
+    // machine. The mark a start leaves is made as the start is answered,
+    // before the session arriving there has read its bundle, so it names
+    // where the session started and the done file it started from: the
+    // machine it starts on is sent the bundle still (our council on the
+    // first cut, 5 December: a mark judged by its time cut the bundle
+    // off from the very machine arriving), and a carry taken again,
+    // whose done file is written afresh, is one yet to start.
     #[test]
-    fn a_worker_is_sent_a_large_file_only_of_a_carry_yet_to_start() {
-        const BUNDLE: &str = "old.bundle";
+    fn a_worker_is_sent_a_large_file_only_of_a_carry_not_started_elsewhere() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         shared(&skiff, QUEST, "# Given\n");
         let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         let handover = handover.join("skiff");
         fs::create_dir_all(&handover).expect("made");
-        let file = fs::File::create(handover.join(BUNDLE)).expect("made");
-        file.set_len(WORKER_LARGEST + 1).expect("sized");
-        let done = handover.join("old.done.json");
-        let says = r#"{"session":"old","trees":[{"bundle":"old.bundle"}]}"#;
-        fs::write(&done, says).expect("written");
-        let mark = handover.join("old.started");
-        fs::write(&mark, "old\n").expect("marked");
-        // Each at a time of its own, long enough past to stand as read.
+        // Long enough past to stand as read.
         let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
-        let written_at = |path: &Path, after: u64| {
+        let written = |name: String, text: &str| {
+            let path = handover.join(name);
+            fs::write(&path, text).expect("written");
             let file = fs::File::options().write(true).open(path).expect("opened");
-            file.set_modified(long_since + Duration::from_secs(after))
-                .expect("timed");
+            file.set_modified(long_since).expect("timed");
         };
-        written_at(&done, 0);
-        written_at(&mark, 1);
+        // A carry of `session`, its bundle large, and the mark its start
+        // left, made from its done file's hash.
+        let carried = |session: &str, mark: &dyn Fn(&str) -> String| {
+            let bundle = handover.join(format!("{session}.bundle"));
+            let file = fs::File::create(bundle).expect("made");
+            file.set_len(WORKER_LARGEST + 1).expect("sized");
+            let says =
+                format!(r#"{{"session":"{session}","trees":[{{"bundle":"{session}.bundle"}}]}}"#);
+            written(format!("{session}.done.json"), &says);
+            let mark = mark(&content(says.as_bytes()).hash);
+            written(format!("{session}.started"), &mark);
+        };
+        carried("away", &|done| format!("away\ngull\n{done}\n"));
+        carried("here", &|done| format!("here\ntern\n{done}\n"));
+        let before = content(b"the done file of the carry before").hash;
+        carried("again", &|_| format!("again\ngull\n{before}\n"));
+        carried("early", &|_| "early\n".to_owned());
         skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
         skiff.places.give("tern", QUEST).expect("given to read");
         let mut near = skiff.exchange(&tern).for_worker();
-        let key = format!("scratch/{HANDOVER}/skiff/{BUNDLE}");
+        let bundle = |session: &str| format!("scratch/{HANDOVER}/skiff/{session}.bundle");
 
         let said = holds_said(&mut near);
         assert!(
-            said.contains(&format!("scratch/{HANDOVER}/skiff/old.done.json")),
-            "its done file is said, as any small file: {said:?}"
+            said.contains(&format!("scratch/{HANDOVER}/skiff/away.done.json")),
+            "a done file is said, as any small file: {said:?}"
         );
         assert!(
-            !said.contains(&key),
-            "but no large file of a carry that started: {said:?}"
+            !said.contains(&bundle("away")),
+            "but no large file of a carry that started on another machine: {said:?}"
         );
-        // Taken again, saying what it said before.
-        fs::write(&done, says).expect("written afresh");
-        written_at(&done, 2);
-        let said = holds_said(&mut near);
-        assert!(said.contains(&key), "one taken again is sent: {said:?}");
+        assert!(
+            said.contains(&bundle("here")),
+            "one that started on this worker is sent, as its arrival there reads it: {said:?}"
+        );
+        assert!(
+            said.contains(&bundle("again")),
+            "one taken again since it started is sent: {said:?}"
+        );
+        assert!(
+            said.contains(&bundle("early")),
+            "one whose mark names no machine, as an older build left it, is sent: {said:?}"
+        );
     }
 
     #[test]
