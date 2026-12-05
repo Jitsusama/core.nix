@@ -1201,6 +1201,50 @@ mod tests {
         );
     }
 
+    // A link asks, as it opens, which talks this end still follows,
+    // and each talk's file was read whole to say whether it had ended:
+    // every talk in every inbox, those a day unwritten too, and a file
+    // with one byte that is no text was taken as not ended whatever
+    // stage it held.
+    #[test]
+    fn a_talk_is_ended_by_the_stage_a_line_of_it_names_whatever_else_it_holds() {
+        let inboxes = inboxes();
+        let named = |written: &[u8]| -> bool {
+            open_talk(inboxes.path(), "AB12", "talk-1").expect("opened");
+            let path = replies(inboxes.path(), "AB12", "talk-1").expect("a talk's file");
+            fs::write(path, written).expect("written");
+            !open_talks(inboxes.path()).is_empty()
+        };
+        assert!(
+            !named(b"\xff\n{\"stage\":\"replied\"}\n"),
+            "a line that is no text hides no stage a later line names"
+        );
+        assert!(
+            !named(b"{\"stage\":\"came\"}\n\n{\"stage\":\"failed\"}"),
+            "nor does a last line with no ending, nor an empty one before it"
+        );
+        assert!(
+            !named(b"{\"text\":{\"stage\":[1,\"replied\"]},\"stage\":\"replied\"}\n"),
+            "nor what an event carries beside its stage"
+        );
+        for open in [
+            &b"{\"stage\":\"came\"}\n{\"stage\":\"repl"[..],
+            b"{\"stage\":\"replied\"} and more\n",
+            b"{\"stage\":\"came\"\n,\"stage\":\"replied\"}\n",
+            b"[{\"stage\":\"replied\"}]\n",
+            b"{\"text\":{\"stage\":\"replied\"}}\n",
+            b"{\"stage\":\"replied\",\"stage\":\"came\"}\n",
+            b"\xff\n",
+            b"",
+        ] {
+            assert!(
+                named(open),
+                "a talk no line of which names an end is open: {}",
+                String::from_utf8_lossy(open)
+            );
+        }
+    }
+
     /// A session standing as `state` says, with what `presence` adds to
     /// its presence, held as `held` where that says.
     fn session(state: &str, presence: &Value, held: Option<&str>) -> Session {
