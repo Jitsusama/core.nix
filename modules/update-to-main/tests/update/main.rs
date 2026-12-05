@@ -1288,12 +1288,106 @@ fn a_rewritten_main_is_refused() {
     assert_eq!(world.running(), world.system(&one));
 }
 
-/// A main that moved by a merge whose first parents never held what the
+/// Has root's git write each `merge-base` it runs to the world's `walks`
+/// and each `rev-list` to its `reads`, so a test sees whether a descent
+/// was settled by the first parents or walked the whole history. Given
+/// `reads_fail`, each `rev-list` fails before it reads anything.
+fn logging_walks(world: &mut World, reads_fail: bool) {
+    let walks = world.root.join("walks");
+    let reads = world.root.join("reads");
+    let logging = world.root.join("logging-git");
+    let read = if reads_fail { "exit 128" } else { ":" };
+    write_program(
+        &logging,
+        &format!(
+            "{}\ncase \" $* \" in\n  *\" merge-base \"*) echo \"$*\" >> {};;\n  *\" rev-list \"*) echo \"$*\" >> {}; {read};;\nesac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            walks.display(),
+            reads.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = logging;
+}
+
+/// A main that moves by commits onto itself is judged from its first
+/// parents alone, which hold what the machine ran, and never walks its
+/// whole history: over an imported repository's, that walk sat at its
+/// memory line for 25 minutes.
+#[test]
+fn a_main_moved_onto_itself_is_judged_without_a_walk() {
+    let mut world = World::new();
+    let base = world.signed("base");
+    world.system(&base);
+    world.update();
+    logging_walks(&mut world, false);
+    let ran = world.signed("ran");
+    world.system(&ran);
+    world.update();
+    assert_eq!(
+        world.running(),
+        world.system(&ran),
+        "the machine didn't take main moved onto itself"
+    );
+    assert!(
+        world.read("reads").contains("--first-parent"),
+        "main's first parents weren't read through the logging git: {}",
+        world.read("reads")
+    );
+    assert_eq!(
+        world.read("walks"),
+        "",
+        "main's first parents didn't settle a main moved onto itself"
+    );
+}
+
+/// A first-parent read that fails says nothing either way, so the whole
+/// history answers in its place, rather than the update failing.
+#[test]
+fn a_failed_first_parent_read_falls_to_the_walk() {
+    let mut world = World::new();
+    let base = world.signed("base");
+    world.system(&base);
+    world.update();
+    logging_walks(&mut world, true);
+    let ran = world.signed("ran");
+    world.system(&ran);
+    let (_, ending) = world.update();
+    assert!(
+        matches!(&ending, Line::Done { commit, .. } if *commit == ran),
+        "a failed read wasn't answered by the walk: {ending:?}"
+    );
+    assert!(
+        world.read("walks").contains(&base),
+        "the whole history wasn't walked for a failed read: {}",
+        world.read("walks")
+    );
+}
+
+/// The same commit named in capitals and as git says it descends from
+/// itself: the read back along the first parents starts past the commit
+/// itself, so it isn't taken for one of its own parents.
+#[test]
+fn a_commit_named_two_ways_descends_from_itself() {
+    let world = World::new();
+    let one = world.signed("one");
+    world.system(&one);
+    world.update();
+    let main = update_to_main::git::Repo::main(&world.config);
+    let descends = update_to_main::git::descends(&main, &one.to_uppercase(), &one);
+    assert!(
+        matches!(descends, Ok(true)),
+        "a commit named in capitals didn't descend from itself: {:?}",
+        descends.map_err(|failure| failure.why)
+    );
+}
+
+/// A main moved by a merge whose first parents never held what the
 /// machine ran, which came in on the merge's other side, still descends
 /// from it: the first parents miss it, and the whole history answers.
 #[test]
 fn what_ran_off_mains_first_parents_is_still_descended_from() {
-    let world = World::new();
+    let mut world = World::new();
     let base = world.signed("base");
     world.system(&base);
     world.update();
@@ -1305,6 +1399,7 @@ fn what_ran_off_mains_first_parents_is_still_descended_from() {
         world.system(&ran),
         "the machine didn't take what main ran first"
     );
+    logging_walks(&mut world, false);
     git(&world.origin, &["checkout", "--quiet", "--detach", &base]);
     world.signed("beside");
     git(
@@ -1337,6 +1432,52 @@ fn what_ran_off_mains_first_parents_is_still_descended_from() {
         world.running(),
         world.system(&merged),
         "the machine doesn't run the merge"
+    );
+    assert!(
+        world.read("walks").contains(&ran),
+        "what came in on the merge's other side wasn't walked for: {}",
+        world.read("walks")
+    );
+}
+
+/// A main taken back along its own first parents is refused from them
+/// alone, since a commit can't descend from one of its own first parents:
+/// the whole walk isn't needed to say no.
+#[test]
+fn a_main_taken_back_along_its_first_parents_is_refused_without_a_walk() {
+    let mut world = World::new();
+    let base = world.signed("base");
+    world.system(&base);
+    world.update();
+    let ran = world.signed("ran");
+    world.system(&ran);
+    world.update();
+    logging_walks(&mut world, false);
+    git(&world.origin, &["update-ref", "refs/heads/main", &base]);
+    let (_, ending) = world.update();
+    let Line::Refused { commit, why } = ending else {
+        panic!("not refused: {ending:?}")
+    };
+    assert_eq!(
+        commit.as_deref(),
+        Some(ran.as_str()),
+        "refused against another commit than what ran"
+    );
+    assert!(why.contains("doesn't descend from"), "{why}");
+    assert!(
+        world.read("reads").contains("--first-parent"),
+        "the first parents weren't read through the logging git: {}",
+        world.read("reads")
+    );
+    assert_eq!(
+        world.read("walks"),
+        "",
+        "the whole history was walked for a main taken back"
+    );
+    assert_eq!(
+        world.running(),
+        world.system(&ran),
+        "the machine doesn't run what it ran"
     );
 }
 

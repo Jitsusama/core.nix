@@ -24,6 +24,7 @@ cat > "${work}/bin/git" << EOF
 #!${BASH}
 printf 'git %s mark=%s\n' "\$*" "\${UPDATE_TO_MAIN_GIT_IN_SCOPE:-none}" >> ${asked}
 printf 'out:%s\n' "\$@"
+[ "\$(cat ${work}/answer)" != hang ] || exec sleep infinity
 exit "\$(cat ${work}/answer)"
 EOF
 # systemd-run says what it was asked, then runs what follows -- in the
@@ -93,5 +94,28 @@ run $((me + 1)) made 2
 [[ ${answered} -eq 2 ]] || fail "as anyone but root, git's answer 2 came back as ${answered}"
 ! grep -q '^systemd-run' "${asked}" || fail "as anyone but root, systemd-run was asked for a scope"
 grep -qx 'git fetch a b mark=none' "${asked}" || fail "as anyone but root, git ran with other words"
+
+# A TERM to the group the wrapper leads, as update-to-main sends at a stop
+# or once a read has heard enough, ends git and leaves no marks folder.
+: > "${asked}"
+echo made > "${work}/scope"
+echo hang > "${work}/answer"
+mkdir -p "${work}/tmp"
+wrapped=$(made "${me}")
+set -m
+TMPDIR=${work}/tmp "${wrapped}" fetch 'a b' > /dev/null 2>&1 &
+group=$!
+set +m
+for ((look = 0; look < 400; look++)); do
+  grep -q '^git ' "${asked}" && break
+  sleep 0.05
+done
+grep -q '^git ' "${asked}" || fail "the hanging git never started"
+kill -TERM -- "-${group}"
+ended=0
+wait "${group}" || ended=$?
+[[ ${ended} -ne 0 ]] || fail "a TERM to the wrapper's group didn't end it"
+left=$(ls -A "${work}/tmp")
+[[ -z ${left} ]] || fail "a TERM to the wrapper's group left its marks folder: ${left}"
 
 echo "roots-git: every case passed"
