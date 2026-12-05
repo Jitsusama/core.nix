@@ -12752,6 +12752,76 @@ mod tests {
         assert_eq!(taken_up.count(), 1, "what a later link took up");
     }
 
+    // KP0L6A's ruling on #830: a node that ends a link itself, as
+    // when its machine's line leaves the links file, drops the link
+    // as it runs, so the link never came to keep what waited, and a
+    // line put back a moment later found none of it. What waits is
+    // kept however the link's run ends.
+    #[tokio::test]
+    async fn what_waits_is_kept_where_the_node_ends_the_link_itself() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (waits, settled) = (recent(0, "SAK9FZ", 1), recent(0, "another", 2));
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        let said = [
+            message(&waits, "SAK9FZ"),
+            present("another"),
+            message(&settled, "another"),
+        ];
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| store.message(&settled).is_some()).await;
+
+        // Neither end hangs up: the node drops the link where it is.
+        skiff_end.abort();
+        let _ = skiff_end.await;
+        let line = said_holding("of its messages waiting for a presence").await;
+        assert!(line.contains(&waits), "what is kept: {line}");
+
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[present("sak9fz")]).await;
+        until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // And where no link comes for it, it is let go at its own time
+    // and said, as one a link left as it dropped is: the machine's
+    // watch is handed it.
+    #[tokio::test(start_paused = true)]
+    async fn what_waited_as_the_node_ended_a_link_is_let_go_at_its_own_time() {
+        let skiff = Memory::default();
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let waits = recent(0, "SAK9FZ", 1);
+        let message = Frame::Message {
+            id: waits.clone(),
+            body: json!({"id": waits, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[message]).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        skiff_end.abort();
+        let _ = skiff_end.await;
+
+        tokio::time::sleep(waiting::WAITS_FOR + LOOK_EVERY * 2).await;
+        let line = said_holding("and no link with it stood").await;
+        assert!(line.contains(&waits), "what was let go: {line}");
+        assert!(
+            skiff.take_waited("tern", None).is_empty(),
+            "one let go is kept still"
+        );
+    }
+
     // Our round on #830 (F25): a link took up what waited before it
     // opened, and one that failed as it opened dropped what it took,
     // kept nowhere and said by no line: a worker's link that comes
