@@ -248,10 +248,14 @@ in
   # A node starting reads the file once, and the locked mycelium
   # asks of it then what it asks at each read after: that it holds
   # these settings, and is this account's or root's with no other
-  # able to write it. It doesn't start with none, or
-  # with one that isn't these settings: its service starts it again
-  # every few seconds until the file is back. So a missing file
-  # never has it share unpaced, though it holds no link meanwhile.
+  # able to write it (`Settings::read` in its
+  # src/link/share_pace.rs, which its own tests hold; no check here
+  # does). It doesn't start with none, with one that isn't these
+  # settings, or with one it refuses for whose it is or who may
+  # write it: its service starts it again every few seconds until
+  # a file it takes is there. So no such file ever has it share
+  # unpaced, though it holds no link meanwhile, where a running
+  # node met with the same keeps its pace and its links.
   # A Mac's switch from none to a pace links the file as it loads
   # the agents, in an order home-manager doesn't promise, so a node
   # started ahead of its file ends once and launchd starts it again
