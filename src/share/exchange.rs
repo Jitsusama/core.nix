@@ -3694,6 +3694,11 @@ impl Exchange {
         if self.withheld_for_size(id, &quest, &held.ledger, key) {
             return Ok(Vec::new());
         }
+        // One a worker named crosses in pieces alone: an ask naming no
+        // place in it would have it read whole, whatever its size, and
+        // an end that names a file is no end older than pieces.
+        let named = self.named.get(id).is_some_and(|named| named.contains(key));
+        let at = at.or((self.worker && named).then_some(0));
         let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off

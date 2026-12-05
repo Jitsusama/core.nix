@@ -988,6 +988,8 @@ starts again, or once the worker asks for it by name. A worker's
 `Name` of a path in the scratch that the link carries, a file there
 or not, has that file said to it and sent whatever its size while the
 link stands, which the node's log says with the worker and the file.
+It crosses in pieces alone, a `Want` of it naming no `at` answered
+from its first piece, so it is never read whole to be sent.
 At most 16 paths a link are named so, and one named again is said
 again at the next look. One the link doesn't carry, one of a gate's
 that no worker is sent, one of a quest the worker wasn't given, and
