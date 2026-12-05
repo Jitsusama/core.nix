@@ -16,9 +16,6 @@ area, each a module of `tests.rs` that shares its helpers:
   machine dialled and answers as it answered, two at once; a record
   under another key is refused, an older link is handed nothing and
   stands, and a hold that reads no quest asks no machine anything.
-  Nor is one asked for a quest a look left out for a fault of the
-  disk under it, until a look reads it again, and a document is
-  refused as its record is where the index can't say its quest.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -37,6 +34,10 @@ area, each a module of `tests.rs` that shares its helpers:
   writes its holding as this machine's own, within bounds and a pace,
   and lets it go wherever it lets the session's presence go, while it
   stands as the node wrote it.
+- `left_out.rs`: a quest a look of its node's index left out for a
+  fault of the disk under it, read by a room's session. No machine is
+  asked for it until a look reads its folder again, and a document is
+  refused as its record is where the index can't say its quest.
 - `lend.rs`: a builder a worker's session borrows of the machine that
   made it. The node relays exactly the start that machine's gate admits,
   over the link it dialled, answers as it started it, and refuses a lend
