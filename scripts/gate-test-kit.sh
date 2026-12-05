@@ -14,6 +14,8 @@ export GIT_COMMITTER_NAME=gate GIT_COMMITTER_EMAIL=gate@example.org
 export MERGE_GATE_PASSED="${work}/passed"
 mkdir "${MERGE_GATE_PASSED}"
 failed=0
+# What a case puts ahead of the commit it asks the gate about, as `--after`.
+gate_flag=${gate_flag:-}
 
 # A commit of what's staged here, its words added to a file of its own so
 # no two are alike, said as its sha.
@@ -32,7 +34,7 @@ pass() {
   for check in agents-cargo-goes-through-nix-offload counts-name-their-lines \
     counts-only-fall markdown-is-clean merge-gate-holds \
     mycelium mycelium-as-shipped mycelium-needs-no-libraries mycelium-passes-clippy \
-    names-stay-out \
+    mycelium-tests-pass-in-dev names-stay-out \
     nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules; do
     if [[ " $* " != *" ${check} "* ]]; then
       printf '{"check":"checks.x86_64-linux.%s","dir":null}\n' "${check}"
@@ -41,10 +43,11 @@ pass() {
 }
 
 # Whether the gate let `sha` merge (`merges`) or refused it (`refuses`),
-# and said `words`.
+# and said `words`. Where gate_flag is set, as `--after`, the gate is asked
+# that of `sha` instead: whether main there may be taken.
 expect() {
   local meant=$1 sha=$2 words=$3 why=$4 said code=0
-  said=$(bash "${gate}" "${sha}" 2>&1) || code=$?
+  said=$(bash "${gate}" ${gate_flag:+"${gate_flag}"} "${sha}" 2>&1) || code=$?
   local did=merges
   ((code == 0)) || did=refuses
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then

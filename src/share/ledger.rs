@@ -137,6 +137,13 @@ pub struct Ledger {
     /// of its copy has come.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits_for: Option<String>,
+    /// The worker whose README of the quest, taken here, says it ended,
+    /// while one does: a quest ended so stops being shared here with
+    /// none of this machine's scratch taken away, since a worker given a
+    /// quest to write may end it, never have this machine's files of it
+    /// swept at its word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_by: Option<String>,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.

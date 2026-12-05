@@ -63,7 +63,14 @@ How this repository keeps Joel's repository standard:
   core.nix takes it.
   A merge goes only through `scripts/merge-gate.sh`, main's own copy,
   which refuses a head that doesn't hold main as it is now, or that
-  lacks any Linux check kept as passed at that very commit. So rebase
+  lacks any check a merge waits for, kept as passed at that very
+  commit: every Linux check but the release builds and their tests
+  (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`),
+  the tests having passed in a debug build, `mycelium-tests-pass-in-dev`.
+  Those three are built on main right after it lands, and no lock in
+  core.nix and no node takes a main until `scripts/merge-gate.sh --after
+  SHA` says they passed there; one red there reverts the change it
+  names. So rebase
   onto main and build the checks there just before merging. Where
   several reviewed changes are ready at once, they ride the merge train
   instead, named by their reviewed heads' full shas. Run main's own

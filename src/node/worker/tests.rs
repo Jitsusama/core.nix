@@ -12,6 +12,7 @@ use super::super::tests::{alone_with, bare};
 mod groups;
 mod hold;
 mod lend;
+mod own;
 mod reads;
 use super::*;
 use crate::store::memory::Memory;
@@ -127,6 +128,9 @@ fn a_worker_says_no_hold_pivot_or_ended_hold_and_nothing_beyond_its_reach() {
         (message(NOW, &many, "fyi"), "at most 64 groups and peers"),
         (message(NOW, &["#peer"], "fyi"), "every group of its kind"),
         (message(NOW, &["#peer/p9r1ki"], "fyi"), "no group"),
+        // Our second round on the answer to a presence (F22): nor one
+        // under a peer's own, spelled from its address.
+        (message(NOW, &["@p9r1ki.under"], "fyi"), "no group"),
         (message(NOW, &["quest/wcjqsg"], "fyi"), "no group"),
         (message(NOW, &["#"], "fyi"), "no group"),
         (message(NOW, &["#quest/a b"], "fyi"), "no group"),
@@ -617,10 +621,14 @@ fn whole_for_its_own_alone(sessions: &[Value]) {
     fields.sort();
     assert_eq!(
         fields,
-        ["address", "cwd", "machine", "state", "title"],
+        ["address", "machine", "presence", "since", "state", "title"],
         "another lane's is who and where it is alone: {another}"
     );
-    assert_eq!(another["cwd"], "/world/trees/other", "and where it works");
+    assert_eq!(
+        another.pointer("/presence"),
+        Some(&json!({"cwd": "/world/trees/other"})),
+        "and where it works"
+    );
 }
 
 #[tokio::test]

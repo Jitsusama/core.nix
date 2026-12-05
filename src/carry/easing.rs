@@ -988,7 +988,7 @@ pub fn acted(line: &mut Value, done: &Result<(), String>) {
 /// day's file would hold more than `holds` bytes with it, unless the line
 /// carries a session, which a restart counts by ([`eased_lately`]). A
 /// line kept after one cut short starts a line of its own. A new day's
-/// file lets go of the days a fortnight before it, as placements do.
+/// file lets go of the days a fortnight before it.
 ///
 /// # Errors
 ///

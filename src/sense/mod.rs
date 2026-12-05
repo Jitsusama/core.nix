@@ -45,11 +45,14 @@ use std::fmt;
 
 use serde_json::Value;
 
+pub mod changes;
 mod cover;
 mod open;
+mod wanted;
 
 pub use cover::cover;
 pub use open::Open;
+pub use wanted::{WANTED, source, wanted};
 
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";
@@ -270,6 +273,25 @@ impl Sense {
     #[must_use]
     pub fn unit(&self) -> &Unit {
         &self.unit
+    }
+
+    /// The fields its terms name: each `on` names, and each a term of
+    /// its own says what it may hold.
+    pub fn fields(&self) -> impl Iterator<Item = &str> {
+        self.on.iter().chain(self.terms.keys()).map(String::as_str)
+    }
+
+    /// The fields whose change it asks to be told of, with `on`.
+    #[must_use]
+    pub fn on(&self) -> &BTreeSet<String> {
+        &self.on
+    }
+
+    /// Each term of its own: a field, and the values it may hold.
+    pub fn terms(&self) -> impl Iterator<Item = (&str, &BTreeSet<String>)> {
+        self.terms
+            .iter()
+            .map(|(field, values)| (&field[..], values))
     }
 
     /// Whether `event` is one this sense is told: of its unit or one
