@@ -10518,6 +10518,190 @@ mod tests {
         );
     }
 
+    /// What skiff, holding a message of each of `ids` within its reach,
+    /// names in the `Have` it opens a link to kestrel with, and what
+    /// its log says of those it left unnamed.
+    async fn named_in_a_have(ids: &[String]) -> (Vec<String>, Vec<String>) {
+        let skiff = Memory::default();
+        for id in ids {
+            skiff.send_here(id, json!({"text": "said"}));
+        }
+        // A first link reaches back to nothing, so this is no first.
+        skiff
+            .mark_linked("kestrel", now() - 60_000)
+            .expect("a memory store marks");
+        let before = crate::lines::said().len();
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
+        says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let have = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff says its Have");
+                if let Ok(Frame::Have { messages, .. }) = serde_json::from_str(&line) {
+                    return messages;
+                }
+            }
+        })
+        .await;
+        let said = crate::lines::said().into_iter().skip(before);
+        (
+            have.expect("skiff says its Have in time"),
+            said.filter(|line| line.contains("left unnamed")).collect(),
+        )
+    }
+
+    /// A message id stamped `at`, `long` bytes in all, with `tag` after
+    /// its stamp.
+    fn long_id(at: i64, tag: &str, long: usize) -> String {
+        let id = format!("{at}-{tag}");
+        format!("{id}{}", "x".repeat(long - id.len()))
+    }
+
+    /// How many bytes of a `Have`'s line an id is counted as, where
+    /// none of it is written escaped: itself, its quotes and a comma.
+    const fn counted(id: usize) -> usize {
+        id + 3
+    }
+
+    /// A mebibyte.
+    const MIB: usize = 1 << 20;
+
+    // The ruling on a most for every line (KP0L6A, 5 December): a
+    // frame with no largest is bounded where it is made first. A Have
+    // named every message held within the week's reach in one line,
+    // so the line grew with what the machine held. The most is 48 MiB
+    // of ids, held here to the byte: 48 ids counted a MiB each are
+    // all named, and one more id is one too many.
+    #[tokio::test]
+    async fn a_have_names_all_the_ids_that_fit_its_most_and_past_it_leaves_the_oldest() {
+        let first = now() - 60_000;
+        let mut ids: Vec<String> = (1..=48).map(|n| long_id(first + n, "p", MIB - 3)).collect();
+        assert_eq!(
+            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
+            48 * MIB
+        );
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named == ids,
+            "ids that fit the most are all named, as the store gave them: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
+
+        // One more, older and a few bytes long, is past the most.
+        ids.insert(0, format!("{first}-b"));
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "past the most the newest that fit are named and the oldest left: {} of {}",
+            named.len(),
+            ids.len()
+        );
+        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
+        assert!(
+            said[0].contains("the newest 48 messages")
+                && said[0].contains("older ones left unnamed: 1,"),
+            "with how many it named and how many it left: {said:?}"
+        );
+    }
+
+    // Our council on the most of a Have: nothing held the order the
+    // ids are taken in, which two ends must cut alike, and an id
+    // stamped ahead of now took a newer one's place for good.
+    #[tokio::test]
+    async fn a_have_past_its_most_names_by_when_each_was_sent_until_one_does_not_fit() {
+        let (at, day) = (now() - 60_000, 24 * 60 * 60 * 1_000);
+        // Oldest first, as sent: two short ones; two of one
+        // millisecond, the second a byte too long to be the 48th MiB;
+        // 45 of a MiB; the newest, spelled to sort before them all;
+        // and two stamped a day from now.
+        let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
+        let tied = [
+            long_id(at + 2, "ta", MIB - 3),
+            long_id(at + 2, "tb", MIB - 2),
+        ];
+        let plain: Vec<String> = (0..45).map(|n| long_id(at + 3 + n, "p", MIB - 3)).collect();
+        let newest = format!("0{}", long_id(at + 100, "z", MIB - 4));
+        let ahead = [
+            long_id(now() + day, "a1", MIB - 3),
+            long_id(now() + day + 1, "a2", MIB - 3),
+        ];
+        let ids: Vec<String> = [&short[..], &tied, &plain, &ahead]
+            .concat()
+            .into_iter()
+            .chain([newest.clone()])
+            .collect();
+
+        let (named, said) = named_in_a_have(&ids).await;
+        let named: BTreeSet<&String> = named.iter().collect();
+        let tagged = |id: &&String| {
+            id.chars()
+                .skip_while(|c| *c != '-')
+                .take(3)
+                .collect::<String>()
+        };
+        assert!(
+            named.contains(&newest),
+            "the newest by its stamp is named, however its id is spelled"
+        );
+        assert!(
+            plain.iter().all(|id| named.contains(id)),
+            "as are those sent after the cut"
+        );
+        assert!(
+            named.contains(&tied[0]) && !named.contains(&tied[1]),
+            "of two sent in one millisecond the first as the store gives them is taken first"
+        );
+        assert!(
+            !short.iter().any(|id| named.contains(id)),
+            "none older than the first that doesn't fit is named, though it would fit"
+        );
+        assert!(
+            !ahead.iter().any(|id| named.contains(id)),
+            "and one stamped a day from now is taken as the oldest: {:?}",
+            named.iter().map(tagged).collect::<Vec<_>>()
+        );
+        assert_eq!(named.len(), 47, "so 47 are named");
+        assert!(
+            said.len() == 1 && said[0].contains("older ones left unnamed: 5,"),
+            "and five said to be left: {said:?}"
+        );
+    }
+
+    // The same round: nothing held that an id written escaped is
+    // counted at the most it could take, which is what keeps the
+    // count over what is written. Seven such ids of a MiB count 42
+    // MiB and are written as seven.
+    #[tokio::test]
+    async fn a_have_counts_an_id_written_escaped_at_the_most_it_could_take() {
+        let at = now() - 60_000;
+        let short: Vec<String> = (0..6).map(|n| format!("{}-s", at + n)).collect();
+        let plain: Vec<String> = (0..6).map(|n| long_id(at + 10 + n, "p", MIB - 3)).collect();
+        let escaped: Vec<String> = ["\"", "\\", "\u{1}", "\"", "\\", "\u{1f}", "\""]
+            .iter()
+            .zip(20..)
+            .map(|(tag, n)| long_id(at + n, tag, MIB - 3))
+            .collect();
+        let ids = [&short[..], &plain, &escaped].concat();
+        // Counted, they are three bytes past the most; written, 13 MiB.
+        let all = 7 * (6 * (MIB - 3) + 3) + 6 * MIB + 6 * counted(short[0].len());
+        assert_eq!(all, 48 * MIB + 3);
+
+        let (named, said) = named_in_a_have(&ids).await;
+        assert!(
+            named.iter().collect::<BTreeSet<_>>() == ids[1..].iter().collect::<BTreeSet<_>>(),
+            "the oldest is left for the bytes the escaped could take: {} of {} named",
+            named.len(),
+            ids.len()
+        );
+        assert!(
+            said.len() == 1 && said[0].contains("older ones left unnamed: 1,"),
+            "which the log says: {said:?}"
+        );
+    }
+
     fn recent(ms_ago: i64, from: &str, n: usize) -> String {
         format!(
             "{}-{from}-1-{n}",
