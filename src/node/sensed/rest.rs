@@ -24,6 +24,11 @@ use crate::sense::changes;
 /// The name the file is written under before it is moved over [`FILE`].
 const STAGED: &str = "sensed.json.new";
 
+/// The largest count taken up again: the most a count read as a number
+/// holds whole, which no node counting its records reaches. One past it
+/// is no node's, and counted on from would in time wrap to none.
+const MOST_COUNT: u64 = 1 << 53;
+
 /// Writes `resting` whole to `file`, for this account alone: beside it
 /// first, made new there and never through what stands at that name,
 /// then moved over it.
@@ -102,8 +107,8 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>, String> {
 /// # Errors
 ///
 /// When the file can't be read, is no file of its own, is larger than
-/// [`LARGEST`], or isn't the object a tray rests as. Why names the
-/// file and nothing in it.
+/// [`LARGEST`], isn't the object a tray rests as, or counts past
+/// [`MOST_COUNT`]. Why names the file and nothing in it.
 pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     let unread = |why: &str| {
         format!(
@@ -120,7 +125,8 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     let (Some(seq), Some(units)) = (
         rested
             .as_ref()
-            .and_then(|rested| rested.get("seq")?.as_u64()),
+            .and_then(|rested| rested.get("seq")?.as_u64())
+            .filter(|seq| *seq <= MOST_COUNT),
         rested
             .as_ref()
             .and_then(|rested| rested.get("units")?.as_array()),

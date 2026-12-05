@@ -88,6 +88,14 @@ struct Kept {
     said: i64,
 }
 
+impl Kept {
+    /// Whether it was said within a [`SAID_WITHIN`] of `now`, before
+    /// or after: a time further ahead is no receptor's, only a file's.
+    fn lately(&self, now: i64) -> bool {
+        now.saturating_sub(self.said).unsigned_abs() < SAID_WITHIN.unsigned_abs()
+    }
+}
+
 /// How a sense stands: taken, as the sense it is, or refused, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Stands {
@@ -391,7 +399,7 @@ impl Tray {
             ..
         } = &mut *held;
         let known = units.len();
-        units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+        units.retain(|_, kept| kept.lately(now));
         *unrested |= units.len() != known;
         let before = (*seq, records.len());
         let mut standing = BTreeSet::new();
@@ -526,7 +534,7 @@ impl Tray {
             *unrested = true;
         }
         let known = units.len();
-        units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+        units.retain(|_, kept| kept.lately(now));
         *unrested |= units.len() != known;
         let moved = *seq != before;
         drop(held);
