@@ -212,6 +212,9 @@ The harness mesh's messages and presence, carried between machines:
   never serves. When the node starts with a stimuli table (`--stimuli`)
   naming that source, it tells each to the live sessions on its
   machine whose quest, of the node's realm, claims it and lists them.
+  `mycelium receptors wants SOURCE` prints what the machine's cells
+  want read of a source such as `changes`, a unit a line and nothing
+  of which cell wants it, so a receptor reads once for them all.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells

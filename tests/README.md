@@ -97,7 +97,12 @@ The rest of the tests sit beside the code they prove, in `src/`.
   however the wait ends and failing unless the machine holds it
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
-  reach the file, each ending 64 but a process that isn't running
+  reach the file, each ending 64 but a process that isn't running;
+  and what `mycelium receptors wants` prints of a node's cover, a unit
+  a line, no line and a clean end where it holds none of the source,
+  and nothing printed where a word is no source (64), or where no
+  node answers, its socket can't be dialled or it says what is no
+  unit (1)
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says
