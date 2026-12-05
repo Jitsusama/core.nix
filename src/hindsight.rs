@@ -14,6 +14,10 @@ use crate::balance::Reading;
 use crate::placement::{Judgement, NEAR_BEST, Placement};
 use crate::placements::Record;
 
+mod filled;
+
+pub use filled::Crowded;
+
 /// The name of what these measures mean. A new definition gets a new
 /// name, so lines kept under an old one are never read as the new.
 pub const MEASURES: &str = "hindsight/1";
@@ -60,6 +64,17 @@ pub struct Hindsight {
     /// estimate of what a start will take.
     #[serde(default)]
     pub bursts: Vec<Burst>,
+    /// How many of those judged went to a machine that costs money
+    /// being filled tightest first, each judged by whether its machine
+    /// was over rather than as a regret or among a herd.
+    #[serde(default)]
+    pub filled: usize,
+    /// Each of those whose machine was over when judged.
+    #[serde(default)]
+    pub crowded: Vec<Crowded>,
+    /// The share of those filled that crowded, where any were filled.
+    #[serde(default)]
+    pub crowded_share: Option<f64>,
     /// What is wrong.
     pub flags: Vec<Flag>,
 }
@@ -119,6 +134,9 @@ pub enum Flag {
         /// The machine.
         machine: String,
     },
+    /// More than [`REGRETFUL`] of at least [`REGRETFUL_OF`] judged
+    /// placements onto a machine being filled found it over.
+    Crowding,
 }
 
 /// Judges `records` against the balance `readings` kept around them.
@@ -162,6 +180,9 @@ pub fn judge(records: &[Record], readings: &[Reading]) -> Hindsight {
         regret_share,
         herds,
         bursts,
+        filled: 0,
+        crowded: Vec::new(),
+        crowded_share: None,
         flags,
     }
 }
@@ -388,7 +409,7 @@ mod tests {
     use crate::placement::{Decision, Judgement, Loads, Work};
 
     /// A placement at `at` onto `chosen`, among `headrooms` by machine.
-    fn placed(at: &str, chosen: &str, headrooms: &[(&str, f64)]) -> Record {
+    pub(super) fn placed(at: &str, chosen: &str, headrooms: &[(&str, f64)]) -> Record {
         Record {
             at: at.to_owned(),
             start: true,
@@ -420,6 +441,7 @@ mod tests {
                         preferred: 0,
                         headroom,
                         chance: 0.0,
+                        filled: false,
                     })
                     .collect(),
                 weights: crate::placement::Weights::STARTING,
@@ -428,7 +450,7 @@ mod tests {
     }
 
     /// A balance reading at `at` of `loads` by machine, each with room.
-    fn reading(at: &str, loads: &[(&str, f64)]) -> Reading {
+    pub(super) fn reading(at: &str, loads: &[(&str, f64)]) -> Reading {
         Reading {
             measures: crate::balance::MEASURES.to_owned(),
             at: at.to_owned(),

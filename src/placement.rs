@@ -910,6 +910,11 @@ pub struct Judgement {
     /// filled tightest first, the tightest and those near it, and none
     /// for the rest.
     pub chance: f64,
+    /// Whether the draw fell among it as a machine that costs money
+    /// filled tightest first, so a roomier one was passed for it on
+    /// purpose. Records kept before it was judged read as not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub filled: bool,
 }
 
 /// Places `work` among `machines`, each carrying its `loads`.
@@ -1368,6 +1373,7 @@ fn decide_at(
             preferred: one.preferred.iter().filter(|&&met| met).count(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
+            filled: false,
         })
         .collect();
     let chosen = (!near.is_empty()).then(|| near[pick(near.len()).min(near.len() - 1)]);
@@ -4239,6 +4245,65 @@ pub(crate) mod tests {
             taken(&[wren, skiff], 0),
             ("skiff".to_owned(), 1),
             "as where each would rather not"
+        );
+    }
+
+    // Hindsight read every start onto the tightest machine as a herd
+    // or a regret, since nothing kept said the roomier one was passed
+    // on purpose.
+    #[test]
+    fn a_decision_says_which_machines_it_filled() {
+        let filled = |machines: &[Machine]| -> Vec<(String, bool)> {
+            decide_at(
+                &needing(Vec::new()),
+                machines,
+                &Loads::new(),
+                (&[][..], &Kits::default()),
+                now(),
+                &mut first,
+                &Weights::STARTING,
+            )
+            .judged
+            .into_iter()
+            .map(|one| (one.machine, one.filled))
+            .collect()
+        };
+        assert_eq!(
+            filled(&[rented("wren", 48), rented("tern", 16)]),
+            [("wren".to_owned(), false), ("tern".to_owned(), true)],
+            "tern is the tightest that keeps enough, and wren is passed for it"
+        );
+        assert_eq!(
+            filled(&[
+                machine("kestrel", "linux", 47, &[]),
+                rented("wren", 48),
+                rented("tern", 16),
+            ]),
+            [
+                ("kestrel".to_owned(), false),
+                ("wren".to_owned(), false),
+                ("tern".to_owned(), false),
+            ],
+            "with one of the person's own near the best the draw is the old one, \
+             so nothing is filled"
+        );
+        let kept = serde_json::to_value(
+            &decide_at(
+                &needing(Vec::new()),
+                &[machine("kestrel", "linux", 47, &[])],
+                &Loads::new(),
+                (&[][..], &Kits::default()),
+                now(),
+                &mut first,
+                &Weights::STARTING,
+            )
+            .judged[0],
+        )
+        .expect("a judgement is kept");
+        assert_eq!(
+            kept.get("filled"),
+            None,
+            "a machine not filled keeps the line it kept before: {kept}"
         );
     }
 
