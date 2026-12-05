@@ -2385,9 +2385,25 @@ fn gates_of(starting: Option<&Starting>) -> Option<Arc<Gates>> {
 /// build that kept no names, or one reached only by a way that keeps
 /// none, would else be refused at every dial until a hand mended the
 /// store. The first way to say such a name is so taken for its
-/// machine's, and it is no other way's from then on. Nothing takes a
-/// kept name away but its being the ninth said longest ago, so what a
-/// place reaches later may say a name kept under it. A way whose kept
+/// machine's, and it is no other way's from then on. A kept name
+/// goes only as the ninth said longest ago, or with a machine the
+/// node made as it is let go ([`Store::forget_named_over`]), which
+/// the node then keeps under no way in's words until it makes one of
+/// that name again, so it stays another way's to each that says it.
+/// A name no machine said it is, as a made machine's that never
+/// linked, is so refused too over a way that doesn't keep it, where
+/// another way is read to keep it: as let go, or from its booking.
+/// A way pinned before this hello, as a links file's line that
+/// reached the machine since the node started, is let in by its pin
+/// still, and writes back no name it keeps no more that another way
+/// keeps or may: one kept as let go, or by the way of a machine made
+/// since under that name. Past the node it is refused as any other
+/// way is. A make's own dial is named ahead, so it is held to the
+/// same: its way keeps its name from its booking, and where that
+/// failed while another way kept the name, not before the node
+/// starts again.
+/// What a place reaches later may so say a name kept under it. A way
+/// whose kept
 /// names can't be read is refused a known name, since it may keep
 /// that very one or eight others: it is no way that keeps nothing.
 /// And while any way's can't be read, a known name no way is read to
@@ -2411,9 +2427,9 @@ fn pinned(
         Ok(reached) => (reached.unwrap_or_default(), None),
         Err(error) => (Vec::new(), Some(error)),
     };
+    let fresh = named.get().is_none() && !reached.iter().any(|kept| kept == said);
     if let Some(way) = way
-        && named.get().is_none()
-        && !reached.iter().any(|kept| kept == said)
+        && fresh
         && let Some(known) = known_as(store, said)
     {
         let first = format!(
@@ -2435,14 +2451,44 @@ fn pinned(
             }
             None => said!("{first} and no way in had kept, so that way is taken to reach it"),
         }
+    } else if let Some(way) = way
+        && fresh
+        && matches!(store.way_kept(said), Ok(true))
+    {
+        // No machine said it is this and no session runs on it, and
+        // a way keeps the name all the same: one the node made that
+        // has yet to link, by its booking, or never did and is kept
+        // as let go. A way that can't be read refuses no such name,
+        // as it refuses no new one.
+        let why = format!(
+            "a machine first reached over {way} said hello as {said}, which no machine this \
+             node knows said it is and another way in reaches"
+        );
+        said!("{why}, so it is refused");
+        return Err(refusal(why));
     }
+    // Pinned before this hello, a name its way keeps no more and
+    // another does, or may where one can't be read, was taken from it
+    // as a made machine's is as it is let go, and isn't its to take
+    // back: not while the name is kept as let go, nor once the way of
+    // a machine made since keeps it.
+    let forgot = way.is_some()
+        && named.get().is_some()
+        && !reached.iter().any(|kept| kept == said)
+        && !matches!(store.way_kept(said), Ok(false));
     let pinned = named.get_or_init(|| said.to_owned());
     if pinned == said {
         if let Some(way) = way
             && reached.last().map(String::as_str) != Some(said)
-            && let Err(error) = store.keep_named_over(way, said)
         {
-            said!("{said} isn't kept as the machine {way} reaches: {error}");
+            if forgot {
+                said!(
+                    "{said} isn't kept as the machine {way} reaches, as another way in keeps it \
+                     or may"
+                );
+            } else if let Err(error) = store.keep_named_over(way, said) {
+                said!("{said} isn't kept as the machine {way} reaches: {error}");
+            }
         }
         return Ok(());
     }

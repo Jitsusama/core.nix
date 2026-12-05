@@ -2625,7 +2625,8 @@ struct Keeping {
 /// now. Nothing ever finds one of these unwanted, so it is let go at its
 /// time or once its work hands over. One whose time passed while the node
 /// was down was ended by its provider, so it is booked as let go and
-/// leaves the realm's machines. Its provider is the one of `providers`
+/// leaves the realm's machines, its name its way's no more
+/// ([`forget_kept`]). Its provider is the one of `providers`
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
@@ -2661,6 +2662,7 @@ fn redial_standing(
             let why = "its time was up while its node was down";
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
+            forget_kept(store, &made);
             if let Err(error) = book.released(&made, why) {
                 said!(
                     "{} was let go, but the book doesn't say so: {error}",
@@ -3191,6 +3193,9 @@ fn let_go_ended(
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
+        // Before the book says so, after which no minute comes back
+        // to it: a node ended between the two forgets it at the next.
+        forget_kept(store, made);
         if let Err(error) = book.released(made, why) {
             said!(
                 "{} at {} was let go, but the book doesn't say so: {error}",
@@ -3213,6 +3218,73 @@ fn let_go_ended(
         }
     }
     gone
+}
+
+/// The way in a machine made as `made` is dialled by.
+fn dialled(made: &Made) -> Program {
+    Program {
+        program: made.provider.clone(),
+        place: made.place.clone(),
+        // The provider said what it made, so the machine's own word
+        // for its name isn't taken.
+        named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
+        // A machine made for the person is theirs, a peer as any
+        // machine of the realm is; one an agent's make asked for is a
+        // worker, so no agent makes a peer for itself.
+        worker: made.asker.as_deref() != Some(made::PERSON),
+    }
+}
+
+/// The words the name of `machine` is kept under once this node, which
+/// made it, has let it go ([`forget_kept`]): those of no way in that
+/// links, and each name's own, so none is ever the ninth that goes. A
+/// way is said by its program's file name and its place
+/// ([`link::dial::Program::lasting`]), and one that began with a NUL
+/// is a program that can't be run, so no hello comes over it.
+fn let_go_way(machine: &str) -> String {
+    format!("\0let go {machine}")
+}
+
+/// Forgets the name the way `made` was dialled by kept for its machine
+/// ([`Store::keep_named_over`]), as that machine is let go: its place
+/// given out again, or another program of that file name at it, would
+/// else say the name of a machine that is gone and be let in as it.
+/// Only that way forgets it, so a newer make of the name, which is
+/// dialled at another place, is kept by its own; and what the way
+/// reached beside it stays. A node that dials the machine again, as
+/// one started again does where the book keeps it standing, keeps the
+/// name anew, as its provider said it.
+///
+/// The name is first kept as let go ([`let_go_way`]), in the store as
+/// any way's names are: a known name no way keeps is the first way's
+/// that keeps none, the old place among them, so forgetting alone
+/// would let in more than it kept out. Kept so it is another way's to
+/// every way that says it, past the node and under a build that knows
+/// nothing of this, until the node next books a make of that name
+/// ([`Shared::book_for`]). It is kept so whether or not a newer make
+/// of the name stands: that one is booked says nothing of whether its
+/// way keeps the name, its own dial is let in by the name it was made
+/// under, and a name kept beside its make's way is refused to no way
+/// that wasn't refused it already. Where it can't be kept so, its way
+/// keeps it still.
+fn forget_kept(store: &impl Store, made: &Made) {
+    let Some(way) = dialled(made).lasting() else {
+        return;
+    };
+    let name = &made.machine;
+    if let Err(error) = store.keep_named_over(&let_go_way(name), name) {
+        said!(
+            "{name} isn't kept as let go, so it is still kept as a machine {way} reaches: {error}"
+        );
+        return;
+    }
+    said!("{name} is kept as let go: no other way in may say it until this node makes it again");
+    if let Err(error) = store.forget_named_over(&way, &made.machine) {
+        said!(
+            "{} is still kept as a machine {way} reaches: {error}",
+            made.machine
+        );
+    }
 }
 
 /// Who a provider is told asks for a machine ([`made::ASKER`]), and why
@@ -15330,10 +15402,14 @@ impl<S: Store> Shared<S> {
     /// a newer make stands, that alone goes, since it is the old
     /// make's for sure. What links that left kept before is kept by
     /// the machine's name alone, and may be the newer one's, so it
-    /// stays for its time.
+    /// stays for its time. The name its way in kept goes either way,
+    /// kept as let go ([`forget_kept`]), once its link has ended and
+    /// can keep it no more, and ahead of the lock, so no file is read
+    /// under it.
     fn leaves(&self, made: &Made, at: jiff::Timestamp, ends: &mut dyn FnMut()) -> bool {
         let before = self.store.take_waited(&made.machine, None);
         ends();
+        forget_kept(&self.store, made);
         let inner = self.lock();
         let ours = inner
             .booked
@@ -15408,17 +15484,24 @@ impl<S: Store> Shared<S> {
         // the old make's end, which asks the booking first, says no leaving
         // after ([`Shared::leaves`]).
         self.store.forget_left(&made.machine);
-        Arc::new(Program {
-            program: made.provider.clone(),
-            place: made.place.clone(),
-            // The provider said what it made, so the machine's own word
-            // for its name isn't taken.
-            named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
-            // A machine made for the person is theirs, a peer as any
-            // machine of the realm is; one an agent's make asked for is a
-            // worker, so no agent makes a peer for itself.
-            worker: made.asker.as_deref() != Some(made::PERSON),
-        })
+        let dial = dialled(made);
+        // Its way keeps its name from now, as its provider said it and
+        // ahead of its first hello, and the name is then let go no
+        // more. Kept first: where that fails the name stays kept as
+        // let go, so no other way takes it, and this one, named
+        // ahead, is let in all the same.
+        if let Some(way) = dial.lasting() {
+            let name = &made.machine;
+            if let Err(error) = self.store.keep_named_over(&way, name) {
+                said!(
+                    "{name} isn't kept as the machine {way} reaches, so where it was let go \
+                     it is kept as that still: {error}"
+                );
+            } else if let Err(error) = self.store.forget_named_over(&let_go_way(name), name) {
+                said!("{name}, kept as the machine {way} reaches, is kept as let go too: {error}");
+            }
+        }
+        Arc::new(dial)
     }
 
     /// The fence a session carried to `to` by `address` runs in there at
