@@ -46,6 +46,19 @@ let
     ]).config.systemd.user.services.update-to-main-follows.serviceConfig;
   refusesOnAMac =
     why: lib.filter (refusal: refusal.why == why) followed.jitsusama.update-to-main.refuseWhile;
+  # A NixOS machine whose switches go with someone there when they
+  # restart nothing it spares.
+  whileHere =
+    (bareNixos [
+      self.nixosModules.update-to-main
+      settings
+      {
+        jitsusama.update-to-main.switchesWhileHere = {
+          enable = true;
+          spares = [ "niri.service" ];
+        };
+      }
+    ]).config.jitsusama.update-to-main.refuseWhile;
   # What a Mac's daemon reads of each, from the config it serves by.
   servesOnAMac =
     why:
@@ -222,6 +235,37 @@ in
         $BASH ${./mac-room-test.sh} ${./mac-room.sh}
         touch $out
       '';
+  # Someone at the machine holds a switch the follower asked for only
+  # while what it would stop or restart, read whole beforehand in the
+  # system's half and each account's, names a unit spared by name or
+  # slice, or one of its own checks says wait; a list it can't read, or
+  # no system named, waits; nobody there, it reads nothing; each pair of
+  # systems is read once and said to the journal once (while-here-test.sh).
+  update-to-main-reads-what-a-switch-restarts =
+    pkgs.runCommandLocal "update-to-main-reads-what-a-switch-restarts"
+      { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        $BASH ${./while-here-test.sh} ${./while-here.sh}
+        touch $out
+      '';
+  # With switchesWhileHere, the wait for someone at the machine is
+  # while-here.sh's, its why kept, still bounded at 45 minutes; without
+  # it, the marks alone hold the switch, as the waits check above says.
+  update-to-main-switches-while-here-by-what-it-restarts =
+    holds "update-to-main-switches-while-here-by-what-it-restarts"
+      "A NixOS machine with switchesWhileHere on doesn't read what a switch restarts before waiting for someone at the machine, or forgets the 45-minute bound or its why."
+      (
+        lib.any (
+          refusal:
+          refusal.why == "someone is at the machine"
+          && refusal.followerWaits
+          && refusal.followerWaitsAtMost == 45 * 60
+          && refusal.saysWhy
+          && lib.hasSuffix "/bin/bash" (lib.head refusal.command)
+          && lib.hasSuffix "while-here.sh" (builtins.elemAt refusal.command 1)
+          && lib.hasSuffix "update-to-main-while-here.json" (builtins.elemAt refusal.command 2)
+        ) whileHere
+      );
   # launchd gives a job 256 open files unless it says otherwise, and git
   # opens every pack it reads: on 16 November a Mac's update failed with
   # "Could not read" an object, its main's checkout holding about 489

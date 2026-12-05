@@ -310,7 +310,7 @@ fn run(
     }
     // A pause or hold asked while it built or waited, up to an hour, is
     // seen here, before anything switches.
-    if let Some(why) = busy::quiet(config, following)
+    if let Some(why) = busy::quiet(config, following, &built)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
         .or_else(|| held::stops(config, &head, &followed, &mut copies))
@@ -450,7 +450,7 @@ fn switch_built(
         commit: floor.clone(),
     });
     // A hold asked while it waited for quiet, up to an hour, is seen here.
-    if let Some(why) = busy::quiet(config, following)
+    if let Some(why) = busy::quiet(config, following, system)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
         .or_else(|| a_hold_stands(config))
