@@ -1,6 +1,9 @@
 //! The tests of a line that reached nobody: its sender is told, a
 //! minute after the node kept it, where no link sent it on and no
 //! session here answers to whom it names, and told why.
+//!
+//! Long because each case stands up a node, or two with a link
+//! between them, and waits out the minute by the paused clock.
 
 use super::*;
 
@@ -18,15 +21,28 @@ fn answers_to(session: &str, address: &str) -> Value {
 /// Sends a line from `from` to each of `to` on `store`'s machine,
 /// answering with its id.
 fn says(store: &Memory, from: &str, to: &[&str]) -> String {
+    says_stamped(store, from, to, 0)
+}
+
+/// As [`says`], its id saying it was sent `ahead` milliseconds after
+/// now.
+fn says_stamped(store: &Memory, from: &str, to: &[&str], ahead: i64) -> String {
+    sends(store, from, to, ahead, None)
+}
+
+/// Sends a line as [`says_stamped`] does, answering the line `re`
+/// where there is one.
+fn sends(store: &Memory, from: &str, to: &[&str], ahead: i64, re: Option<&str>) -> String {
     static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let tail = SAID.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let now = jiff::Timestamp::now();
-    let id = format!("{}-{from}-1-{tail:08x}", now.as_millisecond());
-    store.send_here(
-        &id,
-        json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
-               "text": "are you there?", "pid": 1}),
-    );
+    let id = format!("{}-{from}-1-{tail:08x}", now.as_millisecond() + ahead);
+    let mut body = json!({"v": 1, "id": id, "at": format!("{now:.3}"), "from": from, "to": to,
+                          "text": "are you there?", "pid": 1});
+    if let Some(re) = re {
+        body["re"] = json!(re);
+    }
+    store.send_here(&id, body);
     id
 }
 
@@ -127,12 +143,16 @@ async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
     started(dir.path(), &["skiff"]).await;
     store.start_here("s-own", answers_to("s-own", "OWN001"), true);
 
+    // The look is exact by the paused clock: due at the minute, and
+    // looked for each five seconds.
     let id = says(&store, "OWN001", &["@NOBODY"]);
-    tokio::time::sleep(Duration::from_secs(50)).await;
+    tokio::time::sleep(Duration::from_secs(59)).await;
     assert!(
         told(&store, &id).is_empty(),
         "nothing is told of a line under a minute old"
     );
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(told(&store, &id).len(), 1, "it is told at the minute");
     let words = told_once(&store, &id).await;
     assert!(
         words.contains(&id) && words.contains("NOBODY"),
@@ -162,12 +182,16 @@ async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
 // Only a line whose every target is a peer's address, that reached
 // none of them, is told: one a session here answers to, living or
 // parked, a group's, the machine's, the node's own and one that
-// reached any of those it names are not. The line said last is told,
-// and each before it was judged before it.
+// reached any of those it names are not. Nor is one the store held
+// as the node started, one answering a line said to the whole
+// machine, which stays on it, or one naming more addresses than a
+// telling does. The line said last is told, and each before it was
+// judged before it.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
+    let kept_before = says(&store, "OWN001", &["@NOBODY"]);
     let _node = skiff(dir.path(), &store);
     started(dir.path(), &["skiff"]).await;
     store.start_here("s-own", answers_to("s-own", "OWN001"), true);
@@ -178,6 +202,7 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
     parked["state"] = json!("parked");
     store.start_here("s-doze", parked, false);
 
+    let to_machine = says(&store, "OWN001", &["#machine"]);
     let untold = [
         says(&store, "OWN001", &["@NEAR01"]),
         says(&store, "OWN001", &["@DOZE01"]),
@@ -186,9 +211,12 @@ async fn a_line_that_reached_someone_or_names_no_peer_alone_is_never_told() {
         says(&store, "OWN001", &["@NEAR01", "@NOBODY"]),
         says(&store, "OWN001", &["#harness"]),
         says(&store, "OWN001", &["@NOBODY", "#harness"]),
-        says(&store, "OWN001", &["#machine"]),
         says(&store, "mycelium@skiff", &["@NOBODY"]),
         says(&store, "github@skiff", &["@NOBODY"]),
+        kept_before,
+        sends(&store, "OWN001", &["@NOBODY"], 0, Some(&to_machine)),
+        says(&store, "OWN001", &["@NOBODY"; 17]),
+        to_machine,
     ];
     tokio::time::sleep(Duration::from_secs(5)).await;
     let last = says(&store, "OWN001", &["@NOBODY"]);
@@ -792,5 +820,41 @@ async fn a_machine_whose_name_is_no_plain_one_is_not_quoted() {
         words.contains("@ODD001: its session's machine is out of reach")
             && !words.contains("told all"),
         "one that is no plain name is left out: {words}"
+    );
+}
+
+// A line is watched where its id says it was sent within five
+// minutes of now. One stamped longer ago came with a link's catch-up.
+// One stamped further ahead was watched all the same, though a link
+// notes the far ends of none stamped far from now, so the node could
+// be asked where a line went that nothing had noted.
+#[tokio::test(start_paused = true)]
+async fn a_line_stamped_over_five_minutes_from_now_is_never_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _node = skiff(dir.path(), &store);
+    started(dir.path(), &["skiff"]).await;
+    let minute = 60 * 1000;
+
+    // Each from a sender of its own, so each is told of apart.
+    let back = says_stamped(&store, "OWN001", &["@NOBODY"], -6 * minute);
+    let ahead = says_stamped(&store, "OWN002", &["@NOBODY"], 6 * minute);
+    let near = [
+        says_stamped(&store, "OWN003", &["@NOBODY"], -4 * minute),
+        says_stamped(&store, "OWN004", &["@NOBODY"], 4 * minute),
+    ];
+    for id in &near {
+        told_once(&store, id).await;
+    }
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert!(
+        told(&store, &back).is_empty(),
+        "one stamped six minutes back came with a catch-up: {:?}",
+        told(&store, &back)
+    );
+    assert!(
+        told(&store, &ahead).is_empty(),
+        "one stamped six minutes ahead is none a link notes: {:?}",
+        told(&store, &ahead)
     );
 }
