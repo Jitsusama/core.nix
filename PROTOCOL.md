@@ -487,6 +487,9 @@ same code, each line a JSON value:
    worker refuses what the end that said it asks, having yet to hear
    what it declares, as below: a steer said with the `Machine` that
    declares its end would otherwise pass it and be refused.
+   So what an end says of its sessions may be heard before the
+   `Machine` it said ahead of them, but for its first: a session is
+   then weighed by what its machine last declared.
    An end
    fallen behind what it hears keeps, of the `Machine` frames waiting
    before the next `Share` or `HandedOver`, only the newest, since each
@@ -620,7 +623,10 @@ same code, each line a JSON value:
     claims the person, saying so. A steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
-    they wait for that turn to end.
+    they wait for that turn to end. A steer is heard ahead of the
+    shares said before it (see `Machine`), so one naming a quest's
+    file shared just before it can wake its session before that file
+    is written there.
 11. `{"Follow": {"talks": [{"address", "id", "has"}]}}`: after the
     Have, the talks the sending end follows that no stage has ended and
     that were written within a day, with how many bytes of each it has,
@@ -1984,6 +1990,31 @@ hearing the other end is said at the next look:
   there; one that can't be read is written over, readable by its owner.
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
+
+A node started with `--pace-shares FILE` sends the bytes of the files
+it shares, a `Piece` or a `File` with a body, only as one allowance
+over all the links it keeps earns them. FILE is JSON,
+`{"bytesPerMinute", "awayBytesPerMinute", "afterSeconds", "mark",
+"seen", "call"}`, and only `bytesPerMinute` must be there: the rate
+while the person is at the machine, then the rate while they are
+away, none sending unpaced then. They are there while the file `mark`
+names is, while the last minute the record `seen` names says is
+within `afterSeconds`, 600 where none is said, and while the program
+`call` names, with its words, exits 0. The node reads FILE again
+every two seconds as it runs, so a rate changed there takes hold
+within two seconds on the links it already keeps, with no restart,
+and its log says the rates it then goes at; a share already told how
+long to wait still waits that long. Read again, FILE is held to what
+a links file is, since it names a program the node runs. One that
+isn't a plain file, that a user other than the node's own or root
+owns, or that its group or anyone may write is refused, as is one
+that isn't these settings or names a rate of 0. A file refused, and
+one taken away, leaves the pace last read, which the log says once
+two reads running refuse it, and again, later each time, only once
+the file or the reason has changed and it is refused still. A node
+starting is held to less: it takes any file that is
+these settings, whoever owns it, and ends at once where there is
+none, naming it.
 
 A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
