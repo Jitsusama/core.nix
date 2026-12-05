@@ -96,7 +96,8 @@ fn a_batch_that_keeps_coming_alive_is_given_up_after_three_refusals() {
     assert!(deleted.stale, "not given up: {deleted:?}");
     assert_eq!(deleted.alive, batch[..4], "what came alive");
     let why = disk_guard::garbage::gave_up();
-    assert_eq!(why, "3 paths came alive since the listing");
+    // As many as it met, as the guard's journal tells it.
+    assert_eq!(why, "4 paths came alive since the listing");
     let stale = disk_guard::garbage::stale(&why);
     assert!(stale, "not read back as stale: {why}");
     let runs = fs::read_to_string(dir.path().join("runs")).unwrap();

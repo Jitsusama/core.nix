@@ -2224,8 +2224,10 @@ fn nearly_full_a_path_come_alive_goes_once_it_dies_with_no_listing_between() {
 fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_offered() {
     // Back in their own batches, at the head of the order, four of them
     // gave a batch up as stale, and a stale batch withdrew the listing.
-    // Nix names four before giving up, and the fifth, unnamed, is held as
-    // long, rather than offered again each pass.
+    // The delete gives up at the fourth Nix names, and the fifth, never
+    // reached, is held again from the delete's end rather than offered
+    // each pass, but no longer than before, as Nix never refused it: dead
+    // since, it goes at its first hold, not the four's second.
     let store = Store::new();
     let alive = ["aaa", "bbb", "ccc", "ddd", "fff"].map(|name| {
         let path = store.dead(&format!("{name}-alive"), 10.0 * DAY, 3 << 30);
@@ -2255,13 +2257,15 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let after_hold = offered(&store, before);
     let first = after_hold.first();
     assert_eq!(first, Some(&lingers), "not offered first: {after_hold:?}");
-    // Refused again, they're held twice as long: past the first hold of
-    // 15 minutes, within the second of 30.
+    let [.., fifth] = &alive;
+    fs::remove_file(fifth.with_extension("alive")).unwrap();
+    // Refused again, the four are held twice as long: past the first hold
+    // of 15 minutes, within the second of 30. The fifth is past its first.
     let before = store.log().len();
-    let any = || !offered(&store, before).is_empty();
     let (_ours, theirs) = UnixStream::pair().unwrap();
-    ask_after(&store, &mut guard, (theirs, 1000.0), any);
-    assert_eq!(offered(&store, before), [lingers], "{:?}", store.log());
+    ask_after(&store, &mut guard, (theirs, 1000.0), || !fifth.exists());
+    let goes = [lingers, format!("delete {}", fifth.display())];
+    assert_eq!(offered(&store, before), goes, "{:?}", store.log());
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
     let before = store.log().len();
     let five = || offered(&store, before).len() >= 5;
@@ -2270,6 +2274,9 @@ fn nearly_full_paths_still_alive_past_their_hold_go_last_and_leave_the_listing_o
     let again = offered(&store, before);
     let all = again.len() == 5;
     assert!(all, "not offered past the second hold: {again:?}");
+    // The batch of them met all four again, the last call naming the last.
+    let last = format!("delete {}", alive[3].display());
+    assert_eq!(again.last(), Some(&last), "{again:?}");
     assert_eq!(lists(&store), 1, "listed again: {:?}", store.log());
 }
 

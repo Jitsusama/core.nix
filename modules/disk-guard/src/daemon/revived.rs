@@ -48,6 +48,21 @@ impl Guard {
         }
     }
 
+    /// Holds each of `paths` Nix called alive before out again from `at`,
+    /// as long as its last hold: a delete that gave the batch of them up
+    /// at the fourth Nix named never reached these, and offered again each
+    /// pass beside the four, they would cost four looks for roots a pass.
+    /// Nix refused none of them, so none is held longer for it, and one
+    /// dead since goes a hold on rather than two. Any other path is left
+    /// as it is, since only a hold that ran out is held again.
+    pub(super) fn held_again(&mut self, paths: impl IntoIterator<Item = String>, at: f64) {
+        for path in paths {
+            if let Some(held) = self.revived.get_mut(&path) {
+                held.0 = held.0.max(at);
+            }
+        }
+    }
+
     /// Sets every hold on what Nix called alive back to the first, from its
     /// last refusal, as an indirect root whose target went or a process
     /// that ended may be what kept it alive: only those two are heard, and
@@ -78,7 +93,7 @@ impl Guard {
     /// refers to, which Nix refuses while it lives, into one batch after
     /// all others that pays nothing for them: a GiB come alive let small
     /// garbage through a rest beside it, and a delete meeting a fourth gives
-    /// its batch up as stale. Each still goes once it dies, rather than
+    /// its batch up as stale, the guard's own limit. Each still goes once it dies, rather than
     /// waiting on a listing that may be an hour off or failing. Says
     /// whether there was any.
     pub(super) fn alive_goes_last(&self, listing: &Listing, batches: &mut Vec<Batch>) -> bool {

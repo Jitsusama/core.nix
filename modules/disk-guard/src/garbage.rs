@@ -453,9 +453,10 @@ pub fn stale(why: &str) -> bool {
     why.ends_with(STALE)
 }
 
-/// How a delete that gave its batch up as stale says so.
+/// How a delete that gave its batch up as stale says so: it met one more
+/// live path than it goes on past.
 pub fn gave_up() -> String {
-    format!("{REVIVALS} paths {STALE}")
+    format!("{} paths {STALE}", REVIVALS + 1)
 }
 
 /// Deletes the batch's `paths` that still exist through `nix store
