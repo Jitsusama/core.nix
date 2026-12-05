@@ -13,7 +13,7 @@ fn unsent_line(at: i64) -> String {
 
 /// A line as nix-offload notes a build that asked to leave this machine
 /// and didn't, exiting `status`: 75 where no builder took it, 64 where
-/// it can't leave.
+/// none can.
 fn turned_away(at: i64, status: i64) -> String {
     format!(r#"{{"at":{at},"on":null,"seconds":1800,"status":{status},"sent":null,"waited":1800}}"#)
 }
@@ -167,13 +167,20 @@ fn sends_with_no_build_known_to_have_left_answer_as_late_as_any_other() {
     }
 }
 
-/// Only a build no builder took is the queue's refusal. One that failed
-/// here asked for no builder, and one that can't leave this machine
-/// waited on none: its caller must send it otherwise (#8250's round,
-/// F28, F38, F42).
+/// A build here that failed asked for no builder, so it holds nothing,
+/// on a quiet row or a judged one. One no builder can take holds as one
+/// none took does: nix-offload ends so a build that left, lost its
+/// builder and may not be sent again, and its line doesn't tell that
+/// from one that can't leave (#8262's round, F22).
 #[test]
-fn a_build_that_failed_here_or_cant_leave_is_no_use_of_the_sends() {
-    for status in [1, 64, 76, 255] {
+fn a_build_that_failed_here_is_no_use_of_the_sends_and_one_none_can_take_is() {
+    let stays = [turned_away(NOW - 60, 64), send(NOW - 60, "vm-12", 5)].join("\n");
+    let (says, answers) = sends_row(&stays, NOW, &mut Sent::default());
+    assert!(
+        says.contains("one no builder took 1 min ago") && !answers,
+        "a build no builder can take held no ask of sends within their target: {says}"
+    );
+    for status in [1, 76, 255] {
         let ended = turned_away(NOW - 60, status);
         let record = [send(NOW - 10 * DAY, "nearby", 0), ended.clone()].join("\n");
         assert_eq!(
@@ -295,8 +302,8 @@ fn quiet_sends_keep_their_ask_and_say_what_holds_them_quiet() {
             "the last build sent 10 days ago, one no builder took 60 min ago",
         ),
         (
-            "a build no builder took three hours ago",
-            [old.clone(), turned_away(NOW - 3 * 3600, 75)].join("\n"),
+            "a build no builder can take since the last left",
+            [old.clone(), turned_away(NOW - 3 * 3600, 64)].join("\n"),
             "the last build sent 10 days ago, one no builder took 3 h ago",
         ),
         (
@@ -402,13 +409,13 @@ fn the_hour_keeps_when_the_sends_were_last_used_past_what_it_reads() {
 }
 
 /// What was kept under a clock since set back still says one sends, in
-/// words that name the hour's own record of it, not the sends'. The
-/// hour that finds it keeps it as its own moment, so the silence runs
-/// from there: left as kept, the row stayed quiet and its ask open until
-/// the clock passed that time, for good after a clock far ahead (#8250's
-/// round, F39, F44).
+/// words that name the hour's own record of it, not the sends'. It
+/// stays as kept: the hour can't tell a time kept under a clock that
+/// ran ahead from its own clock reading behind, and brought down to
+/// that hour, one hour under a clock days behind would answer the ask
+/// early once the clock was right (#8262's round, F1, F12, F17, F23).
 #[test]
-fn a_time_kept_after_the_hour_holds_the_row_once_and_is_kept_as_that_hour() {
+fn a_time_kept_after_the_hour_holds_the_row_quiet_and_stays_as_kept() {
     let left = Sent {
         left: Some(NOW + 3600),
         ..Sent::default()
@@ -418,12 +425,10 @@ fn a_time_kept_after_the_hour_holds_the_row_once_and_is_kept_as_that_hour() {
         ..Sent::default()
     };
     let here = unsent_line(NOW - 60);
-    for (mut ahead, last) in [
-        (left, "the last 9 days ago"),
-        (away, "one no builder took 9 days ago"),
-    ] {
+    for ahead in [left, away] {
+        let mut kept = ahead;
         assert_eq!(
-            sends_row(&here, NOW, &mut ahead),
+            sends_row(&here, NOW, &mut kept),
             (
                 format!("{ROW}{QUIET}, the hour kept a send timed after this hour"),
                 false
@@ -432,21 +437,32 @@ fn a_time_kept_after_the_hour_holds_the_row_once_and_is_kept_as_that_hour() {
              below nothing"
         );
         assert_eq!(
-            sends_row(&here, NOW + 9 * DAY, &mut ahead),
-            (format!("{ROW}{UNSENT}, {last}"), true),
-            "a send kept from a clock since set back wasn't counted from the hour that \
-             found it, so its row never mended"
+            (kept.left, kept.away),
+            (ahead.left, ahead.away),
+            "an hour that found a kept time after its clock changed it"
         );
     }
-    let mut watched = Sent {
-        since: Some(NOW + 30 * DAY),
+    // One hour under a clock forty days behind, then the clock right: the
+    // send a week ago is still the last, and its ask still open.
+    let week = Sent {
+        left: Some(NOW - 7 * DAY),
+        since: Some(NOW - 30 * DAY),
         ..Sent::default()
     };
-    sends_row(&here, NOW, &mut watched);
+    let mut kept = week;
+    let _ = sends_row("", NOW - 40 * DAY, &mut kept);
+    let behind = kept;
     assert_eq!(
-        watched.since,
-        Some(NOW),
-        "a reading begun under a clock since set back wasn't begun again at this hour"
+        (behind, sends_row("", NOW, &mut kept)),
+        (
+            week,
+            (
+                format!("{ROW}{QUIET}, the last build sent 7 days ago"),
+                false
+            )
+        ),
+        "an hour under a clock reading behind moved what the hour kept, so the next \
+         said none was sent, or answered the ask early"
     );
 }
 

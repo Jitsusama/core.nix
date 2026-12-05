@@ -41,10 +41,7 @@
 //! no builder, that the record names none, or that it ends on a line
 //! the hour can't read. A record that ends so never says none is sent:
 //! one whose lines had all changed shape read as a record with no send,
-//! and answered its ask nine days on (#8250's round, F32, F37). Only a
-//! build no builder took is the queue's refusal: one that can't leave
-//! this machine was the caller's to send otherwise, and waited on no
-//! builder, so it holds nothing (its round, F28, F38, F42). The hour
+//! and answered its ask nine days on (#8250's round, F32, F37). The hour
 //! reads a record's end alone, so it keeps
 //! when each last was from one run to the next ([`Sent`]): a busy
 //! machine's last send leaves the read before it is that old. Where it
@@ -53,9 +50,11 @@
 //! machine whose last send had left the read before the hour kept any
 //! answers its ask as late as any other, and no later. The silence is
 //! the clock's, so a machine off for as long reads the same, and its
-//! next slow send asks again. A time kept from a clock since set back
-//! is brought down to the hour that finds it, so the row mends where it
-//! had stayed quiet until the clock passed that time. A judged row says
+//! next slow send asks again. A time kept after the hour's clock holds
+//! the row quiet and stays as kept: the hour can't tell a time kept
+//! under a clock that ran ahead from its own clock reading behind, and
+//! lowering it would let one such hour answer the ask early for good
+//! (#8262's round, F1). A judged row says
 //! how long ago its last VM run ended, so waits about to age out aren't
 //! read as the hour's, and says a build no builder took in the day,
 //! which holds its ask though the waits said are within their target:
@@ -110,13 +109,14 @@ const REFUSED: &str = "one no builder took";
 const HOLDS: &str = "which keeps its ask open";
 
 /// What nix-offload exits with where a build asked to leave this machine
-/// and no builder took it, as where none is lent or none is reached. Its
-/// line names no builder, as one built here doesn't, but says the queue
-/// was asked for. The same status ends a build this machine couldn't
-/// pack to send, which its line doesn't tell apart. Not 64, which says
-/// the build can't leave this machine however it is asked: that one
-/// waits on its caller, not on a builder.
-const NOT_TAKEN: i64 = 75;
+/// and didn't: 75 where no builder took it, 64 where none can. Its line
+/// names no builder, as one built here doesn't, but says the queue was
+/// asked for. A 64 is the caller's to send otherwise where the build
+/// can't leave however it is asked, yet it also ends one that left,
+/// lost its builder and may not be sent again, and the line doesn't
+/// tell the two apart: left out, builds leaving and being lost held
+/// nothing (#8262's round, F22).
+const TURNED_AWAY: [i64; 2] = [75, 64];
 
 /// The net's keeper keeps the sends and the train, whose records
 /// nix-offload and merge-net's train write.
@@ -301,9 +301,9 @@ fn noted(line: &str) -> bool {
 
 /// How nix-offload's `sends` in `text` used their queue up to `now`. A
 /// line that names the builder it ran on left for it, a VM run's or not;
-/// one that names none and exits [`NOT_TAKEN`] asked to leave and
-/// didn't. Any other names none because it was built here, kept as
-/// already passed or can't leave, and is no use of the queue. A record
+/// one that names none and exits as [`TURNED_AWAY`] asked to leave and
+/// didn't. Any other names none because it was built here or kept as
+/// already passed, and is no use of the queue. A record
 /// whose last line isn't one nix-offload notes is strange: what it says
 /// of its use since can't be told.
 fn used(text: &str, now: i64) -> Used {
@@ -317,7 +317,9 @@ fn used(text: &str, now: i64) -> Used {
     };
     for line in lines(text) {
         let left = line["on"].is_string();
-        let away = line["status"].as_i64() == Some(NOT_TAKEN);
+        let away = line["status"]
+            .as_i64()
+            .is_some_and(|status| TURNED_AWAY.contains(&status));
         match line["at"].as_i64() {
             _ if !(left || away) => {}
             None => read.untimed = true,
@@ -352,16 +354,14 @@ fn gone(last: &str) -> Measure {
 /// no build known to have left, one turned away, or else when the hour
 /// began reading the record. A use timed after the hour, or with no time
 /// the hour can read, says something still sends, and holds it quiet, as
-/// does a record that ends on a line the hour can't read. A time kept
-/// after `now`, as under a clock since set back, holds it quiet this
-/// once and is kept as `now`, so the silence runs from here and ends.
+/// does a record that ends on a line the hour can't read, and a time
+/// kept after `now`, which stays as kept: this hour's clock may be the
+/// one that reads wrong.
 fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     let read = used(text, now);
-    let kept_ahead = kept.left.max(kept.away) > Some(now);
-    let by_now = |at: Option<i64>| at.map(|at| at.min(now));
-    kept.left = by_now(kept.left).max(read.left);
-    kept.away = by_now(kept.away).max(read.away);
-    let since = *kept.since.insert(by_now(kept.since).unwrap_or(now));
+    kept.left = kept.left.max(read.left);
+    kept.away = kept.away.max(read.away);
+    let since = *kept.since.get_or_insert(now);
     let ago = |at: i64| span(now.saturating_sub(at));
     let through = sends(text, now);
     if through.through > 0 {
@@ -381,7 +381,7 @@ fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     if read.ahead {
         return quiet("a send in its record is timed after this hour");
     }
-    if kept_ahead {
+    if kept.left.max(kept.away) > Some(now) {
         return quiet("the hour kept a send timed after this hour");
     }
     let silent = |at: i64| at <= now - SILENT;
