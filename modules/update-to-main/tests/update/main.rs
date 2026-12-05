@@ -1287,6 +1287,58 @@ fn a_rewritten_main_is_refused() {
     assert_eq!(world.running(), world.system(&one));
 }
 
+/// A main that moved by a merge whose first parents never held what the
+/// machine ran, which came in on the merge's other side, still descends
+/// from it: the first parents miss it, and the whole history answers.
+#[test]
+fn what_ran_off_mains_first_parents_is_still_descended_from() {
+    let world = World::new();
+    let base = world.signed("base");
+    world.system(&base);
+    world.update();
+    let ran = world.signed("ran");
+    world.system(&ran);
+    world.update();
+    assert_eq!(
+        world.running(),
+        world.system(&ran),
+        "the machine didn't take what main ran first"
+    );
+    git(&world.origin, &["checkout", "--quiet", "--detach", &base]);
+    world.signed("beside");
+    git(
+        &world.origin,
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            &format!("user.signingkey={}", world.key.display()),
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "-s",
+            "ours",
+            "-S",
+            "-m",
+            "merge what ran",
+            &ran,
+        ],
+    );
+    let merged = world.head();
+    git(&world.origin, &["branch", "--quiet", "-f", "main", &merged]);
+    world.system(&merged);
+    let (_, ending) = world.update();
+    assert!(
+        matches!(&ending, Line::Done { commit, .. } if *commit == merged),
+        "not switched to the merge: {ending:?}"
+    );
+    assert_eq!(
+        world.running(),
+        world.system(&merged),
+        "the machine doesn't run the merge"
+    );
+}
+
 #[test]
 fn a_failed_build_leaves_the_machine_as_it_was() {
     let world = World::new();

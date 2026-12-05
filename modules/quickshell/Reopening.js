@@ -196,6 +196,16 @@ function begunLately(begun, id, now) {
     return typeof at === "number" && now - at < begunFor;
 }
 
+// Whether `id` may name a session a way in words for a shell itself (a
+// hand-over, a wake, a resume): a plain word led by a letter or a digit,
+// as a dash would pass for a flag and a dot or line for no id pi mints,
+// and, to be sure, no name every object has. The marks take any name;
+// maps beside them, on plain objects, keep `__proto__` in none.
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+function plainId(id) {
+    return typeof id === "string" && PLAIN.test(id) && !(id in {});
+}
+
 // What an ask to begin `id` meets at `now`, as Sessions.qml holds what's
 // begun and being begun in `held`: `begun`, ids to when each was begun;
 // `beginning`, ids a hand-over, a row's Reopen or a resume is looking for
@@ -250,8 +260,8 @@ function handingBack(held, id, asked, now) {
             : { begun: held.begun, handedBack: without(held.handedBack, [id]) };
     }
     const back = typeof mark === "number" ? mark : now;
-    return { begun: Object.assign({}, held.begun, { [id]: back }),
-        handedBack: Object.assign({}, held.handedBack, { [id]: back }) };
+    return { begun: Places.byName(held.begun, { [id]: back }),
+        handedBack: Places.byName(held.handedBack, { [id]: back }) };
 }
 
 // `held.begun` as the walk passes `id` by, its pi running here: without
@@ -312,13 +322,13 @@ function startedSince(presence, at) {
 }
 
 // `begun` without `gone`, or `begun` itself when `gone` is empty, so
-// nothing bound to it is made again. Built key by key, as Qt's engine has
-// no Object.fromEntries.
+// nothing bound to it is made again. Built key by key, with no prototype
+// as every mark is kept (Places.byName), so an id of any name is marked.
 function without(begun, gone) {
     if (gone.length === 0) {
         return begun;
     }
-    const left = {};
+    const left = Places.byName();
     for (const id of Object.keys(begun).filter(one => !gone.includes(one))) {
         left[id] = begun[id];
     }

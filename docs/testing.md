@@ -259,15 +259,29 @@ test runs alone on a quiet machine. The gate's own run counts the same
 way: a machine that merges reads another's changed-checks run from the
 lines brought there, and `needs`, asked on the machine that merges,
 reads what that run named, so a gate needn't wait its turn on the one
-machine that merges. A test main's quarantine list names
+machine that merges. A brought run counts only when it built this
+system's checks, or names no system. One made at an earlier commit of
+the change is brought under that commit's name, never the head's, and
+speaks for a rebased head as one made here does, where this clone
+holds that commit. A test main's quarantine list names
 whole is said and not held; one it names subtests of is held as any
 other. Built alone it keeps no whole pass while those fail;
 `changed-checks --build` at the clean tree builds it whole, excuses a
-failure in those alone as the net does, and keeps its pass.
+failure in those alone as the net does, and keeps its pass. That run
+builds every VM test the change moved and keeps a pass only when all of
+it passes; one nix-offload replayed onto a main a lent builder keeps is
+kept under the replay's commit, which `ready` doesn't read.
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one. When no
 review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. It looks in the rounds
+gate all the same, the round running beside it. A finding marked
+critical holds the head all the same: each critical finding the machine
+that merges keeps for the head's pull request, through every push of it,
+or for a change a round was asked of the head for, stands until
+`review_draft decide` settles it there, mended or answered. That is
+asked when `ready` is, so a finding filed after a head boarded the train
+doesn't take it off.
+For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range
 counts only when its base was given as a commit. Only when no round read
