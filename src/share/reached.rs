@@ -1069,6 +1069,10 @@ mod tests {
             handover.join("one.done.json"),
             r#"{"session":"one","trees":[{"bundle":"one.bundle"}]}"#,
         );
+        // As the carry that left them gives it, so its handover crosses.
+        places
+            .give_to_write("skiff", QUEST)
+            .expect("given to write");
         for name in ["one.bundle", "held.tar"] {
             let file = fs::File::create(handover.join(name)).expect("made");
             file.set_len((16 << 20) + 1).expect("sized");
@@ -1124,6 +1128,88 @@ mod tests {
         assert!(
             line.get("withheld").is_none(),
             "and nothing is left out: {line}"
+        );
+    }
+
+    /// A worker given a quest only to read needs its README, its journey,
+    /// its documents and the briefs they cite, so a wait for it counts
+    /// nothing of the quest's handover and no attachment past 256 KiB:
+    /// QEST-20261023-Y2YBTS, shared to a room so a seat on a quest under
+    /// it could read its README, had the room's start wait on 115 MB of
+    /// a gallery's images (5 December). One given the quest to write is
+    /// waited for whole, as a machine of the person's is.
+    #[test]
+    fn a_wait_for_a_reader_counts_no_handover_and_no_large_attachment() {
+        const GALLERY: &str = "record/attachments/gallery.png";
+        const BRIEF: &str = "record/attachments/brief.md";
+        const CARRY: &str = "scratch/handover/kestrel/one.done.json";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = kestrel(dir.path());
+        put(places.record(QUEST).join("JOURNEY.md"), "# Journey\n");
+        let attachments = places.record(QUEST).join("attachments");
+        fs::create_dir_all(&attachments).expect("made");
+        // Each of a length with nothing written: the brief at the bound,
+        // the gallery a byte past it.
+        let sized = |name: &str, len: u64| {
+            let file = fs::File::create(attachments.join(name)).expect("made");
+            file.set_len(len).expect("sized");
+        };
+        sized("brief.md", 256 << 10);
+        sized("gallery.png", (256 << 10) + 1);
+        places.give("skiff", QUEST).expect("given to read");
+        let mut here = holds_here(&places, QUEST, "kestrel").expect("read");
+        let bulk = [here.remove(GALLERY), here.remove(CARRY)];
+        assert!(bulk.iter().all(Option::is_some), "kestrel holds both");
+        let skiff_holds = |files: BTreeMap<String, State>| {
+            let mut held = places.ledgers().hold(QUEST).expect("held");
+            held.ledger.read.insert("skiff".to_owned(), files);
+            held.keep().expect("kept");
+        };
+        let brief = here.remove(BRIEF).expect("kestrel holds the brief");
+        skiff_holds(here.clone());
+        let wait = |worker: bool| {
+            let mut watching = clock(true);
+            watching.worker = worker;
+            let within = Duration::from_secs(10);
+            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching).expect("waited")
+        };
+
+        let reached = wait(true);
+        assert_eq!(
+            (reached.reason, reached.lacking),
+            (Some(Reason::Behind), vec![BRIEF.to_owned()]),
+            "an attachment at the bound is waited for"
+        );
+        here.insert(BRIEF.to_owned(), brief);
+        skiff_holds(here);
+        let reached = wait(true);
+        assert!(reached.held, "held with neither: {reached:?}");
+        assert_eq!(
+            (reached.files, reached.holding),
+            (3, 3),
+            "the README, the journey and the brief are counted: {reached:?}"
+        );
+        let line = serde_json::to_value(&reached).expect("a line");
+        assert!(
+            line.get("larger_than").is_none(),
+            "and neither is said withheld for a worker's size: {line}"
+        );
+
+        let both = vec![GALLERY.to_owned(), CARRY.to_owned()];
+        let reached = wait(false);
+        assert_eq!(
+            (reached.reason, reached.lacking),
+            (Some(Reason::Behind), both.clone()),
+            "a machine of the person's is waited for whole"
+        );
+        places
+            .give_to_write("skiff", QUEST)
+            .expect("given to write");
+        let reached = wait(true);
+        assert_eq!(
+            (reached.reason, reached.lacking),
+            (Some(Reason::Behind), both),
+            "and so is a worker given it to write"
         );
     }
 
