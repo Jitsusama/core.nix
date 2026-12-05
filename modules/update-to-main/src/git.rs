@@ -217,6 +217,9 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
     if !has(repo, older) {
         return Ok(false);
     }
+    if among_first_parents(repo, older, newer) {
+        return Ok(true);
+    }
     // No commit graph is read: a hosted copy borrows a checkout's objects,
     // where its account could write a graph naming parents of its own, and
     // git trusts a graph's parents without reading the commits they name.
@@ -235,6 +238,39 @@ pub fn descends(repo: &Repo, older: &str, newer: &str) -> Result<bool, Failure> 
             short(older)
         ))),
     }
+}
+
+/// How many of `newer`'s first parents are read for `older` before the
+/// whole history is walked: a few weeks of a busy main's merges, some
+/// megabytes of commits.
+const FIRST_PARENTS: &str = "100000";
+
+/// Whether `older` is one of `newer`'s nearest first parents, which a
+/// main that moves only by merging onto it holds every earlier main as.
+/// Read from the commits themselves, as `descends` reads them, it costs
+/// what those commits weigh. The whole walk can paint back through every
+/// commit a merge brought in, dates and all: millions, and gigabytes,
+/// once a repository's history is imported. A miss isn't an answer, only
+/// a sign the walk must say.
+fn among_first_parents(repo: &Repo, older: &str, newer: &str) -> bool {
+    let read = git(repo)
+        .args(["-c", "core.commitGraph=false"])
+        .args([
+            "rev-list",
+            "--first-parent",
+            "--max-count",
+            FIRST_PARENTS,
+            newer,
+        ])
+        .stderr(std::process::Stdio::null())
+        .output();
+    // A read that fails says nothing either way, so the whole walk, which
+    // says why it failed, answers instead.
+    let Ok(read) = read else { return false };
+    read.status.success()
+        && String::from_utf8_lossy(&read.stdout)
+            .lines()
+            .any(|commit| commit == older)
 }
 
 /// The file at `path` in `commit`, or none when the commit hasn't one.
