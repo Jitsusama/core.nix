@@ -783,6 +783,10 @@ mod tests {
         let text = [
             serde_json::json!({"what": "caught before any hour", "check": "core #1"}),
             serde_json::json!({"what": "the map had no network", "check": "core #2"}),
+            // Their checks name a measure this hour didn't read, so each
+            // is caught only where the last hour judged it gone.
+            serde_json::json!({"what": "told fixed", "check": "core #3 map-cells"}),
+            serde_json::json!({"what": "never judged", "check": "core #4 map-cells"}),
         ]
         .iter()
         .map(ToString::to_string)
@@ -792,15 +796,28 @@ mod tests {
         judged.behind = vec!["the map had no network · KNURBN".to_owned()];
         let kept = Kept {
             caught: vec!["held caught last hour\tcore #9".to_owned()],
+            told: vec!["told fixed".to_owned()],
             ..Kept::default()
         };
         let (_, mut next) = compose("19:10", std::slice::from_ref(&judged), &kept, &none());
         next.catch(&text, std::slice::from_ref(&judged), &kept);
         assert_eq!(
             next.caught,
-            ["caught before any hour\tcore #1"],
+            [
+                "caught before any hour\tcore #1",
+                "told fixed\tcore #3 map-cells"
+            ],
             "a miss with a check named that the hour doesn't list open wasn't kept caught, \
-             one it lists open was, or last hour's stayed"
+             one it lists open was, last hour's stayed, or one whose measure holds it \
+             wasn't judged by what the last hour kept"
+        );
+        let unread = Kept {
+            unread: Some("torn".to_owned()),
+            ..kept.clone()
+        };
+        assert!(
+            kept.seen().is_some() && unread.seen().is_none(),
+            "an hour that read was taken as unread, or one unread as saying what it kept"
         );
         let unjudged = Measure {
             target: None,
