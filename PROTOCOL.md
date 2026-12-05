@@ -6695,9 +6695,14 @@ Each sense has a record of what it was told: the latest of each unit,
 of at most 50 units, the one told longest ago going first. Records are
 numbered by one count a node, each by the count it last moved at. A
 record goes with its sense. A change that ended is kept as it ended,
-so said again it is no change. What a change holds goes once no sense
-is of it, or once no receptor has said it for a day, as where its
-receptor stopped reading it without saying it ended.
+so said again it is no change, and a line of it that says no state
+opens nothing again: only a state that goes on does. What a change
+holds outlasts its senses, which come and go with each gathering, so
+one said again is told how the change stands and its receptor's next
+line is no change. It goes once no receptor has said it for a day, as
+where its receptor stopped reading it without saying it ended, judged
+at each gathering and each saying; and a node that holds as many
+changes as it may lets go those no sense is of before it refuses one.
 
 A cell reads its records with `mycelium sensed --cell ADDRESS`, a
 JSON line a sense:
@@ -6715,8 +6720,10 @@ JSON line a sense:
 carries the count it was told at, and `fields` what the sense is shown
 of what the unit holds now, a count as its digits and the names as a
 list. `--after N` leaves out the records that haven't moved since the
-count N, a `seq` read before. A cell that reads a `seq` below the one
-it holds reads again from none, since its node began the count again.
+count N, a `seq` read before. A count past the node's own is one read
+before its node began the count again, so the cell is then answered
+every record, and one that reads a `seq` below the one it holds reads
+on from that.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 
@@ -6739,7 +6746,12 @@ session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the
-node's account alone. No cell, sense or record rests there. A node
+node's account alone, one rest at a time. It is written and read as a
+receptor's own record is: through the folder opened as itself, made
+new under the name it is written by, and read only where it is a file
+of its own, so a link or a pipe planted at either name is neither
+written through nor followed nor waited on. No cell, sense or record
+rests there. A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
 receptor's lines, so nothing else is taken from that file. Nothing of
