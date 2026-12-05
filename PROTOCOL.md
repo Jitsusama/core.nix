@@ -4724,7 +4724,7 @@ or `.local/share` under its home where that is unset or says nothing.
 It looks nowhere where it has neither or the folder isn't named whole
 from the root, and never in a temporary folder, which any account may
 write. Looking nowhere, it says so once in its log as it starts,
-naming the folder and how one is named.
+naming the folder, or that it has none, and how one is named.
 So a room has three records and one speaks at a time: the one
 its node is told of, there or not; told of none, the one found once
 anything of that name is there; and only where nothing is, its own
