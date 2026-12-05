@@ -239,7 +239,7 @@ async fn a_watchs_first_state_is_read_while_the_node_answers_others() {
             assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
             watch
         };
-        let first = |mut watch: Client| {
+        let first = |watch: &mut Client| {
             let state = watch.next();
             let messages = state["MessagesChanged"]["messages"].as_array().cloned();
             let ids: Vec<String> = (messages.expect("a first state").iter())
@@ -248,7 +248,7 @@ async fn a_watchs_first_state_is_read_while_the_node_answers_others() {
             ids
         };
         let began = Instant::now();
-        while !first(watching(1)).contains(&word) {
+        while !first(&mut watching(1)).contains(&word) {
             assert!(
                 began.elapsed() < Duration::from_secs(10),
                 "the node read what was said"
@@ -259,18 +259,128 @@ async fn a_watchs_first_state_is_read_while_the_node_answers_others() {
         // Let go as this ends, however it ends, so a node that waits
         // on a read is let on and the test fails rather than hangs.
         let reads = held.hold_reads();
-        let slow = watching(1);
+        let mut slow = watching(1);
         assert_eq!(
-            first(watching(0)),
+            first(&mut watching(0)),
             Vec::<String>::new(),
             "another watch is answered while the first reads its messages"
         );
+        // Our round on that (000007 F1, F7, F8): a word that lands
+        // while the state is read is in no state and lost by none.
+        let later = format!("{}-P9R1KI-1-b", now.as_millisecond());
+        let body = json!({
+            "v": 1, "id": later, "at": now.to_string(), "from": "P9R1KI",
+            "to": ["@7WRKR7"], "text": "a later word",
+        });
+        held.send_here(&later, body);
         drop(reads);
         assert_eq!(
-            first(slow),
+            first(&mut slow),
             [word],
             "and the first is sent its state once the store gives it"
         );
+        assert_eq!(
+            slow.next()["Message"]["message"]["id"],
+            json!(later),
+            "then the word that landed as it was read, after the state"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #986 (000007 F3, F10, F13, F16): a session that hung
+// up while its first state was read was heard only once the read was
+// over. So on a disk slow to open files, each watch a harness opened
+// and left kept its place among the node's watches and a thread
+// reading up to a thousand files for nobody.
+#[tokio::test]
+async fn a_watch_left_as_its_first_state_is_read_is_let_go_at_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let watching = |worker: &Path| {
+        let mut watch = Client::connect(worker).patient(Duration::from_secs(10));
+        let asked = json!({"Watch": {"session": "01b8", "recent": 2}});
+        assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+        watch
+    };
+    let first = |watch: &mut Client| {
+        let state = watch.next();
+        let messages = state["MessagesChanged"]["messages"].as_array().cloned();
+        let ids: Vec<String> = (messages.expect("a first state").iter())
+            .filter_map(|message| message["id"].as_str().map(str::to_owned))
+            .collect();
+        ids
+    };
+    let (held, at) = (store.clone(), worker.clone());
+    let (present, words, reads, read) = tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&at);
+        let said = json!({"Presence": {"presence": presence("01b8", "7WRKR8")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+
+        let now = jiff::Timestamp::now();
+        let words = ["a", "b"].map(|tail| {
+            let id = format!("{}-P9R1KI-1-{tail}", now.as_millisecond());
+            let body = json!({
+                "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+                "to": ["@7WRKR8"], "text": "a word",
+            });
+            held.send_here(&id, body);
+            id
+        });
+        let began = Instant::now();
+        while first(&mut watching(&at)) != words {
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+
+        // Let go as the test ends, however it ends, so a node that
+        // waits on a read is let on and the test fails rather than
+        // hangs.
+        let read = held.messages_read();
+        let reads = held.hold_reads();
+        drop(watching(&at));
+        (present, words, reads, read)
+    })
+    .await
+    .expect("the worker's run");
+
+    // The node says so on its own thread, which is this one.
+    let began = Instant::now();
+    let left = "a worker's watch for 01b8 left as its first state was read";
+    while !(crate::lines::said().iter()).any(|line| line.starts_with(left)) {
+        assert!(
+            began.elapsed() < Duration::from_secs(5),
+            "its leaving is heard while the store still holds the read: {:?}",
+            crate::lines::said()
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+
+    let held = store.clone();
+    tokio::task::spawn_blocking(move || {
+        drop(reads);
+        assert_eq!(
+            first(&mut watching(&worker)),
+            words,
+            "a watch opened again is sent its state"
+        );
+        // The watch that left was reading one file at most as it was
+        // heard, and the watch after it read two.
+        assert!(
+            held.messages_read() <= read + 3,
+            "the read nobody waits for stops at the file it is in: {} since",
+            held.messages_read() - read
+        );
+        drop(present);
     })
     .await
     .expect("the worker's run");
