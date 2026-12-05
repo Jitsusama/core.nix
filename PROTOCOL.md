@@ -1971,6 +1971,48 @@ Three seams shape a link:
   update when they differ, and the node keeps it until a link is
   admitted, so `health` gives it as the link's why.
 
+  A machine can be held off for a while as well, so two rooms can
+  show they carry a line with their home out of the path without
+  anyone stopping a node. `mycelium hold-off MACHINE --minutes N`
+  writes the time the hold ends, to the second as RFC 3339 says it
+  and N at most 30, to the file `held-off/MACHINE` in the folder its
+  machine's node says it keeps as its own (`Keeps`, The Socket), and
+  says it: `osprey is held off until 2026-12-05T20:25:03Z`. Until
+  then every membership on that machine, its node's and each dialled
+  end's, refuses that machine's hello as `osprey is held off until
+  TIME by a word said on kestrel (mycelium hold-off)`, kept and given
+  by `health` as any refusal's why. A link that stands as its other
+  end's machine is held off, whichever end dialled it, looks every
+  two seconds and ends with the same words, leaving as any link that
+  ends does: the machine held off reads out of reach from then, and
+  its sessions with it. A dialled end that ends so, or that refused
+  the hello so, says nothing more to its other end, which reads that
+  as the link's end and hangs up; what the end was asked before then
+  is finished before its process ends, as at any end of a link.
+  Said again while a hold stands, the word names the time
+  that stood and sets the new one from now, so none reaches further
+  than 30 minutes from the last word; `--end` or `--minutes 0` takes
+  the file away and names the time that stood. A time that has passed,
+  that doesn't read, or that is further off than 30 minutes holds
+  nothing, so a hold ends by itself through any restart and no file
+  written there by hand holds longer than a word could. Nothing else
+  changes: the machine's sessions run on, its links with every other
+  machine stand, and the machine held off dials again as after any
+  refusal, from 2 seconds doubling to a minute, and is admitted at
+  the first dial past the time. Four limits.
+  The far machine isn't told why: an end that hangs up so says its
+  words only once its other end has let go, so that machine's log
+  says a link ended and its `health` that the link is down, and the
+  words are read on the machine that said the hold alone. An end
+  says its own hello before it hears
+  the other's, so the machine held off hears a hello at each dial and
+  takes each for a link that stood and dropped at once. The word
+  asks nothing of who says it: whoever may write the node's own
+  folder holds a machine off, which on a room is the node's account
+  alone and on a person's machine is every unfenced process of
+  theirs. And no record but the refusals kept
+  says a hold was set or lifted.
+
 ## A Shared Quest
 
 `mycelium share QEST-...` shares a quest from this machine, and each link
