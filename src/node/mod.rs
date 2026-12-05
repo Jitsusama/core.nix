@@ -17662,11 +17662,122 @@ mod tests {
 
         let (_naming, named) = link::discovery::naming(2);
         let _keeping = keep(named);
+        // Our round on #893 (F22): the worker's next link says again
+        // what it said in the last minute, so only the line that the
+        // new link took up what was kept tells this from that.
+        let taken_up = "the link with tern takes up 1 of its messages that waited";
+        comes("the line put back takes up what was kept", &|| {
+            crate::lines::said()
+                .iter()
+                .any(|line| line.contains(taken_up) && line.contains(&id))
+        })
+        .await;
         far_store.start_here("sak9fz", lives("sak9fz", "SAK9FZ"), true);
         comes("it is taken once its sender's presence comes", &|| {
             near_store.message(&id).is_some()
         })
         .await;
+    }
+
+    // Our round on #893 (F18, F19): the node drops a made machine's
+    // link too, as it lets the machine go, and nothing drove that
+    // with a message waiting. What the drop kept stood for its time,
+    // said to be kept for a next link that a machine let go never
+    // makes, and a machine made under its name within that time took
+    // it up as its own. It goes with the machine now, and is said.
+    #[tokio::test]
+    async fn what_waits_for_a_made_machine_goes_with_it_as_it_is_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("tern"))
+            .expect("tern's folder, its owner's alone");
+        let far_store = Memory::default();
+        let _far = alone(&far_store, "tern", &far_socket);
+        let piped = PipedToWorker(Piped {
+            machine: "tern",
+            store: far_store.clone(),
+            socket: far_socket,
+            held: dir.path().join("held"),
+            proven: false,
+            asks_back: false,
+            shares: None,
+        });
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let near_store = shared.store.clone();
+        let made = made_by("/nowhere/lend", "tern", a_day_out());
+        let (dial, keeping) = (shared.book_for(&made), shared.keeping(&made));
+        let carries = (None, starting_in(dir.path()), Refusals::default());
+        let linked = keep_linked(
+            Arc::new(piped),
+            near_store.clone(),
+            membership,
+            carries,
+            Whose::Made,
+            || false,
+        );
+        let unwanted = Arc::new(Notify::new());
+        let keeps = keep_made(dial, made, keeping, Arc::clone(&unwanted), linked);
+        let keeps = tokio::spawn(keeps);
+        let comes = async |what: &str, came: &dyn Fn() -> bool| {
+            tokio::time::timeout(PATIENCE, async {
+                while !came() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{what}"));
+        };
+        let said = |words: &str, id: &str| {
+            let lines = crate::lines::said();
+            (lines.iter()).any(|line| line.contains(words) && line.contains(id))
+        };
+
+        let at = jiff::Timestamp::now().to_string();
+        let hub = json!({"session": "hub001", "addresses": ["WCJQSG"], "groups": [],
+                         "busy": true, "state": "working", "at": at});
+        near_store.start_here("hub001", hub, true);
+        comes("tern hears whom the message is for", &|| {
+            let kept = far_store.presences();
+            kept.iter().any(|one| one.session == "hub001")
+        })
+        .await;
+        let id = format!("{}-SAK9FZ-1-1", jiff::Timestamp::now().as_millisecond());
+        let body = json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        far_store.send_here(&id, body);
+        comes("the message waits for its sender's presence", &|| {
+            said("as SAK9FZ", &format!("said {id}"))
+        })
+        .await;
+
+        unwanted.notify_one();
+        tokio::time::timeout(PATIENCE, keeps)
+            .await
+            .expect("a machine nothing started on is let go")
+            .expect("its keeping ends");
+        assert!(
+            said("this node keeps while it runs", &id),
+            "the link's drop kept what waited: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            said("tern has left the realm, let go by this node", &id),
+            "what waited goes with the machine, and is said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            near_store.take_waited("tern", None).is_empty(),
+            "so none is left for a machine made under its name to take up"
+        );
     }
 
     #[tokio::test]

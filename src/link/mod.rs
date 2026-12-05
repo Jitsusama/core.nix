@@ -13944,10 +13944,98 @@ mod tests {
             "what is kept: {line}"
         );
 
+        // Our round on #893 (F23): what a link took up as it opened is
+        // kept again where the node drops that link too, its time
+        // handed a second time to the machine's one watch, and the
+        // link after takes it on its sender's presence.
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+        says(&mut far_writing, &opening("tern")).await;
+        said_holding("takes up 1 of its messages").await;
+        skiff_end.abort();
+        let _ = skiff_end.await;
+        let kept = crate::lines::said();
+        let kept = (kept.iter()).filter(|line| line.contains("this node keeps while it runs"));
+        assert_eq!(kept.count(), 2, "kept again as the second link is dropped");
+
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
         says(&mut far_writing, &opening("tern")).await;
         says(&mut far_writing, &[present("sak9fz")]).await;
         until(&skiff, |store| store.message(&waits).is_some()).await;
+    }
+
+    // Our round on #893 (F20, F21): what the drop keeps is let go by
+    // the machine's watch, a task. A link dropped as its runtime ends
+    // is dropped within it, so what waits is kept and said and nothing
+    // panics, though the watch ends with the runtime. One dropped off
+    // any runtime kept what waited too, and said it was kept for its
+    // time, with no watch to let it go: it keeps nothing there now.
+    #[test]
+    fn a_link_dropped_off_any_runtime_keeps_nothing_no_watch_would_let_go() {
+        let runtime = || {
+            let mut runtime = tokio::runtime::Builder::new_current_thread();
+            runtime.enable_all().build().expect("a runtime")
+        };
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let (with, without) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+
+        // Dropped with its runtime, as a node that stops drops it.
+        let skiff = Memory::default();
+        let ending = runtime();
+        let far = ending.block_on(async {
+            let (_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+            says(&mut far_writing, &opening("tern")).await;
+            says(&mut far_writing, &[message(&with)]).await;
+            said_holding(&format!("said {with} as SAK9FZ")).await;
+            (far_reading, far_writing)
+        });
+        drop(ending);
+        drop(far);
+        assert_eq!(
+            skiff.take_waited("tern", None).len(),
+            1,
+            "kept as its runtime ended"
+        );
+
+        // Dropped off any, once a runtime has run it far enough.
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let (store, home) = (skiff.clone(), realm("skiff"));
+        let ends = worker(connection(reading, writing));
+        let mut link = Box::pin(run(store, &home, ends, None, None));
+        let polling = runtime();
+        polling.block_on(async {
+            says(&mut far_writing, &opening("tern")).await;
+            says(&mut far_writing, &[message(&without)]).await;
+            let waits = format!("said {without} as SAK9FZ");
+            tokio::select! {
+                ended = &mut link => panic!("the link ended: {ended:?}"),
+                _ = said_holding(&waits) => {}
+            }
+        });
+        drop(link);
+        drop(polling);
+        assert_eq!(
+            skiff.take_waited("tern", None).len(),
+            0,
+            "nothing is kept where no watch could let it go"
+        );
+        let kept = crate::lines::said();
+        let kept: Vec<_> = (kept.iter())
+            .filter(|line| line.contains("this node keeps while it runs"))
+            .collect();
+        assert!(
+            kept.len() == 1 && kept[0].contains(&with),
+            "only what was kept is said to be: {kept:?}"
+        );
     }
 
     // And where no link comes for it, it is let go at its own time
