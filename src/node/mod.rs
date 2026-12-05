@@ -43775,6 +43775,447 @@ esac
         }
     }
 
+    // PR 865's review (council 000033): the person's own carry asked
+    // only where its arrivals would be placed, so a session bound for a
+    // machine whose node would refuse the start that brings it back was
+    // told to carry, ended here, and started nowhere.
+    #[tokio::test]
+    async fn a_persons_carry_isnt_taken_where_its_arrival_would_be_refused_once_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (quests, dory) = (orchestrations(), dory_unfenced());
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &quests, &[dory], ("fence", UNFENCED)).await;
+        let mut wren = person_reaches_each(&store);
+        asks_as_person(&socket);
+        let turns_strict = "wren doesn't say it keeps the fence a carried session ran in, or \
+                            its node is too old to say, so it may start this one strictly fenced";
+        let holds_none = "wren declares that no agent's session starts strictly fenced there";
+        let fenced = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(
+            matches!(&fenced, Err(why) if why.contains("s-harbour") && why.contains(turns_strict)),
+            "a session running fenced here may be started strict there: {fenced:?}"
+        );
+        // One running here no longer arrives declaring the strict fence.
+        let gone = takes_carried(&socket, "s-gone", "wren").await;
+        assert!(
+            matches!(&gone, Err(why) if why.contains("s-gone") && why.contains(holds_none)),
+            "one that would start strict is refused by the fence it starts in: {gone:?}"
+        );
+        let trees = takes_carried(&socket, "QEST-20261115-HARBOR", "wren").await;
+        assert!(
+            trees.is_ok(),
+            "the quest's own trees' arrival starts no agent, so it is taken: {trees:?}"
+        );
+        // Its node's word that an arrival keeps its fence, read as it
+        // crosses: the carry told next keeps the fence its session runs
+        // in, which its arrival declares whether or not it has ended, as
+        // it does after a line a node before this one kept, saying none.
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        let carries = socket.with_file_name("carries.jsonl");
+        for kept in [false, true] {
+            let taken = takes_carried(&socket, "s-harbour", "wren").await;
+            assert!(
+                taken.is_ok(),
+                "it arrives in the fence it runs in here ({kept}): {taken:?}"
+            );
+            let by_person = json!({
+                "at": jiff::Timestamp::now().to_string(), "by": "person",
+                "session": "s-harbour", "address": "HARBOR",
+                "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "kite",
+            });
+            ordered::keep(&carries, &by_person).expect("the carry is kept");
+        }
+        // Each other machine is asked what the node there judges by the
+        // fence declared (council 000045, F1, F3, F16).
+        let lark = "lark declares that no agent's session starts fenced there";
+        let gull = "gull is a Mac, where a fenced session brought back held would run outside \
+                    any fence";
+        for (session, to, why) in [
+            ("s-harbour", "lark", lark),
+            ("s-dory", "lark", lark),
+            ("s-harbour", "gull", gull),
+            ("s-gone", "teal", "teal declares no way to run a command"),
+        ] {
+            let refused = takes_carried(&socket, session, to).await;
+            assert!(
+                matches!(&refused, Err(said) if said.contains(why)),
+                "{session} isn't taken for {to}: {refused:?}"
+            );
+        }
+        // The carries that still go: a fenced session's to a machine
+        // holding an agent's session in each fence, to a Mac whose node
+        // fences held starts, and to a room that declares nothing at
+        // all; and an unfenced one's, asked no Mac rule nor the strict
+        // fence's launcher, since it arrives unfenced.
+        for (session, to) in [
+            ("s-harbour", "kite"),
+            ("s-harbour", "pipit"),
+            ("s-harbour", "rook"),
+            ("s-gone", "rook"),
+            ("s-dory", "kite"),
+            ("s-dory", "gull"),
+            ("s-dory", "rook"),
+            ("s-dory", "teal"),
+        ] {
+            let taken = takes_carried(&socket, session, to).await;
+            assert!(taken.is_ok(), "{to} takes {session}: {taken:?}");
+        }
+        // One the carry's reading drops, as swift is for having left,
+        // or doesn't know, as heron, is left to placement (council
+        // 000052, F4, F6; 000054, F11).
+        for unread in ["swift", "heron"] {
+            let left = takes_carried(&socket, "s-harbour", unread).await;
+            assert!(
+                matches!(&left, Err(why) if why.contains(unread)
+                    && !why.contains("would be refused")),
+                "the look says nothing of a machine it doesn't read: {left:?}"
+            );
+        }
+        // An agent that asks it may ask the start next, which starts no
+        // looser than that agent runs: the steward runs strict.
+        asks_below(&socket, 7001);
+        let asked = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(
+            matches!(&asked, Err(why) if why.contains(holds_none)
+                && why.contains("its asker runs strictly fenced")),
+            "a strict agent's ask is judged in its own fence besides: {asked:?}"
+        );
+    }
+
+    // Round 000054 (F8): no row asked an unfenced session's arrival of
+    // a machine whose strict fence holds no agent's session, where its
+    // node alone says whether it starts strict: by whether it keeps
+    // the fence an arrival declares, and who works there.
+    #[tokio::test]
+    async fn a_persons_carry_of_an_unfenced_session_reads_who_works_where_it_goes() {
+        use crate::facts::Attended;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (quests, dory) = (orchestrations(), dory_unfenced());
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &quests, &[dory], ("fence", UNFENCED)).await;
+        let mut wren = person_reaches_each(&store);
+        asks_as_person(&socket);
+        let refused = |answered: &Reply, why: &str| matches!(answered, Err(said) if said.contains("s-dory") && said.contains(why));
+        let silent = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(
+            refused(&silent, "wren doesn't say it keeps the fence"),
+            "one that may start any arrival strict takes none: {silent:?}"
+        );
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        let untold = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(
+            refused(&untold, "wren doesn't say whether a person works there"),
+            "silence on who works there is read as neither answer: {untold:?}"
+        );
+        // The person's carry declares the fence its session ran in, and
+        // no node raises it, so where none works it would start strict.
+        wren.attended = Attended::ByNone;
+        store.put_machine(&wren).expect("what it said is kept");
+        let alone = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(
+            refused(
+                &alone,
+                "with no person working there it starts strictly fenced"
+            ),
+            "where no person works it starts strict: {alone:?}"
+        );
+        // An ordered carry is told by the node, whose own look raises
+        // it to the agent fence there, so its ask is left to that look
+        // (round 000059, F7).
+        asks_below(&socket, 7003);
+        let ordered = takes_as(&socket, "s-dory", "wren", true).await;
+        assert!(
+            !matches!(&ordered, Err(why) if why.contains("would be refused")),
+            "an ordered carry's ask isn't judged as the person's: {ordered:?}"
+        );
+        asks_as_person(&socket);
+        wren.attended = Attended::ByAPerson;
+        store.put_machine(&wren).expect("what it said is kept");
+        let theirs = takes_carried(&socket, "s-dory", "wren").await;
+        assert!(
+            theirs.is_ok(),
+            "where a person works it starts as theirs: {theirs:?}"
+        );
+    }
+
+    // Round 000052 (F5, F13): the ask read the fence a carry before had
+    // kept, and the person's own carry then kept a newer line saying
+    // none, so its arrival declared the strict fence once its session
+    // had ended, whatever the ask had judged.
+    #[tokio::test]
+    async fn a_persons_carry_keeps_the_fence_its_arrival_declares_once_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let quests = orchestrations();
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &quests, &[], ("fence", UNFENCED)).await;
+        let mut wren = person_reaches_each(&store);
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        // A carry an agent ordered of it a minute ago kept a stricter
+        // fence than it runs in now, as one its order raised.
+        let carries = socket.with_file_name("carries.jsonl");
+        let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(1);
+        let by_agent = json!({
+            "at": before.to_string(), "session": "s-harbour", "from": "skiff",
+            "to": "gull", "fence": "strict",
+        });
+        ordered::keep(&carries, &by_agent).expect("the carry is kept");
+        asks_as_the_person(&socket);
+        let mac = "gull is a Mac, where a fenced session brought back held would run outside any \
+                   fence";
+        let asked = takes_carried(&socket, "s-harbour", "gull").await;
+        assert!(
+            matches!(&asked, Err(why) if why.contains(mac)),
+            "it is judged in the fence the carry told next keeps: {asked:?}"
+        );
+        // And in that one alone: the older line's would be refused wren,
+        // whose strict fence holds no agent's session (council 000054,
+        // F17; round 000059, F3).
+        let first = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(first.is_ok(), "not in the one kept before: {first:?}");
+        let told = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
+            },
+        )
+        .await;
+        assert!(told.is_ok(), "the person carries it: {told:?}");
+        let kept = fs::read_to_string(&carries).expect("the carries read");
+        let lines = kept.lines().map(serde_json::from_str::<Value>);
+        let newest = lines
+            .filter_map(Result::ok)
+            .find(|line| line["by"] == "person");
+        assert_eq!(
+            newest.as_ref().map(|line| &line["fence"]),
+            Some(&json!("fence")),
+            "its line keeps the fence it runs in: {kept}"
+        );
+        // Ended and still listed, claiming a stricter fence than its
+        // carry was told in, its arrival declares the stricter: nothing
+        // told lowers what the node reads later (the desk's third edge).
+        let mut stricter = harbour_once_ended();
+        stricter["fence"] = json!("strict");
+        store.start_here("s-harbour", stricter, false);
+        listed_as(socket.clone(), "s-harbour", |one| {
+            one.state == SessionState::Ended
+        })
+        .await;
+        let raised = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(
+            matches!(&raised, Err(why) if why.contains("starts strictly fenced there")),
+            "it arrives no looser than it claims since: {raised:?}"
+        );
+        // Once it has ended and gone from here, as wren's link writes
+        // it and lets it go, its arrival declares that fence still:
+        // not the strict one the carry before it kept, which wren holds
+        // no agent's session in, nor a looser.
+        store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
+        store
+            .remove_presence("s-harbour", "wren")
+            .expect("its presence goes as it ends");
+        unlisted(socket.clone(), "s-harbour").await;
+        let ended = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(ended.is_ok(), "it arrives fenced where it goes: {ended:?}");
+        let looser = takes_carried(&socket, "s-harbour", "gull").await;
+        assert!(
+            matches!(&looser, Err(why) if why.contains(mac)),
+            "and no looser than it ran: {looser:?}"
+        );
+    }
+
+    /// HARBOR's presence once its session has ended, claiming the agent
+    /// fence it ran in.
+    fn harbour_once_ended() -> Value {
+        json!({
+            "session": "s-harbour", "addresses": ["HARBOR"], "groups": [], "busy": false,
+            "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": "QEST-20261115-HARBOR", "fence": "fence",
+            "owner": {"pid": 7003, "startTicks": started_at(7003)},
+        })
+    }
+
+    // Round 000054 (F6, F12): a carry that keeps no line, as one of a
+    // session no quest's record holds, was asked in the fence its
+    // session ran in, and its arrival then declared the strict one once
+    // the session had gone, which the ask never judged.
+    #[tokio::test]
+    async fn a_persons_carry_that_keeps_no_line_arrives_in_the_fence_it_was_told_in() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut quests = orchestrations();
+        quests["quests"][2]["sessions"] = json!([]);
+        let (_stop, _node, _client) =
+            harbour_claiming(&store, &socket, &quests, &[], ("fence", UNFENCED)).await;
+        let mut wren = person_reaches_each(&store);
+        wren.arrival_fence = true.into();
+        store.put_machine(&wren).expect("what it said is kept");
+        // A carry an agent ordered of it two minutes ago kept a looser
+        // fence than it runs in now. What the node remembers of the
+        // carry told next is the newer, so it is read, not that line
+        // (round 000059, F8).
+        let carries = socket.with_file_name("carries.jsonl");
+        let earlier = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(2);
+        let by_agent = json!({
+            "at": earlier.to_string(), "session": "s-harbour", "from": "skiff",
+            "to": "gull", "fence": "none",
+        });
+        ordered::keep(&carries, &by_agent).expect("the carry is kept");
+        asks_as_the_person(&socket);
+        let before = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(before.is_ok(), "it is taken as it runs: {before:?}");
+        let told = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
+            },
+        )
+        .await;
+        assert!(told.is_ok(), "the person carries it: {told:?}");
+        let kept = fs::read_to_string(&carries).expect("the carries read");
+        assert_eq!(
+            kept.lines().count(),
+            1,
+            "no quest's record holds it, so no line of its own: {kept}"
+        );
+        store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
+        store
+            .remove_presence("s-harbour", "wren")
+            .expect("its presence goes as it ends");
+        unlisted(socket.clone(), "s-harbour").await;
+        // Gone, its arrival declares the fence the node read as it was
+        // told, which the ask before it judged: neither strict nor none.
+        let ended = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(ended.is_ok(), "it arrives fenced where it goes: {ended:?}");
+        let looser = takes_carried(&socket, "s-harbour", "gull").await;
+        assert!(
+            matches!(&looser, Err(why) if why.contains("gull is a Mac")),
+            "and no looser than it ran: {looser:?}"
+        );
+        // A newer line that says no fence, as a node before this one
+        // kept, leaves nothing to read of one gone: strict (the desk's
+        // second edge), whatever an older line behind it says (its C12).
+        let before = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(1);
+        let older = json!({
+            "at": before.to_string(), "session": "s-harbour", "from": "skiff",
+            "to": "wren", "fence": "fence",
+        });
+        ordered::keep(&carries, &older).expect("the carry is kept");
+        let unsaid = json!({
+            "at": jiff::Timestamp::now().to_string(), "by": "person",
+            "session": "s-harbour", "address": "HARBOR",
+            "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "wren",
+        });
+        ordered::keep(&carries, &unsaid).expect("the carry is kept");
+        let strict = takes_carried(&socket, "s-harbour", "wren").await;
+        assert!(
+            matches!(&strict, Err(why) if why.contains("starts strictly fenced there")),
+            "a line with no fence word says nothing of one gone: {strict:?}"
+        );
+    }
+
+    /// The presence of Dory, a session of the person's on HARBOR's quest
+    /// that claims no fence.
+    fn dory_unfenced() -> Value {
+        json!({
+            "session": "s-dory", "addresses": ["DORY"], "groups": [], "busy": false,
+            "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": "QEST-20261115-HARBOR", "fence": "none",
+            "owner": {"pid": 7004, "startTicks": started_at(7004)},
+        })
+    }
+
+    /// Keeps in `store` the machines a person's carry is asked of, each
+    /// as [`person_reaches`] keeps one, and answers wren. Wren's strict
+    /// fence holds no session of the agent's, as a room's does. Kite
+    /// holds one in each fence. Lark's agent fence holds none. Gull is a
+    /// Mac whose node fences no held start, and pipit one whose node
+    /// does. Teal's strict fence runs nothing. Rook declares nothing at
+    /// all. Swift, declaring as wren does, has left. Heron is no machine,
+    /// so it is kept nowhere.
+    fn person_reaches_each(store: &Memory) -> facts::Machine {
+        use crate::declared::Kind;
+        let wren = person_reaches(store, "wren", |wren| {
+            wren.declared = fenced_each_way("wren", true).declared;
+        });
+        person_reaches(store, "kite", |_| {});
+        person_reaches(store, "lark", |lark| {
+            let fences = lark.declared.as_mut().and_then(|said| said.fence.as_mut());
+            let fence = fences.and_then(|fences| fences.get_mut(&Kind::Fence));
+            fence.expect("its agent fence").holds_no_agent = true;
+        });
+        for mac in ["gull", "pipit"] {
+            person_reaches(store, mac, |one| {
+                one.system = Some("macos".to_owned());
+                one.fences_held = mac == "pipit";
+            });
+        }
+        person_reaches(store, "teal", |teal| {
+            let fences = teal.declared.as_mut().and_then(|said| said.fence.as_mut());
+            let strict = fences.and_then(|fences| fences.get_mut(&Kind::Strict));
+            strict.expect("its strict fence").runs.clear();
+        });
+        person_reaches(store, "rook", |rook| rook.declared = None);
+        person_reaches(store, "swift", |swift| {
+            swift.declared = fenced_each_way("swift", true).declared;
+            let said = swift.declared.as_mut().expect("what it declares");
+            said.leaves_at = Some(jiff::Timestamp::UNIX_EPOCH);
+        });
+        wren
+    }
+
+    /// Keeps in `store` what `name` said: one of the person's own in the
+    /// cloud, in reach with room, holding an agent's session in each
+    /// fence and fencing no held start, whatever runs the test (council
+    /// 000051, F7), as `shaped` then changes it.
+    fn person_reaches(
+        store: &Memory,
+        name: &str,
+        shaped: impl FnOnce(&mut facts::Machine),
+    ) -> facts::Machine {
+        let mut one = reaching_basin(name, false, true);
+        one.declared = fenced_each_way(name, false).declared;
+        one.fences_held = false;
+        shaped(&mut one);
+        store.put_machine(&one).expect("what it said is kept");
+        one
+    }
+
+    /// Asks the node at `socket`, as the person's carry does, whether it
+    /// would take the arrival of `session`, carried from skiff to `to`.
+    async fn takes_carried(socket: &Path, session: &str, to: &str) -> Reply {
+        takes_as(socket, session, to, false).await
+    }
+
+    /// As [`takes_carried`], of a carry the node is told is `ordered`
+    /// where it is one an orchestrator's or a session's of itself.
+    async fn takes_as(socket: &Path, session: &str, to: &str, ordered: bool) -> Reply {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", to, &one, None);
+        ask(
+            socket.to_owned(),
+            Request::Takes(Taking {
+                starts: vec![arrival],
+                ordered,
+            }),
+        )
+        .await
+    }
+
     /// Where `start` is placed over [`tern_and_wren`], given `cuts` and
     /// `over` for wren, and how many placements the log keeps on wren.
     async fn placed_among((cuts, over): (bool, bool), start: Start) -> (Reply, usize) {
