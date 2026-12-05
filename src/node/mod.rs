@@ -2014,7 +2014,6 @@ where
     let (to_dial, mut made) = mpsc::unbounded_channel();
     redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
-    let works_for_another = given.worker.is_some();
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
     let mut changes = store.changes()?;
@@ -2105,7 +2104,7 @@ where
             }
             Some(Found { dial, named }) = found.recv() => {
                 let dial = Arc::new(dial);
-                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let quests = sharing.clone();
                 let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let whose = Whose::Given(named);
                 let (store, membership) = (store.clone(), membership.clone());
@@ -2116,7 +2115,7 @@ where
             }
             Some((made, unwanted)) = made.recv() => {
                 let dial = shared.book_for(&made);
-                let quests = shared_on_dials(sharing.as_ref(), works_for_another);
+                let quests = sharing.clone();
                 let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let kept = shared.kept_past_handover(&made);
                 let (store, membership) = (store.clone(), membership.clone());
@@ -2229,15 +2228,6 @@ impl Whose {
             Self::Given(named) => named.write(),
         }
     }
-}
-
-/// The quests of `sharing` a link this node dials carries: none where
-/// its machine `works_for_another`, as a room does. A room is dialled by
-/// the machine it works for, which gives it its quests; the links it
-/// dials itself go to other rooms, so a quest given to one room never
-/// spreads to every room it links with, nor a room's copy of it either.
-fn shared_on_dials(sharing: Option<&Places>, works_for_another: bool) -> Option<Places> {
-    sharing.filter(|_| !works_for_another).cloned()
 }
 
 /// The refusal a way in described as `described` said, where it counts:
@@ -15170,6 +15160,7 @@ mod tests {
     use crate::link::membership::{Proven, Realm};
     use crate::record;
     use crate::record::Intent;
+    use crate::share::exchange::Say;
     use crate::store::memory::Memory;
 
     // Kept apart, so the tests of machines made from demand don't grow
@@ -22985,26 +22976,191 @@ esac
         );
     }
 
-    #[test]
-    fn a_room_shares_no_quest_on_the_links_it_dials() {
-        let places = Places {
-            quests: PathBuf::from("quests"),
-            scratch: PathBuf::from("scratch"),
-            home: PathBuf::from("home"),
-            state: PathBuf::from("state"),
+    /// A dial to tern whose far end the test plays: each dial hands it
+    /// the far half of its pipe.
+    #[derive(Clone)]
+    struct Played(mpsc::UnboundedSender<tokio::io::DuplexStream>);
+
+    impl Dial for Played {
+        fn describe(&self) -> String {
+            "a pipe to a tern the test plays".to_owned()
+        }
+
+        fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let _ = self.0.send(far);
+            std::future::ready(Ok(piped(near)))
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            let mut there = vec!["into-tern".to_owned()];
+            there.extend_from_slice(words);
+            there
+        }
+
+        fn machine(&self) -> Option<String> {
+            Some("tern".to_owned())
+        }
+    }
+
+    /// What skiff's node says over a link it dials to a tern the test
+    /// plays, up to its answer to a steer tern says after asking for
+    /// HARBOR's README, which keeps its place behind whatever answers
+    /// that ask. skiff serves workers of its own through a worker socket
+    /// in `dir` and declares what `declared` says, where it says
+    /// anything; tern declares that it `costs_money`, and so is a worker,
+    /// or doesn't, and was given HARBOR where `given`.
+    async fn said_on_its_dial(
+        dir: &Path,
+        declared: Option<Value>,
+        (costs_money, given): (bool, bool),
+    ) -> Vec<link::Frame> {
+        let socket = dir.join("skiff").join("work.sock");
+        let sharing = sharing_harbor(&dir.join("places"));
+        if given {
+            sharing
+                .give("tern", "QEST-20261117-HARBOR")
+                .expect("HARBOR is given to tern");
+        }
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let given = Given {
+            worker: Some(Worker {
+                socket: dir.join("worker").join("socket"),
+                uid: rustix::process::getuid().as_raw(),
+            }),
+            ..given_beside(&socket, None, Some(sharing))
         };
+        let bound = bind(&socket).expect("the socket binds");
+        if let Some(declared) = declared {
+            fs::write(socket.with_file_name("declared.json"), declared.to_string())
+                .expect("what skiff declares is written");
+        }
+        let skiff = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let found = Listed(vec![Played(dialled)]);
+        let _node = tokio::spawn(run(
+            Memory::default(),
+            skiff,
+            found,
+            given,
+            bound,
+            std::future::pending(),
+        ));
+        let far = tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("skiff dials tern")
+            .expect("its pipe");
+        let (reading, mut writing) = tokio::io::split(far);
+        for frame in tern_opens_asking(costs_money) {
+            let mut line = serde_json::to_vec(&frame).expect("a frame is written");
+            line.push(b'\n');
+            writing.write_all(&line).await.expect("tern speaks");
+        }
+        let mut lines = BufReader::new(reading).lines();
+        let mut said = Vec::new();
+        let answered = tokio::time::timeout(PATIENCE, async {
+            while let Ok(Some(line)) = lines.next_line().await {
+                let frame = serde_json::from_str::<link::Frame>(&line).expect("a frame");
+                let answer = matches!(frame, link::Frame::Started { ask: 7, .. });
+                said.push(frame);
+                if answer {
+                    return true;
+                }
+            }
+            false
+        })
+        .await;
+        assert_eq!(answered, Ok(true), "skiff answers the steer: {said:?}");
+        said
+    }
+
+    /// What a tern that declares it `costs_money`, or doesn't, says as a
+    /// link to it opens, then its ask for HARBOR's README and a steer.
+    fn tern_opens_asking(costs_money: bool) -> Vec<link::Frame> {
+        let mut tern = facts::measure("tern", &facts::Sources::nowhere());
+        tern.state = Readiness::Ready;
+        tern.declared = serde_json::from_value(
+            json!({"reach": [], "outlives": [], "costs_money": costs_money, "taints": []}),
+        )
+        .expect("a declaration");
+        let realm = Realm {
+            name: "work".to_owned(),
+            machine: "tern".to_owned(),
+        };
+        vec![
+            link::Frame::Hello(realm.hello()),
+            link::Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+            link::Frame::Machine(Box::new(tern)),
+            link::Frame::Share(Say::Want {
+                quest: "QEST-20261117-HARBOR".to_owned(),
+                file: "record/README.md".to_owned(),
+                at: Some(0),
+            }),
+            link::Frame::Steer {
+                ask: 7,
+                address: "16V6F4".to_owned(),
+                steer: json!({"text": "carry on"}),
+                checked: false,
+            },
+        ]
+    }
+
+    /// Whether any of `said` carries a file of HARBOR.
+    fn carries_harbor(said: &[link::Frame]) -> bool {
+        said.iter().any(|frame| {
+            matches!(frame, link::Frame::Share(Say::File { quest, .. })
+                if quest == "QEST-20261117-HARBOR")
+        })
+    }
+
+    // The worker socket says only that sessions of another account speak
+    // through the node, as a lasting machine's fenced ones may; it never
+    // said the machine works for another. And a room that dials the
+    // machine it works for has no other link to take its quests by.
+    #[tokio::test]
+    async fn a_node_serving_workers_shares_its_quests_with_a_lasting_machine_it_dials() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lasting = (false, false);
+        let said = said_on_its_dial(&dir.path().join("lasting"), None, lasting).await;
         assert!(
-            shared_on_dials(Some(&places), true).is_none(),
-            "a machine working for another shares nothing with the rooms it dials"
+            carries_harbor(&said),
+            "a machine declaring nothing of itself shares on its dials, whatever it serves: \
+             {said:?}"
         );
-        assert_eq!(
-            shared_on_dials(Some(&places), false).map(|shared| shared.quests),
-            Some(PathBuf::from("quests")),
-            "a machine of its own shares its quests on every link it dials"
-        );
+        let room = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
+        let said = said_on_its_dial(&dir.path().join("home"), Some(room.clone()), lasting).await;
         assert!(
-            shared_on_dials(None, false).is_none(),
-            "and one sharing none shares none"
+            carries_harbor(&said),
+            "a room that dials a machine declaring itself no worker shares with it: {said:?}"
+        );
+        let another = (true, true);
+        let said = said_on_its_dial(&dir.path().join("rooms"), Some(room), another).await;
+        assert!(
+            !carries_harbor(&said),
+            "a room that dials another room shares no quest with it: {said:?}"
+        );
+    }
+
+    // A lasting machine whose fenced sessions speak through a worker
+    // socket dials the rooms it made, and those links carry what it gave
+    // each room, and no more.
+    #[tokio::test]
+    async fn a_node_serving_workers_gives_a_worker_it_dials_only_what_it_was_given() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let said = said_on_its_dial(&dir.path().join("given"), None, (true, true)).await;
+        assert!(
+            carries_harbor(&said),
+            "a lasting machine serves a worker it dials the quest it gave it: {said:?}"
+        );
+        let said = said_on_its_dial(&dir.path().join("ungiven"), None, (true, false)).await;
+        assert!(
+            !carries_harbor(&said),
+            "and no quest it didn't, shared with that machine or not: {said:?}"
         );
     }
 

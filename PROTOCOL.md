@@ -1141,6 +1141,94 @@ machines sharing the quest, so none of its runs reaches this machine's
 trees. Each file taken is said in the node's log, with the worker that
 wrote it.
 
+A machine that declares itself a worker, as a room does, shares quests
+only over a link whose other end has declared itself none, as the
+machine it works for does, whichever end dialled, or whose other end
+made it: the end that said in its hello that it `releases` the
+machine, with which a worker shares though it declares nothing, as a
+home with no declaration written does. Rooms link with one another,
+and a quest given to one room is given to no other by that link. Until
+the other end's `Machine` comes saying what it declares, a worker's
+end says nothing of a quest and takes nothing said of one, and an end
+that takes no facts is never taken to have declared anything, so a
+worker shares nothing with it unless it made the worker. Two workers
+so share nothing with each other. A worker whose declaration comes to
+read as nothing, as one that can't be read does, stays one, to itself
+and to the end that heard it declare itself one, while their link
+stands.
+
+An end whose own node has yet to answer it what the machine declares,
+as one a node that is restarting or slow leaves so, says its machine
+with nothing declared and waits one keep, the 60 seconds between two
+sayings of its machine, before it says anything of a quest. It waits
+no longer once the other end speaks of a quest, as an end on a build
+before this rule does as the link opens: where that end has declared
+itself no worker, what it said is heard and not let go. An end linked
+with the one that made its machine waits on nothing: it shares with a
+maker that declares no worker, or nothing, whatever its own node comes
+to say. A node that answers at that keep has its end begin as the
+machine declares. One that doesn't has its end taken for a worker's
+from then until it does.
+
+A machine that is no worker shares over every link, each end given
+only what is shared with it, once the other end has said its machine,
+which an end that takes facts does as the link opens. An end that said
+its machine with nothing declared, and nothing of a quest, is waited
+on: nothing is shared with it until it declares itself or speaks of a
+quest. Not so an end this machine reached by a way in that makes it a
+worker, as a maker reaches a room through a provider's program: it is
+served what it was given from the link's opening, whatever it has yet
+to declare, as that way in served it before this rule, since a new
+room's node is often slow to answer as its first link opens. An end
+that declares itself a worker, or speaks of a quest
+having never said what it declares, is served as a worker is, whatever
+its way in: only the quests given to it, and of what it says of one
+only what it was given to write is taken. So a room that dials the
+machine it works for takes no more through that link than it was
+given. Only what is shared is narrowed so: what a worker may not ask
+of this machine, and the gates a worker is given, still go by the way
+in. An end that declares itself no worker, or declares nothing, or
+takes no facts, is shared with as any machine of the person's is. A
+machine on a build older than this rule serves a room that dials it as
+it serves those; a room's links go only to rooms today.
+
+Nothing is kept of what the other end says of a quest while none is
+shared with it. A link ends, and is dialled again, where its ends
+would come to share quests after something said was let go, or would
+share them otherwise than they began: a worker's home that didn't
+make it declares itself a worker, or what it declared goes (it stands
+through 10 minutes of its node's silence, as above, and no longer); a
+machine shared with as the person's own declares itself a worker, or
+one served as a worker for speaking of quests undeclared declares
+itself none; or the machine's own declaration turns. Each end then
+says all it shares anew, where an ask let go is never asked again and
+a file is said again only as it changes. The node's log says why an
+end shares no quest with another, the first thing let go on a link,
+when a worker's end begins to share and whether the other end declared
+itself no worker or made the machine, when a machine is served as a
+worker and whether it declared itself one or spoke of a quest
+undeclared, and, as a link ends for any of this, how quests were
+shared, how they would be now, and what each end was last taken for.
+
+A worker about to leave says `HandedOver` only to an end it shares
+quests with, since it handed the other nothing, and an end that shares
+none with a machine doesn't let it go on its `HandedOver`, since it
+heard nothing of what that machine holds.
+
+Here alone an end takes the other end's word for what it is, where
+everywhere else a machine is a worker by its way in. That is bounded
+by the link's key, which lets the end in, and by nothing more. An end
+saying falsely to a worker that it is no worker, or that it made the
+worker, is heard as the worker's home is: it reads the quests that
+worker shares and writes into them, as the home does, and the worker
+says what was written on to its home as its own, where a worker's
+files are taken only of a quest given to it to write. An end saying
+falsely to a machine that is no worker that it is none either, or
+that it declares nothing, as a room on a link it dialled could, is
+shared with as the person's own: it is sent every quest that machine
+shares, and what it writes of them is taken, which is what any end
+let in by that way got before this rule.
+
 A git clone, named or within a named folder, crosses as its `origin`
 and branch, never file by file, since two machines writing one `.git`
 break it. The other end clones any it lacks with `git clone`, beside
