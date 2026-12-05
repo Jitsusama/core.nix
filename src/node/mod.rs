@@ -16184,7 +16184,8 @@ enum Handed {
 /// A node borrowing from none refuses it. One whose lender no link
 /// reaches, or whose link ends before anything of the lend is said,
 /// asks it again, as long as [`LENDER_AWAITED_MOST`], before refusing
-/// it as unavailable; one the link took but its lender never answered
+/// it as unavailable, saying that its lender was stopping where any
+/// ask heard so; one the link took but its lender never answered
 /// is refused at once, since asking again might lend it twice. A client
 /// that hangs up lets the lend go.
 async fn hand_on_lend<S: Store>(
@@ -16213,6 +16214,9 @@ async fn hand_on_lend<S: Store>(
         }
     }
     let until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
+    // Whether its lender refused the lend as stopping, at an ask before
+    // this one.
+    let mut stopped = false;
     loop {
         let why = match shared.asks.lend(&lender, lend.clone()).await {
             Ok(answers) => match lent_on(answers, &mut lines, &mut writing).await {
@@ -16225,11 +16229,18 @@ async fn hand_on_lend<S: Store>(
                 return;
             }
         };
-        let (every, why) = asking_again(&why, &lender);
+        let (every, told) = asking_again(&why, &lender);
+        let stopping = why == STOPPING;
         if tokio::time::Instant::now() + every > until {
-            let _ = write(&mut writing, &refused(503, why)).await;
+            let told = if stopped && !stopping {
+                stopped_and_lent_nothing(&lender, &why)
+            } else {
+                told
+            };
+            let _ = write(&mut writing, &refused(503, told)).await;
             return;
         }
+        stopped |= stopping;
         tokio::select! {
             () = tokio::time::sleep(every) => {}
             // A client that hung up waits for nothing.
@@ -16255,6 +16266,24 @@ fn asking_again(why: &str, lender: &str) -> (Duration, String) {
         let why = format!("{why}, and no link to it stood within {LENDER_AWAITED_MOST:?}");
         (LENDER_ASKED_EVERY, why)
     }
+}
+
+/// What pi is told of a lend its `lender` refused as stopping, where the
+/// wait then ended on an ask that found `last` instead, as it does once
+/// a stopping lender's link has gone: a lender's stop takes its links
+/// with it well within the wait, so this is how one not back in time
+/// most often ends. Pi hears of the stop all the same, and that this
+/// machine's own node runs on, beside what the last ask found, rather
+/// than only that no link stood, which one had. It says what this node
+/// saw and no more: that its lender said so and lent nothing in the
+/// lend's own wait, never how long the stop ran or that no link stood
+/// between, neither of which it knows.
+fn stopped_and_lent_nothing(lender: &str, last: &str) -> String {
+    format!(
+        "{lender}, the machine this one borrows from, said its node was stopping and lent \
+         nothing within {LENDER_AWAITED_MOST:?} of this lend's first ask: {last}; this \
+         machine's own node runs on, so ask again"
+    )
 }
 
 /// Writes what a lend's lender `answers` a line each until it ends, its

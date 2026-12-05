@@ -6637,7 +6637,16 @@ again every 5 s, for as long as it waits on a lender no link reaches,
 and then tells pi 503 in its own words, naming the lender as the
 machine it borrows from and saying its own node runs on, since an agent
 once read a lender's stop as its own machine going away; pi asks
-again on the 503 itself where an older node hands it on. Those in
+again on the 503 itself where an older node hands it on. A stopping
+lender's link goes with its node, well within that wait, so the last
+ask most often finds no link. Where a lend's wait ends on such an ask,
+the borrower that heard the stop at any ask of that lend says it all
+the same: that the lender said its node was stopping and lent nothing
+within the wait, then what the last ask found, then that its own node
+runs on, rather than only that no link stood. A lend first asked once
+the link has gone heard no stop and is told only that no link stood,
+and one whose link goes with an ask unanswered is refused at once in
+the link's words. Those in
 flight run on, for at most `--lends-drain-within SECS`, 60 unless said,
 which leaves the rest of the stop time within systemd's default stop
 timeout of 90 s. A lend counts as in flight until its link has written
