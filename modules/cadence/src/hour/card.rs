@@ -959,7 +959,7 @@ mod tests {
     /// cell ran, and of when a build last left for a builder, goes on to
     /// the next through `hour.json`.
     #[test]
-    fn what_the_hour_saw_of_a_hold_and_of_cell_less_quests_is_kept_for_the_next() {
+    fn what_the_hour_saw_of_a_hold_of_cell_less_quests_and_of_sends_is_kept_for_the_next() {
         let kept = Kept {
             core_held: Some(super::super::measures::Hold::standing(
                 super::super::measures::CoreHold {
@@ -973,6 +973,7 @@ mod tests {
             sends: super::super::measures::queues::Sent {
                 left: Some(1_796_427_688),
                 away: Some(1_796_500_000),
+                since: Some(1_796_000_000),
             },
             ..Kept::default()
         };
