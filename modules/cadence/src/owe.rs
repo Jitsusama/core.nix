@@ -846,6 +846,25 @@ mod tests {
         );
     }
 
+    /// One said not on it, filed again, is said again should its owner
+    /// still not be on it: filing it again clears what was said.
+    #[test]
+    fn a_must_said_not_on_it_and_filed_again_is_said_again() {
+        let mut ledger = Vec::new();
+        let dateless = || Owed {
+            due: None,
+            ..owed("security:s3", DUE)
+        };
+        owe(&mut ledger, dateless(), "d1", DAY);
+        let first = late(&mut ledger, DAY + 1);
+        owe(&mut ledger, dateless(), "d2", 2 * DAY);
+        assert_eq!(
+            (first.len(), late(&mut ledger, 2 * DAY + 1).len()),
+            (1, 1),
+            "a must its owner isn't on wasn't said, or wasn't said again once filed again"
+        );
+    }
+
     /// A miss's ask and a queue's are drags as a measure's are, so a
     /// repeat of any of them is counted on its own line.
     #[test]

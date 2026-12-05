@@ -201,8 +201,8 @@ fn asked_of_owner(what: &str, held: &str) -> String {
         format!(
             "cadence hour: a miss Joel found himself is yours: {what}. Its check, {held}, so \
              it stays open, and Joel isn't told it's fixed, until this machine runs it. \
-             It stays yours while your session takes turns, as half a day with none hands it \
-             on, taken in his order of importance and never by a date."
+             It stays yours while your session takes turns, taken in his order of \
+             importance and never by a date; half a day with none tells the orchestrator."
         )
     } else if held.is_empty() {
         format!(
@@ -255,9 +255,9 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
                 Some((name, merged)) if merged.contains(UNRUN) => format!(
                     "cadence hour: a finding in #v2-symbiosis open past a day is yours: \
                      {}. Its fix, {merged}, so it stays open until this machine runs it. \
-                     It stays yours while your session takes turns, as half a day with none \
-                     hands it on, taken in his order of importance and never by a date. \
-                     {closes}",
+                     It stays yours while your session takes turns, taken in his order of \
+                     importance and never by a date; half a day with none tells the \
+                     orchestrator. {closes}",
                     quoted(name)
                 ),
                 _ => format!(
@@ -770,8 +770,8 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
              could go without it, and the change that keeps the protection without the wait, \
              weighed against at least two designs beside the obvious one. It closes by itself \
              once its p90 is back in, and stays yours while your session takes turns; only \
-             half a day with none hands it on, and then not before a week, as its change \
-             takes its time."
+             half a day with none tells the orchestrator, and then not before a week, as its \
+             change takes its time."
         ),
         says,
     }

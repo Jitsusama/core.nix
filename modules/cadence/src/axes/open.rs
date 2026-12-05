@@ -1,7 +1,8 @@
 //! The loop's open findings on each axis, from the ledger `cadence day`
 //! keeps as findings.jsonl (findings.rs): what a day found worse, with its
 //! owner and whether the day found its owner not on it, never a date,
-//! since Joel's order says what's taken first (4 December). Each axis's
+//! since Joel's order says what's taken first (4 December); only a must's
+//! outside time is read by the clock, as the day reads it. Each axis's
 //! page lists its own beside
 //! its readings, so what's out of spec and what's being done about it sit
 //! together. It only reads the ledger; the daily run alone writes it.
@@ -11,6 +12,7 @@ use std::path::Path;
 
 use super::Axis;
 use crate::findings::Entry;
+use crate::owe::beats_an_outside_time;
 
 /// An open finding as its axis keeps it: said, and whether its owner
 /// isn't on it.
@@ -20,18 +22,32 @@ pub struct Open {
     pub said: String,
 }
 
-/// Gives each of `axes` its open findings from `all`, those whose owner
-/// isn't on it first, each said with `sep` between its parts.
-pub fn attach(axes: &mut [Axis], all: &[Entry], sep: &str) {
+/// Gives each of `axes` its open findings from `all` at `now`, those whose
+/// owner isn't on it or past an outside time first, each said with `sep`
+/// between its parts.
+pub fn attach(axes: &mut [Axis], all: &[Entry], now: i64, sep: &str) {
     for axis in axes {
-        axis.findings = on(all, axis.name)
+        axis.findings = on(all, axis.name, now)
             .iter()
             .map(|entry| Open {
-                late: entry.late,
-                said: said(entry, sep),
+                late: marked(entry, now),
+                said: said(entry, now, sep),
             })
             .collect();
     }
+}
+
+/// Whether `entry` is past an outside time at `now`: said so by the day,
+/// or a must whose outside time has gone by since, as the security count
+/// beside it reads it, so the two agree before the day's next run.
+fn past(entry: &Entry, now: i64) -> bool {
+    entry.said_past == Some(entry.due) || (beats_an_outside_time(entry) && entry.due < now)
+}
+
+/// Whether `entry` is marked at `now`: its owner not on it, as the day
+/// last found, or past an outside time.
+fn marked(entry: &Entry, now: i64) -> bool {
+    entry.late || past(entry, now)
 }
 
 /// The open findings in the ledger in `folder`. A line that isn't an entry
@@ -49,19 +65,23 @@ fn open(text: &str) -> Vec<Entry> {
         .collect()
 }
 
-/// The open findings on `axis`, those whose owner isn't on it first, then
-/// by key.
-fn on(all: &[Entry], axis: &str) -> Vec<Entry> {
+/// The open findings on `axis` at `now`, those marked first, then by key.
+fn on(all: &[Entry], axis: &str, now: i64) -> Vec<Entry> {
     let mut on: Vec<Entry> = all.iter().filter(|e| e.axis == axis).cloned().collect();
-    on.sort_by(|a, b| b.late.cmp(&a.late).then_with(|| a.key.cmp(&b.key)));
+    on.sort_by(|a, b| {
+        marked(b, now)
+            .cmp(&marked(a, now))
+            .then_with(|| a.key.cmp(&b.key))
+    });
     on
 }
 
 /// One finding as its axis's page says it: what the day said, who has it,
-/// when it was found, and whether the day found its owner not on it.
-fn said(entry: &Entry, sep: &str) -> String {
+/// when it was found, and whether the day found its owner not on it or
+/// it's past an outside time at `now`.
+fn said(entry: &Entry, now: i64, sep: &str) -> String {
     let owner = entry.owner.as_deref().unwrap_or("no owner yet");
-    let on_it = if entry.said_past == Some(entry.due) {
+    let on_it = if past(entry, now) {
         format!("{sep}past its outside time")
     } else if entry.late {
         format!("{sep}its owner not on it")
@@ -111,38 +131,71 @@ mod tests {
         ]
         .join("\n");
         let all = open(&text);
-        let keys: Vec<String> = on(&all, "quality").into_iter().map(|e| e.key).collect();
+        let keys: Vec<String> = on(&all, "quality", 0).into_iter().map(|e| e.key).collect();
         assert_eq!(keys, ["units", "crashes:biome", "crashes:chrome"]);
-        assert!(on(&all, "stress").is_empty(), "stress has no findings");
+        assert!(on(&all, "stress", 0).is_empty(), "stress has no findings");
     }
 
     #[test]
     fn a_finding_says_who_has_it_and_whether_they_are_on_it_with_no_date() {
         let mut entry = open(&line("units", "quality", false, true)).remove(0);
         entry.due = 1_794_506_400;
+        let now = entry.due + 1;
         assert_eq!(
-            said(&entry, " · "),
+            said(&entry, now, " · "),
             "units rose · 80ECO2 · found 2026-11-12",
             "a finding its owner may be on was said with a date or as not on it"
         );
         entry.owner = None;
         entry.late = true;
         assert_eq!(
-            said(&entry, " · "),
+            said(&entry, now, " · "),
             "units rose · no owner yet · found 2026-11-12 · its owner not on it",
             "a finding the day found its owner not on wasn't said so"
         );
         entry.said_past = Some(entry.due - 1);
         assert_eq!(
-            said(&entry, " · "),
+            said(&entry, now, " · "),
             "units rose · no owner yet · found 2026-11-12 · its owner not on it",
             "a must filed again with a new outside time read as past it from its old one"
         );
         entry.said_past = Some(entry.due);
         assert_eq!(
-            said(&entry, " · "),
+            said(&entry, now, " · "),
             "units rose · no owner yet · found 2026-11-12 · past its outside time",
             "a must past its outside time was said as its owner not on it"
+        );
+    }
+
+    /// A must whose outside time has gone by reads past it, and first, as
+    /// the security count reads it, before the day says so; one just
+    /// before it doesn't.
+    #[test]
+    fn a_must_past_its_outside_time_is_marked_before_the_day_says_it() {
+        let mut must = open(&line("security:s1", "safety", false, true)).remove(0);
+        must.kind = Some("must".to_owned());
+        "filed by S with `cadence owe`".clone_into(&mut must.evidence);
+        must.due = 1_794_506_400;
+        let other = open(&line("a-first-by-key", "safety", false, true)).remove(0);
+        let all = [must.clone(), other];
+        let clean = "security:s1 rose · 80ECO2 · found 2026-11-12";
+        let order = |now: i64| -> Vec<String> {
+            on(&all, "safety", now).into_iter().map(|e| e.key).collect()
+        };
+        assert_eq!(
+            (
+                said(&must, must.due + 1, " · "),
+                order(must.due + 1),
+                said(&must, must.due, " · "),
+                order(must.due),
+            ),
+            (
+                format!("{clean} · past its outside time"),
+                vec!["security:s1".to_owned(), "a-first-by-key".to_owned()],
+                clean.to_owned(),
+                vec!["a-first-by-key".to_owned(), "security:s1".to_owned()],
+            ),
+            "a must past its outside time read clean or below the rest until the day ran"
         );
     }
 
