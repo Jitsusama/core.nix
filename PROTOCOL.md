@@ -1209,9 +1209,16 @@ hearing the other end is said at the next look:
   already ended here that says it ended still changes nothing of
   whose end it is. It goes with the ledger as the share
   stops, so a quest shared again while its README still says it
-  ended is swept as one a person ended: by a person, as a quest above
-  one shared or carried, or by a frame of the worker's taken as the
-  share stops. Each link looks on its own, so the ended README
+  ended is swept as one a person ended: by a person, or as a quest
+  above one shared or carried. Nothing else an end hears shares a
+  quest again that a link stopped the moment before: a file, a
+  piece, a Holds or a Want is judged holding the quest's ledger, and
+  one that finds it gone is let be, nothing of it written, kept or
+  answered, since a ledger kept anew would share the quest again with
+  nothing of what the stop took, whose end it was among it. Only the
+  taking up of a quest the other end shares starts a ledger, and no
+  worker's word takes one up. Each link looks on its own, so the
+  ended README
   crosses on to another machine sharing the quest wherever its link
   looks before the worker's stops the share, which a worker that
   never says what it shares puts off as long as it likes; that

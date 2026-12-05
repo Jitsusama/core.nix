@@ -1240,8 +1240,12 @@ impl Exchange {
     /// this end's up instead, where otherwise each end would put the
     /// other's beside for ever.
     fn outrank(&self, id: &str, theirs: &BTreeMap<String, Version>) -> Vec<Say> {
-        let outranked = self.places.ledgers().hold(id).and_then(|mut held| {
+        let outranked = self.places.ledgers().hold_shared(id).and_then(|held| {
             let mut files = BTreeMap::new();
+            // Stopped the moment before, nothing is outranked or kept.
+            let Some(mut held) = held else {
+                return Ok(files);
+            };
             for (key, version) in theirs {
                 let Some(entry) = held.ledger.files.get_mut(key) else {
                     continue;
@@ -1677,12 +1681,15 @@ impl Exchange {
     ///
     /// When the quest's ledger can't be read or kept.
     fn read_by_worker(&mut self, id: &str, files: BTreeMap<String, State>) -> io::Result<()> {
-        let mut held = self.places.ledgers().hold(id)?;
+        // Held only where it is shared, since sharing stops under the
+        // hold too.
+        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+            return Ok(());
+        };
         if self.writes(id) {
             self.hold_journey(id, &held.ledger, &files);
         }
-        // Asked under the hold, since sharing stops under it too.
-        if self.places.ledgers().shares(id) && held.ledger.read_by(&self.other, files) {
+        if held.ledger.read_by(&self.other, files) {
             held.keep()?;
         }
         Ok(())
@@ -2808,7 +2815,12 @@ impl Exchange {
             self.refuse_holding(id, &error, files.clone());
         }
         let wants = self.held(id, files.clone())?;
-        let heard = self.places.ledgers().hold(id).and_then(|mut held| {
+        let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
+            // Stopped since it was taken up, as another link may stop
+            // it: what was heard is kept nowhere.
+            let Some(mut held) = held else {
+                return Ok(());
+            };
             // A link carrying the README alone never says it holds another
             // file, so no deletion of one waits on it.
             let alone = self.quest(id, &held.ledger).readme_alone;
@@ -3112,10 +3124,12 @@ impl Exchange {
     /// shared, or a quest this end doesn't share, is passed over.
     fn share_scratch(&self, id: &str, folders: &BTreeSet<String>) -> io::Result<()> {
         let ledgers = self.places.ledgers();
-        if !is_quest(id) || !ledgers.shares(id) {
+        if !is_quest(id) {
             return Ok(());
         }
-        let mut held = ledgers.hold(id)?;
+        let Some(mut held) = ledgers.hold_shared(id)? else {
+            return Ok(());
+        };
         let new: Vec<&String> = folders
             .iter()
             .filter(|folder| may_name(folder) && !held.ledger.scratch.contains(*folder))
@@ -3238,7 +3252,10 @@ impl Exchange {
         files: BTreeMap<String, State>,
         wants: &mut Vec<Say>,
     ) -> io::Result<()> {
-        let mut held = self.places.ledgers().hold(id)?;
+        // Stopped since this Holds was begun, nothing of it is settled.
+        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+            return Ok(());
+        };
         let quest = self.quest(id, &held.ledger);
         let mut changed = false;
         let each = self.held_each(id, files, wants, &mut held, &quest, &mut changed);
@@ -3518,10 +3535,12 @@ impl Exchange {
 
     /// Sends a file the other end asked for, as this end holds it now.
     fn want(&mut self, id: &str, key: &str, at: Option<u64>) -> io::Result<Vec<Say>> {
-        if !self.places.ledgers().shares(id) {
+        if !is_quest(id) {
             return Ok(Vec::new());
         }
-        let mut held = self.places.ledgers().hold(id)?;
+        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+            return Ok(Vec::new());
+        };
         let quest = self.quest(id, &held.ledger);
         let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
             return Ok(Vec::new());
@@ -4040,7 +4059,12 @@ impl Exchange {
             ));
         }
         self.unkeep(id, key);
-        let mut held = self.places.ledgers().hold(id)?;
+        // One of a quest stopped since it was sent, as another link's
+        // look may stop it while this file is hashed, is let be: held
+        // anew and kept, its ledger would share the quest again.
+        let Some(mut held) = self.places.ledgers().hold_shared(id)? else {
+            return Ok(Vec::new());
+        };
         let quest = self.quest(id, &held.ledger);
         let Some(shared) = shared_of(key)
             .filter(|shared| quest.carries(shared) && self.may_write(id, shared, body))

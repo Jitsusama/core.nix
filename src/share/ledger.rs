@@ -900,6 +900,18 @@ impl Ledgers {
             _lock: lock,
         })
     }
+
+    /// Holds `quest`'s ledger as [`Self::hold`] does where this machine
+    /// shares it, and nothing where it doesn't. Whatever a holder keeps
+    /// is a quest shared, so one that only goes on with a share, as the
+    /// taking of a file does, holds it so: a quest another link stopped
+    /// the moment before is then let be, where a ledger held anew and
+    /// kept would share it again with nothing of what the stop took.
+    /// Asked with the ledger held, so no stop comes between.
+    pub fn hold_shared(&self, quest: &str) -> io::Result<Option<Held>> {
+        let held = self.hold(quest)?;
+        Ok(held.path.exists().then_some(held))
+    }
 }
 
 /// Whether `id` is a quest's: `QEST-`, a date and six letters or digits.
