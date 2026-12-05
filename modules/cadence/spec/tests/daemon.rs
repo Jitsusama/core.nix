@@ -24,7 +24,8 @@ const WIDEST: &str = "99999-999999999";
 /// cadence-spec started in a folder of its own, over a stand-in cadence
 /// running `body`, which notes what it was asked in `asked`, with the
 /// launcher's words as cadence's tests hold them, so a headline it makes
-/// of them is served as the launcher's would be (round 6 on #6875, F108).
+/// of them is served as the launcher's would be (round 6 on #6875, F108),
+/// and one rank of Joel's order, which only Asked For's read is given.
 fn started(name: &str, body: &str) -> Daemon {
     // Made new and readable by its user alone, since it holds the stand-in
     // the daemon runs: a path another user made first fails the test
@@ -91,7 +92,8 @@ fn started(name: &str, body: &str) -> Daemon {
             .current_dir(&folder)
             .arg(&socket)
             .arg(&cadence)
-            .arg("words.json"),
+            .arg("words.json")
+            .arg("typing=A"),
         socket,
         folder,
     )
@@ -174,23 +176,23 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
 #[test]
 fn a_watch_of_asked_for_is_served_the_rows_cadence_makes_for_it() {
     let printed = json!({
-        "rows": [{"key": "row:asked:be66afc9", "place": "asked", "name": "the split"}],
-        "head": {"key": "head:asked", "place": "asked", "said": "1 late of 3"},
+        "rows": [{"key": "row:asked:A", "place": "asked", "name": "Split the Words"}],
+        "head": {"key": "head:asked", "place": "asked", "said": "1 of 3 with no one on it"},
     });
     let daemon = started("asked", &format!("echo '{printed}'"));
     let held = watched(&daemon, "asked");
     assert_eq!(
-        held["head:asked"]["head"]["said"], "1 late of 3",
+        held["head:asked"]["head"]["said"], "1 of 3 with no one on it",
         "{held:?}"
     );
     assert_eq!(
-        held["row:asked:be66afc9"]["row"]["name"], "the split",
+        held["row:asked:A"]["row"]["name"], "Split the Words",
         "{held:?}"
     );
     assert_eq!(
         asked(daemon.folder()).trim(),
-        "axes --asked words.json",
-        "only the place watched is asked for, and once"
+        "axes --asked words.json --rank typing=A",
+        "only the place watched is asked for, and once, with Joel's order"
     );
     assert!(
         !held.contains_key("head:spec"),
@@ -205,7 +207,7 @@ fn both_places_watched_at_once_are_each_served_their_own() {
         "head": {"key": "head:spec", "place": "spec", "said": "all in spec"},
     });
     let asked_for = json!({
-        "rows": [{"key": "row:asked:be66afc9", "place": "asked", "name": "the split"}],
+        "rows": [{"key": "row:asked:A", "place": "asked", "name": "Split the Words"}],
         "head": {"key": "head:asked", "place": "asked", "said": "1 open"},
     });
     let body = format!("if [ \"$2\" = --served ]; then echo '{spec}'; else echo '{asked_for}'; fi");
@@ -219,7 +221,7 @@ fn both_places_watched_at_once_are_each_served_their_own() {
     }
     assert_eq!(held["row:spec:scale"]["row"]["name"], "Scale", "{held:?}");
     assert_eq!(
-        held["row:asked:be66afc9"]["row"]["name"], "the split",
+        held["row:asked:A"]["row"]["name"], "Split the Words",
         "{held:?}"
     );
     assert_eq!(held["head:spec"]["head"]["said"], "all in spec");
@@ -229,8 +231,11 @@ fn both_places_watched_at_once_are_each_served_their_own() {
     asks.sort();
     assert_eq!(
         asks,
-        ["axes --asked words.json", "axes --served words.json"],
-        "each read once, neither's rows dropping the other's"
+        [
+            "axes --asked words.json --rank typing=A",
+            "axes --served words.json"
+        ],
+        "each read once, neither's rows dropping the other's, and Spec's given no rank"
     );
 }
 
@@ -238,13 +243,13 @@ fn both_places_watched_at_once_are_each_served_their_own() {
 fn asked_for_read_wrong_is_headed_unread_in_its_words_and_spec_serves_nothing() {
     let daemon = started(
         "unread",
-        "echo 'cadence: the asks list is unread' >&2; exit 1",
+        "echo 'cadence: what he asked for is unread' >&2; exit 1",
     );
     let held = watched(&daemon, "asked");
     assert_eq!(
         held["head:asked"]["head"],
         json!({"key": "head:asked", "place": "asked",
-            "said": "can't read the list now", "glyph": "failed"}),
+            "said": "can't read what you asked for now", "glyph": "failed"}),
         "Asked For stops waiting, told in the launcher's words: {held:?}"
     );
     let mut client = daemon.client();

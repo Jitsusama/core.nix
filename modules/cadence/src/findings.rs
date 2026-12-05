@@ -32,6 +32,7 @@ pub mod hubs;
 pub mod order;
 pub mod seats;
 pub mod shown;
+pub mod standing;
 
 /// One finding as the ledger keeps it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

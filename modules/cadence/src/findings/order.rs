@@ -135,6 +135,17 @@ pub fn unread(order: &[Rank]) -> Vec<String> {
         .collect()
 }
 
+/// Where the seat going by `address` ranks in `order`, from none: at the
+/// first rank that covers its address, in either case, or past the last,
+/// with everything else. A seat ranks by its address alone, never by a
+/// key of what it holds, since a session chooses the keys it files under
+/// and could so choose its rank.
+#[must_use]
+pub fn seat(address: &str, order: &[Rank]) -> usize {
+    let covers = |rank: &Rank| rank.covers.iter().any(|c| c.eq_ignore_ascii_case(address));
+    order.iter().position(covers).unwrap_or(order.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -360,6 +371,24 @@ mod tests {
                 ]
             ),
             "a rank after one passed over took its number, or the one passed over wasn't said"
+        );
+    }
+
+    #[test]
+    fn a_seat_ranks_by_its_address_alone_and_past_the_last_where_none_covers_it() {
+        let given = order(&["typing=launcher.,LAUNCH", "nothing=", "rooms=ROOMS1,launch"]);
+        let seats = ["launch", "ROOMS1", "launcher.open", "OTHER1", ""];
+        assert_eq!(
+            seats.map(|address| seat(address, &given)),
+            [0, 2, 3, 3, 3],
+            "a seat wasn't at the first rank covering its address in either case, or one \
+             covered only as a key's start, by no rank, or going by no address wasn't \
+             past the last"
+        );
+        assert_eq!(
+            seat("LAUNCH", &[]),
+            0,
+            "with no order a seat isn't with the rest"
         );
     }
 
