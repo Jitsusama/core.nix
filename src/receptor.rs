@@ -1013,7 +1013,7 @@ mod tests {
         fs::File::options()
             .write(true)
             .open(&path)
-            .and_then(|file| file.set_modified(std::time::SystemTime::now() - ago))
+            .and_then(|file| file.set_modified(SystemTime::now() - ago))
             .expect("aged");
         path
     }
