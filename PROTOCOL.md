@@ -4704,8 +4704,12 @@ whether it keeps the fence an arrival declares, go unsaid until its
 node says its machine again`; a link that ends within that minute,
 left or dropped by its node, logs it as it ends, since no later
 link finds a word dropped, whether or not the far node had the time
-to answer; only a node killed outright within that minute loses the
-line. A link made again with a node that answers as it opens and
+to answer. A process killed outright within that minute loses the
+line, and so does a link another machine dialled whose way went
+before it ended, since its log crosses that way. The record is put
+back only once a dialled link's wait for its node to take its asks
+is over, so a link dropped while it waits has dropped no word. A
+link made again with a node that answers as it opens and
 stands logs nothing of it; one whose node is slow to answer then,
 as while it restarts, may be logged a moment before its words
 cross.

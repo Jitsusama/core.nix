@@ -1300,9 +1300,13 @@ async fn run_paced(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
-    let unsaid = store::reached(&store, &other.machine);
     let (handed_on, handed) = watch::channel(None);
     let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
+    // Only once that wait is over, with nothing awaited from here to
+    // the end's making: a word it drops is owed a line by that end
+    // alone, so a run dropped while it waited on its node, as for a
+    // new build, has dropped none (round 000015).
+    let unsaid = store::reached(&store, &other.machine);
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
