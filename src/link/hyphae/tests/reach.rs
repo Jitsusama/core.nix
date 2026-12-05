@@ -236,3 +236,56 @@ fn a_ledger_kept_for_a_readme_alone_anchors_nothing_and_a_readme_a_worker_wrote_
         );
     }
 }
+
+// HBZALA's word on the record asked alone (b3a9b5e8): a quest that
+// keeps its documents home names them in its record, so it is reached
+// only as one given, which the share sends that end already. The mark
+// is read on this machine's disk, by the node's own reading of it, and
+// one that can't be read is one.
+#[test]
+fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
+    const HOME: &str = "QEST-20261116-HOME01";
+    const BELOW: &str = "QEST-20261116-BELOW1";
+    const HALF: &str = "QEST-20261116-HALF01";
+    const THEIRS: &str = "QEST-20261116-THEIRS";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let reached = |id: &str| reaches(&places, "tern", id);
+    let written = |id: &str, readme: String| {
+        std::fs::create_dir_all(places.record(id)).expect("the quest made");
+        std::fs::write(places.record(id).join("README.md"), readme).expect("its README written");
+    };
+    written(
+        GIVEN,
+        format!("---\nparent: {ABOVE}\ndocuments: home\n---\n"),
+    );
+    written(
+        HOME,
+        format!("---\nparent: {GIVEN}\ndocuments: home\n---\n"),
+    );
+    quest(&places, BELOW, Some(HOME));
+    assert!(
+        reached(GIVEN),
+        "a quest given keeps its documents home and is reached: the share sends its record"
+    );
+    assert!(
+        reached(UNDER) && !reached(HOME),
+        "one under it that keeps its documents home is not, beside one that keeps none"
+    );
+    assert!(
+        reached(BELOW),
+        "what hangs under such a quest keeps its own word, and says none"
+    );
+    // A README whose front matter never closes says a parent and may
+    // say a mark further on than was read.
+    written(HALF, format!("---\nparent: {GIVEN}\n# Half written\n"));
+    assert!(!reached(HALF), "a mark that can't be read is one");
+    // The mark is never taken from a README the walk doesn't read: one
+    // a worker wrote that says no word for its documents reaches nothing.
+    quest(&places, THEIRS, Some(GIVEN));
+    let mut held = places.ledgers().hold(THEIRS).expect("its ledger held");
+    let theirs = held.ledger.written.entry("osprey".to_owned()).or_default();
+    theirs.insert("README.md".to_owned(), 1);
+    held.keep().expect("its ledger kept");
+    assert!(!reached(THEIRS), "a worker's README is no word on the mark");
+}
