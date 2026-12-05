@@ -11,7 +11,9 @@
 //! in ([`sprout`]) and a builder borrowed of the machine that made it
 //! ([`lend`]), each asked by the session the kernel's word names, and it
 //! reads its own machine's cells ([`cells`]), or, from a hold the node
-//! started looser than strict on a room, the realm ([`reads`]).
+//! started looser than strict on a room, the realm ([`reads`]). A
+//! node started to say so says what its cells want of outside sources
+//! as well ([`wanted`]), as a room's reader asks it.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -72,6 +74,11 @@ enum Asked {
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
     Lend(lend::Lending),
+    /// The cover: the units this machine's cells are taken to sense of
+    /// outside sources, as the first and only ask of a connection of
+    /// its own, answered only by a node started to say it. It names
+    /// nothing, so nothing said narrows or widens what is answered.
+    Wanted(serde_json::Map<String, Value>),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
@@ -135,6 +142,9 @@ enum Said {
         #[serde(skip_serializing_if = "Option::is_none")]
         alone: Option<String>,
     },
+    /// The cover, each unit as it is written, and nothing of which
+    /// cell wants one.
+    Wanted { units: Vec<String> },
 }
 
 /// The node's answer to one ask.
@@ -253,17 +263,18 @@ impl Holdings {
 }
 
 /// Serves one client of the worker socket: a presence and what it sends,
-/// or a watch, as its first line asks. A client of any account but
-/// `uid`'s, or one the kernel won't name a process for, is refused.
+/// or a watch, as its first line asks. A client of any account but the
+/// one it `answers`, or one the kernel won't name a process for, is
+/// refused.
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
-    uid: u32,
+    answers: socket::Answers,
     holdings: Holdings,
 ) {
     let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
     let (reading, mut writing) = stream.into_split();
-    let pid = match socket::client(uid, its) {
+    let pid = match socket::client(answers.uid, its) {
         Ok(pid) => pid,
         Err(why) => {
             // A client that hung up already hears nothing either way.
@@ -340,6 +351,10 @@ pub(super) async fn serve<S: Store>(
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
         }
+        Ok(Asked::Wanted(named)) => {
+            let reply = wanted::here(&shared, answers.wanted, &named);
+            let _ = write(&mut writing, &reply).await;
+        }
         Ok(Asked::Lend(asked)) => {
             let reply = lend::lend(&shared, pid, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
@@ -398,7 +413,7 @@ impl<S: Store> Present<'_, S> {
                             Said::Ending
                         })
                     }
-                    Ok(Asked::Watch { .. } | Asked::Cells(_)) => {
+                    Ok(Asked::Watch { .. } | Asked::Cells(_) | Asked::Wanted(_)) => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
                     Ok(Asked::Sprout(_) | Asked::Lend(_)) => {
@@ -642,6 +657,7 @@ mod own;
 mod reads;
 mod socket;
 mod sprout;
+mod wanted;
 
 pub(super) use sprout::end_orphans;
 

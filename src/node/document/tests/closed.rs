@@ -1,0 +1,244 @@
+//! What the node does where it can't judge a term a document is sent
+//! on, or can't know what the store holds: each is read as met, and
+//! said as it is, never as absence.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::super::{Documents, shape_of};
+use super::{HOVERS, KESTRL, PLAN, asked, found, hovering, kept, minted, write};
+use crate::node::hyphae::Hyphae;
+use crate::wire::{Document, Kept};
+
+/// How long a test waits on a turn before it says it never came back.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+// A quest its owner marked was sent whole where the mark was written
+// another way than `key: word` at a line's start: the reader of front
+// matter passed its key over, and no mark read as none.
+#[test]
+fn a_home_mark_is_a_mark_however_its_key_is_written() {
+    for front in [
+        "---\n\"documents\": home\n---\n",
+        "---\n'documents': home\n---\n",
+        "---\n  documents: home\n---\n",
+        "---\ndocuments:\n  home\n---\n",
+        "---\ndocuments:\n  - home\n---\n",
+        "---\ndocuments:\n\n- home\n---\n",
+        "---\n{\"status\": \"active\", \"documents\": \"home\"}\n---\n",
+        "---\nDOCUMENTS : Home # until it lands\n---\n",
+        // Lines ended as an older writer ends them.
+        "---\rdocuments: home\r---\r",
+    ] {
+        let (_dir, documents) = kept(front, HOVERS);
+        assert_eq!(
+            asked(&documents, PLAN),
+            Ok(Document::Kept(Kept::Home)),
+            "a quest opening {front:?} keeps its documents home"
+        );
+    }
+    for front in [
+        "---\ndocuments: # none said\nstatus: active\n---\n",
+        "---\n\"documents\": null\n---\n",
+        "---\ndocuments: ~\n---\n",
+        "---\ndocuments: \"\"\n---\n",
+        "---\n{\"documents\": null, \"status\": \"active\"}\n---\n",
+        "---\ndocuments:\nstatus: active\n---\n",
+        // Another key that only holds the word.
+        "---\ndocuments_read: 3\nits-documents: 4\n---\n",
+    ] {
+        let (_dir, documents) = kept(front, HOVERS);
+        assert_eq!(
+            asked(&documents, PLAN),
+            Ok(Document::Said(HOVERS.to_owned())),
+            "a quest opening {front:?} says no word for its documents"
+        );
+    }
+}
+
+/// `text` written two bytes a letter, with no mark of its byte order.
+fn wide(text: &str) -> Vec<u8> {
+    text.bytes().flat_map(|byte| [byte, 0]).collect()
+}
+
+// A byte of nothing between each letter hid every shape from the walk,
+// and the text read as text.
+#[test]
+fn text_written_two_bytes_a_letter_is_no_text_and_such_a_readme_keeps_its_quest_home() {
+    let token = format!("export FORGE={}\n", minted());
+    let (dir, documents) = kept("---\nstatus: active\n---\n", wide(&token));
+    assert_eq!(
+        asked(&documents, PLAN),
+        Err("the document isn't text".to_owned()),
+        "a document no shape can be told in is never sent"
+    );
+    let record = documents
+        .got("tern", KESTRL, "README.md")
+        .expect("its README")
+        .record;
+    write(
+        dir.path(),
+        &format!("{KESTRL}/README.md"),
+        wide("---\ndocuments: home\n---\n# Teach Kestrel to Hover\n"),
+    );
+    assert_eq!(
+        found(dir.path(), Some(&record), PLAN),
+        Ok(Document::Kept(Kept::Home)),
+        "a README whose mark can't be read keeps its quest's documents home"
+    );
+}
+
+// One forge token in some hundreds holds no digit, and a token told by
+// its prefix alone needs one.
+#[test]
+fn a_forges_token_is_told_whatever_its_letters_and_a_password_whatever_it_holds() {
+    let letters = "aBcDeF".repeat(8);
+    for (opens, least) in [
+        ("ghp_", 36),
+        ("gho_", 36),
+        ("ghu_", 36),
+        ("ghs_", 36),
+        ("ghr_", 36),
+        ("npm_", 36),
+        ("hf_", 34),
+        ("github_pat_", 22),
+    ] {
+        let token = format!("{opens}{}", &letters[..least]);
+        assert_eq!(
+            shape_of(&token),
+            Some("a token told by how it opens"),
+            "a token of letters alone, at its least: {token}"
+        );
+        let short = format!("{opens}{}", &letters[..least - 1]);
+        assert_eq!(shape_of(&short), None, "one short of it is none: {short}");
+    }
+    for password in ["hun\"ter2", "hun'ter2", "hun`ter2", "hun<ter>2"] {
+        let address = format!("git push https://kestrel:{password}@forge.example/nest");
+        assert_eq!(
+            shape_of(&address),
+            Some("an address carrying a password"),
+            "a password holds what its writer put there: {address}"
+        );
+    }
+    for plain in [
+        "see <https://forge.example:8080> or write to kestrel@forge.example",
+        "\"https://forge.example:8080/nest\", then kestrel@forge.example",
+        "pull https://registry.example:5000/nest@sha256:0a1b2c3d",
+    ] {
+        assert_eq!(shape_of(plain), None, "no address with a password: {plain}");
+    }
+}
+
+// The index measures a document and never opens it, so its hypha names
+// one this account may not open: asked for, it was said to be unnamed.
+#[test]
+fn a_document_its_hypha_names_that_cant_be_opened_is_never_said_to_be_unnamed() {
+    if rustix::process::geteuid().is_root() {
+        // Nothing is closed to root.
+        return;
+    }
+    let (dir, documents) = hovering();
+    let record = documents
+        .got("tern", KESTRL, PLAN)
+        .expect("its plan")
+        .record;
+    let unread = Err("the quest store can't be read now; ask again".to_owned());
+    let closed = |path: &std::path::Path, mode: u32| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its leave set");
+    };
+    let plan = dir.path().join(KESTRL).join(PLAN);
+    closed(&plan, 0o000);
+    assert_eq!(
+        found(dir.path(), Some(&record), PLAN),
+        unread,
+        "a document closed to this account is there, and can't be read"
+    );
+    closed(&plan, 0o644);
+    let plans = dir.path().join(KESTRL).join("plans");
+    closed(&plans, 0o000);
+    assert_eq!(
+        found(dir.path(), Some(&record), PLAN),
+        unread,
+        "nor is one in a folder closed to it"
+    );
+    // So the folder can be taken away with the rest.
+    closed(&plans, 0o755);
+}
+
+// On a store that folds case an id spelt another way opens the quest's
+// folder and is in no index: the log wrote each spelling an asker tried.
+#[test]
+fn a_quest_the_index_doesnt_hold_is_logged_by_no_spelling_of_its_askers() {
+    let (dir, _) = hovering();
+    let elsewhere = tempfile::tempdir().expect("a temporary folder");
+    // An index of another store, which holds none of this one's.
+    let index = Arc::new(Hyphae::at(Some(elsewhere.path().to_owned())));
+    let documents = Documents::of(Some(dir.path().to_owned()), index);
+    assert_eq!(
+        documents.got("tern", KESTRL, PLAN),
+        Err("this node's store holds that quest and its index doesn't; ask again".to_owned())
+    );
+    assert_eq!(
+        crate::lines::said(),
+        ["mycelium: tern asked for a document of a quest its index doesn't hold"],
+        "the id is its asker's spelling until the index holds it"
+    );
+}
+
+// The four askers whose reads were under way waited on a store that
+// stopped answering for as long as it did; only the wait for a turn
+// was bounded.
+#[test]
+fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_it_does() {
+    // One thread to read on, so a read can be held from starting as a
+    // store that stopped answering holds one from ending.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .max_blocking_threads(1)
+        .build()
+        .expect("a runtime");
+    runtime.block_on(async {
+        let (_dir, mut documents) = hovering();
+        documents.patience = Duration::from_millis(50);
+        let documents = Arc::new(documents);
+        let every = documents.reading.available_permits();
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let stalled = tokio::task::spawn_blocking(move || {
+            // Ends once the test lets go of its end.
+            let _ = held.recv();
+        });
+        let ask =
+            Arc::clone(&documents).asked("tern".to_owned(), KESTRL.to_owned(), PLAN.to_owned());
+        let slow = tokio::time::timeout(PATIENCE, ask)
+            .await
+            .expect("an ask is answered while its read is held");
+        assert_eq!(
+            slow,
+            Err("the quest store is slow to answer; ask again".to_owned()),
+            "an ask whose read doesn't end is answered, and waits on no store for good"
+        );
+        assert_eq!(
+            documents.reading.available_permits(),
+            every - 1,
+            "its turn goes with its read, which hasn't ended"
+        );
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "mycelium: tern asked for a document the quest store was slow to give, and was \
+                 told to ask again"
+            ],
+            "and the log says who was told so, naming nothing it asked for"
+        );
+        drop(release);
+        stalled.await.expect("the held thread ends");
+        let every = u32::try_from(every).expect("a few");
+        let turns = tokio::time::timeout(PATIENCE, documents.reading.acquire_many(every))
+            .await
+            .expect("the read ended and gave its turn back")
+            .expect("the turns");
+        drop(turns);
+    });
+}
