@@ -37293,10 +37293,66 @@ exec sleep 30 >/dev/null 2>&1
         link.relayed("tern", asked(dir.path()))
             .await
             .expect("a folder its account enters starts as ever");
+    }
+
+    // A start's holder runs as the node's own account and stands in the
+    // start's folder before any launcher runs. On a room that account
+    // can't enter the worker's home, where a start naming no folder
+    // begins, so every such start died as its holder's bare "Permission
+    // denied (os error 13)" (OSPHT4 d348646b): the node refuses it first,
+    // naming the folder that stops its own account, and so as having
+    // begun nothing.
+    #[tokio::test]
+    async fn a_start_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        runs_commands(&mut link, dir.path());
+        link.client = i32::try_from(std::process::id()).ok();
+        link.fences_held = true;
+        // No launcher runs it as another account, so only the node's own,
+        // which its holder runs as, is judged.
         link.launches_as = None;
-        link.relayed("tern", asked(&closed))
+        let closed = dir.path().join("closed");
+        fs::create_dir(&closed).expect("made");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
+        let asked = |folder: &Path| Start {
+            title: None,
+            owner: None,
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Default,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: Some(folder.to_owned()),
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: None,
+        };
+        let Err(why) = link.relayed("tern", asked(&closed)).await else {
+            panic!("a start where the node's own account can't enter is refused");
+        };
+        assert!(
+            why.starts_with(&format!(
+                "skiff{}{}, since its node holds it as account ",
+                enters::CANT_BEGIN_IN,
+                closed.display()
+            )) && why.contains(&format!("can't enter {};", closed.display()))
+                && why.ends_with("ask for `--folder /` or a folder that account can enter too"),
+            "naming the folder, the account and what stops it: {why}"
+        );
+        assert!(
+            began_nothing_here(&why, "skiff", Some(&closed)),
+            "and as having begun nothing: {why}"
+        );
+        link.relayed("tern", asked(dir.path()))
             .await
-            .expect("and where the launcher runs it as the node's account, nothing is judged");
+            .expect("a folder the node's account enters starts as ever");
     }
 
     // On a worker machine the node's home is closed to the worker's
