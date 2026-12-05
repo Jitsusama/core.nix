@@ -506,6 +506,14 @@ impl Places {
             held.keep()?;
         }
         let folders = ledgers.hold(quest)?.ledger.scratch;
+        // A worker given the quest only to read is sent none of its
+        // scratch, so a share that lists some doesn't say that every
+        // link carries all of it.
+        let reader = if folders.is_empty() {
+            ""
+        } else {
+            ", a worker given it only to read being sent none of its scratch unasked"
+        };
         let with = if folders.is_empty() {
             "none of its scratch".to_owned()
         } else {
@@ -518,7 +526,7 @@ impl Places {
             format!("{with}, and the READMEs of {}", above.join(", "))
         };
         Ok(format!(
-            "{quest} is shared, with {with}; each link carries it from its next look"
+            "{quest} is shared, with {with}; each link carries it from its next look{reader}"
         ))
     }
 
@@ -8237,6 +8245,31 @@ mod tests {
             .expect("held")
             .keep()
             .expect("shared");
+    }
+
+    // Council 000098: a share that lists a folder of the quest's
+    // scratch said each link carries it, which is untrue of a link to a
+    // worker given the quest only to read, sent none of its scratch.
+    #[test]
+    fn a_share_that_lists_scratch_says_a_reader_is_sent_none_of_it() {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        let bench = skiff.places.scratch.join(QUEST).join("bench");
+        fs::create_dir_all(bench).expect("made");
+        let said = skiff.places.offer(QUEST, &[]).expect("shared");
+        assert!(
+            said.ends_with("each link carries it from its next look"),
+            "with none of its scratch, nothing is said of a reader: {said}"
+        );
+        let folders = ["bench".to_owned()];
+        let said = skiff.places.offer(QUEST, &folders).expect("shared");
+        assert!(
+            said.contains("with its scratch's bench; each link carries it")
+                && said.ends_with(
+                    "a worker given it only to read being sent none of its scratch unasked"
+                ),
+            "listing a folder, it says a reader is sent none: {said}"
+        );
     }
 
     /// Quest `id`'s file at `path` on `machine`, if it is there.

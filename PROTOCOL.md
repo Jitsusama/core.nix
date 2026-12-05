@@ -1699,7 +1699,10 @@ Three seams shape a link:
 ## A Shared Quest
 
 `mycelium share QEST-...` shares a quest from this machine, and each link
-carries it from its next look. A quest is shared while its ledger,
+carries it from its next look. The line it prints says so, and where
+it lists a folder of the quest's scratch, that a worker given the
+quest only to read is sent none of its scratch unasked. A quest is
+shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
