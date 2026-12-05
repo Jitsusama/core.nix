@@ -175,14 +175,74 @@ mod tests {
 
     #[test]
     fn a_node_too_old_to_hold_the_cover_is_said_to_need_updating() {
-        let answer = json!({"id": 1, "error": {"code": "unknown", "message": "no such kind"}});
+        // As a node refuses a kind it doesn't hold (`daemon::refused`).
+        let answer = json!({"id": 1, "error": {
+            "code": "unknown-kind",
+            "message": "this node holds no \"wanted\"",
+        }});
         let (_dir, socket, answering) = node_answering(answer);
         let error = wanted(&socket, "changes", WITHIN).expect_err("it holds no such kind");
         answering.join().expect("the node's run");
         assert!(
-            error.to_string().contains("no such kind")
+            error.to_string().contains("this node holds no")
                 && error.to_string().contains("may need updating"),
             "the node's reason and what to do: {error}"
+        );
+    }
+
+    #[test]
+    fn an_answer_that_holds_no_records_is_never_an_empty_cover() {
+        for unsound in [
+            json!({"id": 1}),
+            json!({"id": 1, "records": "none"}),
+            json!({"id": 1, "records": {"unit": "changes/git.example/jsama/tern"}}),
+            json!({"id": 1, "error": {"code": "refused"}}),
+            json!({"id": 1, "error": "refused", "records": []}),
+        ] {
+            let (_dir, socket, answering) = node_answering(unsound.clone());
+            let error = wanted(&socket, "changes", WITHIN).expect_err("it says no records");
+            answering.join().expect("the node's run");
+            assert!(
+                error.to_string().contains("may need updating"),
+                "{unsound} says nothing of what is wanted: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_a_node_says_is_cut_to_its_cover_in_the_order_units_sort_by() {
+        // Units sort by their parts: as text, `tern-2/4` would come
+        // before `tern/4`.
+        let records = [
+            record("changes/git.example/jsama/tern-2/4"),
+            record("changes/git.example/jsama/tern/4"),
+            record("changes/git.example/jsama/skiff/9"),
+            record("changes/git.example/jsama/tern/4"),
+            record("changes/git.example/jsama/skiff"),
+        ];
+        assert_eq!(
+            written(&of_source(&records, "changes").expect("each is a unit")),
+            [
+                "changes/git.example/jsama/skiff",
+                "changes/git.example/jsama/tern/4",
+                "changes/git.example/jsama/tern-2/4",
+            ],
+            "each unit once, none that another holds, whatever the node said"
+        );
+    }
+
+    #[test]
+    fn a_node_that_doesnt_answer_in_time_is_named_with_the_wait() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        // It takes the connection and says nothing.
+        let _listening = UnixListener::bind(&socket).expect("it binds");
+        let within = Duration::from_millis(200);
+        let error = wanted(&socket, "changes", within).expect_err("nothing is answered");
+        assert!(
+            error.to_string().contains("didn't answer within 200ms")
+                && error.to_string().contains("node.sock"),
+            "which node, and how long it was waited on: {error}"
         );
     }
 

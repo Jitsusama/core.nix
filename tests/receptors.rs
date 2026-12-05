@@ -694,3 +694,35 @@ fn a_receptor_told_no_cover_prints_nothing_and_ends_by_why() {
         "a unit was printed of an unsound answer"
     );
 }
+
+#[test]
+fn a_cover_holding_none_of_a_source_prints_no_line_and_ends_well() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = node_holding(
+        dir.path(),
+        serde_json::json!([{"unit": "refs/git.example/jsama/tern"}]),
+    );
+    let told = wants(dir.path(), &socket, &["changes"]);
+    assert_eq!(
+        (told.status.code(), &told.stdout[..], &told.stderr[..]),
+        (Some(0), &b""[..], &b""[..]),
+        "no cell senses the source: no line, nothing said, and the run ended well"
+    );
+}
+
+#[test]
+fn a_socket_that_cant_be_dialled_fails_as_a_run_and_not_as_a_wrong_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // Longer than any socket's address may be, which the system
+    // refuses as it does a wrong word.
+    let unreachable = dir.path().join("n".repeat(200));
+    let told = wants(dir.path(), &unreachable, &["changes"]);
+    let refusal = String::from_utf8_lossy(&told.stderr);
+    assert_eq!(
+        told.status.code(),
+        Some(1),
+        "the source was sound, so nothing was asked wrongly: {refusal}"
+    );
+    assert!(refusal.contains("no node answers"), "{refusal}");
+    assert!(told.stdout.is_empty(), "something was printed with no node");
+}
