@@ -343,7 +343,8 @@ impl<'a> Realms<'a> {
             Cell::Unnamed => ("a session the record doesn't name".to_owned(), fallback),
             Cell::Unknown => (format!("a session known by no address, {id},"), fallback),
             Cell::Unread => (
-                format!("a session the hour couldn't look up, {id},"),
+                // REDMUT
+                format!("a session nobody could look up, {id},"),
                 fallback,
             ),
         }
