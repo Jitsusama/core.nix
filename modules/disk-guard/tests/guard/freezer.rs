@@ -611,9 +611,8 @@ fn a_dial_that_ends_without_an_answer_says_so_and_is_named_after() {
     let (held, holds, _) = held_dial(stays, Err(failure("still held")), refused);
     let first = AtomicBool::new(true);
     let dial = move || {
-        if first.swap(false, Ordering::SeqCst) {
-            panic!("a dial that ends without an answer");
-        }
+        let once = first.swap(false, Ordering::SeqCst);
+        assert!(!once, "a dial that ends without an answer");
         held()
     };
     let mut session = Session::by(dial);
