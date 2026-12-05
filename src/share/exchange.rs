@@ -10051,10 +10051,12 @@ mod tests {
     #[test]
     fn a_file_changed_here_while_a_person_stopped_its_share_stands_as_the_stop_lifts() {
         const PLAN: &str = "attachments/plan.md";
+        const MAP: &str = "attachments/map.md";
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         kestrel.write("README.md", "# Shared\n");
         kestrel.write(PLAN, "first\n");
+        kestrel.write(MAP, "a map\n");
         share(&kestrel, QUEST);
         talk(&mut kestrel.exchange(&skiff), &mut skiff.exchange(&kestrel));
         assert_eq!(skiff.read(PLAN).as_deref(), Some("first\n"), "it crosses");
@@ -10062,6 +10064,8 @@ mod tests {
         let stopped = kestrel.places.ledgers().stop(QUEST);
         stopped.expect("its share stopped");
         kestrel.write(PLAN, "second\n");
+        let map = kestrel.places.quests.join(QUEST).join(MAP);
+        fs::remove_file(map).expect("taken away while it was unshared");
         kestrel.places.offer(QUEST, &[]).expect("shared here again");
         let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
         talk(&mut near, &mut far);
@@ -10075,6 +10079,14 @@ mod tests {
             skiff.read(PLAN).as_deref(),
             Some("second\n"),
             "and crosses, as a change made while it was shared does"
+        );
+        // Our council on the fourth cut: nothing held that a file taken
+        // away meanwhile is no deletion, which would have crossed and
+        // taken it from every machine sharing the quest.
+        assert_eq!(
+            (skiff.read(MAP).as_deref(), kestrel.read(MAP).as_deref()),
+            (Some("a map\n"), Some("a map\n")),
+            "one taken away while it was unshared is deleted nowhere, and comes back"
         );
     }
 
