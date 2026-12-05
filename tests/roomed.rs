@@ -402,14 +402,15 @@ fn a_session_names_its_own_holds_next_program_by_a_command() {
             .collect()
     };
 
-    let words = ["holds", "self", "again", "--", "pi", "--session", "/s/one"];
+    // What a room's node names: pi reopening a session by its bare id.
+    let words = ["holds", "self", "again", "--", "pi", "--session", "01a2-ab"];
     let (ran, printed) = read(home.path(), &worker, &words);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "it named it: {said}");
     assert_eq!(
         asks(),
         [serde_json::json!({
-            "AgainOwn": {"command": ["pi", "--session", "/s/one"], "at_once": false}
+            "AgainOwn": {"command": ["pi", "--session", "01a2-ab"], "at_once": false}
         })],
         "asked of the worker socket, once"
     );
@@ -418,13 +419,24 @@ fn a_session_names_its_own_holds_next_program_by_a_command() {
         "it says which hold: {printed}"
     );
 
-    let words = ["holds", "self", "again", "--at-once", "--", "pi"];
+    let words = [
+        "holds",
+        "self",
+        "again",
+        "--at-once",
+        "--",
+        "pi",
+        "--session",
+        "01a2-ab",
+    ];
     let (ran, _) = read(home.path(), &worker, &words);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "it named it to start at once: {said}");
     assert_eq!(
         asks(),
-        [serde_json::json!({"AgainOwn": {"command": ["pi"], "at_once": true}})],
+        [serde_json::json!({
+            "AgainOwn": {"command": ["pi", "--session", "01a2-ab"], "at_once": true}
+        })],
         "to start at once as its program next parks"
     );
 }
