@@ -1547,7 +1547,8 @@ impl Exchange {
                 | Say::Piece {
                     quest, file, state, ..
                 } => over(quest, file, state),
-                Say::Shares { .. } | Say::Want { .. } => {}
+                // None of these says what a file holds.
+                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } => {}
             }
         }
         says
