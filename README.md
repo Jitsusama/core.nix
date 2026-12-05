@@ -115,11 +115,14 @@ The harness mesh's messages and presence, carried between machines:
   place by. Its head also says what the machines that cost money
   carry between them: how many there are, are stopped, are out of
   reach and take work, the sessions held on those that take work, as a
-  least where not all say what they hold, and how many of their cores
-  are busy, on how many of them where not all say now how busy theirs
-  are. Each figure is the machine's own word, and it is no count
-  of what is rented: it counts the machines the node answers
-  `machines` with, so one rented that never linked, one past the end it
+  least where not all say now what they hold, and how many of their
+  cores are busy, on how many of them where not all say now how busy
+  theirs are. A machine's sessions are the more of what its node holds
+  and what the mesh knows running there, so where it has both kinds
+  the count can be short, by the fewer at most. Each figure is the machine's own
+  word, and it is no count of what is rented: it counts the machines
+  the node answers `machines` with that declare they cost money, so
+  one that declares nothing, one rented that never linked, one past the end it
   was made to, or, while the node's book of what it made is in doubt,
   one with no end known, is its provider's to say, and with none left
   it says nothing of them, which is not none rented. In a terminal its
