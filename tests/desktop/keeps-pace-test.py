@@ -24,6 +24,7 @@ from keeps_pace import (
     every_tick,
     faulted,
     guest_memory,
+    hinted,
     holdable,
     looped,
     memory_of,
@@ -32,6 +33,7 @@ from keeps_pace import (
     placement,
     started_by,
     stretched_bar,
+    taken,
     threads_of,
     ticks,
 )
@@ -120,6 +122,11 @@ NAMELESS = 90
 HOLDABLE = 4194560
 FAULTED = 250
 THREADS_OWN = 100
+# What each planted process says those it waited on took, and a builder's counts among others.
+REAPED = 30
+HINTS = 4020
+MOVED = 7
+VMSTAT = f"nr_free_pages 81234\nnuma_hint_faults {HINTS}\nnuma_pages_migrated {MOVED}\npgfault 9\n"
 # One of QEMU's own that is leaving: its line is still read, and nothing else of it.
 LEAVING = 69
 # The keys bar as the VM test sets it, SLOWER_MOST times the frozen key and MIDDLE_MORE ms, and
@@ -420,7 +427,7 @@ def planted(proc: Path, pid: int, name: str | bytes, parent: int) -> Path:
     (folder / "task" / str(pid)).mkdir(parents=True)
     name = name.encode() if isinstance(name, str) else name
     stat = f"{pid} (".encode() + name + f") S {parent} {pid} {pid} 0 -1 {HOLDABLE} ".encode()
-    (folder / "stat").write_bytes(stat + f"{FAULTED} 0".encode())
+    (folder / "stat").write_bytes(stat + f"{FAULTED} {REAPED}".encode())
     (folder / "task" / str(pid) / "stat").write_bytes(stat + f"{THREADS_OWN} 0".encode())
     (folder / "comm").write_bytes(name + b"\n")
     return folder
@@ -438,7 +445,11 @@ def proc(tmp_path: Path) -> Path:
     (planted(tmp_path, SERVER, "virtiofsd", STARTER) / "numa_maps").write_text(SERVED_MAPS)
     planted(tmp_path, SERVERS_OWN, "virtiofsd", SERVER)
     (planted(tmp_path, STRANGER, "qemu-system-x86", 1) / "numa_maps").write_text(UNPLACED_MAPS)
-    # What else /proc holds: a folder that names no process, and one of a process just ended.
+    # What else /proc holds: a file and a folder that name no process, the folder with a line
+    # as a process has, and the folder of a process just ended.
+    (tmp_path / "uptime").write_text("350735.47 234388.90\n")
+    (tmp_path / "self").mkdir()
+    (tmp_path / "self" / "stat").write_text(f"{STARTER} (self) S {STARTER} 0 0 0 -1 0 0 0")
     (tmp_path / "sys").mkdir()
     (tmp_path / str(ENDED)).mkdir()
     return tmp_path
@@ -539,16 +550,56 @@ def test_a_vms_threads_say_whether_the_kernel_holds_them(proc: Path) -> None:
     }, f"the VM's threads read {threads}"
 
 
-def test_a_vms_minor_faults_count_threads_that_ended(proc: Path) -> None:
-    """Each of the VM's four processes says its own count, not its threads', nor a stranger's."""
+def test_a_vms_minor_faults_count_threads_and_processes_that_ended(proc: Path) -> None:
+    """Each of the VM's four processes says its own count and what it waited on took.
+
+    Not its threads' own, which lose what ended threads took, nor a stranger's.
+    """
     faults = minor_faults(proc, STARTER)
-    assert faults == FAULTED * 4, f"the VM's processes' minor faults read {faults}"
+    assert faults == (FAULTED + REAPED) * 4, f"the VM's processes' minor faults read {faults}"
 
 
-def test_a_load_says_the_faults_taken_since_it_began(proc: Path) -> None:
-    """What a load says as it ends is the difference from the read as it began."""
-    said = faulted(proc, STARTER, FAULTED)
-    assert said == f"the VM's processes took {FAULTED * 3} minor faults under this load", said
+def test_a_builders_hinting_faults_and_pages_moved_are_its_kernels_counts(proc: Path) -> None:
+    """The two are read by name from among the kernel's counts, and none where it keeps none."""
+    assert hinted(proc) == (0, 0), f"a builder keeping no count read {hinted(proc)}"
+    (proc / "vmstat").write_text(VMSTAT)
+    assert hinted(proc) == (HINTS, MOVED), f"the builder's counts read {hinted(proc)}"
+
+
+def test_a_load_says_what_was_taken_since_it_began(proc: Path) -> None:
+    """What a load says as it ends is each count's difference from the read as it began."""
+    before = taken(proc, STARTER)
+    (proc / "vmstat").write_text(VMSTAT)
+    (planted(proc, QEMUS_WORKER, "qemu-io", QEMU) / "numa_maps").write_text(OTHER_MAPS)
+    said = faulted(proc, STARTER, before)
+    assert said == (
+        f"under this load the builder took {HINTS} NUMA hinting faults and moved {MOVED}"
+        f" pages, and the VM's processes took {FAULTED + REAPED} minor faults"
+    ), said
+
+
+def test_a_vm_gone_as_its_load_ends_is_said_as_gone(proc: Path) -> None:
+    """A starter with no line left counts nothing, holds no thread and no memory.
+
+    What its load says names that, rather than a count below nothing.
+    """
+    before = taken(proc, STARTER)
+    assert minor_faults(proc, ENDED) == 0, "a starter gone still counted faults"
+    assert threads_of(proc, ENDED) == {}, "a starter gone still had threads"
+    wrong = placement(proc, ENDED)[1]
+    assert wrong, "a starter gone was taken as placed"
+    assert "none of the VM's processes" in wrong, wrong
+    said = faulted(proc, ENDED, before)
+    assert said.endswith("the VM's processes ending before theirs were read"), said
+
+
+def test_memory_the_builder_wont_let_be_read_fails_the_read(
+    proc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QEMU's numa_maps refused isn't passed over, or its virtiofsd's word alone would pass it."""
+    ending(monkeypatch, f"/{QEMU}/numa_maps", error=PermissionError)
+    with pytest.raises(PermissionError):
+        placement(proc, STARTER)
 
 
 def test_a_placement_says_the_memory_and_the_balancing(proc: Path) -> None:
@@ -575,13 +626,15 @@ def test_a_name_that_is_no_text_fails_no_read(proc: Path) -> None:
     assert named, "the memory it maps wasn't read"
 
 
-def ending(monkeypatch: pytest.MonkeyPatch, *gone: str) -> None:
-    """Have every read of a path ending in one of `gone` answer as the kernel does of one ended."""
+def ending(
+    monkeypatch: pytest.MonkeyPatch, *gone: str, error: type[OSError] = ProcessLookupError
+) -> None:
+    """Have every read of a path ending in one of `gone` fail, as of a process ended unless said."""
     read = Path.read_text
 
     def ended(path: Path, *, errors: str | None = None) -> str:
         if str(path).endswith(gone):
-            raise ProcessLookupError
+            raise error
         return read(path, errors=errors)
 
     monkeypatch.setattr(Path, "read_text", ended)
@@ -627,4 +680,6 @@ def test_a_thread_or_a_process_gone_from_the_folders_is_passed_over(proc: Path) 
     threads = sorted(threads_of(proc, STARTER))
     assert threads == [STARTER, SERVER, SERVERS_OWN, QEMU], f"the VM's threads read {threads}"
     mapped = memory_of(proc, STARTER)
-    assert f"worker ({LEAVING})" not in mapped, f"a process with no name left was read: {mapped}"
+    assert sorted(mapped) == [f"qemu-system-x86 ({QEMU})", f"virtiofsd ({SERVER})"], (
+        f"with a process leaving, the VM's memory read as {mapped}"
+    )

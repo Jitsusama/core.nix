@@ -55,8 +55,10 @@ memory all on node 0, and no opening ran long: so the faults fell on the guest's
 area's machine asks QEMU for that policy (tests/desktop/desktop.nix), and the area reads from
 the builder that the memory lies under it (placement) as each load starts, since a machine
 that lost it would time as noisily as before with every other subtest able to pass. Each
-load says as it ends the minor faults the VM's processes took under it (faulted), so a slow
-turn's log shows whether they came back: the runs of sixteen starts took 3.4 and 3.8 million
+load says as it ends what was taken under it (faulted): the builder's own count of NUMA
+hinting faults and of pages moved for them, which is every process's it runs and near
+nothing where balancing kept off, and the VM's processes' minor faults, which hold the
+guest's first touches too, so say less: the runs of sixteen starts took 3.4 and 3.8 million
 without the policy and 1.3 million with it. QEMU's heap, its stack and its screen's files
 stay under no policy; where the few thousand hinting faults left fell wasn't read, and they
 slowed no opening.
@@ -220,20 +222,50 @@ def threads_of(proc: Path, started: int) -> dict[int, bool]:
 
 
 def minor_faults(proc: Path, started: int) -> int:
-    """Give the minor faults a VM's processes have taken, the eighth field after each's name.
+    """Give the minor faults a VM's processes have taken, and those they waited on have.
 
-    A builder's hinting faults on the guest's memory are among them. Read from each process's
-    own line and not its threads', since a thread that ends takes its own count with it,
-    QEMU's workers come and go, and a sum that can fall says nothing between two reads.
+    They're the eighth and ninth fields after each's name. A builder's hinting faults on the
+    guest's memory are among them. Read from each process's own line and not its threads',
+    since a thread that ends takes its own count with it, QEMU's workers come and go, and a
+    sum that can fall says nothing between two reads; a process that ends leaves its count
+    with the one that waited on it. A starter whose line is gone counts nothing.
     """
-    stats = started_stats(proc, started).values()
-    return sum(int(after_name(stat)[7]) for stat in stats if stat)
+    stats = [after_name(stat) for stat in started_stats(proc, started).values() if stat]
+    return sum(int(fields[7]) + int(fields[8]) for fields in stats)
 
 
-def faulted(proc: Path, started: int, before: int) -> str:
-    """Say the minor faults a VM's processes took since a read that gave `before`."""
-    taken = minor_faults(proc, started) - before
-    return f"the VM's processes took {taken} minor faults under this load"
+def hinted(proc: Path) -> tuple[int, int]:
+    """Give the NUMA hinting faults a builder has taken and the pages it has moved for them.
+
+    Its kernel's own counts, for every process it runs, which only rise. None of either
+    where its kernel keeps no such count or won't say.
+    """
+    counts: dict[str, str] = {}
+    with contextlib.suppress(OSError):
+        for line in (proc / "vmstat").read_text().splitlines():
+            name, _, count = line.partition(" ")
+            counts[name] = count
+    return int(counts.get("numa_hint_faults", 0)), int(counts.get("numa_pages_migrated", 0))
+
+
+def taken(proc: Path, started: int) -> tuple[int, int, int]:
+    """Give a VM's minor faults so far, then its builder's hinting faults and pages moved."""
+    return (minor_faults(proc, started), *hinted(proc))
+
+
+def faulted(proc: Path, started: int, before: tuple[int, int, int]) -> str:
+    """Say what a VM and its builder took since a read that gave `before`.
+
+    A VM whose processes have ended has no count to take the earlier one from, so is said as
+    that rather than as a count below nothing.
+    """
+    minor, hints, moved = (
+        now - then for now, then in zip(taken(proc, started), before, strict=True)
+    )
+    builders = f"the builder took {hints} NUMA hinting faults and moved {moved} pages"
+    if not any(started_stats(proc, started).values()):
+        return f"under this load {builders}, the VM's processes ending before theirs were read"
+    return f"under this load {builders}, and the VM's processes took {minor} minor faults"
 
 
 def placement(proc: Path, started: int) -> tuple[str, str | None]:

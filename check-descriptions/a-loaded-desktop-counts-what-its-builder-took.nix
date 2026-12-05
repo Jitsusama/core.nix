@@ -24,9 +24,12 @@
   wordings, is faulted for nothing, and any other policy, a misplaced mapping beside a
   placed one and no memory found are each faulted; the builder's balancing reads as its
   kernel words it, or as unreadable; a VM's threads each say whether the kernel holds them;
-  its minor faults are summed from its processes' own lines, so those of threads that
-  ended stay counted, and a load says the difference since it began; what a placement
-  says names the memory and the balancing, and comes with the verdict; and a process
-  whose name is no text, one that ends after the walk found it, and a thread or a
-  process gone from its folder each fail no read
+  its minor faults are summed from its processes' own lines with what those they waited
+  on took, so those of threads and processes that ended stay counted; the builder's
+  hinting faults and pages moved are read from its kernel's counts; a load says each
+  one's difference since it began, and a VM gone by then is said as gone; what a
+  placement says names the memory and the balancing, and comes with the verdict; a
+  process whose name is no text, one that ends as the walk reads it or after it found
+  it, and a thread or a process gone from its folder each fail no read, while memory
+  the builder won't let be read fails it; and what else /proc holds is no process
 ''
