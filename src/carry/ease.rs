@@ -3849,14 +3849,26 @@ pub(super) mod tests {
         );
         open.pop();
         // A refusal is cut short where it is told, so its start is read.
+        let choice = chose(&open, &[unfenced.clone()], &hot_for(&open, 11));
+        assert!(
+            why_not(&choice).starts_with(
+                "S2: \"tern keeps only the fence a carried session's arrival declares, \
+                 and this one's declares no agent fence, and tern doesn't say whether a \
+                 person works there"
+            ),
+            "with no other machine, it is told why by its own fence: {choice:?}"
+        );
+        // Where its node says no person works there, easing passes it
+        // over still: only a carry a node is asked raises an unfenced
+        // one's arrival to the agent fence.
+        open[1].attended = facts::Attended::ByNone;
         let choice = chose(&open, &[unfenced], &hot_for(&open, 11));
         assert!(
             why_not(&choice).starts_with(
                 "S2: \"tern keeps only the fence a carried session's arrival declares, \
-                 and this one's declares no agent fence, so where no person works there \
-                 it starts strictly fenced"
+                 and this one's declares no agent fence, so with no person working there"
             ),
-            "with no other machine, it is told why by its own fence: {choice:?}"
+            "a room that says no person works there isn't eased to unfenced: {choice:?}"
         );
         realm[1].arrival_fence = false.into();
         realm.pop();

@@ -1579,6 +1579,71 @@ mod tests {
         );
     }
 
+    // Councils 000043 to 000049: the judgement of the strict fence a
+    // node may raise an arrival to, row by row: by what its node says it
+    // keeps, by who it says works there, and by the fence the arrival
+    // declares. Silence on who works there is neither answer.
+    #[test]
+    fn an_arrival_turns_strict_only_as_its_node_says_what_it_keeps_and_who_works_there() {
+        use crate::facts::Attended::{ByAPerson, ByNone, Untold};
+        let (none, fence, strictly) = (Some(Kind::None), Some(Kind::Fence), Some(Kind::Strict));
+        let there = |keeps: bool, attended, strict_holds_none: bool| {
+            let mut doors = running(&["/nix/store/0000-fence/bin/fence", "--"]);
+            let agents = doors.clone();
+            doors.holds_no_agent = strict_holds_none;
+            let fences = BTreeMap::from([
+                (Kind::None, agents.clone()),
+                (Kind::Fence, agents),
+                (Kind::Strict, doors),
+            ]);
+            let mut there = tern(Some(fences), Readiness::Ready);
+            there.arrival_fence = keeps.into();
+            there.attended = attended;
+            there
+        };
+        let rows = [
+            // A person works there: an unfenced arrival starts as theirs.
+            ((true, ByAPerson), none, false),
+            ((true, ByAPerson), fence, false),
+            ((true, ByAPerson), None, true),
+            // None does: only the agent fence declared is kept.
+            ((true, ByNone), none, true),
+            ((true, ByNone), fence, false),
+            ((true, ByNone), None, true),
+            // It doesn't say: judged as one where none may.
+            ((true, Untold), none, true),
+            ((true, Untold), fence, false),
+            // It doesn't say it keeps an arrival's fence: whoever works
+            // there, a word to the contrary being no node's to give.
+            ((false, ByAPerson), none, true),
+            ((false, ByAPerson), fence, true),
+            ((false, ByNone), fence, true),
+            ((false, Untold), fence, true),
+            // A strict one starts strict either way.
+            ((false, Untold), strictly, false),
+            ((true, ByNone), strictly, false),
+        ];
+        for ((keeps, attended), kind, refused) in rows {
+            let room = there(keeps, attended, true);
+            assert_eq!(
+                turns_strict("tern", Some(&room), kind).is_some(),
+                refused,
+                "keeping {keeps}, {attended:?}, a session in {kind:?}"
+            );
+            let holds = there(keeps, attended, false);
+            assert_eq!(
+                turns_strict("tern", Some(&holds), kind),
+                None,
+                "nothing is refused where the strict fence holds an agent's session"
+            );
+        }
+        assert_eq!(
+            turns_strict("tern", None, none),
+            None,
+            "nor of a machine it isn't told"
+        );
+    }
+
     #[test]
     fn only_a_mac_whose_node_fences_no_held_start_lifts_the_fence() {
         let mut old = named("osprey", tern(None, Readiness::Ready));
