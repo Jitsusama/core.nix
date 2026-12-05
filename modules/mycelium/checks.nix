@@ -1365,6 +1365,8 @@ onLinux {
       numbered = numberedOn.systemd.user.services;
       unpacedOn = linux (both // { paceShares.bytesPerMinute = null; });
       macUnpaced = mac (both // { paceShares.bytesPerMinute = null; });
+      # Each Mac evaluated once, since the clauses below read the same few.
+      macBoth = mac both;
       unpaced = unpacedOn.systemd.user.services;
       unawayOn = linux (both // { paceShares.awayBytesPerMinute = null; });
       # Where an account keeps the settings, under its configuration.
@@ -1381,6 +1383,7 @@ onLinux {
         };
       };
       setOn = linux set;
+      macSet = mac set;
       expectedAt =
         afterSeconds: here: away: mark:
         {
@@ -1413,12 +1416,12 @@ onLinux {
           home = setOn;
         };
         "a Mac's home realm's" = {
-          told = macPaced (mac both) "mycelium";
-          home = mac both;
+          told = macPaced macBoth "mycelium";
+          home = macBoth;
         };
         "a Mac's further realm's" = {
-          told = macPaced (mac both) "mycelium-other";
-          home = mac both;
+          told = macPaced macBoth "mycelium-other";
+          home = macBoth;
         };
       };
       untold = lib.attrNames (
@@ -1442,7 +1445,7 @@ onLinux {
       # anew where its file changed, so a new pace restarts no Mac's
       # node only while nothing of its agent follows the pace.
       agentOf = home: agent: builtins.toJSON home.launchd.agents.${agent}.config;
-      restarted = lib.filter (agent: agentOf (mac both) agent != agentOf (mac set) agent) [
+      restarted = lib.filter (agent: agentOf macBoth agent != agentOf macSet agent) [
         "mycelium"
         "mycelium-other"
       ];
@@ -1455,11 +1458,20 @@ onLinux {
       # a mycelium that does, and the change that keeps the pace in one
       # place can't land ahead of it. It reads the source for what
       # mycelium names, not for what runs: the interval and the function
-      # mycelium makes public, and that main.rs calls it, however the
-      # call is written. A mycelium that renames or moves one fails here
-      # though it still reads again, so the failure says which it looked
-      # for. That the read runs is vm-a-switch-paces-a-running-node's on
-      # Linux, and nothing's here on a Mac.
+      # mycelium makes public, and that a line of main.rs's code calls
+      # it, however the call is written: a line comment naming the call
+      # isn't one, though text in a block comment or code compiled out
+      # still counts, since the lines are read as text. A mycelium that
+      # renames or moves one fails here though it still reads again, so
+      # the failure says which it looked for. That the read runs is
+      # vm-a-switch-paces-a-running-node's on Linux, and nothing's here
+      # on a Mac.
+      callsTheRead = lib.any (
+        line: lib.hasInfix "share_pace::read_again(" line && !lib.hasPrefix "//" (lib.trim line)
+      );
+      # A main.rs whose call went and whose comment stayed, which must
+      # not pass for one that reads again.
+      commentPasses = callsTheRead [ "    // share_pace::read_again(&pace, settings)," ];
       readAgain = {
         "the line `pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);` in src/link/share_pace.rs" =
           lib.any (line: lib.trim line == "pub const READ_AGAIN_EVERY: Duration = Duration::from_secs(2);") (
@@ -1468,8 +1480,9 @@ onLinux {
         "a `pub fn read_again(` in src/link/share_pace.rs" = lib.any (lib.hasPrefix "pub fn read_again(") (
           lockedLines "link/share_pace.rs"
         );
-        "a call of `share_pace::read_again(` in src/main.rs" =
-          lib.any (lib.hasInfix "share_pace::read_again(") (lockedLines "main.rs");
+        "a call of `share_pace::read_again(` in a line of src/main.rs's code" = callsTheRead (
+          lockedLines "main.rs"
+        );
       };
       unread = lib.attrNames (lib.filterAttrs (_: found: !found) readAgain);
       # The settings are read by whichever build of mycelium is running,
@@ -1489,6 +1502,23 @@ onLinux {
           ++ map (word: lib.toUpper (lib.substring 0 1 word) + lib.substring 1 (-1) word) (lib.tail words)
         );
       readKeys = if read == null then [ ] else map (field: camel field.name) read.fields;
+      # The keys are the fields' names in camel case only while the
+      # struct says so, and a key it doesn't know is refused only while
+      # it says that too, so both are asked of it rather than assumed.
+      readAs = "#[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
+      # The fields a file must name: those neither optional nor given a
+      # default. Each file kept leaves some keys out, a Mac's the mark
+      # and the minutes, so a field the lock comes to require would have
+      # a node refuse the file that lacks it.
+      mustName =
+        if read == null then
+          [ ]
+        else
+          map (field: camel field.name) (
+            lib.filter (
+              field: !lib.hasPrefix "Option<" field.type && !lib.any (lib.hasPrefix "#[serde(default") field.serde
+            ) read.fields
+          );
       # The settings each account keeps beside those its machine set.
       settings = {
         marked = {
@@ -1508,11 +1538,11 @@ onLinux {
           expected = expectedAt 900 7000000 9000000 null;
         };
         mac = {
-          home = mac both;
+          home = macBoth;
           expected = expectedMac 600 20000000;
         };
         setMac = {
-          home = mac set;
+          home = macSet;
           expected = expectedMac 900 7000000;
         };
       };
@@ -1532,6 +1562,11 @@ onLinux {
         lib.concatMap (of: lib.filter (key: !lib.elem key readKeys) (lib.attrNames of.expected)) (
           lib.attrValues settings
         )
+      );
+      # The keys the locked mycelium must be given that some file kept
+      # leaves out.
+      unnamedKeys = lib.unique (
+        lib.concatMap (of: lib.filter (key: !(of.expected ? ${key})) mustName) (lib.attrValues settings)
       );
       # The warnings among these that are of the pace.
       ofThePace = lib.filter (lib.hasInfix "mycelium.paceShares.");
@@ -1667,9 +1702,21 @@ onLinux {
       holds "mycelium-paces-its-shares"
         "The settings kept name ${lib.concatStringsSep ", " unreadKeys}, which the locked mycelium's Settings (src/link/share_pace.rs) doesn't read, or it isn't found there: a node refuses settings with a key it doesn't know and keeps its last pace. Move the lock to a mycelium that reads it first."
         false
+    else if read != null && read.serde != [ readAs ] then
+      holds "mycelium-paces-its-shares"
+        "The locked mycelium's Settings (src/link/share_pace.rs) is read as ${lib.concatStringsSep " " read.serde}, not ${readAs}: the keys kept are its fields' names in camel case, and a key it doesn't know is held to be refused, only while it says so. Write the keys as it now reads them, in pace.nix and here."
+        false
+    else if unnamedKeys != [ ] then
+      holds "mycelium-paces-its-shares"
+        "The locked mycelium's Settings (src/link/share_pace.rs) must be given ${lib.concatStringsSep ", " unnamedKeys}, which some settings kept leave out: a node refuses a file lacking a field it requires. Write it in every file pace.nix keeps, a Mac's too."
+        false
+    else if commentPasses then
+      holds "mycelium-paces-its-shares"
+        "A line comment naming share_pace::read_again( passes for a call of it, so a main.rs whose call went and whose comment stayed would read as reading again."
+        false
     else
       holds "mycelium-paces-its-shares"
-        "The locked mycelium's source lacks ${lib.concatStringsSep "; " unread}, which is how this tells that it reads a node's pace again every two seconds as it runs. Without the read a pace kept in one place wouldn't reach a running node, and a Mac's would never take a new one. Where mycelium only renamed or moved it, name it anew here; otherwise move the lock to a mycelium that reads again first."
+        "The locked mycelium's source lacks ${lib.concatStringsSep "; " unread}, which is how this tells that it reads a node's pace again every two seconds as it runs. Without the read a pace kept in one place wouldn't reach a running node, and a Mac's would never take a new one. Where mycelium only renamed or moved it, name it anew here; otherwise move the lock to a mycelium that reads again first. Where the lock is going back to one that doesn't, revert the change that keeps the pace in one place (modules/mycelium/pace.nix) with it, and restart each Linux node after."
         (unread == [ ]);
 
   # Each realm's node serves the harness's files of its realm, as the
