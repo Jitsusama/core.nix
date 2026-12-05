@@ -6637,17 +6637,12 @@ impl<S: Store> Shared<S> {
                 said!("the secret ask from {who} was taken back, its room let go");
             }
             secret_asks::Stopped::Moved(now) => {
-                // The person sees why one ask went, and whether another
-                // comes from the machine this names.
-                let behind = if now.relayed {
-                    ", behind another node, so it isn't asked for from here"
-                } else {
-                    ""
-                };
+                // The person sees why one ask went, and where its
+                // session is said to be now.
                 said!(
                     "the secret ask from {who} was taken back, \
-                     its session said to be on {} now{behind}",
-                    now.machine.escape_debug()
+                     its session said to be on {} now",
+                    now.escape_debug()
                 );
             }
         }
