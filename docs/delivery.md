@@ -210,7 +210,8 @@ the measurement that shows it. A rule that no longer holds a number goes.
   in 2. A program whose whole build takes a few minutes keeps the plain
   build: the guide's takes 2.3, and moving it would cost the install's VM
   tests.
-- The net runs twelve VM tests at once, three builders' room. At four on
+- The net runs twelve VM tests at once, three builders' room, or the
+  count a machine sets as `MERGE_NET_AT_ONCE` (docs/testing.md). At four on
   2026-11-06 a round of 33 tests took 85 minutes and filled one builder of
   six, while 13 merges landed behind it untested, finishing 35 runs in 81
   minutes; at twelve the next round finished 29 in its first 33.

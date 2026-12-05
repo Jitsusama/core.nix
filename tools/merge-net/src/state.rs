@@ -28,6 +28,8 @@
 //! - `drv/`: the derivation each check builds at a commit, named
 //!   `<commit>-<check>`, so a search evaluates each once.
 //! - `pause`: while it's there, the net starts nothing.
+//! - `at-once.json`: the count of VM tests the net last started at, and
+//!   what was wrong with the count its environment said, for `status`.
 //!
 //! Long because what keeps a log, a head held, a job, a finding or an
 //! excused run, is read from those same files, so the budget that ages
@@ -50,6 +52,11 @@ mod journal;
 /// The net's state folder and what it holds.
 pub struct State {
     pub root: PathBuf,
+    /// How many VM tests a round runs at once: `watch::AT_ONCE`, or the
+    /// count the net's environment said as it started (`watch::take_count`).
+    /// It's carried here rather than read where it's used, so each reader
+    /// takes the one count, and a test runs a round at another.
+    pub at_once: usize,
     /// A lock for each check at a commit, which whatever runs it holds, so
     /// a round and a search asking for the same runs share them. On
     /// 10 November the round at 7ee4bf22 ran vm-desktop-looks twice more
@@ -112,6 +119,7 @@ impl State {
     pub fn at(root: PathBuf) -> Self {
         Self {
             root,
+            at_once: crate::watch::AT_ONCE,
             turns: Mutex::default(),
             writer: Mutex::default(),
         }
@@ -317,6 +325,25 @@ impl State {
             &file,
             &json!({ "at": at, "why": why, "since": since, "from": from }),
         )
+    }
+
+    /// Write down the count this net runs at, and what was `wrong` with
+    /// the one its environment said, for `merge-net status` to say: it is
+    /// another process, with another environment, and the net's log says
+    /// the count once, as the net starts, under every round since.
+    pub fn set_count(&self, wrong: Option<&str>) -> Result<(), String> {
+        write_json(
+            &self.root.join("at-once.json"),
+            &json!({ "count": self.at_once, "wrong": wrong, "at": now() }),
+        )
+    }
+
+    /// The count the net last started at, and what was wrong with the one
+    /// its environment said, if a net has written either down.
+    pub fn count(&self) -> Option<(u64, Option<String>)> {
+        let kept = read_json(&self.root.join("at-once.json"))?;
+        let wrong = kept["wrong"].as_str().map(str::to_owned);
+        Some((kept["count"].as_u64()?, wrong))
     }
 
     /// The last head the quick look ran its checks at, if any.
@@ -790,6 +817,12 @@ impl Scratch {
         let state = State::at(root);
         state.make().expect("a test's state folder");
         Self(state)
+    }
+
+    /// This state, running `count` VM tests at once.
+    pub fn at_once(mut self, count: usize) -> Self {
+        self.0.at_once = count;
+        self
     }
 }
 

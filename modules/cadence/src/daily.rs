@@ -21,6 +21,7 @@ use jiff::tz::TimeZone;
 use crate::builders;
 use crate::day::{self, Day, passed, phases};
 use crate::findings;
+use crate::findings::order::{self, Place};
 use crate::findings::{gone, hubs, seats};
 use crate::gate;
 use crate::health;
@@ -36,11 +37,13 @@ use crate::{DAY, command, message, write_whole};
 /// Whom the day is told to: the orchestrator its note, each owner its
 /// findings by the prefix of their keys, and the watcher what no owner has.
 /// None of them given, as when Joel types it, the note is only printed.
+/// What no hub takes is said highest in Joel's `order` first.
 #[derive(Default)]
 pub struct Told {
     pub orchestrator: Option<String>,
     pub watcher: Option<String>,
     pub owners: BTreeMap<String, String>,
+    pub order: Vec<Place>,
 }
 
 /// Reads, keeps and judges the day that ends at `now`, brings the ledger
@@ -126,7 +129,8 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
     gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     let (late, put, unread) = if sending {
-        put_late(&mesh, &mut ledger, state_home, running, &logs, now)
+        let order = &told.order;
+        put_late(&mesh, &mut ledger, state_home, order, running, &logs, now)
     } else {
         (Vec::new(), Vec::new(), None)
     };
@@ -346,17 +350,18 @@ fn afresh() -> i64 {
 
 /// Puts each late finding in `ledger`, its owner not on it, to its
 /// subject's hub, as the node names hubs, and gives back the lines for the
-/// orchestrator of those no hub took, and those put; an owner with no
-/// session to answer, as `gone` reads it, is on nothing. With no node to
-/// ask, every late finding is a line, and the journal says why. With no
-/// session at work, only a must past its outside time is said. Last is
-/// the line for `logs` that didn't bear out the presences, if any, which
-/// is said either way. `running` says which of this machine's sessions
-/// run, a resuming host's among them.
+/// orchestrator of those no hub took, highest in `order` first, and those
+/// put; an owner with no session to answer, as `gone` reads it, is on
+/// nothing. With no node to ask, every late finding is a line, and the
+/// journal says why. With no session at work, only a must past its
+/// outside time is said. Last is the line for `logs` that didn't bear
+/// out the presences, if any, which is said either way. `running` says
+/// which of this machine's sessions run, a resuming host's among them.
 fn put_late(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
     state_home: &Path,
+    order: &[Place],
     running: impl Fn(&mesh::Presence) -> bool,
     logs: &Logs,
     now: i64,
@@ -408,7 +413,7 @@ fn put_late(
              on what waits for a day one is",
             presences.len()
         );
-        let musts = hubs::past_outside_alone(ledger, now);
+        let musts = order::ranked(hubs::past_outside_alone(ledger, now), order);
         return (said_unjudged(musts, &here), Vec::new(), unread);
     }
     let takes = |a: &str| gone::takes(a, &presences, logged, &runs, read);
@@ -423,7 +428,7 @@ fn put_late(
         .collect();
     let stands = |a: &str| standing.contains(a);
     let (put, late) = hubs::put_late(ledger, &hubs, stands, takes, at_work, now);
-    (late, put, unread)
+    (order::ranked(late, order), put, unread)
 }
 
 /// The days kept before the one ending at `now`: the newest `BEFORE` that

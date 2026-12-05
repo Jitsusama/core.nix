@@ -4,6 +4,19 @@ use super::*;
 use crate::findings::tests::{day, found};
 use crate::findings::{tell, update};
 
+/// What [`super::put_late`] puts, and the text of each line it says.
+fn put_late(
+    ledger: &mut [Entry],
+    hubs: &[Hub],
+    stands: impl Fn(&str) -> bool,
+    takes: impl Fn(&str) -> bool,
+    answers: impl Fn(&str) -> bool,
+    now: i64,
+) -> (Vec<Put>, Vec<String>) {
+    let (put, lines) = super::put_late(ledger, hubs, stands, takes, answers, now);
+    (put, lines.into_iter().map(|l| l.text).collect())
+}
+
 fn owners() -> BTreeMap<String, String> {
     [("crashes".to_owned(), "A".to_owned())].into()
 }
@@ -266,7 +279,7 @@ fn with_no_one_judged_only_a_must_past_its_outside_time_is_said() {
          awaiting a switch was said, or another was said or its mark moved: {first:?}"
     );
     assert!(
-        first[0].starts_with("Past its outside time: "),
+        first[0].text.starts_with("Past its outside time: "),
         "it wasn't said as past its outside time: {first:?}"
     );
 }
@@ -372,6 +385,44 @@ fn the_hours_red_lines_gone_late_are_said_as_one_count() {
          an owner carrying words was said"
     );
     assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
+}
+
+/// Each line carries what Joel's order ranks it by: its finding's key,
+/// its owner, and the first a hub round took it from, never a holder a
+/// hub passed it through; the red count carries every red line's, each
+/// holder once.
+#[test]
+fn each_line_for_the_orchestrator_carries_its_keys_and_holders() {
+    let mut ledger = ledger("crashes:chrome");
+    ledger[0].put_to = vec!["OLD".into(), "HUB1".into(), "A".into()];
+    for (key, owner) in [("hour:a", "B"), ("hour:b", "C")] {
+        let mut drag = self::ledger(key).remove(0);
+        drag.kind = Some("drag".into());
+        drag.red = true;
+        drag.owner = Some(owner.into());
+        ledger.push(drag);
+    }
+    ledger[1].put_to = vec!["PREV".into()];
+    ledger[2].put_to = vec!["B".into(), "HUB2".into()];
+    let (_, lines) = super::put_late(&mut ledger, &[], |_| true, |_| true, |_| false, 2 * DAY + 1);
+    let carried: Vec<(Vec<&str>, Vec<&str>)> = lines
+        .iter()
+        .map(|l| {
+            (
+                l.keys.iter().map(String::as_str).collect(),
+                l.owners.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        carried,
+        [
+            (vec!["crashes:chrome"], vec!["A", "OLD"]),
+            (vec!["hour:a", "hour:b"], vec!["B", "PREV", "C"]),
+        ],
+        "a line lost a key or a holder, named one twice or one a hub passed it \
+         through, or the red count lost one of its lines'"
+    );
 }
 
 /// The holder a finding was put to is on it while their session

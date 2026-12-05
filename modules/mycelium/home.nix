@@ -348,6 +348,15 @@ let
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
   eases = import ./eases.nix { inherit config lib mycelium; };
+  # Whom the machine tells each hour what paid machines carried (tells.nix).
+  tells = import ./tells.nix {
+    inherit
+      config
+      lib
+      pkgs
+      package
+      ;
+  };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
   gates = import ./gates.nix { inherit config lib isLinux; };
   pace = import ./pace.nix {
@@ -662,7 +671,8 @@ in
   // eases.options
   // agentsSocket.options
   // gates.options
-  // pace.options;
+  // pace.options
+  // tells.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
@@ -791,6 +801,10 @@ in
           message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so every machine both match is refused.";
         }
         {
+          assertion = !tells.untold;
+          message = "jitsusama.mycelium.tellsPaid names groups on a machine that tells nothing: it is told on Linux, in a realm.";
+        }
+        {
           assertion = !(cfg.alsoJoins ? balance);
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
@@ -891,6 +905,26 @@ in
         in
         linuxNode "mycelium-${realm}" (describe realm) words signsInWith { }
       ) furtherNodes;
+    })
+    # Each hour, on the hour, the machine tells the groups it names what
+    # the realm's machines that cost money carried over it (tells.nix). A
+    # run reads a file and sends a line, so one held past a minute by a
+    # node that never answers is stopped, and the next hour's tells again.
+    (lib.mkIf (isLinux && tells.start != null) {
+      systemd.user.services.${tells.unit} = {
+        Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried over the hour";
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.start;
+          TimeoutStartSec = "1min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.unit} = {
+        Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
+        Timer.OnCalendar = "hourly";
+        Install.WantedBy = [ "timers.target" ];
+      };
     })
     (lib.mkIf (isDarwin && serving) {
       launchd.agents = {

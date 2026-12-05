@@ -144,6 +144,12 @@ let
       line
     ]) ownerLines
   );
+  # Joel's order, highest place first, as the day reads it, each place
+  # `NAME=COVER,COVER`.
+  placing = lib.concatMap (place: [
+    "--place"
+    "${place.name}=${lib.concatStringsSep "," place.covers}"
+  ]) cfg.order;
   asking = lib.optionals (cfg.watcher != null && cfg.orchestrator != null) [
     "--watcher"
     cfg.watcher
@@ -239,6 +245,46 @@ in
         ~/.config/cadence/owners.txt for the pi sessions that route needs by
         them, and the tick's flags and the file are both split at the first
         `=`, so a prefix holds no `=` and neither holds a newline.
+      '';
+    };
+    order = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption {
+              # Never blank, which the day passes over, nor holding `%`,
+              # `$` or a backslash, which systemd reads in a unit's
+              # command line, nor a line break.
+              type = lib.types.strMatching "[^=%$\\\r\n]*[^=%$\\[:space:]][^=%$\\\r\n]*";
+              description = "What the place is, as the orchestrator reads it.";
+            };
+            covers = lib.mkOption {
+              type = lib.types.nonEmptyListOf (
+                lib.types.strMatching "[^,%$\\\r\n]*[^,%$\\[:space:]][^,%$\\\r\n]*"
+              );
+              description = "Each a prefix of a finding's key or an owner's address.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      example = [
+        {
+          name = "keep what he types in working";
+          covers = [
+            "switch."
+            "launcher."
+          ];
+        }
+      ];
+      description = ''
+        Joel's order of importance, highest place first: the day tells
+        the orchestrator what no one is on, and no hub took, highest place
+        first, each line saying its place, and what no place covers last,
+        as everything else. A place covers a finding whose key starts with
+        one of its covers, or whose owner one of them names. No date ranks
+        anything: he ruled on 4 December that each lane works the most
+        important thing it holds.
       '';
     };
     checkouts = lib.mkOption {
@@ -456,6 +502,7 @@ in
               cfg.watcher
             ]
             ++ owning
+            ++ placing
           )
         );
         # journalctl and coredumpctl, as the account has them.
