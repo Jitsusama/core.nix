@@ -88,11 +88,10 @@ fn a_node_given_a_pace_says_the_rates_its_links_send_files_at() {
     let home = home.path();
     runtime_in(home);
     let pace = home.join("pace.json");
-    fs::write(
+    pace_written(
         &pace,
         r#"{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000}"#,
-    )
-    .expect("the pace written");
+    );
     let said = home.join("said");
     let node = Running(
         mycelium(
@@ -178,7 +177,8 @@ fn a_node_whose_pace_file_others_may_write_ends_saying_so() {
     );
     assert!(
         said.contains(&format!(
-            "{} paces no share: its group or anyone may write it",
+            "{} paces no share: its group or anyone may write it; write it anew and move it \
+             into place",
             pace.display()
         )),
         "the node didn't say why it took no pace: {said}"

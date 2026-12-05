@@ -503,6 +503,12 @@ pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
     })
 }
 
+/// What the file at `file` says to the user `me`, as [`read_within`]
+/// reads it for this one.
+pub(crate) fn read_as(_file: &Path, _most: u64, _me: u32) -> Result<String, Untaken> {
+    Ok(String::new())
+}
+
 /// The lines a links file says, read after read: each whole line, and a
 /// last line with no newline once a second read finds it unchanged.
 #[derive(Debug, Default)]
@@ -671,6 +677,30 @@ mod tests {
         assert_eq!(first, ["aquifer-link:tern"]);
         assert_eq!(grown, ["aquifer-link:tern"], "a line still growing waits");
         assert_eq!(settled, ["aquifer-link:tern", "aquifer-link:skiff"]);
+    }
+
+    // Our council on #973 (F30): the rule was tested as it is given a
+    // file's owner and this user, and nothing held that a read gives it
+    // them the right way round, or gives it the file's owner at all.
+    #[test]
+    fn a_read_judges_the_owner_of_the_file_it_opened_against_the_user_it_reads_for() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("links");
+        std::fs::write(&file, "tern\n").expect("written");
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o644);
+        std::fs::set_permissions(&file, mode).expect("its mode set");
+        let me = rustix::process::getuid().as_raw();
+        assert_eq!(
+            read_as(&file, u64::MAX, me).map_err(|why| why.to_string()),
+            Ok("tern\n".to_owned())
+        );
+        // Root owns no file a test wrote, so another user is neither
+        // its owner nor root.
+        let another = me.max(1) + 1;
+        assert_eq!(
+            read_as(&file, u64::MAX, another).map_err(|why| why.to_string()),
+            Err(OTHERS_OWN.to_owned())
+        );
     }
 
     // Round judge-20261205T085658155-000002 (F55) on #954: who may
