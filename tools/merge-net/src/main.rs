@@ -156,10 +156,11 @@ fn watching(
     once: bool,
     follow: Option<PathBuf>,
 ) -> Result<ExitCode, String> {
-    let state = State::from_env();
+    let mut state = State::from_env();
     state.make()?;
-    // Read before anything runs, and said in the net's own log.
-    watch::count_said(&state);
+    // Taken before anything runs, and said in the net's own log.
+    watch::take_count(&mut state);
+    let state = state;
     // The train starts as, and follows, the build the watch follows, not
     // whichever build asked for it. A watch that can't say so still
     // watches: the train then starts as the asker's build, as before.
@@ -561,7 +562,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
 }
 
 /// Say where the net is: the head it last passed, what it looked at last,
-/// any hold, and how many findings it has written.
+/// any hold, how many findings it has written, and the count it last
+/// started at with what was wrong with the one its environment said.
 fn status() -> ExitCode {
     let state = State::from_env();
     let (passed, seen) = state.heads();
@@ -584,6 +586,11 @@ fn status() -> ExitCode {
         "findings {findings}, in {}",
         state.root.join("findings").display()
     );
+    match state.count() {
+        Some((count, Some(wrong))) => println!("at once {count}, as {wrong}"),
+        Some((count, None)) => println!("at once {count}"),
+        None => {}
+    }
     if state.paused() {
         println!("paused");
     }

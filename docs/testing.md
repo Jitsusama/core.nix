@@ -395,13 +395,19 @@ a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
 the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
 service's environment to another count, from 3 to 24. The count is a
-round's: the quick look beside it runs as many again, and the searches for
-what broke a test share as many merges a step, two runs to a merge, so a
-machine sizing against a limit allows about four times the count. The net
-reads it as it starts and says it in its log; a count it can't keep runs
-three, with a line there saying why, rather than stopping the net. A
-switch leaves a running net be, so a changed count takes a restart of the
-unit, which loses the runs under way; the round starts again. A branch
+round's. The quick look beside it runs as many again. Each search for what
+broke a test tries up to the count of merges a step, two runs to a merge,
+and searches that start one after another each keep what they took. A few
+runs more settle beside them. So a machine sizing against a limit allows
+the most the net may run at once, which is 20 at three, 40 at six and 88
+at twelve. The net reads the count as it starts and says it, with that
+most, in its log, and `merge-net status` says the count after. A count the
+net can't keep doesn't stop it: one under 3 runs three, which is more than
+was said, since a count never means none (the `pause` file below stops a
+net); one over 24 runs 24; what is no number runs three; and a count set
+to nothing runs twelve. The log and status say which and why. A switch
+leaves a running net be, so a changed count takes a restart of the unit,
+which loses the runs under way; the round starts again. A branch
 built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were
 red on main by 11:00, and none was caught. A check that fails twice at one

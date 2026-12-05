@@ -28,7 +28,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 
@@ -140,7 +140,7 @@ const STALLS: usize = 2;
 /// builders and sending every run without a wait, while 13 merges landed
 /// behind it untested; at twelve, a round lasts about as long as its
 /// longest test. A machine with less room says another count in the
-/// net's environment (`at_once`).
+/// net's environment (`take_count`).
 pub const AT_ONCE: usize = 12;
 
 /// The variable a machine sets in the net's environment to run another
@@ -156,70 +156,102 @@ pub const AT_ONCE_SAID: &str = "MERGE_NET_AT_ONCE";
 /// that many merges a step, two runs each.
 const AT_MOST: usize = 24;
 
-/// The count the net's environment said, once `count_said` has read it.
-static SAID: OnceLock<usize> = OnceLock::new();
-
-/// Read the count the net's environment says, once, as the net starts,
-/// and say it in the net's log where it isn't the usual one. A count the
-/// net can't keep runs the least it can, `SPLITS`, with a line saying
-/// why, rather than twelve where fewer were meant. It doesn't stop the
-/// net: its unit starts it again each minute, so a refusal would leave
-/// main unwatched with nothing in the net's log to say so.
-pub fn count_said(state: &State) -> usize {
-    let (count, wrong) = match std::env::var(AT_ONCE_SAID) {
-        Ok(said) => counted(Some(&said)),
-        Err(std::env::VarError::NotPresent) => counted(None),
-        Err(std::env::VarError::NotUnicode(said)) => {
-            let wrong = format!("{AT_ONCE_SAID} is {}, which is no count", said.display());
-            (SPLITS, Some(wrong))
-        }
-    };
-    let count = *SAID.get_or_init(|| count);
-    count_told(state, count, wrong.as_deref());
-    count
+/// Take the count the net's environment says, once, as the net starts:
+/// `state` carries it to everything that runs by it, and the net's log
+/// and `merge-net status` say the count `state` then carries, so neither
+/// can say one count while the net runs another. A count the net can't
+/// keep runs the nearest it can, with a line saying why. It doesn't stop
+/// the net: its unit starts it again each minute, so a refusal would
+/// leave main unwatched with nothing in the net's log to say so.
+pub fn take_count(state: &mut State) {
+    let (count, wrong) = counted(std::env::var_os(AT_ONCE_SAID).as_deref());
+    state.at_once = count;
+    count_told(state, wrong.as_deref());
 }
 
-/// Say in the net's log that it runs `count` at once, where that isn't
-/// `AT_ONCE`, with what a machine may then see at once, and before it
-/// what was `wrong` with the count its environment said.
-fn count_told(state: &State, count: usize, wrong: Option<&str>) {
+/// Say in the net's log how many VM tests `state` runs at once in a round
+/// and the most runs a machine may then see at once, and before it what
+/// was `wrong` with the count its environment said; and write both down
+/// for `merge-net status`, since the log says them once, as a net starts,
+/// and a net runs for days.
+fn count_told(state: &State, wrong: Option<&str>) {
+    let count = state.at_once;
     if let Some(wrong) = wrong {
-        state.say(&format!("{wrong}, so the net runs the least it can keep"));
-    }
-    if count != AT_ONCE {
         state.say(&format!(
-            "runs {count} VM tests at once in a round where it would run {AT_ONCE}, and up to \
-             about four times that with the quick look and the searches beside it"
+            "{wrong}, so the net runs {count}: say a count from {SPLITS} to {AT_MOST} and start \
+             its unit again to change it"
+        ));
+    }
+    state.say(&format!(
+        "runs {count} VM tests at once in a round, and up to {} runs at once with the quick \
+         look, the searches and what settles beside it",
+        most(count)
+    ));
+    if let Err(error) = state.set_count(wrong) {
+        state.say(&format!(
+            "couldn't write the count down for status: {error}"
         ));
     }
 }
 
 /// The count `said` names, and what was wrong with it where the net can't
-/// keep it. Nothing said, or only space, as a unit says to take a count
-/// back, is `AT_ONCE`. A count under `SPLITS`, which a search's step
-/// tries at once whatever the room, over `AT_MOST`, or no number, is
-/// `SPLITS`: fewer were meant, or nobody can say what was.
-fn counted(said: Option<&str>) -> (usize, Option<String>) {
-    let Some(said) = said.map(str::trim).filter(|said| !said.is_empty()) else {
+/// keep it. Nothing said is `AT_ONCE`, and so is only space, as a unit
+/// says to take a count back, though that is said, since an empty value
+/// is also what a count that was never filled in leaves. A count under
+/// `SPLITS`, which a search's step tries at once whatever the room, is
+/// `SPLITS`, the least the net keeps, and more than was said. One over
+/// `AT_MOST` is `AT_MOST`, still under what was said. What is no number
+/// is `SPLITS`: nobody can say what was meant.
+fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
+    let Some(said) = said else {
         return (AT_ONCE, None);
     };
-    let wrong = match said.parse::<usize>() {
-        Ok(count) if (SPLITS..=AT_MOST).contains(&count) => return (count, None),
-        Ok(count) if count < SPLITS => format!(
-            "{AT_ONCE_SAID} is {count}, under the {SPLITS} merges one step of a search tries at once"
-        ),
-        Ok(count) => format!("{AT_ONCE_SAID} is {count}, over the {AT_MOST} the net takes"),
-        Err(error) => format!("{AT_ONCE_SAID} is {said:?}, which is no count: {error}"),
+    let Some(said) = said.to_str().map(str::trim) else {
+        let wrong = format!("{AT_ONCE_SAID} is {said:?}, which is no count");
+        return (SPLITS, Some(wrong));
     };
-    (SPLITS, Some(wrong))
+    if said.is_empty() {
+        return (AT_ONCE, Some(format!("{AT_ONCE_SAID} is set to nothing")));
+    }
+    match said.parse::<usize>() {
+        Ok(count) if count < SPLITS => {
+            let wrong = format!(
+                "{AT_ONCE_SAID} is {count}, under the {SPLITS} merges one step of a search tries \
+                 at once"
+            );
+            (SPLITS, Some(wrong))
+        }
+        Ok(count) if count > AT_MOST => {
+            let wrong = format!("{AT_ONCE_SAID} is {count}, over the {AT_MOST} the net takes");
+            (AT_MOST, Some(wrong))
+        }
+        Ok(count) => (count, None),
+        Err(error) => {
+            let wrong = format!("{AT_ONCE_SAID} is {said:?}, which is no count: {error}");
+            (SPLITS, Some(wrong))
+        }
+    }
 }
 
-/// How many VM tests a round runs at once: what the net's environment
-/// said as it started, or `AT_ONCE`. The quick look beside a round runs
-/// as many again, and the searches share as many merges a step with two
-/// runs to a merge, so a machine may see about four times it.
-pub fn at_once() -> usize {
-    SAID.get().copied().unwrap_or(AT_ONCE)
+/// The most runs a machine may see at once from a net whose rounds run
+/// `count` VM tests at once, for a machine to size against: the round's
+/// `count`, as many again for the quick look beside it, the searches',
+/// and what settles beside them. A search's step tries the merges
+/// `Settler::splits` gives it, `FAILURES` runs to a merge, and keeps them
+/// until its slowest ends, so searches that start one after another take
+/// `count`, then half of it, then a third, each at least `SPLITS`; each
+/// also asks main's newest head beside its first step, as one search
+/// waiting for room does (`ASKS`). A flaky test's listing runs `FAILURES`
+/// more, and a held test's run and a Mac's comparison one each. On
+/// 5 December the count was said to buy four times itself, which holds
+/// for no count: three buys 20.
+fn most(count: usize) -> usize {
+    let searches = searches_in(count);
+    let merges: usize = (1..=searches)
+        .map(|under_way| (count / under_way).max(SPLITS))
+        .sum();
+    let alone = FAILURES * settling::ASKS + FAILURES + 2;
+    2 * count + FAILURES * (merges + searches) + alone
 }
 
 /// How many merges a bisect tries at once, spread evenly over what's left,
@@ -233,16 +265,11 @@ pub fn at_once() -> usize {
 const SPLITS: usize = 3;
 
 /// How many failed tests' searches run side by side, each trying at least
-/// `SPLITS` merges a step, so together they fill the room `at_once` names.
-/// On 9 November a round's failures were searched one after another, about
-/// an hour each, and the round at 7b2252da was three hours old with four
-/// still to search.
-fn searches() -> usize {
-    searches_in(at_once())
-}
-
-/// How many searches run side by side where `room` VM tests may run at
-/// once: as many as get `SPLITS` merges a step each, and one at least.
+/// `SPLITS` merges a step, so together they fill the room the net's count
+/// names (`State::at_once`): as many as get `SPLITS` merges a step each,
+/// and one at least. On 9 November a round's failures were searched one
+/// after another, about an hour each, and the round at 7b2252da was three
+/// hours old with four still to search.
 const fn searches_in(room: usize) -> usize {
     let searches = room / SPLITS;
     if searches == 0 { 1 } else { searches }
@@ -785,7 +812,7 @@ pub fn attempt_all(
     let order = longest_first(checks, &state.lasted());
     let outcomes = Mutex::new(vec![Outcome::Unsent; checks.len()]);
     std::thread::scope(|scope| {
-        for _ in 0..at_once().min(checks.len()) {
+        for _ in 0..state.at_once.min(checks.len()) {
             scope.spawn(|| {
                 loop {
                     let nth = {
@@ -2711,6 +2738,8 @@ mod tests {
         changed: Changed,
         exits: Mutex<HashMap<(String, String), Vec<i32>>>,
         built: Mutex<Vec<(String, String)>>,
+        /// How many runs are under way, and the most that were at once.
+        going: Mutex<(usize, usize)>,
         missing: Vec<(String, String)>,
         /// Checks that don't exist at a commit, which say so as nix does
         /// when asked for their derivation there, as `missing` doesn't.
@@ -2921,8 +2950,14 @@ mod tests {
                 .unwrap()
                 .push((commit.to_owned(), check.to_owned()));
             self.build_seen.notify_all();
+            {
+                let mut going = self.going.lock().unwrap();
+                going.0 += 1;
+                going.1 = going.1.max(going.0);
+            }
             // Long enough for a second asker to come while a run goes.
             std::thread::sleep(self.runs_for);
+            self.going.lock().unwrap().0 -= 1;
             if self.slow.iter().any(|slow| slow == commit) {
                 let began = std::time::Instant::now();
                 while !self.dropped(commit, check) {
@@ -3889,31 +3924,50 @@ mod tests {
 
     #[test]
     fn the_net_runs_the_count_its_environment_says() {
+        let said = |text: &str| counted(Some(std::ffi::OsStr::new(text)));
         assert_eq!(counted(None), (AT_ONCE, None), "with nothing said");
-        assert_eq!(counted(Some(" \n")), (AT_ONCE, None), "a count taken back");
-        assert_eq!(counted(Some("6")), (6, None), "a count said wasn't taken");
-        assert_eq!(
-            counted(Some(" 24\n")),
-            (AT_MOST, None),
-            "space round a count"
-        );
-        assert_eq!(counted(Some("3")), (SPLITS, None), "a search's own step");
-        for wrong in [
-            "0",
-            "2",
-            "-1",
-            "six",
-            "6.5",
-            "25",
-            "120",
-            "18446744073709551615",
+        assert_eq!(said("6"), (6, None), "a count said wasn't taken");
+        assert_eq!(said(" 24\n"), (AT_MOST, None), "space round a count");
+        assert_eq!(said("3"), (SPLITS, None), "a search's own step");
+        // Each count the net can't keep, the count it runs, and the
+        // reason it gives: a wrong reason sends whoever reads it to
+        // raise a count that was already too high.
+        for (wrong, runs, reason) in [
+            ("0", SPLITS, "is 0, under the 3 merges"),
+            ("2", SPLITS, "is 2, under the 3 merges"),
+            ("25", AT_MOST, "is 25, over the 24"),
+            ("120", AT_MOST, "is 120, over the 24"),
+            (
+                "18446744073709551615",
+                AT_MOST,
+                "is 18446744073709551615, over the 24",
+            ),
+            ("-1", SPLITS, "is \"-1\", which is no count"),
+            ("six", SPLITS, "is \"six\", which is no count"),
+            ("6.5", SPLITS, "is \"6.5\", which is no count"),
+            ("", AT_ONCE, "is set to nothing"),
+            (" \n", AT_ONCE, "is set to nothing"),
         ] {
-            let (count, why) = counted(Some(wrong));
-            assert_eq!(count, SPLITS, "{wrong:?} didn't run the least");
+            let (count, why) = said(wrong);
+            assert_eq!(count, runs, "what {wrong:?} runs");
             let why = why.expect("a count the net can't keep went unsaid");
             assert!(
-                why.contains(AT_ONCE_SAID) && why.contains(wrong),
-                "what's said of {wrong:?} doesn't name what to set or what it was: {why}"
+                why.starts_with(AT_ONCE_SAID) && why.contains(reason),
+                "what's said of {wrong:?} doesn't name what to set and why: {why}"
+            );
+        }
+        // A value that isn't text is escaped as it's said, as any other
+        // that is no number, so a terminal reading the log acts on none
+        // of it.
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let (count, why) = counted(Some(std::ffi::OsStr::from_bytes(b"\x1b\xff")));
+            assert_eq!(count, SPLITS, "a value that isn't text");
+            let why = why.expect("a value that isn't text went unsaid");
+            assert!(
+                why.contains("which is no count") && !why.contains('\x1b'),
+                "what's said of bytes that are no text: {why:?}"
             );
         }
         // Each search still gets a step's merges, and one always runs.
@@ -3927,33 +3981,102 @@ mod tests {
     }
 
     #[test]
-    fn the_nets_log_says_a_count_that_isnt_twelve_and_what_was_wrong_with_one() {
+    fn the_nets_log_and_its_state_say_the_count_it_runs_and_what_a_machine_may_see() {
         // The net's own log is where its day is read from: a count said on
         // standard error alone left it silent on which count a net ran at.
+        // What a machine may see is worked out here by hand for each count:
+        // the round, the quick look, each search's merges twice over with
+        // its ask of main's newest head, and the six that settle alone.
         let log =
             |state: &State| fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
-        let usual = state("count-usual");
-        count_told(&usual, AT_ONCE, None);
-        assert_eq!(log(&usual), "", "the usual count was said");
-        let fewer = state("count-fewer");
-        count_told(&fewer, 6, None);
-        let said = log(&fewer);
-        assert_eq!(said.lines().count(), 1, "{said}");
-        assert!(
-            said.contains("runs 6 VM tests at once") && said.contains("four times"),
-            "the log doesn't say the count and what a machine may see: {said}"
-        );
-        let wrong = state("count-wrong");
-        let (count, why) = counted(Some("2"));
-        count_told(&wrong, count, why.as_deref());
+        for (count, at_most) in [
+            (3, 3 + 3 + 2 * (3 + 1) + 6),
+            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6),
+            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6),
+        ] {
+            assert_eq!(most(count), at_most, "the most at once at {count}");
+            let state = state("count-said").at_once(count);
+            count_told(&state, None);
+            let said = log(&state);
+            assert_eq!(said.lines().count(), 1, "{said}");
+            assert!(
+                said.contains(&format!("runs {count} VM tests at once"))
+                    && said.contains(&format!("up to {at_most} runs at once")),
+                "the log doesn't say the count and what a machine may see: {said}"
+            );
+            assert_eq!(state.count(), Some((count as u64, None)), "kept for status");
+        }
+        let (count, why) = counted(Some(std::ffi::OsStr::new("2")));
+        let wrong = state("count-wrong").at_once(count);
+        count_told(&wrong, why.as_deref());
         let said = log(&wrong);
         let lines: Vec<&str> = said.lines().collect();
         assert_eq!(lines.len(), 2, "{said}");
         assert!(
-            lines[0].contains("MERGE_NET_AT_ONCE is 2") && lines[0].contains("the least"),
-            "the log doesn't say what was wrong first: {said}"
+            lines[0].contains("MERGE_NET_AT_ONCE is 2, under the 3")
+                && lines[0].contains("so the net runs 3: say a count from 3 to 24")
+                && lines[0].contains("start its unit again"),
+            "the log doesn't say first what was wrong and what to do: {said}"
         );
         assert!(lines[1].contains("runs 3 VM tests at once"), "{said}");
+        assert_eq!(
+            wrong.count(),
+            Some((3, why)),
+            "what was wrong, kept for status"
+        );
+    }
+
+    #[test]
+    fn a_round_runs_as_many_at_once_as_its_state_says() {
+        // On 5 December a machine with less room was to say three, and no
+        // test ran a round at any count but twelve: a reader of the count
+        // that took twelve whatever was said would have gone unseen.
+        for count in [3, 6] {
+            let state = state("count-round").at_once(count);
+            let tests: Vec<String> = (0..=2 * count).map(|n| format!("vm-{n}")).collect();
+            let world = Stand {
+                head: "h".into(),
+                merges: names("h"),
+                changed: changed(&tests.join(" ")),
+                runs_for: Duration::from_millis(100),
+                ..Stand::default()
+            };
+            round(&world, &state, "s").unwrap();
+            assert_eq!(world.built().len(), tests.len(), "every test ran once");
+            let most = world.going.lock().unwrap().1;
+            assert_eq!(most, count, "a round told {count} ran {most} at once");
+        }
+    }
+
+    #[test]
+    fn a_search_alone_tries_as_many_merges_a_step_as_its_state_says() {
+        // A search alone takes the round's room for its step, two runs to
+        // a merge: at three, three merges of the twelve behind the head.
+        for count in [3, 6] {
+            let state = state("count-search").at_once(count);
+            state.set_heads("s", "s").unwrap();
+            let merges: Vec<String> = (1..=13).map(|n| format!("m{n}")).collect();
+            let mut world = Stand {
+                head: "m13".into(),
+                merges: merges.clone(),
+                changed: changed("vm-a"),
+                runs_for: Duration::from_millis(100),
+                ..Stand::default()
+            };
+            for commit in &merges {
+                world = world.exits(commit, "vm-a", &[1, 1]);
+            }
+            assert_eq!(
+                round(&world, &state, "s").unwrap(),
+                Round::Failed("m13".into())
+            );
+            let most = world.going.lock().unwrap().1;
+            assert_eq!(
+                most,
+                FAILURES * count,
+                "a search told {count} ran {most} at once"
+            );
+        }
     }
 
     #[test]
@@ -3980,7 +4103,7 @@ mod tests {
         };
         round(&world, &state, "s").unwrap();
         let built = world.built();
-        let first: Vec<&str> = built[..at_once()]
+        let first: Vec<&str> = built[..state.at_once]
             .iter()
             .map(|(_, test)| test.as_str())
             .collect();

@@ -28,9 +28,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{
-    Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, at_once, attempt,
-    attempt_confirming, clear_hold_of, fixed_forward, list_flaky_unless_mended, listed_on_main,
-    lock, pr_of, revert_and_tell, same_drv, search, searches, settle,
+    Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, attempt, attempt_confirming,
+    clear_hold_of, fixed_forward, list_flaky_unless_mended, listed_on_main, lock, pr_of,
+    revert_and_tell, same_drv, search, searches_in, settle,
 };
 use crate::state::{Ran, State, now, short};
 
@@ -165,7 +165,7 @@ fn look_again() {
 
 /// How many searches waiting for room may ask main's newest head at once
 /// whether it fixed their test.
-const ASKS: usize = 1;
+pub(super) const ASKS: usize = 1;
 
 /// What a worker does with the job it takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,13 +202,13 @@ impl Queue {
     /// `ASKS` asks for searches left without room, one list at a time,
     /// since two lists' PRs change one file, and one held test's run at a
     /// time, since only one test is held.
-    fn next(&mut self) -> Option<(Job, Lane)> {
+    fn next(&mut self, searches: usize) -> Option<(Job, Lane)> {
         let (index, lane) = self.waiting.iter().enumerate().find_map(|(index, job)| {
             let lane = match job {
                 Job::Flaky { .. } => self.free(Lane::List),
                 Job::Forward { .. } => self.free(Lane::Forward),
                 Job::Mac { .. } => self.free(Lane::Mac),
-                Job::Search { .. } if self.searching < searches() => Some(Lane::Search),
+                Job::Search { .. } if self.searching < searches => Some(Lane::Search),
                 Job::Search { test, .. } => (self.asking < ASKS
                     && !self.asked.iter().any(|asked| asked == test))
                 .then_some(Lane::Ask),
@@ -269,7 +269,7 @@ impl<'a> Settler<'a> {
     /// lists, one for held tests' runs and one for a Mac's comparisons, in
     /// `scope`, which ends once `close` lets them finish.
     pub fn start<'scope>(&'scope self, scope: &'scope Scope<'scope, '_>) {
-        for _ in 0..=searches() + ASKS + 2 {
+        for _ in 0..=self.searches() + ASKS + 2 {
             scope.spawn(|| self.work());
         }
     }
@@ -417,12 +417,18 @@ impl<'a> Settler<'a> {
         Some(self.state.writing(write))
     }
 
-    /// How many merges a search's next step tries: the room `at_once` names,
-    /// shared among the searches under way, and never fewer than `SPLITS`.
-    /// With room for twelve, a search alone tries twelve merges a step, and
-    /// leaves a thirteenth.
+    /// How many searches run side by side: what the room the net's count
+    /// names gives `SPLITS` merges a step each.
+    fn searches(&self) -> usize {
+        searches_in(self.state.at_once)
+    }
+
+    /// How many merges a search's next step tries: the room the net's count
+    /// names, shared among the searches under way, and never fewer than
+    /// `SPLITS`. With room for twelve, a search alone tries twelve merges a
+    /// step, and leaves a thirteenth.
     fn splits(&self) -> usize {
-        (at_once() / lock(&self.queue).searching.max(1)).max(SPLITS)
+        (self.state.at_once / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
     /// Settle `job` beside the rounds, unless one for its test is held.
@@ -482,7 +488,7 @@ impl<'a> Settler<'a> {
     fn work(&self) {
         let mut queue = lock(&self.queue);
         loop {
-            if let Some((job, lane)) = queue.next() {
+            if let Some((job, lane)) = queue.next(self.searches()) {
                 drop(queue);
                 let fixed = lane == Lane::Ask && self.ask(&job);
                 let done = if lane == Lane::Ask && fixed {
@@ -840,8 +846,18 @@ mod tests {
 
     #[test]
     fn a_search_with_no_room_is_asked_once_and_then_waits() {
+        // At twelve, four search; at three, the count a machine with less
+        // room says, one does.
+        for (room, searches) in [(crate::watch::AT_ONCE, 4), (3, 1)] {
+            assert_eq!(searches_in(room), searches, "searches with room for {room}");
+            a_search_past(searches);
+        }
+    }
+
+    /// One search more than `searches` is asked once, then waits its turn.
+    fn a_search_past(searches: usize) {
         let mut queue = Queue {
-            waiting: (0..=searches())
+            waiting: (0..=searches)
                 .map(|n| Job::Search {
                     base: "s".into(),
                     head: "h".into(),
@@ -850,26 +866,28 @@ mod tests {
                 .collect(),
             ..Queue::default()
         };
-        for _ in 0..searches() {
-            let lane = queue.next().map(|(_, lane)| lane);
+        for _ in 0..searches {
+            let lane = queue.next(searches).map(|(_, lane)| lane);
             assert_eq!(lane, Some(Lane::Search), "a search with room didn't start");
         }
-        let (asked, lane) = queue.next().expect("a search with no room wasn't asked");
+        let (asked, lane) = queue
+            .next(searches)
+            .expect("a search with no room wasn't asked");
         assert_eq!(lane, Lane::Ask, "a search with no room took another lane");
         queue.turn(lane, false);
         queue.asked.push(asked.test().to_owned());
         queue.waiting.push_front(asked);
         assert!(
-            queue.next().is_none(),
+            queue.next(searches).is_none(),
             "a search asked already was asked again before its turn"
         );
         queue.turn(Lane::Search, false);
         let lane = queue
-            .next()
+            .next(searches)
             .map(|(job, lane)| (job.test().to_owned(), lane));
         assert_eq!(
             lane,
-            Some((format!("vm-{}", searches()), Lane::Search)),
+            Some((format!("vm-{searches}"), Lane::Search)),
             "the search asked didn't search first once a search ended"
         );
     }
