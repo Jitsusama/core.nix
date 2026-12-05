@@ -1272,10 +1272,20 @@ The lines are:
     a machine whose own way is held as its own word, which is why it
     says that first; and then only where none is held for that name,
     as heard from the end that said it, at the time its own machine
-    said it. Where the same way is held, its time moves to the later
-    of the two; where another is held, the one said is refused,
-    whoever said it, so only a machine's own word over its own link
-    changes the way kept for its name. A way said from more than an
+    said it. One naming the machine `made-by` keeps is refused from
+    every end but that machine's: a maker that says no way of its own
+    leaves its name free, and whatever lets keys in by these ways
+    would let in as the maker the key a room said under it. Where
+    `made-by` can't be read every way passed on is refused; where no
+    end has yet said it made this machine, or its node shares
+    nothing, the name is unknown and none can be refused for it,
+    which the log says once a link as a way is passed on. One kept so
+    before the maker was known stands until its day is out or the
+    maker says its own. Where the same way is held, its time moves to
+    the later of the two; where another is held, the one said is
+    refused, whoever said it, so only a machine's own word over its
+    own link changes the way kept for its name. A way said from more
+    than an
     hour ahead is refused, one a day old is let go unsaid, and one
     more than the 256 a node holds is refused. Each refusal is said
     in the log once a link, the first 64 of them. A machine whose own

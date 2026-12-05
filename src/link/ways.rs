@@ -14,9 +14,9 @@
 //! reach of the others is told to them by whichever it does reach. A
 //! machine's own word of its way, said over its own link, replaces
 //! what is held; a way passed on is kept only from the machine that
-//! made this one or from one that has said its own, and only where
-//! none is held for its name, so no machine's way is written over by
-//! another's word.
+//! made this one or from one that has said its own, only where none
+//! is held for its name, and never for that maker's name from
+//! another, so no machine's way is written over by another's word.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -34,6 +34,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use super::discovery::{Untaken, read_within};
+use crate::share::exchange::Places;
 use crate::store::folders::safe;
 
 /// How often a node reads the ways it holds again, as often as it
@@ -220,6 +221,33 @@ pub struct Said {
     pub at: String,
 }
 
+/// Which machine made this one, as a link that hears ways knows it.
+#[derive(Debug)]
+pub enum Maker {
+    /// The other end's machine.
+    TheOther,
+    /// Another machine, by the name kept of it.
+    Another(String),
+    /// None any end has said, or this node keeps no record of one.
+    Unknown,
+    /// The record of it can't be read, for the reason given.
+    Unread(String),
+}
+
+impl Maker {
+    /// Which machine made this one: the other end's where `made`,
+    /// else as the one record of it under `places` says.
+    #[must_use]
+    pub fn kept(made: bool, places: Option<&Places>) -> Self {
+        match places.map(Places::maker) {
+            _ if made => Self::TheOther,
+            Some(Ok(Some(maker))) => Self::Another(maker),
+            Some(Ok(None)) | None => Self::Unknown,
+            Some(Err(error)) => Self::Unread(error.to_string()),
+        }
+    }
+}
+
 /// One link's passing of ways between this machine and the other end's.
 #[derive(Debug)]
 pub struct Passing {
@@ -343,25 +371,30 @@ impl Passing {
         says
     }
 
-    /// Keeps what the other end, which `made` this machine or didn't,
-    /// `said` as of `now`, the first as many as a node holds, after
-    /// what it said that waited ([`Self::wait`]), and tells the log
-    /// once of each way let go.
-    pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, made: bool) {
+    /// Keeps what the other end `said` as of `now`, this machine made
+    /// by `maker`, the first as many as a node holds, after what it
+    /// said that waited ([`Self::wait`]), and tells the log once of
+    /// each way let go.
+    pub fn hear(&mut self, said: Vec<Said>, now: Timestamp, maker: &Maker) {
         let waited = std::mem::take(&mut self.waiting);
         for said in waited.into_iter().chain(said.into_iter().take(MOST_HELD)) {
-            let Err(why) = self.hear_one(&said, now, made) else {
-                continue;
-            };
-            let line = format!("a way {} said is let go: {why}", self.other);
-            if self.refused.len() < MOST_REFUSED && self.refused.insert(line.clone()) {
-                said!("{line}");
+            if let Err(why) = self.hear_one(&said, now, maker) {
+                self.tell(format!("a way {} said is let go: {why}", self.other));
             }
         }
     }
 
+    /// Tells the log `line` where it wasn't told it over this link,
+    /// the first [`MOST_REFUSED`] such lines.
+    fn tell(&mut self, line: String) {
+        if self.refused.len() < MOST_REFUSED && !self.refused.contains(&line) {
+            said!("{line}");
+            self.refused.insert(line);
+        }
+    }
+
     /// Keeps the one way `said`, or says why it is let go.
-    fn hear_one(&mut self, said: &Said, now: Timestamp, made: bool) -> Result<(), String> {
+    fn hear_one(&mut self, said: &Said, now: Timestamp, maker: &Maker) -> Result<(), String> {
         let way: Way = said.way.parse()?;
         let name = way.machine.clone();
         // This machine's own way is the one it is told, never one heard.
@@ -380,10 +413,30 @@ impl Passing {
             };
             return keep_one(&file, &heard).map_err(written);
         }
-        if !made && !self.vouched(now) {
+        // The maker's way is its own word alone: what lets keys in by
+        // these ways would let in, as the maker, a key said under it.
+        if let Maker::Another(by) = maker
+            && *by == name
+        {
+            return Err(format!(
+                "it is a way to {name}, the machine that made this one, kept only as its own word"
+            ));
+        }
+        if let Maker::Unread(why) = maker {
+            return Err(format!(
+                "it is a way to {name}, passed on while the maker's record can't be read: {why}"
+            ));
+        }
+        if !matches!(maker, Maker::TheOther) && !self.vouched(now) {
             return Err(format!(
                 "it is a way to {name}, and one passed on is kept only from the machine that \
                  made this one or from one that has said its own way over its own link"
+            ));
+        }
+        if matches!(maker, Maker::Unknown) {
+            self.tell(format!(
+                "{} passes ways on while no machine is kept as the one that made this one",
+                self.other
             ));
         }
         let at: Timestamp = (said.at.parse())
