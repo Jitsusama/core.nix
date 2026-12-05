@@ -998,6 +998,20 @@ than this machine's copy are asked for whole, eight at a time and the
 rest each in its turn as one comes, and nothing it sends unasked or
 past 16 MiB is staged. No more than 10,000 of a quest's files wait
 their turn, and one past that is asked once the worker says it again.
+A worker names the hash each piece is staged under, so what it has
+staged here is held to a bound: a first piece under another hash takes
+the place of what was staged of its file, and with 16 of its files
+staged in pieces, a gate's among them, each that no ask awaits now is
+dropped as the next begins, which the node's log says: what a quest
+stopped, a writing taken back, a gate's file refused or an ask lapsed
+left. An ask lapsed whose pieces go so is made again from its start
+in its turn. So a worker's pieces fill no more of this disk than 16
+files, or as many as this machine asks of it at once, none of which is
+ever turned away: 8 files of each quest given it to write, and each
+gate's or outbox's file it says of a quest given it while this
+machine's gates name it. How many gates' files are asked at once has
+no bound yet, and an ask of one never lapses, so a worker the gates
+name can still have this machine stage as many as it names.
 One it says again while pieces of it are staged under another hash
 changed there since, so it is asked again from its start, as a node's
 is; with none staged, the ask already out brings it as it is, and

@@ -436,6 +436,13 @@ const MOST_NESTED: usize = 16;
 /// worker to write as well as read ([`Places::give_to_write`]).
 const WRITES: &[u8] = b"write\n";
 
+/// How many files of a worker's may be staged here in pieces before
+/// each no ask awaits now is dropped ([`Exchange::room_for`]): two
+/// quests' turns of what it wrote. A crossing that ended unfinished
+/// leaves its pieces until the link is made again, so without a bound a
+/// worker that never finishes one could fill this machine's disk.
+const WORKER_CROSSINGS: usize = 16;
+
 /// The largest file a worker given a quest to write may send of it, in
 /// bytes: a quest's record is words, and a worker is held to what this
 /// machine asks of it.
@@ -1174,7 +1181,8 @@ impl Exchange {
     /// should that ask lapse with nothing staged of the file, it is asked
     /// again in its turn ([`Self::ask_in_turn`]), as its answer may have
     /// been refused, where one whose pieces cross under the hash said
-    /// keeps them for a late piece to go on from.
+    /// keeps them for a late piece to go on from, until they are dropped
+    /// to make room ([`Self::room_for`]) and it is asked again as well.
     /// Said under another hash than its pieces cross under, it changed
     /// there since, and the pieces of what it was would go astray and
     /// leave it never asked again: it is asked again from its start, in
@@ -1540,6 +1548,9 @@ impl Exchange {
             self.gate_off_its_hash(id, key);
             return Vec::new();
         };
+        if at == 0 {
+            self.room_for(id, key, hash);
+        }
         match self.pieces.stage(id, key, hash, at, len, &body) {
             Ok(Staged::More(next)) => vec![Say::Want {
                 quest: id.to_owned(),
@@ -3300,7 +3311,8 @@ impl Exchange {
     /// other ask in that time either, and asks for the next of each
     /// quest's in its place. One given up is still waited on, and asked
     /// again only as the other end next says it holds it, as an ask
-    /// unanswered always was.
+    /// unanswered always was, or as its pieces are dropped to make room
+    /// ([`Self::room_for`]).
     fn ask_in_turn(&mut self) -> Vec<Say> {
         self.ask_in_turn_at(Instant::now())
     }
@@ -3528,6 +3540,59 @@ impl Exchange {
             .sum()
     }
 
+    /// Makes room for file `key` of quest `id` to begin crossing from the
+    /// other end, a worker, under `hash`. A worker names the hash each
+    /// piece is staged under, so what was staged of the file under
+    /// another goes. And with [`WORKER_CROSSINGS`] other files staged,
+    /// each that no ask awaits now goes too: what a quest stopped, a
+    /// writing taken back, a gate's file refused or an ask lapsed left.
+    /// So a worker's pieces fill no more of this disk than sixteen
+    /// files, or as many as this machine asks of it at once. An ask
+    /// lapsed whose pieces go so is made again from its start in its
+    /// turn, as no late piece follows what is gone, whether or not each
+    /// went. Room that can't be made is said, and the file begins all
+    /// the same: one this machine asks for is never turned away.
+    fn room_for(&mut self, id: &str, key: &str, hash: &str) {
+        let failed = |error: io::Error| {
+            said!("making room for the pieces of {key} of {id}: {error}");
+        };
+        let others = match self.pieces.begin(id, key, hash) {
+            Ok(others) if others >= WORKER_CROSSINGS => others,
+            Ok(_) => return,
+            Err(error) => return failed(error),
+        };
+        let begun = (id.to_owned(), key.to_owned());
+        let asked = self.wanted.keys().chain(self.gate_wanted.keys());
+        let asked: BTreeSet<String> = asked
+            .chain([&begun])
+            .map(|(quest, key)| Pieces::name_of(quest, key))
+            .collect();
+        let staged = self.pieces.files().unwrap_or_default();
+        let lapsed: Vec<(String, String)> = self
+            .unanswered
+            .iter()
+            .filter(|file| **file != begun)
+            .filter(|(quest, key)| staged.contains(&Pieces::name_of(quest, key)))
+            .cloned()
+            .collect();
+        let dropped = self.pieces.keep_only(&asked);
+        let again = lapsed.len();
+        for file in lapsed {
+            self.unanswered.remove(&file);
+            self.to_want.entry(file.0).or_default().insert(file.1);
+        }
+        match dropped {
+            Ok(0) => {}
+            Ok(dropped) => said!(
+                "{}, a worker, had {others} files staged here in pieces as another began, \
+                 so the {dropped} of them that no ask awaited were dropped, and the \
+                 {again} whose asks had lapsed are asked again from their start",
+                self.other
+            ),
+            Err(error) => failed(error),
+        }
+    }
+
     /// Stages a piece of a file the other end sent, asking for the next,
     /// and takes the file as a whole one once it is whole.
     fn piece(
@@ -3565,6 +3630,9 @@ impl Exchange {
         let body = STANDARD
             .decode(body)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        if at == 0 && self.worker {
+            self.room_for(id, key, hash);
+        }
         match self.pieces.stage(id, key, hash, at, len, &body)? {
             Staged::More(next) => {
                 // The next piece is asked in the same turn as the first,
