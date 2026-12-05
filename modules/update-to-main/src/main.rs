@@ -418,12 +418,6 @@ enum Asking {
     Elsewhere(Vec<(String, String)>),
 }
 
-/// How long the command for a system built elsewhere may run, as the
-/// follower waits on it: long enough to copy a system in. It is asked to
-/// end first (`follow::END_GRACE`), so a copy cut short is taken up again
-/// at the next look where the command's copy resumes path by path.
-const BUILT_ELSEWHERE_WITHIN: Duration = Duration::from_mins(15);
-
 impl Asking {
     /// The system built elsewhere this asks for, if any.
     fn system(&self) -> Option<&str> {
@@ -460,7 +454,7 @@ impl Elsewhere {
         } else if !heads.contains_key(follow::MAIN) {
             follow::no_main()
         } else {
-            match follow::built_elsewhere(said, heads, BUILT_ELSEWHERE_WITHIN) {
+            match follow::built_elsewhere(said, heads, follow::BUILT_ELSEWHERE_WITHIN) {
                 Ok(Some(path)) => match follow::with_system(heads, &path) {
                     Some(at) => {
                         self.unbuilt = None;
