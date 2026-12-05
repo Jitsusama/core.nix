@@ -50,6 +50,43 @@ pub(super) const KIND: &str = "wanted";
 /// second, and a sense said shows within this of the node reading it.
 const GATHERED_EVERY: Duration = Duration::from_secs(1);
 
+/// The fence a cell is judged by for what it may sense.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fence {
+    /// The strictest the node can tell it runs in.
+    Told(Kind),
+    /// None the node can tell, so it is judged as strictly fenced.
+    Untold,
+}
+
+/// The fence the cell of `presence` is judged by: the strictest of what
+/// its presence claims, what its process has `shown` at this look and
+/// the strictest it was ever `seen` in.
+pub(super) fn fenced(presence: &Value, shown: Option<Kind>, seen: Option<Kind>) -> Fence {
+    let _ = (presence, shown, seen);
+    Fence::Told(Kind::None)
+}
+
+/// What the cell at `address`, judged by `fence`, is taken to sense of
+/// what it `asked`.
+pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -> Cell {
+    let _ = (asked, address, open, fence);
+    Cell::default()
+}
+
+/// What each cell among `sessions` running on `here` is taken to sense,
+/// by its session.
+pub(super) fn gathered(
+    sessions: &[Session],
+    here: &str,
+    open: &Open,
+    shown: &BTreeMap<String, Kind>,
+    seen: &BTreeMap<String, Kind>,
+) -> BTreeMap<String, Cell> {
+    let _ = (sessions, here, open, shown, seen);
+    BTreeMap::new()
+}
+
 /// What one cell is taken to sense, and what of its saying isn't taken.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Cell {
@@ -397,11 +434,12 @@ mod tests {
         .expect("a session")
     }
 
-    /// What the cell `address` on skiff, fenced as `fence`, is taken to
-    /// sense of `said`.
+    /// What the cell `address` on skiff, told to run fenced as `fence`,
+    /// is taken to sense of `said`.
     fn taken(address: &str, said: &[&str], fence: Kind) -> Cell {
         let session = cell(address, "skiff", "idle", said);
-        judged(sense::asked(&session.presence), address, &open(), fence)
+        let asked = sense::asked(&session.presence);
+        taken_by(asked, address, &open(), Fence::Told(fence))
     }
 
     fn units(cell: &Cell) -> Vec<String> {
@@ -563,7 +601,7 @@ mod tests {
         assert_eq!(
             sensing.keep(cells, 1),
             [format!(
-                "mycelium: AAAAAA\\nmycelium: BBBBBB senses all senses {TERN}/12 (sense@0)"
+                "mycelium: AAAAAA\\nmycelium... senses {TERN}/12 (sense@0)"
             )],
             "an address is its cell's word, so it can't open a line of its own"
         );
@@ -571,54 +609,246 @@ mod tests {
 
     #[test]
     fn a_cell_is_judged_by_the_strictest_fence_that_can_be_told() {
-        let untold = || Err("its process can't be told".to_owned());
-        for (claimed, shown, seen, judged, what) in [
+        let (none, fence, strict) = (Some(Kind::None), Some(Kind::Fence), Some(Kind::Strict));
+        let unclaimed = json!({});
+        for (presence, shown, seen, judged, what) in [
             (
-                None,
-                Some(Ok(Kind::None)),
-                Ok(Kind::None),
-                Kind::None,
-                "shown unfenced",
+                &unclaimed,
+                none,
+                none,
+                Fence::Told(Kind::None),
+                "shown and seen unfenced",
             ),
             (
+                &unclaimed,
                 None,
-                Some(untold()),
-                Ok(Kind::None),
-                Kind::Strict,
-                "a process not told",
+                none,
+                Fence::Untold,
+                "a process the look didn't tell",
             ),
-            (None, None, untold(), Kind::Strict, "what was seen not told"),
             (
+                &unclaimed,
+                none,
                 None,
-                Some(Ok(Kind::None)),
-                Ok(Kind::Fence),
-                Kind::Fence,
+                Fence::Untold,
+                "what was seen of it not told",
+            ),
+            (
+                &unclaimed,
+                none,
+                fence,
+                Fence::Told(Kind::Fence),
                 "once seen fenced",
             ),
             (
-                None,
-                None,
-                Ok(Kind::Fence),
-                Kind::Fence,
-                "seen fenced since its look",
+                &unclaimed,
+                fence,
+                none,
+                Fence::Told(Kind::Fence),
+                "shown fenced now",
             ),
             (
-                Some(Kind::None),
-                Some(Ok(Kind::Fence)),
-                Ok(Kind::Fence),
-                Kind::Fence,
+                &unclaimed,
+                strict,
+                fence,
+                Fence::Told(Kind::Strict),
+                "the stricter of the two",
+            ),
+            (
+                &json!({"fence": "none"}),
+                fence,
+                fence,
+                Fence::Told(Kind::Fence),
                 "a claim of less",
             ),
             (
-                Some(Kind::Strict),
-                Some(Ok(Kind::None)),
-                Ok(Kind::None),
-                Kind::Strict,
+                &json!({"fence": "strict"}),
+                none,
+                none,
+                Fence::Told(Kind::Strict),
                 "a claim of more",
             ),
+            (
+                &json!({"fence": null}),
+                none,
+                none,
+                Fence::Told(Kind::None),
+                "no claim",
+            ),
+            (
+                &json!({"fence": "moat"}),
+                none,
+                none,
+                Fence::Untold,
+                "a claim of no fence known",
+            ),
+            (
+                &json!({"fence": 7}),
+                none,
+                none,
+                Fence::Untold,
+                "a claim that is no word",
+            ),
         ] {
-            assert_eq!(strictest(claimed, shown, seen), judged, "{what}");
+            assert_eq!(fenced(presence, shown, seen), judged, "{what}");
         }
+    }
+
+    #[test]
+    fn a_cell_the_look_doesnt_tell_senses_only_what_is_open_to_every_cell() {
+        let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let sessions = [
+            cell("AAAAAA", "skiff", "idle", &both),
+            cell("BBBBBB", "skiff", "idle", &both),
+            cell("CCCCCC", "skiff", "busy", &both),
+            cell("DDDDDD", "skiff", "idle", &both),
+            cell("EEEEEE", "tern", "idle", &both),
+        ];
+        let told = |sessions: &[(&str, Kind)]| -> BTreeMap<String, Kind> {
+            sessions
+                .iter()
+                .map(|(session, kind)| ((*session).to_owned(), *kind))
+                .collect()
+        };
+        // The look tells every session but `bbbbbb`, which it never
+        // looked at; what was seen leaves out `dddddd`, and has `cccccc`
+        // fenced once though it shows none now.
+        let shown = told(&[
+            ("aaaaaa", Kind::None),
+            ("cccccc", Kind::None),
+            ("dddddd", Kind::None),
+            ("eeeeee", Kind::None),
+        ]);
+        let seen = told(&[
+            ("aaaaaa", Kind::None),
+            ("bbbbbb", Kind::None),
+            ("cccccc", Kind::Fence),
+            ("eeeeee", Kind::None),
+        ]);
+        let cells = gathered(&sessions, "skiff", &open(), &shown, &seen);
+        let sensed: Vec<(&str, Vec<String>)> = cells
+            .iter()
+            .map(|(session, cell)| (&session[..], units(cell)))
+            .collect();
+        assert_eq!(
+            sensed,
+            [
+                ("aaaaaa", vec![format!("{TERN}/12"), format!("{SKIFF}/3")]),
+                ("bbbbbb", vec![format!("{TERN}/12")]),
+                ("cccccc", vec![format!("{TERN}/12")]),
+                ("dddddd", vec![format!("{TERN}/12")]),
+            ],
+            "only a cell shown and seen unfenced senses what is open to the unfenced alone"
+        );
+        assert_eq!(
+            cells["bbbbbb"].refused,
+            [Refused {
+                id: "sense@1".to_owned(),
+                why: format!(
+                    "{SKIFF}/3 isn't open on this machine to a cell whose fence can't be told"
+                ),
+            }],
+            "a cell never looked at is refused it, and told its fence wasn't told"
+        );
+        assert_eq!(
+            cells["aaaaaa"].address, "AAAAAA",
+            "a cell keeps its address"
+        );
+    }
+
+    #[test]
+    fn a_sense_said_anew_under_its_id_is_said_lowered_and_taken() {
+        let sensing = Sensing::at(None);
+        let cells = |said: &[&str]| {
+            BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", said, Kind::None))])
+        };
+        let (twelve, thirteen) = (format!("{TERN}/12"), format!("{TERN}/13"));
+        sensing.keep(cells(&[&twelve, &format!("{SKIFF}/3")]), 1);
+        assert_eq!(
+            sensing.keep(cells(&[&thirteen, &format!("{SKIFF}/3")]), 2),
+            [
+                format!("mycelium: AAAAAA no longer senses {twelve} (sense@0)"),
+                format!("mycelium: AAAAAA senses {thirteen} (sense@0)"),
+            ],
+            "the sense its id named before is said gone, the other standing unsaid"
+        );
+        assert_eq!(
+            sensing.keep(cells(&[&thirteen]), 3),
+            [format!(
+                "mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"
+            )],
+            "and one sense lowered of two is said gone while its cell stays"
+        );
+        assert_eq!(
+            sensing.records().keys().collect::<Vec<_>>(),
+            [&format!("wanted:{thirteen}")],
+            "the cover holding what stands"
+        );
+    }
+
+    #[test]
+    fn a_cells_address_is_said_no_longer_than_its_bound() {
+        let sensing = Sensing::at(None);
+        let address = "A".repeat(10_000);
+        let cells = BTreeMap::from([(
+            "aaaaaa".to_owned(),
+            taken(&address, &[&format!("{TERN}/12")], Kind::None),
+        )]);
+        assert_eq!(
+            sensing.keep(cells, 1),
+            [format!(
+                "mycelium: {}... senses {TERN}/12 (sense@0)",
+                "A".repeat(16)
+            )],
+            "an address is its cell's word, so it can't make a line long"
+        );
+    }
+
+    #[test]
+    fn a_cell_changing_its_senses_too_often_is_held_as_it_was() {
+        let sensing = Sensing::at(None);
+        let cells = |change: usize| {
+            let said = format!("{TERN}/{change}");
+            BTreeMap::from([("aaaaaa".to_owned(), taken("AAAAAA", &[&said], Kind::None))])
+        };
+        let held = "mycelium: the senses of AAAAAA change too often to take, so they stand as \
+                    they were for a minute";
+        let began = 1_000_000;
+        let (mut said, mut changes) = (0, 0);
+        let stood = loop {
+            let lines = sensing.keep(cells(changes), began);
+            if lines == [held] {
+                break changes - 1;
+            }
+            said += lines.len();
+            changes += 1;
+            assert!(
+                changes < 1_000,
+                "a cell is held before it says a thousand changes"
+            );
+        };
+        assert!(
+            (90..=96).contains(&said),
+            "a cell's senses say at most 96 lines in a minute, and {said} were said"
+        );
+        assert_eq!(
+            sensing.records().keys().collect::<Vec<_>>(),
+            [&format!("wanted:{TERN}/{stood}")],
+            "what it sensed before the change that wasn't taken still stands"
+        );
+        assert_eq!(
+            sensing.keep(cells(changes + 1), began + 59_999),
+            [""; 0],
+            "that it is held is said once, and nothing more within the minute"
+        );
+        assert_eq!(
+            sensing.keep(cells(changes + 1), began + 60_000),
+            [
+                format!("mycelium: AAAAAA no longer senses {TERN}/{stood} (sense@0)"),
+                format!("mycelium: AAAAAA senses {TERN}/{} (sense@0)", changes + 1),
+            ],
+            "and its change is taken once the minute turns"
+        );
     }
 
     #[tokio::test]
@@ -640,6 +870,9 @@ mod tests {
             "a cell whose process can't be told senses only what is open to every cell, \
              and a cell elsewhere isn't gathered"
         );
+        shared.gather_senses_once(&open).await;
+        let again = daemon::Holds::records(&shared, KIND).expect("the node holds the kind");
+        assert_eq!(again, held, "and it is judged the same at every gathering");
         assert!(
             daemon::Holds::told(&shared, KIND).is_some(),
             "and the kind is one its watchers are told of"
@@ -648,5 +881,41 @@ mod tests {
             crate::node::HOLDS.contains(&KIND),
             "nor may a served file take the kind"
         );
+    }
+
+    #[tokio::test]
+    async fn a_node_gathers_again_as_its_sessions_move() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let mut told = shared.sensing.told();
+        let moved = |sessions: Vec<Session>| {
+            shared.lock().state.set_sessions(sessions);
+            shared.said.sessions.send_modify(|said| *said += 1);
+        };
+        moved(vec![cell("AAAAAA", "skiff", "idle", &[TERN])]);
+        let gathering = tokio::spawn(shared.clone().gather_senses());
+        let within = Duration::from_secs(5);
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(
+            matches!(gathered, Ok(Ok(()))),
+            "its table read, the node gathers as it starts: {gathered:?}"
+        );
+        assert_eq!(
+            shared.sensing.records().keys().collect::<Vec<_>>(),
+            [&format!("wanted:{TERN}")],
+            "what its cell senses is held"
+        );
+        moved(Vec::new());
+        let gathered = tokio::time::timeout(within, told.changed()).await;
+        assert!(
+            matches!(gathered, Ok(Ok(()))),
+            "and again once its sessions move: {gathered:?}"
+        );
+        assert_eq!(
+            shared.sensing.records(),
+            BTreeMap::new(),
+            "a cell gone senses nothing"
+        );
+        gathering.abort();
     }
 }
