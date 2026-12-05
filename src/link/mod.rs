@@ -1623,7 +1623,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// heard ahead of that run and of the shares and facts before it: a
 /// steer, what the other end says of its sessions and its answers
 /// ([`jumps_shares`]), and what its link says by itself, the talks it
-/// follows and the carries its machine tells of.
+/// follows, the carries its machine tells of and the lend it hands.
 ///
 /// A run an agent asked on a machine taking a quest's scratch waits
 /// for every share said before it, and until this was weighed a steer
@@ -1641,21 +1641,27 @@ const fn heard_ahead(frame: &Frame) -> bool {
 /// itself, in no order an asker gave: the carries as they change,
 /// which stood behind a kept run often enough to hold every steer
 /// behind it (our council on #963), and the talks as the link opens,
-/// before any run is said over it.
+/// before any run is said over it. A lend is handed as the link comes
+/// up, every ten minutes after and within a minute of a cut
+/// ([`hands`]), so where shares take minutes one stands behind a kept
+/// run as a matter of course, and it held every steer behind it as
+/// the carries had. Hearing it gives this machine's node the lend,
+/// of which a run reads nothing, and each is heard in the order it
+/// was handed.
 ///
 /// Every other ask follows the run, and nothing passes a run that
 /// doesn't pass the shares before it. What stops it must find it
 /// begun, and an update restarts the link the run would answer over.
-/// A take, an end, a lend and what a machine hands another wait out
-/// the shares said before them whether a run is kept there or not, a
-/// person's end and the hand a link says by itself every ten minutes
-/// among them, so a run kept before one costs it nothing more; which
-/// of them may pass shares is not this rule's to say.
+/// A take, an end and a lend pass the shares said before them where
+/// no run is kept there ([`heard_ahead`]). Behind one kept they wait
+/// those shares out with it, and so does what is said after them, a
+/// person's end among them: each is asked as a run is, and whether
+/// its asker meant it to follow the run can't be told here.
 const fn passes_a_run(frame: &Frame) -> bool {
     jumps_shares(frame)
         || matches!(
             frame,
-            Frame::Steer { .. } | Frame::Follow { .. } | Frame::Carries { .. }
+            Frame::Steer { .. } | Frame::Follow { .. } | Frame::Carries { .. } | Frame::Hands(_)
         )
 }
 

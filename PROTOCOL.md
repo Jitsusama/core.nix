@@ -599,12 +599,13 @@ same code, each line a JSON value:
    is passed. Where it is that first frame and a `Share` is said
    before it, the first after it that is no `Share`, `Machine`, `Run`,
    `Unrun` or `Unlend` goes ahead of them all if it is a `Steer`, a
-   `Follow`, a `Carries` or what the sending end says of its sessions
-   and its answers: a run begins no session a steer could be to, a
-   steer is written for its session to read in its own time whoever
-   asks it, a link says its `Follow` and `Carries` by itself, and a
-   `Started` kept waiting is given up on. A `Run` with no `Share`
-   before it is taken in its turn. Every other ask follows the `Run`, as the
+   `Follow`, a `Carries`, a `Hands` or what the sending end says of
+   its sessions and its answers: a run begins no session a steer could
+   be to, a steer is written for its session to read in its own time
+   whoever asks it, a link says its `Follow`, its `Carries` and its
+   `Hands` by itself, and a `Started` kept waiting is given up on. A
+   `Run` with no `Share` before it is taken in its turn. Every other
+   ask follows the `Run`, as the
    `Unrun` that stops it does though it is looked past, and nothing
    passes the first `Machine` an end says, nor a later one while a
    worker refuses what that end asks, as above. Between
