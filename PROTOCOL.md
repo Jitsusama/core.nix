@@ -7792,11 +7792,16 @@ for its reader to ask whoever owns the quest. A later node may keep
 one for a reason not listed here, which a reader takes as kept all
 the same. An ask is refused, `{"Err": why}`, for a quest this node's
 store doesn't hold, for a document the quest's hypha doesn't name,
-and for one that isn't text. One the node can't answer now is refused
-as one to ask again, and never as a quest or a document that isn't
-there: where the store can't be read, where the store holds the quest
-and the index doesn't, as while its first look is under way, and
-where no turn to read came within ten seconds. These are the terms a
+and for one that isn't text, as one written two bytes a letter isn't.
+One the node can't answer now is refused as one to ask again, each in
+words ending `ask again`, and never as a quest or a document that
+isn't there: where the store can't be read, as where a document its
+hypha names isn't this account's to open; where the store holds the
+quest and the index doesn't, as while its first look is under way;
+where no turn to read came within ten seconds; and where the read
+didn't end within ten more. A quest the index never holds, as one
+past the most it holds, or one asked for in another case of a store
+that folds case, is answered so each time. These are the terms a
 document is sent on (ISXEG8, 1 December), which hold for every way
 one is asked for:
 
@@ -7810,12 +7815,16 @@ one is asked for:
 - A quest whose README's front matter says `documents: home` keeps
   its documents home: whatever is asked of it, a document it names or
   not, is answered `{"Kept": "Home"}` with its record alone. The
-  front matter is read as the index reads it. A mark misspelt is a
-  mark still, so any word said for `documents`, in any case, keeps
-  them; only a quest that says none, or null, sends them. So does a
-  README whose front matter doesn't close in its first 1 MiB, and one
-  that holds nothing, as one caught being written does, since what
-  either would have said can't be known.
+  front matter is found where the index finds it, and the mark is
+  looked for in each of its lines as written, through no reader of
+  YAML, which would pass over a key written another way than it
+  expects. A mark misspelt, quoted, set in, in any case or said on
+  the line below its key is a mark still, so any word said for
+  `documents` keeps them; only a quest that says none, or null, sends
+  them. So does a README whose front matter doesn't close in its
+  first 1 MiB, one that holds nothing, as one caught being written
+  does, and one written two bytes a letter, since what each would
+  have said can't be known.
 - A document that holds anything shaped like a token isn't sent: one
   whose file's name says it holds a secret, as a carry judges a
   handover's files ([Carrying a Quest](#carrying-a-quest)), such as
@@ -7826,7 +7835,7 @@ one is asked for:
 - The node's log says who asked for which document of which quest and
   how it was answered, and never a word of what the document holds:
   one line an ask, the same line said once a minute however often it
-  is asked. It names a quest only where the store holds it, and a
+  is asked. It names a quest only where the index holds it, and a
   document only where the hypha names it, so nothing an asker made up
   is written there. A kept token is said by its shape, in the node's
   own words. A client of the node's own socket is named as the kernel
@@ -7844,7 +7853,10 @@ however it was written:
   `xox`, a letter, `-` and ten or more; `AKIA` or `ASIA` and sixteen
   or more capitals and digits; `AIza` and thirty-five or more;
   `ya29.`, `glpat-` or `pypi-` and twenty or more;
-  `AGE-SECRET-KEY-1` and twenty or more capitals and digits;
+  `AGE-SECRET-KEY-1` and twenty or more capitals and digits; `ghp_`,
+  `gho_`, `ghu_`, `ghs_`, `ghr_` or `npm_` and thirty-six or more
+  letters and digits, `hf_` and thirty-four, `github_pat_` and
+  twenty-two, none needing a digit;
 - a signed web token: two runs of ten or more each beginning `eyJ`,
   a `.` between them;
 - what a request's header carries, at a word's start: the word
@@ -7852,8 +7864,9 @@ however it was written:
   unbroken with a digit among them; or the word `basic`, a space, and
   twenty or more letters, digits, `+`, `/` and `=`;
 - a web address carrying a password, `://name:word@` with a name or
-  none, or carrying for its name twenty or more unbroken with a letter
-  and a digit among them.
+  none, the password holding anything but a blank, a `/` and an `@`,
+  or carrying for its name twenty or more unbroken with a letter and
+  a digit among them.
 
 A commit's id, a checksum and a store's path standing alone are none
 of these, so a plan that names them is sent. One joined to a word by
@@ -7868,8 +7881,9 @@ quest that holds such things is marked to keep its documents home.
 A document is read on a thread of its own, four at once and the rest
 in their turn, after the store is looked at as a get of the kind
 looks at it. A turn is held until its read ends, whoever still waits
-for it, and an ask that finds none within ten seconds is told to ask
-again, so a store that stops answering holds four threads and no
+for it. An ask that finds none within ten seconds is told to ask
+again, and so is one whose read hasn't ended ten seconds after its
+turn came, so a store that stops answering holds four threads and no
 asker.
 
 ## A Held Session
