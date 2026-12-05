@@ -1858,6 +1858,181 @@ mod tests {
             matches!(said.as_slice(), [line] if line.starts_with("the link to skiff")),
             "the one line said names the link: {said:?}"
         );
+        // Our council on #796 (its third round, F22): the line read as
+        // one link's trouble, though the ask that never came back is the
+        // node's, every link of it sends at the person's rate while it
+        // is out, and nothing said where to look.
+        assert!(
+            said.iter()
+                .all(|line| line.contains("every link") && line.contains("mark, seen and call")),
+            "the line says it is the node's and what the pace asks: {said:?}"
+        );
+    }
+
+    // Our council on #796 (its second round, F27): the line was said
+    // once in a link's life, so a pace given up on anew once its file
+    // named another way went unsaid for as long as the link stood. Our
+    // council on the first fix of that (F27): kept to once an hour
+    // whatever was told, the way named minutes after the line was read,
+    // which hung as the first did, went as unsaid.
+    #[tokio::test(start_paused = true)]
+    async fn a_pace_told_another_way_and_given_up_on_again_is_said_again() {
+        /// What `outbox` gives next once its pace has answered and the
+        /// time it said is waited out. The guard is against a hang.
+        async fn given_once_waited_out(outbox: &mut Outbox) -> Next {
+            let guard = std::time::Instant::now() + GUARD;
+            loop {
+                if let Some(next) = given(outbox) {
+                    return next;
+                }
+                if matches!(outbox.first, First::Goes(_)) {
+                    tokio::time::advance(Duration::from_secs(60)).await;
+                }
+                assert!(
+                    std::time::Instant::now() < guard,
+                    "the pace never let what waits go"
+                );
+                tokio::task::yield_now().await;
+            }
+        }
+        /// What `outbox` gives next once the pace asked of it, which
+        /// says through `asking` that it was, is given up on and what
+        /// it then owes is waited out.
+        async fn given_up_and_waited_out(
+            outbox: &mut Outbox,
+            asking: &std::sync::mpsc::Receiver<()>,
+        ) -> Next {
+            assert_eq!(given(outbox), None, "the share waits on its pace");
+            asking
+                .recv_timeout(GUARD)
+                .expect("the pace asks after the person");
+            tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+            given_once_waited_out(outbox).await
+        }
+        let rates = Rates {
+            here: u64::MAX,
+            away: None,
+        };
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_first, ended) = std::sync::mpsc::channel();
+        let pace = Arc::new(Pace::new(rates, Box::new(NeverAnswers { asked, ended })));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        assert_eq!(
+            given_up_and_waited_out(&mut outbox, &asking).await,
+            Next::Goes(piece("a", 0, "abcd"))
+        );
+        // The next piece is answered on what the pace last learned,
+        // the ask that never came back still out: nothing more is
+        // given up on, so nothing more is said.
+        outbox.keep(piece("a", 4, "efgh"));
+        assert_eq!(
+            given_once_waited_out(&mut outbox).await,
+            Next::Goes(piece("a", 4, "efgh"))
+        );
+        assert_eq!(crate::lines::said().len(), 1, "the first is said");
+
+        // Told another way that never answers, minutes after the line
+        // was said, and given up on.
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_second, ended) = std::sync::mpsc::channel();
+        pace.retold(rates, Box::new(NeverAnswers { asked, ended }));
+        outbox.keep(piece("a", 8, "ijkl"));
+        assert_eq!(
+            given_up_and_waited_out(&mut outbox, &asking).await,
+            Next::Goes(piece("a", 8, "ijkl"))
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(
+                said.as_slice(),
+                [_, again] if again.starts_with("the link to skiff wasn't told")
+            ),
+            "the way told since the line was said is given up on, and said: {said:?}"
+        );
+    }
+
+    // Our council on the pace's keeping of that line (F20, F21): an
+    // ask of the way before, given up on once the settings told
+    // another, was said as trouble of the way just told, and that way's
+    // own give-up then went unsaid for an hour; and no test had a
+    // give-up go unsaid, so nothing held a link to asking the pace
+    // whether it is said.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_of_the_way_before_given_up_on_once_told_another_goes_unsaid() {
+        let rates = Rates {
+            here: u64::MAX,
+            away: None,
+        };
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_before, ended) = std::sync::mpsc::channel();
+        let pace = Arc::new(Pace::new(rates, Box::new(NeverAnswers { asked, ended })));
+        let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+        outbox.keep(piece("a", 0, "abcd"));
+        assert_eq!(given(&mut outbox), None, "the piece waits on its pace");
+        asking
+            .recv_timeout(GUARD)
+            .expect("the pace asks after the person");
+        let (asked, asking) = std::sync::mpsc::channel();
+        let (_since, ended) = std::sync::mpsc::channel();
+        pace.retold(rates, Box::new(NeverAnswers { asked, ended }));
+        tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+        assert_eq!(
+            given_once_answered(&mut outbox).await,
+            Next::Goes(piece("a", 0, "abcd")),
+            "the piece goes once its ask has been out too long"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said.is_empty(),
+            "nothing waits on the way before, so giving up on it isn't said: {said:?}"
+        );
+
+        // The way told since never answers either, and that is said.
+        outbox.keep(piece("a", 4, "efgh"));
+        assert_eq!(
+            given_up_on(&mut outbox, &asking).await,
+            Next::Goes(piece("a", 4, "efgh"))
+        );
+        let said = crate::lines::said();
+        assert!(
+            matches!(said.as_slice(), [line] if line.starts_with("the link to skiff wasn't told")),
+            "the way told since is given up on, and said: {said:?}"
+        );
+    }
+
+    // The same finding (F20), for the two places a link gives up on an
+    // ask whose file went with an ask of the other end's: as it next
+    // looks, and once it has ended.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_of_the_way_before_whose_file_has_gone_is_given_up_on_unsaid() {
+        // A byte a minute: a piece of four bytes owes the next four
+        // minutes.
+        let rates = Rates {
+            here: 1,
+            away: None,
+        };
+        for ended_first in [false, true] {
+            let (asked, asking) = std::sync::mpsc::channel();
+            let (_before, ended) = std::sync::mpsc::channel();
+            let pace = Arc::new(Pace::new(rates, Box::new(NeverAnswers { asked, ended })));
+            let mut outbox = Outbox::new(Some(Arc::clone(&pace)), OTHER);
+            gone_with_an_ask(&mut outbox, &asking);
+            pace.retold(rates, Box::new(There));
+            if ended_first {
+                drop(outbox);
+                tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+            } else {
+                tokio::time::advance(PACE_ANSWERS_WITHIN + Duration::from_secs(1)).await;
+                assert_eq!(given(&mut outbox), None, "nothing waits to go");
+            }
+            counted_by(&pace).await;
+            let said = crate::lines::said();
+            assert!(
+                said.is_empty(),
+                "the piece is counted and nothing said, the link ended {ended_first}: {said:?}"
+            );
+        }
     }
 
     // KP0L6A's ruling of 4 December 2026, on what the rounds above
