@@ -418,7 +418,8 @@ impl Failed {
 
     /// The same failure with GitHub's own `message` after why, where it
     /// sent one.
-    fn saying(mut self, message: Option<&str>) -> Self {
+    #[must_use]
+    pub fn saying(mut self, message: Option<&str>) -> Self {
         if let Some(message) = message {
             self.why.push_str(": ");
             self.why.push_str(message);
@@ -429,8 +430,11 @@ impl Failed {
     /// Why in repos' own words alone, without the message GitHub sent:
     /// for a place that keeps what it's told, as a journal, where a
     /// stranger's sentence has no business.
+    ///
+    /// `why` is open to its holder, so one that was since cut short of
+    /// repos' own words is said as it stands rather than cut again.
     pub fn plainly(&self) -> &str {
-        &self.why[..self.own]
+        self.why.get(..self.own).unwrap_or(&self.why)
     }
 }
 

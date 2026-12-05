@@ -125,6 +125,13 @@ fn github_s_own_message_follows_why_and_is_left_out_said_plainly() {
     );
     let unreachable = Failed::from("can't reach GitHub: timed out".to_owned());
     assert_eq!(unreachable.plainly(), "can't reach GitHub: timed out");
+    let mut cut = failed;
+    cut.why.truncate(6);
+    assert_eq!(
+        cut.plainly(),
+        "GitHub",
+        "a why cut short is said as it stands"
+    );
 }
 
 #[test]
