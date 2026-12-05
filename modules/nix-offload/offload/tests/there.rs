@@ -6821,6 +6821,80 @@ fn subtests_that_passed_at_a_commit_arent_run_again_and_their_pictures_come_from
     assert_eq!(builds(), 4, "a change is run");
 }
 
+#[test]
+fn subtests_built_here_read_the_tree_as_git_tracks_it_and_a_query_keeps_no_pass() {
+    // #8162's review, F9 and F11. On 5 December a room's checkout held a
+    // file monitor's socket in `.git`, and getFlake's copy of the bare
+    // folder refused it. A folder asked for with a query of its own may
+    // name another commit, so nothing it builds is kept at the tree's.
+    let changed = Changed::new();
+    let built = changed.folder.path().join("built");
+    fs::create_dir(&built).unwrap();
+    let nix = format!(
+        "#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/nix-calls\"\necho {}\n",
+        built.display()
+    );
+    executable(&changed.bin.join("nix"), &nix);
+    let nowhere = changed.folder.path().join("nowhere");
+    fs::create_dir(&nowhere).unwrap();
+    let subtests = |flake: &str, out: &str| {
+        there_command(&changed.bin, &nowhere, changed.folder.path())
+            .args(["--here", "--out"])
+            .arg(changed.folder.path().join(out))
+            .args(["--apply", "subtests: subtests { words = [ \"a\" ]; }"])
+            .args([flake, "legacyPackages.x.subtests"])
+            .output()
+            .unwrap()
+    };
+    let builds = || -> Vec<String> {
+        fs::read_to_string(changed.bin.join("nix-calls"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|call| call.starts_with("build "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let tree = changed.tree.display().to_string();
+
+    let ran = subtests(&tree, "first");
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let calls = builds();
+    assert!(
+        calls.len() == 1 && calls[0].contains("(builtins.getFlake \"git+file://"),
+        "the tree wasn't named to getFlake as git tracks it: {calls:?}"
+    );
+    let kept = changed.kept_at(&changed.head).len();
+    assert_eq!(
+        kept, 1,
+        "the subtests' pass wasn't kept at the tree's commit"
+    );
+
+    let asked = format!("{tree}?rev={}", changed.head);
+    for out in ["second", "third"] {
+        let ran = subtests(&asked, out);
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        assert!(
+            !String::from_utf8_lossy(&ran.stderr).contains("already"),
+            "a folder asked for with a query took the tree's pass: {ran:?}"
+        );
+    }
+    let calls = builds();
+    assert_eq!(
+        calls.len(),
+        3,
+        "a query's run wasn't built each time: {calls:?}"
+    );
+    assert!(
+        calls[2].contains(&format!("(builtins.getFlake \"{asked}\")")),
+        "a folder asked for with a query wasn't named as it was written: {calls:?}"
+    );
+    assert_eq!(
+        changed.kept_at(&changed.head).len(),
+        kept,
+        "what a query built was kept as passed at the tree's commit"
+    );
+}
+
 /// An output unpacked with the store's modes leaves the folder writable, so
 /// the next run can unpack into it: on 6 November a run that took no
 /// pictures left its folder read-only, and the next into it passed its
