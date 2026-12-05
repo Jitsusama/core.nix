@@ -4,7 +4,13 @@
   row it let go once more, no other twice, and begins nothing again; a list after one that more
   than fills a frame isn't worked out; a run asked again mid-run asks no second frame; one whose
   launcher shut or left home between frames wraps nothing more and says the rest was left; one
-  a row threw in, or whose frame ran at once, leaves the next ask a run of its own; and a run
-  says its rows and frames, of how many owed where a key read the rest first, and where each
-  frame ran
+  a row threw in, or whose frame ran at once, leaves the next ask a run of its own; one whose
+  rows stay owed however often they're wrapped stops past its bound and says so; a turn is
+  run once between the frame the launcher draws next and the fallback beside it, which runs
+  every turn where no frame is drawn, an opening's first too where home is drawn already, as
+  a kept one's is by its fill, and none before the first frame of an opening not yet drawn;
+  a run for Agents shown wraps the closed orchestrators' rows and not the top level's; a
+  session is held by its address only where that's a string; and a run says its rows and
+  frames, of how many owed where a key read the rest first, which turns no frame was drawn
+  for, where each ran, and how the launcher stood as it was asked
 ''

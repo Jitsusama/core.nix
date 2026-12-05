@@ -4530,6 +4530,21 @@ fn built_elsewhere(world: &World, commit: &str) -> PathBuf {
     system
 }
 
+/// A world trusting the builder's key, switched to main's first commit
+/// built here: the world, that commit and the system it runs.
+fn switched_trusting_a_builder() -> (World, String, PathBuf) {
+    let mut world = World::new();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let first = world.signed("first");
+    let ran = world.system(&first);
+    assert_eq!(
+        world.update().1,
+        done(&first),
+        "main's first commit didn't switch"
+    );
+    (world, first, ran)
+}
+
 /// An ask naming a system a trusted key signed, built from a commit of
 /// main past the one the machine last switched to, switches to it,
 /// fetching no input and building nothing, rooted as a build is; that
@@ -4537,15 +4552,7 @@ fn built_elsewhere(world: &World, commit: &str) -> PathBuf {
 /// finds the system running and switches nothing.
 #[test]
 fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, _, _) = switched_trusting_a_builder();
     let (builds, fetched) = (world.builds(), world.read("fetched"));
     let claimed = world.signed("claimed");
     let system = built_elsewhere(&world, &claimed);
@@ -4596,15 +4603,7 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
 /// signed every older one, and every machine's.
 #[test]
 fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_newer() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    let ran = world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, first, ran) = switched_trusting_a_builder();
     let second = world.signed("second");
     let system = world.system("elsewhere");
     let path = system.display().to_string();
@@ -4677,13 +4676,26 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
         done(&second),
         "this machine's system from a newer commit wasn't switched to"
     );
-    // Back past what runs now, though no generation names it.
+    // Back past what runs now, though no generation names it: no newer,
+    // as a system at main's folder head is once a person's update took
+    // main past it, so it isn't one of the system itself, which the
+    // follower would tell as taking nothing.
     let older = world.root.join("systems/older");
     fs::rename(&ran, &older).unwrap();
     fs::write(older.join("built-from"), &first).unwrap();
     let older_path = older.display().to_string();
     let now = world.running();
-    refuses_the_built(&world, &first, &older_path, "doesn't descend from", &now);
+    let no_newer = refused_the_built(
+        &world,
+        &first,
+        &older_path,
+        "which what this machine runs descends from, so it isn't newer",
+        &now,
+    );
+    assert!(
+        !no_newer.starts_with(update::NOT_TAKEN),
+        "a system older than what runs opens as one of the system itself: {no_newer}"
+    );
     assert!(
         !world.config.behind_file().exists(),
         "a system built elsewhere marked the machine behind"
@@ -4696,15 +4708,7 @@ fn a_system_built_elsewhere_is_refused_unless_it_says_it_is_this_machines_and_ne
 /// running.
 #[test]
 fn a_built_systems_switch_cut_off_and_asked_again_moves_the_floor() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    let ran = world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
+    let (world, _, ran) = switched_trusting_a_builder();
     let second = world.signed("second");
     let system = built_elsewhere(&world, &second);
     let path = system.display().to_string();
@@ -4773,22 +4777,86 @@ fn a_built_system_says_its_followed_inputs_and_is_held_to_them() {
         "the next update didn't find what the system says running: {next:?}"
     );
     assert_eq!(world.builds(), builds, "the next update built main here");
+    // From a main commit older than what runs, with a core newer than it
+    // follows: newer in its input, so it stays one of the system itself,
+    // told if it goes on, rather than no newer.
+    let newest = world.core_commit("newest", true);
+    let behind = world.system("behind");
+    fs::write(behind.join("built-from"), &first).unwrap();
+    fs::write(
+        behind.join("built-with"),
+        format!(r#"{{"core":"{newest}"}}"#),
+    )
+    .unwrap();
+    let now = world.running();
+    let behind = behind.display().to_string();
+    refuses_the_built(&world, &first, &behind, "doesn't descend from", &now);
+}
+
+/// On a hosted main, once a person's update took main's head past the
+/// folder's last change, the follower's system from that change is no
+/// newer than what runs, so it isn't told as one the machine didn't take.
+#[test]
+fn a_hosted_system_from_the_folder_head_behind_what_runs_is_no_newer() {
+    let mut world = unfetchable();
+    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
+    let folder = world.hosted_commit("folder", None);
+    let head = world.unsigned("outside the folder");
+    world.answer();
+    world.system(&head);
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "main's head wasn't switched to"
+    );
+    let ran = world.running();
+    let path = built_elsewhere(&world, &folder).display().to_string();
+    let said = refused_the_built(&world, &folder, &path, "so it isn't newer", &ran);
+    assert!(
+        !said.starts_with(update::NOT_TAKEN),
+        "a system at the folder head behind what runs opens as one of the system itself: {said}"
+    );
+}
+
+/// A system from a commit main was taken back to, past what runs, stays
+/// one of the system itself: main dropped what runs, and nothing lifts
+/// that while main stays there.
+#[test]
+fn a_built_system_from_a_main_taken_back_stays_one_of_the_system() {
+    let (world, first, _) = switched_trusting_a_builder();
+    let second = world.signed("second");
+    world.system(&second);
+    assert_eq!(
+        world.update().1,
+        done(&second),
+        "main's second commit didn't switch"
+    );
+    let ran = world.running();
+    git(&world.origin, &["update-ref", "refs/heads/main", &first]);
+    let path = built_elsewhere(&world, &first).display().to_string();
+    refuses_the_built(&world, &first, &path, "doesn't descend from", &ran);
+}
+
+/// A system built elsewhere that changes what boots, on a machine with a
+/// boot check, is refused as one of the system itself: each system after
+/// it changes what boots too, and the follower never builds here in its
+/// place, so it's what the follower tells after an hour.
+#[test]
+fn a_built_system_that_changes_what_boots_is_refused_as_one_of_the_system() {
+    let (mut world, _, ran) = switched_trusting_a_builder();
+    let second = world.signed("second");
+    a_new_initrd(&mut world, &second, "exit 0");
+    let system = built_elsewhere(&world, &second);
+    fs::write(system.join("initrd"), "three").unwrap();
+    let path = system.display().to_string();
+    refuses_the_built(&world, &second, &path, "changes what boots", &ran);
 }
 
 /// A hold asked while a system built elsewhere waits for quiet refuses its
 /// switch, as one asked before the ask does: the wait can last an hour.
 #[test]
 fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
-    let mut world = World::new();
-    world.config.trusted_builders = vec![BUILDER_KEY.to_owned()];
-    let first = world.signed("first");
-    world.system(&first);
-    assert_eq!(
-        world.update().1,
-        done(&first),
-        "main's first commit didn't switch"
-    );
-    let ran = world.running();
+    let (mut world, _, ran) = switched_trusting_a_builder();
     held::ask(
         &world.config,
         &format!("hold {}", "0".repeat(40)),
@@ -4840,7 +4908,8 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
 }
 
 /// `refuses_the_built` for a refusal that isn't of the system itself, as
-/// for a hold, which a follower never tells as one: what it said.
+/// for a hold, which a follower never tells as one, or a system no newer
+/// than what runs: what it said.
 fn refused_the_built(world: &World, own: &str, path: &str, why: &str, running: &Path) -> String {
     let builds = world.builds();
     let Line::Refused { why: said, .. } = asked_at(world, &[("self", own), ("system", path)])
