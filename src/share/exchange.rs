@@ -5272,18 +5272,30 @@ impl Exchange {
     /// as this end hears them now: the quests of them marked as taken
     /// from it for a carry, each with its handover as the one scratch
     /// folder shared where that end shares it. One not marked is said
-    /// so once a link where this `says` ([`Self::refuse_stray`]).
+    /// so once a link where this `says` ([`Self::refuse_stray`]), and
+    /// one refused whole on this link ([`Self::refuse_past`]) is never
+    /// among them. Where that end `says` them, one marked since they
+    /// were last heard, with what it said it holds kept, is left to
+    /// the look that hears both ([`Self::hear_marked_since`]): taken
+    /// as marked here, that look would find nothing marked since and
+    /// what was kept would never be heard.
     fn shares_of_sibling(&mut self, says: bool) -> Say {
         let said = |beside: &Beside| beside.shares.clone();
         let (named, handed) = self.beside.as_deref().and_then(said).unwrap_or_default();
-        let marked = |id: &String| {
-            if says {
-                self.takes_from_sibling(id)
+        let mut quests = Vec::new();
+        for id in named {
+            let waits =
+                |beside: &Beside| (beside.past.contains(&id), beside.holds.contains_key(&id));
+            let (past, kept) = self.beside.as_deref().map(waits).unwrap_or_default();
+            let marked = if says {
+                self.takes_from_sibling(&id) && !kept
             } else {
-                self.takes_carry(id)
+                !past && self.takes_carry(&id)
+            };
+            if marked {
+                quests.push(id);
             }
-        };
-        let quests: Vec<String> = named.into_iter().filter(marked).collect();
+        }
         let scratch = quests
             .iter()
             .filter(|id| handed.contains(*id))

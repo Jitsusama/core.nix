@@ -2591,8 +2591,9 @@ marked is refused whole; what it said is kept, the quests it named,
 1,024 at most, and what it holds of their handovers, 10,000 files in
 all at most, and heard at the first look after the mark is made,
 since that end says nothing twice; what it says it holds between the
-mark and that look is kept for it the same way. An ask is answered
-only for a file under
+mark and that look is kept for it the same way, and its shares
+said again in between leave the quest to that look, which hears
+both. An ask is answered only for a file under
 the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
 refused of a quest, once a link, of 1,024 at most. A file half
@@ -2614,7 +2615,8 @@ link and still asked counted by the length it is to hold. And it
 hears of no more than 10,000 files of the handover named on one
 link. Past any of these, or where its handover can't be measured,
 the quest is refused whole for the rest of that link: nothing more
-of it is taken or asked, and the log says why once. A link made
+of it is taken or asked, the next look hears that end's shares once
+more, without it, and the log says why once. A link made
 again hears it afresh. The pieces staged of a room's files are held
 to sixteen files, or as many as are asked at once, as a worker's
 are. A file sent unasked is said once a link for its quest. So is
