@@ -1768,6 +1768,11 @@ pub struct Given {
     /// whatever else runs there, so a node standing in for another
     /// machine, as a test's does on its builder, leaves it unsaid.
     pub counts_busy: bool,
+    /// The queue's record another account than its own keeps, as a
+    /// room's worker does, read for what its machine's queue would start
+    /// now ([`facts::Sources::told_queue`]); none where its own account
+    /// keeps the queue.
+    pub queue_record: Option<PathBuf>,
     /// How it keeps the refusals of links whose way in turned it away.
     pub refusals: Refusals,
     /// This machine's sessions' steer inboxes.
@@ -5831,6 +5836,7 @@ impl<S: Store> Shared<S> {
             starter,
             fences_held,
             counts_busy,
+            queue_record: _,
             refusals,
             steers,
             waiting,
@@ -16576,6 +16582,7 @@ mod tests {
             fences_held: false,
             // So is how busy its processors are.
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -17006,6 +17013,7 @@ mod tests {
             starter,
             fences_held: false,
             counts_busy: false,
+            queue_record: None,
             refusals: Refusals::default(),
             steers,
             waiting: "/nowhere/waiting".into(),
@@ -37179,6 +37187,84 @@ exec sleep 30 >/dev/null 2>&1
             to_dial,
         );
         assert!(tern.sources().busy, "the running node counts its load");
+    }
+
+    // On 5 December every room said it took no build while its queue
+    // would start 84: its worker keeps the queue where its node can't
+    // read, and nothing told the node where else to look. A file told
+    // wrong read the same, so the node says once why it can't read it.
+    #[tokio::test]
+    async fn a_node_told_of_a_queue_s_record_measures_by_it_and_says_why_it_can_t() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let procs = home.path().join("proc");
+        fs::create_dir_all(procs.join("pressure")).expect("its pressure");
+        let calm = "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n\
+                    full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n";
+        for felt in ["cpu", "memory", "io"] {
+            fs::write(procs.join("pressure").join(felt), calm).expect("its kernel says it");
+        }
+        fs::write(
+            procs.join("meminfo"),
+            "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n",
+        )
+        .expect("its kernel says it");
+        let told = home.path().join("queue.json");
+        let given = Given {
+            queue_record: Some(told.clone()),
+            processes: Processes::Folder(procs),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "tern".to_owned(),
+        };
+        let (tern, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let said_of_it = || -> Vec<String> {
+            crate::lines::said()
+                .into_iter()
+                .filter(|line| line.contains("queue.json"))
+                .collect()
+        };
+        let takes = || {
+            tern.measure()
+                .room
+                .map(|room| (room.takes.builds, room.takes.vm_tests))
+        };
+        tern.each_minute();
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [one] if one.contains("isn't there")),
+            "a record that isn't there is said once, however many minutes pass: {said:?}"
+        );
+        assert_eq!(takes(), Some((0, 0)), "and its room takes none meanwhile");
+        let kept = serde_json::json!({
+            "v": 1,
+            "at": "2026-11-26T07:30:00.000Z",
+            "heartbeat": jiff::Timestamp::now().as_second(),
+            "machine": {"cores": 16, "availableGib": 4096.0,
+                "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0}, "vms": 0,
+                "over": []},
+            "room": {"vms": 6, "builds": 84}
+        });
+        fs::write(&told, kept.to_string()).expect("its worker keeps the record");
+        tern.each_minute();
+        let said = said_of_it();
+        assert!(
+            matches!(said.as_slice(), [_, again] if again.contains("reads again")),
+            "once it reads the node says so: {said:?}"
+        );
+        assert_eq!(
+            takes(),
+            Some((84, 6)),
+            "and its room takes what the queue would start"
+        );
     }
 
     #[tokio::test]
