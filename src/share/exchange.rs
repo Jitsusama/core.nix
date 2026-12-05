@@ -1049,6 +1049,66 @@ impl Say {
     }
 }
 
+/// The most a Holds a look says holds of a quest's files, as the bytes
+/// their keys and states are written in: a Holds is one line on the
+/// link, and one naming every file of a quest said anew grew with the
+/// quest, 64 MiB at some 160,000 files. A file whose key and state
+/// alone are longer is said in a Holds of its own. The most a link's
+/// line may be is to be held well over this, since only what a look
+/// says of a quest is cut so: a state grows as a worker's settled
+/// version is joined into it after ([`Exchange::over_theirs`]), and
+/// the Holds an end answers one heard with, naming the deletions it
+/// took, is as long as what it heard, and as all it kept of the quest
+/// where it kept several to hear as one ([`Exchange::keep_back`]).
+pub(crate) const HOLDS_LARGEST: usize = 4 << 20;
+
+/// How many bytes `value` is written in on the link, or more than any
+/// line holds where it can't be written.
+fn written_in<T: Serialize>(value: &T) -> usize {
+    serde_json::to_string(value).map_or(usize::MAX, |text| text.len())
+}
+
+/// The Holds that say `files` of quest `id`: one where they are
+/// written in [`HOLDS_LARGEST`] bytes or fewer, as nearly every quest's
+/// are, and where they aren't, as many as hold that many each. A Holds
+/// names only some of a quest's files by its nature, each look's
+/// naming those that changed, so the end hearing several takes each
+/// as it takes any. The README is in the first, put there whatever
+/// sorts before it, as its journey does and may be long enough to
+/// fill a Holds: an end where
+/// the quest ended, taking it up again, judges it by the README of
+/// the Holds it hears ([`Exchange::brings_back`]), and once the first
+/// has it taken up the rest are heard as of a quest shared there;
+/// where it brings none back, the rest bring none either, and say
+/// nothing more of it ([`Exchange::take_up`]). None to say is still
+/// one Holds, as a quest said anew with nothing in it is.
+fn holds_of(id: &str, mut files: BTreeMap<String, State>) -> Vec<Say> {
+    let said = |files| Say::Holds {
+        quest: id.to_owned(),
+        files,
+    };
+    let mut holds = Vec::new();
+    let mut next = BTreeMap::new();
+    // The braces the files are written within, less the comma the
+    // last file has none of.
+    let mut held = 1_usize;
+    let readme = files.remove_entry(README);
+    for (key, state) in readme.into_iter().chain(files) {
+        // Each is written with a colon between and a comma after.
+        let more = written_in(&key)
+            .saturating_add(written_in(&state))
+            .saturating_add(2);
+        if !next.is_empty() && held.saturating_add(more) > HOLDS_LARGEST {
+            holds.push(said(std::mem::take(&mut next)));
+            held = 1;
+        }
+        held = held.saturating_add(more);
+        next.insert(key, state);
+    }
+    holds.push(said(next));
+    holds
+}
+
 /// What of a file is sent as it is asked for.
 enum Body {
     /// All of it, or `None` where it is gone.
@@ -1237,6 +1297,10 @@ pub struct Exchange {
     /// The quests of the other end's this link has said aren't taken up
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
+    /// The quests ended here that this link has said a Holds of the
+    /// other end's brings no record back for ([`Self::take_up`]): of
+    /// one said so, a Holds naming no README says no more.
+    ended_said: BTreeSet<String>,
     /// The quests a Shares of the other end's named on this link and its
     /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
     /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
@@ -1551,6 +1615,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
+            ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             above_again: true,
@@ -2870,9 +2935,12 @@ impl Exchange {
         if theirs.ended.contains(id) {
             return Err("says it has ended there too");
         }
-        let Some(readme) = files.get(README).filter(|readme| readme.hash.is_some()) else {
-            return Err("says it is live but holds no README of it");
+        let Some(readme) = files.get(README) else {
+            return Err("says it is live in a Holds that names no README of it");
         };
+        if readme.hash.is_none() {
+            return Err("says it is live but holds no README of it");
+        }
         if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
             return Err("holds only a README this machine wrote, none newer than its end");
         }
@@ -3499,10 +3567,7 @@ impl Exchange {
             self.above_again |= changed.contains(README);
             let files = self.files_said(&id, &ledger, (!anew).then_some(&changed), &carried);
             if !files.is_empty() || anew {
-                holds.push(Say::Holds {
-                    quest: id.clone(),
-                    files,
-                });
+                holds.extend(holds_of(&id, files));
             }
             let reads = self.worker && !self.writes(&id);
             shares.insert(id, told_of(&ledger, (carried.readme_alone, reads), ended));
@@ -4369,7 +4434,10 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says, and one a
+    /// here is taken up only as [`Self::brings_back`] says, the log
+    /// told why not at the first Holds of it on this link that brings
+    /// none back and at each that names its README, as one joined to
+    /// a Holds kept back that named it does, and one a
     /// person stopped sharing here ([`Ledgers::unshared`]) only as a
     /// quest above others, for its README, and only where this machine
     /// holds no record of it, until it is shared here by name: judged
@@ -4386,11 +4454,18 @@ impl Exchange {
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
         {
-            said!(
-                "{id} has ended here, and {} {why}, so this machine's record of it stays \
-                 where it is",
-                self.other
-            );
+            // A Holds naming no README is some of a quest said in
+            // several, or of files changed since: where one of the
+            // quest brought none back on this link before, that one
+            // said why, so this says no more.
+            let first = self.ended_said.insert(id.to_owned());
+            if first || files.contains_key(README) {
+                said!(
+                    "{id} has ended here, and {} {why}, so this machine's record of it \
+                     stays where it is",
+                    self.other
+                );
+            }
             return Ok(false);
         }
         let above = self
@@ -11208,6 +11283,246 @@ mod tests {
             ),
             "an end older than pieces, naming no offset, is sent it whole"
         );
+    }
+
+    // EBA482F1's 8dd24ec0, ruled by KP0L6A: a quest said anew was one
+    // Holds naming every file, a line that grew with the quest, 64 MiB
+    // at some 160,000 files, so no most could be set on a link's line
+    // that an honest end didn't pass. An end that takes an ended quest
+    // up again reads the README out of the Holds it hears, so it is in
+    // the first. Council 000104: Holds of a file each passed this as
+    // it stood, so the first of the two is held to be filled.
+    #[test]
+    fn a_quest_is_said_in_holds_of_a_most_length_its_readme_in_the_first() {
+        const MOST: usize = 4 << 20;
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let says = said_of_many(&skiff, &kestrel);
+        let holds = holds_among(&says);
+        let written: Vec<usize> = holds
+            .iter()
+            .map(|files| serde_json::to_string(files).expect("written").len())
+            .collect();
+        assert!(
+            written.len() == 2 && written.iter().all(|len| *len <= MOST),
+            "over 4 MiB of names are said in two Holds of at most 4 MiB: {written:?}"
+        );
+        assert!(
+            written[0] > MOST - 1024,
+            "the first filled to within a file of the most: {written:?}"
+        );
+        assert!(
+            holds[0].contains_key(README),
+            "the README is in the first, for an end that takes it up by it"
+        );
+        let said: usize = holds.iter().map(|files| files.len()).sum();
+        let keys: BTreeSet<&String> = holds.iter().flat_map(|files| files.keys()).collect();
+        assert_eq!(
+            (said, keys.len()),
+            (MANY + 1, MANY + 1),
+            "and each file is said once"
+        );
+    }
+
+    // Council 000108 and KP0L6A: a file whose own key and state pass
+    // the most was said to go alone, and the README to be in the
+    // first, with nothing holding either; and the one file that can be
+    // so long, a journey whose version names machines enough, sorts
+    // before the README, which put the README in the second.
+    #[test]
+    fn a_file_longer_than_the_most_is_said_alone_behind_the_readme() {
+        const JOURNEY: &str = "record/JOURNEY.md";
+        const NOTE: &str = "record/attachments/note.md";
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", "# Shared\n");
+        skiff.write("JOURNEY.md", "began\n");
+        skiff.write("attachments/note.md", "a note\n");
+        share(&skiff, QUEST);
+        // Looked at once, so its ledger holds each file to lengthen one.
+        skiff.exchange(&kestrel).look().expect("skiff looks");
+        let mut held = skiff.places.ledgers().hold(QUEST).expect("its ledger held");
+        let journey = held
+            .ledger
+            .files
+            .get_mut(JOURNEY)
+            .expect("its journey held");
+        // Five names of a MiB each, so its state alone is past 4 MiB.
+        journey.version = (0..5).fold(journey.version.clone(), |version, nth| {
+            version.changed_on(&format!("{nth}{}", "m".repeat(1 << 20)))
+        });
+        held.keep().expect("kept");
+        drop(held);
+        let keys_of = |says: &[Say]| -> Vec<Vec<String>> {
+            let holds = holds_among(says).into_iter();
+            holds.map(|files| files.keys().cloned().collect()).collect()
+        };
+
+        let mut near = skiff.exchange(&kestrel);
+        let anew = near.look().expect("skiff looks");
+        assert_eq!(
+            keys_of(&anew),
+            [[README], [JOURNEY], [NOTE]],
+            "the README first, the long one alone behind it, and none empty"
+        );
+        skiff.write("JOURNEY.md", "began\nwent on\n");
+        // Found whether or not the watcher has told of the write yet.
+        near.watch.hear_anything();
+        let after = near.look().expect("skiff looks");
+        assert_eq!(
+            keys_of(&after),
+            [[JOURNEY]],
+            "changed, it is said alone again, with no empty Holds before it"
+        );
+    }
+
+    /// How many files [`said_of_many`] writes beside the README.
+    const MANY: usize = 5600;
+
+    /// What skiff's first look says to `kestrel` of the quest, shared
+    /// with [`MANY`] files under its attachments. Their names are long
+    /// so that few files make a long Holds, over 4 MiB of keys and
+    /// states in all, and no path is past the 1,024 bytes a Mac takes.
+    fn said_of_many(skiff: &Machine, kestrel: &Machine) -> Vec<Say> {
+        skiff.write("README.md", "# Shared\n");
+        let long = "d".repeat(180);
+        let deep = format!("attachments/{}", [long.as_str(); 3].join("/"));
+        let folder = skiff.places.quests.join(QUEST).join(&deep);
+        fs::create_dir_all(&folder).expect("made");
+        (0..MANY).for_each(|at| {
+            let name = format!("{at:04}-{}", "f".repeat(175));
+            fs::write(folder.join(name), b"x").expect("written");
+        });
+        share(skiff, QUEST);
+        skiff.exchange(kestrel).look().expect("skiff looks")
+    }
+
+    /// The files of each Holds of the quest among `says`, in order.
+    fn holds_among(says: &[Say]) -> Vec<&BTreeMap<String, State>> {
+        let held = says.iter().filter_map(|say| match say {
+            Say::Holds { quest, files } if quest == QUEST => Some(files),
+            _ => None,
+        });
+        held.collect()
+    }
+
+    /// A README saying the quest concluded.
+    fn concluded() -> String {
+        format!("---\nid: {QUEST}\nstatus: concluded\n---\n# Shared\n")
+    }
+
+    // Council 000104: only the saying end was held. An end where the
+    // quest ended judges it by the README of the Holds it hears, so the
+    // first has it taken up, and each after is heard as of a quest
+    // shared there.
+    #[test]
+    fn an_ended_quest_said_in_several_holds_is_taken_up_by_the_first() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        kestrel.write("README.md", &concluded());
+        let says = said_of_many(&skiff, &kestrel);
+        assert!(holds_among(&says).len() > 1, "it is said in several Holds");
+        let mut far = kestrel.exchange(&skiff);
+        for say in says {
+            far.hear(say).expect("kestrel hears it");
+        }
+        assert!(
+            kestrel.places.ledgers().shares(QUEST),
+            "the first Holds, with the README, has it taken up"
+        );
+        let queued = far.to_want.get(QUEST).map_or(0, BTreeSet::len);
+        assert_eq!(
+            far.wanted.len() + queued,
+            MANY + 1,
+            "and each after it is heard as of a quest shared there, its files asked"
+        );
+    }
+
+    // Council 000104: where the first Holds brought no record back,
+    // each after it, naming no README, had the log say the other end
+    // holds none, which the first had just shown it does.
+    #[test]
+    fn an_ended_quest_not_brought_back_is_said_why_once_and_by_its_readme() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = ended_hears_live(&kestrel, &skiff);
+        let before = crate::lines::said().len();
+        for key in [README, "record/attachments/a.md", "record/attachments/b.md"] {
+            far.hear(holds_only(key)).expect("heard");
+        }
+        let said = said_ended(before);
+        assert!(
+            said.len() == 1 && said[0].contains("holds only a README this machine wrote"),
+            "the log says once why, by the README it was shown: {said:?}"
+        );
+        assert!(!kestrel.places.ledgers().shares(QUEST), "none takes it up");
+        far.hear(holds_only(README)).expect("heard");
+        assert_eq!(
+            said_ended(before).len(),
+            2,
+            "a README named again is judged again"
+        );
+    }
+
+    // Council 000108: the test above opens with the README, so nothing
+    // held that an ended quest first said on a link by a Holds naming
+    // none is said why at all, or once, or as what.
+    #[test]
+    fn an_ended_quest_first_said_by_no_readme_is_said_why_once() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = ended_hears_live(&kestrel, &skiff);
+        let before = crate::lines::said().len();
+        for key in ["record/attachments/a.md", "record/attachments/b.md"] {
+            far.hear(holds_only(key)).expect("heard");
+        }
+        let said = said_ended(before);
+        let none = "says it is live in a Holds that names no README of it";
+        assert!(
+            said.len() == 1 && said[0].contains(none),
+            "the log says why at the first, and no more at the next: {said:?}"
+        );
+        far.hear(holds_only(README)).expect("heard");
+        let said = said_ended(before);
+        assert!(
+            said.len() == 2 && said[1].contains("holds only a README this machine wrote"),
+            "and the README, named after, is judged and said: {said:?}"
+        );
+    }
+
+    /// Kestrel's end of a link to `skiff`, the quest ended at kestrel
+    /// and said live by skiff's Shares.
+    fn ended_hears_live(kestrel: &Machine, skiff: &Machine) -> Exchange {
+        kestrel.write("README.md", &concluded());
+        let mut far = kestrel.exchange(skiff);
+        far.hear(Say::Shares {
+            quests: vec![QUEST.to_owned()],
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+        })
+        .expect("heard");
+        far
+    }
+
+    /// A Holds of the quest naming `key` alone, as only kestrel changed
+    /// it: such a README is none newer than the one that ended there.
+    fn holds_only(key: &str) -> Say {
+        Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(
+                key.to_owned(),
+                State {
+                    hash: Some("a hash".to_owned()),
+                    version: Version::default().changed_on("kestrel"),
+                },
+            )]),
+        }
+    }
+
+    /// The lines said since `before` of a quest that has ended here.
+    fn said_ended(before: usize) -> Vec<String> {
+        let said = crate::lines::said();
+        let ended = said[before..]
+            .iter()
+            .filter(|line| line.contains("has ended here"));
+        ended.cloned().collect()
     }
 
     #[test]
