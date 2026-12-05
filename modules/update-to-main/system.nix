@@ -590,7 +590,16 @@ in
         ask at, each given as NAME=COMMIT after its own arguments (main as
         `self`). It brings into the store a system built elsewhere at those
         heads and signed by one of `trustedBuilders`, and prints its store
-        path, or prints nothing while none is built there yet. Set, the
+        path, or prints nothing while none is built there yet. It may
+        print one built at older heads, which the follower asks for at the
+        heads its built-from and built-with say, and at the newer heads
+        again after; one it already runs it doesn't ask for, and one whose
+        ask behind them failed or was refused waits by its path as one at
+        the heads waits at them. The daemon judges such a system as any:
+        one older than what runs is refused, never taken, so how far
+        behind main is acceptable is the command's to say. A follower from
+        before this asks for it at the newer heads and is refused, so the
+        command prints one only once the machine runs this follower. Set, the
         follower asks only for a system the command names and never has one
         built here; a command that fails asks nothing at those heads, and
         says why. The follower waits on it, so after fifteen minutes it is
