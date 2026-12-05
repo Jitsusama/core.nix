@@ -20,12 +20,20 @@
 //! node keeps and it can't lower. A cell never seen fenced is not
 //! thereby one seen unfenced: whoever asks hands the strict fence for a
 //! cell whose process it hasn't looked at or can't tell.
+//!
+//! The same file says, under `sources`, each source beside the node's
+//! own and what a reader may say of it ([`Sources`]). It opens
+//! nothing: a source said is still shut until a list names a unit of
+//! it. The table is read once and taken whole or not at all, so one
+//! whose `sources` are past their bounds shuts every unit as any
+//! other fault of it does, and no earlier table is kept in its place.
 
 use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use super::sources::{self, Named};
 use super::{Sources, Unit};
 use crate::declared::Kind;
 
@@ -35,7 +43,7 @@ pub struct Open {
     /// Each unit opened, with the strictest fence a cell may run in and
     /// still be told of it.
     units: Vec<(Kind, Unit)>,
-    /// Each source the table says beside the node's own: none yet.
+    /// Each source the table says beside the node's own.
     sources: Sources,
 }
 
@@ -52,6 +60,9 @@ struct Written {
     /// Open to a cell in no fence.
     #[serde(default)]
     unfenced: Vec<Value>,
+    /// Each source beside the node's own, and what may be said of it.
+    #[serde(default)]
+    sources: Option<Named<sources::Written>>,
 }
 
 impl Open {
@@ -64,8 +75,9 @@ impl Open {
     /// The table `file` holds, taken only where no account but
     /// `declarers` can change it, as what a machine declares is
     /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
-    /// one thing that is no unit in any of its lists, every unit is
-    /// shut, and why is said, for the node to say as it starts. It is
+    /// one thing that is no unit in any of its lists, or saying a
+    /// source past the bounds one is held to ([`Sources`]), every unit
+    /// is shut, and why is said, for the node to say as it starts. It is
     /// read once then, so a change to the file holds from the node's
     /// next start, as a change to what a machine declares does.
     #[must_use]
@@ -85,7 +97,8 @@ impl Open {
                     .map_err(|error| error.to_string())
             })
             .and_then(|written| {
-                [
+                let sources = written.sources.map(Sources::written).transpose()?;
+                let units = [
                     ("open", Kind::Strict, written.open),
                     ("fenced", Kind::Fence, written.fenced),
                     ("unfenced", Kind::None, written.unfenced),
@@ -100,13 +113,11 @@ impl Open {
                             .map_err(|why| format!("unit {} of `{list}` is none: {why}", at + 1))
                     })
                 })
-                .collect::<Result<Vec<(Kind, Unit)>, String>>()
+                .collect::<Result<Vec<(Kind, Unit)>, String>>()?;
+                Ok((units, sources.unwrap_or_default()))
             });
         match taken {
-            Ok(units) => {
-                let sources = Sources::default();
-                (Self { units, sources }, None)
-            }
+            Ok((units, sources)) => (Self { units, sources }, None),
             Err(why) => (
                 Self::shut(),
                 Some(format!(

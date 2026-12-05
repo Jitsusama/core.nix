@@ -1,11 +1,42 @@
 //! The sources a machine's table says: what a reader may say of each,
 //! held by kinds the node knows.
 //!
-//! Nothing is read here yet. These are the names its tests hold it
-//! by, each answering that no table says a source, so the tests are
-//! seen to fail before the reading is written.
+//! [`changes`] is built into the node. Any other source is said by the
+//! person's table of senses ([`Open`](super::Open)), under `sources`,
+//! so a new one needs no build of its own:
+//!
+//! ```json
+//! {"sources": {"threads": {
+//!     "units": [[["harbour"], ["rooms"], "id"],
+//!               [["harbour"], ["rooms"], "id", "stamp"]],
+//!     "fields": {"latest": "stamp", "replies": "count"}}}}
+//! ```
+//!
+//! `units` says each shape a unit of the source takes, a level a part:
+//! a list of words the part is one of, or the kind `id` or `stamp`.
+//! `fields` says each field and the kind of what it holds. The kinds
+//! are a closed set, built in here, and none carries free words: a
+//! count, a time, a stamp, lowercase hex, an id of capitals and
+//! digits, or one word of a list the table itself gives. The table
+//! names a kind and never gives a pattern, so what a reader can say is
+//! bounded by this build whatever the table holds, and a kind is added
+//! by a ruling on this file, never by a table.
+//!
+//! The table is the person's file, but it is still held to bounds, so
+//! a table grown without end costs its node no more than these: at
+//! most [`MOST_SOURCES`] sources, [`MOST_SHAPES`] shapes of unit and
+//! [`MOST_FIELDS`] fields a source, [`MOST_WORDS`] words a list, and
+//! the levels a unit's path may hold. A table past any of them, or
+//! naming a kind this build has none of, is refused whole, as one
+//! naming what is no unit is.
+//!
+//! A reader's line of a said source is held to its source as a line
+//! of `changes` is: its unit one of the shapes, whole, and each field
+//! one the source has, holding what its kind may. One thing outside
+//! them refuses the line whole, and why names the source and the
+//! field, never a value.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -13,58 +44,206 @@ use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
 
-use super::changes::{Fields, Said};
+use super::changes::{self, Fields, Said};
 use super::{Sense, Unit};
 
-/// The most sources a table says.
+/// The most sources a table says: twice the seven a receptor counts
+/// for and `changes` beside them, so a table written by hand never
+/// meets it and one grown by a fault does.
 pub const MOST_SOURCES: usize = 16;
 
-/// The most shapes of unit one source has.
+/// The most shapes of unit one source has: twice what the widest
+/// source known takes, a thing, a thing beneath it and a list of
+/// things said to one person, each under one or two words.
 pub const MOST_SHAPES: usize = 8;
 
-/// The most fields one source has.
+/// The most fields one source has: one more than `changes` holds, the
+/// widest source there is.
 pub const MOST_FIELDS: usize = 16;
 
-/// The most words one list holds.
+/// The most words one list holds: four times the longest list
+/// `changes` has.
 pub const MOST_WORDS: usize = 16;
+
+/// The longest a word of a list may be, in bytes.
+const LONGEST_WORD: usize = 32;
+
+/// The longest an id may be, in bytes.
+const LONGEST_ID: usize = 32;
+
+/// The longest a stamp may be, in bytes.
+const LONGEST_STAMP: usize = 30;
+
+/// The longest a time is read, in bytes: one with nine digits to its
+/// second.
+const LONGEST_TIME: usize = 30;
 
 /// What one field may hold: a kind of this build's, or one word of a
 /// list the table gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Kind {
-    /// A number or its digits.
+    /// A number or its digits, below a thousand million.
     Count,
-    /// A time.
+    /// A time, held to the second.
     Time,
-    /// Digits, a dot and digits.
+    /// Digits, a dot and digits, as a source numbers what it holds by
+    /// when it was said.
     Stamp,
-    /// Lowercase hex.
+    /// 7 to 64 letters of lowercase hex.
     Hex,
-    /// Capitals and digits.
+    /// 1 to 32 capitals, digits, `_` and `-`, opening with a capital
+    /// or a digit.
     Id,
     /// One of these words.
     Words(BTreeSet<String>),
 }
 
 impl Kind {
-    /// `value` as this kind holds it: nothing yet.
-    fn held(&self, _value: &Value) -> Option<String> {
-        None
+    /// The kind `named` names, where this build has it.
+    fn named(named: &str) -> Option<Self> {
+        match named {
+            "count" => Some(Self::Count),
+            "time" => Some(Self::Time),
+            "stamp" => Some(Self::Stamp),
+            "hex" => Some(Self::Hex),
+            "id" => Some(Self::Id),
+            _ => None,
+        }
+    }
+
+    /// `value` as a field of this kind holds it, or none where it may
+    /// not hold that.
+    fn held(&self, value: &Value) -> Option<String> {
+        match self {
+            Self::Count => {
+                let count = match value {
+                    Value::Number(count) => count.as_u64(),
+                    Value::String(digits)
+                        if digits.len() <= 9
+                            && digits.bytes().all(|each| each.is_ascii_digit()) =>
+                    {
+                        digits.parse::<u64>().ok()
+                    }
+                    _ => None,
+                };
+                Some(count.filter(|count| *count < 1_000_000_000)?.to_string())
+            }
+            Self::Time => {
+                let time = value
+                    .as_str()
+                    .filter(|time| time.len() <= LONGEST_TIME && time.ends_with('Z'))?;
+                let time: jiff::Timestamp = time.parse().ok()?;
+                let time = jiff::Timestamp::from_second(time.as_second()).ok()?;
+                Some(time.to_string())
+            }
+            Self::Stamp => value
+                .as_str()
+                .filter(|stamp| is_stamp(stamp))
+                .map(str::to_owned),
+            Self::Hex => {
+                let hex = |each: u8| each.is_ascii_digit() || (b'a'..=b'f').contains(&each);
+                let said = value.as_str()?;
+                ((7..=64).contains(&said.len()) && said.bytes().all(hex)).then(|| said.to_owned())
+            }
+            Self::Id => value.as_str().filter(|id| is_id(id)).map(str::to_owned),
+            Self::Words(words) => value
+                .as_str()
+                .filter(|word| words.contains(*word))
+                .map(str::to_owned),
+        }
     }
 }
 
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            Self::Count => f.write_str("a count"),
+            Self::Time => f.write_str("a time as 2026-12-04T19:00:00Z"),
+            Self::Stamp => write!(
+                f,
+                "a stamp: digits, a dot and digits, at most {LONGEST_STAMP} bytes"
+            ),
+            Self::Hex => f.write_str("7 to 64 letters of lowercase hex"),
+            Self::Id => write!(
+                f,
+                "an id: 1 to {LONGEST_ID} capitals, digits, '_' and '-', opening with a capital \
+                 or a digit"
+            ),
+            Self::Words(words) => {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                write!(f, "one of {}", words.join(", "))
+            }
+        }
+    }
+}
+
+/// What one part of a unit's path may be, below its source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Level {
+    /// One of these words.
+    Words(BTreeSet<String>),
+    /// An id, as [`Kind::Id`] holds one.
+    Id,
+    /// A stamp, as [`Kind::Stamp`] holds one.
+    Stamp,
+}
+
+impl Level {
+    /// Whether `part` is one this level may hold.
+    fn fits(&self, part: &str) -> bool {
+        match self {
+            Self::Words(words) => words.contains(part),
+            Self::Id => is_id(part),
+            Self::Stamp => is_stamp(part),
+        }
+    }
+}
+
+/// One source as the table says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Source {
+    /// Each shape a unit of it takes, a level a part.
+    shapes: Vec<Vec<Level>>,
+    /// Each field, and what it may hold.
+    fields: BTreeMap<String, Kind>,
+}
+
+impl Source {
+    /// Whether `unit` is one of its shapes, whole.
+    fn names(&self, unit: &Unit) -> bool {
+        let parts = unit.parts();
+        self.shapes.iter().any(|shape| {
+            shape.len() == parts.len()
+                && shape
+                    .iter()
+                    .zip(parts)
+                    .all(|(level, part)| level.fits(part))
+        })
+    }
+
+    /// Whether `unit` is one of its shapes or above one: a unit some
+    /// line of it could be at or beneath.
+    fn reaches(&self, unit: &Unit) -> bool {
+        let parts = unit.parts();
+        self.shapes.iter().any(|shape| {
+            shape.len() >= parts.len()
+                && shape
+                    .iter()
+                    .zip(parts)
+                    .all(|(level, part)| level.fits(part))
+        })
     }
 }
 
 /// The sources a table says, by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Sources {}
+pub struct Sources {
+    said: BTreeMap<String, Source>,
+}
 
 /// Things by name as a file wrote them, each name as often as it was
-/// written.
+/// written: an object read into a map keeps only the last of a name
+/// said twice, which would hide that it was.
 #[derive(Debug)]
 pub(super) struct Named<T>(Vec<(String, T)>);
 
@@ -94,62 +273,342 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Written {
-    /// Each shape of unit.
+    /// Each shape of unit, a level a part: a kind's name or a list of
+    /// words.
     units: Vec<Vec<Value>>,
-    /// Each field.
+    /// Each field: a kind's name or a list of words.
     fields: Named<Value>,
 }
 
 impl Sources {
-    /// The sources `written` says: none yet.
+    /// The sources `written` says, each held to the bounds.
     ///
     /// # Errors
     ///
-    /// Always, until a table's sources are read.
+    /// When there are more than [`MOST_SOURCES`], a name isn't a
+    /// unit's source or is said twice, or is `changes`, which is the
+    /// node's own; when a source has no shape of unit or more than
+    /// [`MOST_SHAPES`], a shape no level or more than a path holds, or
+    /// a level that is neither `id`, `stamp` nor a list of words; when
+    /// it has no field or more than [`MOST_FIELDS`], a field not named
+    /// as a term's key is, named `on` or twice, or one whose kind this
+    /// build has none of; or when a list holds no word, more than
+    /// [`MOST_WORDS`], or what is no word.
     pub(super) fn written(written: Named<Written>) -> Result<Self, String> {
         let Named(written) = written;
-        let said: usize = written
-            .iter()
-            .map(|(_, source)| source.units.len() + source.fields.0.len())
-            .sum();
-        Err(format!("no source is read yet, of {said} things said"))
+        if written.len() > MOST_SOURCES {
+            return Err(format!(
+                "`sources` says {} sources, and at most {MOST_SOURCES} are taken",
+                written.len()
+            ));
+        }
+        let mut said = BTreeMap::new();
+        for (at, (name, source)) in written.into_iter().enumerate() {
+            let place = at + 1;
+            if !super::is_key(&name) {
+                return Err(format!(
+                    "source {place} of `sources` is named by none: a source is 1 to {} lowercase \
+                     letters",
+                    super::LONGEST_SOURCE
+                ));
+            }
+            if name == changes::SOURCE {
+                return Err(format!(
+                    "`sources` says {name}, which is the node's own and no table's to say"
+                ));
+            }
+            let source = source_of(&name, source)?;
+            if said.insert(name.clone(), source).is_some() {
+                return Err(format!("`sources` says {name} twice"));
+            }
+        }
+        Ok(Self { said })
     }
 
     /// Whether the table says `source`.
     #[must_use]
-    pub fn says(&self, _source: &str) -> bool {
-        false
+    pub fn says(&self, source: &str) -> bool {
+        self.said.contains_key(source)
     }
 
-    /// What `line`, one a reader of `source` said, holds.
+    /// What `line`, one a reader of `source` said, holds: the unit and
+    /// each field as it is held. It never ends: nothing of a said
+    /// source is over.
     ///
     /// # Errors
     ///
-    /// Always, until a table's sources are read.
-    pub fn said(&self, _source: &str, _line: &Value) -> Result<Said, String> {
-        Err("this machine's table says no such source".to_owned())
+    /// When the table says no such source; when the line is no object
+    /// of `unit` and `fields` alone, or is its reader's word that it
+    /// couldn't read the unit, an object holding `refused`; when its
+    /// unit is none of the source's shapes, whole; or when a field is
+    /// none of the source's or holds what its kind may not. Why names
+    /// the source and the field and never says a value back.
+    pub fn said(&self, source: &str, line: &Value) -> Result<Said, String> {
+        let Some(shaped) = self.said.get(source) else {
+            return Err("this machine's table says no such source".to_owned());
+        };
+        let line = line.as_object().ok_or("a line is an object")?;
+        if line.contains_key("refused") {
+            return Err("its reader couldn't read the unit".to_owned());
+        }
+        if let Some(other) = line
+            .keys()
+            .find(|key| !matches!(&key[..], "unit" | "fields"))
+        {
+            return Err(format!(
+                "a line of {source} holds unit and fields, not {}",
+                a_key(other)
+            ));
+        }
+        let unit = line
+            .get("unit")
+            .and_then(Value::as_str)
+            .ok_or("a line names its unit")?;
+        let unit = Unit::parse(unit)?;
+        if unit.source() != source || !shaped.names(&unit) {
+            return Err(format!(
+                "a line of {source} is of a unit shaped as this machine's table says its are"
+            ));
+        }
+        let said = line
+            .get("fields")
+            .and_then(Value::as_object)
+            .ok_or("a line holds its fields as an object")?;
+        let mut fields = Fields::new();
+        for (field, value) in said {
+            let Some(kind) = shaped.fields.get(field) else {
+                return Err(format!("{source} has no field {}", a_key(field)));
+            };
+            let held = kind
+                .held(value)
+                .ok_or_else(|| format!("the field {field} of {source} holds {kind}"))?;
+            fields.insert(field.clone(), vec![held]);
+        }
+        Ok(Said {
+            unit,
+            fields,
+            ends: false,
+        })
     }
 
     /// Whether the source of what `sense` is of can ever answer it,
-    /// where the table says that source.
+    /// where the table says that source; none where it says no such
+    /// source, of which nothing is known here.
+    ///
+    /// # Errors
+    ///
+    /// When its unit is neither one of the source's shapes nor above
+    /// one; when a term of it names a field the source has none of;
+    /// or when no value a term names is one its field could hold.
     #[must_use]
-    pub fn answers(&self, _sense: &Sense) -> Option<Result<(), String>> {
-        None
+    pub fn answers(&self, sense: &Sense) -> Option<Result<(), String>> {
+        let source = sense.unit().source();
+        let shaped = self.said.get(source)?;
+        Some(answered(source, shaped, sense))
     }
 
     /// Whether `fields`, held of `unit`, are what a line of its source
-    /// could have left.
+    /// could have left: the unit one of its shapes, each field one of
+    /// its own, holding one value as its kind holds it. So what rested
+    /// under another table is let go where this one wouldn't take it.
     #[must_use]
-    pub fn keeps(&self, _unit: &Unit, _fields: &Fields) -> bool {
-        false
+    pub fn keeps(&self, unit: &Unit, fields: &Fields) -> bool {
+        self.said.get(unit.source()).is_some_and(|shaped| {
+            shaped.names(unit)
+                && fields.iter().all(|(field, held)| {
+                    let kind = shaped.fields.get(field);
+                    let again = kind.zip(held.first()).and_then(|(kind, held)| {
+                        kind.held(&Value::from(&held[..]))
+                            .filter(|again| again == held)
+                    });
+                    held.len() == 1 && again.is_some()
+                })
+        })
     }
 }
 
 /// What `line` holds, one a node put to rest of a source that isn't
-/// its own.
+/// its own, read by its shape alone: a unit, and fields each holding
+/// one value written as a term's is. Whether its source still says
+/// them is the table's to judge once it is read ([`Sources::keeps`]).
 #[must_use]
-pub fn rested(_line: &Map<String, Value>) -> Option<Said> {
-    None
+pub fn rested(line: &Map<String, Value>) -> Option<Said> {
+    let unit = Unit::parse(line.get("unit")?.as_str()?).ok()?;
+    let said = line.get("fields")?.as_object()?;
+    if unit.source() == changes::SOURCE || said.len() > MOST_FIELDS {
+        return None;
+    }
+    let fields: Option<Fields> = said
+        .iter()
+        .map(|(field, value)| {
+            let value = value.as_str().filter(|value| super::is_value(value))?;
+            super::is_key(field).then(|| (field.clone(), vec![value.to_owned()]))
+        })
+        .collect();
+    Some(Said {
+        unit,
+        fields: fields?,
+        ends: false,
+    })
+}
+
+/// Whether `source`, shaped as `shaped`, can ever answer `sense`.
+fn answered(source: &str, shaped: &Source, sense: &Sense) -> Result<(), String> {
+    if !shaped.reaches(sense.unit()) {
+        return Err(format!(
+            "{source} holds no such unit: this machine's table says how its units are shaped"
+        ));
+    }
+    if let Some(field) = sense
+        .fields()
+        .find(|field| !shaped.fields.contains_key(*field))
+    {
+        return Err(format!("{source} has no field {field}"));
+    }
+    for (field, values) in sense.terms() {
+        let Some(kind) = shaped.fields.get(field) else {
+            continue;
+        };
+        let could = |value: &String| {
+            kind.held(&Value::from(&value[..]))
+                .is_some_and(|held| held == *value)
+        };
+        if !values.iter().any(could) {
+            return Err(format!(
+                "the field {field} of {source} holds {kind}, and its term names none it could"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The source `name` as `written` says it, held to the bounds.
+fn source_of(name: &str, written: Written) -> Result<Source, String> {
+    let Named(fields) = written.fields;
+    if !(1..=MOST_SHAPES).contains(&written.units.len()) {
+        return Err(format!(
+            "{name} has 1 to {MOST_SHAPES} shapes of unit, not {}",
+            written.units.len()
+        ));
+    }
+    let mut shapes = Vec::new();
+    for (at, shape) in written.units.iter().enumerate() {
+        let place = at + 1;
+        if !(1..=super::DEEPEST).contains(&shape.len()) {
+            return Err(format!(
+                "unit {place} of {name} has 1 to {} levels, not {}",
+                super::DEEPEST,
+                shape.len()
+            ));
+        }
+        let levels: Option<Vec<Level>> = shape.iter().map(level).collect();
+        shapes.push(levels.ok_or_else(|| {
+            format!(
+                "unit {place} of {name} holds a level that is neither `id`, `stamp` nor a list \
+                 of 1 to {MOST_WORDS} words"
+            )
+        })?);
+    }
+    if !(1..=MOST_FIELDS).contains(&fields.len()) {
+        return Err(format!(
+            "{name} has 1 to {MOST_FIELDS} fields, not {}",
+            fields.len()
+        ));
+    }
+    let mut kinds = BTreeMap::new();
+    for (at, (field, kind)) in fields.into_iter().enumerate() {
+        let place = at + 1;
+        if !super::is_key(&field) || field == super::ON {
+            return Err(format!(
+                "field {place} of {name} is named by none: a field is 1 to {} lowercase letters, \
+                 and not `{}`",
+                super::LONGEST_SOURCE,
+                super::ON
+            ));
+        }
+        let kind = match &kind {
+            Value::String(named) => Kind::named(named),
+            listed => words(listed).map(Kind::Words),
+        };
+        let kind = kind.ok_or_else(|| {
+            format!(
+                "the field {field} of {name} is of no kind: count, time, stamp, hex, id, or a \
+                 list of 1 to {MOST_WORDS} words"
+            )
+        })?;
+        if kinds.insert(field.clone(), kind).is_some() {
+            return Err(format!("{name} says the field {field} twice"));
+        }
+    }
+    Ok(Source {
+        shapes,
+        fields: kinds,
+    })
+}
+
+/// The level `written` says: `id`, `stamp`, or a list of words.
+fn level(written: &Value) -> Option<Level> {
+    match written {
+        Value::String(kind) if kind == "id" => Some(Level::Id),
+        Value::String(kind) if kind == "stamp" => Some(Level::Stamp),
+        Value::String(_) => None,
+        listed => words(listed).map(Level::Words),
+    }
+}
+
+/// The words `written` lists: 1 to [`MOST_WORDS`] of them, each a
+/// word and none twice.
+fn words(written: &Value) -> Option<BTreeSet<String>> {
+    let listed = written.as_array()?;
+    let words: BTreeSet<String> = listed
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|word| is_word(word))
+        .map(str::to_owned)
+        .collect();
+    ((1..=MOST_WORDS).contains(&listed.len()) && words.len() == listed.len()).then_some(words)
+}
+
+/// Whether `word` may be one of a list: 1 to 32 lowercase letters,
+/// digits and `-`, opening with a letter, so it is a part of a path
+/// and a term's value both.
+fn is_word(word: &str) -> bool {
+    (1..=LONGEST_WORD).contains(&word.len())
+        && word.starts_with(|first: char| first.is_ascii_lowercase())
+        && word
+            .bytes()
+            .all(|each| each.is_ascii_lowercase() || each.is_ascii_digit() || each == b'-')
+}
+
+/// Whether `id` is one: 1 to 32 capitals, digits, `_` and `-`,
+/// opening with a capital or a digit. No lowercase letter and no dot
+/// is in it, so it spells no sentence and names no file.
+fn is_id(id: &str) -> bool {
+    (1..=LONGEST_ID).contains(&id.len())
+        && id.starts_with(|first: char| first.is_ascii_uppercase() || first.is_ascii_digit())
+        && id.bytes().all(|each| {
+            each.is_ascii_uppercase() || each.is_ascii_digit() || each == b'_' || each == b'-'
+        })
+}
+
+/// Whether `stamp` is one: digits, a dot and digits, at most 30 bytes.
+fn is_stamp(stamp: &str) -> bool {
+    let digits = |said: &str| !said.is_empty() && said.bytes().all(|each| each.is_ascii_digit());
+    stamp.len() <= LONGEST_STAMP
+        && stamp
+            .split_once('.')
+            .is_some_and(|(whole, part)| digits(whole) && digits(part))
+}
+
+/// `key` as a refusal says it back: itself where a term's key could be
+/// it, since those are letters alone, and otherwise only that it is
+/// none, so nothing a reader wrote is said back unchecked.
+fn a_key(key: &str) -> &str {
+    if super::is_key(key) {
+        key
+    } else {
+        "one that no field is named by"
+    }
 }
 
 #[cfg(test)]

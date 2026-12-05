@@ -38,7 +38,9 @@
 //! A sense grants no reading. Whether a cell may be told of a unit at
 //! all is its person's word, not its own: the table of what is open
 //! ([`Open`]), judged where senses are answered. What a receptor is
-//! asked to read for them all is their cover ([`cover`]).
+//! asked to read for them all is their cover ([`cover`]). That table
+//! also says each source beside the node's own `changes`, and what a
+//! reader may say of it ([`Sources`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
