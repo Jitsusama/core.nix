@@ -363,15 +363,11 @@ mod tests {
             ),
             (
                 json!({"failed": "lint"}),
-                "the field failed holds at most 20 names",
+                "the field failed holds a list of names",
             ),
             (
                 json!({"failed": [4]}),
-                "the field failed holds at most 20 names",
-            ),
-            (
-                json!({"failed": vec!["lint"; 21]}),
-                "the field failed holds at most 20 names",
+                "the field failed holds a list of names",
             ),
         ] {
             let refused = fields(&unsound).expect_err("no line of this source");
@@ -471,8 +467,8 @@ mod tests {
         assert_eq!(held, first, "a change first read holds what was said");
         assert_eq!(
             changed.iter().collect::<Vec<_>>(),
-            ["checks", "failing", "head"],
-            "and every field said is new of it"
+            ["checks", "failed", "failing", "head"],
+            "and every field said is new of it, the names its checks imply among them"
         );
         // Another program of its host says the fields that are its own.
         let second =
@@ -507,9 +503,220 @@ mod tests {
             );
             assert_eq!(told.len(), 2);
         }
-        for asked in [format!("{TERN} on=failed"), format!("{TERN} failed=lint")] {
-            let sense = Sense::parse(&asked).expect("a sense");
-            assert_eq!(shown(&held, &sense), held, "{asked} is told them");
+        let sense = Sense::parse(&format!("{TERN} on=failed")).expect("a sense");
+        assert_eq!(
+            shown(&held, &sense),
+            held,
+            "one asking what changed of them is told all"
+        );
+        let sense = Sense::parse(&format!("{TERN} failed=lint,docs")).expect("a sense");
+        let told = shown(&held, &sense);
+        assert_eq!(
+            told[FAILED],
+            holds(&["lint"]),
+            "one naming some is told those it named, which it knew"
+        );
+        assert_eq!(told.len(), 3, "beside the rest of what the change holds");
+    }
+
+    #[test]
+    fn a_time_is_held_one_way_however_its_reader_wrote_it() {
+        let plain = fields(&json!({"updated": "2026-12-04T19:00:00Z"})).expect("a time");
+        for spelt in ["2026-12-04T19:00:00.000Z", "2026-12-04T19:00:00.999999999Z"] {
+            let held = fields(&json!({"updated": spelt})).expect("a time");
+            assert_eq!(
+                held["updated"],
+                holds(&["2026-12-04T19:00:00Z"]),
+                "{spelt} is held to the second"
+            );
+            let (_, changed) = read(Some(&plain), &held);
+            assert!(changed.is_empty(), "{spelt} is no change of the same time");
+        }
+        let longer = fields(&json!({"updated": "2026-12-04T19:00:00.9999999990Z"}));
+        assert!(
+            longer.is_err(),
+            "a time longer than one is written isn't read"
+        );
+    }
+
+    #[test]
+    fn failed_names_are_held_once_each_as_they_sort_and_go_with_the_checks() {
+        let said = |names: &[&str]| {
+            fields(&json!({"checks": "failing", "failed": names})).expect("names of failed checks")
+        };
+        let held = said(&["lint", "build (linux)", "lint", "build_(linux)"]);
+        assert_eq!(
+            held[FAILED],
+            holds(&["build_(linux)", "lint"]),
+            "once each as held, in the order they sort"
+        );
+        let (_, changed) = read(Some(&held), &said(&["build (linux)", "lint"]));
+        assert!(changed.is_empty(), "said in another order, nothing changed");
+        // A change with more failing than are held is still read.
+        let many: Vec<String> = (10..40).map(|at| format!("job-{at}")).collect();
+        let many: Vec<&str> = many.iter().map(|name| &name[..]).collect();
+        let kept = said(&many);
+        assert_eq!(kept[FAILED].len(), 20, "the most held of one change");
+        assert_eq!(
+            (&kept[FAILED][0][..], &kept[FAILED][19][..]),
+            ("job-10", "job-29"),
+            "the first of them as they sort"
+        );
+        // A line that says how the checks stand and names none says
+        // there are none, so no name outlives its failure.
+        let passing = fields(&json!({"checks": "passing", "failing": 0})).expect("fields");
+        assert_eq!(passing[FAILED], holds(&[]), "none failed");
+        let (now, changed) = read(Some(&held), &passing);
+        assert!(changed.contains(FAILED), "which is a change of the names");
+        assert_eq!(now[FAILED], holds(&[]), "and they are gone");
+        let review = fields(&json!({"review": "approved"})).expect("fields");
+        assert_eq!(
+            review.get(FAILED),
+            None,
+            "a line that says nothing of the checks says nothing of the names"
+        );
+        assert_eq!(read(Some(&held), &review).0[FAILED], held[FAILED]);
+    }
+
+    #[test]
+    fn a_count_is_a_number_or_its_digits_below_a_thousand_million() {
+        for (count, held) in [
+            (json!(999_999_999), "999999999"),
+            (json!("999999999"), "999999999"),
+            (json!("007"), "7"),
+            (json!(0), "0"),
+        ] {
+            let read = fields(&json!({"threads": count})).expect("a count");
+            assert_eq!(read["threads"], holds(&[held]), "{count}");
+        }
+        for unsound in [
+            json!(1_000_000_000),
+            json!("1000000000"),
+            json!(u64::MAX),
+            json!("+5"),
+            json!("5 "),
+            json!(""),
+            json!(null),
+        ] {
+            let refused = fields(&json!({"threads": unsound})).expect_err("no count");
+            assert!(refused.contains("holds a count"), "{unsound}: {refused}");
+        }
+    }
+
+    #[test]
+    fn a_change_ends_as_its_state_says() {
+        let ends = |line: Value| said(&line).map(|said| said.ends);
+        let line = |fields: Value| json!({"unit": TERN, "fields": fields});
+        assert_eq!(ends(line(json!({"state": "open"}))), Ok(false));
+        for over in ["merged", "closed"] {
+            assert_eq!(
+                ends(line(json!({"state": over}))),
+                Ok(true),
+                "a change {over} is over though its line doesn't say so"
+            );
+            let goes_on = json!({"unit": TERN, "fields": {"state": over}, "ends": false});
+            let refused = ends(goes_on).expect_err("its state says otherwise");
+            assert!(refused.contains("ends is true once"), "{refused}");
+        }
+        let early = json!({"unit": TERN, "fields": {"state": "open"}, "ends": true});
+        assert!(ends(early).is_err(), "an open change doesn't end");
+        let stateless = json!({"unit": TERN, "fields": {"review": "none"}, "ends": true});
+        assert_eq!(
+            ends(stateless),
+            Ok(true),
+            "a line saying no state is believed"
+        );
+    }
+
+    #[test]
+    fn a_line_is_of_one_numbered_change_four_parts_deep_and_bounded_at_each_edge() {
+        let of = |unit: &str| said(&json!({"unit": unit, "fields": {"draft": "no"}}));
+        assert!(of("changes/git.example/jsama/tern/1234567890").is_ok());
+        for unsound in [
+            "changes/git.example/12",
+            "changes/git.example/jsama/12",
+            "changes/git.example/jsama/tern/12/34",
+            "changes/git.example/jsama/tern/12345678901",
+        ] {
+            let refused = of(unsound).expect_err("no change");
+            assert!(refused.contains("is of one change"), "{unsound}: {refused}");
+        }
+        assert!(
+            fields(&json!({"head": "a".repeat(64)})).is_ok(),
+            "64 of hex"
+        );
+        assert!(
+            fields(&json!({"head": "a".repeat(65)})).is_err(),
+            "and no more"
+        );
+        // A reader's word that it couldn't read a unit is no line, and
+        // says so; nothing it wrote is said back.
+        let unread = json!({"unit": TERN, "refused": "Fix the build"});
+        assert_eq!(
+            said(&unread),
+            Err("its reader couldn't read the unit".to_owned())
+        );
+        let stray = json!({"unit": TERN, "fields": {}, "<script>": 1, "Fix the build": 2});
+        let refused = said(&stray).expect_err("a key no line holds");
+        assert!(
+            !refused.contains("script") && !refused.contains("Fix"),
+            "{refused}"
+        );
+    }
+
+    #[test]
+    fn every_word_a_field_may_hold_is_one_a_term_can_name() {
+        for (field, words) in [
+            ("state", &["open", "merged", "closed"][..]),
+            ("draft", &["yes", "no"]),
+            ("checks", &["none", "pending", "passing", "failing"]),
+            ("review", &["none", "asked", "approved", "changes-asked"]),
+            ("conflicts", &["yes", "no", "unknown"]),
+            ("queue", &["none", "queued", "running", "ejected"]),
+            ("advice", &["none", "pending", "clean", "findings"]),
+        ] {
+            for word in words {
+                let held = fields(&json!({field: word})).expect("a word of its field");
+                assert_eq!(held[field], holds(&[word]), "{field}={word}");
+                let sense = Sense::parse(&format!("{TERN} {field}={word}")).expect("a term");
+                assert_eq!(answers(&sense), Ok(()), "{field}={word} can be met");
+            }
+        }
+        for field in ["passing", "failing", "pending", "threads", "comments"] {
+            let sense = Sense::parse(&format!("{TERN} on={field} {field}=0")).expect("a term");
+            assert_eq!(answers(&sense), Ok(()), "{field}");
+        }
+    }
+
+    #[test]
+    fn a_sense_no_line_could_ever_meet_is_one_the_source_cant_answer() {
+        let met = format!("{TERN} checks=green,failing head=0bc687f failed=lint");
+        assert_eq!(
+            answers(&Sense::parse(&met).expect("a sense")),
+            Ok(()),
+            "a term is met by any one value its field could hold"
+        );
+        for (unmet, why) in [
+            (
+                "changes/git.example/jsama/tern/twelve".to_owned(),
+                "goes by a number",
+            ),
+            (
+                "refs/git.example/jsama/tern".to_owned(),
+                "opens with changes",
+            ),
+            (format!("{TERN} checks=green"), "the field checks holds"),
+            (format!("{TERN} state=Open,shut"), "the field state holds"),
+            (format!("{TERN} failing=007"), "the field failing holds"),
+            (format!("{TERN} head=main"), "the field head holds"),
+            (
+                format!("{TERN} updated=2026-12-04T19:00:00.5Z"),
+                "the field updated holds",
+            ),
+        ] {
+            let sense = Sense::parse(&unmet).expect("a sense");
+            let refused = answers(&sense).expect_err("none a line could meet");
+            assert!(refused.contains(why), "{unmet}: {refused}");
         }
     }
 }
