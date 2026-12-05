@@ -12935,8 +12935,13 @@ Scope {
     readonly property var ledLaid: ({})
     property bool ledDue: true
     // What a led place lists has come (Notifications.qml's onCame), so
-    // it's laid once the shell has had a moment with it.
+    // it's laid once the shell has had a moment with it. With each laid
+    // already it owes nothing (Wanted.ledAllLaid).
     function ledCame() {
+        if (Wanted.ledAllLaid(ledPlaces.map(name => ({ laid: ledLaid[name] === true })))) {
+            Report.say("laid ahead already");
+            return;
+        }
         ledDue = true;
         ledSoon();
     }
@@ -12952,31 +12957,53 @@ Scope {
     // Asked as the pass that keeps the places ends, as the card is drawn
     // ahead and as it falls clear too, each of which leaves it shut.
     function ledSoon() {
-        if (ledDue)
-            ledAhead.restart();
+        const asked = Wanted.ledAsk({ due: ledDue, running: ledAhead.running,
+            askedAt: ledAskedAt }, KeyTimes.now());
+        ledAskedAt = asked.askedAt;
+        if (!asked.restarts)
+            return;
+        // Said, so a test holds that what owes no try asks for none.
+        Report.say("laying ahead asked");
+        ledAhead.restart();
     }
+    // When the try now waited for was first asked.
+    property real ledAskedAt: 0
     // Half a second on, so what came is drawn first and the notices'
     // daemon has said its rows, and a second one in that time waits its
-    // half second from there.
+    // half second from there, though not for ever (Wanted.ledAsk).
     Timer {
         id: ledAhead
 
         interval: 500
         onTriggered: root.layLedAhead()
     }
+    // A try that laid nothing says why in the journal, once until it
+    // changes, since that's where a late first laying is looked into.
+    property string ledNoted: ""
+    function ledNote(why) {
+        if (why === ledNoted)
+            return;
+        ledNoted = why;
+        console.info(`launcher: ${why}`);
+    }
     function layLedAhead() {
-        const ahead = Wanted.laidAhead({
+        const stands = {
             places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
                 laid: ledLaid[name] === true })),
             warmed: warmingDone,
             // Clear, not `fading`, which stays set from a parting word's
             // close until the next opening, so nothing was laid after a copy.
             shut: !cardUp && parting === "" && !priming && card.opacity === 0,
-            homeHeld: homeHeld
-        });
+            homeHeld: homeHeld,
+            // Only for what a try put off says of it (Wanted.laidAheadWaits).
+            up: cardUp,
+            drawnAhead: priming
+        };
+        const ahead = Wanted.laidAhead(stands);
         ledDue = ahead.later;
         // Each outcome is said, so a test waits on a try rather than a time.
         if (ahead.later) {
+            ledNote(`laying ahead put off, ${Wanted.laidAheadWaits(stands)}`);
             Report.say("laying ahead put off");
             return;
         }
@@ -12984,6 +13011,8 @@ Scope {
         const listed = ahead.lay.map(name => ({ name: name, rows: ledListing(name) ?? [] }))
             .filter(place => Wanted.holdsNotice(place.rows));
         if (listed.length === 0) {
+            if (ahead.lay.length > 0)
+                ledNote(`laid ahead nothing, ${ahead.lay.join(" and ")} listing no notice`);
             Report.say("laid ahead nothing");
             return;
         }
@@ -12995,17 +13024,21 @@ Scope {
             for (const place of listed) {
                 held = placesKept[place.name].held;
                 homeDepth = placesKept[place.name].depth;
+                const drawn = rowsDrawn;
                 matches = place.rows;
                 current = 0;
                 ledLaid[place.name] = true;
-                // How many the list holds of it, not how many it was given.
-                laid.push({ name: place.name, rows: list.count });
+                // How many rows the list made or took back for it, which
+                // is what laying ahead is for, not how many it was given
+                // or its model holds: those are as many with none made.
+                laid.push({ name: place.name, rows: rowsDrawn - drawn });
             }
         } finally {
             keeping = false;
             keepHome();
         }
         const each = laid.map(place => `${place.rows} rows of ${place.name}`);
+        ledNoted = "";
         console.info(`launcher: laid ahead ${each.join(" and ")} in`
             + ` ${Math.round(KeyTimes.now() - began)} ms, home put back after them`);
         Report.say(`laid ahead ${laid.map(place => `${place.name} ${place.rows}`).join(" ")}`);

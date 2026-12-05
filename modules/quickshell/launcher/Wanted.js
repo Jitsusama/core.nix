@@ -267,6 +267,51 @@ function laidAhead(card) {
     return { lay: free ? yet : [], later: !free && (yet.length > 0 || !card.warmed) };
 }
 
+// What puts a laying off, for the journal, since a first Super+N that
+// still lays its rows late has no laying said before it and each cause
+// wants another fix: "" when nothing does. A card that isn't shut is up
+// for Joel (`up`), being drawn ahead by the shell with nobody looking
+// (`drawnAhead`), or on its way down.
+function laidAheadWaits(card) {
+    if (!card.warmed) {
+        return "the shell is still warming";
+    }
+    if (!card.shut && card.up) {
+        return "the card is up";
+    }
+    if (!card.shut) {
+        return card.drawnAhead ? "the card is being drawn ahead" : "the card hasn't fallen clear";
+    }
+    return card.homeHeld ? "" : "home isn't held";
+}
+
+// Whether every led place is laid since the shell started, when what
+// comes or is told owes no try: the notices' source tells on each word
+// from its daemon for as long as the shell runs, and each try woke the
+// shell half a second on to lay nothing.
+function ledAllLaid(places) {
+    return places.every(place => place.laid === true);
+}
+
+// What an ask for a try does, given whether one is owed (`due`), whether
+// one is waited for (`running`) and when that one was first asked
+// (`askedAt`): whether it starts the half second afresh, and the first
+// ask's time to keep. It starts it only within `LED_LATEST` ms of the
+// first ask the waiting try answers, so a run of notices closer together
+// than the half second, a chat program catching up after a resume, is
+// laid within that of its first and not when it goes quiet, which is
+// when Super+N is likeliest pressed. An ask with no try waiting is a
+// first one.
+const LED_LATEST = 2000;
+
+function ledAsk(ask, now) {
+    if (!ask.due) {
+        return { askedAt: ask.askedAt, restarts: false };
+    }
+    const askedAt = ask.running ? ask.askedAt : now;
+    return { askedAt, restarts: now - askedAt < LED_LATEST };
+}
+
 // Whether what a led place lists holds a notice's row, which is what it's
 // laid ahead for and what marks it laid. Desktop always lists its History,
 // so a place laid for any row would be laid once with that alone as the

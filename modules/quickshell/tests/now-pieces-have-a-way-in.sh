@@ -13,11 +13,16 @@
 # itself, it's the one `into` says. An act is whatever braces hold a `run`
 # that takes anything, its fields read in any order and past the braces of
 # a chord or a name between them; a run that goes there by a function of
-# the piece's own is held only to saying some place. What the rule can't
-# read it fails rather than passes: a run is taken to be given the shell
-# unless it's written to take nothing, a `stays` to be set unless it says
-# false, and a place a run names any other way than in quotes to be
-# another than `into` says.
+# the piece's own is held only to saying some place. Where it can it
+# fails what it can't read rather than pass it: a run is taken to be
+# given the shell unless it's written to take nothing, a `stays` to be
+# set unless all it says up to the next comma or brace is false, a place
+# a run names any other way than in quotes to be another than `into`
+# says, and a run naming two places to go to one `into` doesn't say. It
+# reads the text by pattern, so it can't read everything: a brace or a
+# field in a comment after code or in a string, a key in quotes, a spread
+# and a run that reads `arguments` are past it, and none is written in a
+# piece today. Each failure says which miss it found.
 # usage: now-pieces-have-a-way-in.sh <pieces folder>
 set -euo pipefail
 
@@ -50,34 +55,58 @@ done
 for file in "$1"/[A-Z]*.qml; do
   awk -v name="$(basename "$file")" '
     BEGIN {
-      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays:[ \t]*[^ \t,}]+"
+      said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays[ \t]*:[^,{}]*|stays[ \t]*([,}]|$)"
       said = said "|run:[ \t]*(function[ \t]*[A-Za-z0-9_]*[ \t]*)?\\(\\)|run\\(\\)|run[ \t]*[:(]"
       said = said "|launcher\\??\\.into\\([^)]*\\)"
     }
     /^[[:space:]]*\/\// { next }
     {
       line = $0
+      # What stands before a token, so a field is read only as a word of
+      # its own: neither HeldTimers.run(then) nor overrun: is the run of
+      # an act.
+      before = ""
       while (match(line, said)) {
         token = substr(line, RSTART, RLENGTH)
+        if (RSTART > 1) before = substr(line, RSTART - 1, 1)
         line = substr(line, RSTART + RLENGTH)
+        inWord = before ~ /[A-Za-z0-9_.]/
+        before = substr(token, length(token), 1)
         if (token == "{") {
           depth++
           into[depth] = ""; stays[depth] = 0; given[depth] = 0; went[depth] = ""
+          other[depth] = ""
         } else if (token == "}") {
-          wrong = into[depth] == "" || stays[depth]
-          wrong = wrong || (went[depth] != "" && went[depth] != into[depth])
-          if (depth > 0 && given[depth] && wrong) {
+          miss = ""
+          if (into[depth] == "") {
+            miss = "says no into, the name of the place it goes to"
+          } else if (stays[depth]) {
+            miss = "says stays, which reads as a setting, where it goes into " into[depth]
+          } else if (went[depth] != "" && went[depth] != into[depth]) {
+            miss = "says into " into[depth] " where its run goes into " went[depth]
+          } else if (other[depth] != "") {
+            miss = "says into " into[depth] " where its run goes into " other[depth] " too"
+          }
+          if (depth > 0 && given[depth] && miss != "") {
             printf "%s line %d: an act given the shell goes to a place of the launcher\047s own, " \
-              "so it says into, that place\047s name, and never stays (Piece.qml\047s actions)\n", \
-              name, given[depth]
+              "and this one %s (Piece.qml\047s actions); if the rule misread it, " \
+              "its header says what it can\047t read\n", name, given[depth], miss
             failed = 1
           }
           if (depth > 0) depth--
+        } else if (token ~ /^(into|stays|run)/ && inWord) {
+          # Part of a longer name or a call on something else. A brace
+          # it took with it is still a brace.
+          if (token ~ /\}$/) { line = "}" line; before = "" }
         } else if (token ~ /^into:/) {
           gsub(/^into:[ \t]*"|"$/, "", token)
           into[depth] = token
-        } else if (token ~ /^stays:/) {
-          if (token !~ /^stays:[ \t]*false$/) stays[depth] = 1
+        } else if (token ~ /^stays/) {
+          # Said short, as { stays }, it is set too, and the brace that
+          # ended it still closes its frame.
+          if (token ~ /\}$/) { line = "}" line; before = "" }
+          gsub(/[ \t]+$/, "", token)
+          if (token !~ /^stays[ \t]*:[ \t]*false$/) stays[depth] = 1
         } else if (token ~ /^run/) {
           # The longest reading wins, so one ending in () takes nothing.
           if (token !~ /\(\)$/) given[depth] = NR
@@ -86,6 +115,7 @@ for file in "$1"/[A-Z]*.qml; do
           gsub(/^["\047]|["\047]$/, "", token)
           for (act = depth; act > 0 && !given[act]; act--) { }
           if (act > 0 && went[act] == "") went[act] = token
+          else if (act > 0 && went[act] != token) other[act] = token
         }
       }
     }

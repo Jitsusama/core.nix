@@ -1077,6 +1077,63 @@ QtObject {
         check(failures, "with every place laid, a busy card owes nothing",
             laysAhead({ shut: false, places: [{ name: "onScreen", kept: true, laid: true }] }),
             JSON.stringify({ lay: [], later: false }));
+        // What put a laying off is said in the journal, each cause wanting
+        // another fix, and warming first, since nothing is kept until then.
+        const putOffBy = change => Wanted.laidAheadWaits(Object.assign({}, ledCard, change));
+        check(failures, "a laying free to run waits on nothing", putOffBy({}), "");
+        check(failures, "one put off by an open card says so",
+            putOffBy({ shut: false, up: true }), "the card is up");
+        check(failures, "one put off while the shell draws the card ahead says so, not that it's up",
+            putOffBy({ shut: false, drawnAhead: true }), "the card is being drawn ahead");
+        check(failures, "nor does one put off by a card on its way down",
+            putOffBy({ shut: false }), "the card hasn't fallen clear");
+        check(failures, "one put off with home not held says that",
+            putOffBy({ homeHeld: false }), "home isn't held");
+        check(failures, "and one put off while the shell warms says that before either",
+            putOffBy({ warmed: false, shut: false, homeHeld: false }),
+            "the shell is still warming");
+        // Once each place is laid, what comes or is told owes no try.
+        check(failures, "with a place still to lay, a notice come owes a try",
+            Wanted.ledAllLaid([{ laid: true }, { laid: false }]), false);
+        check(failures, "with each laid it owes none",
+            Wanted.ledAllLaid([{ laid: true }, { laid: true }]), true);
+        // Whatever puts a laying off has a reason to say, so the journal's
+        // line never ends on none.
+        const unsaid = [];
+        for (const warmed of [true, false]) {
+            for (const shut of [true, false]) {
+                for (const homeHeld of [true, false]) {
+                    const stands = Object.assign({}, ledCard, { warmed, shut, homeHeld });
+                    if (Wanted.laidAhead(stands).later && Wanted.laidAheadWaits(stands) === "")
+                        unsaid.push(JSON.stringify([warmed, shut, homeHeld]));
+                }
+            }
+        }
+        check(failures, "every laying put off says what it waits on", unsaid.join(" "), "");
+        // A run of notices is laid within two seconds and a half of its
+        // first, not when it goes quiet: an ask after that leaves the try
+        // already waited for to run. Asks come here every 300 ms from
+        // 1000, a try waited for after the first.
+        const asks = [];
+        let ledAsked = 0;
+        for (let at = 1000; at <= 3300; at += 300) {
+            const asked = Wanted.ledAsk({ due: true, running: at > 1000, askedAt: ledAsked }, at);
+            ledAsked = asked.askedAt;
+            asks.push(asked.restarts ? 1 : 0);
+        }
+        check(failures, "asks soon after the first start the half second afresh, later ones not",
+            asks.join(""), "11111110");
+        check(failures, "and each is held against the first ask's time", ledAsked, 1000);
+        const askedAfter = ms => Wanted.ledAsk({ due: true, running: true, askedAt: 1000 },
+            1000 + ms).restarts;
+        check(failures, "the last ask to start it afresh comes just inside two seconds",
+            [askedAfter(1999), askedAfter(2000)].join(), "true,false");
+        check(failures, "an ask with no try waited for is a first one, whenever the last was",
+            JSON.stringify(Wanted.ledAsk({ due: true, running: false, askedAt: 1000 }, 9000)),
+            JSON.stringify({ askedAt: 9000, restarts: true }));
+        check(failures, "an ask with no try owed starts none",
+            JSON.stringify(Wanted.ledAsk({ due: false, running: false, askedAt: 1000 }, 1200)),
+            JSON.stringify({ askedAt: 1000, restarts: false }));
         // A share begun while an opening shows what it kept, before its fill or
         // before home is found after it, fills it in or finds home at once, so
         // the rows from before the share go as it begins, not up to half a
