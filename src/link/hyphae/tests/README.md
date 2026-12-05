@@ -4,3 +4,8 @@
 machine's own marks, a module of `../tests.rs` kept apart so that file
 stays short: a quest given and shared still, one under it, nothing
 above, and each README that may be a worker's word leading nowhere.
+
+`unread.rs` holds what the log says of a quest this machine can't
+say an end reaches, since a ledger or a README of its own on the way
+couldn't be read: which of them and why, cut short, once a minute a
+mark whoever asks, and on a count apart from the refused asks'.

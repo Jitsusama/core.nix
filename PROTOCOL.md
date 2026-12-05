@@ -4737,6 +4737,12 @@ words hold one of `words` in any case, needs each of `needs`. Folders
 are judged within home as it is on disk too, through any link home is
 reached by, and home itself names no work. A rule not in the shape
 this build reads is left out, and the node's log says which and why.
+A rule naming `cores`, here or in `prefers_in`, is read without them,
+and the node's log says which: cores are a run's need, and a sprout
+naming them would be refused as it starts (below), in words naming no
+rule. The rest of the rule stands, so what else it needs still holds
+its work; a rule preferring cores alone then prefers nothing, and is
+left out as one that does.
 Only a sprout placement chooses for gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
@@ -5002,32 +5008,34 @@ cores are those it declares work may use (`declared.cores`), else
 those it shows. Taken on it are the greater of two figures, never
 their sum: the cores its runs in hand said, running and waiting, and
 its cores busy now, the share `cpu.busy` of those it shows, counted
-whole, so a run in hand isn't counted twice while work nobody said
-still counts, and part of a busy core takes none. Where a run running
-said no cores the two are summed instead, since the cores busy may all
-be its own. A machine that declares its cores counts none busy: its
-share is of the processors its host lists, a count it doesn't say. The
-machine has the cores where those taken and the count asked are no
-more than its cores. That is the rule by which a machine's own queue
-turns a run away, reading the cores busy where the queue reads its
-load, and the queue's word is still the last: a run placed by this may
-be turned away there, and one placed without it is no more likely to
-be taken.
+whole and one below none read as none busy, so a run in hand isn't
+counted twice while work nobody said still counts, and part of a busy
+core takes none. Where a run running said no cores the two are summed
+instead, since the cores busy may all be its own. A machine that
+declares its cores counts none busy: its share is of the processors
+its host lists, a count it doesn't say. The machine has the cores
+where those taken and the count asked are no more than its cores. That
+is the rule by which a machine's own queue turns a run away, reading
+the cores busy where the queue reads its load, and the queue's word is
+still the last: a run placed by this may be turned away there, and one
+placed without it is no more likely to be taken.
 
 A machine hasn't said where it says no cores; where its room says no
-runs in hand, or wasn't said in the last three minutes; where a run
-running said no cores and the machine counts no cores busy, as one
-does that declares its cores, says no share, or says one measured more
-than three minutes from now or at no time it says; or where a run
-waiting said none, or its harness doesn't say what those waiting said.
-Needed, the work is kept off a machine that hasn't said; preferred, it
-goes first to a machine known to have the cores, and otherwise where
-it would with none named, a machine known to lack them ranking with
-one that hasn't said. A machine out of reach or stopped is passed for
-that alone, whatever its room last said of its cores, so work that may
-wait still waits for it, unless no return gives it them: it lacks a
-count past all its cores, and hasn't said where it says no cores or
-its room last said no runs in hand. No machine is made for cores: an
+runs in hand, or wasn't said within three minutes of now, before or
+after, so a room dated further ahead than that is no more heard than
+one as far behind; where a run running said no cores and the machine
+counts no cores busy, as one does that declares its cores, says no
+share, or says one measured more than three minutes from now or at no
+time it says; or where a run waiting said none, or its harness doesn't
+say what those waiting said. Needed, the work is kept off a machine
+that hasn't said; preferred, it goes first to a machine known to have
+the cores, and otherwise where it would with none named, a machine
+known to lack them ranking with one that hasn't said. A machine out of
+reach or stopped is passed for that alone, whatever its room last said
+of its cores, so work that may wait still waits for it, unless no
+return gives it them: it hasn't said where it says no cores or its
+room last said no runs in hand, whatever count is asked, and otherwise
+lacks a count past all its cores. No machine is made for cores: an
 offer hasn't said, since the machine made of it says no runs in hand.
 A count of none, or one that is no whole number, is refused as it is
 read by the node, and `--need cores=` refuses one written in anything
@@ -7732,8 +7740,16 @@ away, and a hand's is not said so yet. At most 256 leases are said,
 each an object of at most 4096 bytes as the node writes it, with no
 space between its parts, and 65536 bytes in all; a list past that is
 refused whole with `{"Err": "why"}` and what was kept stands. So is
-one said while the session's presence here is not the node's own, as
-when another process has taken the session. A list said again as it
+one said while the file over the session's presence stands for a
+session that is not the node's, as when another process that lives
+has taken it, another machine carries it, a holder parked it or a pi
+host woke it. A file over it that stands for none, that holds no
+presence or that is gone takes nothing from what the node holds of
+the session, so its leases are kept: a fenced session's harness
+writes that file a moment before the node does, naming its own
+process as its fence numbers it. One the node can't open or read
+says nothing of whose the session is, so a list said then is refused
+too, with why. A list said again as it
 was kept writes nothing. A connection's leases are kept anew at most
 60 times a minute, and one past that is refused, saying in how many
 seconds to say it again. Leases opening a connection, or said on one
@@ -10011,8 +10027,17 @@ clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node
 that starts again counts on from it, takes what it holds as known, and
 tells each sense afresh how things stand. It reads what rests as a
-receptor's lines, so nothing else is taken from that file. Nothing of
-the tray is served by the daemon interface or crosses a link.
+receptor's lines, so nothing else is taken from that file. A count
+past 2^52 is no node's, so nothing of a file holding one is taken, the
+node says so and counts from none, as with a file that is no tray's;
+one counted on from 2^52 is still a count a number holds whole. A
+change held as said after now, as a planted file or a clock since set
+back has it, is held as said now, so it stands a day from then and no
+longer. A node started before its clock is set so holds all that
+rested to that early time, and lets it go once the clock is set over a
+day ahead, each change then told as new when its receptor next says
+it. Nothing of the tray is served by the daemon interface or crosses a
+link.
 
 ### Forages
 
