@@ -259,7 +259,9 @@ pub struct Guard {
     /// reaching into one batch of 2,000 two minutes after it was made, so
     /// its other batches meet the same, each refusal a whole look for roots, while the listing
     /// that would cure it waits on the lock those deletes take: none is
-    /// offered until the next listing is heard.
+    /// offered until the next listing is heard. The batch of what came
+    /// alive before, after the others, refused so says nothing of the
+    /// listing, and what it met is held longer instead.
     stale_listing: bool,
     /// The store's dead paths the system refused a delete, left out of every
     /// batch after: from 04:11 on 12 November a Mac's guard met one app
