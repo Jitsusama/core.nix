@@ -1429,8 +1429,17 @@ in order and says each step:
    weighed as a hub by its cell's talk. Carried on again, it brings
    that cell.
 3. `share`: the quest is shared with `handover`, as `mycelium share
-   --scratch handover` does; to a worker, as `--to` does, giving it
-   the quest alone, once no file in the whole handover, links passed
+   --scratch handover` does; to a worker, as `--to` with `--write`
+   does, giving it the quest alone, none above it, to write as well
+   as read, since the session arriving there writes the quest it came
+   with: its journal, what it attaches. It stays given so until a
+   person takes it back (`mycelium unshare QEST-... --from MACHINE`);
+   the session's leaving the worker takes nothing back, and a carry
+   made again leaves it given to write throughout. Of what the
+   session writes there, the quest's record comes back as any
+   worker's writing does (Sharing a Quest); its scratch doesn't, so
+   the handover's mark that it started stays on the worker. It is
+   given once no file in the whole handover, links passed
    over unfollowed, is named as a secret is: `auth.json`, `.netrc`, a
    private ssh key, one ending `.pem`, `.key`, `.p12`, `.pfx` or
    `.tpm`, or one with the word `credentials` or `token` in its name

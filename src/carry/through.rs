@@ -320,9 +320,25 @@ impl Hands for Through {
                         secret.display()
                     ));
                 }
-                let given = self.shares.offer_to(to, quest, &scratch);
+                // To write, since the session arriving there writes the
+                // quest it came with. Given so already, its mark is left
+                // as it stands, so a carry made again never reads for a
+                // moment as given only to read.
+                let given = self.shares.offer(quest, &scratch).and_then(|said| {
+                    self.shares.give_to_write(to, quest).map_err(|error| {
+                        io::Error::new(
+                            error.kind(),
+                            format!(
+                                "{quest} is shared with this machine's links, but it \
+                                 couldn't be given to {to} to write, so the session \
+                                 carried there isn't served it: {error}"
+                            ),
+                        )
+                    })?;
+                    Ok(said)
+                });
                 if given.is_ok() {
-                    said!("mycelium: {quest} given to {to}, {what}, for a carry");
+                    said!("mycelium: {quest} given to {to}, {what}, to write, for a carry");
                 }
                 given
             }
