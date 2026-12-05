@@ -325,10 +325,11 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
     handed(&mut lines, &mut first).await;
     let mut second = asking(&room, ask);
     handed(&mut lines, &mut second).await;
-    // The test's own ask for a turn is in line first: polled once,
-    // it waits there. An ask through the socket can't be seen to
-    // reach the line, so two of those proved their order only by a
-    // head start a stalled machine could undo (council 000041, F18).
+    // The test's own ask for a turn is in line: polled once, it
+    // waits there, and the turn that comes back is its own to hold.
+    // An ask through the socket can't be seen to reach the line, so
+    // the order of the line is proved off the socket, by the index's
+    // own tests (our councils 000041, F18, and 000045, F13).
     let index = Arc::clone(&room.hyphae);
     let mut mine = std::pin::pin!(index.asking());
     tokio::select! {
@@ -336,9 +337,6 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
         turn = &mut mine => panic!("a turn past two: {turn:?}"),
         () = std::future::ready(()) => {}
     }
-    // One that comes after it waits behind it, refused nothing
-    // meanwhile: our council's re-read (000035) found an ask
-    // refused at once read the same.
     let mut next = asking(&room, json!({"Hyphae": {"quest": LATER}}));
     answered(&mut writing, 0, first, &answer).await;
     let turn = tokio::select! {
@@ -346,12 +344,21 @@ async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
         turn = &mut mine => turn.expect("the turn given back"),
         handed = heard(&mut lines) => panic!("one that came later was asked first: {handed}"),
     };
+    // Two turns are out again, so the ask through the socket waits,
+    // refused nothing and handed nothing meanwhile: our council's
+    // re-read (000035) found an ask refused at once read the same.
+    let still = tokio::time::timeout(Duration::from_millis(250), heard(&mut lines)).await;
+    assert!(
+        still.is_err() && !next.is_finished(),
+        "an ask past two waits its turn: {still:?}"
+    );
+    // And is asked once a turn is given back.
     drop(turn);
     let three = handed(&mut lines, &mut next).await;
     assert_eq!(
         (&three["ask"], &three["asked"]["Hypha"]["quest"]),
         (&json!(2), &json!(LATER)),
-        "and is asked once the turn before it is given back: {three}"
+        "and is asked once a turn is given back: {three}"
     );
     // Each still waiting is answered, so no reader outlives the test.
     answered(&mut writing, 1, second, &answer).await;

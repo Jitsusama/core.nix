@@ -28,4 +28,6 @@ area, each a module of `tests.rs`:
   files here.
 - `turns.rs`: the turns an ask of the machine a node hangs from
   waits for. Two are asked at once, and an ask past them waits ten
-  seconds for a turn, read off a clock the test holds still.
+  seconds for a turn, or as long as a test gave its node, and is
+  given one in the order it came, read off a clock the test holds
+  still.
