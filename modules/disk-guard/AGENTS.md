@@ -453,7 +453,11 @@ or launchd, and [`home.nix`][2] the account's.
   waits for a reply still lands. Otherwise it's thawed, so the writer
   isn't left stopped with nothing saying so, and a minute on, the writer
   it left in its scope is frozen there, by its pid and start, a guard
-  restarted meanwhile included. Any
+  restarted meanwhile included. The writer is saved as one a freeze may
+  leave before systemd is asked, so a guard a switch stops mid-freeze
+  leaves the next one a record: a minute on, one its scope calls frozen
+  is taken as frozen, and thawed with room as any other, rather than
+  left stopped with nothing ever thawing it. Any
   other writer in a scope of the guard's was frozen and thawed, and is left
   alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk

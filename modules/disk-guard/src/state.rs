@@ -58,9 +58,11 @@ pub struct Memory {
     /// again while they live.
     #[serde(default)]
     pub spared: Vec<(u32, u64)>,
-    /// Writers a failed freeze left running in a scope of their own, by pid
-    /// and start, with the wall time of the last try: only these are ever
-    /// frozen where they stand, so one thawed stays thawed.
+    /// Writers a failed freeze left running in a scope of their own, or a
+    /// freeze was under way for as the guard stopped, by pid and start, with
+    /// the wall time of the last try: only these are ever frozen where they
+    /// stand, so one thawed stays thawed, and one its unit calls frozen is
+    /// taken as frozen.
     #[serde(default)]
     pub unfrozen: Vec<(u32, u64, f64)>,
     /// The owners the last look found ended, so one ending since makes
