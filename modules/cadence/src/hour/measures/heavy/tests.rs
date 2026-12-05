@@ -276,21 +276,19 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
 }
 
 /// A line an older harness wrote says nothing of where its run went, so
-/// its step's words are read, and prove no more than they say. Until 5
-/// December a step told neither way was left out, though such a job is
-/// made here with no quest named or where it's placed here (#8245's
-/// round, F18).
+/// its step's words are read, and prove no more than they say. A step
+/// told neither way is sent wherever a machine is placed for it, so it
+/// is left out as only believed to go: at #8260's first head it was
+/// counted, and each cell that sent its run so asked (its round, F21).
 #[test]
 fn a_line_with_no_word_of_the_queues_is_left_out_only_by_words_that_send_it_whole() {
     let line = |what: &str| outcome("build", "id-a", what, 70, 10);
     let sent = "(elsewhere run x --there -- pnpm test > $TMPDIR/t.log 2>&1)";
-    // Left out of nothing: told to run here, told neither way, told
-    // only by its own command's words, going on to another command each
-    // way a shell does, the words not first, and a word that opens alike.
+    // Left out of nothing: told to run here, going on to another command
+    // each way a shell does, the words not first, and a word that opens
+    // alike.
     let here = [
         "elsewhere run x --here -- pnpm test",
-        "elsewhere run x -- pnpm test",
-        "elsewhere run x -- echo --there",
         "elsewhere run x --there -- true && nix build .#x",
         "(elsewhere run x --there -- true; bash gate.sh check HEAD)",
         "elsewhere run x --there -- true | tee log",
@@ -306,6 +304,9 @@ fn a_line_with_no_word_of_the_queues_is_left_out_only_by_words_that_send_it_whol
     let mut outcomes = vec![
         outcome("build", "id-a", sent, 130, 10),
         line("  elsewhere run x --there &> log"),
+        // Told neither way, and told only by its own command's words.
+        line("elsewhere run x -- pnpm test"),
+        line("elsewhere run x -- echo --here"),
     ];
     outcomes.extend(here.iter().copied().map(line));
     let read = read(&outcomes, &[("id-a", "AAAAAA")]);
@@ -317,7 +318,7 @@ fn a_line_with_no_word_of_the_queues_is_left_out_only_by_words_that_send_it_whol
         })
         .collect();
     lines.push(format!(
-        "AAAAAA had 2 left out as sent elsewhere, only believed to go, which may have run \
+        "AAAAAA had 4 left out as sent elsewhere, only believed to go, which may have run \
          here; the longest {sent} for 2 min"
     ));
     assert_eq!(
@@ -635,6 +636,26 @@ fn a_run_whose_start_wont_read_is_counted_by_its_length_or_said_uncounted() {
                 .ends_with("(1 whose length wouldn't read left uncounted)"),
         "a run whose length wouldn't read wasn't said, or left the hour unjudged: {}",
         read.measure.says
+    );
+    // Alone, the run whose length won't read leaves the hour unjudged,
+    // and the next counting from where this one did: none counted would
+    // read as none started (#8260's round, F2, F17, F23).
+    let since = Window {
+        through: Some(NOW - 2 * HOUR - 400),
+        ..HOURLY
+    };
+    let alone = counted(&[outcomes[0].clone(), quiet.clone()], &listed(&[]), since);
+    assert!(
+        alone.measure.target.is_none()
+            && alone.through == NOW - 2 * HOUR - 400
+            && alone.measure.says.ends_with(
+                "(1 whose length wouldn't read left uncounted and none else counted, so \
+                 none is judged)"
+            ),
+        "an hour that counted none beside a run whose length wouldn't read was judged \
+         at none, or moved its stop: {} {}",
+        alone.through,
+        alone.measure.says
     );
     // An hour with no heavy run is judged in: a record with nothing in
     // it, and one whose only lines are no load or before the count.

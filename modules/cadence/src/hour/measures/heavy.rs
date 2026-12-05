@@ -11,6 +11,7 @@
 //! the last judged one stopped ([`Window`]), not an hour back from a
 //! moment that moves with how long the hour took, and one that can't
 //! judge, its record unread or ending on a line that isn't the queue's,
+//! or holding a run whose length won't read and none it could count,
 //! leaves its runs to the next. Nothing else leaves an hour unjudged:
 //! until 5 December one run whose realm didn't answer did, which kept
 //! every cell's runs unasked for as long as that realm's node was down
@@ -25,9 +26,13 @@
 //! to another machine, or that the queue believed would go, is left out
 //! by the record's own word and listed beside its cell; a line of an
 //! older harness has no such word, so its step's words are read instead,
-//! and no more than they prove: only a step told `--there` is never
-//! made here. A cell that holds its run must start here says so in
-//! answer to its line, for the orchestrator to rule on.
+//! and no more than they prove. A step told neither way is left out as
+//! only believed to go: under a quest it is sent wherever a machine is
+//! placed for it, which its words can't tell from one made here, and
+//! counted, each cell that sent its run as the command's help teaches
+//! would be asked every hour (#8260's round, F21). A cell that holds
+//! its run must start here says so in answer to its line, for the
+//! orchestrator to rule on.
 //!
 //! A cell with heavy runs in this count and the hour before it is told to
 //! the orchestrator too, as is a run whose session the realms give no
@@ -208,10 +213,11 @@ fn went(outcome: &Value, what: &str) -> Went {
 }
 
 /// Whether a step's words alone send its whole work elsewhere: it opens
-/// with [`SENT`], whatever brackets or space come first, is told
-/// `--there`, and goes on to no other command. Told neither way, a job
-/// is made here wherever nothing is sent away for it: with no quest
-/// named, or placed here (#8245's round, F18).
+/// with [`SENT`], whatever brackets or space come first, is not told to
+/// run `--here`, and goes on to no other command. Told neither way, a
+/// job is made here with no quest named or where it's placed here
+/// (#8245's round, F18), and sent where a machine is placed for it: its
+/// words don't say which, so it is only believed to go, and listed.
 fn worded_away(what: &str) -> bool {
     let Some(rest) = what
         .trim_start_matches(|c: char| c == '(' || c.is_whitespace())
@@ -220,7 +226,7 @@ fn worded_away(what: &str) -> bool {
         return false;
     };
     let flags = rest.split(" -- ").next().unwrap_or_default();
-    flags.split_whitespace().any(|word| word == "--there") && !goes_on(rest)
+    !flags.split_whitespace().any(|word| word == "--here") && !goes_on(rest)
 }
 
 /// Whether a shell would run more than one command of `words`: they
@@ -484,7 +490,9 @@ const SAYS: &str = "heavy runs started on this machine that ended since the hour
 /// unjudged, since none counted would read as none started, where the
 /// record is unread or ends on a line that isn't the queue's; the next
 /// then counts from where this one did. A run whose length won't read
-/// is said and left uncounted.
+/// is said and left uncounted, and an hour that counted none beside it
+/// is unjudged too: at #8260's first head it read as none, within its
+/// target (its round, F2, F17, F23).
 #[must_use]
 pub fn heavy(
     outcomes: Option<&str>,
@@ -526,13 +534,19 @@ pub fn heavy(
             "its record ends on a line that doesn't read as the queue's, so none is judged".into(),
         );
     }
+    let unsure = record.torn > 0 && this.is_empty();
     if record.torn > 0 {
+        let so = if unsure {
+            " and none else counted, so none is judged"
+        } else {
+            ""
+        };
         notes.push(format!(
-            "{} whose length wouldn't read left uncounted",
+            "{} whose length wouldn't read left uncounted{so}",
             record.torn
         ));
     }
-    let judged = !record.strange;
+    let judged = !record.strange && !unsure;
     notes.extend(realms.unlaid(&this));
     if !away.is_empty() {
         notes.push(format!(
