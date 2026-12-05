@@ -1307,6 +1307,16 @@ impl Store for Folders {
         write_whole(&self.claims, &way_file(way), &Value::from(safe(machine)?))
     }
 
+    fn way_keeps(&self, machine: &str) -> bool {
+        let Ok(kept) = fs::read_dir(self.claims.as_path()) else {
+            return false;
+        };
+        kept.flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|kind| kind == "way"))
+            .any(|path| read::<String>(&path).as_deref() == Some(machine))
+    }
+
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
         let file = format!("{}.sent", safe(machine)?);
         let body = serde_json::to_value(tally).map_err(io::Error::other)?;

@@ -485,6 +485,10 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// it means before any link over it says.
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
 
+    /// Whether any way in keeps `machine` as the name first said over
+    /// it ([`Store::keep_named_over`]).
+    fn way_keeps(&self, machine: &str) -> bool;
+
     /// Keeps what the link with `machine` has sent since it began, over
     /// what the last link kept.
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()>;

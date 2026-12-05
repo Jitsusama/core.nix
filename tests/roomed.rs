@@ -51,6 +51,17 @@ fn answer(node: Node, line: &str) -> Option<String> {
             r#"{{"Ok":{{"Cells":{{"realm":"work","sessions":[{HERE}],"machines":[{skiff}]{reach}}}}}}}"#
         ));
     }
+    // The program a session names for its own hold's next start: the
+    // node answers which hold it named, or why it named none, and one
+    // that breaks answers a line that is neither.
+    if line.starts_with(r#"{"AgainOwn":"#) && node != Node::Older {
+        let said = match node {
+            Node::Whole => r#"{"Ok":{"Named":{"held":"5e551011"}}}"#,
+            Node::Alone => r#"{"Err":"this process runs in no hold here"}"#,
+            Node::Older | Node::Breaks => "{}",
+        };
+        return Some(said.to_owned());
+    }
     if node == Node::Older {
         return Some(OLDER.to_owned());
     }
@@ -373,5 +384,93 @@ fn a_machine_named_is_asked_of_the_worker_socket_too() {
         taken(&asked).last().map(String::as_str),
         Some(r#">"Machines""#),
         "asked of the socket the cells were read of"
+    );
+}
+
+// A session on a room could have its node name its hold's next program
+// only by speaking the worker socket itself, since the held folder
+// there is the node's alone: no command asked it, so a person at a
+// room's shell couldn't, and each harness had to.
+#[test]
+fn a_session_names_its_own_holds_next_program_by_a_command() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let asks = || -> Vec<serde_json::Value> {
+        taken(&asked)
+            .iter()
+            .map(|ask| serde_json::from_str(ask.trim_start_matches('>')).expect("an ask"))
+            .collect()
+    };
+
+    let words = ["holds", "self", "again", "--", "pi", "--session", "/s/one"];
+    let (ran, printed) = read(home.path(), &worker, &words);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it named it: {said}");
+    assert_eq!(
+        asks(),
+        [serde_json::json!({
+            "AgainOwn": {"command": ["pi", "--session", "/s/one"], "at_once": false}
+        })],
+        "asked of the worker socket, once"
+    );
+    assert!(
+        printed.contains("5e551011"),
+        "it says which hold: {printed}"
+    );
+
+    let words = ["holds", "self", "again", "--at-once", "--", "pi"];
+    let (ran, _) = read(home.path(), &worker, &words);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it named it to start at once: {said}");
+    assert_eq!(
+        asks(),
+        [serde_json::json!({"AgainOwn": {"command": ["pi"], "at_once": true}})],
+        "to start at once as its program next parks"
+    );
+}
+
+// Our round on the command (000047): the stand-in named a hold for
+// every ask, so a command that printed a refusal and ended well, which
+// a harness about to park reads as its next program named, passed.
+#[test]
+fn a_naming_refused_or_answered_wrongly_fails_saying_why_and_prints_nothing() {
+    let words = ["holds", "self", "again", "--", "pi"];
+    for (node, why) in [
+        (Node::Alone, "this process runs in no hold here"),
+        (Node::Older, "not an ask of the worker socket"),
+        (Node::Breaks, "answered neither"),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let (worker, _) = worker_of(home.path(), node);
+        let (ran, printed) = read(home.path(), &worker, &words);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains(why),
+            "it fails saying {why:?}: {said}"
+        );
+        assert!(printed.is_empty(), "and prints nothing: {printed}");
+    }
+}
+
+#[test]
+fn a_session_told_no_worker_socket_names_no_program_for_itself() {
+    let home = tempfile::tempdir().expect("a home");
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "holds", "self", "again", "--", "pi"])
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("r"))
+        .env("XDG_STATE_HOME", home.path().join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .stdin(Stdio::null())
+        .output()
+        .expect("mycelium runs");
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(!ran.status.success(), "it named nothing: {said}");
+    assert!(
+        said.contains("no worker socket is named here"),
+        "it says why: {said}"
     );
 }

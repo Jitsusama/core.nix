@@ -72,7 +72,16 @@ The rest of the tests sit beside the code they prove, in `src/`.
   an allocator of its own, which only a program of its own may hold
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
-  file, where that file isn't there
+  file, where that file isn't there; and reading the file again as it
+  runs, so a pace changed is said and takes hold on a link it already
+  keeps, what went before it is owed at the new rate, lowered or
+  raised, and a link whose ask after the person never comes back
+  holds no change up, while a file that names no rate, that others
+  may write or that is no plain file leaves the pace last read, the
+  program it names never run, said once however often it is read,
+  and again a while after it is written again or its link pointed
+  elsewhere; how often a file written over and over, or refused and
+  taken by turns, is said is held beside the code
 - `piped.rs`: a machine's page drawn into a pipe against a node of its
   own, saying when it was measured with its day, date and zone
 - `process/`: the `mycelium` command with its folders under a test's own

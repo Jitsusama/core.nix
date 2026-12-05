@@ -1165,9 +1165,11 @@ struct Node {
     /// quests' files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
-    /// as `mycelium::link::share_pace` says; read once as the node starts.
-    /// Links other machines dial in run apart, and go unpaced. Unnamed,
-    /// shares go as fast as each link takes them.
+    /// as `mycelium::link::share_pace` says; read as the node starts, and
+    /// again every two seconds as it runs, where one others may write,
+    /// or that isn't such settings, leaves the pace last read. Links
+    /// other machines dial in run apart, and go unpaced. Unnamed, shares
+    /// go as fast as each link takes them.
     #[arg(long, value_name = "FILE")]
     pace_shares: Option<PathBuf>,
 }
@@ -1196,7 +1198,8 @@ fn process_readied(node: &Node) -> io::Result<()> {
 }
 
 /// Has every link of this node send quests' files at the pace `file`
-/// says, and says so; with no file, as fast as each link takes them.
+/// says, as it says now and as it comes to say while the node runs, and
+/// says so; with no file, as fast as each link takes them.
 fn pace_shares(file: Option<&Path>) -> io::Result<()> {
     let Some(file) = file else {
         return Ok(());
@@ -1205,16 +1208,11 @@ fn pace_shares(file: Option<&Path>) -> io::Result<()> {
     let rates = settings.rates();
     let pace = share_pace::Pace::new(rates, Box::new(settings.presence()));
     if share_pace::give(pace) {
-        let away = rates.away.map_or_else(
-            || "unpaced".to_owned(),
-            |away| format!("{away} bytes a minute"),
-        );
         tell!(
-            "mycelium: shares over this node's links go at most {} bytes a minute while the \
-             person is at the machine and {away} while away, as {} says",
-            rates.here,
+            "mycelium: shares over this node's links go {rates}, as {} says",
             file.display()
         );
+        share_pace::read_again(file, settings)?;
     }
     Ok(())
 }
@@ -1424,9 +1422,14 @@ struct Holds {
     /// names the program after `--` as its next start, and `end` ends it
     /// for good, on whichever machine holds it. `self end` ends the hold
     /// this command runs in, through the worker socket, as a fenced
-    /// session that isn't told its hold's id may.
+    /// session that isn't told its hold's id may, and `self again`
+    /// names that hold's next program the same way.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
+    /// For `self again`: starts it at once when the program running
+    /// now next exits as parked.
+    #[arg(long)]
+    at_once: bool,
     /// For `add`: the folder it starts in, if not this one.
     #[arg(long)]
     folder: Option<PathBuf>,
@@ -1511,6 +1514,10 @@ enum Tree {
     /// The hold this command runs in, ended for good by the node whose
     /// worker socket it reaches, which finds it by the kernel's word.
     EndOwn,
+    /// The program the hold this command runs in starts with next, named
+    /// through that worker socket, and whether it starts at once when
+    /// the one running now next parks.
+    AgainOwn { command: Vec<String>, at_once: bool },
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -1549,9 +1556,14 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         detached,
         tree,
         command,
+        at_once,
     } = holds;
     if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
         return Err("--tree is for holds ID end".to_owned());
+    }
+    let own = id.as_deref() == Some("self");
+    if *at_once && !(own && matches!(act, Some(HoldAct::Again))) {
+        return Err("--at-once is for holds self again".to_owned());
     }
     let adding = match (id.as_deref(), act) {
         (Some("add"), None) => true,
@@ -1576,6 +1588,10 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Again)) if command.is_empty() => {
             Err(format!("{id} again as what? name the program after --"))
         }
+        (Some(_), Some(HoldAct::Again)) if own => Ok(Tree::AgainOwn {
+            command: command.clone(),
+            at_once: *at_once,
+        }),
         (Some(id), Some(HoldAct::Again)) => Ok(Tree::Again {
             id: id.clone(),
             command: command.clone(),
@@ -2974,6 +2990,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Attach(id) => attach(&held, &id, Joining::Here),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
+        Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
     }
@@ -5702,18 +5719,42 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
 }
 
 fn end_own() -> io::Result<()> {
+    let ask = serde_json::json!({"EndOwn": {}});
+    asked_of_own(&ask, "no hold ends itself; use holds ID end")
+}
+
+/// Names `command` as what the hold this command runs in starts with
+/// next, at once as its program next parks where `at_once`, by asking
+/// the worker socket its node named to it: on a room the held folder is
+/// the node's alone, so a session there can't write the file itself.
+fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
+    let ask = serde_json::json!({"AgainOwn": {"command": command, "at_once": at_once}});
+    asked_of_own(
+        &ask,
+        "no hold names its own next program; use holds ID again",
+    )
+}
+
+/// Asks `ask` of the worker socket named to this process, about the
+/// hold it runs in, and prints the answer; where none is named it says
+/// so and `instead`. Only an answer that says it was done ends well:
+/// a refusal fails with the node's why, and a line that is neither
+/// fails too, so what runs this to park next never reads one as done.
+fn asked_of_own(ask: &serde_json::Value, instead: &str) -> io::Result<()> {
     use std::io::BufRead as _;
-    let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID).ok_or_else(|| {
-        io::Error::other("no worker socket is named here, so no hold ends itself; use holds ID end")
-    })?;
+    let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID)
+        .ok_or_else(|| io::Error::other(format!("no worker socket is named here, so {instead}")))?;
     let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
-    stream.write_all(b"{\"EndOwn\":{}}\n")?;
+    stream.write_all(format!("{ask}\n").as_bytes())?;
     let mut answer = String::new();
     io::BufReader::new(&stream).read_line(&mut answer)?;
     let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
     match answer.get("Err").and_then(serde_json::Value::as_str) {
         Some(why) => Err(io::Error::other(why.to_owned())),
-        None => print_line(&answer),
+        None if answer.get("Ok").is_some() => print_line(&answer),
+        None => Err(io::Error::other(
+            "the worker socket answered neither that it was done nor why not",
+        )),
     }
 }
 
@@ -7284,6 +7325,18 @@ mod tests {
             (
                 "holds h0 attach -- pi",
                 "a program after -- is for holds add and holds ID again",
+            ),
+            (
+                "holds self again",
+                "self again as what? name the program after --",
+            ),
+            (
+                "holds h0 again --at-once -- pi",
+                "--at-once is for holds self again",
+            ),
+            (
+                "holds self end --at-once",
+                "--at-once is for holds self again",
             ),
             (
                 "holds h0 --detached",
