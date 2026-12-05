@@ -39,16 +39,19 @@ line='home · the last hour, 58 readings: 4 machines cost money, 3 ready; 72 of 
 
 standin "$line" 0
 "$tells" "$work/mycelium" home BALANCE peer.kelp01 peer.reef02 || fail "an hour with a line failed"
-[ "$(sed -n 1p "$work/calls")" = "--realm home balance --hours 1" ] ||
-	fail "the hour wasn't read as asked: $(sed -n 1p "$work/calls")"
+read_as=$(sed -n 1p "$work/calls")
+[ "$read_as" = "--realm home balance --hours 1" ] ||
+	fail "the hour wasn't read as asked: $read_as"
 want="--realm home send --from BALANCE --intent fyi --text - peer.kelp01 peer.reef02"
-[ "$(sed -n 2p "$work/calls")" = "$want" ] ||
-	fail "the line wasn't sent as asked: $(sed -n 2p "$work/calls")"
-[ "$(cat "$work/sent")" = "$line" ] || fail "what was sent isn't the hour's line: $(cat "$work/sent")"
+sent_as=$(sed -n 2p "$work/calls")
+[ "$sent_as" = "$want" ] || fail "the line wasn't sent as asked: $sent_as"
+sent=$(cat "$work/sent")
+[ "$sent" = "$line" ] || fail "what was sent isn't the hour's line: $sent"
 
 standin "" 1
 if "$tells" "$work/mycelium" home BALANCE peer.kelp01 2>/dev/null; then
 	fail "an hour with nothing to say didn't fail"
 fi
-[ "$(wc -l <"$work/calls")" -eq 1 ] || fail "an hour with nothing to say was sent"
+calls=$(wc -l <"$work/calls")
+[ "$calls" -eq 1 ] || fail "an hour with nothing to say was sent"
 [ ! -e "$work/sent" ] || fail "an hour with nothing to say sent a line"
