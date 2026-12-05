@@ -407,6 +407,17 @@ fn words_about_claims_of_his_rule_claim_nothing() {
          no word of his, yours.",
         "Joel's sessions owe one - a claim of his rule with no word of his, yours.",
         "Joel's sessions watch, and each checks what it is sent for any claim of his rule.",
+        // A finding about this reader names code in backticks and sets
+        // words in quotes and brackets; none ends the clause.
+        "`unbacked` reads `m.text` for claims of Joel's rule.",
+        "It checks \"the mesh\" for any claim of Joel's rule.",
+        "It reads each message (cadence's own aside) for claims of Joel's rule.",
+        "The reader looks in (`mesh.jsonl`) for a claim of Joel's rule.",
+        // Each form of looking a sentence about it uses.
+        "The measure is scanning every message for claims of Joel's rule.",
+        "The hour is checking every mesh message for claims of Joel's rule.",
+        "It watches the mesh for claims of Joel's rule.",
+        "A session searching its inbox for a claim of Joel's rule finds none.",
     ] {
         assert_eq!(
             unbacked(text),
@@ -427,6 +438,10 @@ fn words_about_claims_of_his_rule_claim_nothing() {
         "Hold every merge on the gate, for claims of Joel's rule bind each cell.",
         "We stopped work, for a claim of Joel's rule binds every cell.",
         "Read this, for a claim of Joel's rule binds every cell.",
+        // A quoted or bracketed word reads on, and a mark still ends the
+        // clause, so a word of looking past one makes nothing sought.
+        "It reads the mesh; we held `the gate` (as told) for a claim of Joel's rule.",
+        "We held the gate (as told) for a claim of Joel's rule.",
         "We stopped on a claim of Joel's rule with no word of his needed.",
         "By claim of Joel's rule with no word of his needed, every cell stops work on the gate.",
         "Stop: a claim of Joel's rule with no word of his needed binds every cell.",

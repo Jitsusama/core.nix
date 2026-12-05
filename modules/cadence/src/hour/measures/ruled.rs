@@ -261,9 +261,34 @@ const LOOKED_FOR: &str = "for";
 
 /// The words of looking, lower case. A "for" with none before it in its
 /// clause leans on the claim, as "we held the gate for a claim of".
-const LOOKING: [&str; 16] = [
-    "reads", "read", "reading", "looks", "look", "looked", "looking", "searches", "search",
-    "searched", "checks", "check", "checked", "scans", "scan", "scanned",
+const LOOKING: [&str; 27] = [
+    "reads",
+    "read",
+    "reading",
+    "looks",
+    "look",
+    "looked",
+    "looking",
+    "searches",
+    "search",
+    "searched",
+    "searching",
+    "checks",
+    "check",
+    "checked",
+    "checking",
+    "scans",
+    "scan",
+    "scanned",
+    "scanning",
+    "watches",
+    "watch",
+    "watched",
+    "watching",
+    "listens",
+    "listening",
+    "greps",
+    "grep",
 ];
 
 /// The words one of [`CLAIM_OF`] may take before it, lower case.
@@ -1115,15 +1140,29 @@ fn addressed(before: &str, phrase: &str) -> bool {
             Some(inner) => inner.strip_prefix(['(', '[']),
             None => Some(word),
         };
-        let quoted = |mark: &char| {
-            word.strip_prefix(*mark)
-                .and_then(|word| word.strip_suffix(*mark))
-                == Some("...")
-        };
-        named.is_some_and(|word| word.ends_with(char::is_alphanumeric))
-            || QUOTES_CLOSED.iter().any(quoted)
+        named.is_some_and(|word| word.ends_with(char::is_alphanumeric)) || quoted_whole(word)
     });
     NOTE_SAYS.contains(&phrase) && to_whom && follows
+}
+
+/// Whether `word` is a name quoted whole, as [`unquoted`] leaves
+/// "`a.md`": three dots between one of [`QUOTES_CLOSED`], nothing glued
+/// to either.
+fn quoted_whole(word: &str) -> bool {
+    QUOTES_CLOSED.iter().any(|mark| {
+        word.strip_prefix(*mark)
+            .and_then(|word| word.strip_suffix(*mark))
+            == Some("...")
+    })
+}
+
+/// Whether a clause reads on past `word`: it ends in a letter or a
+/// digit, or is a name quoted whole, a bracket round either aside, as
+/// "message", "`m.text`" and "aside)" do. Any other mark at its end, a
+/// stop, comma, colon or dash, sets what follows apart.
+fn reads_on(word: &str) -> bool {
+    let word = word.trim_end_matches([')', ']']);
+    word.ends_with(char::is_alphanumeric) || quoted_whole(word.trim_start_matches(['(', '[']))
 }
 
 /// Whether the words before a claim end in a denial of it, as "not Joel's
@@ -1140,8 +1179,12 @@ fn denied(before: &str) -> bool {
 /// `before` it end in "claim of" or "claims of", and either the claim is
 /// what a reader looks for, or the words are cadence's own ask about a
 /// claim. It is looked for where a "for" leads them and a word of
-/// [`LOOKING`] stands before that "for" in its clause, no mark between,
-/// as "reads every message for claims of". The words are cadence's own
+/// [`LOOKING`] stands before that "for" in its clause, no mark between
+/// but a quoted name's or a bracket's ([`reads_on`]), as "reads every
+/// message for claims of" and "reads `m.text` for claims of". At
+/// #8244's first head a quoted or bracketed word ended the clause, so a
+/// finding naming code in backticks was its relayer's claim (its round,
+/// F1, F8, F24). The words are cadence's own
 /// where they are "a claim of", opening the sentence or straight after a
 /// word ending in a mark, as "Not on it:", the ask's key or a list's
 /// dash, and those `after` the claim go on as [`UNWORDED`] does. On 5
@@ -1173,7 +1216,7 @@ fn spoken_of(before: &str, after: &str) -> bool {
         .skip_while(|word| ARTICLES.contains(word));
     let sought = back.next() == Some(LOOKED_FOR)
         && back
-            .take_while(|word| word.ends_with(char::is_alphanumeric))
+            .take_while(|word| reads_on(word))
             .any(|word| LOOKING.contains(&word));
     own || sought
 }
