@@ -675,10 +675,20 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// runtime folder, which a restart empties, so a harness that never came
 /// back from one reads as none kept: its kernel's room is said until a
 /// declaration says a harness keeps a queue there.
+///
+/// Where its node is told of a record another account keeps
+/// ([`Sources::told_queue`]), that is the queue read and its own login's
+/// is left unread, and the record is a session's word rather than the
+/// node's own: it says only what its queue would start now, and nothing
+/// where nobody keeps it, while the memory free, the pressure and the
+/// limits it is past stay its kernel's, so no session's file makes a room
+/// look empty or full to what places work or eases a machine.
 fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
+    let told = sources.told_queue.as_deref();
     let record = sources
         .queue
         .as_deref()
+        .filter(|_| told.is_none())
         .filter(|queue| queue.try_exists().unwrap_or(true));
     if let Some(queue) = record {
         // The queue says the last ten seconds' pressure; the last minute's
@@ -693,8 +703,12 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
     if declared.is_some_and(|declared| declared.within.is_some()) {
         return None;
     }
+    let takes = told
+        .and_then(|told| room::read(told, now.as_second()))
+        .map(|said| said.takes);
     room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
         io_full_minute: io_full_minute(declared, sources),
+        takes: takes.unwrap_or(felt.takes),
         ..felt
     })
 }

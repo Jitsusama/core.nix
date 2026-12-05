@@ -12,6 +12,14 @@
 //! record went stale, or whose kernel can't say it, as a Mac's, has no
 //! room known.
 //!
+//! A record another account keeps, which a node is told of, as a room's
+//! worker keeps the queue there, is a session's word and not the node's
+//! own: from it only what the queue would start now is passed on, beside
+//! the room its kernel feels. Its memory free, its pressure and the
+//! limits it says it is past are never read, so a file a session can
+//! write changes neither where work is placed by room nor what a node
+//! eases its machine by.
+//!
 //! Long because a queue's room and a room felt are one reading, and their
 //! tests share its fixtures.
 //!
