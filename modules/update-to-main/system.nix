@@ -567,8 +567,11 @@ in
         main: never a builder daemon's key, which signs every path it
         builds for anyone who asks, nor one the machine takes paths by.
         Only the system's own path is verified against these keys; what
-        it refers to is trusted as the store trusts it. None to build
-        every system here.
+        it refers to is trusted as the store trusts it. The system must
+        also name this machine in its etc/hostname and, in a file
+        built-from at its top, the commit of main it was built from,
+        newer than the one the machine runs. None to build every system
+        here.
       '';
     };
     health = mkOption {
