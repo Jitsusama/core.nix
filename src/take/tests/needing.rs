@@ -151,7 +151,7 @@ type Needs = fn(&Path) -> Option<String>;
 
 #[tokio::test]
 async fn a_system_nix_doesnt_say_whole_lets_nothing_by() {
-    let said: [(Needs, &str); 9] = [
+    let said: [(Needs, &str); 10] = [
         // Nix refuses: this machine has no such link.
         (
             |_| None,
@@ -202,13 +202,19 @@ async fn a_system_nix_doesnt_say_whole_lets_nothing_by() {
             "//",
         ),
         // A word that is none is said only so far (F11): its first
-        // three hundred letters, the last of them the `y`.
+        // three hundred letters, the last of them the `y`, counted
+        // as letters whatever bytes each takes.
         (
             |laid| {
-                let word = format!("{}y{}", "x".repeat(299), "z".repeat(100));
+                let word = format!("{}y{}", "é".repeat(299), "z".repeat(100));
                 Some(format!("{}\n{word}\n", laid.display()))
             },
-            "xy\", which is no entry of",
+            "éy\", which is no entry of",
+        ),
+        // And said as no terminal reads it.
+        (
+            |laid| Some(format!("{}\n\u{1b}[2J\n", laid.display())),
+            "needs \"\\u{1b}[2J\", which is no entry of",
         ),
     ];
     for (said, why) in said {
@@ -423,15 +429,20 @@ async fn more_needs_than_a_command_names_are_asked_in_another() {
 
 #[tokio::test]
 async fn a_build_whose_needs_nix_doesnt_say_whole_is_asked_with_all_it_needs() {
-    // A word of nix's alone, and then, among entries, each spelling
-    // the system's needs are refused for (our round on #982, F4): a
-    // file below an entry, one nix would read an output into, and a
-    // slash after one. None is named to nix.
-    let said: [fn(&Path, &Path) -> String; 4] = [
+    // A word of nix's alone, and then, among entries, four of the
+    // spellings the system's needs are refused for (our round on
+    // #982, F4): a file below an entry, one nix would read an output
+    // into, a slash after one, and a name with no hash. None is named
+    // to nix, and the log says which word it was.
+    let said: [fn(&Path, &Path) -> String; 5] = [
         |_, _| "warning: a word of nix's\n".to_owned(),
         |laid, path| format!("{0}\n{0}/bin/node\n{1}\n", laid.display(), path.display()),
         |laid, path| format!("{0}\n{0}^out\n{1}\n", laid.display(), path.display()),
         |laid, path| format!("{0}\n{0}/\n{1}\n", laid.display(), path.display()),
+        |laid, path| {
+            let unhashed = laid.with_file_name("library");
+            format!("{}\n{}\n", unhashed.display(), path.display())
+        },
     ];
     for said in said {
         let tern = stood();
@@ -453,6 +464,13 @@ async fn a_build_whose_needs_nix_doesnt_say_whole_is_asked_with_all_it_needs() {
                 format!("nix path-info --json {}", path.display()),
             ],
             "{needs:?}"
+        );
+        let lines = said_of_needs();
+        let line = lines.last().expect("why nothing was let by is said");
+        let opens = format!("nix said {} needs \"", path.display());
+        assert!(
+            line.contains(&opens) && line.contains("\", which is no entry of"),
+            "the log names the build and the word that is no entry: {line}"
         );
     }
 }
