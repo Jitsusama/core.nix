@@ -110,8 +110,9 @@ pi-sweep-room  wait for room before the tree sweep
   hour's can still start before the hosts sweep, and
   else lets the sweep start. It ends at once when the
   last sweep, by its STAMP, ended too long ago to wait,
-  and on a reading it can't make where one folder is given; given several, it judges
-  the readings it can make, naming the folders it can't.
+  and on a reading it can't make where one folder is
+  given; given several, it judges the readings it can
+  make, naming the folders it can't.
   The sweep's unit runs it before each sweep, with the
   arguments this shows:
     systemctl --user show pi-sweep -p ExecCondition
@@ -151,10 +152,12 @@ most=$3
 apart=$4
 stamp=$5
 rest=${6-0}
-# Only digits with no leading zero pass, so arithmetic reads it as the
-# decimal `[` does, and runs no command an array's index might hold.
+# Only up to nine digits with no leading zero pass, so arithmetic reads
+# REST as the decimal `[` does, which takes it whole, and runs no
+# command an array's index might hold. WAIT and APART are the unit's to
+# give rightly, as a count that isn't one fails in bash and starts it.
 case $rest in
-'' | *[!0-9]* | 0?*)
+'' | *[!0-9]* | 0?* | ??????????*)
   printf '%s\n' "pi-sweep-room takes REST in whole seconds, not $rest" \
     "  try  pi-sweep-room --help" >&2
   exit 64
@@ -279,8 +282,11 @@ fi
 # last one ended, but only while the next quarter hour's run, as old as
 # it finds the stamp, can still wait its whole wait: a rest that ended
 # past that would start the sweep on a stalled machine unread. A minute
-# spare covers a timer firing late within systemd's default accuracy,
-# and a second ticking between the readings of the clock.
+# spare covers a timer firing late within the ten seconds' accuracy the
+# unit gives it, a run slow to start, and a second ticking between the
+# readings of the clock. That run may still skip when its wait runs
+# out, as any run does while the next can start before the hosts, and
+# the run after it then starts at once.
 left=$(to_the_quarter)
 spare=60
 if [ "$ago" -lt "$rest" ] && [ $((ago + left + spare)) -le $((latest - most)) ]; then

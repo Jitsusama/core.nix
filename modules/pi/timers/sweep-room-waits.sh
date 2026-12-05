@@ -535,22 +535,25 @@ said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" "a rest the next quarter hour couldn't wait after"
 # The timer's own runs come on the quarter hour, a full 900 s before the
 # next, so they rest only while the stamp is at most 5190 s old: one
-# 5180 s old rests, and one 5200 s old, which the next run would find
-# 6100 s old and so past 6150 s if it fired a minute late, goes on.
+# 5160 s old rests, and one 5220 s old, which the next run would find
+# 6120 s old and so past 6150 s if it started a minute late, goes on.
+# Each sets the clock afresh, so a slow case before it leaves its mark
+# where it was.
 clock 900
-touch -d '5180 seconds ago' "$here/stamp"
+touch -d '5160 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "$resting 86 minutes ago, within its rest of 90" \
   "a timer's rest the next run still waits after" 1
-touch -d '5200 seconds ago' "$here/stamp"
+clock 900
+touch -d '5220 seconds ago' "$here/stamp"
 said=$("$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400)
 judge "$said" "$?" "pi-sweep starts: $quiet" \
   "a timer's rest the next run, a minute late, couldn't wait after"
 # And the run after a rest, a minute late on a stalled machine, finds
-# the stamp 6140 s old and waits for room rather than starting unread;
+# the stamp 6120 s old and waits for room rather than starting unread;
 # one 6160 s old is too old to wait on.
 machine 3.51 0.00 40000000 64000000
-touch -d '6140 seconds ago' "$here/stamp"
+touch -d '6120 seconds ago' "$here/stamp"
 "$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 5400 > "$here/said" &
 waiting=$!
 first "$here/said"
@@ -595,6 +598,11 @@ says "an empty rest" "pi-sweep-room takes REST in whole seconds, not "
 "$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 0900 > /dev/null 2> "$here/err"
 judge "" "$?" "" "a rest with a leading zero" 64
 says "a rest with a leading zero" "pi-sweep-room takes REST in whole seconds, not 0900"
+# Nor one of ten digits or more, past any rest a sweep could want, as
+# one too long for `[` would complain and not rest.
+"$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 1000000000 > /dev/null 2> "$here/err"
+judge "" "$?" "" "a rest too long" 64
+says "a rest too long" "pi-sweep-room takes REST in whole seconds, not 1000000000"
 INVOCATION_ID=0 "$program" "$here" "$here/meminfo" 900 30 "$here/stamp" 90m \
   > /dev/null 2> "$here/err"
 judge "" "$?" "" "a unit's rest that isn't a number"

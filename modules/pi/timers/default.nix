@@ -217,14 +217,19 @@ in
         # skipping each quarter hour's run, as a run judges for its whole
         # 80 minutes while trees wait, and on 5 December twelve ran back to
         # back, a sweep at every minute of the day. The rest lasts while
-        # the next quarter hour's run, even a minute late, as systemd's
-        # default accuracy lets the timer fire, would still find the stamp
-        # under 6150 s old, young enough to wait on. So the timer's runs
+        # the next quarter hour's run, even a minute late, past the ten
+        # seconds the timer below may fire late and time to start, would
+        # still find the stamp under 6150 s old, young enough to wait on.
+        # So the timer's runs
         # rest until it is about 86 minutes old, and the first to read the
         # machine finds it 86 to 101 minutes old: the wait and the readings
         # apart set that length, and the 90 minutes given bound only a run
         # started by hand late in a quarter. That run waits up to its 15
-        # minutes, though a wait it runs out of then starts the sweep.
+        # minutes, and a wait it runs out of starts the sweep, or, for a
+        # sweep that ended in one minute of the fifteen, skips as any wait
+        # does while the next run can start before the hosts, which then
+        # starts at once: with a stall that lasts, a cycle reads the
+        # machine for 15 minutes, where back to back each run read it.
         ExecCondition = lib.concatStringsSep " " [
           "${lib.getExe sweepRoom} ${sweepYieldsTo} /proc/meminfo 900 30"
           "%S/pi/agentic-harness.pi/work/sweep.lock.outside 5400"
@@ -346,6 +351,10 @@ in
         # wait judges a skip by the next quarter hour, when the timer next
         # runs it.
         OnCalendar = "*:0/15";
+        # Within ten seconds of the quarter, rather than systemd's minute,
+        # so the room's minute spare after a rest covers its lateness with
+        # time over for the run to start.
+        AccuracySec = "10s";
         # A quarter the machine was off or logged out through runs once
         # it's back, as waking already does for a realtime timer.
         Persistent = true;
