@@ -457,6 +457,15 @@ for neither): one stalling twice at a commit is a finding, and no
 merge is blamed for it. A search its stalls leave unsettled holds no switch:
 its test is kept in `~/.local/state/net/unsettled.json` and runs first at the
 next head, as a held test does, since only a test's own output earns a hold.
+A run that ran nothing is no failure either: one no builder took, one whose
+builder couldn't fetch the commit's own source, or one the nix store on the
+net's machine wouldn't take a connection from is tried again two minutes on,
+fifteen times a round in all, then left for the next round, and the net's
+journal says when it was the store. Only what the run itself wrote to its log
+is read for that, and a line saying a build failed outranks it. A revert's own
+checks that no builder took, or that the store shut any build of out, are
+tried again next round. A store that drops a connection mid-build says other
+words and fails as before.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
