@@ -5274,28 +5274,18 @@ impl Exchange {
     /// folder shared where that end shares it. One not marked is said
     /// so once a link where this `says` ([`Self::refuse_stray`]), and
     /// one refused whole on this link ([`Self::refuse_past`]) is never
-    /// among them. Where that end `says` them, one marked since they
-    /// were last heard, with what it said it holds kept, is left to
-    /// the look that hears both ([`Self::hear_marked_since`]): taken
-    /// as marked here, that look would find nothing marked since and
-    /// what was kept would never be heard.
+    /// among them.
     fn shares_of_sibling(&mut self, says: bool) -> Say {
         let said = |beside: &Beside| beside.shares.clone();
         let (named, handed) = self.beside.as_deref().and_then(said).unwrap_or_default();
-        let mut quests = Vec::new();
-        for id in named {
-            let waits =
-                |beside: &Beside| (beside.past.contains(&id), beside.holds.contains_key(&id));
-            let (past, kept) = self.beside.as_deref().map(waits).unwrap_or_default();
-            let marked = if says {
-                self.takes_from_sibling(&id) && !kept
-            } else {
-                !past && self.takes_carry(&id)
-            };
-            if marked {
-                quests.push(id);
+        let marked = |id: &String| {
+            if says {
+                return self.takes_from_sibling(id);
             }
-        }
+            let past = |beside: &Beside| beside.past.contains(id);
+            !self.beside.as_deref().is_some_and(past) && self.takes_carry(id)
+        };
+        let quests: Vec<String> = named.into_iter().filter(marked).collect();
         let scratch = quests
             .iter()
             .filter(|id| handed.contains(*id))
@@ -5343,13 +5333,16 @@ impl Exchange {
 
     /// Hears again, at a look, what the other end, a worker beside
     /// this one, shares, where a quest it named was marked as taken
-    /// from it for a carry only since, or is marked no longer: its
-    /// shares as the marks stand now, and what it said it holds of the
-    /// handover of each marked since, returning what this end asks for
-    /// of those. The mark is made on the word of the end that made
-    /// this machine, which may come after the other end spoke, and
-    /// that end says nothing twice. What can't be heard is said in the
-    /// log.
+    /// from it for a carry only since, or is marked no longer, or is
+    /// marked with something kept of it ([`Self::keep_of_sibling`]):
+    /// its shares as the marks stand now, and what was kept of the
+    /// handover of each marked, returning what this end asks for of
+    /// those. The mark is made on the word of the end that made this
+    /// machine, which may come after the other end spoke, and that
+    /// end says nothing twice. Its shares said again since the mark
+    /// take the quest as marked before this look does, so what was
+    /// kept is heard for every quest marked, not only one this look
+    /// is first to find so. What can't be heard is said in the log.
     fn hear_marked_since(&mut self) -> Vec<Say> {
         let Some(beside) = &self.beside else {
             return Vec::new();
@@ -5364,12 +5357,13 @@ impl Exchange {
             .filter(|id| self.takes_carry(id) && !beside.past.contains(*id))
             .cloned()
             .collect();
-        if marked == beside.taken {
+        let kept = |id: &&String| beside.holds.contains_key(*id);
+        let kept: Vec<String> = marked.iter().filter(kept).cloned().collect();
+        if marked == beside.taken && kept.is_empty() {
             return Vec::new();
         }
-        let since: Vec<String> = marked.difference(&beside.taken).cloned().collect();
         let mut heard = vec![self.shares_of_sibling(false)];
-        for quest in since {
+        for quest in kept {
             let kept = |beside: &mut Beside| beside.holds.remove(&quest);
             if let Some(files) = self.beside.as_deref_mut().and_then(kept)
                 && let Some(files) = self.names_within(&quest, files)

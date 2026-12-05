@@ -2591,9 +2591,9 @@ marked is refused whole; what it said is kept, the quests it named,
 1,024 at most, and what it holds of their handovers, 10,000 files in
 all at most, and heard at the first look after the mark is made,
 since that end says nothing twice; what it says it holds between the
-mark and that look is kept for it the same way, and its shares
-said again in between leave the quest to that look, which hears
-both. An ask is answered only for a file under
+mark and that look is kept for it the same way, and what is kept
+of a marked quest is heard at the next look though its shares
+were said again first. An ask is answered only for a file under
 the asked end's own folder of the handover of a quest given to the
 asker, and an ask by name never. The log says the first of each kind
 refused of a quest, once a link, of 1,024 at most. A file half
