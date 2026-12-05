@@ -5078,12 +5078,7 @@ impl Exchange {
         body: Option<&[u8]>,
         mode: Option<u32>,
     ) -> io::Result<Vec<Say>> {
-        if body.map(|body| content(body).hash) != theirs.hash {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{key} of {id} doesn't hold what its hash says"),
-            ));
-        }
+        true_to_hash(id, key, theirs, body)?;
         self.unkeep(id, key);
         // One of a quest stopped since it was sent, as another link's
         // look may stop it while this file is hashed, is let be: held
@@ -5706,6 +5701,18 @@ enum Whole {
     /// A worker's copy holds nothing this end's lacks, so this end's
     /// stands as it is, said newer than the worker's, which takes it.
     Stands,
+}
+
+/// Refuses file `key` of quest `id` where `body`, what was sent of it,
+/// isn't what `theirs` says its hash is.
+fn true_to_hash(id: &str, key: &str, theirs: &State, body: Option<&[u8]>) -> io::Result<()> {
+    if body.map(|body| content(body).hash) == theirs.hash {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("{key} of {id} doesn't hold what its hash says"),
+    ))
 }
 
 /// This end's entry of file `key` as `ledger` holds it, at `version`: its
