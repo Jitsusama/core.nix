@@ -68,7 +68,7 @@ HEARD = 400
 SLOWEST = 6
 
 # How many of a span's costliest places are said.
-COSTLIEST = 25
+COSTLIEST = 70
 
 # How long a window LAB_CHANGES retitles keeps each title, in seconds, longer than the pace a
 # change waits on, so each is a refresh of its own.
@@ -553,11 +553,29 @@ def test_each_home_key_is_timed(capsys: pytest.CaptureFixture[str], tmp_path: Pa
                 line = stepped_from_home(shell, step, step_key)
                 with capsys.disabled():
                     print(f"lab-step {round_} {step}: {line or 'under the felt'}", flush=True)
+            for chord in os.environ.get("LAB_CHORD", "").split():
+                shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+                since = shell.mark()
+                shell.as_account(shell.ipc("collection", chord))
+                shell.launcher_ready()
+                time.sleep(0.3)
+                shell.close_launcher()
+                shell.launcher_until(lambda shown: not shown["open"])
+                with shell.log.open("rb") as log:
+                    log.seek(since)
+                    for line in log.read().decode(errors="replace").splitlines():
+                        if "probe:" in line or "opening took" in line:
+                            with capsys.disabled():
+                                print(f"lab-chord {chord} {line.split('qml: ', 1)[-1]}")
         if profiler is not None:
             flushed(profiler, trace)
     heard: list[str] = []
     if profiler is not None:
-        heard.append(f"the profiler ended {profiler.wait(timeout=60)}")
+        try:
+            heard.append(f"the profiler ended {profiler.wait(timeout=240)}")
+        except subprocess.TimeoutExpired:
+            profiler.kill()
+            heard.append(f"the profiler was killed, trace {trace.stat().st_size if trace.exists() else -1}")
         heard.extend(profiling.read_text(errors="replace").splitlines())
         logged = shell.log.read_text(errors="replace").splitlines()
         heard.extend(line for line in logged if "ebug" in line or "qmltooling" in line)

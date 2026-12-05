@@ -3614,6 +3614,8 @@ Scope {
     property int keysWeighing: 0
 
     onMatchesChanged: {
+        if (keeping)
+            probeLap("m:bindings");
         // Rows that came put a heading where the selection is: it rests on
         // the row under it.
         if (Headings.isHeading(matches[current]))
@@ -3627,13 +3629,23 @@ Scope {
         // kept, so a chord opening one never works them out again.
         listedLately = RowsKept.lately(listedLately, matches,
             Object.values(placesKept).map(kept => kept.matches).concat([homeKept]));
+        if (keeping)
+            probeLap("m:lately");
         rowsMade += 1;
         landed();
+        if (keeping)
+            probeLap("m:landed");
         const weighing = Date.now();
         noteKeys();
         keysWeighing = Date.now() - weighing;
+        if (keeping)
+            probeLap("m:keys");
         noteFigures();
+        if (keeping)
+            probeLap("m:figures");
         noteDigits();
+        if (keeping)
+            probeLap("m:digits");
     }
     onAskingChanged: noteKeys()
     Connections {
@@ -3975,6 +3987,8 @@ Scope {
     // Called as held changes, before the field is set for the new place,
     // so where the launcher is still says where the place left was left.
     onHeldChanged: {
+        if (keeping)
+            probeLap("h:bindings");
         Qt.callLater(rowsPlaced);
         // A row to land on was for the place it opened into (intoOn).
         landOn = null;
@@ -3996,6 +4010,8 @@ Scope {
                 jumpsAhead = [];
             }
         }
+        if (keeping)
+            probeLap("h:handler");
     }
 
     // The places stepped into, as Vim's jump list: those left, which Ctrl+O
@@ -9634,7 +9650,17 @@ Scope {
     // (`listedNow`), a plain place is listed whole as it stands
     // (keptListing) and a place a source leads to by ledListing, rather
     // than drawn as kept.
+    property var probeLaps: []
+    property real probeAt: 0
+    function probeLap(what) {
+        const now = KeyTimes.now();
+        probeLaps.push(`${what} ${(now - probeAt).toFixed(1)}`);
+        probeAt = now;
+    }
     function intoKept(name, listedNow) {
+        probeLaps = [];
+        probeAt = openAsked >= 0 ? openAsked : KeyTimes.now();
+        probeLap("asked");
         const kept = placesKept[name];
         if (!kept || !homeHeld || parting !== "" || kept.under !== keptUnder(name))
             return false;
@@ -9654,27 +9680,42 @@ Scope {
             : listedNow === true || kept.led === true ? ledListing(name) : kept.matches;
         if (listed === null)
             return false;
+        probeLap("listed");
         const steps = asNow ? [placeStep(source)] : kept.held;
+        probeLap("steps");
         keeping = true;
         try {
             held = steps;
+            probeLap("held");
             homeDepth = kept.depth;
+            probeLap("depth");
             listing = false;
             listedInDrawer = false;
             steadying = false;
+            probeLap("flags");
             typed = "";
+            probeLap("typed");
             candidates = [];
+            probeLap("candidates");
             prompt.text = "";
+            probeLap("prompt");
             matches = listed;
+            probeLap("matches");
             current = 0;
+            probeLap("current");
             tall = rows * rowTall + (matches.slice(0, rows).some(row => row.gap) ? apart : 0);
+            probeLap("tall");
         } finally {
             keeping = false;
         }
+        probeLap("kept");
         unhold(`${name} opened from what was kept`);
+        probeLap("unhold");
         openChord = name;
         openInto = name;
+        probeLap("into");
         beginOpening();
+        console.info(`probe: ${name} ${probeLaps.join(", ")}, kept ${JSON.stringify(list.keptLast)}`);
         return true;
     }
 
@@ -10721,16 +10762,21 @@ Scope {
         spotsLater.stop();
         spotsFreshened.stop();
         leavingLater.stop();
+        probeLap("stops");
         opening = true;
+        probeLap("opening");
         // Asked once opening, as the card's size follows what it shows.
         openSizedAtAsk = drawnAsAsked();
         keysHeld = false;
+        probeLap("keysHeld");
         // Said open from the ask, written off the shell's thread, so a
         // switch waiting on the mark never restarts the shell under the
         // card, which is on the screen before it's filled in (Y2YBTS,
         // 2026-11-11).
         markOpen(true);
+        probeLap("markOpen");
         prompt.take();
+        probeLap("take");
         if (openAsked >= 0) {
             openWorked = KeyTimes.now() - openAsked;
             openParts = { showing: openWorked };
@@ -13159,8 +13205,12 @@ Scope {
                                     list.keptLast = { fresh: 0, laying: 0 };
                                     return true;
                                 }
+                                if (root.keeping)
+                                    root.probeLap("k:steps");
                                 for (const step of steps.filter(one => one.remove !== undefined))
                                     rowsKept.remove(step.remove, step.count);
+                                if (root.keeping)
+                                    root.probeLap("k:remove");
                                 root.washedBy = root.words;
                                 list.rows = rows;
                                 list.rowOf = rowOf;
@@ -13183,12 +13233,16 @@ Scope {
                                     && steps.some(one => one.insert !== undefined))
                                     list.forceLayout();
                                 const aside = Date.now() - asideFrom;
+                                if (root.keeping)
+                                    root.probeLap("k:aside");
                                 // Told where they stand before they go in,
                                 // once those they replace are aside, so each
                                 // is laid out once, wearing its place: told
                                 // after, every row of a step in from home
                                 // was laid out again for it.
                                 root.rowsPlaced(false);
+                                if (root.keeping)
+                                    root.probeLap("k:placed");
                                 let puts = 0;
                                 for (const step of steps.filter(one => one.remove === undefined)) {
                                     if (step.move !== undefined) {
@@ -13209,8 +13263,12 @@ Scope {
                                 // (2026-11-11): rows moving into view are
                                 // drawn too, and a laying long for the rows
                                 // it drew is spent elsewhere.
+                                if (root.keeping)
+                                    root.probeLap("k:insert");
                                 const laying = Date.now();
                                 list.forceLayout();
+                                if (root.keeping)
+                                    root.probeLap("k:layout");
                                 list.keptLast = {
                                     fresh: steps.reduce((all, step) => all
                                         + (step.keys ?? []).length, 0),

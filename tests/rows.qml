@@ -36,6 +36,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Shapes
 import "Bands.js" as Bands
+import "MarkSize.js" as MarkSize
 import "Measures.js" as Measures
 
 ShellRoot {
@@ -370,6 +371,12 @@ ShellRoot {
             // launcher keeps is handed new words.
             Choice { id: rehanded; width: 160; name: "Keyboard"; glyph: "$" }
             // A collection's count at its right, before its chord.
+            Choice { id: benched; width: root.panel; name: "Standup"; glyph: "$" }
+            Text { id: benchText; text: "Standup"; font.family: Theme.level.name.family
+                font.pointSize: Theme.level.name.pointSize }
+            Mark { id: benchMark; line: 20; text: "$" }
+            ReadsOn { id: benchReads; width: 400; text: "Standup"; wholeWords: true }
+            Chord { id: benchChord; keys: [] }
             Choice { id: countedChord; width: root.panel; name: "Agents"; side: "12"
                 chord: [{ text: "Super" }, { text: "0" }]; glyph: "$" }
             // The cursor row saying how it stands, before what it says at its
@@ -1166,8 +1173,73 @@ ShellRoot {
         gutter.digits = 3;
     }
 
+    function benchRows() {
+        for (const glyph of ["$", "#", root.house])
+            console.info(`bench drawn ${glyph} ${JSON.stringify(MarkSize.known([Theme.level.figure.family,
+                Theme.level.figure.pointSize * 8, glyph].join("\t")))}`);
+        const rows = [
+            { name: "Standup with the team", side: "in 12 min", glyph: "$", chord: [], count: "" },
+            { name: "Review asked: launcher rows", side: "3 waiting", glyph: root.house,
+                chord: [{ text: "Super" }, { text: "1" }], count: "4" }
+        ];
+        const sets = {
+            all: (c, r) => { c.name = r.name; c.plainName = r.name; c.side = r.side; c.glyph = r.glyph;
+                c.chord = r.chord; c.count = r.count; },
+            name: (c, r) => { c.name = r.name; c.plainName = r.name; },
+            styled: (c, r) => { c.name = `<b>${r.name.slice(0, 2)}</b>${r.name.slice(2)}`; c.plainName = r.name; },
+            side: (c, r) => { c.side = r.side; },
+            glyph: (c, r) => { c.glyph = r.glyph; },
+            chord: (c, r) => { c.chord = r.chord; },
+            count: (c, r) => { c.count = r.count; },
+            nothing: (c, r) => {}
+        };
+        const parts = {
+            text: at => { benchText.text = rows[at % 2].name; void benchText.implicitWidth; },
+            glyphText: at => { benchText.text = rows[at % 2].glyph; void benchText.implicitWidth; },
+            sized: at => { benchText.font.pointSize = Theme.level.name.pointSize * (at % 2 ? 1.1 : 1);
+                void benchText.implicitWidth; },
+            glyphSized: at => { benchText.text = rows[at % 2].glyph;
+                benchText.font.pointSize = Theme.level.name.pointSize * (at % 2 ? 1.1 : 1);
+                void benchText.implicitWidth; },
+            scaled: at => { benchText.scale = at % 2 ? 1.1 : 1; void benchText.implicitWidth; },
+            mark: at => { benchMark.text = rows[at % 2].glyph; void benchMark.width; },
+            reads: at => { benchReads.text = rows[at % 2].name; benchReads.plain = rows[at % 2].name;
+                void benchReads.implicitWidth; },
+            readsStyled: at => { const n = rows[at % 2].name;
+                benchReads.format = Text.StyledText;
+                benchReads.text = `<b>${n.slice(0, 2)}</b>${n.slice(2)}`; benchReads.plain = n;
+                void benchReads.implicitWidth; },
+            chordKeys: at => { benchChord.keys = at % 2 ? [{ text: "Super" }, { text: "1" }]
+                : [{ text: "Super" }, { text: "2" }]; void benchChord.width; },
+            chordNone: at => { benchChord.keys = at % 2 ? [{ text: "Super" }, { text: "1" }] : [];
+                void benchChord.width; }
+        };
+        for (let round = 0; round < 3; round += 1) {
+            for (const [what, set] of Object.entries(parts)) {
+                const from = Date.now();
+                for (let at = 0; at < 400; at += 1)
+                    set(at);
+                console.info(`bench part ${what} ${((Date.now() - from) / 400 * 1000).toFixed(0)} us`);
+                if (what === "mark")
+                    console.info(`bench known ${benchMark.text} ${JSON.stringify(benchMark.known)} held ${benchMark.faceHeld} measuring "${benchMark.measuring}" family ${Theme.level.figure.family}`);
+            }
+        }
+        for (let round = 0; round < 3; round += 1) {
+            for (const [what, set] of Object.entries(sets)) {
+                const from = Date.now();
+                for (let at = 0; at < 400; at += 1) {
+                    set(benched, rows[at % 2]);
+                    void benched.implicitHeight;
+                    void benched.width;
+                }
+                console.info(`bench ${what} ${((Date.now() - from) / 400 * 1000).toFixed(0)} us`);
+            }
+        }
+    }
+
     function check() {
         try {
+            root.benchRows();
             const cut = texts => texts.filter(t => t.truncated).map(t => t.text);
             let texts = apart(bothLong, bothLong.width);
             expect("a long name and side both cut", cut(texts).length === 2, said(texts));

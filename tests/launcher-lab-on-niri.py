@@ -196,7 +196,11 @@ def test_each_chord_opening_is_timed(shell: Shell, capsys: pytest.CaptureFixture
     for round_ in range(rounds):
         # Each round starts one place further on, so no place always follows the same one.
         for place in places[round_ % len(places) :] + places[: round_ % len(places)]:
+            probe_mark = shell.mark()
             opening = opened(shell, place)
+            with capsys.disabled():
+                for line in said_after(shell, probe_mark, "probe:", "opening took"):
+                    print(f"lab-probe {place} {line.split('qml: ', 1)[-1]}", flush=True)
             said = {
                 "place": place,
                 "round": round_,
