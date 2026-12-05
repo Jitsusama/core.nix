@@ -1770,6 +1770,9 @@ mod tests {
         /// Whether what no session held is the quest's own trees alone,
         /// with no ended session's work beside them.
         rest_trees_alone: bool,
+        /// The session, by id, whose done file is in the handover no
+        /// longer once what no session held was carried.
+        loses: Option<String>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -2165,6 +2168,9 @@ mod tests {
                 self.write(QUEST);
             }
             self.rest = Some(format!("{quest} {to}"));
+            if let Some(lost) = &self.loses {
+                self.handover.retain(|(one, _)| one.session != *lost);
+            }
             self.pass(RESTING);
             Ok(())
         }
@@ -4580,6 +4586,38 @@ mod tests {
         assert!(
             !said.contains("for the person's carry to start"),
             "never sending the person to start it again: {said}"
+        );
+    }
+
+    // Council 000086: a told session's done file that stood while it
+    // was waited on and is gone at the carry's last look, taken once
+    // `pi-carry` had run, was left out unsaid: the carry was said whole
+    // with its session ended here and started nowhere.
+    #[test]
+    fn a_told_session_whose_done_file_is_gone_at_the_last_look_fails_the_carry() {
+        let mut realm = Realm {
+            loses: Some("s-naps02".to_owned()),
+            ..realm()
+        };
+        realm.write("s-busy01");
+        realm.write("s-naps02");
+        let told: Vec<Session> = realm
+            .sessions
+            .iter()
+            .filter(|one| ["BUSY01", "NAPS02"].contains(&one.address.as_str()))
+            .cloned()
+            .collect();
+        let named = (QUEST, "skiff", "tern");
+        let failed = super::gathered(&mut realm, named, (&told, true), &mut |_| {})
+            .map(|done| done.len())
+            .expect_err("one told is carried no longer");
+        assert!(
+            failed.contains("NAPS02 carried its work, but nothing starts from its done file now"),
+            "the carry fails, naming the session: {failed}"
+        );
+        assert!(
+            failed.contains("it is in the handover no longer"),
+            "and why: {failed}"
         );
     }
 }
