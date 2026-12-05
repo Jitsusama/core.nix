@@ -8669,7 +8669,8 @@ impl<S: Store> Shared<S> {
         if from != self.machine {
             let carried = self.asks.carry(&from, quest, to, true).await;
             if let Ok(Response::Carried(answer)) = &carried {
-                self.keep_asked_carry(&sessions, answer, (quest, &from, to));
+                let carry = (quest, &from[..], to);
+                self.keep_asked_carry(&sessions, answer, carry).await;
             }
             return carried;
         }
@@ -8721,12 +8722,14 @@ impl<S: Store> Shared<S> {
     /// Keeps a line of each session `answer`, what `from`'s node
     /// answered to the carry of `quest` to `to` this node asked of it,
     /// says went, as [`kept::asked`] takes it from `sessions`, those
-    /// this node saw as it asked; and tells of them with its own
-    /// carries, as left. The node of the machine a session ran on is
+    /// this node saw as it asked, letting go of those kept over a day
+    /// ago ([`kept::keep_asked`]), which waits on a lock and the disk
+    /// and so is made off the node's loop; and tells of them with its
+    /// own carries, as left. The node of the machine a session ran on is
     /// the only one to keep its carry otherwise, and a worker's link
     /// tells none, so without this nothing this node tells of says a
     /// session it had a room carry has moved.
-    fn keep_asked_carry(
+    async fn keep_asked_carry(
         &self,
         sessions: &[Session],
         answer: &serde_json::Value,
@@ -8740,9 +8743,10 @@ impl<S: Store> Shared<S> {
             // Counted, never named: the answer is that machine's word.
             said!(
                 "{} of the {named} sessions {from} answered it carried of {quest} keep no \
-                 line of their own here: one is kept only of a session this node saw \
-                 living there as it asked, alone under its address and held under the id \
-                 its presence names, and of the first {} an answer names",
+                 line of their own here: one is kept, once however often it is named, \
+                 only of a session named by its address that this node saw living there \
+                 in that quest as it asked, alone under that address and held under an \
+                 id, the one its presence names, and of the first {} an answer names",
                 named - lines.len(),
                 kept::ASKED_EACH
             );
@@ -8751,7 +8755,11 @@ impl<S: Store> Shared<S> {
             return;
         }
         let file = self.asked_carries();
-        if let Err(error) = lines.iter().try_for_each(|line| ordered::keep(&file, line)) {
+        let kept = tokio::task::spawn_blocking(move || {
+            kept::keep_asked(&file, &lines, shown_since()).map_err(|error| error.to_string())
+        });
+        let kept = kept.await.map_err(|error| error.to_string());
+        if let Err(error) = kept.and_then(|kept| kept) {
             said!(
                 "the carry of {quest} asked of {from} can't be kept, so its sessions aren't \
                  known to have moved: {error}"
@@ -25859,6 +25867,54 @@ esac
         );
     }
 
+    // #955's follow-up (259FDF08 ab702082): the file of the carries
+    // asked only grew, though no line of it is told past a day.
+    #[tokio::test]
+    async fn a_carry_asked_lets_go_of_the_lines_kept_over_a_day_ago() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let mut tern = PlayedTern::linked_to(&store, &socket).await;
+        let kept = socket.with_file_name("carries-asked.jsonl");
+        let old = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(25);
+        let old = json!({
+            "at": old.to_string(), "by": "person", "session": "s-gone", "address": "GONE01",
+            "quest": "QEST-20261115-HARBOR", "from": "tern", "to": "wren",
+        });
+        // And one of the last day, which is told still.
+        let day = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(23);
+        let day = json!({
+            "at": day.to_string(), "by": "person", "session": "s-day", "address": "DAY001",
+            "quest": "QEST-20261115-HARBOR", "from": "tern", "to": "wren",
+        });
+        fs::write(&kept, format!("{old}\n{day}\n")).expect("the lines kept before");
+        let ask = tern.asked_to_carry(2).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        assert!(answered["error"].is_null(), "the carry answers: {answered}");
+        let sessions: Vec<Value> = asked_lines(&kept)
+            .iter()
+            .map(|line| line["session"].clone())
+            .collect();
+        assert_eq!(
+            sessions,
+            [json!("s-day"), json!("s-harbour")],
+            "the old line goes as the new one is kept, by the day that is told"
+        );
+        // A folder where the lines were: the next carry's can't be
+        // kept, and it answers all the same, the log saying so. The
+        // keeping's own word must come back from the task it runs in.
+        fs::remove_file(&kept).expect("the lines go");
+        fs::create_dir(&kept).expect("a folder in their place");
+        let ask = tern.asked_to_carry(3).await;
+        let answered = tern.carried(ask, &["HARBOR"]).await;
+        let said = crate::lines::said();
+        let said_so = said.iter().any(|line| line.contains(" can't be kept, so "));
+        assert!(
+            answered["error"].is_null() && said_so,
+            "a carry whose line can't be kept answers, the log saying so: {answered} {said:?}"
+        );
+    }
+
     // The same row: secret asks read the newest carry of a session
     // first, and the bound on what is told drops the oldest, so the
     // carries asked are told among this node's own by their times.
@@ -25885,7 +25941,9 @@ esac
         let own = carry(30, "skiff", "tern") + &carry(10, "wren", "kestrel");
         fs::write(dir.path().join("carries.jsonl"), own).expect("its own carries");
         let asked = dir.path().join("carries-asked.jsonl");
-        fs::write(&asked, carry(20, "tern", "wren")).expect("the carry it asked");
+        // One asked over a day ago is told no more.
+        let lines = carry(25 * 60, "tern", "osprey") + &carry(20, "tern", "wren");
+        fs::write(&asked, lines).expect("the carries it asked");
         let went = || -> Vec<(String, bool)> {
             shared.tell_carries();
             let told = shared.store.told_carries();
