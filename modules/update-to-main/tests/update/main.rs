@@ -4809,7 +4809,7 @@ fn a_hold_asked_while_a_built_system_waits_for_quiet_refuses_it() {
     }];
     let second = world.signed("second");
     let path = built_elsewhere(&world, &second).display().to_string();
-    refuses_the_built(
+    refused_the_built(
         &world,
         &second,
         &path,
@@ -4936,7 +4936,7 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         &format!("hold {}", "0".repeat(40)),
         Some(1000),
     );
-    refuses_the_built(
+    refused_the_built(
         &world,
         &second,
         &path,

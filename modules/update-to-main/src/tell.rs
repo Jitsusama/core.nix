@@ -362,19 +362,18 @@ mod tests {
         let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
             .expect("systems not taken for an hour went untold");
         f.not_told(&why, at_hour);
+        // Asked, with nothing taken to tell between, so only the retry
+        // can give the notice after.
         for (minutes, heads, line) in [
             (5, "a", not_taken("a")),
             (6, "b", refused("a call is on")),
             (10, "b", not_taken("b")),
         ] {
-            assert_eq!(
-                answered_at(&mut f, heads, &line, at_hour + minutes * 60),
-                None,
-                "a notice that failed was told afresh at {minutes} minutes, not retried"
-            );
+            let wall = at_hour + minutes * 60;
+            f.answered(at(heads), &line, "", None, Instant::now(), wall);
         }
         assert_eq!(
-            f.to_tell(at_hour + RETELL_AT_MOST).as_deref(),
+            f.to_tell(at_hour + 11 * 60).as_deref(),
             Some(why.as_str()),
             "a notice of systems not taken that failed was dropped by a later refusal"
         );
