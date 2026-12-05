@@ -5525,7 +5525,21 @@ path from
 the cache its nix already substitutes from (`nix-store --realise`),
 then has nix check that the path and all it needs carry a signature
 of a key its own configuration trusts (`nix store verify
---sigs-needed 1 --recursive`). Where either fails the take is refused
+--sigs-needed 1 --recursive`). One thing is let by: a path it needs
+that the machine's running system already holds is asked no
+signature. A machine made from an image holds the image's own paths
+unsigned, and what its system runs already, as root, a build that
+needs it trusts nothing new by. What the system holds is what nix
+says `/run/current-system` needs (`nix-store --query --requisites`),
+each a whole store path, and nothing else: no profile and no other
+link, and a path merely in the store is no such path, since a
+session can build one there. The node then asks nix of the build and
+of each path it needs beyond those, by name (`nix store verify
+--sigs-needed 1 PATH...`); the build itself is asked whatever holds
+it. Where nix can't say what the system needs, says nothing, or says
+a word that is no path of the store, of it or of the build, nothing
+is let by and the first check runs whole. Nix alone judges a
+signature; the node reads none. Where either fails the take is refused
 in nix's last words, and nothing is changed. Those words cross to
 whoever asked with no address's account or the values after its `?`
 in them, as do the words of a unit that refuses. Nix asks no signature of
