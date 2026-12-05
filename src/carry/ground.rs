@@ -375,7 +375,13 @@ pub fn runs_nothing_offered(kind: Kind, to: &str, there: Option<&Declared>) -> O
 /// `kind` [`Kind::None`]: one already unfenced here runs no looser
 /// unfenced there, and [`firm`] still holds its doors to this machine's.
 /// A session whose fence can't be told is refused every Mac, since its
-/// node would start it within no launcher.
+/// node would start it within no launcher. It is the agent's own start
+/// besides, so it is refused where the fence it would start in there
+/// declares that it holds no session of the agent's
+/// ([`Declared::holds_no_agent`]), whose node would refuse it once the
+/// session had ended here: the fence it runs in, and for one unfenced,
+/// or whose fence can't be told, the agent fence too, which a machine
+/// whose sessions run as an account of their own raises it to.
 #[must_use]
 pub fn brought_back(
     to: &str,
@@ -394,6 +400,19 @@ pub fn brought_back(
         return Some(format!(
             "{to} is a Mac, where a fenced session brought back held would run outside any \
              fence"
+        ));
+    }
+    let starts_in = match kind {
+        Some(Kind::Strict) => [Kind::Strict, Kind::Strict],
+        Some(Kind::Fence) => [Kind::Fence, Kind::Fence],
+        Some(Kind::None) | None => [Kind::None, Kind::Fence],
+    };
+    if let Some(held) = starts_in
+        .into_iter()
+        .find(|kind| declared.is_some_and(|declared| declared.holds_no_agent(*kind)))
+    {
+        return Some(format!(
+            "{to} declares that no agent's session starts {held} there, as this one would"
         ));
     }
     [Kind::Fence, Kind::Strict]
