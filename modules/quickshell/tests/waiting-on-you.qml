@@ -343,6 +343,12 @@ QtObject {
         expect("and a run stuck without him",
             Waiting.asksJoel(presence("M4RL61", "blocked", { orchestratedBy: "WCJQSG" }), by),
             true);
+        expect("a secret asked for is put to him elsewhere, whoever asks it",
+            [presence("WCJQSG", "secret-ask"),
+                presence("19AMVE", "secret-ask", { orchestratedBy: "WCJQSG" })]
+                .map(asking => Waiting.asksJoel(asking, by)), [false, false]);
+        expect("a kind named nowhere, this one misspelt, is still his",
+            Waiting.asksJoel(presence("WCJQSG", "secret_ask"), by), true);
         expect("no want is none", Waiting.asksJoel({ wants: null }, by), false);
         // A session elsewhere is his to answer only where he can act on it from here.
         const far = { here: false, attach: null };

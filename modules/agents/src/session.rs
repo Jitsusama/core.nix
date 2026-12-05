@@ -341,6 +341,11 @@ impl JoelCan {
     }
 }
 
+/// The kind of want a secret ask is, as the harness says it and mycelium's
+/// node reads it (its `src/node/secret_asks.rs` at the commit this flake
+/// pins): a miss here falls to the kinds that are Joel's.
+const SECRET_ASK: &str = "secret-ask";
+
 /// Whether a session's want is truly on Joel (Waiting.asksJoel). A yes it
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
@@ -350,7 +355,10 @@ impl JoelCan {
 /// asks for is never his here: its own harness, or the node at home for a
 /// session on another machine (mycelium's `--secret-asks-with`), shows him
 /// the ask and takes his yes, and nothing he presses here would answer it,
-/// so listing it would ask him twice for one thing.
+/// so listing it would ask him twice for one thing. The harness keeps that
+/// kind out of the one want a presence leads with, so a session asking for
+/// a secret still leads with what else it asks him; were one to lead with
+/// it, the rest would wait unseen behind it until the secret is settled.
 pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     let Some(presence) = presence else {
         return false;
@@ -381,9 +389,6 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
         _ => true,
     }
 }
-
-/// The kind of want a secret ask is, as the harness and the node say it.
-const SECRET_ASK: &str = "secret-ask";
 
 /// Whether a want is there at all, as JavaScript's truth reads it.
 fn is_set(value: &Value) -> bool {
@@ -611,6 +616,8 @@ mod tests {
     fn a_yes_or_a_stuck_run_is_always_joels_and_no_want_never() {
         let yes = json!({"wants": {"kind": "approval"}, "orchestratedBy": "O"});
         assert!(asks_joel(Some(&yes), &can(&[])), "a yes is always Joel's");
+        let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
+        assert!(asks_joel(Some(&stuck), &can(&[])), "as is a run stuck");
         assert!(
             !asks_joel(Some(&json!({"wants": null})), &can(&[])),
             "no want asks nothing"
@@ -634,10 +641,10 @@ mod tests {
             !asks_joel(Some(&led), &can(&[])),
             "nor is one another leads"
         );
-        let stuck = json!({"wants": {"kind": "blocked"}, "addresses": ["P"]});
+        let unknown = json!({"wants": {"kind": "secret_ask"}, "addresses": ["P"]});
         assert!(
-            asks_joel(Some(&stuck), &can(&[])),
-            "a kind named nowhere here is still his"
+            asks_joel(Some(&unknown), &can(&[])),
+            "a kind named nowhere here, this one misspelt, is still his"
         );
     }
 
