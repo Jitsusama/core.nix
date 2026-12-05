@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -41,7 +41,7 @@ use tokio::sync::mpsc;
 use super::ends::Ends;
 use super::folder::{Folder, Kind, Stamp, stamp_at};
 use super::reading::{Made, Shared};
-use super::{Change, Changes, Claim, Presence, Reading, Store};
+use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
@@ -127,6 +127,9 @@ pub struct Folders {
     /// The one reading of every presence the links share, made again only
     /// once presence has changed.
     reading: Arc<Shared>,
+    /// The one reading of the leases that cross the links share, made
+    /// again only once a holding has changed.
+    leased: Arc<Leased>,
     /// Whether each session's process lives, as last judged.
     judged: Arc<Judged>,
     /// The machines a link last said it reached as a worker since this
@@ -158,6 +161,53 @@ pub struct Folders {
     /// tests that hold the store to doing it once.
     #[cfg(test)]
     counted: Arc<Counted>,
+}
+
+/// What every clone of a folders store shares of its reading of the
+/// leases folder, so the links told of one change read it once between
+/// them rather than once each, as they do presence ([`Shared`]). A node
+/// of 84 links read and parsed every holding once a link at each lease
+/// a session took or let go, a fifth of all it did.
+#[derive(Debug, Default)]
+struct Leased {
+    /// The folder's generation: moved by each change to a holding a
+    /// watch sees first, and by each the node writes itself.
+    moved: Shared,
+    /// How many watches of the folder stand. While none does nothing
+    /// moves the generation, so nothing read is kept.
+    watching: AtomicUsize,
+    /// What was last read, the generation it was read at, and when. Held
+    /// while the folder is read, so whoever asks beside waits and takes
+    /// that reading: a link asks away from the node's one thread.
+    kept: Mutex<Option<(u64, Instant, Arc<Carried>)>>,
+}
+
+/// How long a reading of the leases that cross is kept at most, so what
+/// no watch tells of is still read again this often: a holding whose
+/// permissions changed, one a watch missed, or a read that failed for a
+/// while and found none.
+const LEASES_KEPT_FOR: Duration = Duration::from_secs(10);
+
+/// A watch of the leases folder, counted while it stands.
+struct LeasesWatched(Arc<Leased>);
+
+impl Leased {
+    /// Counts a watch of the folder from now until what this answers is
+    /// dropped. Whatever changed before it began went unseen, so the
+    /// generation moves as it does.
+    fn watch(self: &Arc<Self>) -> LeasesWatched {
+        self.watching.fetch_add(1, Ordering::AcqRel);
+        self.moved.moved();
+        LeasesWatched(Arc::clone(self))
+    }
+}
+
+impl Drop for LeasesWatched {
+    fn drop(&mut self) {
+        self.0.watching.fetch_sub(1, Ordering::AcqRel);
+        // Changes no other watch sees go unseen from here.
+        self.0.moved.moved();
+    }
 }
 
 /// How often a store did what costs most in reading presence.
@@ -264,6 +314,7 @@ impl Folders {
             told: Arc::default(),
             kept: Arc::default(),
             reading: Arc::default(),
+            leased: Arc::default(),
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
@@ -1196,6 +1247,27 @@ impl Store for Folders {
             .collect()
     }
 
+    fn carried_leases(&self) -> Arc<Carried> {
+        let leased = &self.leased;
+        let mut kept = leased.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        // Both before the folder is read: a change that lands as it is
+        // read moves the generation on, and what was read isn't served
+        // past it.
+        let at = leased.moved.generation();
+        let watched = leased.watching.load(Ordering::Acquire) > 0;
+        if let Some((read_at, read, carried)) = kept.as_ref()
+            && watched
+            && *read_at == at
+            && read.elapsed() < LEASES_KEPT_FOR
+        {
+            return Arc::clone(carried);
+        }
+        let read = Instant::now();
+        let carried = Arc::new(super::carried_in(&self.holdings()));
+        *kept = watched.then(|| (at, read, Arc::clone(&carried)));
+        carried
+    }
+
     fn put_leases(&self, session: &str, machine: &str, leases: &[Value]) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let holdings = self.folder("leases")?;
@@ -1214,11 +1286,25 @@ impl Store for Folders {
                 format!("{session:?} holds leases of {whose}'s, not {machine}'s"),
             ));
         }
-        if leases.is_empty() {
-            return holdings.remove(&file);
+        let path = self.leases().join(&file);
+        let was = stamp_at(&path).ok().flatten();
+        let put = if leases.is_empty() {
+            holdings.remove(&file)
+        } else {
+            let holding =
+                serde_json::json!({"session": session, "leases": leases, MACHINE: machine});
+            write_in(&holdings, &file, &holding)
+        };
+        // Once the write has landed, whether or not it took, and only
+        // where it changed the file: no clone serves the leases as they
+        // were read before from here, and a watch that sees the write
+        // after finds it seen. Letting go of a holding that was never
+        // there, as most sessions' are, moves nothing.
+        let stamp = stamp_at(&path).ok().flatten();
+        if stamp != was {
+            self.leased.moved.saw(&file, stamp);
         }
-        let holding = serde_json::json!({"session": session, "leases": leases, MACHINE: machine});
-        write_in(&holdings, &file, &holding)
+        put
     }
 
     fn machines(&self) -> Vec<Machine> {
@@ -1405,11 +1491,12 @@ impl Store for Folders {
             move |only: Option<Vec<String>>| watch_ends(&ends, &root, only)
         };
         watching(None);
-        let reading = Arc::clone(&self.reading);
+        let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
-            // Before any change is told, so no link told reads presence as
-            // it stood before it.
+            // Before any change is told, so no link told reads presence,
+            // or the leases held, as they stood before it.
             moves(&reading, &presence, &event);
+            moves(&crossing.moved, &leases, &event);
             let written: Vec<String> = event.as_ref().map_or_else(
                 |_| Vec::new(),
                 |event| {
@@ -1496,7 +1583,7 @@ impl Store for Folders {
         }
         // Only now does a reading stand to be kept: this watch tells it
         // of every change to presence the node doesn't make itself.
-        let watch = self.reading.watch();
+        let watch = (self.reading.watch(), self.leased.watch());
         Ok(Changes {
             changes,
             // In this order, as a tuple drops: the watch stops standing
@@ -1506,12 +1593,12 @@ impl Store for Folders {
     }
 }
 
-/// Moves `reading`'s generation where `event` may have changed a presence
-/// in `presence`, the folder: once for every watch that sees it, as each
-/// presence's stamp is new to only the first. A failed or overflowing
-/// watch may have missed one, so moves it outright. A stamp given new
-/// permissions moves it too, as a presence the store can't read reads as
-/// none.
+/// Moves `reading`'s generation where `event` may have changed a record
+/// in `presence`, the folder it reads, presence or the leases: once for
+/// every watch that sees it, as each record's stamp is new to only the
+/// first. A failed or overflowing watch may have missed one, so moves it
+/// outright. A stamp given new permissions moves it too, as a record the
+/// store can't read reads as none.
 fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
     match event {
         Err(_) => reading.moved(),

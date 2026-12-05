@@ -379,7 +379,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// The leases each of this machine's sessions holds that another
     /// machine can weigh ([`crate::mesh::carried_leases`]), by session,
     /// as the holdings kept say now: what every link sends beside each
-    /// presence.
+    /// presence. A store may read them from disk, and may have one that
+    /// asks wait while another's reading is made and take it, so it is
+    /// asked away from a thread that must not wait, as a link asks it.
     fn carried_leases(&self) -> Arc<Carried> {
         Arc::new(carried_in(&self.holdings()))
     }
