@@ -6011,8 +6011,8 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
-        let told = stubs::told(
-            &reading.presences,
+        let told = stubs::told_of(
+            reading,
             &self.other,
             self.worker,
             |machine| self.store.is_worker(machine),
