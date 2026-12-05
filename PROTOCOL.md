@@ -2257,7 +2257,31 @@ session says of itself:
   once the session had ended here: the fence it runs in, and for a
   session unfenced, or whose fence can't be told, the agent fence
   too, which a machine whose sessions run as an account of their own
-  raises it to. A node easing itself never chooses such a machine. A
+  raises it to. It is judged so in the session's fence, and besides
+  in the stricter of that and the fence of the agent whose command
+  asks the carry, an orchestrator's or the session's own, for the
+  ground it lands on too, since that agent asks the start that brings
+  it back, which starts no looser than its asker runs; an agent shown
+  unfenced, whose start is let through in no fence of its own, adds
+  none. A session not strictly fenced is refused besides where `to`
+  doesn't say `arrives_as_declared` (The Socket) and its strict fence
+  `holds_no_agent`, since its node may then start the arrival strict,
+  as `tern doesn't say it keeps the fence a carried session ran in,
+  or its node is too old to say, so it may start this one strictly
+  fenced, and it declares that no agent's session starts strictly
+  fenced there`. Where `to` says it, an unfenced session, or one
+  whose fence can't be told, is refused there still, since its
+  arrival declares no agent fence for that node to keep, as `tern
+  keeps only the fence a carried session's arrival declares, and
+  this one's declares no agent fence, so where no person works there
+  it starts ...`. Whether a person works at `to` is its node's alone
+  to know, and nothing a machine says tells it, so each is judged as
+  one where none may: a machine a person works at whose node is too
+  old to say the word is refused so until it is updated, and an
+  unfenced session is refused one whose strict fence holds no agent.
+  A node
+  easing itself never chooses a machine refused for its fence's
+  `runs` or the fence the session would start in. A
   worker is firm ground only where its `declared` says
   `takes_carries`, and never for a strict session, since a worker's
   strict fence is its own word, which no node holds it to.

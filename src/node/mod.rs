@@ -5583,6 +5583,18 @@ fn declaring_at_least(
     }
 }
 
+/// The fence an agent asking `by` runs in, for a carry it asks to be
+/// judged by, since the start that brings the session back, where that
+/// agent asks it, starts no looser ([`fence_of`]); none for the person,
+/// and none for an agent shown `unfenced`, whose start is let through
+/// in no fence of its asker's ([`starts_in`]).
+fn asks_in(by: By, unfenced: bool) -> Option<crate::declared::Kind> {
+    match by {
+        By::Agent(kind) if !unfenced => Some(kind),
+        By::Agent(_) | By::Person => None,
+    }
+}
+
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
 /// as its runs are, and none for the person, whose work goes wherever
 /// placement says.
@@ -10419,6 +10431,21 @@ impl<S: Store> Shared<S> {
         )))
     }
 
+    /// The fence the agent whose command asks a carry now asks in
+    /// ([`asks_in`]): as `vouched` judged it where the node carries the
+    /// carry on, so the look and the start that follows rest on one
+    /// reading of the asker, and judged now otherwise.
+    async fn asks_a_carry_in(
+        &self,
+        vouched: Option<&Vouched>,
+    ) -> Result<Option<crate::declared::Kind>, String> {
+        if let Some(vouched) = vouched {
+            return Ok(asks_in(vouched.by, vouched.unfenced.is_some()));
+        }
+        let (by, ..) = self.judged_charging().await?;
+        Ok(asks_in(by, self.unfenced_asking(by, None).await.is_some()))
+    }
+
     /// Puts a carry an orchestrator orders into the inbox of the session
     /// going by `address`, once the node has proved from its own record
     /// that the session asking orchestrates that session's quest: the
@@ -10493,7 +10520,9 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, &address, said, &order.by, extra)
+        let vouched = carrying_on.as_ref().map(|(_, vouched)| vouched);
+        let asks = self.asks_a_carry_in(vouched).await?;
+        self.carry_from_here(target, &address, said, (&order.by, asks), extra)
             .await?;
         let carries_on = carrying_on.is_some();
         let carries_with = carries_on && together.is_some();
@@ -10601,7 +10630,8 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, &address, &said, &address, extra)
+        let asks = asks_in(by, unfenced.is_some());
+        self.carry_from_here(target, &address, &said, (&address, asks), extra)
             .await?;
         let why = said
             .get("why")
@@ -10741,13 +10771,14 @@ impl<S: Store> Shared<S> {
     /// Carries `target`, a session standing here by `address` in capitals,
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
-    /// it, then told.
+    /// it, then told. `asks` is the fence the agent whose command asks
+    /// it runs in ([`asks_in`]), none where the node eases itself.
     async fn carry_from_here(
         &self,
         target: &Session,
         address: &str,
         said: &serde_json::Value,
-        by: &str,
+        (by, asks): (&str, Option<crate::declared::Kind>),
         extra: serde_json::Value,
     ) -> Result<(), String> {
         let address = address.to_owned();
@@ -10784,21 +10815,35 @@ impl<S: Store> Shared<S> {
         if there.as_ref().is_some_and(ground::kept_as_lent) {
             return Err(carried_starts_nowhere(to));
         }
-        ground::firm(
-            kind,
-            crate::declared::read(&self.declared).as_ref(),
-            to,
-            there.as_ref(),
-        )?;
+        let here = crate::declared::read(&self.declared);
+        ground::firm(kind, here.as_ref(), to, there.as_ref())?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
-        // unfenced. Refused here first, before any session is told to
-        // carry and ends.
+        // unfenced, and where its node may raise it to a strict fence
+        // that holds no agent. Refused here first, before any session is
+        // told to carry and ends. The agent whose command asks the carry
+        // may ask that start too, which then starts no looser than that
+        // agent runs, so it is judged in the session's fence and in the
+        // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
         let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let fences_held = there.as_ref().is_some_and(|machine| machine.fences_held);
-        if let Some(why) = ground::brought_back(to, declared, system, fences_held, kind) {
+        let look = |kind| {
+            ground::brought_back(to, declared, system, fences_held, kind)
+                .or_else(|| ground::turns_strict(to, there.as_ref(), kind))
+        };
+        let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
+        let refused = look(kind).or_else(|| {
+            let raised = raised.filter(|raised| Some(*raised) != kind)?;
+            // Placement judges that start's ground in its asker's fence.
+            ground::looser_offered(raised, here.as_ref(), to, declared)
+                .or_else(|| look(Some(raised)))
+                .map(|why| {
+                    format!("{why}: {by}, which asks it, runs {raised}, and starts nothing looser")
+                })
+        });
+        if let Some(why) = refused {
             return Err(format!(
                 "{address} isn't carried to {to}, as the start that brings it back there would \
                  be refused: {why}"
@@ -10910,7 +10955,7 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, &by, extra)
+        self.carry_from_here(target, &address, &said, (&by, None), extra)
             .await
     }
 
