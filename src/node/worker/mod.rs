@@ -31,7 +31,7 @@ use crate::forage;
 use crate::group::Pattern;
 use crate::mesh;
 use crate::store::Store;
-use crate::wire::Started;
+use crate::wire::{NO_SUCH_ASK, Started};
 
 /// How far from the node's clock a message's time may be, in
 /// milliseconds: its sender stamps it as it writes it, a moment before.
@@ -422,7 +422,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &refused).await;
         }
         Err(error) => {
-            let refused: Reply = Err(format!("not an ask of the worker socket: {error}"));
+            let refused: Reply = Err(format!("{NO_SUCH_ASK}: {error}"));
             let _ = write(&mut writing, &refused).await;
         }
     }
@@ -484,7 +484,7 @@ impl<S: Store> Present<'_, S> {
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
-                    Err(error) => Err(format!("not an ask of the worker socket: {error}")),
+                    Err(error) => Err(format!("{NO_SUCH_ASK}: {error}")),
                 };
                 // The end is answered before it begins, since the session
                 // asking is told to end with its program, and may hear

@@ -41,8 +41,8 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Draft, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start, StartsAct,
-    title_refused,
+    Answer, Draft, NO_SUCH_ASK, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start,
+    StartsAct, title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
@@ -4544,10 +4544,6 @@ fn worker_socket_for_reads(
 fn told_this_realm(realm: &str, told: Option<&str>) -> bool {
     told == Some(realm)
 }
-
-/// What a worker socket's node answers a read of the realm with where
-/// it was started before it answered them there.
-const NO_SUCH_ASK: &str = "not an ask of the worker socket";
 
 /// The node's `reply` to a read of the realm, or what to do where a
 /// worker socket's node is from before it answered them, rather than
