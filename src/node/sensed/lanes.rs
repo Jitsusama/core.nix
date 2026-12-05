@@ -9,12 +9,13 @@
 //! ([`Worker::senses`](crate::node::Worker)), which no home node's
 //! does; only of the one source and the units the cover holds, as any
 //! saying is ([`Tray::found`]); and the tray is marked as one lanes
-//! say into, so every unit a record tells from then on carries
-//! `"by": "worker"`, to every reader. The mark never clears: it
-//! rests with what changes hold, and nothing but putting that file
-//! away takes it off. A cell so told takes it as a pointer to read
-//! the source by its own reach, never as proof of what the source
-//! holds.
+//! say into, so every record read from then on, and every unit it
+//! tells, carries `"by": "worker"`, to every reader: how a record
+//! stands, ended or not, is their word as much as what a unit holds.
+//! The mark never clears: it rests with what changes hold, and
+//! nothing but putting that file away takes it off. A cell so told
+//! takes it as a pointer to read the source by its own reach, never
+//! as proof of what the source holds.
 //!
 //! A lane reads as the session of the hold its process runs in: the
 //! worker socket finds that hold by the kernel's word, and here the
@@ -37,17 +38,18 @@ use crate::wire::{Reply, Response};
 /// Whose word a unit told is, once lanes say into the tray.
 const BY: &str = "worker";
 
-/// `records` as a cell reads them, each unit told marked as the lanes'
-/// account's word where `lanes` say into the tray.
+/// `records` as a cell reads them, each and each unit it tells marked
+/// as the lanes' account's word where `lanes` say into the tray.
 pub(super) fn marked(mut records: Vec<Value>, lanes: bool) -> Vec<Value> {
-    if lanes {
-        let told = records
-            .iter_mut()
-            .filter_map(|record| record.get_mut("told")?.as_array_mut())
-            .flatten();
-        for unit in told {
-            unit["by"] = json!(BY);
+    let mark = |said: &mut Value| {
+        if let Some(said) = said.as_object_mut() {
+            said.insert("by".to_owned(), json!(BY));
         }
+    };
+    for record in records.iter_mut().filter(|_| lanes) {
+        let told = record.get_mut("told").and_then(Value::as_array_mut);
+        told.into_iter().flatten().for_each(mark);
+        mark(record);
     }
     records
 }

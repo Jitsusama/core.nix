@@ -94,16 +94,20 @@ pub(super) async fn keep<S: Store>(
             return;
         }
     };
-    let reply = match wake_of(shared, asker) {
-        Ok(wake) => {
-            reads::told(format!(
-                "the hold woken by {wake} read what its cell senses"
-            ));
-            // An asker that hangs up leaves its wait.
-            tokio::select! {
+    let reply = match hold_of(shared, asker) {
+        Ok((hold, wake)) => {
+            // An asker that hangs up leaves its wait. What can be
+            // answered at once is answered first, so one that closed
+            // its side once it had asked is no hang-up.
+            let reply = tokio::select! {
+                biased;
                 reply = shared.lane_sensed(&wake, &read.cell, read.after, within) => reply,
                 _ = lines.next_line() => return,
+            };
+            if matches!(reply, Ok(Response::Sensed(_))) {
+                reads::told(format!("{hold}, held here, read what its cell senses"));
             }
+            reply
         }
         Err(why) => Ok(Response::Unheld(why)),
     };
@@ -145,18 +149,22 @@ async fn found_on<S: Store>(
     }
 }
 
-/// The wake of the one hold here the process `asker` names runs in,
-/// as the node stamps it on that hold's presence, or why it reads no
-/// cell's tray: it runs in none, or is no longer the process that
-/// connected, whose number another may have taken since.
-fn wake_of<S: Store>(shared: &Shared<S>, asker: reads::Asker) -> Result<String, String> {
+/// The one hold here the process `asker` names runs in, and its wake
+/// as the node stamps it on that hold's presence; or why it reads no
+/// cell's tray: it runs in none, or can't be told from a process that
+/// took its number since it connected, as one whose start was never
+/// read can't be either, which the socket's other reads refuse too
+/// ([`reads`]).
+fn hold_of<S: Store>(shared: &Shared<S>, asker: reads::Asker) -> Result<(String, String), String> {
     let (pid, started) = asker;
     let hold = own::hold_of(&shared.held, pid, &shared.processes)?;
-    if started_at(Some(pid), &shared.processes) != started {
-        return Err("the process that asked is gone".to_owned());
+    if started.is_none() || started_at(Some(pid), &shared.processes) != started {
+        let taken = "the process that asked can't be told from one that took its number since";
+        return Err(taken.to_owned());
     }
-    crate::hold::wake(&shared.held, &hold)
-        .to_str()
-        .map(str::to_owned)
-        .ok_or_else(|| "its hold's wake can't be said".to_owned())
+    let wake = crate::hold::wake(&shared.held, &hold);
+    match wake.to_str() {
+        Some(wake) => Ok((hold, wake.to_owned())),
+        None => Err("its hold's wake can't be said".to_owned()),
+    }
 }
