@@ -71,6 +71,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     ) {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
+        say_unkept(none.is_some(), base);
         gated::keep(&head, began, gated::Asked::Nothing, none.as_ref());
         return Ok(ExitCode::SUCCESS);
     }
@@ -91,6 +92,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .filter(|test| moved.as_ref().is_none_or(|moved| moved.contains(test)))
         .collect();
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owning));
+    say_unkept(named.is_some(), base);
     gated::keep(&head, began, asked, named.as_ref());
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
@@ -186,6 +188,27 @@ fn the_heads(
         (Ok(base), Ok(main)) if base == main
     );
     (clean && mains).then_some(named)
+}
+
+/// What `needs` says of an answer against `base` that `kept` no names
+/// for the head. Round 2 of #8124: it said nothing, so a lane learned
+/// that its answer held no test only from `ready`'s refusal, after
+/// running them.
+fn unkept(kept: bool, base: &str) -> Option<String> {
+    (!kept).then(|| {
+        format!(
+            "this answer isn't kept as the head's, since the tree holds edits or {base} \
+             isn't origin's main: ready holds a pass against none of it, and refuses the \
+             head until merge-net needs is asked at a clean tree against origin's main"
+        )
+    })
+}
+
+/// Say [`unkept`] where it speaks.
+fn say_unkept(kept: bool, base: &str) {
+    if let Some(said) = unkept(kept, base) {
+        eprintln!("merge-net: {said}");
+    }
 }
 
 /// Whether `needs` may answer no without asking changed-checks which VM
@@ -436,6 +459,16 @@ mod tests {
             kept(false, "origin/main"),
             None,
             "an answer of a tree with edits kept names for the head"
+        );
+        assert_eq!(
+            unkept(true, "origin/main"),
+            None,
+            "an answer kept as the head's was said not to be"
+        );
+        let said = unkept(false, "some-base").expect("an answer not kept was said in silence");
+        assert!(
+            said.contains("some-base") && said.contains("asked at a clean tree"),
+            "the words don't name the base and what ends it: {said}"
         );
         for base in [first.as_str(), "no-such-ref"] {
             assert_eq!(

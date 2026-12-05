@@ -373,7 +373,7 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 /// was asked of it, and refuse it until then.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     if let Some(heard) = needs_heard(commit, main, passes, files) {
-        if !ready::passes::each_passed(commit, main, passes, &heard) {
+        if !ready::passes::each_passed(commit, main, &heard) {
             return ExitCode::FAILURE;
         }
         mark_skipped_macs(commit, passes);
