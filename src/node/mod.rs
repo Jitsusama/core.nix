@@ -5983,6 +5983,17 @@ impl<S: Store> Shared<S> {
                     }
                 };
                 asking.ended(&ask);
+                // The person was shown who asked, so the answer is for
+                // that session, not another come to go by its address.
+                let sessions = shared.lock().state.sessions();
+                if secret_asks::anothers(&sessions, &ask) {
+                    said!(
+                        "the secret ask from {who} can't be answered: \
+                         another session goes by {} there now",
+                        ask.address.escape_debug()
+                    );
+                    return;
+                }
                 let answer = secret_asks::answer(&ask.want, &line);
                 // The person was shown the machine it asked from, so its
                 // answer is for the session there and no other.
@@ -6040,8 +6051,9 @@ impl<S: Store> Shared<S> {
         standing.let_go.into_iter().filter_map(left).collect()
     }
 
-    /// Reads the machines a link reaches now, and those let go
-    /// ([`Self::rooms_let_go`]), for the asks running whose
+    /// Reads the machines a link reaches now, those let go
+    /// ([`Self::rooms_let_go`]) and the carries told of, which say
+    /// whether a session said elsewhere moved, for the asks running whose
     /// session is said no more ([`secret_asks::Asking::unsettled`]), apart
     /// from the node's one thread, since they are files. One read runs
     /// at a time, and any asked for while it does become one more after
@@ -6055,6 +6067,7 @@ impl<S: Store> Shared<S> {
             let looking = Reading(&asking.looks);
             loop {
                 let begun = asking.word();
+                asking.told(&shared.store.told_carries());
                 let linked = shared.others().into_iter();
                 let linked = linked.filter(|one| one.state != Readiness::Unreachable);
                 let linked = linked.map(|one| one.name).collect();

@@ -34,8 +34,9 @@
 //! A session is known by its id, which it keeps where it is carried,
 //! whatever address it lands under, and a node holds one presence of a
 //! session, so it sees it on one machine at a time. A run whose
-//! session's presence is on another machine has been left, and is taken
-//! back as a lowered one is ([`Asked::left_for`]), though no link reach
+//! session a carry took to another machine, by what this node or the
+//! node of the machine it left told of that carry, has been left, and
+//! is taken back as a lowered one is ([`Asked::stops`]), though no link reach
 //! the machine it asked from to say the session went, as when that room
 //! was let go: its answer goes only where it was asked from, so the
 //! want is asked for from where its session is now, and the person is
@@ -56,6 +57,17 @@
 //! no more is taken back with it, though no link reach it to say so,
 //! and forgotten, so a session heard wanting from that name again, as
 //! one whose release failed may be, is asked for anew.
+//!
+//! A run is judged and answered by its session's id and machine, never
+//! its address alone. Any machine can say a session of some id, so one
+//! said elsewhere has moved there only where the newest carry of it
+//! took it there, as this node told of it or the node of the machine
+//! it asked from did ([`Asking::told`]); said there by no carry, the
+//! ask it made stands until its own machine says it ended. A session is
+//! heard by its address on its machine ([`place`]), so one going by
+//! that address elsewhere lowers nothing, and an answer is kept from
+//! another session come to go by the address where it asked from
+//! ([`anothers`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::process::Stdio;
@@ -122,12 +134,13 @@ impl Ask {
 pub(super) struct Asked {
     /// Every secret ask standing from a session in reach.
     pub asks: Vec<Ask>,
-    /// The addresses, in capitals, of the sessions whose presence now
-    /// says every want they hold: running in reach, or ended unparked.
-    pub heard: HashSet<String>,
-    /// The addresses, in capitals, of every session said at all by its
-    /// own machine.
-    pub present: HashSet<String>,
+    /// The sessions whose presence now says every want they hold,
+    /// running in reach or ended unparked, each by its address, in
+    /// capitals, and its machine ([`place`]).
+    pub heard: HashSet<(String, String)>,
+    /// Every session said at all by its own machine, each by its
+    /// address, in capitals, and that machine.
+    pub present: HashSet<(String, String)>,
     /// Where the one presence held of each session is, by its id where
     /// it says one, whatever it says of its state: this machine among
     /// them.
@@ -142,6 +155,49 @@ pub(super) struct Asked {
     /// none of them again, so a session there when it left, and said
     /// no more, is taken as ended with it.
     pub gone: HashMap<String, jiff::Timestamp>,
+    /// The machine this is seen from.
+    pub here: String,
+}
+
+/// The newest carry each machine's node told of, of each session: by
+/// that machine, then by the session's id.
+type Carried = HashMap<String, HashMap<String, Took>>;
+
+/// A carry, as a node told of it.
+struct Took {
+    /// The machine it took its session from, and the one it took it to.
+    between: (String, String),
+    /// When it was ordered, by the clock of the machine it left.
+    at: Option<jiff::Timestamp>,
+    /// Whether its session left on it, refusing nothing.
+    left: bool,
+}
+
+impl Took {
+    /// The session `carry` names, and what it says of taking it.
+    fn of(carry: &Value) -> Option<(String, Self)> {
+        let said = |name: &str| carry.get(name).and_then(Value::as_str);
+        let between = (said("from")?.to_owned(), said("to")?.to_owned());
+        let took = Self {
+            between,
+            at: said("at").and_then(|at| at.parse().ok()),
+            left: carry.get("left") == Some(&Value::Bool(true)) && carry.get("refused").is_none(),
+        };
+        Some((said("session")?.to_owned(), took))
+    }
+
+    /// Whether it took `ran`'s session from where it asked to `to`:
+    /// one its session left on, ordered no earlier than its want was
+    /// raised, since an older one took it there before it came to ask
+    /// from that machine. Both times are by that machine's clock.
+    fn took(&self, ran: &Ran, to: &str) -> bool {
+        let since = ran.since.zip(self.at);
+        let (from, onto) = &self.between;
+        self.left
+            && *from == ran.machine
+            && onto == to
+            && since.is_some_and(|(since, at)| since <= at)
+    }
 }
 
 impl Asked {
@@ -150,11 +206,23 @@ impl Asked {
     /// no more, and only then do they say it ended. One begun after its
     /// machine was said to have left is of a room alive, as one whose
     /// release failed is, so it isn't stopped for that.
-    fn stops(&self, ran: &Ran, read_since: bool) -> Option<Stopped> {
+    ///
+    /// A session said on another machine has moved there only where
+    /// `carried` says the newest carry of it took it there from where
+    /// it asked ([`Took::took`]), as this node told of it or the node
+    /// of the machine it asked from did: any machine can say a session
+    /// of its id, which moves nothing, and tell of a carry to itself.
+    fn stops(&self, ran: &Ran, read_since: bool, carried: &Carried) -> Option<Stopped> {
         if let Some(now) = self.left_for(&ran.session, &ran.machine) {
-            return Some(Stopped::Moved(now.clone()));
+            let took = |teller: &String| {
+                let told = carried.get(teller).and_then(|told| told.get(&ran.session));
+                told.is_some_and(|carry| carry.took(ran, &now.machine))
+            };
+            if took(&self.here) || took(&ran.machine) {
+                return Some(Stopped::Moved(now.clone()));
+            }
         }
-        if self.heard.contains(&ran.address) {
+        if self.heard.contains(&ran.place()) {
             return Some(Stopped::Lowered);
         }
         if !read_since {
@@ -167,8 +235,8 @@ impl Asked {
         (ran.began <= *left).then_some(Stopped::LetGo)
     }
 
-    /// Where the session `session` is now, if not on `machine`, as one
-    /// carried from there is.
+    /// Where the session `session` is said to be now, if not on
+    /// `machine`, as one carried from there is.
     fn left_for(&self, session: &str, machine: &str) -> Option<&Seen> {
         self.on.get(session).filter(|on| on.machine != machine)
     }
@@ -203,6 +271,28 @@ fn relayed_from(session: &Session) -> Option<&Value> {
     session.presence.get(RELAYED_FROM)
 }
 
+/// What a session is heard and said by: its address, in capitals, and
+/// its machine, since another may go by the address elsewhere.
+fn place(session: &Session) -> (String, String) {
+    (
+        session.address.to_ascii_uppercase(),
+        session.machine.clone(),
+    )
+}
+
+/// Whether another session than the one that raised `ask` goes by its
+/// address on its machine now, as `sessions` say, and the one that
+/// asked doesn't: an answer is for the session that asked. One saying
+/// no id is taken for no other.
+pub(super) fn anothers(sessions: &[Session], ask: &Ask) -> bool {
+    let there = |session: &&Session| {
+        session.machine == ask.machine && session.address.eq_ignore_ascii_case(&ask.address)
+    };
+    let known = |session: &Session| !session.id.is_empty() && !ask.session.is_empty();
+    let mut there = sessions.iter().filter(there).peekable();
+    there.peek().is_some() && there.all(|session| known(session) && session.id != ask.session)
+}
+
 /// What `sessions` on machines other than `here` say of secret asks: a
 /// standing want of [`KIND`] with its ask, from a session running in
 /// reach whose presence is its machine's own, not a stub another node
@@ -211,14 +301,17 @@ fn relayed_from(session: &Session) -> Option<&Value> {
 /// it: an ask from a room or address so named is left, and a quest so
 /// named isn't said.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
-    let mut said = Asked::default();
+    let mut said = Asked {
+        here: here.to_owned(),
+        ..Asked::default()
+    };
     for session in sessions {
         // A stub tells only where its session runs, and one naming no
         // machine not even that.
         let relayed = relayed_from(session);
         let lives_on = match relayed {
             None => {
-                said.present.insert(session.address.to_ascii_uppercase());
+                said.present.insert(place(session));
                 Some(&session.machine[..])
             }
             // A session living here, or on the node that relays it, is
@@ -241,7 +334,7 @@ pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
         let running = matches!(session.state, State::Busy | State::Idle);
         let parked = session.presence["state"].as_str() == Some("parked");
         if running || (session.state == State::Ended && !parked) {
-            said.heard.insert(session.address.to_ascii_uppercase());
+            said.heard.insert(place(session));
         }
         if !running
             || [&session.address, &session.machine]
@@ -306,6 +399,8 @@ struct Ran {
     stop: Option<oneshot::Sender<()>>,
     /// When it began.
     began: jiff::Timestamp,
+    /// When its want was raised, as the want's id says.
+    since: Option<jiff::Timestamp>,
     /// Why it was told to stop, where it was.
     why: Stopped,
     /// The word of the sessions that first said it no more, while they
@@ -314,6 +409,11 @@ struct Ran {
 }
 
 impl Ran {
+    /// What its session is heard and said by ([`place`]).
+    fn place(&self) -> (String, String) {
+        (self.address.clone(), self.machine.clone())
+    }
+
     /// The run of `ask`, stopped by `stop` while it runs.
     fn of(ask: &Ask, stop: Option<oneshot::Sender<()>>) -> Self {
         Self {
@@ -322,6 +422,10 @@ impl Ran {
             machine: ask.machine.clone(),
             stop,
             began: jiff::Timestamp::now(),
+            since: ask
+                .want
+                .rsplit_once('@')
+                .and_then(|(_, at)| at.parse().ok()),
             why: Stopped::Lowered,
             unsaid: None,
         }
@@ -356,6 +460,11 @@ struct Runs {
     word: u64,
     /// The word after which the machines in `said` were read.
     read_for: u64,
+    /// The carries last read. One is told of before its start is
+    /// asked, so one read before a session was said elsewhere says as
+    /// much of it as one read since, and one that has since been told
+    /// to have left is read while its session's ask is unsettled.
+    carried: Carried,
 }
 
 impl Runs {
@@ -373,10 +482,11 @@ impl Runs {
             on: asked.on.clone(),
             linked: asked.linked.clone(),
             gone: asked.gone.clone(),
+            here: asked.here.clone(),
         };
         let (word, said) = (self.word, &self.said);
         for ran in self.kept.values_mut() {
-            let unsaid = !said.present.contains(&ran.address);
+            let unsaid = !said.present.contains(&ran.place());
             ran.unsaid = unsaid.then(|| ran.unsaid.unwrap_or(word));
         }
     }
@@ -384,17 +494,19 @@ impl Runs {
     /// Tells each ask still running that no longer stands where it was
     /// asked from, by what the sessions said last, to stop: one a
     /// session heard now no longer holds, one whose session is gone
-    /// from a machine a link reaches, one whose session is on another
-    /// machine now, and one whose machine was let go since it began.
+    /// from a machine a link reaches, one whose session a carry took
+    /// to another machine, and one whose machine was let go since it
+    /// began.
     /// Only machines read since a session was said no more say it is
     /// gone: one reached before then may be reached no longer.
     fn stop_lowered(&mut self) {
         let (said, standing, read_for) = (&self.said, &self.standing, self.read_for);
+        let carried = &self.carried;
         // Only those still running are judged.
         let running = self.kept.iter_mut().filter(|(_, ran)| ran.stop.is_some());
         for (_, ran) in running.filter(|(key, _)| !standing.contains(*key)) {
             let read_since = ran.unsaid.is_some_and(|since| since <= read_for);
-            let Some(why) = said.stops(ran, read_since) else {
+            let Some(why) = said.stops(ran, read_since, carried) else {
                 continue;
             };
             ran.why = why;
@@ -479,8 +591,22 @@ impl Asking {
         why
     }
 
-    /// Takes `told` as the carries each machine's node told of.
-    pub(super) fn told(&self, _told: &BTreeMap<String, Vec<Value>>) {}
+    /// Takes `told` as the carries each machine's node told of, the
+    /// newest first, read apart as the machines are: where each took
+    /// its session is what says a session said on another machine has
+    /// moved there ([`Asked::stops`]). It stops nothing itself, which
+    /// the judging after it does.
+    pub(super) fn told(&self, told: &BTreeMap<String, Vec<Value>>) {
+        let mut carried = Carried::new();
+        for (teller, carries) in told {
+            let took = carried.entry(teller.clone()).or_default();
+            for (session, carry) in carries.iter().filter_map(Took::of) {
+                // The newest is told first, and says where it went.
+                took.entry(session).or_insert(carry);
+            }
+        }
+        self.runs().carried = carried;
+    }
 
     /// Whether an ask runs whose session is said no more in what the
     /// sessions said last. Only the machines a link reaches say whether
