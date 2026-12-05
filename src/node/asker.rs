@@ -414,6 +414,10 @@ const FENCED_THROUGH: &[&str] = &[SPAWNER, "bash", "sh"];
 /// long.
 const LOOKED_THROUGH: usize = 65_536;
 
+/// How many times a process's threads are listed at most for one look
+/// below it ([`listings_agreed`]).
+const THREADS_LISTED: usize = 4;
+
 /// How much a children file is asked for at each read. The kernel finds
 /// each read's first child again by its place in the list, so a sibling
 /// that ends between two reads can hide one after it. Std's reading of a
@@ -1213,7 +1217,13 @@ impl Tree {
     /// child's status read, is taken from `left`, which a look shares
     /// through all its parents, so a process with a great many threads
     /// or children can't make it read without end; once `left` is spent
-    /// no more is read.
+    /// no more is read. Where the kernel is asked, the process's threads
+    /// are listed until two listings running agree
+    /// ([`listings_agreed`]), since one listing can leave a living
+    /// thread out, and with it every child that thread started. Each
+    /// listing is cut at one more thread than `left`, so a process of
+    /// more threads than may be read is told no children, as before,
+    /// and none is made once `left` is spent.
     fn children_of(&self, parent: i32, left: &mut usize) -> Vec<(i32, String)> {
         self.children_with(parent, left, threads_of)
     }
@@ -1226,6 +1236,7 @@ impl Tree {
         left: &mut usize,
         mut list: impl FnMut(&Path, usize) -> Option<Vec<PathBuf>>,
     ) -> Vec<(i32, String)> {
+        let (none_left, most) = (*left == 0, left.saturating_add(1));
         let mut spend = || {
             let had = *left;
             *left = left.saturating_sub(1);
@@ -1240,7 +1251,10 @@ impl Tree {
                 .collect(),
             Self::Asked(procs) => {
                 let threads = procs.join(parent.to_string()).join("task");
-                let threads = listings_agreed(|| list(&threads, usize::MAX));
+                if none_left {
+                    return Vec::new();
+                }
+                let threads = listings_agreed(|| list(&threads, most));
                 let mut read = vec![0_u8; CHILDREN_READ];
                 let mut told = Vec::new();
                 for thread in threads {
@@ -1310,15 +1324,50 @@ impl Tree {
 }
 
 /// The threads the kernel lists in `threads`, a process's `task`
-/// folder; none where it can't be listed.
-fn threads_of(threads: &Path, _most: usize) -> Option<Vec<PathBuf>> {
+/// folder, `most` of them at most, so a process of a great many is
+/// listed no further than a look may read; none where it can't be
+/// listed.
+fn threads_of(threads: &Path, most: usize) -> Option<Vec<PathBuf>> {
     let listed = fs::read_dir(threads).ok()?;
-    Some(listed.flatten().map(|thread| thread.path()).collect())
+    Some(
+        listed
+            .flatten()
+            .take(most)
+            .map(|thread| thread.path())
+            .collect(),
+    )
 }
 
-/// What `list` lists.
+/// What `list` lists, asked until two listings running agree,
+/// [`THREADS_LISTED`] times at most: each thing any of them named, in
+/// order. The kernel can leave a living thread out of one listing of a
+/// process's threads while an older thread of it ends, and a look below
+/// the process that met that would miss what the thread started. The
+/// listing after names the thread, so the two differ and another is
+/// asked. A process whose threads come and go faster than they are
+/// listed is listed [`THREADS_LISTED`] times and no more, so one left
+/// out of each still goes unseen. None where the first can't be made,
+/// as of a process gone. A later one that can't be made is asked for
+/// again within those times, since it may be the node's want of a
+/// descriptor and no ending, and what was listed stands.
 fn listings_agreed<T: Ord + Clone>(mut list: impl FnMut() -> Option<Vec<T>>) -> Vec<T> {
-    list().unwrap_or_default()
+    let mut all = std::collections::BTreeSet::new();
+    let mut before = None;
+    for _ in 0..THREADS_LISTED {
+        let Some(mut listed) = list() else {
+            if before.is_none() {
+                break;
+            }
+            continue;
+        };
+        listed.sort();
+        all.extend(listed.iter().cloned());
+        if before.as_ref() == Some(&listed) {
+            break;
+        }
+        before = Some(listed);
+    }
+    all.into_iter().collect()
 }
 
 /// What the kernel's children file at `path` tells, read in reads of

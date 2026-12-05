@@ -3270,7 +3270,11 @@ session says of itself:
   fenced, so where it may land can't be told`; one naming a stricter
   stands, since the strict fence leaves nothing lasting to show. A
   process that can't be read, one that ends while it is read, or an
-  owner that can't be proved, is refused too.
+  owner that can't be proved, is refused too. Where the kernel tells
+  a process's children, what runs below it is read from each of its
+  threads: they are listed until two listings running agree, four
+  times at most, and each thread any listing named is read, since the
+  kernel may leave one out of a listing while an older one ends.
 - A session a pi host runs shows the fence its host's record names for
   it, since the host's environment and commands are every session's:
   the `fence` (`none`, `fence` or `strict`) of its entry in the record's
