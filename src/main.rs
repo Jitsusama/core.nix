@@ -326,7 +326,9 @@ enum Action {
     /// Answered to the session that is that cell, and to the person's
     /// own login, which reads any cell's of its machine: any other
     /// asker ends 77, as one asking where no node answers, or a node
-    /// too old to, ends 69.
+    /// too old to, ends 69. A session on a room asks the worker
+    /// socket it is told, which answers the lane the node holds as
+    /// that cell; a node not started to answer there ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
     /// Prints how the realm's network stands, for a daily read.
@@ -1842,6 +1844,8 @@ enum ReceptorAct {
     /// that didn't says nothing of what is wanted. No line and a run
     /// that ended well mean no sense of that source is taken here, as
     /// of a word no unit opens with, since no list of sources is kept.
+    /// A room's reader, with no node's socket, asks the worker socket
+    /// it is told, where it is told the realm asked of too.
     #[command(after_help = "Example:\n  mycelium receptors wants changes")]
     Wants(ReceptorWants),
     /// Hands the node what a reader found a source's units hold now.
@@ -1854,7 +1858,9 @@ enum ReceptorAct {
     /// dropped. One that is none of its source's is refused whole, the
     /// rest are still taken, and the run then ends 1. Prints how many
     /// units moved, held what they held, weren't wanted or were
-    /// refused. Taken only from the person's own login, never a cell.
+    /// refused. Taken only from the person's own login, never a cell;
+    /// or on a room, through the worker socket the reader is told,
+    /// from the account its lanes run as, and marked as its word.
     #[command(
         after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
     )]
@@ -1877,11 +1883,12 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// Prints what the node at `socket` holds for the cell asked of, a
-/// record a line. A node that won't tell the asker to be that cell, and
-/// one that isn't there to ask or doesn't know the ask, each end by a
-/// code of their own with why on stderr, so a caller tells them from a
-/// run that failed.
+/// Prints what the node at `socket`, its own or the worker socket a
+/// session on a room is told, holds for the cell asked of, a record
+/// a line. A node that won't tell the asker to be that
+/// cell, and one that isn't there to ask, doesn't know the ask or
+/// wasn't started to answer it there, each end by a code of their own
+/// with why on stderr, so a caller tells them from a run that failed.
 fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
     let ended = |exit: Exit, why: &str| {
         tell!("mycelium: {why}");
@@ -1913,6 +1920,16 @@ fn sensed(socket: &Path, asked: SensedAsked) -> io::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
+        Err(why) if why.starts_with(NO_SUCH_ASK) => ended(
+            Exit::Unavailable,
+            &format!(
+                "the node here was started before it said what a cell senses through its \
+                 worker socket: restart it on this build ({why})"
+            ),
+        ),
+        Err(why) if why.starts_with(mycelium::sense::WORKER_SOCKET_SHUT) => {
+            ended(Exit::Unavailable, &why)
+        }
         Err(why) if why.starts_with("not a request") => ended(
             Exit::Unavailable,
             if asked.wait.is_some() {
@@ -1938,11 +1955,15 @@ struct ReceptorFound {
 /// The most of a reader's input that is read, in bytes.
 const FOUND_AT_MOST: u64 = 64 << 20;
 
-/// Hands the node at `socket` what the lines of `input` say the units
-/// of `source` hold, as many at once as a node takes, and prints what
+/// Hands the node at `socket`, its own or the worker socket a room's
+/// reader is told, what the lines of `input` say the
+/// units of `source` hold, as many at once as a node takes and as many
+/// sayings a connection as a worker socket answers, and prints what
 /// became of them. A line that is no JSON is counted refused here and
 /// the rest still go; any refused, here or by the node, fails the run
-/// once all were handed over, each reason said once.
+/// once all were handed over, each reason said once. A reading cut
+/// short part way fails saying what the node took before that, which
+/// cells are told of already, and prints no sum.
 fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Result<()> {
     use std::io::BufRead as _;
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
@@ -1963,13 +1984,29 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
     if unread > 0 {
         reasons.insert("a line is one JSON object".to_owned());
     }
+    let sum = |moved: usize, same: usize, unwanted: usize, refused: usize| {
+        format!("moved {moved}, same {same}, unwanted {unwanted}, refused {refused}")
+    };
     let mut client = Client::connect(socket)?;
-    for lines in lines.chunks(mycelium::sense::changes::MOST_AT_ONCE) {
-        let found = Request::Found {
-            source: source.to_owned(),
-            lines: lines.to_vec(),
-        };
-        match client.ask(&found)?.map_err(io::Error::other)? {
+    let mut took = 0;
+    let sayings = lines.chunks(mycelium::sense::changes::MOST_AT_ONCE);
+    for (said, saying) in sayings.enumerate() {
+        let reply = say_found(&mut client, socket, said, source, saying).map_err(|error| {
+            if took == 0 {
+                return error;
+            }
+            // What was taken is told to cells already, and saying it
+            // again finds it as it was: so the failure says how far
+            // the reading got, for a caller not to read it as none.
+            let unsaid = lines.len() - took;
+            let before = sum(moved, same, unwanted, refused);
+            io::Error::new(
+                error.kind(),
+                format!("{error}; before that the node took {took} lines ({before}), and {unsaid} went unsaid"),
+            )
+        })?;
+        took += saying.len();
+        match reply {
             Response::Found {
                 moved: more,
                 same: as_before,
@@ -1992,7 +2029,8 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
     }
     writeln!(
         io::stdout().lock(),
-        "moved {moved}, same {same}, unwanted {unwanted}, refused {refused}"
+        "{}",
+        sum(moved, same, unwanted, refused)
     )?;
     if refused == 0 {
         return Ok(());
@@ -2004,6 +2042,37 @@ fn receptor_found(socket: &Path, source: &str, input: impl io::Read) -> io::Resu
     )))
 }
 
+/// Says the `lines` a reader found of `source` to the node `client`
+/// reaches at `socket`, the saying numbered `said` of its reading, and
+/// gives its answer. A worker socket answers so many sayings a
+/// connection and no more, so each next lot is said on a fresh one;
+/// and one of a node from before it took a saying is told as that,
+/// the node's own words after.
+fn say_found(
+    client: &mut Client,
+    socket: &Path,
+    said: usize,
+    source: &str,
+    lines: &[serde_json::Value],
+) -> io::Result<Response> {
+    if said > 0 && said.is_multiple_of(mycelium::sense::MOST_SAYINGS) {
+        *client = Client::connect(socket)?;
+    }
+    let found = Request::Found {
+        source: source.to_owned(),
+        lines: lines.to_vec(),
+    };
+    client.ask(&found)?.map_err(|why| {
+        if why.starts_with(NO_SUCH_ASK) {
+            return io::Error::other(format!(
+                "the node here was started before it took what was found through its worker \
+                 socket: restart it on this build ({why})"
+            ));
+        }
+        io::Error::other(why)
+    })
+}
+
 /// Which source's cover a receptor asks.
 #[derive(clap::Args)]
 struct ReceptorWants {
@@ -2013,13 +2082,17 @@ struct ReceptorWants {
 }
 
 /// Prints the cover of `source` that the node at `socket` holds, a unit
-/// a line. Only a word that can't be a source is asked wrongly; the
+/// a line, asked of the worker socket `roomed` where this process is
+/// told one and has no node's socket, as a room's reader hasn't. Only a word that can't be a source is asked wrongly; the
 /// node failing, whatever way, is the run's failure. Every unit is read
 /// before any is printed and they go in one write, so only a write
 /// that itself fails part way leaves lines behind a run that failed.
-fn receptor_wants(socket: &Path, source: &str) -> io::Result<()> {
+fn receptor_wants(socket: &Path, roomed: Option<&Path>, source: &str) -> io::Result<()> {
     let source = mycelium::sense::source(source).map_err(asked_wrongly_by)?;
-    let units = mycelium::sense::wanted(socket, source, SWARM_WITHIN)?;
+    let units = match roomed {
+        Some(worker) => mycelium::sense::wanted_roomed(worker, source, SWARM_WITHIN)?,
+        None => mycelium::sense::wanted(socket, source, SWARM_WITHIN)?,
+    };
     let mut lines = Vec::new();
     for unit in &units {
         writeln!(lines, "{unit}")?;
@@ -2717,19 +2790,20 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a room has no node socket, so what it reads of the
-    // realm is asked of the worker socket its node named to it, where
-    // that is its realm's; a sprout below its own hold goes there too,
-    // whatever realm it names, as it always did.
+    // realm, and what it reads and says of what cells sense, is asked
+    // of the worker socket its node named to it, where that is its
+    // realm's; a sprout below its own hold goes there too, whatever
+    // realm it names, as it always did.
     let worker = worker_socket_for_reads(
         named.is_some(),
         &socket,
         std::env::var_os(hold::start::WORKER_SOCKET_SAID),
     );
     let told = std::env::var("MYCELIUM_REALM").ok();
-    let reads = worker
+    let roomed = worker
         .as_deref()
-        .filter(|_| told_this_realm(&realm, told.as_deref()))
-        .unwrap_or(&socket);
+        .filter(|_| told_this_realm(&realm, told.as_deref()));
+    let reads = roomed.unwrap_or(&socket);
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
         let through = match asked {
@@ -2795,10 +2869,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Forage(asked) => forage(&socket, &asked),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
-            ReceptorAct::Wants(asked) => receptor_wants(&socket, &asked.source),
-            ReceptorAct::Found(found) => receptor_found(&socket, &found.source, io::stdin().lock()),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, roomed, &asked.source),
+            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
-        Action::Sensed(asked) => return sensed(&socket, asked),
+        Action::Sensed(asked) => return sensed(reads, asked),
         Action::Web(asked) => web(asked),
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),

@@ -12,14 +12,22 @@
 //! where a cell wants it read by itself. An answer that holds no list
 //! of records says nothing of what is wanted, and is never read as
 //! none wanted.
+//!
+//! A receptor with no node socket, as a room's reader is, asks the
+//! worker socket its machine's node serves instead ([`wanted_roomed`]):
+//! one line asked, `{"Wanted": {}}`, and one answered, the units
+//! alone, checked as the node's own socket's answer is. A refusal
+//! there says nothing of what is wanted either.
 
 use std::io;
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use super::Unit;
+use crate::wire::NO_SUCH_ASK;
 
 /// The kind a node holds the cover under.
 pub const WANTED: &str = "wanted";
@@ -83,6 +91,83 @@ pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<U
         .as_array()
         .ok_or_else(|| unsaid("its answer holds no list of records"))?;
     of_source(records, source)
+}
+
+/// The units of `source` in the cover the node behind the worker
+/// socket at `socket` holds, in the order units sort by, giving up on
+/// any read or write taking longer than `within`. None is no error: no
+/// cell there senses that source.
+///
+/// # Errors
+///
+/// When `source` isn't a source's name ([`source`]), which is said
+/// before any socket is asked; when no node answers there, or none
+/// within `within`, or it hangs up unanswered; when it refuses, as one
+/// not started to say the cover does, or one from before it took the
+/// ask; or when its answer holds no list of units, or a unit that is
+/// none.
+pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
+    use std::io::{BufRead as _, Write as _};
+    let source =
+        self::source(source).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
+    let stream = UnixStream::connect(socket).map_err(|error| {
+        let nowhere = format!("no node answers at {}: {error}", socket.display());
+        io::Error::new(error.kind(), nowhere)
+    })?;
+    stream.set_read_timeout(Some(within))?;
+    stream.set_write_timeout(Some(within))?;
+    let mut line = String::new();
+    (&stream)
+        .write_all(b"{\"Wanted\":{}}\n")
+        .and_then(|()| io::BufReader::new(&stream).read_line(&mut line))
+        .map_err(|error| {
+            // A read that ran out of time says only what the system
+            // calls it, which names neither the node nor the wait.
+            if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ) {
+                let waited = format!(
+                    "the node at {} didn't answer within {within:?}",
+                    socket.display()
+                );
+                return io::Error::new(error.kind(), waited);
+            }
+            error
+        })?;
+    // A node that went before it answered said nothing, which is no
+    // answer to read and no sign of its build.
+    if line.is_empty() {
+        let left = format!(
+            "the node at {} hung up before it answered",
+            socket.display()
+        );
+        return Err(io::Error::new(io::ErrorKind::UnexpectedEof, left));
+    }
+    let unsaid = |why: &str| {
+        io::Error::other(format!(
+            "the node can't say what its cells want ({why}); it may need updating"
+        ))
+    };
+    let answer: Value =
+        serde_json::from_str(&line).map_err(|_| unsaid("its answer is no line of JSON"))?;
+    if let Some(why) = answer.get("Err") {
+        let why = why.as_str().unwrap_or("it refused, giving no reason");
+        if why.starts_with(NO_SUCH_ASK) {
+            return Err(io::Error::other(format!(
+                "the node here was started before it said what its cells want through its \
+                 worker socket: restart it on this build ({why})"
+            )));
+        }
+        return Err(io::Error::other(format!(
+            "the node won't say what its cells want: {why}"
+        )));
+    }
+    let units = answer["Ok"]["Wanted"]["units"]
+        .as_array()
+        .ok_or_else(|| unsaid("its answer holds no list of units"))?;
+    let records: Vec<Value> = units.iter().map(|unit| json!({"unit": unit})).collect();
+    of_source(&records, source)
 }
 
 /// The cover of the units of `source` among `records`, a node's of the
