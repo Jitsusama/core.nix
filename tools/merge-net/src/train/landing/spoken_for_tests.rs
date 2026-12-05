@@ -169,6 +169,22 @@ fn riding_under(place: &Path) -> Riding {
     }
 }
 
+impl Riding {
+    /// What `land` makes of its candidate, asking `git` and `hub`.
+    fn lands(&self, git: &dyn Fn(&[&str]) -> Result<String, String>, hub: &Fake) -> Landing {
+        let (base, candidate) = (&self.base, &self.candidate);
+        land(
+            &self.checkout,
+            git,
+            hub,
+            base,
+            candidate,
+            &self.riders,
+            &self.merged,
+        )
+    }
+}
+
 /// Keep, as the train does once it excuses one, the record of `rode`'s
 /// candidate under `place`.
 fn excuse_riding(place: &Path, rode: &Riding) {
@@ -198,16 +214,7 @@ fn a_recut_landed_alone() {
     hub.lands("elsewhere").unwrap();
     let moved = git_in(&rode.origin, &["rev-parse", "main"]).unwrap();
     let git = |arguments: &[&str]| git_in(&rode.checkout, arguments);
-    let (base, candidate) = (&rode.base, &rode.candidate);
-    let landing = land(
-        &rode.checkout,
-        &git,
-        &hub,
-        base,
-        candidate,
-        &rode.riders,
-        &rode.merged,
-    );
+    let landing = rode.lands(&git, &hub);
     assert!(
         matches!(landing, Landing::Landed(_)),
         "a candidate its excused red spoke for, cut again, didn't land: {landing:?}"
@@ -218,7 +225,7 @@ fn a_recut_landed_alone() {
         "wanted: main moved beside the train to {}, which ready judges apart from its \
          riders' changes, so the excused red at {} speaks for ",
         short(&moved),
-        short(candidate)
+        short(&rode.candidate)
     );
     fs::remove_dir_all(&place).unwrap();
 }
@@ -237,16 +244,7 @@ fn a_recut_unspoken_for_alone() {
     hub.lands("elsewhere").unwrap();
     let moved = git_in(&rode.origin, &["rev-parse", "main"]).unwrap();
     let git = |arguments: &[&str]| git_in(&rode.checkout, arguments);
-    let (base, candidate) = (&rode.base, &rode.candidate);
-    let landing = land(
-        &rode.checkout,
-        &git,
-        &hub,
-        base,
-        candidate,
-        &rode.riders,
-        &rode.merged,
-    );
+    let landing = rode.lands(&git, &hub);
     assert_eq!(
         landing,
         Landing::Moved,
@@ -281,16 +279,7 @@ fn a_main_that_keeps_moving_alone() {
         }
         git_in(&rode.checkout, arguments)
     };
-    let (base, candidate) = (&rode.base, &rode.candidate);
-    let landing = land(
-        &rode.checkout,
-        &git,
-        &hub,
-        base,
-        candidate,
-        &rode.riders,
-        &rode.merged,
-    );
+    let landing = rode.lands(&git, &hub);
     assert_eq!(
         landing,
         Landing::Moved,
