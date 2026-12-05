@@ -886,6 +886,18 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn forget_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
+        let mut held = self.held();
+        if let Some(kept) = held.named_over.get_mut(way) {
+            kept.retain(|name| name != machine);
+            if kept.is_empty() {
+                held.named_over.remove(way);
+            }
+        }
+        drop(held);
+        Ok(())
+    }
+
     fn way_keeps(&self, machine: &str) -> bool {
         self.held()
             .named_over

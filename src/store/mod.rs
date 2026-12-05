@@ -347,7 +347,9 @@ const GATHERED_AT_MOST: usize = 1024;
 /// longer its machines'. The one that goes is the one said longest
 /// ago, which a link that has stood since says no more: where eight
 /// others were said over its way meanwhile, a machine still linked
-/// is the one forgotten.
+/// is the one forgotten. A machine the node made goes from its way
+/// as it is let go ([`Store::forget_named_over`]), so a place made
+/// and let go leaves no name, nor a file, behind.
 pub const WAY_KEEPS_MOST: usize = 8;
 
 /// The names `kept` under a way in once `machine` is said over it:
@@ -598,6 +600,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// link over it says, and which it reached before. A way keeps the
     /// [`WAY_KEEPS_MOST`] said last; the one said longest ago goes.
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
+
+    /// Forgets `machine` among the names the way in `way` keeps
+    /// ([`Store::keep_named_over`]), as a machine this node made is
+    /// let go, so nothing that way reaches after says its name and
+    /// is let in as it. The node keeps the name on under words that
+    /// are no way in's, since one no way keeps is the first way's to
+    /// take. What the way keeps beside it stays, and a way
+    /// that keeps none after keeps nothing at all. A way whose names
+    /// can't be read is left as it is, which is an error.
+    fn forget_named_over(&self, way: &str, machine: &str) -> io::Result<()>;
 
     /// Whether any way in keeps `machine` among the names said first
     /// over it ([`Store::keep_named_over`]), by the ways whose names

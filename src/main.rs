@@ -175,9 +175,9 @@ enum Action {
     /// there. A machine that held its own copy of either moves it aside
     /// first. A worker given the quest only to read, as `--to` gives
     /// it unless it was given to write, is sent none of its scratch
-    /// unasked and no attachment over 256 KiB. With `--to` and
-    /// `--wait`, it returns once that machine holds
-    /// it, printing a JSON line, `{"quest", "machine", "held", ...}`.
+    /// unasked and no attachment over 256 KiB, unless `--attachments`
+    /// gave it those. With `--to` and `--wait`, it returns once that
+    /// machine holds it, printing a JSON line, `{"quest", "machine", "held", ...}`.
     #[command(
         after_help = "Example:\n  mycelium share QEST-20261112-HARBOR --scratch notes \
                             --to skiff --wait"
@@ -1824,9 +1824,10 @@ struct Given {
     /// Takes back the writing `--to` was given with `--write` and leaves
     /// it the quest to read, so what a session there wrote of it that
     /// this machine hasn't taken, and what it writes from then on, comes
-    /// home no longer. It is taken back though the share is then refused.
-    /// A share that says neither leaves the machine's writing as it
-    /// stands.
+    /// home no longer. With no `--attachments` it takes back the
+    /// attachments `--to` was given whole as well. Either is taken back
+    /// though the share is then refused. A share that says neither
+    /// `--read` nor `--write` leaves both as they stand.
     #[arg(long, requires = "to", conflicts_with = "write")]
     read: bool,
     /// Gives `--to`, a worker left the quest only to read, its
@@ -5542,7 +5543,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// taken back, or left by a share that named none, is said on stderr.
 /// So are the attachments a `--read` with no `--attachments` takes
 /// back, as early, and those `--attachments` gives a machine not given
-/// them yet, once the quest is shared.
+/// them yet, once the quest is shared. A machine given the quest to
+/// write while that sharing waited, as a carry of it does, is left
+/// writing it and given no attachments apart, a writer being sent
+/// them all: [`writing_left`] says so as the share answers.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -5593,10 +5597,16 @@ fn given_as(
     if matches!(gift, Gift::Attached) {
         let stood = shares.given_attachments(to, quest);
         shares.offer(quest, scratch)?;
+        if writes_it(shares, to, quest) {
+            // Given to write while the offer waited for the quest's
+            // ledger, as a carry of it gives it: that mark is left,
+            // as a plain --read leaves it, and the answer says so.
+            return Ok(());
+        }
         shares.give_attachments(to, quest).map_err(|error| {
             let why = format!(
-                "{quest} is shared with this machine's links, but it couldn't be given \
-                 to {to} with its attachments, so a worker there isn't served it: {error}"
+                "{quest} is shared with this machine's links, but its attachments \
+                 couldn't be given to {to} whole: {error}"
             );
             io::Error::new(error.kind(), why)
         })?;

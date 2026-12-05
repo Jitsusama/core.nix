@@ -240,6 +240,7 @@ impl LetGo {
         self.said = Some(now);
         Some(match std::mem::take(&mut self.unsaid) {
             0 => String::new(),
+            1 => "; 1 ask was let go unsaid since this was last said".to_owned(),
             unsaid => format!("; {unsaid} asks were let go unsaid since this was last said"),
         })
     }
@@ -476,7 +477,7 @@ impl Outbox {
     /// A pace that doesn't answer within [`PACE_ANSWERS_WITHIN`], as
     /// where what it reads to learn whether the person is there is on a
     /// mount that hangs, is given up on, which is said where the pace
-    /// has it said ([`Pace::says_given_up`]): the file's bytes are
+    /// has it said ([`Pace::say_given_up`]): the file's bytes are
     /// counted without asking after the person and go as that lets
     /// them, rather than wait for good or go uncounted.
     ///
@@ -664,7 +665,7 @@ impl Drop for Outbox {
     /// never runs, and the process ends. An ask the link still waited
     /// on is let go with it, its file never gone: one that then never
     /// answers is said by the pace itself, as a send of another link
-    /// finds it out ([`Pace::says_given_up`]).
+    /// finds it out ([`Pace::say_given_up`]).
     fn drop(&mut self) {
         let unheard = std::mem::take(&mut self.unheard);
         let (Some(pace), false) = (self.pace.clone(), unheard.is_empty()) else {
@@ -707,7 +708,7 @@ fn asked_of(pace: Arc<Pace>, bytes: u64) -> Asked {
 
 /// Says that `pace`, asked by the link to `other` when its settings
 /// had been told again `told` times, was given up on, where the pace
-/// has it said ([`Pace::says_given_up`]): it keeps how lately a late
+/// has it said ([`Pace::say_given_up`]): it keeps how lately a late
 /// ask was said and whether this one is news, since the ask that
 /// never came back is the node's and no one link's, and while it is
 /// out the pace takes the person as there, for every link. What
@@ -715,16 +716,15 @@ fn asked_of(pace: Arc<Pace>, bytes: u64) -> Asked {
 /// before this, which leaves the mark and the record the pace reads,
 /// on a mount that hangs, or a program that couldn't be started.
 fn say_given_up(pace: &Pace, other: &str, told: u64) {
-    if !pace.says_given_up(told) {
-        return;
-    }
-    said!(
-        "the link to {other} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a file's \
-         bytes wait, so it counted them without asking whether the person is there: the \
-         node's ask after them hasn't answered, and while it is out every link of this \
-         node sends files at the person's rate; what the pace file names as mark, seen and \
-         call is what it asks"
-    );
+    pace.say_given_up(told, || {
+        said!(
+            "the link to {other} wasn't told within {PACE_ANSWERS_WITHIN:?} how long a file's \
+             bytes wait, so it counted them without asking whether the person is there: the \
+             node's ask after them hasn't answered, and while it is out every link of this \
+             node sends files at the person's rate; what the pace file names as mark, seen \
+             and call is what it asks"
+        );
+    });
 }
 
 /// Whether `frame` asks something of the other end, as all that is kept
@@ -1248,6 +1248,28 @@ mod tests {
                 said.last()
             );
         }
+    }
+
+    // Our council on #1052: where one ask was let go unsaid, the next
+    // line said "1 asks were let go unsaid".
+    #[tokio::test(start_paused = true)]
+    async fn one_ask_let_go_unsaid_is_said_as_one() {
+        let mut outbox = Outbox::new(Some(swift()), OTHER);
+        for at in 0..=MOST_ASKED {
+            outbox.ask(wanted("a", u64::try_from(at).expect("a count fits")));
+        }
+        // One more is let go inside the quarter, unsaid, and the next
+        // after the quarter says it.
+        outbox.ask(wanted("b", 1));
+        tokio::time::advance(LET_GO_SAID_APART).await;
+        outbox.ask(wanted("c", 1));
+        let said = crate::lines::said();
+        assert_eq!(said.len(), 2, "the first let go and the third: {said:?}");
+        assert!(
+            said[1].contains("; 1 ask was let go unsaid since this was last said"),
+            "one let go unsaid is said as one: {}",
+            said[1]
+        );
     }
 
     // The same round (F58): the pace was shown to honour the count of

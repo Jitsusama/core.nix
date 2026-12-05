@@ -23,14 +23,17 @@ fn of_bytes(bytes: usize) -> Value {
 
 /// An `omni` that nests `deep` objects and lists, itself counted: an
 /// object in a list in an object, and so on down, itself an object.
-/// Each holds a word ahead of what it nests, and the innermost a word
-/// alone, which a count of words as levels, or of the first or the
-/// shallowest a level holds, gets wrong.
+/// Each holds a word beside what it nests, and the innermost a word
+/// alone, which a count of words as levels, or of the shallowest a
+/// level holds, gets wrong. A list holds what it nests last and the
+/// next list down holds it first, which a count of a list's first or
+/// of its last alone gets wrong (round 000026 on #1066, S7).
 fn of_depth(deep: usize) -> Value {
     let innermost = json!({"a": "leaf"});
-    (1..deep).fold(innermost, |within, level| match (deep - level) % 2 {
-        1 => json!({"a": "leaf", "nested": within}),
-        _ => json!(["leaf", within]),
+    (1..deep).fold(innermost, |within, level| match (deep - level) % 4 {
+        0 => json!(["leaf", within]),
+        2 => json!([within, "leaf"]),
+        _ => json!({"a": "leaf", "nested": within}),
     })
 }
 
