@@ -1203,7 +1203,8 @@ pub enum Revived {
 /// dropped ([`reached`]), still says neither, where it does: the
 /// refusal a carry there then gets names only a node too old to say.
 /// Asked at its link's first keep, a minute on, by when a node that
-/// runs has said its machine.
+/// answered as the link opened has said its machine, or as the link
+/// ends where that comes first.
 pub fn unsaid_still(store: &impl Store, machine: &str) {
     let silent = store.machines().into_iter().any(|one| {
         one.name == machine

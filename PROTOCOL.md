@@ -4701,8 +4701,11 @@ agent's session. Where the record had said either word and its node
 has said neither by the link's first keep, a minute on, the node
 logs it once, as `tern is back in reach: who works there, and
 whether it keeps the fence an arrival declares, go unsaid until its
-node says its machine again`; a link made again with a node that
-runs logs nothing of it, nor does one that drops within that minute.
+node says its machine again`; a link that ends within that minute
+logs it as it ends, since no later link finds a word dropped. A
+link made again with a node that answers as it opens logs nothing
+of it; one whose node is slow to answer then, as while it restarts,
+may be logged a moment before its words cross.
 What `attended` says tells a node carrying a session there
 whose the arrival is judged to be: the person's where one works, and an
 agent's where none does. It says how the node was started, not what

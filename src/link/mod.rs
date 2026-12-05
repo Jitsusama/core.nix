@@ -3139,7 +3139,8 @@ struct End<S: Store> {
     heard_declared: declared_heard::DeclaredHeard,
     /// Whether the other machine's record was put back as ready with a
     /// word of its node's dropped ([`store::reached`]), until the first
-    /// keep, which logs it where that node has said neither since.
+    /// keep, which logs it where that node has said neither since, as
+    /// does the link's end where it comes first ([`Self::leave`]).
     unsaid: store::Revived,
     /// Whether this end carries quests with the other now.
     homed: Homed,
@@ -3595,6 +3596,11 @@ impl<S: Store> End<S> {
         // to the node: its next start, or its easing, which times a mark
         // it hasn't seen from the drop.
         let seen = (self.housed == Housed::InItsNode).then_some(left);
+        // Ended before its first keep, it says a node's silence now:
+        // the record keeps no word, so no later link finds one dropped.
+        if self.unsaid == store::Revived::Unsaid {
+            store::unsaid_still(&self.store, &self.other);
+        }
         store::out_of_reach(&self.store, &self.other, left, seen);
         result
     }
@@ -7175,7 +7181,8 @@ impl<S: Store> End<S> {
                 format!("{} has said nothing for {SILENT_AFTER:?}", self.other),
             ));
         }
-        // A node that runs has said its machine within this minute.
+        // A node that answered as the link opened has said its machine
+        // by now; one slow to answer then may be said a moment early.
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
