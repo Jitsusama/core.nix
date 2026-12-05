@@ -2048,7 +2048,9 @@ struct Cut {
 /// already, and said again it is found as it was: so where any was
 /// taken, or may have been, the failure says how far the reading got,
 /// for a caller not to read it as none. What the node refused is kept
-/// apart from what this command never said to it.
+/// apart from what this command never said to it. It is a failure of
+/// the node's socket and never of this command's output, so it keeps
+/// no kind that reads as the output's reader having gone.
 fn cut_short(cut: Cut, took: &Took, last: usize, all: usize, unread: usize) -> io::Error {
     let maybe = if cut.sent { last } else { 0 };
     if took.lines == 0 && maybe == 0 {
@@ -2071,14 +2073,11 @@ fn cut_short(cut: Cut, took: &Took, last: usize, all: usize, unread: usize) -> i
     if maybe > 0 {
         far.push(format!("the last saying, of {maybe}, may be taken too"));
     }
-    far.push(format!("never said: {}", all - took.lines - maybe));
+    far.push(format!("not taken: {}", all - took.lines - maybe));
     if unread > 0 {
-        far.push(format!("no JSON object: {unread}"));
+        far.push(format!("no JSON: {unread}"));
     }
-    io::Error::new(
-        cut.error.kind(),
-        format!("{}; {}", cut.error, far.join("; ")),
-    )
+    io::Error::other(format!("{}; {}", cut.error, far.join("; ")))
 }
 
 /// Says the `lines` a reader found of `source` to the node `client`

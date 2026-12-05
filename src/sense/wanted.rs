@@ -134,11 +134,12 @@ pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Resul
                 );
                 return io::Error::new(error.kind(), waited);
             }
-            let went = format!(
-                "the node at {} went as it was asked: {error}",
+            // The node's socket failing is never this command's
+            // output failing, so it keeps no kind that reads as that.
+            io::Error::other(format!(
+                "the node at {} wasn't asked or didn't answer: {error}",
                 socket.display()
-            );
-            io::Error::new(error.kind(), went)
+            ))
         })?;
     // A node that went before its answer ended said nothing whole,
     // which is no answer to read and no sign of its build.
