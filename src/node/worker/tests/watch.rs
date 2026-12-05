@@ -1,7 +1,8 @@
 //! What a watch a worker's session opens is first sent: the latest of
 //! what the session itself may hear, after its marker, however much
 //! the node took for others meanwhile, read while the node answers
-//! everyone else.
+//! everyone else. And what becomes of a watch that leaves as that
+//! state is read: let go at once, and said on the log once a minute.
 
 use super::*;
 
@@ -380,6 +381,89 @@ async fn a_watch_left_as_its_first_state_is_read_is_let_go_at_once() {
             "the read nobody waits for stops at the file it is in: {} since",
             held.messages_read() - read
         );
+        drop(present);
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// Our round on #997 (000010 F1, F2, F12): the line saying a watch left
+// as its first state was read was said of each one, so a worker that
+// opened watches and left them filled its node's log, where what else
+// a worker has the node say is paced; and no test held a client that
+// says something more as its state is read.
+#[tokio::test]
+async fn watches_left_as_their_state_is_read_are_said_once_a_minute() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    let watching = |worker: &Path| {
+        let mut watch = Client::connect(worker).patient(Duration::from_secs(10));
+        let asked = json!({"Watch": {"session": "01b8", "recent": 2}});
+        assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+        watch
+    };
+    let (held, at) = (store.clone(), worker.clone());
+    let (present, reads) = tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&at);
+        let said = json!({"Presence": {"presence": presence("01b8", "7WRKR8")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+
+        let now = jiff::Timestamp::now();
+        let id = format!("{}-P9R1KI-1-a", now.as_millisecond());
+        let body = json!({
+            "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
+            "to": ["@7WRKR8"], "text": "a word",
+        });
+        held.send_here(&id, body);
+        let began = Instant::now();
+        loop {
+            let state = watching(&at).next();
+            if state["MessagesChanged"]["messages"][0]["id"] == json!(id) {
+                break;
+            }
+            assert!(
+                began.elapsed() < Duration::from_secs(10),
+                "the node read what was said"
+            );
+            std::thread::yield_now();
+        }
+
+        // Each says something more while the store holds its read, and
+        // is hung up on as one that says it later is: the node has
+        // heard both leave by then.
+        let reads = held.hold_reads();
+        for which in ["the first", "the second"] {
+            let mut watch = watching(&at);
+            watch.say(&json!("more"));
+            assert!(
+                watch.hung_up(),
+                "{which} is let go as it says more while its state is read"
+            );
+        }
+        (present, reads)
+    })
+    .await
+    .expect("the worker's run");
+
+    // The node says so on its own thread, which is this one.
+    let left = "a worker's watch for 01b8 left as its first state was read";
+    let said = crate::lines::said();
+    let lines: Vec<&String> = (said.iter())
+        .filter(|line| line.starts_with(left))
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "two left within a minute and one is said: {said:?}"
+    );
+
+    tokio::task::spawn_blocking(move || {
+        drop(reads);
         drop(present);
     })
     .await
