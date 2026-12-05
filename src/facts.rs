@@ -2491,6 +2491,12 @@ mod tests {
             (Some((0, 0)), true),
             "a pipe nobody writes is never waited on"
         );
+        // Refused for what it is, not for what reading it gave.
+        let plain = |sources: &Sources| {
+            let fault = sources.told_fault(now);
+            fault.is_some_and(|why| why.contains("no plain file"))
+        };
+        assert!(plain(&sources), "a pipe is refused as no plain file");
         std::fs::remove_file(&told).expect("removed");
         std::fs::create_dir(&told).expect("a folder");
         assert_eq!(
@@ -2498,6 +2504,7 @@ mod tests {
             (Some((0, 0)), true),
             "nor is a folder a record"
         );
+        assert!(plain(&sources), "a folder is refused as no plain file");
         std::fs::remove_dir(&told).expect("removed");
         assert_eq!(
             said(&sources),
@@ -2551,17 +2558,22 @@ mod tests {
                 "one with {why} is no queue's record"
             );
         }
-        // Read by the clock as it goes, so each is five seconds clear
-        // of the two minutes.
+        // Read by the clock as it goes, after whatever a measure probes
+        // first, so each is half a minute clear of the two minutes.
         let kept = |from_now: i64| {
             let heartbeat = jiff::Timestamp::now().as_second() + from_now;
             std::fs::write(&told, told_record(heartbeat, 84)).expect("kept");
             takes(&sources) == Some((84, 6))
         };
         assert_eq!(
-            (kept(115), kept(125), kept(-115), kept(-125)),
+            (kept(90), kept(150), kept(-90), kept(-150)),
             (true, false, true, false),
             "a record lapses at two minutes, ahead as behind"
+        );
+        assert_eq!(
+            sources.told_fault(jiff::Timestamp::now()),
+            None,
+            "and one lapsed is kept by nobody, which is no fault to say"
         );
     }
 
