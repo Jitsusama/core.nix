@@ -2153,7 +2153,7 @@ where
         (Arc::clone(&socket), workers.clone()),
         unread,
         shared.clone(),
-        holdings,
+        holdings.clone(),
     ));
     let mut links = JoinSet::new();
     let mut found = discovery.found();
@@ -2218,6 +2218,8 @@ where
             }
             Some(()) = held.recv() => {
                 worker::end_orphans(&shared, &sweeping);
+                // A worker's session that stood for a hold now gone goes.
+                holdings.let_go_ended(&shared);
                 drop(shared.judge_sessions_apart());
             }
             () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
@@ -2239,6 +2241,7 @@ where
             // nothing, so what is held is looked at each minute too.
             _ = leaving.tick() => {
                 worker::end_orphans(&shared, &sweeping);
+                holdings.let_go_ended(&shared);
                 power = shared.each_minute();
             }
             () = changed(&mut quests_told) => shared.said.ended_moved(),

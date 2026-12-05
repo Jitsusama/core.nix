@@ -6838,7 +6838,21 @@ with `wake` naming the wake file of the one hold the kernel shows the
 connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
-proves nothing. It lets the presence go as the connection closes.
+proves nothing. It lets the presence go as the connection closes,
+unless the connection's process ran below a hold the node still
+keeps, as found when it last presented: a hold starts its program
+again in place, as the same session on a new connection, so there the
+presence stands, and the leases the node wrote for it (below), until
+a process below that hold presents or the hold ends. The same session
+presenting there takes both over as they stand, its leases reading as
+they did until it says its own; another session presenting there ends
+them; and the hold's end, which the node looks for as what it holds
+changes and each minute, lets them go. No timer does. A process below
+another hold, or below none, neither ends what stands nor may be that
+session, and a watch of a session that only stands is refused. One
+that closes while another connection from its hold still holds a
+session is let go, since a program a session starts by hand is none
+its hold starts again; so is one below no hold.
 Until then the session is read as the node wrote it, whatever file
 stands over the presence, and is no other machine's to take, whether
 a file of it reads or not. Only the node's own process knows what it
@@ -6896,7 +6910,8 @@ vouching for nothing in it. An empty list takes away a holding that
 reads as the session's own, so one a node kept before it started
 again goes as the session's harness opens its next connection. The
 node takes away what it last kept as it lets the session's presence
-go, where that still stands as it wrote it: as the connection closes,
+go, where that still stands as it wrote it: as the connection closes
+or what stood past its close ends,
 as its hold of the session ends under another's file, and as it comes
 to hold another session. One written since by another process is
 left. A holding another machine carried here under the session's id
