@@ -304,8 +304,10 @@ mod tests {
             named("ran before any hour", "core #1"),
             named("still to merge", "core #2"),
             named("ran before any hour", "core #3"),
-            // Its check names nothing, which is no check.
+            // Its check names nothing, which is no check, and one heard
+            // since the hour listed its open ones names none either.
             named("names no check", "  "),
+            serde_json::json!({"at": AT, "what": "heard since", "owner": "ABC123"}),
             // Said none, and closed on its fix, are no misses of the hour's.
             serde_json::json!({"at": AT, "what": "said none", "owner": "ABC123",
                 "check": "core #4", "none": "a kindness", "none_at_ms": 1}),
@@ -335,12 +337,12 @@ mod tests {
                 told: &[],
                 caught: &held,
             }),
-            ["still to merge", "names no check"],
+            ["still to merge", "names no check", "heard since"],
             "a pain the hour holds caught stayed open, or one it lists open left"
         );
         assert_eq!(
             whats(seen(&listed, &[])).len(),
-            5,
+            6,
             "a pain with a check named left though the hour holds none caught"
         );
     }
