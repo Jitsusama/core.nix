@@ -512,3 +512,50 @@ pub async fn hourly<S: Store>(store: S) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A name alone decides what a tidy may move or let go, and letting
+    // go can't be put right. A name that opened with any number said
+    // when a message was sent, and a sender was what stood between the
+    // first two dashes. Only a name of an id's whole shape says a time,
+    // and its sender is all between the stamp and the process.
+    #[test]
+    fn only_a_name_of_an_ids_whole_shape_says_when_and_who_by() {
+        let id = "1795000000000-OWN001-1-0000000a";
+        let sent = 1_795_000_000_000;
+        assert_eq!(stamped(&format!("{id}.json")), Some((id, sent)));
+        assert_eq!(sender(id), Some("OWN001"));
+        let dashed = "1795000000000-HOLD-07-1-0000000a";
+        assert_eq!(stamped(&format!("{dashed}.json")), Some((dashed, sent)));
+        assert_eq!(sender(dashed), Some("HOLD-07"), "a sender may hold a dash");
+        for (name, why) in [
+            (
+                "1795000000000-OWN001-1-0000000a.old.json",
+                "more than an id",
+            ),
+            ("1795000000000-OWN001-1-.json", "nothing after its process"),
+            ("1795000000000--1-0000000a.json", "no sender"),
+            ("1795000000000-OWN001--0000000a.json", "no process"),
+            (
+                "1795000000000-OWN001-one-0000000a.json",
+                "a process unnumbered",
+            ),
+            ("179500000000-OWN001-1-0000000a.json", "twelve digits"),
+            (
+                "0001795000000-OWN001-1-0000000a.json",
+                "zeros before seconds",
+            ),
+            (
+                "1795000000000x-OWN001-1-0000000a.json",
+                "a stamp that is no number",
+            ),
+            ("1795000000000-OWN001-1-0000000a", "no record's ending"),
+            (".1795000000000-OWN001-1-0000000a.json", "a hidden file"),
+        ] {
+            assert_eq!(stamped(name), None, "{why}: {name}");
+        }
+    }
+}
