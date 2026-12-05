@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The merge gate's cases, each in a repository of its own made here: a
-# head that holds main merges once every Linux check passed at it, and one
-# that doesn't hold main, or lacks a check there, or raises a count that
-# only falls, is refused, saying why. A rise in what waits has cases of
+# head that holds main merges once every check a merge waits for passed
+# at it, and one that doesn't hold main, or lacks such a check there, or
+# raises a count that only falls, is refused, saying why; and main may be
+# taken once the checks left for it passed there too. A rise in what
+# waits has cases of
 # its own, in merge-gate-rise-test.sh, and the merge train its own, in
 # merge-train-test.sh.
 #
@@ -35,15 +37,43 @@ echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
 expect merges "${head}" "a Mac built it" "a Mac's build is said"
 
-pass "${head}" mycelium-needs-no-libraries
-expect refuses "${head}" "checks.x86_64-linux.mycelium-needs-no-libraries" \
-  "a head lacking one check passed there is refused, naming it"
+# A merge waits only for the checks that prove the join; the release builds
+# and their tests are left for main, and named so they aren't forgotten.
+left="checks.x86_64-linux.mycelium checks.x86_64-linux.mycelium-as-shipped"
+left+=" checks.x86_64-linux.mycelium-needs-no-libraries"
+said=$(bash "${gate}" "${head}" 2>&1)
+if [[ ${said} == *"once it's main"* ]]; then
+  echo "FAIL a head with every check passed is asked for nothing more: ${said}" >&2
+  failed=1
+fi
+pass "${head}" mycelium mycelium-as-shipped mycelium-needs-no-libraries
+expect merges "${head}" "once it's main, build ${left} there" \
+  "a head lacking only the checks left for main merges, naming them"
+pass "${head}" mycelium-tests-pass-in-dev
+expect refuses "${head}" "checks.x86_64-linux.mycelium-tests-pass-in-dev" \
+  "a head lacking one check a merge waits for is refused, naming it"
 rm "${MERGE_GATE_PASSED}/${head}"
-expect refuses "${head}" "checks.x86_64-linux.mycelium " \
+expect refuses "${head}" "checks.x86_64-linux.mycelium-passes-clippy " \
   "a head nothing passed at is refused"
 pass "${first}"
 expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
   "what passed at another commit doesn't count"
+
+# Main as it landed may be taken, by a lock or a node, only once the checks
+# left for it passed there too.
+gate_flag=--after expect merges "${first}" "a lock or a node may take it" \
+  "main with every check passed there may be taken"
+pass "${first}" mycelium-needs-no-libraries
+gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-needs-no-libraries. Build" \
+  "main lacking a check left for it isn't to be taken, naming it"
+pass "${first}" mycelium-tests-pass-in-dev
+gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-tests-pass-in-dev. Build" \
+  "nor is main lacking a check its merge waited for"
+pass "${first}"
+pass "${head}"
+gate_flag=--after expect refuses "${head}" "isn't on main" \
+  "a commit main doesn't hold is no landing to take"
+rm "${MERGE_GATE_PASSED}/${head}"
 
 # A head off main holding each `path=text` named, with every check passed
 # there, so only the counts can refuse it.
