@@ -799,7 +799,7 @@ pub struct Exchange {
     /// The scratch files of each quest the other end, a worker, asked
     /// for by name on this link ([`Self::hear_name`]), which it is sent
     /// whatever their size: at most [`NAMED_KEPT`] in all.
-    named: BTreeMap<String, BTreeSet<String>>,
+    by_name: BTreeMap<String, BTreeSet<String>>,
     /// How many asks by name this link refused and said so, so a worker
     /// naming without end fills no log: no more than [`NAMED_KEPT`].
     named_refused: usize,
@@ -1152,7 +1152,7 @@ impl Exchange {
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             sent_here: BTreeMap::new(),
-            named: BTreeMap::new(),
+            by_name: BTreeMap::new(),
             named_refused: 0,
             looked_at: BTreeMap::new(),
             cloning: Cloning::default(),
@@ -2949,7 +2949,10 @@ impl Exchange {
     /// is, which it is told is held here as any other.
     fn withheld_for_size(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
         self.worker
-            && !self.named.get(id).is_some_and(|named| named.contains(key))
+            && !self
+                .by_name
+                .get(id)
+                .is_some_and(|named| named.contains(key))
             && too_large_for_worker(quest, ledger, key)
             && !holds_as_here(ledger, &self.other, key)
     }
@@ -2972,7 +2975,11 @@ impl Exchange {
         if !self.worker {
             return Ok(());
         }
-        if self.named.get(id).is_some_and(|named| named.contains(key)) {
+        if self
+            .by_name
+            .get(id)
+            .is_some_and(|named| named.contains(key))
+        {
             let unsaid = self.unsaid.entry(id.to_owned()).or_default();
             unsaid.insert(key.to_owned());
             return Ok(());
@@ -2992,7 +2999,7 @@ impl Exchange {
             Some("it wasn't given that quest".to_owned())
         } else if !carried {
             Some("it is no file of its scratch this link carries".to_owned())
-        } else if self.named.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
+        } else if self.by_name.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
             Some(format!("it asked for {NAMED_KEPT} on this link already"))
         } else {
             None
@@ -3021,7 +3028,7 @@ impl Exchange {
                 .or_default()
                 .insert(key.to_owned())
         };
-        named(&mut self.named);
+        named(&mut self.by_name);
         named(&mut self.unsaid);
         Ok(())
     }
@@ -3068,7 +3075,7 @@ impl Exchange {
         self.unsaid.remove(id);
         self.too_large.remove(id);
         self.sent_here.remove(id);
-        self.named.remove(id);
+        self.by_name.remove(id);
         self.looked_at.remove(id);
         self.held_back.remove(id);
         self.refused.remove(id);

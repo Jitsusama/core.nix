@@ -918,7 +918,7 @@ fn unheard_share(other: &str, say: &Say) -> String {
     let what = match say {
         Say::Shares { .. } => "said which quests it shares",
         Say::Holds { .. } => "said what it holds of a quest",
-        Say::Want { .. } => "asked for a file",
+        Say::Want { .. } | Say::Name { .. } => "asked for a file",
         Say::Piece { .. } | Say::File { .. } => "sent a file",
     };
     format!(
