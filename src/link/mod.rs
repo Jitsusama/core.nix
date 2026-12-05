@@ -4840,13 +4840,26 @@ impl<S: Store> End<S> {
     /// from the link's own work, only when the other end is a worker of
     /// this machine or a machine its node made, as for a lend, and this
     /// end holds its node's socket and the marks of what it gave
-    /// ([`hyphae::Answering::answer`]).
+    /// ([`hyphae::Answering::answer`]); or when it is neither, didn't
+    /// make this machine, and both machines have declared themselves
+    /// workers, as two rooms that link each other do: a machine beside
+    /// this one, answered only by what the machine that made this one
+    /// said both were given ([`hyphae::Answering::answer_beside`]). A
+    /// lasting machine was made by none, so it answers none beside it,
+    /// whatever record it holds, and an end yet to declare itself is
+    /// refused as a peer is.
     fn hypha_here(&self, ask: u64, asked: hyphae::Asked) {
         let places = self
             .exchange
             .as_ref()
             .map(|exchange| exchange.places().clone());
-        let hands = if matches!(self.lender, Lending::NotToIt) {
+        let beside = matches!(self.lender, Lending::NotToIt)
+            && !self.homed.made
+            && matches!(
+                (self.homed.here, self.homed.there),
+                (Here::Worker, There::Worker)
+            );
+        let hands = if matches!(self.lender, Lending::NotToIt) && !beside {
             Err(format!(
                 "{} answers a quest only for its workers and the machines it made, and {} \
                  is neither",
@@ -4862,9 +4875,14 @@ impl<S: Store> End<S> {
         };
         let answering = self.answering.clone();
         // The link outlives this call, so its loop is there to send it.
-        self.hyphae.answer(hands, between, asked, move |reply| {
+        let reply = move |reply| {
             let _ = answering.send((ask, reply));
-        });
+        };
+        if beside {
+            self.hyphae.answer_beside(hands, between, asked, reply);
+        } else {
+            self.hyphae.answer(hands, between, asked, reply);
+        }
     }
 
     /// Hands a lend the other end asks of this machine to its lender, only

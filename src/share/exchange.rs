@@ -555,6 +555,43 @@ impl Places {
         fault.map_or(Ok(()), Err)
     }
 
+    /// Whether the end that made this machine said `machine` was
+    /// given `quest` ([`Self::keep_siblings_given`]): its mark is a
+    /// file there. A name that is no machine's or no quest's was
+    /// never kept.
+    ///
+    /// # Errors
+    ///
+    /// When the mark can't be looked at, for any reason but that it,
+    /// or a folder it would lie in, isn't there: the error names
+    /// which couldn't be, `siblings/<machine>` or the pair under it,
+    /// so the same fault reads the same whichever quest is asked of.
+    pub fn sibling_given(&self, machine: &str, quest: &str) -> io::Result<bool> {
+        if !sibling_name(machine) || !is_quest(quest) {
+            return Ok(false);
+        }
+        let folder = self.state.join("siblings").join(machine);
+        match fs::symlink_metadata(folder.join(quest).join(SIBLING_GIVEN)) {
+            Ok(mark) => Ok(mark.is_file()),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(error) => {
+                let unlooked = if fs::read_dir(&folder).is_err() {
+                    format!("siblings/{machine}")
+                } else {
+                    format!("siblings/{machine}/{quest}")
+                };
+                Err(io::Error::new(error.kind(), format!("{unlooked}: {error}")))
+            }
+        }
+    }
+
     /// Which machine is kept as the one that made this, where it is
     /// another than `other`; none where it is `other`, which is kept
     /// as it where none was yet: the first end that said its way in
