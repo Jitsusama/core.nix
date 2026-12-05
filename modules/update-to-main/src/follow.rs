@@ -1010,7 +1010,11 @@ pub fn built_at(
 /// nothing has checked the signature of yet, so nothing else of it
 /// reaches an ask or a line the follower says.
 fn said_heads(heads: &Followed, system: &Path) -> Option<Followed> {
+    // Unread is none: the ask is made at the look's heads, and the daemon
+    // reads this same file and refuses with its own words why.
     let from = fs::read_to_string(system.join(crate::elsewhere::BUILT_FROM)).ok()?;
+    // Unread but for one not there, which follows nothing, is none, as
+    // built-from is: the daemon reads it too and says why it refuses.
     let with = match fs::read_to_string(system.join(crate::elsewhere::BUILT_WITH)) {
         Ok(text) => serde_json::from_str::<Followed>(&text).ok()?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Followed::new(),
