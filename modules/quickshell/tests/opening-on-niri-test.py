@@ -1657,6 +1657,11 @@ def test_a_place_its_chord_opened_is_drawn_as_it_stood(shell: Shell) -> None:
     assert cast("int", opening.get("fillJoined", 0)) >= 1, (
         f"the place's fill didn't join: {opening}"
     )
+    # The fill sets the steps its chord drew once. The opening emptied them and the place set
+    # them again, so every binding that reads them ran out to home and back: 8 ms of the longest
+    # stall in 38 of Joel's 61 openings into a kept place (2026-12-03 to 04).
+    stepped = opening.get("fillStepped")
+    assert stepped == 1, f"the kept place's fill set its steps {stepped} times: {opening}"
     assert shell.showing()["path"] == there, "filled in, it left the place its chord opened"
 
 

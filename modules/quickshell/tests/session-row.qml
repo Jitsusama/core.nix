@@ -230,7 +230,8 @@ QtObject {
                 "startedOwnAfterAll", "stillComing", "startedStillComing", "cameAfterAll",
                 "startedCameAfterAll", "disowned",
                 "startedDisowned", "untaken", "startedUntaken",
-                "unowned", "hosted", "hostless", "unnamed", "unviewable", "unviewableHost",
+                "unowned", "hosted", "hostless", "unnamed", "unworded", "unviewable",
+                "unviewableHost",
                 "bogus", "toString", "", undefined]
                 .filter(why => SessionRow.viewedWhy(why)).join(" ");
         if (plainWhys !== "opening startedOpening askedAgain startedAskedAgain cameAgain "

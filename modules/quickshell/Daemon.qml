@@ -375,7 +375,7 @@ Scope {
         }
         // Up to here it compared and held; what follows is its readers'.
         if (comparing >= 0)
-            Hearing.noted("comparing", heardAs, comparing, KeyTimes.now());
+            Hearing.noted("comparing", notedAs, comparing, KeyTimes.now());
         if (changed.length === 0 && dropped.length === 0)
             return;
         revision += 1;
@@ -411,6 +411,23 @@ Scope {
     // and one with no socket by its program (Hearing.js).
     readonly property string heardAs: Hearing.nameOf(socket, command,
         Quickshell.env("XDG_RUNTIME_DIR") ?? "")
+    // The name its lines' spans are noted under, the place it watches too
+    // (Hearing.notedAs); the census counts by the daemon alone.
+    readonly property string notedAs: Hearing.notedAs(heardAs, watching)
+
+    // What a reader of its lines did with one, noted inside the line's
+    // hearing by the name the reader gives, so a stall says which part of
+    // the handler the thread was in: Joel's Super+N stalled 61, 80 and 161
+    // ms "hearing a line from notices" with nothing under it (2026-12-05).
+    // `noting` gives when a part began, or -1 while no opening is felt, so
+    // no clock is read then, and `noted` says it ran until now.
+    function noting() {
+        return Hearing.listening() ? KeyTimes.now() : -1;
+    }
+    function noted(what, from) {
+        if (from >= 0)
+            Hearing.noted(what, notedAs, from, KeyTimes.now());
+    }
 
     // While an opening is felt its hearing is noted too, whole and by its
     // parsing and comparing, so a stall says whose lines the thread was in
@@ -423,7 +440,7 @@ Scope {
         } finally {
             Hearing.ended(was);
             if (Hearing.listening())
-                Hearing.noted("hearing", heardAs, at, KeyTimes.now());
+                Hearing.noted("hearing", notedAs, at, KeyTimes.now());
         }
     }
 
@@ -435,7 +452,7 @@ Scope {
         try {
             answer = JSON.parse(line);
             if (parsing >= 0)
-                Hearing.noted("parsing", heardAs, parsing, KeyTimes.now());
+                Hearing.noted("parsing", notedAs, parsing, KeyTimes.now());
         } catch (error) {
             // Said once a connection, so a daemon speaking garbage can't
             // flood the journal, but an answer lost this way is named: by

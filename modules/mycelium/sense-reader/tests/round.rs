@@ -1,0 +1,611 @@
+//! Rounds made against a stand-in mycelium and stand-in programs, each a
+//! script in a folder of the test's own that keeps what it was asked.
+
+mod common;
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use common::executable;
+
+use sense_reader::hosts::{Host, Told};
+use sense_reader::round::{Outcome, Patience, Round};
+use serde_json::{Value, json};
+
+/// A mycelium that answers `wants` from `wants-REALM` beside it, failing
+/// where there's none, and keeps what it's handed to `found-REALM`,
+/// refusing a line where `refuses-REALM` is there.
+const MYCELIUM: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+echo "$*" >> "$here/asked"
+case "$4" in
+wants)
+    [ -f "$here/wants-$2" ] || { echo "no node answers" >&2; exit 1; }
+    cat "$here/wants-$2"
+    ;;
+found)
+    cat > "$here/found-$2"
+    echo "moved 1, same 0, unwanted 0, refused 0"
+    [ ! -f "$here/refuses-$2" ] || { echo "a line named a field it has none of" >&2; exit 1; }
+    ;;
+esac
+"#;
+
+/// A program that keeps what it was asked and given beside it, says what
+/// its `.says` holds and ends as its `.ends` says.
+const PROGRAM: &str = r#"#!/bin/sh
+cat > "$0.asked"
+echo "$1|$STATE_DIRECTORY|${CREDENTIAL_FILE-none}|${CREDENTIALS_DIRECTORY-none}" > "$0.given"
+cat "$0.says"
+exit "$(cat "$0.ends")"
+"#;
+
+const TERN: &str = "changes/git.example/jsama/tern";
+
+/// A machine's stand-ins: mycelium, the reader's state and what it's told.
+struct Machine {
+    folder: tempfile::TempDir,
+    told: Told,
+    /// How long a program may take: the reader's own patience, unless a
+    /// case is of a program that never ends.
+    reading: Duration,
+}
+
+impl Machine {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().expect("a folder");
+        executable(&folder.path().join("mycelium"), MYCELIUM);
+        fs::create_dir(folder.path().join("state")).expect("the state folder is made");
+        Self {
+            folder,
+            told: Told {
+                hosts: std::collections::BTreeMap::new(),
+            },
+            reading: Patience::default().reading,
+        }
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    /// What `realm`'s node says its cells sense.
+    fn wants(&self, realm: &str, units: &[&str]) {
+        fs::write(self.at(&format!("wants-{realm}")), a_line_each(units))
+            .expect("what is wanted is written");
+    }
+
+    /// A program named `name` that says `says` and ends `ends`.
+    fn program(&self, name: &str, says: &[Value], ends: i32) -> PathBuf {
+        let program = self.at(name);
+        executable(&program, PROGRAM);
+        fs::write(self.at(&format!("{name}.says")), a_line_each(says))
+            .expect("its lines are written");
+        fs::write(self.at(&format!("{name}.ends")), ends.to_string()).expect("its end is written");
+        program
+    }
+
+    /// Names `programs` as what reads `host`, every minute.
+    fn reads(&mut self, host: &str, programs: Vec<PathBuf>, credential: Option<&str>) {
+        self.told.hosts.insert(
+            host.to_owned(),
+            Host {
+                programs,
+                credential: credential.map(str::to_owned),
+                every: 60,
+            },
+        );
+    }
+
+    /// A round for `realms` at `now`, and what it said on the way.
+    fn round(&self, realms: &[&str], now: u64) -> (Outcome, String) {
+        let realms: Vec<String> = realms.iter().map(|&realm| realm.to_owned()).collect();
+        let credentials = self.at("credentials");
+        let mut notes = Vec::new();
+        let outcome = Round {
+            source: "changes",
+            mycelium: &self.at("mycelium"),
+            realms: &realms,
+            told: &self.told,
+            state: &self.at("state"),
+            credentials: credentials.is_dir().then_some(credentials.as_path()),
+            now,
+            patience: Patience {
+                reading: self.reading,
+                ..Patience::default()
+            },
+        }
+        .make(&mut notes);
+        (outcome, String::from_utf8(notes).expect("notes are text"))
+    }
+
+    /// The JSON lines kept at `name`, none where it was never written.
+    fn lines(&self, name: &str) -> Vec<Value> {
+        let Ok(text) = fs::read_to_string(self.at(name)) else {
+            return Vec::new();
+        };
+        text.lines()
+            .map(|line| serde_json::from_str(line).expect("a JSON line"))
+            .collect()
+    }
+
+    fn text(&self, name: &str) -> String {
+        fs::read_to_string(self.at(name)).unwrap_or_default()
+    }
+}
+
+/// Each of `said` on a line of its own.
+fn a_line_each<Said: ToString>(said: &[Said]) -> String {
+    said.iter()
+        .flat_map(|each| [each.to_string(), "\n".to_owned()])
+        .collect()
+}
+
+fn holds(unit: &str, fields: &Value) -> Value {
+    json!({"unit": unit, "fields": fields})
+}
+
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|&name| name.to_owned()).collect()
+}
+
+#[test]
+fn each_wanted_host_is_read_once_and_each_node_handed_what_its_own_cells_want() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN, "changes/forge/a/b/7"]);
+    machine.wants(
+        "work",
+        &["changes/git.example/jsama/tern/12", "changes/forge/a/b/7"],
+    );
+    let open = json!({"state": "open"});
+    let git = machine.program(
+        "git",
+        &[
+            holds("changes/git.example/jsama/tern/12", &open),
+            holds("changes/git.example/jsama/tern/13", &open),
+            holds("changes/git.example/jsama/skiff/1", &open),
+        ],
+        0,
+    );
+    let forge = machine.program("forge", &[holds("changes/forge/a/b/7", &open)], 0);
+    machine.reads("git.example", vec![git], None);
+    machine.reads("forge", vec![forge], None);
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(
+        outcome,
+        Outcome {
+            answered: names(&["home", "work"]),
+            read: names(&["forge", "git.example"]),
+            ..Outcome::default()
+        }
+    );
+    assert_eq!(
+        machine.lines("git.asked"),
+        [
+            holds(TERN, &json!({})),
+            holds("changes/git.example/jsama/tern/12", &json!({})),
+        ],
+        "one read for both realms, a change wanted beside its repository named too"
+    );
+    assert_eq!(
+        machine.lines("forge.asked"),
+        [holds("changes/forge/a/b/7", &json!({}))],
+        "a unit both realms want is named once"
+    );
+    assert_eq!(
+        machine.text("git.given"),
+        format!(
+            "read|{}|none|none\n",
+            machine.at("state/hosts/git.example").display()
+        )
+    );
+    assert_eq!(
+        machine.lines("found-home"),
+        [
+            holds("changes/forge/a/b/7", &open),
+            holds("changes/git.example/jsama/tern/12", &open),
+            holds("changes/git.example/jsama/tern/13", &open),
+        ]
+    );
+    assert_eq!(
+        machine.lines("found-work"),
+        [
+            holds("changes/forge/a/b/7", &open),
+            holds("changes/git.example/jsama/tern/12", &open),
+        ]
+    );
+    assert_eq!(
+        notes,
+        format!(
+            "sense-reader: 1 lines of {} named units nobody asked\n",
+            machine.at("git").display()
+        )
+    );
+    assert_eq!(
+        machine.text("asked").lines().collect::<Vec<_>>(),
+        [
+            "--realm home receptors wants changes",
+            "--realm work receptors wants changes",
+            "--realm home receptors found changes",
+            "--realm work receptors found changes",
+        ]
+    );
+}
+
+#[test]
+fn with_nothing_wanted_no_program_runs_and_no_node_is_told() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[]);
+    let git = machine.program("git", &[], 0);
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(
+        outcome,
+        Outcome {
+            answered: names(&["home"]),
+            ..Outcome::default()
+        }
+    );
+    assert_eq!(outcome.short(), None);
+    assert_eq!(notes, "");
+    assert!(!machine.at("git.asked").exists(), "the program wasn't run");
+    assert_eq!(
+        machine.text("asked"),
+        "--realm home receptors wants changes\n"
+    );
+}
+
+#[test]
+fn a_host_is_read_again_only_once_its_seconds_have_passed() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN]);
+    let git = machine.program(
+        "git",
+        &[holds("changes/git.example/jsama/tern/12", &json!({}))],
+        0,
+    );
+    machine.reads("git.example", vec![git], None);
+
+    let read_at = |now| {
+        let _ = fs::remove_file(machine.at("git.asked"));
+        let (outcome, _) = machine.round(&["home"], now);
+        (outcome.read.len(), machine.at("git.asked").exists())
+    };
+
+    assert_eq!(read_at(1000), (1, true));
+    assert_eq!(
+        read_at(1059),
+        (0, false),
+        "a round a second early reads nothing"
+    );
+    assert_eq!(read_at(1060), (1, true));
+}
+
+#[test]
+fn a_later_program_reads_what_the_earlier_said_and_its_fields_are_kept_over_them() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN]);
+    let twelve = "changes/git.example/jsama/tern/12";
+    let first = machine.program(
+        "first",
+        &[holds(
+            twelve,
+            &json!({"checks": "failing", "failed": ["lint"], "advice": "none"}),
+        )],
+        0,
+    );
+    let second = machine.program(
+        "second",
+        &[holds(twelve, &json!({"advice": "findings"}))],
+        0,
+    );
+    machine.reads("git.example", vec![first, second], None);
+
+    machine.round(&["home"], 1000);
+
+    assert_eq!(
+        machine.lines("second.asked"),
+        [
+            holds(TERN, &json!({})),
+            holds(
+                twelve,
+                &json!({"checks": "failing", "failed": ["lint"], "advice": "none"})
+            ),
+        ]
+    );
+    assert_eq!(
+        machine.lines("found-home"),
+        [holds(
+            twelve,
+            &json!({"checks": "failing", "failed": ["lint"], "advice": "findings"})
+        )]
+    );
+}
+
+#[test]
+fn a_program_that_read_none_says_nothing_and_its_host_is_said_unread() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN, "changes/forge/a/b/7"]);
+    let open = json!({"state": "open"});
+    let git = machine.program(
+        "git",
+        &[holds("changes/git.example/jsama/tern/12", &open)],
+        2,
+    );
+    let forge = machine.program("forge", &[holds("changes/forge/a/b/7", &open)], 1);
+    machine.reads("git.example", vec![git, machine.at("missing")], None);
+    machine.reads("forge", vec![forge], None);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(
+        outcome,
+        Outcome {
+            answered: names(&["home"]),
+            read: names(&["forge"]),
+            unread: names(&["git.example"]),
+            ..Outcome::default()
+        }
+    );
+    assert_eq!(
+        outcome.short().as_deref(),
+        Some("nothing read of git.example")
+    );
+    assert_eq!(
+        machine.lines("found-home"),
+        [holds("changes/forge/a/b/7", &open)],
+        "what a program that read some said is kept, and no other's"
+    );
+    for said in [
+        format!(
+            "{} read nothing of git.example: it ended 2",
+            machine.at("git").display()
+        ),
+        format!(
+            "{} read nothing of git.example: it couldn't be run",
+            machine.at("missing").display()
+        ),
+    ] {
+        assert!(notes.contains(&said), "{said} isn't in {notes}");
+    }
+}
+
+#[test]
+fn a_program_that_never_ends_is_stopped_and_its_host_is_said_unread() {
+    let mut machine = Machine::new();
+    machine.wants("home", &["changes/slow/a/b/1"]);
+    let slow = machine.at("slow");
+    executable(
+        &slow,
+        "#!/bin/sh\necho '{\"unit\": \"changes/slow/a/b/1\", \"fields\": {}}'\nsleep 600\n",
+    );
+    machine.reads("slow", vec![slow], None);
+    // Only the program that never ends runs in this round, so a short
+    // patience can stop nothing that a loaded machine merely slowed.
+    machine.reading = Duration::from_millis(300);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(
+        outcome,
+        Outcome {
+            answered: names(&["home"]),
+            unread: names(&["slow"]),
+            ..Outcome::default()
+        }
+    );
+    assert_eq!(
+        machine.lines("found-home"),
+        Vec::<Value>::new(),
+        "what a stopped program printed is handed to no node"
+    );
+    let said = format!(
+        "{} read nothing of slow: it was stopped after 0 s",
+        machine.at("slow").display()
+    );
+    assert!(notes.contains(&said), "{said} isn't in {notes}");
+}
+
+#[test]
+fn a_host_s_credential_is_handed_to_its_programs_alone_and_one_not_loaded_reads_nothing() {
+    let mut machine = Machine::new();
+    machine.wants(
+        "home",
+        &[TERN, "changes/forge/a/b/7", "changes/keyless/a/b/1"],
+    );
+    fs::create_dir(machine.at("credentials")).expect("the credentials folder is made");
+    fs::write(machine.at("credentials/git-token"), "planted").expect("a credential is loaded");
+    let git = machine.program("git", &[], 0);
+    let forge = machine.program("forge", &[], 0);
+    let keyless = machine.program("keyless", &[], 0);
+    machine.reads("git.example", vec![git], Some("git-token"));
+    machine.reads("forge", vec![forge], Some("forge-token"));
+    machine.reads("keyless", vec![keyless], None);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(outcome.read, names(&["git.example", "keyless"]));
+    assert_eq!(outcome.unread, names(&["forge"]));
+    assert_eq!(
+        machine.text("git.given"),
+        format!(
+            "read|{}|{}|none\n",
+            machine.at("state/hosts/git.example").display(),
+            machine.at("credentials/git-token").display()
+        )
+    );
+    assert_eq!(
+        machine.text("keyless.given"),
+        format!(
+            "read|{}|none|none\n",
+            machine.at("state/hosts/keyless").display()
+        ),
+        "a host naming no credential is handed none, nor the folder they are in"
+    );
+    assert!(
+        !machine.at("forge.asked").exists(),
+        "forge's program wasn't run"
+    );
+    assert_eq!(
+        notes,
+        "sense-reader: forge isn't read: its credential forge-token wasn't loaded\n"
+    );
+}
+
+#[test]
+fn a_node_that_doesnt_answer_is_left_out_and_never_read_as_wanting_nothing() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN]);
+    let git = machine.program(
+        "git",
+        &[holds("changes/git.example/jsama/tern/12", &json!({}))],
+        0,
+    );
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(outcome.answered, names(&["home"]));
+    assert_eq!(outcome.unanswered, names(&["work"]));
+    assert_eq!(
+        outcome.short().as_deref(),
+        Some("no answer from the realm work")
+    );
+    assert_eq!(
+        machine.lines("found-home").len(),
+        1,
+        "the realm that answered is served"
+    );
+    assert!(
+        !machine.at("found-work").exists(),
+        "the one that didn't is told nothing"
+    );
+    assert_eq!(
+        notes,
+        "sense-reader: the work realm's node didn't say what its cells sense: \
+         it ended 1: no node answers\n"
+    );
+}
+
+#[test]
+fn a_node_naming_what_is_no_unit_of_the_source_gave_no_answer() {
+    let machine = Machine::new();
+    machine.wants("home", &[TERN, "mail/inbox"]);
+    machine.wants("work", &["changes/-tern"]);
+
+    let (outcome, _) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(outcome.unanswered, names(&["home", "work"]));
+}
+
+#[test]
+fn a_node_that_refuses_a_line_is_said_once_the_rest_is_done() {
+    let mut machine = Machine::new();
+    machine.wants("home", &[TERN]);
+    machine.wants("work", &[TERN]);
+    fs::write(machine.at("refuses-home"), "").expect("home's node is made to refuse");
+    let git = machine.program(
+        "git",
+        &[holds("changes/git.example/jsama/tern/12", &json!({}))],
+        0,
+    );
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(outcome.untaken, names(&["home"]));
+    assert_eq!(
+        machine.lines("found-work").len(),
+        1,
+        "the other realm's node is still told"
+    );
+    assert_eq!(
+        notes,
+        "sense-reader: the home realm's node didn't take all that was found: it ended 1: \
+         moved 1, same 0, unwanted 0, refused 0: a line named a field it has none of\n"
+    );
+}
+
+#[test]
+fn a_wide_unit_refused_beside_a_narrower_one_read_hands_on_what_was_read() {
+    let mut machine = Machine::new();
+    machine.wants("home", &["changes/git.example/jsama"]);
+    machine.wants("work", &[TERN]);
+    let open = json!({"state": "open"});
+    let said = holds("changes/git.example/jsama/tern/12", &open);
+    let git = machine.program(
+        "git",
+        &[
+            json!({"unit": "changes/git.example/jsama", "refused": "too many beneath it"}),
+            said.clone(),
+        ],
+        1,
+    );
+    machine.reads("git.example", vec![git], None);
+
+    let (outcome, notes) = machine.round(&["home", "work"], 1000);
+
+    assert_eq!(outcome.short(), None, "a refusal doesn't fail the round");
+    assert_eq!(
+        machine.lines("git.asked"),
+        [
+            holds("changes/git.example/jsama", &json!({})),
+            holds(TERN, &json!({})),
+        ],
+        "the program is handed both, and covers neither with the other"
+    );
+    // Each node is handed what is beneath what its own cells want, the
+    // one whose own unit was refused too.
+    for realm in ["found-home", "found-work"] {
+        assert_eq!(machine.lines(realm), std::slice::from_ref(&said), "{realm}");
+    }
+    assert_eq!(
+        notes,
+        format!(
+            "sense-reader: {} refused changes/git.example/jsama: too many beneath it\n",
+            machine.at("git").display()
+        )
+    );
+}
+
+#[test]
+fn what_a_program_refuses_and_a_host_nothing_reads_are_said_and_handed_to_no_node() {
+    let mut machine = Machine::new();
+    machine.wants(
+        "home",
+        &["changes/git.example/jsama", "changes/unread.example/a/b/1"],
+    );
+    let git = machine.program(
+        "git",
+        &[
+            json!({"unit": "changes/git.example/jsama", "refused": "too many beneath it"}),
+            json!("not a line"),
+        ],
+        1,
+    );
+    machine.reads("git.example", vec![git], None);
+    machine.reads("idle.example", Vec::new(), None);
+
+    let (outcome, notes) = machine.round(&["home"], 1000);
+
+    assert_eq!(outcome.short(), None, "neither fails the round");
+    assert!(
+        !machine.at("found-home").exists(),
+        "nothing was found to hand on"
+    );
+    let git = machine.at("git");
+    assert_eq!(
+        notes,
+        format!(
+            "sense-reader: {git} refused changes/git.example/jsama: too many beneath it\n\
+             sense-reader: 1 lines of {git} weren't a change's line\n\
+             sense-reader: nothing reads unread.example, which 1 wanted units are of\n",
+            git = git.display()
+        )
+    );
+}

@@ -1,0 +1,15 @@
+query {
+  u0: repository(owner: "jsama", name: "tern") { pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...change } } }
+  u1: repository(owner: "jsama", name: "tern") { pullRequest(number: 12) { ...change } }
+}
+fragment change on PullRequest {
+  number state isDraft headRefOid updatedAt reviewDecision mergeable
+  totalCommentsCount
+  reviewRequests { totalCount }
+  mergeQueueEntry { state }
+  reviewThreads(first: 100) { totalCount nodes { isResolved } }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state
+    contexts(first: 100) { totalCount nodes { __typename
+      ... on CheckRun { name status conclusion }
+      ... on StatusContext { context state } } } } } } }
+}

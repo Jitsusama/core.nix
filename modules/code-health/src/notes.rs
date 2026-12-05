@@ -17,6 +17,14 @@
 //! larger repository are read, the notes above them aren't, so each of
 //! those says what it holds only by a note or an entry of its own.
 //!
+//! Beyond core's rule, which has no such case, a repository that keeps
+//! its tests in a tree of their own, each folder of it named for the
+//! source folder it tests, is passed too: a folder under a top `tests`
+//! says what it holds when every folder it mirrors does, so a note isn't
+//! asked for that would only repeat its source's. A mirror is told by
+//! its path alone, so a folder of shared test helpers named as a noted
+//! folder elsewhere is passed with it.
+//!
 //! Hidden folders, such as `.github`, are passed over.
 
 use std::collections::{BTreeMap, HashMap};
@@ -60,7 +68,12 @@ pub fn without_notes(paths: &[String], files: &[File], roots: &[String]) -> Vec<
         }
         folders.entry("").or_default();
     }
-    let tree = Tree { folders, texts };
+    let bases = bases(&folders, roots);
+    let tree = Tree {
+        folders,
+        texts,
+        bases,
+    };
     let above_a_root = |folder: &str| {
         roots
             .iter()
@@ -81,17 +94,66 @@ pub fn without_notes(paths: &[String], files: &[File], roots: &[String]) -> Vec<
         .collect()
 }
 
+/// Where a tree of tests may stand, and the folders beside it: the
+/// repository's top, or with `roots` each of those, as the folders above
+/// them weren't read. Each is the prefix its folders open with, empty or
+/// ending in a slash, and the folders right under it that may hold what
+/// its tests mirror: not `tests` itself, nor a hidden one.
+fn bases(folders: &BTreeMap<&str, Vec<&str>>, roots: &[String]) -> Vec<Base> {
+    let under = |root: &str| {
+        let tops = folders
+            .keys()
+            .filter(|folder| {
+                folder
+                    .rsplit_once('/')
+                    .map_or(root.is_empty(), |(parent, _)| parent == root)
+            })
+            .filter(|folder| {
+                let last = folder.rsplit('/').next().unwrap_or_default();
+                last != "tests" && !last.starts_with('.')
+            })
+            .map(|folder| (*folder).to_owned())
+            .collect();
+        let prefix = if root.is_empty() {
+            String::new()
+        } else {
+            format!("{root}/")
+        };
+        Base { prefix, tops }
+    };
+    if roots.is_empty() {
+        vec![under("")]
+    } else {
+        roots.iter().map(|root| under(root)).collect()
+    }
+}
+
+/// A place a tree of tests may stand, as `bases` reads one.
+struct Base {
+    prefix: String,
+    tops: Vec<String>,
+}
+
 /// A repository's folders, each by the names of the files right in it,
-/// and the texts of the files read.
+/// the texts of the files read, and where a tree of tests may stand.
 struct Tree<'a> {
     folders: BTreeMap<&'a str, Vec<&'a str>>,
     texts: HashMap<&'a str, &'a str>,
+    bases: Vec<Base>,
 }
 
 impl Tree<'_> {
     /// Whether a folder, the whole repository's as `""`, says what it
-    /// holds, trying the ways in the order core's rule does.
+    /// holds, a folder of tests by what it mirrors among the ways.
     fn says(&self, folder: &str) -> bool {
+        self.says_by(folder, true)
+    }
+
+    /// Whether a folder says what it holds, trying the ways in the order
+    /// core's rule does, and for a folder none of them passes, when
+    /// `mirrors` is set, by what it mirrors; a `tests` folder is read as
+    /// the folder it tests is, by a mirror or by none.
+    fn says_by(&self, folder: &str, mirrors: bool) -> bool {
         let names = self.folders.get(folder).map_or(&[][..], Vec::as_slice);
         if names.iter().any(|name| is_note(name)) {
             return true;
@@ -103,13 +165,41 @@ impl Tree<'_> {
         let told = if parent.is_empty() {
             self.mapped(last)
         } else if last == "tests" {
-            self.says(parent)
+            self.says_by(parent, mirrors)
         } else if folder.ends_with("/src/bin") {
             self.programs_say(folder, names)
         } else {
             self.named_by_parent(parent, last)
         };
-        told || self.entered(folder, names)
+        told || (mirrors && self.mirrors_only_what_says(folder)) || self.entered(folder, names)
+    }
+
+    /// Whether a folder under a top `tests` mirrors a folder, and each it
+    /// mirrors says what it holds: the folders of its path past `tests/`,
+    /// beside the tests or in a top folder beside them, as `tests/core/log`
+    /// mirrors `core/log` and `lib/core/log`. A path no folder has mirrors
+    /// nothing, though a note may name it, and one mirroring both a bare
+    /// folder and a noted one is bare, as nothing says which it tests.
+    ///
+    /// What is mirrored is read with no mirror of its own, so a tree of
+    /// tests kept inside the tests isn't passed by a mirror of a mirror,
+    /// and the read ends at the first.
+    fn mirrors_only_what_says(&self, folder: &str) -> bool {
+        self.bases.iter().any(|base| {
+            let Some(path) = folder
+                .strip_prefix(base.prefix.as_str())
+                .and_then(|rest| rest.strip_prefix("tests/"))
+            else {
+                return false;
+            };
+            let beside = std::iter::once(format!("{}{path}", base.prefix));
+            let under = base.tops.iter().map(|top| format!("{top}/{path}"));
+            let mirrored: Vec<String> = beside
+                .chain(under)
+                .filter(|source| self.folders.contains_key(source.as_str()))
+                .collect();
+            !mirrored.is_empty() && mirrored.iter().all(|source| self.says_by(source, false))
+        })
     }
 
     /// Whether a folder's entry, or the file beside it of its name, opens
@@ -281,6 +371,90 @@ mod tests {
             bare(&files),
             ["modules/hue", "modules/hue/tests"],
             "a tests folder was judged apart from the folder it tests"
+        );
+    }
+
+    /// A tree of tests apart from the source: each folder of it is read
+    /// by the folder it mirrors, in the repository or in a top folder of
+    /// it, and one mirroring a bare folder, no folder, only a name a
+    /// note gives, a folder deeper than a top one's, a hidden one's,
+    /// both a noted folder and a bare one, or a folder of tests that
+    /// itself mirrors a noted one, is bare, and so is a `tests` in it;
+    /// a `src/bin` of tests is read by the `src/bin` it mirrors, and a
+    /// folder under a `tests` that isn't a top one mirrors nothing.
+    #[test]
+    fn a_folder_under_a_top_tests_says_what_it_holds_when_the_folder_it_mirrors_does() {
+        let files = [
+            file(
+                "README.md",
+                concat!(
+                    "# A package\n",
+                    "| `tests/` | the tests, by the source they prove |\n",
+                    "| `lib/` | the library |\n",
+                    "| `panels/` | the panels |\n",
+                    "| `gone/` | a folder since removed |\n",
+                    "| `src/` | the programs |\n",
+                ),
+            ),
+            file("src/bin/one.rs", "//! One.\n"),
+            file("tests/src/bin/a.test.ts", "\n"),
+            file("tests/src/bin/b.test.ts", "\n"),
+            file("panels/tests/guard/a.test.ts", "\n"),
+            file("panels/tests/guard/b.test.ts", "\n"),
+            file("tests/panels/guard/tests/a.test.ts", "\n"),
+            file("tests/panels/guard/tests/b.test.ts", "\n"),
+            file("tests/tests/panels/guard/tests/a.test.ts", "\n"),
+            file("tests/tests/panels/guard/tests/b.test.ts", "\n"),
+            file("panels/guard/README.md", "# The guard\n"),
+            file("panels/bare/a.ts", "\n"),
+            file("panels/bare/b.ts", "\n"),
+            file("lib/core/README.md", "# The core\n"),
+            file("lib/core/log/README.md", "# Logs\n"),
+            file("lib/wire/deep/README.md", "# Deep\n"),
+            file("panels/core/README.md", "# The panels' core\n"),
+            file("panels/core/log/a.ts", "\n"),
+            file("panels/core/log/b.ts", "\n"),
+            file("lib/wire/README.md", "# The wire\n"),
+            file(".kept/quiet/README.md", "# Quiet\n"),
+            file("tests/panels/guard/a.test.ts", "\n"),
+            file("tests/panels/guard/b.test.ts", "\n"),
+            file("tests/panels/bare/a.test.ts", "\n"),
+            file("tests/panels/bare/b.test.ts", "\n"),
+            file("tests/core/log/a.test.ts", "\n"),
+            file("tests/core/log/b.test.ts", "\n"),
+            file("tests/lib/wire/a.test.ts", "\n"),
+            file("tests/lib/wire/b.test.ts", "\n"),
+            file("tests/lone/a.test.ts", "\n"),
+            file("tests/lone/b.test.ts", "\n"),
+            file("tests/gone/a.test.ts", "\n"),
+            file("tests/gone/b.test.ts", "\n"),
+            file("tests/deep/a.test.ts", "\n"),
+            file("tests/deep/b.test.ts", "\n"),
+            file("tests/wire/a.test.ts", "\n"),
+            file("tests/wire/b.test.ts", "\n"),
+            file("tests/quiet/a.test.ts", "\n"),
+            file("tests/quiet/b.test.ts", "\n"),
+            file("tests/tests/panels/guard/a.test.ts", "\n"),
+            file("tests/tests/panels/guard/b.test.ts", "\n"),
+        ];
+        assert_eq!(
+            bare(&files),
+            [
+                "panels/bare",
+                "panels/core/log",
+                "panels/tests/guard",
+                "tests/core/log",
+                "tests/deep",
+                "tests/gone",
+                "tests/lone",
+                "tests/panels/bare",
+                "tests/quiet",
+                "tests/tests/panels",
+                "tests/tests/panels/guard",
+                "tests/tests/panels/guard/tests",
+            ],
+            "a folder of tests was judged apart from the source it mirrors, or one with \
+             no source that says what it holds was passed"
         );
     }
 
@@ -484,6 +658,36 @@ mod tests {
             without_notes(&paths, &files, &roots),
             ["areas/zone/lab/fixtures", "areas/zone/live"],
             "a folder above the roots was counted, or one in them was missed"
+        );
+    }
+
+    /// Where several folders of a larger repository are read, each is a
+    /// top of its own: its tests mirror what stands beside them in it,
+    /// right beside or in a top folder of it, never what another of the
+    /// folders holds nor one of the folders itself.
+    #[test]
+    fn a_tree_of_tests_in_a_folder_read_mirrors_that_folders_own() {
+        let files = [
+            file("areas/app/README.md", "# App\n- `lib/`: the library\n"),
+            file("areas/app/lib/core/README.md", "# Core\n"),
+            file("areas/app/tests/core/a.test.ts", "\n"),
+            file("areas/app/tests/core/b.test.ts", "\n"),
+            file("areas/web/README.md", "# Web\n"),
+            file("areas/web/feed/README.md", "# The feed\n"),
+            file("areas/web/tests/feed/a.test.ts", "\n"),
+            file("areas/web/tests/feed/b.test.ts", "\n"),
+            file("areas/web/tests/app/a.test.ts", "\n"),
+            file("areas/web/tests/app/b.test.ts", "\n"),
+            file("areas/web/tests/core/a.test.ts", "\n"),
+            file("areas/web/tests/core/b.test.ts", "\n"),
+        ];
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        let roots = ["areas/app".to_owned(), "areas/web".to_owned()];
+        assert_eq!(
+            without_notes(&paths, &files, &roots),
+            ["areas/web/tests/app", "areas/web/tests/core"],
+            "a folder's tests weren't read by what stands beside them in it, or were \
+             passed by what another folder holds"
         );
     }
 }

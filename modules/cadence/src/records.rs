@@ -1,5 +1,10 @@
 //! The raw records the card and the watch read, each parsed from the text
 //! its source writes, so the parsing is tested without the machine.
+//!
+//! Long because nearly half of it is the tests of how each record's text
+//! is read, each a sample of what its source writes beside the reader
+//! it pins: split by record, the readers would sit apart from the
+//! formats they share, such as the follower's lines.
 
 use serde::Deserialize;
 
@@ -151,6 +156,21 @@ struct Followed {
     core: Option<String>,
 }
 
+/// The core an ask names, from the rest of a journal line after its stamp:
+/// only where its message opens with `asking at` (a stamp of its own
+/// before it allowed), so a line quoting another's words, as a door's why
+/// may, isn't read as an ask, and only the `core@` head, so a system
+/// named after it isn't read as part of the core.
+fn asked_core(rest: &str) -> Option<&str> {
+    let (_, said) = rest.split_once(": ")?;
+    let heads = said
+        .strip_prefix("asking at ")
+        .or_else(|| said.split_once(' ')?.1.strip_prefix("asking at "))?;
+    heads
+        .split_whitespace()
+        .find_map(|head| head.strip_prefix("core@"))
+}
+
 /// The follower's looks from `journalctl -u update-to-main-follows -o
 /// short-unix`. An ask names the core main stood at, as `asking at
 /// [@<zone commit>] core@<sha>`, and the step that ends it names the core it
@@ -168,9 +188,7 @@ pub fn parse_follower(journal: &str) -> Follower {
         };
         #[expect(clippy::cast_possible_truncation, reason = "a time in seconds")]
         let at = at as i64;
-        if let Some(core) = rest.split_once(" core@").map(|(_, sha)| sha.trim())
-            && rest.contains("asking at")
-        {
+        if let Some(core) = asked_core(rest) {
             asked = Some((at, core.to_owned()));
             follower.going = Some(at);
             continue;
@@ -559,6 +577,30 @@ mod tests {
             };
             assert!(merge.boot(), "{path}");
         }
+    }
+
+    #[test]
+    fn an_ask_is_read_only_from_a_line_that_opens_with_it() {
+        let door =
+            "1.0 h u[1]: asking nothing: door ended exit status: 1: \"asking at @x core@aa\"\n";
+        assert_eq!(
+            parse_follower(door).going,
+            None,
+            "a door's quoted why was read as an ask"
+        );
+        let elsewhere = "1.0 h u[1]: asking at @ab core@cd system@/nix/store/x-system\n";
+        assert_eq!(asked_core(elsewhere.split_once(' ').unwrap().1), Some("cd"));
+        assert_eq!(
+            parse_follower(elsewhere).going,
+            Some(1),
+            "an ask for a system wasn't read"
+        );
+        let stamped = "1.0 h u[1]: 2026-12-05T07:00:00Z asking at @ab core@cd\n";
+        assert_eq!(
+            parse_follower(stamped).going,
+            Some(1),
+            "a stamped ask wasn't read"
+        );
     }
 
     const JOURNAL: &str = "\

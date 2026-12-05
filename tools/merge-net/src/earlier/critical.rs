@@ -26,8 +26,16 @@
 //! Only this machine's rounds are read, since a mirror of another
 //! machine's carries no findings, and only when `ready` is asked: a
 //! finding filed after a head boarded the train doesn't take it off.
-//! A record that can't be read holds nothing and is said, but it
-//! doesn't let go what the others hold.
+//!
+//! What can't be read is said, and holds where reading it could have
+//! held. A rounds file that can't be read, or names no change, tells
+//! of no change to hold a head for, so it holds nothing and doesn't let
+//! go what the others hold. Once a change counts for the head, its
+//! findings or its decisions failing to read hold the head, in the
+//! refusal's own words, and so does failing to learn which pull request
+//! the head is, since each may hide a finding nobody decided: rounds
+//! -000082, -000086 and -000089 found each let a head merge on a line
+//! nobody need read.
 
 use std::collections::HashSet;
 use std::fs;
@@ -54,8 +62,18 @@ pub struct Standing {
 pub struct Found {
     /// The critical findings nobody has decided.
     pub standing: Vec<Standing>,
-    /// Each record that couldn't be read, and so holds nothing.
+    /// Each record of a change that counts for the head that couldn't
+    /// be read, which holds the head, with the way out.
+    pub blind: Vec<String>,
+    /// Each record that couldn't be read and holds nothing, with why.
     pub unread: Vec<String>,
+}
+
+impl Found {
+    /// Whether this holds the head it was read for.
+    fn holds(&self) -> bool {
+        !self.standing.is_empty() || !self.blind.is_empty()
+    }
 }
 
 /// A pull request, by its repository as GitHub names it and its number.
@@ -63,25 +81,53 @@ pub type Pull<'a> = (&'a str, u64);
 
 /// Why `ready` holds `commit` for a critical finding nobody decided,
 /// when one stands among this machine's rounds: those of the pull
-/// request the tree's branch is, or the commit heads, and those asked of
-/// the commit. What can't be read is said here.
+/// request the commit heads, or the tree's branch is, and those asked
+/// of the commit. What can't be read is said here.
 pub fn held(commit: &str) -> Option<String> {
-    let short = crate::short(commit);
     // A tree on no branch, as a gate's often is, answers nothing here.
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-    let pull = crate::train::numbered(&branch, commit).unwrap_or_else(|why| {
-        eprintln!(
-            "merge-net: GitHub couldn't say which pull request {short} is ({why}), so only \
-             a round asked of that commit is read for a critical finding"
-        );
-        None
-    });
-    let pull = pull.as_ref().map(|(slug, number)| (slug.as_str(), *number));
-    let found = undecided(&super::seen::rounds_folder(), commit, pull);
-    for why in &found.unread {
-        eprintln!("merge-net: {why}, so it holds nothing at {short}");
+    let pull = crate::train::numbered(&branch, commit);
+    let (held, told) = judged(commit, pull, &super::seen::rounds_folder());
+    for line in told {
+        eprintln!("merge-net: {line}");
     }
-    (!found.standing.is_empty()).then(|| refusal(short, &found.standing))
+    held
+}
+
+/// What `ready` says of `commit`, which GitHub answered is `pull`, by
+/// the rounds kept under `rounds`: why it is held, when it is, and each
+/// line to tell whoever asked. Failing to learn its pull request holds
+/// it, since that one's findings can't then be found: `pull`'s `Err`
+/// may be GitHub's or this machine's, as a `gh` that isn't logged in.
+fn judged(
+    commit: &str,
+    pull: Result<Option<(String, u64)>, String>,
+    rounds: &Path,
+) -> (Option<String>, Vec<String>) {
+    let short = crate::short(commit);
+    let pull = match pull {
+        Ok(pull) => pull,
+        Err(why) => {
+            let said = format!(
+                "which pull request {short} is couldn't be learnt ({why}), so the review \
+                 rounds kept for it can't be found and a critical finding nobody decided \
+                 may stand: ask ready again once that is mended, or GitHub answers"
+            );
+            return (Some(said), Vec::new());
+        }
+    };
+    let mut told = Vec::new();
+    if pull.is_none() {
+        told.push(format!(
+            "no open pull request of ours is {short}'s, so only a round asked of that \
+             commit is read for a critical finding"
+        ));
+    }
+    let pull = pull.as_ref().map(|(slug, number)| (slug.as_str(), *number));
+    let found = undecided(rounds, commit, pull);
+    let held = found.holds().then(|| refusal(short, &found));
+    told.extend(found.unread);
+    (held, told)
 }
 
 /// The critical findings nobody has decided, of each change kept under
@@ -94,7 +140,7 @@ pub fn undecided(rounds: &Path, commit: &str, pull: Option<Pull>) -> Found {
         Err(error) if error.kind() == ErrorKind::NotFound => return found,
         Err(error) => {
             found.unread.push(format!(
-                "the review rounds at {} can't be listed ({error})",
+                "the review rounds at {} can't be listed ({error}), so they hold nothing",
                 rounds.display()
             ));
             return found;
@@ -108,33 +154,50 @@ pub fn undecided(rounds: &Path, commit: &str, pull: Option<Pull>) -> Found {
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) => {
-                found
-                    .unread
-                    .push(format!("{} can't be read ({error})", path.display()));
+                found.unread.push(format!(
+                    "{} can't be read ({error}), so it holds nothing",
+                    path.display()
+                ));
                 continue;
             }
         };
-        let Some(change) = counted(&text, commit, pull) else {
-            continue;
+        let change = match counted(&text, commit, pull) {
+            Ok(Some(change)) => change,
+            Ok(None) => continue,
+            Err(why) => {
+                found
+                    .unread
+                    .push(format!("{} {why}, so it holds nothing", path.display()));
+                continue;
+            }
         };
         let findings = rounds.with_file_name("findings").join(file.file_name());
-        match standing_of(&change, &findings, &rounds.with_file_name("decisions")) {
-            Ok(standing) => found.standing.extend(standing),
-            Err(why) => found.unread.push(why),
-        }
+        standing_of(
+            &change,
+            &findings,
+            &rounds.with_file_name("decisions"),
+            &mut found,
+        );
     }
     found
         .standing
         .sort_by(|a, b| (&a.change, a.finding).cmp(&(&b.change, b.finding)));
+    found.blind.sort();
     found.unread.sort();
     found
 }
 
 /// The change the rounds file `text` is of, when it counts for `commit`:
 /// it is `pull`'s, or one of its rounds was asked of the commit,
-/// collected or not.
-fn counted(text: &str, commit: &str, pull: Option<Pull>) -> Option<Value> {
-    let kept = serde_json::from_str::<Value>(text).ok()?;
+/// collected or not. `Err` says how the file isn't one the harness
+/// writes, which names its change and lists its rounds. A pull
+/// request's file counts by its change alone: round -000089 found that
+/// asking a list of rounds of it too let its findings go.
+fn counted(text: &str, commit: &str, pull: Option<Pull>) -> Result<Option<Value>, String> {
+    let kept = serde_json::from_str::<Value>(text)
+        .ok()
+        .filter(|kept| kept["change"].is_object())
+        .ok_or("isn't a change's rounds as the harness keeps them")?;
     let change = &kept["change"];
     let of_pull = pull.is_some_and(|(repository, number)| {
         change["provider"].as_str() == Some("github")
@@ -144,79 +207,125 @@ fn counted(text: &str, commit: &str, pull: Option<Pull>) -> Option<Value> {
                 .and_then(|key| key.strip_prefix("github:"))
                 .is_some_and(|named| named.eq_ignore_ascii_case(repository))
     });
-    let asked = || {
-        kept["runs"].as_array().is_some_and(|rounds| {
-            rounds.iter().any(|round| {
-                round["witness"].as_str() == Some(commit)
-                    || round["witnesses"]
-                        .as_array()
-                        .is_some_and(|all| all.iter().any(|one| one.as_str() == Some(commit)))
-            })
-        })
-    };
-    (of_pull || asked()).then(|| change.clone())
+    if of_pull {
+        return Ok(Some(change.clone()));
+    }
+    let rounds = kept["runs"]
+        .as_array()
+        .ok_or("lists no rounds as the harness keeps them")?;
+    let asked = rounds.iter().any(|round| {
+        round["witness"].as_str() == Some(commit)
+            || round["witnesses"]
+                .as_array()
+                .is_some_and(|all| all.iter().any(|one| one.as_str() == Some(commit)))
+    });
+    Ok(asked.then(|| change.clone()))
 }
 
-/// The undecided critical findings of `change`, whose findings the
-/// harness keeps in `findings` and whose decisions under `decisions`, or
-/// which of the two can't be read.
-fn standing_of(change: &Value, findings: &Path, decisions: &Path) -> Result<Vec<Standing>, String> {
-    let label = change["label"].as_str().unwrap_or("a change").to_owned();
-    let list = match kept(findings)? {
-        // A change no finding was filed for has no findings file.
-        None => return Ok(Vec::new()),
-        Some(text) => serde_json::from_str::<Value>(&text)
-            .ok()
-            .and_then(|kept| {
-                // The file holds them under `findings`, or, as older
-                // ones do, is the list itself.
-                kept["findings"].as_array().or(kept.as_array()).cloned()
-            })
-            .ok_or_else(|| format!("{} isn't a list of findings", findings.display()))?,
+/// Adds to `found` the undecided critical findings of `change`, whose
+/// findings the harness keeps in `findings` and whose decisions under
+/// `decisions`, and what of the two can't be read. Either failing to
+/// read holds the head: findings may hide a critical one, and decisions
+/// leave each critical one in doubt, named as that rather than as
+/// undecided, since any may have been decided.
+fn standing_of(change: &Value, findings: &Path, decisions: &Path, found: &mut Found) {
+    let label = change["label"].as_str().unwrap_or("a change");
+    let list = match listed(findings) {
+        Ok(list) => list,
+        Err(why) => {
+            return found.blind.push(format!(
+                "{why}, so a critical finding of {label} nobody decided may stand: ask \
+                 ready again once it reads, and if it never does mend that file keeping \
+                 each finding in it, since one emptied or removed hides them"
+            ));
+        }
     };
-    let critical: Vec<&Value> = list
+    let critical: Vec<(u64, &Value)> = list
         .iter()
         .filter(|finding| finding["severity"].as_str() == Some("critical"))
+        .filter_map(|finding| {
+            let id = finding["id"].as_u64();
+            if id.is_none() {
+                found.unread.push(format!(
+                    "{} marks a finding critical under no number, which nothing can \
+                     decide, so it holds nothing",
+                    findings.display()
+                ));
+            }
+            Some((id?, finding))
+        })
         .collect();
     if critical.is_empty() {
-        return Ok(Vec::new());
+        return;
     }
-    let decided = decided(change, decisions)?;
-    Ok(critical
-        .into_iter()
-        .filter_map(|finding| {
-            let id = finding["id"].as_u64()?;
-            (!decided.contains(&id)).then(|| Standing {
-                change: label.clone(),
-                round: finding["origin"]["runId"]
-                    .as_str()
-                    .unwrap_or("a round")
-                    .to_owned(),
-                finding: id,
-                subject: line_of(finding["subject"].as_str().unwrap_or_default()),
-            })
-        })
-        .collect())
+    let Some(file) = decisions_of(change, decisions) else {
+        // Nothing could decide these, as nothing can one with no number.
+        return found.unread.push(format!(
+            "the rounds of {label} name no provider, repository and id to find its \
+             decisions by, so its critical findings can't be decided and hold nothing"
+        ));
+    };
+    let decided = match decided(&file) {
+        Ok(decided) => decided,
+        Err(why) => {
+            let each: Vec<String> = critical.iter().map(|(id, _)| format!("F{id}")).collect();
+            return found.blind.push(format!(
+                "{why}, so {} of {label}, marked critical, can't be told decided: ask \
+                 ready again once it reads, and if it never does move that file aside \
+                 and decide each again",
+                each.join(", ")
+            ));
+        }
+    };
+    for (id, finding) in critical {
+        if decided.contains(&id) {
+            continue;
+        }
+        found.standing.push(Standing {
+            change: label.to_owned(),
+            round: finding["origin"]["runId"]
+                .as_str()
+                .unwrap_or("a round")
+                .to_owned(),
+            finding: id,
+            subject: line_of(finding["subject"].as_str().unwrap_or_default()),
+        });
+    }
 }
 
-/// The findings of `change` a decision settles, read from where the
-/// harness keeps them under `decisions`: its provider, its repository's
-/// key and its id, each one folder or file name. A change with nothing
-/// decided has no file.
-fn decided(change: &Value, decisions: &Path) -> Result<HashSet<u64>, String> {
-    let part = |value: &Value| Some(value.as_str()?.replace(['/', '\\'], "~"));
-    let file: Option<PathBuf> = (|| {
-        Some(
-            decisions
-                .join(part(&change["provider"])?)
-                .join(part(&change["repo"]["key"])?)
-                .join(format!("{}.json", part(&change["id"])?)),
-        )
-    })();
-    let Some(file) = file else {
-        return Err("a rounds file names no change to find decisions by".to_owned());
+/// The findings the harness keeps in `file`, none for a change it has
+/// no file for, since none was filed, or why they can't be read.
+fn listed(file: &Path) -> Result<Vec<Value>, String> {
+    let Some(text) = kept(file)? else {
+        return Ok(Vec::new());
     };
-    let Some(text) = kept(&file)? else {
+    serde_json::from_str::<Value>(&text)
+        .ok()
+        .and_then(|kept| {
+            // The file holds them under `findings`, or, as older ones
+            // do, is the list itself.
+            kept["findings"].as_array().or(kept.as_array()).cloned()
+        })
+        .ok_or_else(|| format!("{} isn't a list of findings", file.display()))
+}
+
+/// Where the harness keeps what was decided of `change`'s findings
+/// under `decisions`: its provider, its repository's key and its id,
+/// each one folder or file name. None when the change lacks one.
+fn decisions_of(change: &Value, decisions: &Path) -> Option<PathBuf> {
+    let part = |value: &Value| Some(value.as_str()?.replace(['/', '\\'], "~"));
+    Some(
+        decisions
+            .join(part(&change["provider"])?)
+            .join(part(&change["repo"]["key"])?)
+            .join(format!("{}.json", part(&change["id"])?)),
+    )
+}
+
+/// The findings a decision kept in `file` settles. A change with
+/// nothing decided has no file.
+fn decided(file: &Path) -> Result<HashSet<u64>, String> {
+    let Some(text) = kept(file)? else {
         return Ok(HashSet::new());
     };
     let list = serde_json::from_str::<Value>(&text)
@@ -242,17 +351,24 @@ fn kept(file: &Path) -> Result<Option<String>, String> {
 /// How much of a finding's subject a refusal says.
 const SUBJECT: usize = 160;
 
-/// A reviewer's `subject` as one line of at most [`SUBJECT`] characters:
-/// it is a model's words, said beside merge-net's own.
+/// A reviewer's `subject` as one line of at most [`SUBJECT`] characters
+/// with none that steers a terminal: it is a model's words, said beside
+/// merge-net's own.
 fn line_of(subject: &str) -> String {
     let line = subject.lines().next().unwrap_or_default();
-    line.chars().take(SUBJECT).collect()
+    line.chars()
+        .filter(|character| !character.is_control())
+        .take(SUBJECT)
+        .collect()
 }
 
-/// What `ready` says of `commit` while `standing` findings are
-/// undecided: each by its number, round and change, and what decides
-/// one.
-pub fn refusal(short: &str, standing: &[Standing]) -> String {
+/// What `ready` says of `commit` while `found` holds it: each
+/// undecided finding by its number, round and change, with what
+/// decides one, and each record that couldn't be read, with its way
+/// out. Both are said here, since a refusal is the one line a lane
+/// acts on.
+pub fn refusal(short: &str, found: &Found) -> String {
+    let standing = &found.standing;
     let each: Vec<String> = standing
         .iter()
         .map(|one| {
@@ -262,267 +378,28 @@ pub fn refusal(short: &str, standing: &[Standing]) -> String {
             )
         })
         .collect();
-    format!(
-        "{} finding{} a review round marked critical stand{} undecided for the change at \
-         {short}: {}. A critical finding is decided by the change's owner before the merge \
-         rather than landing as the next change: mend it or answer it, record that with \
-         review_draft decide on this machine, and ask ready again",
-        standing.len(),
-        if standing.len() == 1 { "" } else { "s" },
-        if standing.len() == 1 { "s" } else { "" },
-        each.join("; ")
-    )
+    let mut said = Vec::new();
+    if !standing.is_empty() {
+        said.push(format!(
+            "{} finding{} a review round marked critical stand{} undecided for the change \
+             at {short}: {}. A critical finding is decided by the change's owner before \
+             the merge rather than landing as the next change: mend it or answer it, \
+             record that with review_draft decide on this machine, and ask ready again",
+            standing.len(),
+            if standing.len() == 1 { "" } else { "s" },
+            if standing.len() == 1 { "s" } else { "" },
+            each.join("; ")
+        ));
+    }
+    if !found.blind.is_empty() {
+        said.push(format!(
+            "What a review round kept for the change at {short} can't be read, which \
+             holds it: {}",
+            found.blind.join("; ")
+        ));
+    }
+    said.join(". ")
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const EARLIER: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    const PUSHED: &str = "cccccccccccccccccccccccccccccccccccccccc";
-    const OURS: &str = "owner/name";
-
-    /// A review state folder under the tests' temporary one, cleared.
-    fn state(name: &str) -> PathBuf {
-        let root =
-            std::env::temp_dir().join(format!("merge-net-critical-{name}-{}", std::process::id()));
-        // A folder left by an earlier run is cleared; none is the usual case.
-        let _ = fs::remove_dir_all(&root);
-        for folder in ["runs", "findings", "decisions"] {
-            fs::create_dir_all(root.join(folder)).expect("the state folder wasn't made");
-        }
-        root
-    }
-
-    fn keep(root: &Path, folder: &str, change: &str, value: &Value) {
-        fs::write(
-            root.join(folder).join(format!("{change}.json")),
-            value.to_string(),
-        )
-        .expect("the file wasn't written");
-    }
-
-    /// A rounds file's words for pull request `id`, with its `rounds`.
-    fn rounds_of(id: &str, rounds: &Value) -> Value {
-        json!({
-            "change": {
-                "provider": "github",
-                "repo": {"key": "github:owner/name"},
-                "id": id,
-                "label": format!("owner/name#{id}"),
-            },
-            "runs": rounds,
-        })
-    }
-
-    /// Keep `decided` where the harness keeps pull request `id`'s decisions.
-    fn decide(root: &Path, id: &str, decided: &Value) {
-        let folder = root.join("decisions/github/github:owner~name");
-        fs::create_dir_all(&folder).expect("the decisions folder wasn't made");
-        fs::write(folder.join(format!("{id}.json")), decided.to_string())
-            .expect("the decisions weren't written");
-    }
-
-    fn finding(id: u64, severity: &str) -> Value {
-        json!({
-            "id": id,
-            "severity": severity,
-            "subject": format!("subject {id}\nand more"),
-            "origin": {"runId": "council-1"},
-        })
-    }
-
-    /// The numbers of the findings standing in `found`.
-    fn numbers(found: &Found) -> Vec<u64> {
-        found.standing.iter().map(|one| one.finding).collect()
-    }
-
-    #[test]
-    fn a_critical_finding_nobody_decided_stands_until_it_is() {
-        let root = state("stands");
-        let rounds = root.join("runs");
-        keep(
-            &root,
-            "runs",
-            "pr-1",
-            &rounds_of(
-                "1",
-                &json!([
-                    {"id": "council-1", "witness": EARLIER},
-                    {"id": "council-2", "witness": HEAD},
-                ]),
-            ),
-        );
-        keep(
-            &root,
-            "findings",
-            "pr-1",
-            &json!({"findings": [finding(1, "medium"), finding(2, "critical")], "issued": 2}),
-        );
-        let found = undecided(&rounds, HEAD, None);
-        assert_eq!(
-            found,
-            Found {
-                standing: vec![Standing {
-                    change: "owner/name#1".to_owned(),
-                    round: "council-1".to_owned(),
-                    finding: 2,
-                    subject: "subject 2".to_owned(),
-                }],
-                unread: Vec::new(),
-            },
-            "a critical finding raised at an earlier head of the change, undecided, didn't \
-             stand, a medium one did, or its subject ran past its first line"
-        );
-        let said = refusal("aaaaaaaaaaaa", &found.standing);
-        for part in [
-            "1 finding a review round marked critical stands undecided",
-            "F2 of council-1 on owner/name#1: subject 2",
-            "review_draft decide",
-        ] {
-            assert!(said.contains(part), "the refusal lacks {part:?}: {said}");
-        }
-        // Another change's decision of a finding numbered the same settles
-        // nothing here.
-        decide(&root, "7", &json!([{"findingId": 2, "verdict": "dismiss"}]));
-        assert_eq!(
-            numbers(&undecided(&rounds, HEAD, None)),
-            [2],
-            "another change's decision settled this one's critical finding"
-        );
-        decide(
-            &root,
-            "1",
-            &json!([{"findingId": 2, "verdict": "fix", "decidedAt": "2026-12-05T03:00:00Z"}]),
-        );
-        assert_eq!(
-            undecided(&rounds, HEAD, None),
-            Found::default(),
-            "a critical finding stood after it was decided"
-        );
-        fs::remove_dir_all(&root).expect("the folder wasn't cleared");
-    }
-
-    #[test]
-    fn a_pull_requests_finding_stands_through_a_push_no_round_read() {
-        // Round 1 of #8141: only a round asked of the exact head counted,
-        // so a push or a rebase with no new round let the finding go.
-        let root = state("pushed");
-        let rounds = root.join("runs");
-        keep(
-            &root,
-            "runs",
-            "pr-3",
-            &rounds_of("3", &json!([{"id": "council-1", "witness": EARLIER}])),
-        );
-        keep(&root, "findings", "pr-3", &json!([finding(1, "critical")]));
-        assert_eq!(
-            numbers(&undecided(&rounds, PUSHED, Some((OURS, 3)))),
-            [1],
-            "a critical finding of the pull request didn't stand at a head pushed since"
-        );
-        assert_eq!(
-            numbers(&undecided(&rounds, PUSHED, Some(("Owner/Name", 3)))),
-            [1],
-            "a repository named in another case wasn't taken as the same one"
-        );
-        for other in [Some((OURS, 4)), Some(("other/name", 3)), None] {
-            assert_eq!(
-                undecided(&rounds, PUSHED, other),
-                Found::default(),
-                "a critical finding held the head of {other:?}, which isn't its pull request"
-            );
-        }
-        fs::remove_dir_all(&root).expect("the folder wasn't cleared");
-    }
-
-    #[test]
-    fn only_a_change_asked_of_the_head_counts() {
-        let root = state("others");
-        let rounds = root.join("runs");
-        keep(
-            &root,
-            "runs",
-            "pr-2",
-            &rounds_of("2", &json!([{"id": "council-1", "witness": EARLIER}])),
-        );
-        keep(&root, "findings", "pr-2", &json!([finding(1, "critical")]));
-        assert_eq!(
-            undecided(&rounds, HEAD, None),
-            Found::default(),
-            "another change's critical finding held this head"
-        );
-        // The older shape, a bare list, is read where the head was asked of,
-        // a stack round's witnesses among them.
-        keep(
-            &root,
-            "runs",
-            "pr-2",
-            &rounds_of(
-                "2",
-                &json!([{"id": "stack-1", "witnesses": [EARLIER, HEAD]}]),
-            ),
-        );
-        assert_eq!(
-            numbers(&undecided(&rounds, HEAD, None)),
-            [1],
-            "a critical finding of a change a stack round was asked of the head for didn't stand"
-        );
-        assert_eq!(
-            undecided(&root.join("no-rounds"), HEAD, None),
-            Found::default(),
-            "a machine no round was asked on held a head"
-        );
-        fs::remove_dir_all(&root).expect("the folder wasn't cleared");
-    }
-
-    #[test]
-    fn a_record_that_cant_be_read_is_said_and_lets_go_nothing_else() {
-        // Round 1 of #8141: one unreadable file of any change switched the
-        // hold off for every head.
-        let root = state("unread");
-        let rounds = root.join("runs");
-        let asked = json!([{"id": "council-1", "witness": HEAD}]);
-        keep(&root, "runs", "pr-5", &rounds_of("5", &asked));
-        keep(&root, "findings", "pr-5", &json!([finding(1, "critical")]));
-        // A rounds file that is a folder can't be read as one.
-        fs::create_dir_all(rounds.join("pr-0.json")).expect("the folder wasn't made");
-        // A findings file of another shape, and decisions of another shape.
-        keep(&root, "runs", "pr-6", &rounds_of("6", &asked));
-        keep(&root, "findings", "pr-6", &json!({"findings": "none"}));
-        keep(&root, "runs", "pr-8", &rounds_of("8", &asked));
-        keep(&root, "findings", "pr-8", &json!([finding(1, "critical")]));
-        decide(&root, "8", &json!({"decided": []}));
-        let found = undecided(&rounds, HEAD, None);
-        assert_eq!(
-            found
-                .standing
-                .iter()
-                .map(|one| one.change.as_str())
-                .collect::<Vec<_>>(),
-            ["owner/name#5"],
-            "a record that couldn't be read let go a finding another change holds, or held \
-             one itself"
-        );
-        for part in [
-            "pr-0.json can't be read",
-            "pr-6.json isn't a list of findings",
-            "8.json isn't a list of decisions",
-        ] {
-            assert!(
-                found.unread.iter().any(|why| why.contains(part)),
-                "nothing said {part:?}: {:?}",
-                found.unread
-            );
-        }
-        assert_eq!(
-            found.unread.len(),
-            3,
-            "more or fewer records were said unread than the three that are"
-        );
-        fs::remove_dir_all(&root).expect("the folder wasn't cleared");
-    }
-}
+mod tests;

@@ -155,6 +155,21 @@ wanted back (`--apply`, `--out`, `--print-out-paths`) and anything but a
 check are never kept. `nix-offload passed forget <commit>` has it all built
 again.
 
+A build with `--apply` that runs here, as `run-subtests --there` does where
+no builder is lent, reads a git tree's folder as git tracks it, as `nix build
+FOLDER#x` does. So a flake's folder or a file git doesn't track isn't read:
+`git add` it, or ask for the folder as `path:FOLDER`, whose copy holds all of
+it and whose pass is never kept. A folder asked for with a query of its own
+(`FOLDER?rev=...`) is read as written and keeps no pass either, since it may
+name another commit than the tree's. A run of checks or subtests that keeps no
+pass for either reason is built again each time, so it says why when it passes.
+
+A build here reads the tree's files as they stand when Nix starts, while its
+pass is kept at the commit the run began at. So a tree whose tracked files
+move while it builds here keeps no pass, and the run says so. A pass is kept
+for a tree at its commit: commit what changed or put it back, then run it
+again. A lent builder is sent the commit, whatever the tree does meanwhile.
+
 `--keep-going` lets every check finish when one fails, so the run names all
 the failures rather than the first. Determinate Nix needs it besides: when a
 check fails while others are still building, it cancels them and then aborts
@@ -278,7 +293,13 @@ gate all the same, the round running beside it. A finding marked
 critical holds the head all the same: each critical finding the machine
 that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until
-`review_draft decide` settles it there, mended or answered. That is
+`review_draft decide` settles it there, mended or answered. The pull
+request is the one the head heads, before the one the tree's branch is.
+The head is held too while which pull request it is can't be learnt, or
+while the findings of a change that counts for it, or what was decided of
+them, can't be read, since each may hide one nobody decided, and the
+refusal names the file to mend; a rounds file that can't be read tells of
+no change, so `ready` says so and it holds nothing. That is
 asked when `ready` is, so a finding filed after a head boarded the train
 doesn't take it off.
 For the round's reading of the head, it looks in the rounds

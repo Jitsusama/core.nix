@@ -334,6 +334,14 @@ Scope {
     // told with only its order moved keeps what was made of it and only moves. Its lists come
     // through the signal converted, so they're copied by index.
     function took(changed, gone) {
+        // Its two parts are noted inside the line's hearing (Daemon's
+        // noting): its rows placed again, then every reader of them told.
+        // Only over its own connection, whose lines are named by this
+        // place: over another's they'd be given to that place, and its
+        // rows are placed there with no line heard too (placedOver). A
+        // connection stood in for that notes nothing gives no time.
+        const notes = over === null && typeof link?.noting === "function";
+        const placing = notes ? link.noting() : -1;
         const said = [];
         const dropped = [];
         const moved = {};
@@ -388,8 +396,13 @@ Scope {
         // again of these, unless none of them moved (Found.reranks).
         if (found.words !== null && Found.reranks(before, keys, said.concat(dropped)))
             letFoundGo();
+        if (notes)
+            link.noted("placing", placing);
+        const telling = notes ? link.noting() : -1;
         heard(said, dropped);
         aheadSoon();
+        if (notes)
+            link.noted("telling", telling);
     }
 
     // The row the record of `key` holds, as served or typed for, or null.

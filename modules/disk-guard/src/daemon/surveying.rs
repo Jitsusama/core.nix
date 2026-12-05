@@ -580,12 +580,20 @@ impl Guard {
                 }
                 // The listing's other batches would meet the same, so the
                 // store is listed again, a listing under way being new
-                // enough, and none of them is offered meanwhile.
+                // enough, and none of them is offered meanwhile. The batch
+                // of what came alive before, after the others, meeting more
+                // of it says nothing of the listing: the four the delete met
+                // are held longer by the deletes' own outcome, and the rest,
+                // never tried, is offered again without them a first hold on.
+                Some(Action::Collect { .. }) if self.is_alive_batch(taken) => {
+                    if stale(outcome) {
+                        let ended = wall + self.stepped.elapsed().as_secs_f64();
+                        self.alive_gave_up = Some((wall, ended));
+                    }
+                }
                 Some(Action::Collect { .. }) if stale(outcome) => {
                     self.stale_listing = true;
-                    if self.listing_out.is_none() {
-                        self.relist = true;
-                    }
+                    self.relist |= self.listing_out.is_none();
                 }
                 _ => {}
             }
