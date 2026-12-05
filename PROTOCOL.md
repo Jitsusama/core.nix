@@ -6423,9 +6423,16 @@ is left as it was, since nothing here changed and the fact may be
 another take's ending its asker has yet to read; so a machine that
 asks what it has loses no node to it. A build the
 link names that the node doesn't run is restarted on, and one the
-node runs by no link is pointed at, as any other. So is one the
-`taken` fact says stands `unproved`: taken again it stands trial
-again, which is the one way it is proved.
+node runs by no link is pointed at, as any other. So is one that
+stands `unproved`: taken again it stands trial again, which is the
+one way it is proved. That is said by `links/mycelium.unproved`, a
+link to the build, until a trial passes: of that build, or of one
+taken after it, which the link names from then. Another build taken
+meanwhile and pointed back to it leaves it. It is said by the
+`taken` fact too while that is the last ending, which is all that
+says so where the link couldn't be written. Tried again and failing
+again, the build stands `unproved` still, its link having named it
+before that trial too, so there is no build to point back to.
 
 A build on trial started a second time before it proved itself
 crashed or was stopped first, and is pointed back: the link is made
@@ -6465,7 +6472,8 @@ node's. Its clock starts once the node takes clients, having read what
 its store holds, which a busy node may read for minutes; one that takes
 none within 15 minutes of its start is failed as unanswered. Answered
 within two minutes of taking clients, it removes `links/mycelium.was`
-and `links/mycelium.started`, and the take stands; where the link no
+and `links/mycelium.started`, and `links/mycelium.unproved`
+whichever build that names, and the take stands; where the link no
 longer names the build by then, pointed away by another hand, it says
 `pointed back` instead and stops, to be started as what the link
 names. Refused, or
@@ -6474,7 +6482,8 @@ on the build before, and is ended if it hasn't stopped a minute and
 a half later. A link that can't be pointed back is left, and the
 node runs on as the build taken, never restarted onto it: it removes
 `links/mycelium.was` and `links/mycelium.started`, so a later take is
-not refused for a trial that can't end, and says the take ended
+not refused for a trial that can't end, having first made
+`links/mycelium.unproved` name the build, and says the take ended
 `unproved`.
 
 A build that answers its own socket and links with no machine would
@@ -6497,8 +6506,9 @@ where the link names none, as `MYCELIUM_OWN_BUILD` in the
 environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
 finds its unit's own says a newer revision, removes the link, and
-`links/mycelium.was`, `links/mycelium.started` and
-`links/mycelium.linked` with it, and both of nix's roots, so nothing
+`links/mycelium.was`, `links/mycelium.started`,
+`links/mycelium.linked` and `links/mycelium.unproved` with it, and
+both of nix's roots, so nothing
 there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
 says so whatever else couldn't be removed, which it logs. Where the
