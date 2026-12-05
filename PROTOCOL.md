@@ -1257,7 +1257,15 @@ reads it:
   link standing now has reached it for 30 seconds, a link that drops
   and comes back starting them again, or else at the bound, a link
   having reached it in its last 5 seconds, and `behind` when it says
-  it shares the quest but still lacks a file at the bound. Under a
+  it shares the quest but still lacks a file at the bound. Three are
+  said of this machine rather than the other: `no-node` when this
+  machine's own node hasn't answered a look for 30 seconds, or is
+  silent at a shorter bound with no link ever shown, so whether a
+  link reaches the machine isn't known; `ended` when the quest ended
+  and this machine shares it no longer; and `stopped` when its
+  sharing was stopped without the quest ending. The last two are said
+  at the look that finds it shared no longer, since nothing more of
+  it crosses. Under a
   `--within` longer than 120 seconds, `not-shared` is said only at the
   bound, with no 30 seconds: a busy node, as a room's beside many
   others, may take minutes to say, and whoever told the wait said how
@@ -1265,7 +1273,11 @@ reads it:
   30, and `no-link` is said as ever under any. An end
   older than `theirs` says it shares the quest but never that it took
   a file, so a wait for it ends `behind`. A look this machine's own
-  node fails to answer neither ends a link standing nor shows one.
+  node fails to answer, or takes more than 2 seconds over, neither
+  ends a link standing nor shows one. Only the time between two looks
+  answered alike is counted, so the time round a silent look counts
+  toward neither the 5 seconds without a link nor the 30 with one,
+  and starts neither over.
 
 ## Carrying a Quest
 
