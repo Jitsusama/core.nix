@@ -415,7 +415,8 @@ same code, each line a JSON value:
    each line it keeps as a change, not one read as it starts, a
    minute after keeping it, where every target is a peer's address
    or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
-   sender is no node and the line was stamped within five minutes.
+   sender is no node and the line was stamped within five minutes
+   of the node's clock, before or after.
    Where no link of this node sent it on, no far end is known to
    hold it, and no session standing here, living or parked,
    answers to an address it
@@ -433,8 +434,15 @@ same code, each line a JSON value:
    is left to answer it, never that it reached nobody. The line
    stays kept, and a link still sends it on if a session where it
    leads comes to answer within the hour. A sender is told at most
-   once a minute, the next telling counting
-   the lines that went untold; a node that can no longer say what
+   once a minute by each node, in one finding, and of every line:
+   its lines judged at one look are told together, the finding's
+   `re` the first of them, and those judged within the minute after
+   are held with their reasons and told together once it is up,
+   whether or not the sender says more. A finding names eight lines
+   and counts the rest. A line that ends at two nodes is told of by
+   each. A node watches 1,024 lines at once and paces 256 senders;
+   a line past either is told of to nobody, and the node's log says
+   how many were. A node that can no longer say what
    the far ends had, having noted more than it keeps, tells nobody
    for fifteen minutes. A line that stays on its machine is never
    told of, nor one a node says itself.
