@@ -51,7 +51,9 @@
 //! presence names, its own word, so it holds between cells that write
 //! their own presence and no further; the bound across all cells is
 //! the one that holds whoever writes, and a writer that spends it
-//! keeps others' new senses from being taken, never their lowering.
+//! makes others' new senses wait their turn, never their lowering:
+//! room under it goes to the cell that has waited longest, whatever
+//! its session is named, and to none after it until it is taken.
 //!
 //! The node reads no source and holds no credential here. It gathers as
 //! the sessions change and at most once a [`GATHERED_EVERY`]. The node
