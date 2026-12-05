@@ -2935,7 +2935,7 @@ mod tests {
         }
         assert!(
             matches!(ended, Ok(Ok(0))),
-            "the program and all it started end as its holder goes: {ended:?}"
+            "the tests' guard ends a program and its group as its holder goes: {ended:?}"
         );
     }
 
@@ -3003,10 +3003,10 @@ mod tests {
         // and the title set last with them. What of the flood still
         // waited as it fell behind is let go with what it missed: shown
         // any of it, the window would read a title older than one it had.
-        assert!(
-            window.seen.contains("\u{1b}[?1006h\u{1b}[?1049h"),
-            "a window that fell behind is given the modes again"
-        );
+        // The title follows the modes at once, as a join gives them, so
+        // the newest title stands between what the window had and what
+        // follows; a window not given both fails saying what it was.
+        window.sees("\u{1b}[?1006h\u{1b}[?1049h\u{1b}]2;").await;
         // A title cut short where the window missed output sets none.
         let titles: Vec<u32> = window
             .seen
