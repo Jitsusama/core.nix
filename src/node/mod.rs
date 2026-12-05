@@ -6582,6 +6582,7 @@ impl<S: Store> Shared<S> {
     /// be told which were. It watches where the sessions of the rest run,
     /// for `settle_moved`.
     fn settle_carries(&self) {
+        self.let_go_carried();
         let Some(settler) = &self.settles else {
             return;
         };
@@ -6613,6 +6614,50 @@ impl<S: Store> Shared<S> {
             }
         }
         settler.watch(places);
+    }
+
+    /// Lets go each hold a session carried from here left parked, once
+    /// that session is seen running where it went: a room's session
+    /// marks its own hold parked as it leaves on a carry, so its holder
+    /// keeps it, and this machine holds the session until the other
+    /// does. Each session's newest carry alone, as its line names the
+    /// hold (`held`), off the node's loop. One not seen there, refused
+    /// or back keeps its hold, and so does one whose program runs: a
+    /// hold not parked is never ended for a carry.
+    fn let_go_carried(&self) {
+        let holds = hold::held(&self.held);
+        if !holds.iter().any(|one| one.parked) {
+            return;
+        }
+        let runs_on = self.runs_on();
+        for carry in settle::newest_each(self.carries_looked_at()) {
+            let (id, session) = (carry.said("held"), carry.said("session"));
+            let parked = holds.iter().any(|one| one.parked && one.id == id);
+            if !parked || carry.said("from") != self.machine {
+                continue;
+            }
+            let mut seen = self.handed(&carry);
+            seen.runs_on = runs_on.get(session).cloned();
+            if kept::standing(&carry, &seen) != kept::State::Arrived {
+                continue;
+            }
+            said!(
+                "{}, carried to {} and seen running there, has the hold it left parked here, \
+                 {id}, let go",
+                carry.said("address").escape_debug(),
+                carry.said("to").escape_debug()
+            );
+            let (folder, id) = (self.held.clone(), id.to_owned());
+            tokio::task::spawn_blocking(move || {
+                // Gone already where a look before this one let it go.
+                match hold::end::end(&folder, &id, hold::end::GRACE) {
+                    Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                        said!("{id}, left parked by a carried session, wasn't let go: {error}");
+                    }
+                    Ok(_) | Err(_) => {}
+                }
+            });
+        }
     }
 
     /// Tells the session at `address`, wherever it runs now, what settling
@@ -11715,8 +11760,15 @@ impl<S: Store> Shared<S> {
             // ([`Self::carried_declaring`]).
             "fence": kind,
         });
-        if let (Some(kept), serde_json::Value::Object(extra)) = (kept.as_object_mut(), extra) {
-            kept.extend(extra);
+        // Its hold here where no person works, which its session marks
+        // parked as it leaves ([`Self::let_go_carried`]).
+        let held = target
+            .held
+            .as_ref()
+            .filter(|_| self.processes.is_unattended());
+        if let Some(kept) = kept.as_object_mut() {
+            kept.extend(extra.as_object().cloned().unwrap_or_default());
+            kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
         }
         ordered::keep(&self.carries, &kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;

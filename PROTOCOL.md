@@ -4229,6 +4229,19 @@ file can't be read, nothing is settled. The carry's record then holds
 and is shown for a day after it settled as well as a day after it was
 kept, on every machine its `Carries` reach.
 
+On a machine where no person works, a carry's line also keeps
+`held`, the id of the hold its session runs in here (A Held
+Session). Such a session marks that hold parked as it leaves, with
+`mycelium holds self park`, so its holder keeps it though the
+program ended, and this machine holds the session until the other
+does. At each look the node lets go, as `holds <id> end` does, each
+hold named by a session's newest carry from here that stands parked
+once that session is seen running on the machine it went `to`, and
+says so in its log. One not seen there yet, refused or back keeps
+its hold, as does one whose program runs: a hold not parked is never
+ended for a carry. A session that marks nothing ends its hold as it
+leaves, as before.
+
 A carry the person's own login asks, with `mycelium carry` or the
 one-act `carry` ask, is kept in `carries.jsonl` too, as each `carry`
 steer reaches a session here, and only where the asker was the
