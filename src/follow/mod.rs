@@ -25,7 +25,9 @@
 //!    the second fails the run.
 //! 2. The node doesn't say which machine this is: the run fails, but
 //!    where what is kept says the node restarts on the build (4),
-//!    which is nothing, and the run ends there.
+//!    which is nothing, and the run ends there. A run that fails so,
+//!    or because what it does can't be kept, still says what it did
+//!    with each kind before ([`Ran`]).
 //! 3. The node's `taken` fact says how a take of that path ended, no
 //!    earlier than what is kept and other than it: that ending is
 //!    kept, and nothing is asked. A take asked by hand is followed so,
@@ -292,41 +294,36 @@ pub fn build(program: &Path) -> Option<PathBuf> {
     Some(store.join(name))
 }
 
-/// What a run did, and why it stopped before the rest, where it did.
+/// What a run did: a line for each kind it reached, in their order,
+/// and why it stopped before the rest, where it did.
 #[derive(Debug)]
+#[must_use = "a run that stopped says why only in `stopped`"]
 pub struct Ran {
-    /// What it did with each kind.
+    /// What it did with each kind it reached: of the kind it stopped
+    /// on, a line only where its node was asked a take, answered or
+    /// not.
     pub lines: Vec<Line>,
-    /// Why it stopped.
+    /// Why it stopped: the node didn't say which machine this is and
+    /// nothing kept says it restarts, or what the run does couldn't be
+    /// read or kept.
     pub stopped: Option<io::Error>,
-}
-
-/// Follows as [`whole`] does: the shape the cases of a stopped run are
-/// written against, which as yet says nothing a stopped run did.
-pub fn follow(given: &Given, node: &mut dyn Node) -> Ran {
-    match whole(given, node) {
-        Ok(lines) => Ran {
-            lines,
-            stopped: None,
-        },
-        Err(stopped) => Ran {
-            lines: Vec::new(),
-            stopped: Some(stopped),
-        },
-    }
 }
 
 /// Follows each kind's record, mycelium first, asking `node` to take
 /// what one names and this machine lacks, and says what it did with
 /// each, in that order. A node that restarts on a build, or one that
 /// doesn't answer, ends the run before the kinds after.
-///
-/// # Errors
-///
-/// Where the node doesn't say which machine this is and nothing kept
-/// says it restarts, or what the run does can't be kept.
-fn whole(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
+/// A run that stops says what it did with each kind before, and why
+/// it stopped ([`Ran::stopped`]).
+pub fn follow(given: &Given, node: &mut dyn Node) -> Ran {
     let mut lines = Vec::new();
+    let stopped = reached(given, node, &mut lines).err();
+    Ran { lines, stopped }
+}
+
+/// Follows each kind as [`follow`] does, adding what it did with each
+/// to `lines` as it goes, so a run that stops leaves those before.
+fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Result<()> {
     let mut here = None;
     for kind in [Kind::Mycelium, Kind::Harness] {
         let record = match record(&given.records, kind) {
@@ -358,13 +355,17 @@ fn whole(given: &Given, node: &mut dyn Node) -> io::Result<Vec<Line>> {
         let Some((machine, taken)) = &here else {
             continue;
         };
-        let (line, on) = one(given, node, (machine, taken.as_ref()), (&record, kept))?;
-        lines.push(line);
-        if !on {
+        if !one(
+            given,
+            node,
+            (machine, taken.as_ref()),
+            (&record, kept),
+            lines,
+        )? {
             break;
         }
     }
-    Ok(lines)
+    Ok(())
 }
 
 /// Whether what is `kept` says the node may be on trial on the build
@@ -379,14 +380,17 @@ fn on_trial(kept: Option<&Followed>, now: jiff::Timestamp) -> bool {
 }
 
 /// Follows `record`, of whose path `kept` is kept, on `machine`, whose
-/// `taken` fact is the second of the pair: what the run did, and
-/// whether it goes on to the next kind.
+/// `taken` fact is the second of the pair: adds what the run did to
+/// `lines`, and answers whether it goes on to the next kind. What its
+/// node answered is added before it is kept, so a run stopped by an
+/// answer it couldn't keep still says the take.
 fn one(
     given: &Given,
     node: &mut dyn Node,
     (machine, taken): (&str, Option<&Taken>),
     (record, kept): (&Record, Option<&Followed>),
-) -> io::Result<(Line, bool)> {
+    lines: &mut Vec<Line>,
+) -> io::Result<bool> {
     if let Some(said) = taken.filter(|said| speaks(said, record, kept)) {
         let followed = Followed {
             asks: kept.map_or(0, |kept| kept.asks),
@@ -396,20 +400,24 @@ fn one(
             ..fresh(record)
         };
         keep(&given.kept, &followed)?;
-        return Ok((Line::of(Did::Settled, &followed), true));
+        lines.push(Line::of(Did::Settled, &followed));
+        return Ok(true);
     }
-    let nothing = |why: String| Line::nothing(record, kept, why);
+    let mut nothing = |why: String, on: bool| {
+        lines.push(Line::nothing(record, kept, why));
+        Ok(on)
+    };
     if let Some(kept) = kept {
         if ENDINGS.contains(&kept.ended.as_str()) {
-            return Ok((nothing(format!("it {} here", kept.ended)), true));
+            return nothing(format!("it {} here", kept.ended), true);
         }
         if on_trial(Some(kept), given.now) {
-            return Ok((nothing(WAITS.to_owned()), false));
+            return nothing(WAITS.to_owned(), false);
         }
     }
     if record.kind == Kind::Mycelium && given.own.as_deref() == Some(record.path.as_path()) {
         let why = "this machine's node is started from it";
-        return Ok((nothing(why.to_owned()), true));
+        return nothing(why.to_owned(), true);
     }
     // How long ago the last ask was; an ask whose time can't be read,
     // or is yet to come, was long ago.
@@ -419,7 +427,7 @@ fn one(
     {
         let wait = gap(kept.asks).as_secs() / 60;
         let why = format!("it is asked again {wait} minutes after its last ask");
-        return Ok((nothing(why), true));
+        return nothing(why, true);
     }
     let take = Take {
         kind: record.kind,
@@ -459,8 +467,9 @@ fn one(
         at,
         ..asked
     };
+    lines.push(Line::of(Did::Asked, &followed));
     keep(&given.kept, &followed)?;
-    Ok((Line::of(Did::Asked, &followed), on))
+    Ok(on)
 }
 
 /// `record`'s path as nothing has been asked of it yet.

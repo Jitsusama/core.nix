@@ -6406,7 +6406,12 @@ kind, `{"kind", "did", "sha"?, "path"?, "asks"?, "ended"?, "why"?}`,
 `did` being `nothing`, `unread`, `settled` or `asked`, and ends 1
 where a record couldn't be read, or an ask was refused or not
 answered: how this run went, not where the machine stands, which
-what is kept says.
+what is kept says. A run that stops part-way, at a node that doesn't
+say which machine this is (2) or at something it can't keep, prints
+the line of each kind before, and of the kind it stopped on where
+its node was asked a take, answered or not, then says why it stopped
+and ends 1. A run that stopped or failed ends 1 whether or not
+anything still reads its lines.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
