@@ -1139,6 +1139,10 @@ impl Store for Folders {
         write_in(&messages, &file, body).map(|()| true)
     }
 
+    fn tidy_messages(&self, now: i64) -> io::Result<super::Tidied> {
+        super::tidy::tidy(&self.folder("messages")?, now)
+    }
+
     fn reading(&self) -> Arc<Reading> {
         // One reading a generation, shared by every clone: the links told
         // of one change read the folder once between them.
@@ -2164,7 +2168,7 @@ fn fails_for_the_file(error: &io::Error) -> bool {
 /// Reads the plain file `name` in the mesh's `folder` as `T`, or nothing
 /// when it is gone, half-written, not of this kind, or not a plain file,
 /// as a link put in its place isn't.
-fn read_in<T: for<'de> Deserialize<'de>>(folder: &Folder, name: &str) -> Option<T> {
+pub(super) fn read_in<T: for<'de> Deserialize<'de>>(folder: &Folder, name: &str) -> Option<T> {
     serde_json::from_slice(&folder.read(name).ok()??).ok()
 }
 
@@ -2294,13 +2298,13 @@ pub(crate) fn sent_since(id: &str, since: i64) -> bool {
 }
 
 /// The UTC day `at`, in milliseconds, falls on, as a day folder is named.
-fn day_of(at: i64) -> Option<String> {
+pub(super) fn day_of(at: i64) -> Option<String> {
     let at = jiff::Timestamp::from_millisecond(at).ok()?;
     Some(at.strftime("%Y-%m-%d").to_string())
 }
 
 /// Whether `name` is a day folder's, as the mesh names one.
-fn is_day(name: &str) -> bool {
+pub(super) fn is_day(name: &str) -> bool {
     name.parse::<jiff::civil::Date>().is_ok()
 }
 
@@ -2326,7 +2330,7 @@ fn is_record(path: &Path) -> bool {
 }
 
 /// Whether `name` is a record's, not a read marker's or a staged write's.
-fn is_record_name(name: &str) -> bool {
+pub(super) fn is_record_name(name: &str) -> bool {
     // Only this store names records, always in lower case, so a name
     // ending otherwise is no record of its.
     !name.starts_with('.')

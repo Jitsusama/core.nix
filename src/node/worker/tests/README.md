@@ -40,6 +40,11 @@ area, each a module of `tests.rs` that shares its helpers:
   answers, and steers nothing; a strict hold, one whose fence the node
   never said, and one beside its node's own account read their own
   machine's cells alone.
+- `tidy.rs`: the node's own tidy of the mesh's messages. Where it
+  serves workers it moves each message six hours old into its day's
+  folder, a standing hold and its thread staying at the top, and lets
+  go of each a week old, as it starts and each hour after; a node
+  that serves none tidies nothing.
 - `wanted.rs`: the cover a room's reader asks. A node says it through
   the worker socket only where its own start line says it may, whatever
   a worker says, and then as units alone, to an ask that names nothing
