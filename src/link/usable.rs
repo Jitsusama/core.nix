@@ -456,7 +456,8 @@ mod tests {
         }
         // A session the worker sent that says the address is reached
         // by the group as it is by the address, whatever was kept of it.
-        let said = [Reached::said("lane-1", &json!({"addresses": ["cijmzq"]}))];
+        let names = json!({"addresses": ["cijmzq", "16V6F4"]});
+        let said = [Reached::said("lane-1", &names)];
         let heard = lives_as(true).hearing(&said);
         assert!(heard.use_for(&to("#peer/cijmzq"), none));
         assert!(heard.use_for(&to("#peer/lane-1"), none), "its own id");
@@ -465,6 +466,11 @@ mod tests {
         let answers = |id: &str| (id == "asked").then(|| json!({"from": "20KSI7"}));
         let answer = json!({"to": ["#peer/cijmzq"], "re": "asked"});
         assert!(worker.use_for(&answer, answers));
+        // One held back leaves the rest it is sent to still judged.
+        let both = |one: &str, other: &str| json!({"to": [one, other]});
+        assert!(worker.use_for(&both("#peer/16v6f4", "@20KSI7"), none));
+        assert!(worker.use_for(&both("#peer/cijmzq", "#nobody"), none));
+        assert!(!worker.use_for(&both("#peer/16v6f4", "#harness"), none));
 
         // The group of every peer, named alone, is no one peer's: it
         // goes as a group known nowhere does. So does a word that names
@@ -472,8 +478,11 @@ mod tests {
         for every in ["#peer", "#peer/", "#peer//notes"] {
             assert!(worker.use_for(&to(every), none), "{every}");
         }
-        // Another link may pass it on, so there it goes as any group.
+        // Another link may pass it on, so there it goes as any group,
+        // one of a peer known elsewhere too, whose address is held.
         assert!(lives_as(false).use_for(&to("#peer/cijmzq"), none));
+        assert!(lives_as(false).use_for(&to("#peer/16v6f4"), none));
+        assert!(!lives_as(false).use_for(&to("@16V6F4"), none));
     }
 
     #[test]
