@@ -122,17 +122,20 @@ fn only_a_vm_runs_send_counts_against_the_vm_runs_target() {
     );
 }
 
+/// Each queue's measure where only the sends' record, `sends`, was read.
+fn of_sends(sends: &str) -> Vec<Measure> {
+    let records = Records {
+        outcomes: None,
+        sends: Some(sends),
+        landed: None,
+        aboard: None,
+    };
+    queues(&records, NOW)
+}
+
 #[test]
 fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
-    let records = |sends: &str| {
-        let read = Records {
-            outcomes: None,
-            sends: Some(sends),
-            landed: None,
-            aboard: None,
-        };
-        found(&queues(&read, NOW), "sends").says.clone()
-    };
+    let records = |sends: &str| found(&of_sends(sends), "sends").says.clone();
     // Two VM runs, the later 23 hours ago, and a quick send a minute ago,
     // which is no VM run's end.
     let old = [
@@ -157,15 +160,7 @@ fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
 
 #[test]
 fn sends_no_send_has_written_in_a_day_are_judged_by_nothing_and_answer_their_ask() {
-    let read = |sends: &str| {
-        let records = Records {
-            outcomes: None,
-            sends: Some(sends),
-            landed: None,
-            aboard: None,
-        };
-        queues(&records, NOW)
-    };
+    let read = of_sends;
     // The last line of any kind is a day and an hour old; one ahead of the
     // hour is no word of when the record was written.
     let stale = [
