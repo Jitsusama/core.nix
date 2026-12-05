@@ -50,6 +50,49 @@ fn the_hour_leaves_out_of_open_what_was_said_to_the_void_taken_up_or_closed() {
     );
 }
 
+/// The keeper is sent no note of a pain an owner was sent, so the card
+/// is where an owner gone quiet is seen.
+#[test]
+fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_past_an_hour() {
+    let minute = 60_000;
+    let sent = |entry: &str, to: &str, ago: i64| {
+        let mut heard = pain(entry, "nobody answered this", 1);
+        heard.at = AT - ago;
+        heard.to = Some(to.into());
+        heard.routed_at = Some(AT - ago);
+        heard
+    };
+    let mut taken = sent("c", "GHI789", 90 * minute);
+    taken.taken_by = Some("GHI789".into());
+    let mut closed = sent("d", "GHI789", 90 * minute);
+    closed.none = Some("he was describing".into());
+    let kept = [
+        sent("a", "ABC123", 10 * minute),
+        sent("b", "ABC123", 90 * minute),
+        taken,
+        closed,
+        sent("e", "GHI789", 20 * minute),
+        pain("f", "sent to no one yet", 1),
+    ];
+    let hour = hour_of(&kept, AT);
+    let counted = |cells: &[(&str, usize)]| -> BTreeMap<String, usize> {
+        cells
+            .iter()
+            .map(|&(cell, n)| (cell.to_owned(), n))
+            .collect()
+    };
+    assert_eq!(
+        hour.sent_to,
+        counted(&[("ABC123", 1), ("GHI789", 1)]),
+        "the hour's pains weren't counted by the cell each went to: {hour:?}"
+    );
+    assert_eq!(
+        hour.unanswered,
+        counted(&[("ABC123", 1)]),
+        "a cell sent a pain over an hour ago, still open, wasn't the one counted: {hour:?}"
+    );
+}
+
 /// A machine switched to core cafe0123, and a git that says only commit
 /// 255494bb414c is in it, noting in the file it gives back each commit
 /// it's asked of. Asked of its core in any other way, or with the user's

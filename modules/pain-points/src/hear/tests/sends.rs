@@ -43,9 +43,9 @@ fn a_node_that_stops_answering_is_asked_once_and_the_rest_wait() {
     let (mycelium, asked) = node_doing(&place, "sleep 30");
     let mut node = an_hour_s_node(mycelium, Duration::from_secs(1));
     let started = Instant::now();
-    let first = node.send("ABC123", "a finding", Put::Asked);
+    let first = node.send("ABC123", "a finding");
     assert_eq!(first, Sent::Late, "a send that hangs is said as late");
-    let second = node.send("GHI789", "another", Put::Asked);
+    let second = node.send("GHI789", "another");
     assert_eq!(second, Sent::Held, "a send after it waits for the next run");
     assert_eq!(node.held, 1, "the held send is counted as the node's");
     assert_eq!(asks(&asked).len(), 1, "the node was asked only once");
@@ -61,7 +61,7 @@ fn a_node_that_never_names_its_sessions_holds_the_run_s_sends() {
     let (mycelium, asked) = node_doing(&place, "sleep 30");
     let mut node = an_hour_s_node(mycelium, Duration::from_secs(1));
     assert_eq!(node.sessions(), "", "a stalled node names no sessions");
-    let sent = node.send("ABC123", "a finding", Put::Asked);
+    let sent = node.send("ABC123", "a finding");
     assert_eq!(sent, Sent::Held, "a send after it waits for the next run");
     assert_eq!(
         asks(&asked),
@@ -78,7 +78,7 @@ fn a_send_that_could_not_end_by_the_sends_end_waits_untried() {
     // Sends that end ten seconds from now leave no room for one of twenty.
     let ends = Instant::now() + Duration::from_secs(10);
     let mut node = Node::new(mycelium, Some("EAR001".into()), ends, limit);
-    let sent = node.send("ABC123", "a finding", Put::Asked);
+    let sent = node.send("ABC123", "a finding");
     assert_eq!(
         sent,
         Sent::OutOfTime,
@@ -95,18 +95,18 @@ fn a_send_the_node_refused_fails_and_the_next_is_still_tried() {
     let (mycelium, asked) = node_doing(&place, &format!("cat '{}'", answer.display()));
     let mut node = an_hour_s_node(mycelium, Duration::from_secs(5));
     fs::write(&answer, r#"{"Err":"no such peer"}"#).expect("an answer");
-    let refused = node.send("ABC123", "a finding", Put::Asked);
+    let refused = node.send("ABC123", "a finding");
     assert_eq!(refused, Sent::Failed, "a refusal is a failed send");
     fs::write(&answer, r#"{"Ok":{"Sent":1}}"#).expect("an answer");
-    let took = node.send("GHI789", "a note", Put::Told);
+    let took = node.send("GHI789", "a note");
     assert_eq!(took, Sent::Went, "a node that answers is asked again");
     assert_eq!(
         asks(&asked),
         [
             "send --from EAR001 --intent question --text a finding peer.abc123",
-            "send --from EAR001 --intent fyi --text a note peer.ghi789",
+            "send --from EAR001 --intent question --text a note peer.ghi789",
         ],
-        "an owner asked and the keeper told, each by its address"
+        "each wasn't sent a question, by its cell's address"
     );
 }
 
@@ -116,7 +116,7 @@ fn a_mycelium_that_cant_start_holds_the_rest_of_the_run_untried() {
     let (mycelium, asked) = node_doing(&place, r#"echo '{"Ok":{"Sent":1}}'"#);
     let missing = place.root.join("no-mycelium");
     let mut node = an_hour_s_node(missing.clone(), Duration::from_secs(5));
-    let first = node.send("ABC123", "a finding", Put::Asked);
+    let first = node.send("ABC123", "a finding");
     assert_eq!(
         first,
         Sent::Unstarted,
@@ -129,7 +129,7 @@ fn a_mycelium_that_cant_start_holds_the_rest_of_the_run_untried() {
     );
     // Now it would start: the rest of the run still waits.
     fs::rename(&mycelium, &missing).expect("the mycelium put in place");
-    let second = node.send("GHI789", "another", Put::Asked);
+    let second = node.send("GHI789", "another");
     assert_eq!(
         second,
         Sent::Unstarted,
@@ -157,7 +157,7 @@ fn a_mycelium_that_cant_start_names_no_sessions_and_holds_the_run() {
         "a mycelium never started named sessions"
     );
     fs::rename(&mycelium, &missing).expect("the mycelium put in place");
-    let sent = node.send("ABC123", "a finding", Put::Asked);
+    let sent = node.send("ABC123", "a finding");
     assert_eq!(
         sent,
         Sent::Unstarted,
@@ -172,7 +172,7 @@ fn a_send_as_no_one_waits_untried_and_is_counted() {
     let (mycelium, asked) = node_doing(&place, r#"echo '{"Ok":{"Sent":1}}'"#);
     let ends = Instant::now() + Duration::from_secs(3600);
     let mut no_one = Node::new(mycelium, None, ends, Duration::from_secs(5));
-    let sent = no_one.send("ABC123", "a finding", Put::Asked);
+    let sent = no_one.send("ABC123", "a finding");
     assert_eq!(sent, Sent::Held, "a send as no one spent its try");
     assert_eq!(no_one.fromless, 1, "a send as no one went uncounted");
     assert!(
@@ -186,14 +186,14 @@ fn a_text_no_send_can_carry_fails_and_the_next_send_goes() {
     let place = Place::new("nul-text");
     let (mycelium, asked) = node_doing(&place, r#"echo '{"Ok":{"Sent":1}}'"#);
     let mut node = an_hour_s_node(mycelium, Duration::from_secs(5));
-    let refused = node.send("ABC123", "a\0finding", Put::Asked);
+    let refused = node.send("ABC123", "a\0finding");
     assert_eq!(
         refused,
         Sent::Failed,
         "a text no send can carry didn't spend its try"
     );
     assert_eq!(node.silent, None, "a text no send can carry held the run");
-    let took = node.send("GHI789", "a note", Put::Told);
+    let took = node.send("GHI789", "a note");
     assert_eq!(took, Sent::Went, "the send after it didn't go");
     assert_eq!(asks(&asked).len(), 1, "the node wasn't asked the one send");
 }
@@ -273,7 +273,7 @@ fn a_held_send_spends_no_try() {
     place.routes();
     a_day(&place);
     for _ in 0..5 {
-        let hour = hear_putting(&place.ears(), CELLS, &mut |_, _, _| Sent::Held).expect("a run");
+        let hour = hear_putting(&place.ears(), CELLS, &mut |_, _| Sent::Held).expect("a run");
         assert!(
             hour.troubles.is_empty(),
             "a held send read as a failed one: {hour:?}"
@@ -295,7 +295,7 @@ fn sends_out_of_the_run_s_time_are_a_trouble_of_the_hour_and_keep_their_tries() 
     a_day(&place);
     for _ in 0..5 {
         let mut tried = 0;
-        let hour = hear_putting(&place.ears(), CELLS, &mut |_, _, _| {
+        let hour = hear_putting(&place.ears(), CELLS, &mut |_, _| {
             tried += 1;
             Sent::OutOfTime
         })
@@ -345,7 +345,7 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
     );
     for _ in 0..5 {
         let keeper_out = |to: &str| if to == "ORCH01" { untried } else { Sent::Went };
-        hear_putting(&place.ears(), CELLS, &mut |to, _, _| keeper_out(to)).expect("a run");
+        hear_putting(&place.ears(), CELLS, &mut |to, _| keeper_out(to)).expect("a run");
     }
     let heard = place.heard();
     let old = heard
@@ -370,98 +370,6 @@ fn an_old_pain_with_its_keeper(untried: Sent) {
             .iter()
             .any(|text| text.contains("status update please")),
         "five runs {untried:?} spent the old pain's tries: {to_keeper:?}"
-    );
-}
-
-#[test]
-fn a_keeper_s_note_not_tried_goes_with_the_next_run_s() {
-    for untried in [Sent::Held, Sent::OutOfTime, Sent::Unstarted] {
-        a_keeper_s_note_answered(untried);
-    }
-}
-
-/// The keeper's one note, answered `untried` by its first run, goes with
-/// the next and is said no more after; one out of time, or that the
-/// mycelium couldn't start, is the hour's trouble, and one held, as the
-/// node stopped answering, is not.
-fn a_keeper_s_note_answered(untried: Sent) {
-    let place = Place::new("untried-note");
-    place.routes();
-    a_day(&place);
-    let note = |to: &str, text: &str| to == "ORCH01" && text.contains(route::FOR_THE_KEEPER);
-    let mut untried_sends = 0;
-    let hour = hear_putting(&place.ears(), CELLS, &mut |to, text, _| {
-        if note(to, text) {
-            untried_sends += 1;
-            untried
-        } else {
-            Sent::Went
-        }
-    })
-    .expect("a run");
-    assert_eq!(hour.routed, 3, "the day's pains were routed: {hour:?}");
-    assert_eq!(
-        untried_sends, 1,
-        "the keeper's one note wasn't {untried:?}: {hour:?}"
-    );
-    let troubles: &[&str] = match untried {
-        Sent::OutOfTime => &["1 sends wait for the next run, as its time for sends ran out"],
-        Sent::Unstarted => &["1 sends wait for the next run, as the mycelium couldn't be started"],
-        _ => &[],
-    };
-    assert_eq!(
-        hour.troubles, troubles,
-        "a note {untried:?} wasn't the hour's trouble it should be: {hour:?}"
-    );
-    let mut notes = Vec::new();
-    hear(&place.ears(), CELLS, &mut |to, text| {
-        if note(to, text) {
-            notes.push(text.to_owned());
-        }
-        true
-    })
-    .expect("a run");
-    assert_eq!(
-        notes.len(),
-        1,
-        "the note {untried:?} didn't go with the next run"
-    );
-    let mut again = 0;
-    hear(&place.ears(), CELLS, &mut |to, text| {
-        again += usize::from(note(to, text));
-        true
-    })
-    .expect("a run");
-    assert_eq!(again, 0, "a note {untried:?} that went was said again");
-}
-
-#[test]
-fn a_keeper_s_note_held_past_a_day_is_said_no_more() {
-    let place = Place::new("held-note");
-    place.routes();
-    a_day(&place);
-    let note = |to: &str, text: &str| to == "ORCH01" && text.contains(route::FOR_THE_KEEPER);
-    hear_putting(&place.ears(), CELLS, &mut |to, text, _| {
-        if note(to, text) {
-            Sent::Held
-        } else {
-            Sent::Went
-        }
-    })
-    .expect("a run");
-    let mut later = place.ears();
-    later.at += DAY_MS + 60_000;
-    let mut notes = Vec::new();
-    hear(&later, CELLS, &mut |to, text| {
-        if note(to, text) {
-            notes.push(text.to_owned());
-        }
-        true
-    })
-    .expect("a run");
-    assert!(
-        notes.is_empty(),
-        "a note held over a day went as new once the keeper took sends: {notes:?}"
     );
 }
 

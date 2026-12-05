@@ -44,7 +44,6 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         tried_at: None,
         sends_failed_at: Vec::new(),
         sent_late_at: None,
-        unnoted_since: None,
         taken_by: None,
         answered_at: None,
         closed_by: None,
@@ -63,8 +62,7 @@ fn routes() -> Routes {
         fallback: Some("ORCH01".into()),
         ledgers: Some("ORCH01".into()),
         never: vec!["VOID01".into()],
-        told: Vec::new(),
-        apart: Vec::new(),
+        ..Routes::default()
     }
 }
 
@@ -518,21 +516,22 @@ fn a_pain_from_elsewhere_says_where() {
     assert!(said.contains("ended"), "says it ended: {said}");
 }
 
+/// The keeper hears of no pain an owner was sent, so `told` says nothing
+/// now, but a routes file refused for naming it would send nothing.
 #[test]
-fn the_keeper_is_never_only_told_of_what_went_to_the_fallback() {
-    let routes = Routes {
-        told: vec!["abc123".into(), "orch01".into()],
-        ..routes()
-    };
+fn a_routes_file_still_naming_cells_only_told_of_is_read_and_sends() {
+    let named = r#"{"from":"EAR001","fallback":"ORCH01","ledgers":"ORCH01",
+        "never":["VOID01"],"told":["abc123"]}"#;
+    let read = serde_json::from_str::<Routes>(named);
     assert!(
-        routes.only_tells("ABC123"),
-        "a cell named told, in any case"
+        read.as_ref().is_ok_and(|routes| routes.sends()),
+        "a routes file naming `told` was refused, or sends nothing: {read:?}"
     );
-    assert!(
-        !routes.only_tells("ORCH01"),
-        "the fallback, though named told"
+    assert_eq!(
+        read.ok().and_then(|routes| routes.ledgers),
+        Some("ORCH01".to_owned()),
+        "a routes file naming `told` lost its keeper"
     );
-    assert!(!routes.only_tells("GHI789"), "a cell not named told");
 }
 
 #[test]
@@ -641,18 +640,41 @@ fn a_pain_in_a_cell_kept_apart_goes_to_it_alone_and_once_it_ends_to_no_one() {
 }
 
 #[test]
-fn the_ledgers_keeper_hears_each_new_pain_in_a_line() {
+fn the_ledgers_keeper_is_asked_to_steer_each_pain_no_owner_has_in_a_line() {
     let cells = cells(SESSIONS);
     let a = pain("s-live", "e1", "the bar is tight", 1);
     let b = pain("s-idle", "e2", "no window opened", 2);
-    let note = ledger_note(&[&a, &b], &cells, 0, true);
-    assert!(note.contains("2 new pains"), "{note}");
+    let note = ledger_note(&[&a, &b], &cells, 0);
+    assert!(
+        note.starts_with(
+            "2 pains heard from Joel that no owner has; yours to steer: name an owner for each \
+             or take it:"
+        ),
+        "{note}"
+    );
     assert!(note.contains("\"the bar is tight\""), "{note}");
     assert!(note.contains("GHI789"), "{note}");
-    assert!(note.contains("asks or misses"), "{note}");
-    let told = ledger_note(&[&a], &cells, 0, false);
+    let one = ledger_note(&[&a], &cells, 0);
     assert!(
-        told.contains("nothing to answer") && told.contains(FOR_THE_KEEPER),
-        "a note told, not asked, says so and is still read as the keeper's: {told}"
+        one.starts_with("1 pain heard from Joel") && one.contains("name an owner for it or"),
+        "a note of one pain spoke of several: {one}"
+    );
+}
+
+#[test]
+fn a_keepers_note_is_known_by_its_words_now_and_as_it_was_once_worded() {
+    let cells = cells(SESSIONS);
+    let a = pain("s-live", "e1", "the bar is tight", 1);
+    assert!(
+        keepers_note(&ledger_note(&[&a], &cells, 0)),
+        "the keeper's note wasn't known as one"
+    );
+    assert!(
+        keepers_note("1 new pain heard from Joel, for you to carry into asks or misses: e1"),
+        "a note kept from before its words changed wasn't known as the keeper's"
+    );
+    assert!(
+        !keepers_note(&finding(&[&a], &cells, 0)),
+        "a finding put to a pain's owner was read as the keeper's note"
     );
 }

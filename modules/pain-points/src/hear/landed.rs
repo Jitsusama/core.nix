@@ -27,7 +27,7 @@
 //! again every five minutes.
 
 use super::heard::{Heard, Landing};
-use super::route::FOR_THE_KEEPER;
+use super::route::keepers_note;
 use super::{ASK_AT_MOST, DAY_MS, Ears, stalled};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -367,7 +367,7 @@ fn follow(
     if m.from.eq_ignore_ascii_case(asker) {
         if let Some(id) = short(&m.id)
             && names(&m.text, &pain.entry)
-            && !m.text.contains(FOR_THE_KEEPER)
+            && !keepers_note(&m.text)
         {
             add(&mut pain.thread, id);
             pain.shared |= held.iter().filter(|e| names(&m.text, e)).count() != 1;

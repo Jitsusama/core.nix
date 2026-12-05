@@ -43,7 +43,6 @@ impl Place {
         Ears {
             sessions: self.root.join("sessions"),
             state: self.root.join("state"),
-            ledgers: vec![self.root.join("asks.jsonl"), self.root.join("misses.jsonl")],
             misses: self.root.join("misses.jsonl"),
             misses_from: 0,
             void: self.root.join("void"),
@@ -75,6 +74,30 @@ impl Place {
                     .collect::<Vec<_>>()
             })
             .collect()
+    }
+
+    /// Adds a line to this place's misses ledger that carries `words`
+    /// for another owner, Y, as one written by hand before the listener
+    /// wrote its own.
+    fn carrying(&self, words: &str) {
+        let line = json!({"at": "x", "words": words, "owner": "Y"});
+        let mut ledger = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.root.join("misses.jsonl"))
+            .expect("a ledger");
+        writeln!(ledger, "{line}").expect("a ledger line");
+    }
+
+    /// The lines the listener wrote of pains into this place's misses
+    /// ledger, as they stand in it, none of them a line `carrying` added.
+    fn pains_ledgered(&self) -> String {
+        fs::read_to_string(self.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains(r#""pain":"#))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn routes(&self) {
@@ -154,13 +177,10 @@ fn tool(name: &str) -> Vec<String> {
 }
 
 /// A day of his: two pains and praise in a live session, one older than a
-/// day, one the ledgers already carry, one in the void and one in a lab.
+/// day, one a misses line already carries, one in the void and one in a
+/// lab.
 fn a_day(place: &Place) -> PathBuf {
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the launcher is way too tight ... on the right","owner":"Y"}"#,
-    )
-    .expect("a ledger");
+    place.carrying("the launcher is way too tight ... on the right");
     let mut live = vec![user(
         "old",
         "2026-11-15T10:00:00.000Z",
@@ -216,7 +236,7 @@ fn each_pain_sent_is_kept_before_the_next_send() {
         kept_by_then
             .first()
             .is_some_and(|kept| kept.contains(r#""to":"ABC123""#)),
-        "a run stopped before its keeper's note would send the owner's finding again: \
+        "a run stopped before its next send would send the owner's finding again: \
          {kept_by_then:?}"
     );
 }
@@ -300,10 +320,7 @@ fn a_session_carried_into_a_new_log_is_heard_once_and_goes_to_the_live_cell() {
     );
     let mut sent: Vec<(String, String)> = Vec::new();
     let hour = hear(&place.ears(), cells, &mut |to, text| {
-        // The keeper's note names each pain again; only findings count.
-        if !text.contains("heard from Joel, for you to carry") {
-            sent.push((to.into(), text.into()));
-        }
+        sent.push((to.into(), text.into()));
         true
     })
     .expect("a run");
@@ -366,21 +383,17 @@ fn a_first_run_sends_each_new_pain_to_its_owner_once() {
         "one finding: {sent:?}"
     );
     assert!(hour.troubles.is_empty(), "a run that went well: {hour:?}");
-    assert_eq!(
-        to.iter().filter(|t| **t == "ORCH01").count(),
-        2,
-        "void and ledgers: {sent:?}"
+    let fallen: Vec<&str> = sent
+        .iter()
+        .filter(|(to, _)| to == "ORCH01")
+        .map(|(_, text)| text.as_str())
+        .collect();
+    assert!(
+        fallen.len() == 1 && fallen[0].contains("slow") && !fallen[0].contains("broken again"),
+        "the fallback wasn't sent the void's pain alone, once, with no note of the pain its \
+         owner was sent: {fallen:?}"
     );
     assert!(!to.contains(&"VOID01"), "nothing goes to the void");
-    let note = &sent
-        .iter()
-        .rfind(|(to, _)| to == "ORCH01")
-        .expect("noted")
-        .1;
-    assert!(
-        !note.contains("slow"),
-        "the keeper isn't told again of what it was just sent: {note}"
-    );
     let live = &sent.iter().find(|(to, _)| to == "ABC123").expect("sent").1;
     assert!(
         live.contains("broken again") && live.contains("status update"),
@@ -397,7 +410,7 @@ fn a_first_run_sends_each_new_pain_to_its_owner_once() {
     );
     assert!(
         !live.contains("tight"),
-        "what the ledgers carry goes to no one: {live}"
+        "what a ledger line carries goes to no one: {live}"
     );
     let heard = place.heard();
     assert_eq!(heard.len(), 4, "{heard:?}");
@@ -425,99 +438,61 @@ fn a_first_run_sends_each_new_pain_to_its_owner_once() {
     assert_eq!(
         carried.map(|line| (line["owner"].clone(), line["carried"].clone())),
         Some((json!("Y"), json!(true))),
-        "the pain the asks carried before it was sent wasn't written to that line's owner"
+        "the pain a ledger line carried before it was sent wasn't written to that line's owner"
     );
 }
 
+/// On 5 December three things he said to other sessions each cost the
+/// keeper a turn, as notes of pains their owners had been sent.
 #[test]
-fn the_keeper_is_told_not_asked_of_a_pain_sent_to_a_cell_its_list_leaves_to_it() {
-    let place = a_told_day("told");
-    let (hour, sent) = put_to_three(&place);
-    let to_keeper = |put: Put| -> Vec<&str> {
-        sent.iter()
-            .filter(|(to, text, p)| {
-                to == "ORCH01" && *p == put && text.contains(route::FOR_THE_KEEPER)
-            })
-            .map(|(_, text, _)| text.as_str())
-            .collect()
-    };
-    assert!(
-        sent.iter()
-            .any(|(to, _, put)| to == "ABC123" && *put == Put::Asked),
-        "its owner is still asked: {sent:?}"
-    );
-    let asked = to_keeper(Put::Asked);
-    assert!(
-        asked.len() == 1 && asked[0].contains("sent to GHI789") && !asked[0].contains("ABC123"),
-        "the keeper wasn't asked of the unlisted owner's pain alone: {asked:?}"
-    );
-    let told = to_keeper(Put::Told);
-    assert!(
-        told.len() == 1
-            && told[0].contains("nothing to answer")
-            && told[0].contains("sent to ABC123")
-            && !told[0].contains("GHI789"),
-        "the keeper wasn't told of the listed owner's pain alone, wanting nothing: {told:?}"
-    );
-    assert!(hour.troubles.is_empty(), "a run that went well: {hour:?}");
-}
-
-#[test]
-fn a_told_note_that_did_not_go_is_a_trouble() {
-    let place = a_told_day("told-failed");
-    let hour = hear_putting(&place.ears(), CELLS, &mut |_, _, put| match put {
-        Put::Asked => Sent::Went,
-        Put::Told => Sent::Failed,
-    })
-    .expect("a run");
-    assert!(
-        !hour.troubles.is_empty(),
-        "a told note that failed passed as a clean hour: {hour:?}"
-    );
-}
-
-#[test]
-fn the_keeper_hears_nothing_of_a_pain_sent_to_a_cell_whose_work_the_ledgers_dont_hold() {
-    let place = a_day_routed("apart", r#""apart":["abc123"]"#);
-    let (hour, sent) = put_to_three(&place);
-    assert!(
-        sent.iter()
-            .any(|(to, _, put)| to == "ABC123" && *put == Put::Asked),
-        "its owner is still asked: {sent:?}"
-    );
-    let notes: Vec<&str> = sent
-        .iter()
-        .filter(|(to, text, _)| to == "ORCH01" && text.contains(route::FOR_THE_KEEPER))
-        .map(|(_, text, _)| text.as_str())
-        .collect();
-    assert!(
-        notes.len() == 1 && notes[0].contains("sent to GHI789") && !notes[0].contains("ABC123"),
-        "the keeper heard of a pain kept apart from its ledgers, or not of the other: {notes:?}"
-    );
-    assert!(hour.troubles.is_empty(), "a run that went well: {hour:?}");
+fn the_keeper_hears_nothing_of_a_pain_its_owner_was_sent_whatever_the_routes_say_of_its_cell() {
+    for (name, more) in [
+        ("owned", r#""apart":[]"#),
+        ("owned-told", r#""told":["abc123"]"#),
+        ("owned-apart", r#""apart":["abc123"]"#),
+    ] {
+        let place = a_day_routed(name, more);
+        let (hour, sent) = put_to_three(&place);
+        for owner in ["ABC123", "GHI789"] {
+            assert!(
+                sent.iter().any(|(to, _)| to == owner),
+                "under {more}, {owner} wasn't asked of its own pain: {sent:?}"
+            );
+        }
+        let to_keeper: Vec<&str> = sent
+            .iter()
+            .filter(|(to, _)| to == "ORCH01")
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert!(
+            to_keeper.len() == 1
+                && to_keeper[0].contains("launcher so slow")
+                && !route::keepers_note(to_keeper[0]),
+            "under {more}, the keeper was sent more than the void's pain, which is its own \
+             as the fallback: {to_keeper:?}"
+        );
+        assert!(
+            hour.troubles.is_empty(),
+            "under {more}, a run that went well said a trouble: {hour:?}"
+        );
+    }
 }
 
 /// A run at `place` whose node names three live cells, ABC123, GHI789 and
 /// VOID01, and takes every send: its hour, and each send it was put, to
-/// whom, saying what, and how.
-fn put_to_three(place: &Place) -> (Hour, Vec<(String, String, Put)>) {
+/// whom and saying what.
+fn put_to_three(place: &Place) -> (Hour, Vec<(String, String)>) {
     let cells = r#"{"Ok":{"Sessions":[
         {"id":"s-live","address":"ABC123","state":"busy"},
         {"id":"s-other","address":"GHI789","state":"busy"},
         {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    let mut sent: Vec<(String, String, Put)> = Vec::new();
-    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
-        sent.push((to.into(), text.into(), put));
-        Sent::Went
+    let mut sent: Vec<(String, String)> = Vec::new();
+    let hour = hear(&place.ears(), cells, &mut |to, text| {
+        sent.push((to.into(), text.into()));
+        true
     })
     .expect("a run");
     (hour, sent)
-}
-
-/// A day of his, with a routes file that tells the keeper of what goes
-/// to ABC123, named in another case, and a pain in GHI789's session.
-fn a_told_day(name: &str) -> Place {
-    a_day_routed(name, r#""told":["abc123"]"#)
 }
 
 /// A day of his, with a routes file holding `more` beside its usual
@@ -562,7 +537,7 @@ fn a_later_run_sends_only_what_is_new() {
         true
     })
     .expect("a run");
-    assert_eq!(count, 3);
+    assert_eq!(count, 2, "the live cell's finding and the void's");
     let mut sent: Vec<(String, String)> = Vec::new();
     hear(&place.ears(), CELLS, &mut |to, text| {
         sent.push((to.into(), text.into()));
@@ -585,14 +560,9 @@ fn a_later_run_sends_only_what_is_new() {
         true
     })
     .expect("a run");
-    assert_eq!(
-        sent.len(),
-        2,
-        "the new pain and the ledgers' note: {sent:?}"
-    );
     assert!(
-        sent[0].1.contains("hold up") && sent[1].1.contains("hold up"),
-        "sent again on a later run: {sent:?}"
+        sent.len() == 1 && sent[0].0 == "ABC123" && sent[0].1.contains("hold up"),
+        "the new pain wasn't the one thing sent, to its owner: {sent:?}"
     );
     assert_eq!(place.heard().len(), 5);
 }
@@ -648,10 +618,18 @@ fn a_pain_hours_old_when_first_heard_goes_to_the_ledgers_keeper_alone() {
         live.contains("broken") && !live.contains("status"),
         "{live}"
     );
-    let note = &sent.iter().find(|(to, _)| to == "ORCH01").expect("noted").1;
+    let notes: Vec<&str> = sent
+        .iter()
+        .filter(|(to, _)| to == "ORCH01")
+        .map(|(_, text)| text.as_str())
+        .collect();
     assert!(
-        note.contains("status update please") && note.contains("broken"),
-        "{note}"
+        notes.len() == 1
+            && notes[0].starts_with("1 pain heard from Joel that no owner has; yours to steer")
+            && notes[0].contains("status update please")
+            && !notes[0].contains("broken"),
+        "the keeper wasn't asked to steer the old pain alone, with none its owner was sent: \
+         {notes:?}"
     );
     assert!(
         place.heard().iter().all(|h| h.routed_at.is_some()),
@@ -750,10 +728,38 @@ fn a_pain_the_keeper_carries_later_is_closed() {
     place.log("src", "s-live", Path::new("/home/j/src"), &said);
     let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a run");
     assert_eq!(hour.open, 1, "{hour:?}");
-    let line = json!({"at": "x", "words": words, "owner": "Y"}).to_string();
-    fs::write(place.root.join("asks.jsonl"), line).expect("a ledger");
+    place.carrying(words);
     let hour = hear(&place.ears(), CELLS, &mut |_, _| true).expect("a second run");
     assert_eq!(hour.open, 0, "carried since: {hour:?}");
+}
+
+/// The asks list, which no one has written since 29 November, held open
+/// lines alike to things he says still, and a pain one carried went to
+/// no cell.
+#[test]
+fn a_line_of_the_asks_list_carries_no_pain() {
+    let place = Place::new("asks-unread");
+    place.routes();
+    let words = "no, the drawer forgets its place";
+    let line = json!({"at": "x", "words": words, "owner": "Y"}).to_string();
+    fs::write(place.root.join("asks.jsonl"), line).expect("an asks list");
+    let said = [user("a", "2026-11-16T19:50:00.000Z", words)];
+    place.log("src", "s-live", Path::new("/home/j/src"), &said);
+    let mut sent: Vec<(String, String)> = Vec::new();
+    let hour = hear(&place.ears(), CELLS, &mut |to, text| {
+        sent.push((to.into(), text.into()));
+        true
+    })
+    .expect("a run");
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("drawer")),
+        "a pain an asks line quotes wasn't sent to its own cell: {sent:?}"
+    );
+    assert!(
+        hour.open == 1 && place.heard().iter().all(|h| !h.carried),
+        "a line of the asks list carried a pain: {hour:?}"
+    );
 }
 
 /// A place named `name` where one pain was heard and sent, its misses

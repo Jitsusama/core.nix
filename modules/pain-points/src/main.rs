@@ -105,7 +105,7 @@ fn help() -> Help {
                 .option("--sessions DIR", "pi's session logs, or its own")
                 .option(
                     "--ledgers DIR",
-                    "the asks and misses ledgers, or the mission's",
+                    "the misses ledger's folder, or the mission's",
                 )
                 .option("--void DIR", "the void's folder, never sent to, or its own")
                 .option("--mycelium PATH", "the mycelium on PATH, or this")

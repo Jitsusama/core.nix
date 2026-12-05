@@ -146,16 +146,19 @@ fn an_unanswered_question_or_the_keepers_note_takes_nothing_up() {
         Standing::default(),
         "nobody answered"
     );
-    let mut noted = tuple();
-    noted[0].text = format!(
-        "1 new pain heard from Joel, {FOR_THE_KEEPER}: {}",
-        noted[0].text
-    );
-    assert_eq!(
-        stands("e1", &["e1"], &noted, true),
-        Standing::default(),
-        "the keeper's note asks nothing of anyone"
-    );
+    // Its words now, and those a note kept in the mesh from before has.
+    for note in [
+        "1 pain heard from Joel that no owner has; yours to steer: name an owner for it",
+        "1 new pain heard from Joel, for you to carry into asks or misses",
+    ] {
+        let mut noted = tuple();
+        noted[0].text = format!("{note}: {}", noted[0].text);
+        assert_eq!(
+            stands("e1", &["e1"], &noted, true),
+            Standing::default(),
+            "the keeper's note, said as {note:?}, asks nothing of anyone"
+        );
+    }
     assert_eq!(
         stands("e9", &["e9"], &tuple(), true),
         Standing::default(),

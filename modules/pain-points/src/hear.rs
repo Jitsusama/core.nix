@@ -3,13 +3,14 @@
 //! (sore.rs), keeps it with his words and what the agent had just done
 //! (said.rs), and sends each pain no one has yet as a finding to the cell
 //! that was working on it (route.rs), once, ranked by how often he hits
-//! the same thing (heard.rs). His orchestrator's asks and misses ledgers
-//! are read: a pain they carry goes to no one again, and the keeper of
-//! the ledgers hears of each new one. Each pain sent is written into his
-//! misses ledger too (missed.rs), and stays open there and here until a
-//! landing a switch carried closes it, or its owner says on its misses
-//! line why it was no pain. Nothing is ever sent to the void,
-//! and nothing is posted anywhere.
+//! the same thing (heard.rs). His misses ledger is read: a pain a line
+//! of it carries goes to no one again. Its keeper hears nothing of a
+//! pain an owner was sent, as that owner answers it, and is asked only
+//! to steer one heard too late for its owner. Each pain sent is written
+//! into his misses ledger too (missed.rs), and stays open there and here
+//! until a landing a switch carried closes it, or its owner says on its
+//! misses line why it was no pain. Nothing is ever sent to the void, and
+//! nothing is posted anywhere.
 //!
 //! Unlike `read`, which keeps kinds and timings alone, `hear` keeps his
 //! words, since a finding without them can't be acted on. They stay in
@@ -25,7 +26,8 @@
 //!
 //! It writes hour.json each run, for cadence's hourly card: the pains
 //! heard and routed in the last hour, those still open however old, the
-//! one he hit most, and the turns that stalled him.
+//! one he hit most, the turns that stalled him, how many of the hour's
+//! went to each cell, and how many each has left unanswered past an hour.
 //!
 //! Long because a run's sends, to owners and to the ledgers' keeper,
 //! each keep the heard state before the next, and they share it here.
@@ -98,10 +100,9 @@ pub const APART_TRY_GAP_MS: i64 = 2 * HOUR_MS;
 pub struct Ears {
     pub sessions: PathBuf,
     pub state: PathBuf,
-    /// The asks and misses ledgers, read.
-    pub ledgers: Vec<PathBuf>,
-    /// The misses ledger, which each pain sent is written into, and when
-    /// the first it holds was sent.
+    /// The misses ledger, read for the lines that carry a pain already,
+    /// which each pain sent is written into, and when the first it holds
+    /// was sent.
     pub misses: PathBuf,
     pub misses_from: i64,
     /// The void's folder: a session begun there is the void.
@@ -190,14 +191,15 @@ pub struct Hour {
     /// Needs put to hubs that a run within the hour couldn't keep.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unkept: Option<Unkept>,
-}
-
-/// How a send is put to a cell: asked, wanting an answer, or told, read
-/// with its next turn and wanting none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Put {
-    Asked,
-    Told,
+    /// How many of the pains heard in the hour went to each cell, by its
+    /// address.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sent_to: BTreeMap<String, usize>,
+    /// How many pains each cell was sent over an hour ago and hasn't
+    /// taken up, by its address: open ones alone, none of them closed,
+    /// taken or lost.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unanswered: BTreeMap<String, usize>,
 }
 
 /// Hears what's new since the last run, sends each new pain to its owner
@@ -261,7 +263,6 @@ pub fn listen(
     let ears = Ears {
         sessions: take("--sessions").map_or_else(|| home.join(".pi/agent/sessions"), PathBuf::from),
         state: own,
-        ledgers: vec![mission.join("asks.jsonl"), mission.join("misses.jsonl")],
         misses: mission.join("misses.jsonl"),
         misses_from: missed::FROM_MS,
         void: take("--void").map_or_else(|| state.join("void"), PathBuf::from),
@@ -286,7 +287,7 @@ pub fn listen(
         mesh: state.join("pi/agentic-harness.pi"),
         unnamed,
     };
-    let hour = hear_putting(&ears, &cells, &mut |to, text, put| node.send(to, text, put))?;
+    let hour = hear_putting(&ears, &cells, &mut |to, text| node.send(to, text))?;
     drop(lock);
     // Sends held by a node that stopped answering are no trouble of their
     // own, as the ask that found it so failed, nor are those held for a
@@ -504,7 +505,7 @@ pub fn hear(
     cells_printed: &str,
     send: &mut dyn FnMut(&str, &str) -> bool,
 ) -> Result<Hour, String> {
-    hear_putting(ears, cells_printed, &mut |to, text, _| {
+    hear_putting(ears, cells_printed, &mut |to, text| {
         if send(to, text) {
             Sent::Went
         } else {
@@ -513,22 +514,21 @@ pub fn hear(
     })
 }
 
-/// The lines of the keeper's ledgers, with each pain in `kept` they carry
-/// marked so. A pain the keeper has carried since it was heard is closed,
-/// though it was open on an earlier run, and one still open is looked for
-/// however old, as the keeper may carry it any day. One said in a cell
-/// kept `apart` the keeper never hears of, so a ledger line with its
-/// words is another's, and its own cell is still sent it.
+/// The lines of the misses ledger that carry a pain, with each pain in
+/// `kept` they carry marked so. The asks list beside it isn't read: no
+/// one has written it since 29 November, and a line left open there took
+/// a pain alike to it from its own cell, which was never sent it. A pain
+/// the ledger has carried since it was heard is closed, though it was
+/// open on an earlier run, and one still open is looked for however old,
+/// as a line may come to carry it any day. One said in a cell kept
+/// `apart` the keeper never hears of, so a ledger line with its words is
+/// another's, and its own cell is still sent it.
 fn ledgers_carrying(
     ears: &Ears,
     kept: &mut [Heard],
     apart: &dyn Fn(&Heard) -> bool,
 ) -> Vec<heard::Line> {
-    let ledgers: Vec<heard::Line> = ears
-        .ledgers
-        .iter()
-        .flat_map(|path| heard::ledger(&fs::read_to_string(path).unwrap_or_default()))
-        .collect();
+    let ledgers = heard::ledger(&fs::read_to_string(&ears.misses).unwrap_or_default());
     for h in kept {
         let looked = h.at >= ears.at - DAY_MS || !h.closed();
         if !h.carried && !stalled::is(h) && looked && !apart(h) {
@@ -539,8 +539,8 @@ fn ledgers_carrying(
 }
 
 /// Hears what's new, sends what no one has, and says the hour. `send`
-/// takes an address, a finding's text and how it's put, and says how it
-/// came out.
+/// takes an address and a finding's text, each sent a question, and says
+/// how it came out.
 ///
 /// # Errors
 ///
@@ -548,7 +548,7 @@ fn ledgers_carrying(
 pub fn hear_putting(
     ears: &Ears,
     cells_printed: &str,
-    send: &mut dyn FnMut(&str, &str, Put) -> Sent,
+    send: &mut dyn FnMut(&str, &str) -> Sent,
 ) -> Result<Hour, String> {
     fs::create_dir_all(&ears.state).map_err(|e| format!("{}: {e}", ears.state.display()))?;
     let since = ears.at - DAY_MS;
@@ -584,17 +584,16 @@ pub fn hear_putting(
     // fallback or keeper that is one. Each send that failed, or waits as
     // the run's time for sends ran out, is counted for the hour.
     let (mut failed, mut out_of_time, mut unstarted) = (0, 0, 0);
-    let mut guarded = |to: &str, text: &str, put: Put| {
+    let mut guarded = |to: &str, text: &str| {
         if routes.refuses(to) {
             return Sent::Held;
         }
-        let answer = send(to, text, put);
+        let answer = send(to, text);
         failed += usize::from(matches!(answer, Sent::Failed | Sent::Late));
         out_of_time += usize::from(answer == Sent::OutOfTime);
         unstarted += usize::from(answer == Sent::Unstarted);
         answer
     };
-    let mut asked = |to: &str, text: &str| guarded(to, text, Put::Asked);
     // A node that couldn't be asked for its hubs holds back the pains a
     // hub would take while it blinks, as the next run may name them, and
     // past that sends them to the fallback, said on the card (#6774's
@@ -606,23 +605,15 @@ pub fn hear_putting(
     );
     let past_a_blink = outage.is_some_and(|since| ears.at - since >= CELLLESS_AT_MOST_MS);
     let hubs_wait = ears.hubless.is_some() && !past_a_blink;
-    let (owned, unkept, hubless_sent) = route_waiting(
+    let (unkept, hubless_sent) = route_waiting(
         ears,
         &routes,
         (&cells, &voids_of(&following), hubs_wait),
         &mut kept,
-        &mut asked,
-        &heard_at,
-    );
-    note_for_keeper(
-        ears,
-        &routes,
-        &cells,
-        &mut kept,
-        &owned,
         &mut guarded,
         &heard_at,
     );
+    note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
     // Routes that send nothing keep a mark only from the ledgers; no send
@@ -907,7 +898,6 @@ fn hear_logs(
                 tried_at: None,
                 sends_failed_at: Vec::new(),
                 sent_late_at: None,
-                unnoted_since: None,
                 taken_by: None,
                 answered_at: None,
                 closed_by: None,
@@ -1220,8 +1210,8 @@ struct Owners {
 }
 
 /// Sends each pain of the last two hours not yet sent, nor carried, to its
-/// owner, one finding a cell, worst first, and gives the keys of those
-/// that went, with why its needs couldn't be kept, where some couldn't.
+/// owner, one finding a cell, worst first, and gives why its needs
+/// couldn't be kept, where some couldn't.
 /// A pain no live cell of its own takes goes to the least-held live
 /// holder of its subject that its hub names, kept as a need the way the
 /// harness keeps every need put to a hub, and only with no hub to take it
@@ -1235,11 +1225,11 @@ fn route_waiting(
     kept: &mut [Heard],
     send: &mut dyn FnMut(&str, &str) -> Sent,
     heard_at: &Path,
-) -> (Vec<String>, Option<String>, usize) {
+) -> (Option<String>, usize) {
     // With no one named to send as, or no cell named never to send to,
     // nothing is sent: a listener nobody set up hears and counts alone.
     if !routes.sends() {
-        return (Vec::new(), None, 0);
+        return (None, 0);
     }
     let Owners {
         live,
@@ -1247,7 +1237,6 @@ fn route_waiting(
         through,
         for_want_of_hubs,
     } = owners_for(ears, routes, (cells, voids, hubs_wait), kept);
-    let mut owned = Vec::new();
     let (mut put, mut unkept, mut hubless_sent) = (0, None, 0);
     for (owner, mut pains) in by_owner {
         pains.sort_by_key(|n| (std::cmp::Reverse(kept[*n].hits), kept[*n].at));
@@ -1265,7 +1254,6 @@ fn route_waiting(
                     hubless_sent += usize::from(for_want_of_hubs.contains(&n));
                     kept[n].to = Some(owner.clone());
                     kept[n].routed_at = Some(ears.at);
-                    owned.push(kept[n].key.clone());
                     if let Some(went) = through.get(&n) {
                         needs.push(subject_hubs::Need::put(
                             routes.from.as_deref().unwrap_or_default(),
@@ -1317,20 +1305,20 @@ fn route_waiting(
         }
         let _ = keep(heard_at, kept);
     }
-    (owned, unkept, hubless_sent)
+    (unkept, hubless_sent)
 }
 
-/// Asks the ledgers' keeper of the pains just sent and those heard too
-/// late for their owners, and marks the late ones as gone to the keeper
-/// once the note went. Of those sent to cells its list leaves to them,
-/// it tells the keeper in a note of their own, wanting no answer.
+/// Asks the ledgers' keeper to steer the pains no owner has, those heard
+/// too late for their owners, and marks each as gone to the keeper once
+/// the note went. Of a pain an owner was sent it hears nothing: that
+/// owner answers it, and a note of it cost the keeper a turn for words
+/// that were another's to act on. The hour counts those for the card.
 fn note_for_keeper(
     ears: &Ears,
     routes: &Routes,
     cells: &BTreeMap<String, Cell>,
     kept: &mut [Heard],
-    owned: &[String],
-    send: &mut dyn FnMut(&str, &str, Put) -> Sent,
+    send: &mut dyn FnMut(&str, &str) -> Sent,
     heard_at: &Path,
 ) {
     let Some(keeper) = routes.ledgers.as_ref().filter(|_| routes.sends()) else {
@@ -1339,8 +1327,8 @@ fn note_for_keeper(
     let late: Vec<usize> = (0..kept.len())
         .filter(|n| {
             let pain = &kept[*n];
-            // A stall is no ask or miss of his, and one heard late has
-            // nothing for the keeper to carry.
+            // A stall is no miss of his, and one heard late has nothing
+            // for the keeper to steer.
             // One from a session this realm doesn't know waits, as it
             // would for its owner.
             !pain.carried
@@ -1353,51 +1341,15 @@ fn note_for_keeper(
                 && pain.at < ears.at - FRESH_MS
         })
         .collect();
-    let (told, noted): (Vec<_>, Vec<_>) = kept
-        .iter()
-        .enumerate()
-        .filter(|(n, h)| {
-            // The keeper isn't told again of what it was itself just sent.
-            let to_keeper =
-                h.to.as_ref()
-                    .is_some_and(|to| to.eq_ignore_ascii_case(keeper));
-            // A note held waits a day at most, so a keeper refused for
-            // weeks isn't sent them all as new once it's let through.
-            let unnoted = h
-                .unnoted_since
-                .is_some_and(|since| since >= ears.at - DAY_MS);
-            let waits = owned.contains(&h.key) || unnoted;
-            // Nor of what was said in, or went to, a cell whose work the
-            // ledgers don't hold.
-            let apart = is_apart(h, cells, routes);
-            (waits && !stalled::is(h) && !to_keeper && !apart) || late.contains(n)
-        })
-        // A late one went to no owner, so the keeper is asked of it,
-        // whoever's cell it was heard in.
-        .partition(|(n, h)| {
-            !late.contains(n) && h.to.as_deref().is_some_and(|to| routes.only_tells(to))
-        });
-    let told: Vec<usize> = told.into_iter().map(|(n, _)| n).collect();
-    let noted: Vec<usize> = noted.into_iter().map(|(n, _)| n).collect();
-    // Told once, as the note of pains already sent is: a failed send is
-    // counted for the hour, and each is in heard.jsonl. One held, or out
-    // of the run's time, goes with the next run's note.
-    if !told.is_empty() {
-        let note = ledger_note_of(kept, &told, cells, ears.offset_s, false);
-        let answer = send(keeper, &note, Put::Told);
-        wait_for_note(kept, &told, answer, ears.at);
-    }
-    if noted.is_empty() {
+    if late.is_empty() {
         return;
     }
-    // The note of pains already sent is said once: a keeper that misses it
-    // still has each from its owner's side, and heard.jsonl. Late ones
-    // wait for the next run until the note goes.
-    // A late pain has its keeper's own tries, after any its owner had.
-    let note = ledger_note_of(kept, &noted, cells, ears.offset_s, true);
-    let answer = send(keeper, &note, Put::Asked);
-    let owners: Vec<usize> = noted.into_iter().filter(|n| !late.contains(n)).collect();
-    wait_for_note(kept, &owners, answer, ears.at);
+    // A late one went to no owner, so the keeper is asked of it, whoever's
+    // cell it was heard in, and it waits for the next run until the note
+    // goes. It has its keeper's own tries, after any its owner had.
+    let pains: Vec<&Heard> = late.iter().map(|&n| &kept[n]).collect();
+    let note = route::ledger_note(&pains, cells, ears.offset_s);
+    let answer = send(keeper, &note);
     for n in late {
         match answer {
             Sent::Went => {
@@ -1409,30 +1361,6 @@ fn note_for_keeper(
         }
     }
     let _ = keep(heard_at, kept);
-}
-
-/// The keeper's note of the pains at `of` in `kept`, asked or told.
-fn ledger_note_of(
-    kept: &[Heard],
-    of: &[usize],
-    cells: &BTreeMap<String, Cell>,
-    offset_s: i64,
-    asked: bool,
-) -> String {
-    let pains: Vec<&Heard> = of.iter().map(|&n| &kept[n]).collect();
-    route::ledger_note(&pains, cells, offset_s, asked)
-}
-
-/// Marks how a keeper's note of the pains at `of` came out: one held, or
-/// out of the run's time, waits for the next run's note, and one said, or
-/// tried and lost, is said no more.
-fn wait_for_note(kept: &mut [Heard], of: &[usize], sent: Sent, at: i64) {
-    for &n in of {
-        kept[n].unnoted_since = match sent {
-            Sent::Held | Sent::OutOfTime | Sent::Unstarted => kept[n].unnoted_since.or(Some(at)),
-            Sent::Went | Sent::Failed | Sent::Late => None,
-        };
-    }
 }
 
 /// Each session log, by its file's name, written since `since`.
