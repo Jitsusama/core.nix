@@ -7422,29 +7422,37 @@ signers `FILE` names signed: it ends 1 before it reads a record or
 fetches the line, printing no line, and what is laid stays. `FILE`
 names a signer a line as ssh names those allowed, `PRINCIPAL KEYTYPE
 KEY`, and the tip is held to it as `git verify-commit` holds a
-commit, by the `ssh-keygen` the run's `PATH` names first: the commit
-itself is signed with an ssh key the file names, fully trusted, and
-signed no other way besides. A tip that carries a signature of
+commit, by the first `ssh-keygen` an account may run that a folder
+the run's `PATH` names whole holds, whatever the account's own git
+is told of a program or of trust: the commit itself is signed with
+an ssh key the file names, fully trusted, and signed no other way
+besides. A tip that carries a signature of
 another kind, alone or beside ssh's, in the header git reads or the
 one a store naming commits the other way would, is signed by no
 signer, since git would hold it to keys the account's own keyrings
 hold. The run says the tip is signed by no signer the file names
-and what git said of it; where it couldn't tell, with no
-`ssh-keygen` on its `PATH` or a git that didn't answer, it says
-the tip isn't held to the signers, which is no word on the tip, and
-ends 1 the same.
+and what git said of it; where it couldn't tell, it says the tip
+isn't held to the signers, which is no word on the tip, and ends 1
+the same: with no such `ssh-keygen` on its `PATH`, which it says
+before it fetches anything, or a git that didn't answer. An
+`ssh-keygen` that runs and can't check, as one too old to, is still
+said as a tip no signer signed.
 
-The file is judged before anything is fetched, and is one to go by
-only where it is a plain file of this account's or of root's that no
-group and no other may write, in a folder of theirs that none may
-write in either, or one that lets only a name's owner move it. The
-way to that folder is held as the way to the mesh's own is: through
-folders no group and no other writes in, whoever owns them. A link
-is followed, eight at most, where the same holds of the folder it is
+The file is judged and read before anything is fetched, once, and
+the tip is held to what it held then, kept as `signers` beside the
+stores, whatever its name is by the time the tip is fetched. It is
+one to go by only where it is a plain file of this account's or of
+root's that this account reads and no group and no other may write,
+in a folder of theirs this account may list that none may write in
+either, or one that lets only a name's owner move it. The way to
+that folder is held as the way to the mesh's own is: through folders
+no group and no other writes in, whoever owns them. A link is
+followed, eight at most, where the same holds of the folder it is
 in, since a system lays its own files as links, and a file of
 several names is read. Any other file is no file of signers, which
-the run says with the name another account could move or write, and
-ends 1 with nothing fetched.
+the run says with the name another account could move or write, of
+the way to its folder the folder at fault, and ends 1 with nothing
+fetched.
 
 The check is as good as the key and what else it signs. It holds
 the tip alone, to any commit a named key signed: so the builder
@@ -7456,6 +7464,12 @@ signed before, which lays an older record: a node refuses a build
 older than the one it runs, of either kind, so that takes no
 machine back. And it says nothing of whether `path` is the build of
 `sha`, which is the node's to judge by the build's own signature.
+
+A machine given `--signers` lays nothing new from the first tip no
+named key signed, and the only sign of it is its runs ending 1. So
+the file names a builder's key on every machine before the builder
+signs with it, a new key beside the old, which several lines allow,
+and the old line goes once no tip signed by it is to be laid.
 
 For each kind, mycelium before the harness, a run does the first of
 these that holds:

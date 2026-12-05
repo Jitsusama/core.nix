@@ -24,7 +24,8 @@
 //! by its key and no older than the one it runs.
 //!
 //! A run given a file of signers fetches nothing more of, and lays
-//! nothing from, a tip none of them signed ([`Branch::fetched`]). A
+//! nothing from, a tip none of them signed ([`Branch::fetched`]),
+//! holding it to what the file held as it was judged ([`Signers`]). A
 //! hand that only pushes then lays nothing of its own making, so long
 //! as the builder signs records with a key no other hand holds and
 //! signs nothing else with it: the tip alone is held, to any commit
@@ -40,7 +41,7 @@
 //! has the stores: a second waits two seconds, then ends saying so.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io;
+use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -262,14 +263,16 @@ impl Branch {
     /// where this fetch fails. Given `signers`, a file naming a signer
     /// a line as ssh names those allowed, the tip is held to them
     /// ([`Branch::signed_by`]) before its line is fetched, and the
-    /// file is judged ([`kept`]) before anything is.
+    /// file is judged and read, and the program that checks by it
+    /// found ([`Signers::read`]), before anything is.
     ///
     /// # Errors
     ///
     /// Where a name could be read as one of git's own words, the file
-    /// of signers is none to go by, another run holds the folder, a
-    /// store can't be made, git doesn't fetch each within two minutes,
-    /// saying what git said, or the tip is signed by no signer named.
+    /// of signers is none to go by or this machine has nothing to
+    /// check by it, another run holds the folder, a store can't be
+    /// made, git doesn't fetch each within two minutes, saying what
+    /// git said, or the tip is signed by no signer named.
     pub fn fetched(
         own: &Path,
         remote: &str,
@@ -293,16 +296,18 @@ impl Branch {
         if remote.is_empty() || remote.starts_with('-') {
             return Err(format!("{remote:?} is no remote to fetch from"));
         }
-        // Judged before anything is fetched: nothing a remote sends
-        // bears on whether the file is one to go by.
-        let signers = signers.map(kept).transpose()?;
+        let from = shown(remote);
+        let unsigned = |why| format!("{branch} of {from} isn't read: {why}");
+        // Judged, read and its checker found before anything is
+        // fetched: nothing a remote sends bears on any of them.
+        let signers = signers.map(Signers::read).transpose()?;
+        let signers = signers.map(|read| read.map_err(unsigned)).transpose()?;
         let held = alone(own)?;
         let fetched = Self {
             tip: own.join("tip"),
             line: line.map(|_| own.join("line")),
             _held: held,
         };
-        let from = shown(remote);
         let unfetched = |what: &str, why: String| format!("{what} of {from} isn't fetched: {why}");
         // What a branch any hand could push made a run before bring is
         // gone before this run brings its own.
@@ -312,7 +317,6 @@ impl Branch {
         fetch(&fetched.tip, &["--depth", "1", remote, &tip])
             .map_err(|why| unfetched(branch, why))?;
         if let Some(signers) = &signers {
-            let unsigned = |why| format!("{branch} of {from} isn't read: {why}");
             fetched.signed_by(signers).map_err(unsigned)?;
         }
         if let (Some(store), Some(line)) = (&fetched.line, line) {
@@ -327,23 +331,18 @@ impl Branch {
         Ok(fetched)
     }
 
-    /// Holds the tip to the signers the file `signers` names: the tip
-    /// is a commit one of them signed with an ssh key, as git has
-    /// `ssh-keygen` check one, and signed no other way besides.
+    /// Holds the tip to `signers`: the tip is a commit one of them
+    /// signed with an ssh key, as git has `ssh-keygen` check one by
+    /// what the file held, written beside the tip's store as this
+    /// account's alone, and signed no other way besides.
     ///
     /// # Errors
     ///
     /// Where the tip is signed by none the file names, saying what git
     /// said of it, or this machine couldn't tell, which is said apart.
-    fn signed_by(&self, signers: &str) -> Result<(), String> {
-        let unheld =
-            |why: String| format!("its tip isn't held to the signers {signers} names: {why}");
-        let unsigned = |why: &str| format!("its tip is signed by no signer {signers} names: {why}");
-        let keygen = on_path("ssh-keygen");
-        let Some(keygen) = keygen.as_deref().and_then(Path::to_str) else {
-            let none = "`ssh-keygen`, which git checks a signature by, is in no folder of PATH";
-            return Err(unheld(none.to_owned()));
-        };
+    fn signed_by(&self, signers: &Signers) -> Result<(), String> {
+        let unsigned = |why: &str| signers.signed_by_none(why);
+        let unheld = |why: String| signers.unheld(&why);
         let commit = git(&self.tip, &["cat-file", "commit", TIP], ANSWERS_WITHIN);
         let commit = commit.map_err(unheld)?;
         let commit = String::from_utf8_lossy(&commit);
@@ -363,8 +362,25 @@ impl Branch {
         if signatures.any(|begins| begins != "-----BEGIN SSH SIGNATURE-----") {
             return Err(unsigned("it is signed, by no ssh key alone"));
         }
-        let allowed = format!("gpg.ssh.allowedSignersFile={signers}");
-        let program = format!("gpg.ssh.program={keygen}");
+        // Git reads the file by a name, long after it was judged: so
+        // it is given what was read then, under a name of this run's.
+        let read = self.tip.with_file_name("signers");
+        let unwritten = |error: io::Error| unheld(format!("{}: {error}", read.display()));
+        match fs::remove_file(&read) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(unwritten(error)),
+            _ => Ok(()),
+        }?;
+        let mut written = OpenOptions::new();
+        written.write(true).create_new(true).mode(0o600);
+        let written = written
+            .open(&read)
+            .and_then(|mut it| it.write_all(&signers.held));
+        written.map_err(unwritten)?;
+        let Some(read) = read.to_str() else {
+            return Err(unheld("the name of its own folder is no text".to_owned()));
+        };
+        let allowed = format!("gpg.ssh.allowedSignersFile={read}");
+        let program = format!("gpg.ssh.program={}", signers.checker);
         let mut verify = vec!["-c", &allowed, "-c", &program];
         verify.extend(["-c", "gpg.minTrustLevel=fully", "verify-commit", TIP]);
         let said = asked(&self.tip, &verify, ANSWERS_WITHIN).map_err(unheld)?;
@@ -375,13 +391,97 @@ impl Branch {
     }
 }
 
-/// Where the program `name` is, by the folders PATH names whole.
+/// The signers a tip is held to: what their file held as it was
+/// judged, and the program this machine checks a signature by.
+struct Signers {
+    /// The file, as the run named it.
+    named: String,
+    /// What it held.
+    held: Vec<u8>,
+    /// Where `ssh-keygen` is.
+    checker: String,
+}
+
+impl Signers {
+    /// The signers the file `path` names, read once as it is judged
+    /// ([`kept`], [`held_by`]), and the first `ssh-keygen` this
+    /// account may run in a folder PATH names whole. The outer error
+    /// is a file that is none to go by; the inner, a machine with
+    /// nothing to check by, which is no word on any tip.
+    fn read(path: &Path) -> Result<Result<Self, String>, String> {
+        let held = held_by(&kept(path)?, path)?;
+        let read = Self {
+            named: path.display().to_string(),
+            held,
+            checker: String::new(),
+        };
+        let checker = on_path("ssh-keygen");
+        let Some(checker) = checker.as_deref().and_then(Path::to_str) else {
+            let none = "`ssh-keygen`, which git checks a signature by, is a program in no \
+                        folder of PATH";
+            return Ok(Err(read.unheld(none)));
+        };
+        let checker = checker.to_owned();
+        Ok(Ok(Self { checker, ..read }))
+    }
+
+    /// That this machine couldn't hold a tip to them, for `why`.
+    fn unheld(&self, why: &str) -> String {
+        let named = &self.named;
+        format!("its tip isn't held to the signers {named} names: {why}")
+    }
+
+    /// That none of them signed a tip, by `why`.
+    fn signed_by_none(&self, why: &str) -> String {
+        let named = &self.named;
+        format!("its tip is signed by no signer {named} names: {why}")
+    }
+}
+
+/// Where the program `name` is, by the folders PATH names whole: the
+/// first that holds it as a file some account may run, as a shell
+/// passes over one none may.
 fn on_path(name: &str) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let runs = |at: &PathBuf| {
+        let found = fs::metadata(at);
+        found.is_ok_and(|found| found.is_file() && found.permissions().mode() & 0o111 != 0)
+    };
     let folders = std::env::var_os("PATH")?;
     std::env::split_paths(&folders)
         .filter(|folder| folder.is_absolute())
         .map(|folder| folder.join(name))
-        .find(|at| at.is_file())
+        .find(runs)
+}
+
+/// What the file of signers at `at` holds, a name [`kept`] judged of
+/// the file the run named `named`: read once, through no link, from
+/// a file that is itself plain and no other account's to write. A tip
+/// is so held to what was judged, whatever the name is by the time it
+/// is fetched.
+///
+/// # Errors
+///
+/// Where it isn't read, or is by now another file than was judged.
+fn held_by(at: &str, named: &Path) -> Result<Vec<u8>, String> {
+    use rustix::fs::{Mode, OFlags};
+    use std::os::unix::fs::MetadataExt as _;
+
+    let unkept = |why: String| format!("{} is no file of signers: {why}", named.display());
+    let unread = |error: io::Error| unkept(format!("{at} isn't read: {error}"));
+    // Never waiting on what is no file, should one take its name.
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let opened = rustix::fs::open(at, flags, Mode::empty());
+    let mut opened = File::from(opened.map_err(|error| unread(error.into()))?);
+    let found = opened.metadata().map_err(unread)?;
+    let me = rustix::process::geteuid().as_raw();
+    if !found.is_file() || written_by_others(found.mode(), found.uid(), me) {
+        return Err(unkept(format!("{at} changed as it was read")));
+    }
+    let mut held = Vec::new();
+    opened.read_to_end(&mut held).map_err(unread)?;
+    Ok(held)
 }
 
 /// Whether an account other than `me` and root could put another
@@ -404,8 +504,9 @@ fn written_by_others(mode: u32, owner: u32, me: u32) -> bool {
 /// The file of signers `path` names, by a name no link is the last
 /// of: a plain file of this account's or root's that no other may
 /// write, in a folder of theirs no other account could put another
-/// file in, reached as a folder of the mesh's is ([`Folder::open`]):
-/// through folders no group and no other writes in. A link is
+/// file in, reached and opened as a folder of the mesh's is
+/// ([`Folder::open`]): through folders no group and no other writes
+/// in, and one this account may list. A link is
 /// followed where the same holds of the folder it is in, since a
 /// system lays its own files as links; a file of several names is
 /// read, since a store of builds keeps one so.
@@ -413,7 +514,7 @@ fn written_by_others(mode: u32, owner: u32, me: u32) -> bool {
 /// # Errors
 ///
 /// Where it is no such file, saying which name another could move or
-/// write.
+/// write: of the way to its folder, the folder at fault.
 fn kept(path: &Path) -> Result<String, String> {
     use std::os::unix::fs::MetadataExt as _;
 
@@ -431,9 +532,16 @@ fn kept(path: &Path) -> Result<String, String> {
         let Some(holding) = at.parent() else {
             return Err(unkept("it names no file".to_owned()));
         };
-        Folder::open(holding, &[]).map_err(|error| match error.kind() {
-            io::ErrorKind::PermissionDenied => unkept(moved()),
-            _ => unkept(format!("{}: {error}", holding.display())),
+        Folder::open(holding, &[]).map_err(|error| {
+            // The way's own refusal names the folder at fault, and
+            // then the mesh, which this is none of. A folder that
+            // isn't opened is said as that.
+            let said = error.to_string();
+            let moved = said.split(", so the mesh").next().unwrap_or(&said);
+            match (error.kind(), error.raw_os_error()) {
+                (io::ErrorKind::PermissionDenied, None) => unkept(moved.to_owned()),
+                _ => unkept(format!("{}: {error}", holding.display())),
+            }
         })?;
         let held = fs::metadata(holding).map_err(unread)?;
         let found = fs::symlink_metadata(&at).map_err(unread)?;
