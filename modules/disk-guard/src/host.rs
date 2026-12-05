@@ -518,6 +518,11 @@ impl<'a> Reclaim<'a> {
             }
         }
         let outcome = match deleting {
+            Ok(Ok(deleted)) if deleted.stale => {
+                self.refused.extend(deleted.refused);
+                self.revived.extend(deleted.alive);
+                Outcome::Failed(garbage::gave_up())
+            }
             Ok(Ok(deleted)) if deleted.put_off => {
                 self.refused.extend(deleted.refused);
                 self.revived.extend(deleted.alive);
