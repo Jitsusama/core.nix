@@ -1292,7 +1292,9 @@ Three seams shape a link:
   hears nothing here, so a worker's session that says the name then
   is kept with it, its messages are taken, and other workers are
   told of it with the name. One kept without the name meanwhile is
-  judged again as those minutes end. They are of time the node saw
+  judged again as those minutes end, or, where this end was told
+  nothing of the mark, as where a watch lost it, no later than the
+  second minute's keep after they end. They are of time the node saw
   the machine gone, so a node started after hours down gives a
   machine that was linked as it stopped ten minutes to link again;
   one out of reach before a node was killed, or one this run never

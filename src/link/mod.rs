@@ -3508,11 +3508,9 @@ impl<S: Store> End<S> {
                 self.send_presence(writing).await
             }
             // What a watch lost may have been a change in presence,
-            // so the names held are read as at one before the rest.
-            Change::Rescan => {
-                self.names_back(writing).await?;
-                self.catch_up(writing).await
-            }
+            // so the names held are read as at one before the rest
+            // ([`Self::catch_up`]).
+            Change::Rescan => self.catch_up(writing).await,
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
             // A word held back owes a carry, so it is judged again as the
@@ -5471,11 +5469,12 @@ impl<S: Store> End<S> {
     /// off it. When a holder out of reach will next hold its names no
     /// longer is read here alone ([`names_lapse`]): this runs at each
     /// change the store tells as one in presence, a lane's own
-    /// keeping without a name among them, and at each it tells only
-    /// as a rescan, as the folders' store tells what its watch lost,
-    /// since that may have been a holder's machine marked out of
-    /// reach, and at the look that finds the time read last has
-    /// come. Where presence moves through every reading made, the
+    /// keeping without a name among them, and at each catch-up: the
+    /// one a rescan brings, as the folders' store tells what its
+    /// watch lost, since that may have been a holder's machine marked
+    /// out of reach, and each minute's, since a watch may lose that
+    /// and tell nothing; and at the look that finds the time read
+    /// last has come. Where presence moves through every reading made, the
     /// time stands as last read, and the move brings another pass.
     async fn names_back(
         &mut self,
@@ -7149,8 +7148,14 @@ impl<S: Store> End<S> {
     /// rescan or the next keep. What the other end can't use is held back
     /// as ever, so a link opening again after a drop holds back again, as
     /// its Have is answered, what the last held back, until the first
-    /// presences there, or a later minute's catch-up, judge it.
+    /// presences there, or a later minute's catch-up, judge it. The
+    /// names held are read first, as at a change in presence: a watch
+    /// may lose a holder's machine being marked out of reach and tell
+    /// nothing of it, not even a rescan, and the minute's keep is then
+    /// all that reads when its names are held no longer
+    /// ([`Self::names_back`]).
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        self.names_back(writing).await?;
         self.put_unkept().await;
         let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
