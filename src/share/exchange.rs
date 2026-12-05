@@ -2263,6 +2263,13 @@ impl Exchange {
         &self.places
     }
 
+    /// Whether the other end's machine is the one kept as having made
+    /// this one ([`Self::made`]).
+    #[must_use]
+    pub const fn made_by_the_other(&self) -> bool {
+        matches!(self.made, Made::ByTheOther)
+    }
+
     /// This end's talk where the two hellos say which end `made` the
     /// other's machine. The end that made a machine knows which other
     /// machines it gave each quest, and names them with what it

@@ -4146,19 +4146,25 @@ struct Told {
     held: PathBuf,
 }
 
+/// The folder of mycelium's own where a node keeps the ways it holds.
+const WAYS: &str = "ways";
+
 /// What the node of `machine` is told of the ways it keeps under
 /// `state`, where it is told its own way in `own` or to write those it
-/// holds to `told`: told neither, it keeps none.
+/// holds to `told`: told neither, it writes none, and its links still
+/// say and keep among those held there, as they are told here.
 fn ways_given(
     own: Option<PathBuf>,
     told: Option<PathBuf>,
     state: &Path,
     machine: &str,
 ) -> Option<link::ways::Given> {
+    let folder = state.join(WAYS);
+    link::ways::keep_in(folder.clone());
     (own.is_some() || told.is_some()).then(|| link::ways::Given {
         machine: machine.to_owned(),
         own,
-        folder: state.join("ways"),
+        folder,
         told,
     })
 }
@@ -4702,6 +4708,9 @@ fn run_link(
     };
     let steers = here.steer.clone().unwrap_or_else(place::steer);
     let state = here.state.clone().unwrap_or_else(place::state);
+    // Where its node keeps the ways it holds, which this link says
+    // and keeps among.
+    link::ways::keep_in(state.join(WAYS));
     // A node that answered has settled its realm and recorded its name,
     // so only a link told a state folder of its own still waits here.
     let left = (awaited.0.saturating_sub(began.elapsed()), awaited.1);
