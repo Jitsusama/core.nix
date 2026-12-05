@@ -169,7 +169,61 @@ fn a_line_with_one_thing_outside_its_source_is_refused_whole_and_no_value_is_sai
     ] {
         let refused = fields(ROOM, &unsound).expect_err("none of its source's");
         assert!(refused.contains(why), "{unsound} says why: {refused}");
-        assert!(!refused.contains(secret), "and never the value: {refused}");
+        // A word the table itself lists is the table's to say.
+        let listed = |value: &String| ["room", "thread"].contains(&&value[..]);
+        for value in leaves(&unsound).into_iter().filter(|value| !listed(value)) {
+            assert!(
+                !refused.contains(&value),
+                "and never the value {value}: {refused}"
+            );
+        }
+    }
+}
+
+/// Each value `said` holds, however deep, as a refusal would say it
+/// back.
+fn leaves(said: &Value) -> Vec<String> {
+    match said {
+        Value::Object(named) => named.values().flat_map(leaves).collect(),
+        Value::Array(listed) => listed.iter().flat_map(leaves).collect(),
+        Value::String(text) => vec![text.clone()],
+        other => vec![other.to_string()],
+    }
+}
+
+#[test]
+fn a_kind_holds_up_to_its_bound_and_nothing_past_it() {
+    let word = Kind::Words(BTreeSet::from(["room".to_owned()]));
+    let stamp = |whole: usize| json!(format!("{}.1", "1".repeat(whole)));
+    for (kind, most, past) in [
+        (Kind::Count, json!(999_999_999), json!(1_000_000_000)),
+        (Kind::Count, json!("999999999"), json!("1000000000")),
+        (Kind::Count, json!(0), json!(-1)),
+        (Kind::Stamp, stamp(28), stamp(29)),
+        (Kind::Hex, json!("a".repeat(64)), json!("a".repeat(65))),
+        (Kind::Hex, json!("a".repeat(7)), json!("a".repeat(6))),
+        (Kind::Id, json!("C".repeat(32)), json!("C".repeat(33))),
+        (Kind::Id, json!("7"), json!("")),
+        (
+            Kind::Time,
+            json!("0000-01-01T00:00:00Z"),
+            json!("-000001-12-31T23:59:59Z"),
+        ),
+        (
+            Kind::Time,
+            json!("9999-12-30T00:00:00Z"),
+            json!("2026-12-05T20:00:00+00:00"),
+        ),
+        (word, json!("room"), json!("rooms")),
+    ] {
+        let held = kind
+            .held(&most)
+            .unwrap_or_else(|| panic!("{kind} holds {most}"));
+        assert!(
+            crate::sense::is_value(&held),
+            "{kind} holds {most} as a term's value is written: {held}"
+        );
+        assert_eq!(kind.held(&past), None, "{kind} holds {past}");
     }
 }
 
@@ -214,11 +268,12 @@ fn a_unit_is_held_level_by_level_to_a_shape_its_table_says() {
         ROOM,
         THREAD,
         "threads/harbour/said-to/U0123ABCD",
-        "threads/harbour/rooms/0_A-B",
+        "threads/harbour/rooms/0AB",
     ] {
         assert_eq!(fields(sound, &json!({})), Ok(Fields::new()), "{sound}");
     }
     for (unsound, what) in [
+        ("threads/harbour/rooms/0_A-B", "an id parted as words are"),
         ("threads/harbour/rooms", "one above a shape"),
         ("threads/harbour", "a workspace alone"),
         ("threads/quay/rooms/C0123ABCD", "a word not in the list"),
@@ -334,6 +389,11 @@ fn a_table_past_its_bounds_is_refused_whole() {
     assert!(
         sources(&one("threads", &shape, &many(MOST_FIELDS, &json!("count")))).is_ok(),
         "the most fields are taken"
+    );
+    let deepest = json!(vec![json!(vec!["id"; 8]); MOST_SHAPES]);
+    assert!(
+        sources(&one("threads", &deepest, &field)).is_ok(),
+        "as are the most shapes, each of the most levels"
     );
     assert!(
         sources(&one(
@@ -503,6 +563,9 @@ fn no_kind_holds_words_a_person_wrote() {
             "shipitatnoon",
             "Ship It",
             "SHIP IT",
+            "SHIP-IT-AT-NOON",
+            "SHIP_IT_AT_NOON",
+            "SHIP.IT",
             "room thread",
             "rooms",
             "",
@@ -516,6 +579,13 @@ fn no_kind_holds_words_a_person_wrote() {
             assert_eq!(kind.held(&json!(prose)), None, "{kind} holds {prose:?}");
         }
     }
+    // What is left a reader to choose: an id is one run of capitals
+    // and digits, which names a thing and parts no word from the next.
+    assert_eq!(
+        Kind::Id.held(&json!("SHIPITATNOON")),
+        Some("SHIPITATNOON".to_owned()),
+        "one run of capitals is an id, the most of a reader's own a kind holds"
+    );
     let said = [
         (&kinds[0], json!(1_234)),
         (&kinds[1], json!("2026-12-05T20:00:00Z")),

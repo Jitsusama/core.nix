@@ -122,7 +122,7 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
             said(THREAD, fields)
         })
         .collect();
-    lines.push(said(THREAD, json!({"latest": "1796497260.000300"})));
+    lines.push(said(THREAD, json!({"replies": 3})));
     lines.push(said(ROOM, json!({"replies": "a-secret-nobody-says-back"})));
     lines.push(said(ROOM, json!({"replies": "another"})));
     let found = found_threads(&tray, &lines, 61);
@@ -142,8 +142,103 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
     );
     assert_eq!(
         read(&tray, 1)[0]["told"][0]["fields"],
-        json!({"latest": "1796497260.000300"}),
+        json!({"replies": "3"}),
         "and nothing of a refused line is kept, the field it held soundly among it"
+    );
+}
+
+#[test]
+fn a_reader_is_told_eight_reasons_at_most_however_many_ways_its_lines_are_wrong() {
+    let tray = tray_of(&table(Some(threads())));
+    tray.stand(&one(&[ROOM]), 1_000);
+    let lines: Vec<Value> = (b'a'..=b'l')
+        .map(|field| said(THREAD, json!({char::from(field).to_string(): 1})))
+        .collect();
+    let found = found_threads(&tray, &lines, 61);
+    assert_eq!(
+        (found.moved, found.refused, found.why.len()),
+        (0, 12, 8),
+        "twelve lines each wrong its own way are counted, and told the first eight reasons"
+    );
+    assert_eq!(
+        (&found.why[0][..], &found.why[7][..]),
+        ("threads has no field a", "threads has no field h"),
+        "in the order they were met"
+    );
+}
+
+#[test]
+fn the_sources_a_table_says_hold_half_the_tray_at_most_so_changes_keep_their_room() {
+    let tray = tray_of(&table(Some(threads())));
+    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    let thread = |at: usize| said(&format!("{ROOM}/1796497200.{at:06}"), json!({"replies": 1}));
+    let lines: Vec<Value> = (0..2049).map(thread).collect();
+    let first = found_threads(&tray, &lines[..1024], 61);
+    let second = found_threads(&tray, &lines[1024..2048], 62);
+    assert_eq!(
+        (first.moved, second.moved, first.refused + second.refused),
+        (1024, 1024, 0),
+        "2,048 units of a said source are kept"
+    );
+    let third = found_threads(&tray, &lines[2048..], 63);
+    assert_eq!(
+        (third.moved, third.refused, &third.why[..]),
+        (
+            0,
+            1,
+            &[
+                "2048 units of the sources its table says are held, the most a node holds of \
+               them"
+                    .to_owned()
+            ][..]
+        ),
+        "one more is refused, saying what is full"
+    );
+    assert_eq!(
+        found_threads(&tray, &lines[..1], 64).same,
+        1,
+        "one held already is still heard"
+    );
+    let change = found(&tray, &[line(12, json!({"review": "asked"}))], 65);
+    assert_eq!(
+        (change.moved, change.refused),
+        (1, 0),
+        "and a change still has its room"
+    );
+}
+
+#[test]
+fn a_unit_of_a_said_source_never_ends_whatever_its_file_says() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    fs::create_dir(&folder).expect("made");
+    let (tray, _) = Tray::at(Some(&folder));
+    tray.opened(&table(Some(threads())));
+    tray.stand(&one(&[THREAD]), 1_000);
+    found_threads(&tray, &[said(THREAD, json!({"replies": 2}))], 2);
+    tray.rest().expect("it rests");
+    let file = folder.join("sensed.json");
+    let text = fs::read_to_string(&file).expect("what rested");
+    let mut rested: Value = serde_json::from_str(&text).expect("an object");
+    assert_eq!(rested["units"][0]["unit"], THREAD, "the thread rests");
+    rested["units"][0]["ends"] = json!(true);
+    fs::write(&file, rested.to_string()).expect("planted");
+
+    let (again, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None, "the planted file is read");
+    again.opened(&table(Some(threads())));
+    again.stand(&one(&[THREAD]), 3_000);
+    assert_eq!(
+        read(&again, 0)[0]["state"],
+        "taken",
+        "a sense of the very unit stands, though its file says it ended"
+    );
+    found_threads(&again, &[said(THREAD, json!({"replies": 3}))], 4);
+    let record = &read(&again, 0)[0];
+    assert_eq!(
+        (&record["state"], &record["told"][0]["fields"]),
+        (&json!("taken"), &json!({"replies": "3"})),
+        "and its next line is told, the sense standing still"
     );
 }
 
@@ -151,12 +246,16 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
 fn a_node_whose_table_says_no_source_keeps_changes_alone_as_one_built_before_did() {
     let unread = tray();
     let unsaid = tray_of(&table(None));
-    for (tray, what) in [(&unread, "no table read"), (&unsaid, "a table saying none")] {
+    let yet = format!("this node has yet to read its table of senses, and until then {BEFORE}");
+    for (tray, what, why) in [
+        (&unread, "no table read", yet),
+        (&unsaid, "a table saying none", BEFORE.to_owned()),
+    ] {
         tray.stand(&one(&[ROOM, TERN]), 1_000);
         let reply = said(THREAD, json!({"replies": 2}));
         assert_eq!(
             tray.found("threads", &[reply], 2_000),
-            Err(BEFORE.to_owned()),
+            Err(why),
             "{what}: a saying of another source is refused whole, in the words it was"
         );
         let records = read(tray, 0);
@@ -239,5 +338,40 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
         thread,
         json!([]),
         "or holds the field as another kind than it rested as"
+    );
+
+    // Before its table is read a node tells nothing of another
+    // source, and loses nothing of it by resting meanwhile.
+    let (unread, _) = Tray::at(Some(&folder));
+    unread.stand(&one(&[ROOM, TERN]), 4_000);
+    let told = read(&unread, 0);
+    assert_eq!(
+        (&told[0]["told"], &told[1]["told"][0]["unit"]),
+        (&json!([]), &json!(format!("{TERN}/12"))),
+        "a node that hasn't read its table tells a change and nothing of another source"
+    );
+    found(&unread, &[line(12, json!({"draft": "yes"}))], 5);
+    unread.rest().expect("it rests");
+    let (thread, _, _) = taken_up(&table(Some(threads())));
+    assert_eq!(
+        thread[0]["unit"],
+        json!(THREAD),
+        "and what it couldn't yet judge still rests, for the table to judge"
+    );
+
+    // What a table lets go leaves the file, and is new when next said.
+    let (_, _, let_go) = taken_up(&table(None));
+    let_go.rest().expect("it rests");
+    let (thread, _, back) = taken_up(&table(Some(threads())));
+    assert_eq!(
+        thread,
+        json!([]),
+        "what was let go has left the file, so a table saying it again finds none"
+    );
+    found_threads(&back, &[said(THREAD, json!({"replies": 2}))], 6);
+    assert_eq!(
+        read(&back, 0)[0]["told"][0]["changed"],
+        json!(["replies"]),
+        "and its next line is told as new"
     );
 }

@@ -2867,6 +2867,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_table_that_says_a_source_and_opens_no_unit_refuses_every_sense_without_a_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = sensing_node(dir.path());
+        let file = shared.sensing.file.clone().expect("the node's table");
+        let text = json!({"sources": {"threads": {
+            "units": [[["harbour"], ["rooms"], "id"]],
+            "fields": {"latest": "stamp"},
+        }}});
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &shared.runs.declarers);
+        assert_eq!(
+            why, None,
+            "a table that says a source and opens none is taken"
+        );
+        assert!(open.sources().says("threads"), "and says its source");
+        let owner = (58, 500);
+        runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
+        let room = "threads/harbour/rooms/C0123ABCD";
+        let body = presence("AAAAAA", Some(owner), &[room]);
+        shared.store.start_here("aaaaaa", body, true);
+        shared.gather_senses_once(&open).await;
+        assert_eq!(covered(&shared.sensing), [""; 0], "nothing is taken");
+        assert_eq!(
+            crate::lines::said(),
+            [format!(
+                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {room} isn't open on this \
+                 machine, where no unit is open"
+            )],
+            "each sense is refused as under a table that says nothing"
+        );
+        assert_eq!(
+            shared.fences.strictest("aaaaaa"),
+            Ok(Kind::None),
+            "and no look was made, a source said opening nothing"
+        );
+    }
+
+    #[tokio::test]
     async fn a_node_gathers_its_cells_senses_by_the_fence_it_can_tell() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = sensing_node(dir.path());
