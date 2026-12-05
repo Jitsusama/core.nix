@@ -410,13 +410,20 @@ fn keep_main_takes_a_program_to_follow_and_here_in_either_order_and_nothing_else
         "--follow named no program"
     );
     assert_eq!(asked(&words(&["--there"])), None, "a word it doesn't take");
+    // #8185's second round, F27: `--follow --here` followed a program
+    // called `--here` and kept nothing here, saying nothing.
+    assert_eq!(
+        asked(&words(&["--follow", "--here"])),
+        None,
+        "--follow took an option for its program"
+    );
 }
 
 #[test]
 fn asked_to_keep_here_a_head_is_kept_once_with_no_builder_lent() {
-    // On 5 December a gate room lent no builder, so its keeper would have
-    // sent nothing, and each new main was evaluated by the first gate to
-    // meet it.
+    // On 5 December a machine that builds for itself lent no builder, so
+    // its keeper would have sent nothing, and each new main was evaluated
+    // by the first gate to meet it.
     let mut keeper = Keeper::default();
     let start = Instant::now();
     let here = kept_on(true, None);
@@ -458,37 +465,48 @@ fn a_keep_here_is_sent_only_where_the_machine_builds_for_itself() {
     let sent = std::cell::Cell::new(0);
     let keep = || {
         sent.set(sent.get() + 1);
-        Ok(false)
+        Ok(true)
     };
-    let unsent = keep_here(false, keep).expect_err("a machine that sends its keeps kept one here");
+    let unsent =
+        keep_here(Some(false), keep).expect_err("a machine that sends its keeps kept one here");
     assert!(
         unsent.contains("doesn't say this machine builds for itself"),
         "a keep left unsent doesn't say why: {unsent}"
     );
+    let unasked = keep_here(None, keep).expect_err("a keep was sent with nix-offload unasked");
+    assert!(
+        unasked.contains("couldn't be asked"),
+        "a keep left unsent with nix-offload unasked reads as one it answered: {unasked}"
+    );
     assert_eq!(
         sent.get(),
         0,
-        "a keep was sent from a machine whose keeps go to a builder"
+        "a keep was sent from a machine whose keeps go to a builder, or unasked"
     );
     assert_eq!(
-        again_after(&Err(unsent)),
-        Some(FAILED_AGAIN),
-        "a machine that doesn't build for itself was asked again soon"
-    );
-    assert_eq!(
-        keep_here(true, keep),
-        Ok(false),
-        "a keep turned away where the machine builds for itself"
+        keep_here(Some(true), keep),
+        Ok(true),
+        "a keep wasn't passed on where the machine builds for itself"
     );
     assert_eq!(sent.get(), 1, "a keep here wasn't sent once");
-    assert_eq!(
-        again_after(&keep_here(true, || Ok(false))),
-        Some(UNANSWERED_AGAIN),
-        "a keep that waited its longest for a turn here wasn't sent again soon"
+}
+
+#[test]
+fn a_keep_that_got_no_turn_here_names_no_builder() {
+    // #8185's second round, F29: a keep turned away here after its wait
+    // was logged as one a builder lacked, on a machine that asks none.
+    let here = unkept(true, "88b33a3be8c2", UNANSWERED_AGAIN);
+    assert!(
+        here.contains("88b33a3be8c2 got no turn on this machine") && here.contains("120 s"),
+        "a keep here doesn't say what it waited for, or when it's sent again: {here}"
     );
-    assert_eq!(
-        keep_here(true, || Ok(true)),
-        Ok(true),
-        "a keep that ran in its turn here"
+    assert!(
+        !here.contains("builder"),
+        "a keep here names a builder: {here}"
+    );
+    let sent = unkept(false, "88b33a3be8c2", UNANSWERED_AGAIN);
+    assert!(
+        sent.contains("nothing took 88b33a3be8c2, or a builder lacks it") && sent.contains("120 s"),
+        "a keep sent to builders no longer says none took it: {sent}"
     );
 }

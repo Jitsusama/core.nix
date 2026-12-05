@@ -16,8 +16,8 @@
 //! by the second look that finds it, 30 s on, which still passes over a
 //! burst's middle heads, since a keep holds the loop and the next look
 //! after it reads only the newest. A head is kept only where nix-offload
-//! sends it, never on this machine, whose own runs are sent too, and only
-//! to a builder already lent, never one asked for: a store file left
+//! sends it, never on this machine unless asked with `--here` (below),
+//! since its own runs are sent too, and only to a builder already lent, never one asked for: a store file left
 //! naming a builder whose tunnel had gone asked for one at 00:11 on 6
 //! November, before nix-offload took `--never-ask`. A kept
 //! head is sent again when another builder is lent, since one lent afresh
@@ -50,22 +50,24 @@
 //! the record standing and is tried again at the next keep.
 //!
 //! With `--here` the keeper keeps each head on this machine instead, for
-//! one that builds for itself and has no builder lent to it: a gate room.
-//! On 5 December a gate room kept nothing, since no store line named a
+//! one that builds for itself and has no builder lent to it. On 5
+//! December such a machine kept nothing, since no store line named a
 //! builder, so the first gate to meet each new main evaluated it: 965 s
 //! of one gate's 2,142 s for 521dca69d148, and 479 s of another's
 //! 1,010 s. The keep is sent as any is, and nix-offload runs it on such a
 //! machine in one of the four turns its gates take, waited for
-//! (`sent.rs`), so it is never a fifth run beside four, and one that
-//! waits its longest is sent again soon. A first cut ran the keep as this
+//! (`sent.rs`), and one that waits its longest is sent again soon. It
+//! counts those turns among the runs of one account that share a runtime
+//! folder, so the keeper is started as the gates are, or it is a run
+//! beside theirs. A first cut ran the keep as this
 //! program's own `--keep-base --here` run, which takes none of those
 //! turns: its round on 5 December (#8185, F18) found it would evaluate
 //! main whole beside the four. A run started with `--here` by hand takes
 //! none of them either, so a keep can evaluate beside one, as two gates
 //! do. A machine that doesn't build for itself keeps nothing here, and
 //! says so: its keep would go to a builder. The Mac's checks aren't kept
-//! beside it, since a machine that lends no builder has nowhere to send
-//! them.
+//! beside it: a machine with no Mac near it compares none, and sent as
+//! the head's are they would be a second whole evaluation in a turn.
 
 use std::env;
 use std::io;
@@ -115,13 +117,20 @@ const BESIDE: &str = "aarch64-darwin";
 
 /// What `keep-main` was asked, from the words after it: the program to
 /// follow, when one is named, and whether heads are kept on this machine.
-/// Nothing when a word is neither, or `--follow` names no program.
+/// Nothing when a word is neither, or `--follow` names no program, as
+/// when an option follows it.
 pub fn asked(words: &[String]) -> Option<(Option<&Path>, bool)> {
     let (mut follow, mut here) = (None, false);
     let mut words = words.iter();
     while let Some(word) = words.next() {
         match word.as_str() {
-            "--follow" => follow = Some(Path::new(words.next()?)),
+            // `--follow --here` named a program called `--here` and kept
+            // nothing here, saying nothing (#8185's second round, F27).
+            "--follow" => {
+                follow = Some(Path::new(
+                    words.next().filter(|program| !program.starts_with("--"))?,
+                ));
+            }
             "--here" => here = true,
             _ => return None,
         }
@@ -144,21 +153,45 @@ pub fn kept_on(here: bool, lent: Option<String>) -> Option<String> {
 }
 
 /// Keep a head on this machine with `keep`, which sends it as any keep
-/// is sent: only where the machine `builds_itself` does nix-offload run
-/// what it's sent here, in its turn. Anywhere else the keep would go to
-/// a lent builder, or nowhere, so it isn't sent and says why.
+/// is sent: only where the machine `builds_itself`, as nix-offload said
+/// when it could be asked, does nix-offload run what it's sent here, in
+/// its turn. Anywhere else the keep would go to a lent builder, or
+/// nowhere, so it isn't sent and says which it was.
 pub fn keep_here(
-    builds_itself: bool,
+    builds_itself: Option<bool>,
     keep: impl FnOnce() -> Result<bool, String>,
 ) -> Result<bool, String> {
-    if !builds_itself {
-        return Err(
+    match builds_itself {
+        Some(true) => keep(),
+        Some(false) => Err(
             "nix-offload doesn't say this machine builds for itself, so nothing it's sent \
              runs here"
                 .to_owned(),
-        );
+        ),
+        None => Err(
+            "nix-offload couldn't be asked whether this machine builds for itself, so \
+             nothing was sent"
+                .to_owned(),
+        ),
     }
-    keep()
+}
+
+/// What the keeper says of the head `short`, sent and not kept, that is
+/// sent again `after`: with `here` no builder was asked, so it names the
+/// turn it waited for and none of them.
+pub fn unkept(here: bool, short: &str, after: Duration) -> String {
+    let after = after.as_secs();
+    if here {
+        format!(
+            "changed-checks: {short} got no turn on this machine, so it's sent again in \
+             {after} s"
+        )
+    } else {
+        format!(
+            "changed-checks: nothing took {short}, or a builder lacks it, so it's sent \
+             again in {after} s"
+        )
+    }
 }
 
 /// Follow origin's main, keeping each head once it has stood, until stopped,
@@ -218,11 +251,7 @@ pub fn main(follow: Option<&Path>, here: bool) {
                         (_, None) => keeper.kept(&head, builder),
                         (Ok(_), Some(after)) => {
                             let after = keeper.retry(&head, builder, Instant::now(), after);
-                            eprintln!(
-                                "changed-checks: nothing took {short}, or a builder lacks it, so \
-                                 it's sent again in {} s",
-                                after.as_secs()
-                            );
+                            eprintln!("{}", unkept(here, short, after));
                         }
                         (Err(why), Some(after)) => {
                             eprintln!("changed-checks: couldn't keep {short}: {why}");

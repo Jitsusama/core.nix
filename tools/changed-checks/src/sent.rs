@@ -87,7 +87,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
             false
         }
     };
-    let itself = takes.lines().any(|line| line == BUILDS_ITSELF);
+    let itself = said_builds_itself(&takes);
     if itself {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
@@ -126,7 +126,7 @@ fn taken(options: &Options) -> Option<String> {
     } else {
         &["changed"]
     };
-    let words = takes();
+    let words = takes().unwrap_or_default();
     wanted
         .iter()
         .all(|word| words.lines().any(|line| line == *word))
@@ -134,22 +134,30 @@ fn taken(options: &Options) -> Option<String> {
 }
 
 /// What this machine's nix-offload says it takes, a word a line, or
-/// nothing when it can't be asked or doesn't say.
-fn takes() -> String {
+/// none when it can't be asked: it isn't there to start, or ends badly.
+fn takes() -> Option<String> {
     let takes = Command::new("nix-offload")
         .args(["there", "--takes"])
         .stderr(std::process::Stdio::null())
-        .output();
-    match &takes {
-        Ok(takes) if takes.status.success() => String::from_utf8_lossy(&takes.stdout).into_owned(),
-        _ => String::new(),
-    }
+        .output()
+        .ok()?;
+    takes
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&takes.stdout).into_owned())
 }
 
 /// Whether nix-offload says this machine builds for itself, so a run it
-/// takes runs here in its turn rather than on a lent builder.
-pub fn builds_itself() -> bool {
-    takes().lines().any(|line| line == BUILDS_ITSELF)
+/// takes runs here in its turn rather than on a lent builder, or none
+/// when it couldn't be asked.
+pub fn builds_itself() -> Option<bool> {
+    takes().map(|takes| said_builds_itself(&takes))
+}
+
+/// Whether `takes`, what nix-offload said it takes, says the machine
+/// builds for itself.
+fn said_builds_itself(takes: &str) -> bool {
+    takes.lines().any(|line| line == BUILDS_ITSELF)
 }
 
 /// The run's arguments as the far side is given them: its base as the

@@ -311,8 +311,8 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
 
 #[test]
 fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
-    // On 5 December a gate room kept no head of main, since keep-main kept
-    // only where runs are sent and a room lends no builder.
+    // On 5 December a machine that builds for itself kept no head of main,
+    // since keep-main kept only where runs are sent and it lends no builder.
     let stand_in = StandIn::new("followed-here");
 
     let ran = stand_in.run(&["keep-main", "--help"]);
@@ -334,14 +334,22 @@ fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
         text(&ran.stderr)
     );
 
-    let ran = stand_in.run(&["keep-main", "--there"]);
+    // #8185's second round, F28: a mistyped option is refused by the
+    // options every level lists, so only a word or another level's option
+    // reaches what keep-main takes; and F27, `--follow --here`.
+    for words in [
+        &["keep-main", "--build"][..],
+        &["keep-main", "--follow", "--here"],
+    ] {
+        let ran = stand_in.run(words);
 
-    assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
-    assert!(
-        text(&ran.stderr).contains("did you mean --here?"),
-        "an option near --here isn't matched against it: {}",
-        text(&ran.stderr)
-    );
+        assert_eq!(ran.status.code(), Some(64), "{}", text(&ran.stderr));
+        assert!(
+            text(&ran.stderr).contains("keep-main takes only --follow PATH and --here"),
+            "{words:?} isn't refused by what keep-main takes: {}",
+            text(&ran.stderr)
+        );
+    }
 
     let ran = stand_in.run(&["keep-main", "--here", "--follow"]);
 
