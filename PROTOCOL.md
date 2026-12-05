@@ -251,8 +251,8 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches", "takes"}}`, first,
-   from each end. Each end's
+   "parks", "plain_runs", "hands", "patches", "takes", "hyphae"}}`,
+   first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
    older than it says nothing of machines and is sent nothing. `starts`
@@ -286,7 +286,10 @@ same code, each line a JSON value:
    of it (`Patch`, below); an end older than it would skip one and keep
    the presence it had, so it is sent each whole. `takes` says it is
    asked to take a signed build (`Take`, below); an end older than it
-   is asked none.
+   is asked none. `hyphae` says it answers a quest asked of its node
+   (`Hypha`, below), or refuses it saying why; an end older than it
+   would skip the frame, as one it can't read, and its asker would
+   wait on an answer that never comes, so it is never sent one.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -333,7 +336,46 @@ same code, each line a JSON value:
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
    heard, which a watch that missed a write would otherwise leave
-   behind for good. A message goes only where the other end can use
+   behind for good. A machine that declares itself a worker, or
+   whose node has yet to say what it declares, marks each message
+   it hears over a link as it keeps it, with the machine it heard
+   it from (`heardFrom`), as a machine that hears a worker keeps
+   that one's word as a worker's (`worker`). The mark is the
+   keeping machine's own word alone: set by the link's own name for
+   the other end, struck from whatever arrives over a link saying
+   one, and taken off whatever goes over a link. A session can't
+   say it through its node, whose worker socket and `send` write a
+   message again with only the fields the mesh reads. A file
+   written straight into the messages folder is read as written,
+   so one saying it keeps only its own word from crossing. An end
+   of a worker passes no message so marked, nor one kept as a
+   worker's word, to the end that made its machine or to one that
+   declares itself a worker too: each is its own machine's to send,
+   or that machine's home's. A room that linked its home and its
+   siblings said back to each every word it had heard, 161,907
+   times in a day by its home's log, each refused there as one a
+   worker can't write over. It passes each on to an end it reached
+   as a worker, which may link no other, and to one that didn't
+   make it and declares no worker. While its node has yet to say
+   what its machine declares, or the other end has, a message
+   heard so waits, held back as one the other end can't use is and
+   judged again each minute. As both have said, each is judged as
+   any other message is, or let go where it is never this end's to
+   send. One sent over an hour before is set aside until then,
+   read no more each minute, so an end that never says costs an
+   hour of reads a word and no more. A machine that has said it
+   declares no worker marks none, as an end with no node behind
+   it marks none, and each passes on all it holds, marked or not;
+   so does a node that tells of other machines' sessions. Three
+   costs stand. A word a worker kept before this
+   rule carries no mark, so it is still passed on until it is past
+   the reach. A word of a machine a worker reached as a worker
+   stops at that worker for its home and its siblings, which hold
+   no session of that machine's to take it by. And a word a worker
+   heard from a lasting machine that didn't make it stops there
+   too, so it reaches that worker's home and siblings only over a
+   link of that machine's own with each. A message goes only
+   where the other end can use
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
@@ -459,7 +501,10 @@ same code, each line a JSON value:
    node tells nobody of a line bound past its store that was sent
    since two minutes before that mark. Nor does it tell of a line
    that is due while the presences read short, or of one the far end
-   of a link to its session's machine holds, in reach or not.
+   of a link to its session's machine holds, in reach or not. A
+   message a worker's link withholds as never its to send counts as
+   held at that far end: the machine that said it, or that machine's
+   home, sends it there over a link this node doesn't run.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
@@ -577,8 +622,8 @@ same code, each line a JSON value:
    `Lent` or `Started`, which are what the sending end says of its
    sessions and its answers; a `Follow` or a `Carries`; and what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
-   `Update`, a `Take`, an `End`, a `Hands`, a `Lend`, and the `Unrun`
-   or `Unlend` that stops a run or a lend. Until 5 December 2026 every
+   `Update`, a `Take`, an `End`, a `Hands`, a `Lend`, a `Hypha`, and
+   the `Unrun` or `Unlend` that stops a run or a lend. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
@@ -879,6 +924,71 @@ same code, each line a JSON value:
     before the answer crosses; where the other end asked its node and
     the node went before answering, it answers for it that the
     machine restarts.
+22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
+    `quest` the other end's node holds: its record, and its document
+    `document` where one is named, as a `"Hypha"` request says it
+    ([One Document of a Quest](#one-document-of-a-quest)), answered by
+    `Started`, its reply `{"Hypha": {"record", "document"}}`. A quest
+    is pulled when asked and never pushed. `by` is who asked the
+    asking end's node, in its words, which the answering end's log
+    says and nothing weighs.
+    The other end answers only where this end is its worker, or a
+    machine its node made which its way in releases, as for a lend;
+    any other end is refused. A machine that declares itself a worker
+    refuses it too, as it does whatever else is asked, of an end that
+    didn't make it and has yet to say what its machine declares.
+    And it answers only for a quest this end reaches by the answering
+    machine's own marks, never by the id it asks with alone: a quest
+    it was given that is shared still in its own right, and one under
+    such a quest that no worker began, as the READMEs there name each
+    one's parent. A quest a person stopped sharing is answered
+    nothing, whatever mark stands and whatever is shared under it,
+    and nor is what hangs under it; one shared for its README alone,
+    as the quest above another, is none shared in its own right. The
+    walk up from a quest reads no README the answering machine knows
+    may be a worker's word: none of a quest this end was given, none
+    of a quest any worker began, and none its quest's ledger says a
+    worker wrote, so a quest under this end's that another worker
+    writes is answered until that worker writes its README, and not
+    after. Nothing above a quest is answered yet: a parent is a
+    README's word, the store keeps no lasting record of whose word a
+    README is, and a worker that once wrote one could name any quest
+    above it. What a ledger says a worker wrote ends with the ledger,
+    and a quest a worker began through another machine carries no
+    mark, so such a README is read as the person's: where it names
+    this end's quest above its own, its quest and what hangs under
+    that are answered, and nothing more. The quests above come back
+    once the store keeps that record.
+    Any other quest, held there or not, is refused in one line that
+    names no quest, the same for one held and one not, and says to
+    ask for a share of it, and the answering machine's node never
+    hears of it. That bound is where the rulings stand (KP0L6A, 5
+    December 2026) and not where the design ends: any quest of the
+    realm is a wider reach, a rule to loosen by a ruling of its own.
+    What its node refuses is answered in the node's words; a node
+    that gives no answer, or none in time, is said so in words that
+    tell nothing of where it is. The answering end's log says, of
+    each ask it judges, which end asked for which quest, for whom and
+    how it went, never a document's name or what was answered: a
+    quest by its id only where that is shaped as one, `by` as one
+    line of at most 64 letters, the same line once a minute, and no
+    more than 30 lines a minute a link of the asks its node heard and
+    10 of those refused before it, the rest counted and the count
+    said with the next line of its kind, or as the link ends. An ask
+    refused for who asks before it is judged, as that of an end yet
+    to declare is, is answered and not said.
+    An answer is one line, sent straight: it waits behind no share
+    and no pace holds it. So an end answers two at a time a link,
+    each from its ask until its line is written, and refuses a third
+    as one to ask again rather than keep it waiting; two such lines
+    may cross at the wire's speed whatever the pace says. No reply is
+    written past 320 KiB, the frame's own few words over that: a
+    document whose reply would be longer is answered
+    `{"Kept": "Long"}` with its record, and a record past it alone
+    is refused. The answering end waits 25 seconds on its node, and
+    an ask the node holds past that keeps its turn until the node
+    lets go. It is sent only to an end saying `hyphae`, so an end too
+    old to know that word is never sent the frame.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

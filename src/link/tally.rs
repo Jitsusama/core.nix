@@ -520,6 +520,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Lend { .. } => "Lend",
         Frame::Lent { .. } => "Lent",
         Frame::Unlend { .. } => "Unlend",
+        Frame::Hypha { .. } => "Hypha",
         Frame::Started { .. } => "Started",
         Frame::HandedOver => "HandedOver",
         Frame::Carries { .. } => "Carries",
