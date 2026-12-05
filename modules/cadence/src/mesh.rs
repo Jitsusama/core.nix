@@ -582,7 +582,10 @@ fn last_worked(log: &Path) -> Option<i64> {
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .find(|entry| {
             entry["type"] == "message"
-                && matches!(entry["message"]["role"].as_str(), Some("assistant" | "toolResult"))
+                && matches!(
+                    entry["message"]["role"].as_str(),
+                    Some("assistant" | "toolResult")
+                )
         })
         .and_then(|entry| entry["timestamp"].as_str()?.parse::<jiff::Timestamp>().ok())
         .map(jiff::Timestamp::as_second)
@@ -691,7 +694,11 @@ mod tests {
             "not an entry".to_owned(),
         ]
         .join("\n");
-        fs::write(folder.join("2026-11-09T03-32-08-305Z_s-resumed.jsonl"), resumed).unwrap();
+        fs::write(
+            folder.join("2026-11-09T03-32-08-305Z_s-resumed.jsonl"),
+            resumed,
+        )
+        .unwrap();
         fs::write(
             folder.join("2026-11-09T03-32-08-305Z_s-idle.jsonl"),
             entry("session", None, "2026-11-18T10:18:00Z"),

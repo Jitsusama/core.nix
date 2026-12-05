@@ -247,8 +247,10 @@ fn put_late(
     // so each of this machine's presences is judged itself. A must past
     // its outside time is said whatever, as the clock alone says it, and
     // beside it why nothing else is.
-    let local: Vec<&mesh::Presence> =
-        presences.iter().filter(|p| !put::mirrored(p, &here)).collect();
+    let local: Vec<&mesh::Presence> = presences
+        .iter()
+        .filter(|p| !put::mirrored(p, &here))
+        .collect();
     if !local.iter().any(|p| gone::works(p, &logged, &runs, read)) {
         eprintln!(
             "cadence day: none of the {} sessions here of {} on the mesh is at work now, \

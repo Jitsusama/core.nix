@@ -98,9 +98,7 @@ pub fn works(
     let worked = logged.get(&p.session).copied().filter(near);
     let turn = p.last_turn_ended().filter(near);
     (p.state == "parked" || running(p))
-        && worked
-            .max(turn)
-            .is_some_and(|at| now - at <= QUIET_AT_MOST)
+        && worked.max(turn).is_some_and(|at| now - at <= QUIET_AT_MOST)
 }
 
 /// Whether `p` runs at `now`: one mirrored from a machine other than
@@ -334,11 +332,11 @@ mod tests {
         );
     }
 
-    /// An owner is on what it holds while its session takes turns: one in
-    /// a turn that writes its log, or done with one within half a day,
-    /// parked since or not, its process there or not; never one that runs
-    /// but has taken none for longer, however fresh its presence or its
-    /// log, nor one stuck in a turn, nor one whose process has gone.
+    /// An owner is on what it holds while its session works: one whose log
+    /// holds work, or done with a turn within half a day, whichever is
+    /// newer, parked since or not; never one that runs but has done none
+    /// for longer, however fresh its presence, nor one stuck in a turn that
+    /// does nothing, nor one whose process has gone.
     #[test]
     fn an_owner_is_at_work_while_its_session_takes_turns() {
         let now = 10 * DAY;
