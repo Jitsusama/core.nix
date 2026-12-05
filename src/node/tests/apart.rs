@@ -227,3 +227,28 @@ async fn a_take_back_once_a_link_is_back_ends_it_and_says_what_it_lent_meanwhile
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert_eq!(asked.len(), 1, "which osprey was asked once");
 }
+
+#[tokio::test]
+async fn a_link_back_to_a_lender_that_says_nothing_ends_what_stood_past_its_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = apart(dir.path(), 3);
+    lent(&shared).await;
+
+    let refusal = Lent::Refused {
+        status: 503,
+        why: "osprey lends nothing here".to_owned(),
+    };
+    let asked = shared
+        .asks
+        .lending_as("osprey", vec![vec![refusal.clone()]]);
+
+    assert_eq!(
+        handed_on(&shared, call()).await,
+        refusal,
+        "a link reaches osprey again, so its time holds and the next is osprey's to lend"
+    );
+    let asked = asked
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    assert_eq!(asked.len(), 1, "which osprey was asked once");
+}

@@ -5,8 +5,9 @@ module of its `tests` that shares its helpers:
 
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
-  day's count, said in the log once and not each lend, and a take-back
-  once a link is back ends it and says what was lent meanwhile.
+  day's count, said in the log once and not each lend. A link back
+  ends it at its time, and a take-back then says what was lent
+  meanwhile.
 - `carried.rs`: what a node hands the link another machine dialled,
   by what that link said it carries as it connected.
 - `from_demand.rs`: machines made from demand. A room is kept while
