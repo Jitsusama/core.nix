@@ -11810,11 +11810,17 @@ Scope {
         feltSpan("opening", opened);
         if (!source) {
             // Steps a fill let stand for a place no collection is any more.
-            if (held.length > 0)
+            // Asked for while open, such a name moves nothing, as before.
+            if (fillingPlace && held.length > 0)
                 held = [];
             return;
         }
+        // The one write of the steps a fill makes, felt by its own name: it
+        // sits in no other span, so a stall says whether the bindings that
+        // read the steps were saved or only moved here.
+        const stepped = KeyTimes.now();
         held = [placeStep(source)];
+        feltSpan("the place's step", stepped);
         entering = null;
         const placed = KeyTimes.now();
         source.opened();
@@ -12252,9 +12258,11 @@ Scope {
             // stand: emptied here and set again there, every binding that
             // reads them ran out to home and back, 8 ms of the longest stall
             // in 38 of Joel's 61 openings into a kept place, and in one of
-            // his 28 of home (2026-12-03 to 04).
+            // his 28 of home (2026-12-03 to 04). They stand only over a home
+            // already kept, since with none kept home is found a few lines
+            // on, by a search that must not find the place instead.
             leavingLater.stop();
-            leaveSteps(Held.standsOpened(held, fillingPlace));
+            leaveSteps(Held.standsOpened(held, fillingPlace, homeKept));
             lap("forgetting");
             often = picks.counts();
             lately = picks.lately();

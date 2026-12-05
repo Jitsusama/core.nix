@@ -394,9 +394,11 @@ function placeOf(steps) {
 // of steps it found, since its chord drew that place's steps before its
 // frame and the fill sets the same place the moment the opening is done.
 // Any other opening finds what the last one left, or what was stepped
-// into while shut, and those go.
-function standsOpened(steps, filling) {
-    return filling === true && steps.length > 0;
+// into while shut, and those go. So do a fill's when no home is kept
+// (`home`), since that opening finds home itself, by a search the steps
+// would turn into the place's.
+function standsOpened(steps, filling, home) {
+    return filling === true && steps.length > 0 && home.length > 0;
 }
 
 // What the launcher's remaking answers its caller, from `made`: "made"
