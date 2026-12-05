@@ -307,6 +307,33 @@ mod tests {
         }
     }
 
+    // A room's session runs below a first process of its own, which
+    // ends with 128 and the number of the signal that ended its pi: the
+    // journal said such a quit as an exit like any other.
+    #[test]
+    fn a_quit_unasked_that_a_first_process_says_names_its_code_and_signal() {
+        let below = 128 + UNASKED_SIGNAL;
+        let said = ended(How::of(ExitStatus::from_raw(below << 8)));
+        let line = said.line();
+        assert!(
+            line.contains(&format!("quit unasked (exit {below}, "))
+                && line.ends_with(&format!("signal {UNASKED_SIGNAL}, USR2)")),
+            "it says what its holder saw and the signal that may mean: {line}"
+        );
+        let entry = said.entry();
+        assert!(
+            entry.contains(&format!("EXIT_CODE=exited\nEXIT_STATUS={below}\n"))
+                && entry.contains("PRIORITY=4\n"),
+            "and warns still, in the words of an exit, which it was: {entry}"
+        );
+        let other = 128 + rustix::process::Signal::USR1.as_raw();
+        assert_eq!(
+            How::of(ExitStatus::from_raw(other << 8)),
+            How::Exited(other),
+            "another signal's number is an exit as any is"
+        );
+    }
+
     #[test]
     fn a_park_for_quitting_too_often_warns_naming_its_bound_and_what_wakes_it() {
         let parked = TooOften {
