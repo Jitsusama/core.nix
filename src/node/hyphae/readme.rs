@@ -11,7 +11,7 @@ use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 
 use super::super::document;
-use super::if_there;
+use super::walk::if_there;
 use crate::forage;
 
 /// The longest title said, in characters.
