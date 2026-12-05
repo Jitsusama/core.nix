@@ -182,7 +182,8 @@ impl Line {
         let ran = match (seconds(&outcome["started"]), outcome["ranS"].as_i64()) {
             (Some(started), _) => ended - started,
             (None, Some(ran)) => ran,
-            (None, None) if outcome["started"].is_null() => return Self::Light,
+            // REDMUT
+            (None, None) if !outcome["started"].is_null() => return Self::Light,
             (None, None) => return Self::Torn(ended),
         };
         let what = outcome["what"].as_str().unwrap_or_default().to_owned();
