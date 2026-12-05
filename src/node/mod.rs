@@ -3107,11 +3107,23 @@ fn unreached_as(state: Readiness) -> bool {
 /// to book, so it only leaves this realm's machines, once, and only
 /// within [`UNNAMED_LOOKED_FOR`] of its time. Answers the makes booked as
 /// let go.
+///
+/// A make booked as let go has its machine said left by this node
+/// ([`store::left`]), once, where the realm lists it, whatever the
+/// machine said of its own leaving: one that said it leaves at its time
+/// or declared nothing has no other word of this node's that it went,
+/// and a secret ask from such a room, which waits on that word
+/// ([`Shared::rooms_let_go`]), would wait out its hour. One listed no
+/// more is only booked, since a record that can't be read for a minute
+/// reads the same. None is said of a name `newer` says the node books
+/// at another place than the make's: a later make's, whose line the
+/// book may never have kept, and told from the ended one by its place
+/// alone.
 fn let_go_ended(
     book: &Book,
     store: &impl Store,
     now: jiff::Timestamp,
-    _newer: impl Fn(&Made) -> bool,
+    newer: impl Fn(&Made) -> bool,
 ) -> Vec<Made> {
     let standing = match book.standing() {
         Ok(standing) => standing,
@@ -3137,7 +3149,8 @@ fn let_go_ended(
     let unreached = |name: &str| listed(name).is_none_or(|one| unreached_as(one.state));
     // One that declared nothing has no time to leave by, as
     // [`store::left`] says, and one already left needn't be again, so
-    // neither is tried each minute.
+    // a make naming no realm, which nothing books, tries neither each
+    // minute.
     let leaves = |name: &str| {
         !living.contains(name)
             && listed(name).is_some_and(|one| {
@@ -3147,6 +3160,14 @@ fn let_go_ended(
                         .as_ref()
                         .is_some_and(|said| !said.has_left(now))
             })
+    };
+    // One this node already said left isn't said so again, as where
+    // the book couldn't be written the minute before, or a name was
+    // made twice.
+    let unsaid = |made: &Made| {
+        let name = &made.machine[..];
+        let held = living.contains(name) || newer(made);
+        !held && listed(name).is_some() && store.left_at(name).is_none()
     };
     let why = "its time was up and no link reached it";
     let mut gone = Vec::new();
@@ -3158,7 +3179,7 @@ fn let_go_ended(
         if !unreached(&made.machine) {
             continue;
         }
-        if leaves(&made.machine) {
+        if unsaid(made) {
             said!("{} was let go: {why}", made.machine);
             store::left(store, &made.machine, now);
         }
@@ -7663,7 +7684,24 @@ impl<S: Store> Shared<S> {
         self.made_records(network::records, &[]);
         self.said.minute_passed();
         self.settle_carries();
-        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now(), |_| false) {
+        // A name the node books at another place is a later make's,
+        // though the book never kept its line. The bookings are copied
+        // and judged with their lock let go, which holds only while
+        // makes are booked on this loop alone: run apart, a make booked
+        // between the two would be said left, so the lock would have to
+        // be held across, as [`Self::leaves`] holds it.
+        let booked: HashMap<String, String> = {
+            let inner = self.lock();
+            let booked = inner.booked.iter();
+            booked
+                .map(|(name, (place, _))| (name.clone(), place.clone()))
+                .collect()
+        };
+        let newer = |made: &Made| {
+            let place = booked.get(&made.machine);
+            place.is_some_and(|place| *place != made.place)
+        };
+        for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now(), newer) {
             self.unbook(&made);
         }
         self.forget_let_go_apart();
