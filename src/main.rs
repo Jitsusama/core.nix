@@ -541,7 +541,8 @@ enum Action {
     /// folder `follow` reads. A record is laid only where `follow`
     /// would read it and it differs from the one laid; with a line
     /// named, one of mycelium only where the commit it names is on
-    /// that branch of the same remote as this run fetched it. What the
+    /// that branch of the same remote as this run fetched it; with
+    /// signers named, none from a tip none of them signed. What the
     /// branch lacks, or holds as no record, leaves what is laid. It
     /// prints what it did as a JSON line a kind, and ends badly where
     /// the branch isn't fetched, holds what isn't a record to lay, or
@@ -563,6 +564,10 @@ enum Action {
         /// naming a commit not on it is refused.
         #[arg(long, value_name = "NAME")]
         line: Option<String>,
+        /// A file of the signers allowed, as ssh names them: a tip
+        /// none of them signed ends the run with nothing laid.
+        #[arg(long, value_name = "FILE")]
+        signers: Option<PathBuf>,
         /// The folder the records are laid in.
         #[arg(long, value_name = "DIR")]
         into: PathBuf,
@@ -2272,14 +2277,21 @@ fn follow(socket: &Path, records: PathBuf, kept: Option<PathBuf>) -> io::Result<
 /// Lays in `into` the records the branch `branch` of `remote` holds,
 /// fetched into stores under mycelium's own folder, and prints what
 /// it did with each kind; it ends badly where the branch isn't
-/// fetched or holds what isn't a record to lay, and where this
+/// fetched, its tip is signed by none of the signers the run is held
+/// to, or it holds what isn't a record to lay, and where this
 /// machine couldn't tell or lay one, which it says after the lines,
 /// whoever reads them.
-fn records(remote: &str, branch: &str, line: Option<&str>, into: PathBuf) -> io::Result<ExitCode> {
+fn records(
+    remote: &str,
+    branch: &str,
+    line: Option<&str>,
+    signers: Option<&Path>,
+    into: PathBuf,
+) -> io::Result<ExitCode> {
     use mycelium::follow::laid;
     let own = place::state().join("records");
     let mut published =
-        laid::Branch::fetched(&own, remote, branch, line, None).map_err(io::Error::other)?;
+        laid::Branch::fetched(&own, remote, branch, line, signers).map_err(io::Error::other)?;
     let given = laid::Given {
         into,
         staged: own.join("staged"),
@@ -3582,8 +3594,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             from,
             branch,
             line,
+            signers,
             into,
-        } => return records(&from, &branch, line.as_deref(), into),
+        } => return records(&from, &branch, line.as_deref(), signers.as_deref(), into),
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();
