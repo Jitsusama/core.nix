@@ -6766,7 +6766,8 @@ enum Untaken {
     /// Let go, and said.
     Dropped(String),
     /// Let go: this machine holds it already, in these words as the
-    /// worker's. Unsaid as it comes, and said of one that waited.
+    /// worker's. Unsaid as it comes, and said of one that waited and
+    /// is judged again with its sender's presence standing.
     Held,
     /// Its sender holds no presence through the worker now, so it waits
     /// for one ([`waiting`]).

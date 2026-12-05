@@ -968,7 +968,8 @@ Three seams shape a link:
   holds under that id as the worker's, said again, are let go unsaid,
   as when its next link says again one that waited here and was taken
   meanwhile. One still waiting here whose words this node came to
-  hold is let go too, and the log says it waits no more.
+  hold is let go too once its sender's presence stands, and the log
+  says it waits no more; before that it ends as any that waits does.
   Its sessions' presence crosses as any machine's does. Since each
   link carries only its own machine's sessions, a node that is
   nobody's worker tells each link it keeps of the sessions living
