@@ -5,7 +5,8 @@
 use serde_json::{Value, json};
 
 use super::SENT_WITHIN;
-use super::holding::{GROUP_SHOWN, Holding, LONGEST_GROUP, MOST_GROUPS, group_said};
+use super::holding::{GROUP_SHOWN, Holding};
+use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
 
 /// The mesh's id `id` in its parts, when it is of the mesh's shape
