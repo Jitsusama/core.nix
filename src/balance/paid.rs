@@ -350,9 +350,29 @@ mod tests {
         let paid = line(&[osprey, skiff], &[])["paid"].clone();
         assert_eq!(
             (&paid["holding"], &paid["sessions"]),
-            (&json!(1), &json!(5)),
-            "what osprey held is as old as how busy it was, so its three count \
-             but skiff alone says what it holds now"
+            (&json!(1), &json!(2)),
+            "what osprey held is as old as how busy it was, so skiff alone \
+             says what it holds now and osprey's three are no least"
+        );
+    }
+
+    // A machine that held ten three minutes ago and holds two now read
+    // "at least 10 sessions": a count that old is no least of now.
+    #[test]
+    fn a_machine_that_held_more_too_long_ago_adds_only_what_the_mesh_knows() {
+        let mut osprey = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(10));
+        osprey.measured_at =
+            (now() - jiff::SignedDuration::from_secs(STALE_SECONDS + 1)).to_string();
+        let sessions = [
+            session("a", "osprey", "busy"),
+            session("b", "osprey", "idle"),
+        ];
+        let paid = line(&[osprey], &sessions)["paid"].clone();
+        assert_eq!(
+            (&paid["holding"], &paid["sessions"]),
+            (&json!(0), &json!(2)),
+            "the two the mesh knows running there are the least known now, \
+             as for a node too old to say what it holds"
         );
     }
 
