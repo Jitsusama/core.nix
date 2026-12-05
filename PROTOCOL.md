@@ -300,13 +300,14 @@ hello that is admitted and then send a line that never ends. Nor does
 the reading wait on admission: lines after the first are read as they
 come, until an end turned away has its reading dropped.
 
-No line after the first has a most length yet. Three frames an end
-sends as it should have no largest: a `Have`, which names every
-message in reach; a `Holds`, which a look cuts at 4 MiB of keys and
-states, but which is longer where one file's state is, where it
-answers with the deletions an end took, and where a worker's settled
-versions are joined into it; and a `Replies`, which says in one line
-all a talk wrote since it was last read. A `File` sent whole, to an
+No line after the first has a most length yet. Two frames an end
+sends as it should have no largest: a `Have`, which names no more
+than 48 MiB of message ids, but every session living on its machine;
+and a `Holds`, which a look cuts at 4 MiB of keys and states, but
+which is longer where one file's state is, where it answers with the
+deletions an end took, and where a worker's settled versions are
+joined into it. A `Replies` says no more than 4 MiB of a talk at a
+look, the rest at the looks after. A `File` sent whole, to an
 end built before files crossed in pieces, carries no more than 32 MiB
 of the file, so its line is under 45 MiB but for the file's state,
 which is as long as the machines its version names. A most over every
