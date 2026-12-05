@@ -67,9 +67,10 @@ RISING = dt.timedelta(seconds=90)
 WORK_SCOPE = "jobs-work.slice/work-.*\\.scope$"
 # How many heavy starts come at once, as about thirteen sessions' builds did when a hold ended
 # on 9 November, and how late the foreground may wake beside them, in microseconds: a tenth
-# of a second, past which typing and a call's sound are seen to stall, on an idle host; a busy
-# host stretches it by its pace, since the host runs the machine's processors only part of each
-# second.
+# of a second, past which typing and a call's sound are seen to stall, on an idle host. A busy
+# host stretches it by its pace, since it runs the machine's processors only part of each
+# second; the door let wrong stalls for seconds, a call's microphone 59 s on 9 November, which
+# even four tenths of a second tells.
 STARTS = 13
 LATEST_WAKE = 100_000
 # How many tenths of a second the foreground waits through, while they start and grow.
@@ -151,6 +152,16 @@ class Account:
     def soft_floor(self, path: str) -> int:
         """Give the memory, in bytes, the kernel keeps for the cgroup while it finds other."""
         return int(self.read(f"{path}/memory.low"))
+
+    def stolen(self) -> tuple[int, int]:
+        """Give the time the host took from the machine's processors, and all their time, in ticks.
+
+        /proc/stat's eighth figure is what the host ran in the machine's place, which its
+        load average only guesses at: a host with many processors can stand at a load of sixty
+        and still keep a machine waiting.
+        """
+        ticks = [int(n) for n in self.machine.succeed("head -1 /proc/stat").split()[1:9]]
+        return ticks[7], sum(ticks)
 
     def memory(self) -> int:
         """Give the memory the kernel reports, in bytes, which systemd turns a share into."""
@@ -704,6 +715,7 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
     # Each grows a little less than the door counts it to, a sixteenth of memory, so those it
     # lets in fit; all of them together would take more than the machine has.
     grows = jobs.memory() // 16 - 4 * MIB
+    stolen_before, ticks_before = jobs.stolen()
     machine.succeed(
         f"systemd-run -M alice@ --user --slice=app.slice --unit=foreground {jobs.bash}"
         f" {jobs.wakes} {jobs.sleep} {WAKES} /tmp/foreground-late"
@@ -722,6 +734,8 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
         "test -s /tmp/foreground-late", timeout=dt.timedelta(seconds=WAKES / 10) + APPEARING
     )
     late = int(machine.succeed("cat /tmp/foreground-late"))
+    stolen_after, ticks_after = jobs.stolen()
+    taken = (stolen_after - stolen_before) / max(1, ticks_after - ticks_before)
     resident = machine.succeed(
         f"for p in $(pgrep -f '{BUILDS}'); do awk '/VmRSS/ {{print $2 * 1024}}' /proc/$p/status;"
         " done"
@@ -738,10 +752,16 @@ def test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_
     assert 0 < grown < STARTS, (grown, resident)
     assert 0 < frozen <= STARTS - grown, (frozen, grown)
     # The wrong behaviour, every start let in at once, is told apart by what grew and what
-    # waits frozen, above, rather than by time, so the bound stretches with the host's pace.
-    pace = vm_helpers.pace(vm_helpers.busyness())
+    # waits frozen, above, rather than by time, so the bound stretches with the host's pace:
+    # its load, or what it took from the machine while the foreground woke, whichever says
+    # slower, up to the most a pace allows.
+    pace = max(
+        vm_helpers.pace(vm_helpers.busyness()),
+        1 / max(1 - taken, 1 / vm_helpers.MOST_PACE),
+    )
     assert late < LATEST_WAKE * pace, (
-        f"the foreground woke {late} us late, past {LATEST_WAKE} us at a pace of {pace:.1f}"
+        f"the foreground woke {late} us late, past {LATEST_WAKE} us at a pace of {pace:.1f},"
+        f" the host having taken {taken:.0%} of its processors' time"
     )
     machine.succeed(
         f"for p in $(pgrep -f '{BUILDS}'); do"
