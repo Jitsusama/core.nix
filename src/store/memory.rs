@@ -92,8 +92,9 @@ struct Held {
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
     links_refused: BTreeMap<String, String>,
-    /// The machine each way in reached, by the name first said over it.
-    named_over: BTreeMap<String, String>,
+    /// The machines each way in reached, by the names first said over
+    /// it, the one said last coming last.
+    named_over: BTreeMap<String, Vec<String>>,
     /// What each machine's last link sent, as it last kept it.
     tallies: BTreeMap<String, Tally>,
     machines: BTreeMap<String, Machine>,
@@ -802,19 +803,25 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn named_over(&self, way: &str) -> Option<String> {
-        self.held().named_over.get(way).cloned()
+    fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
+        Ok(self.held().named_over.get(way).cloned().unwrap_or_default())
     }
 
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
-        self.held()
-            .named_over
-            .insert(way.to_owned(), safe(machine)?.to_owned());
+        let machine = safe(machine)?;
+        let mut held = self.held();
+        let kept = held.named_over.remove(way).unwrap_or_default();
+        held.named_over
+            .insert(way.to_owned(), super::said_last(kept, machine));
+        drop(held);
         Ok(())
     }
 
     fn way_keeps(&self, machine: &str) -> bool {
-        self.held().named_over.values().any(|kept| kept == machine)
+        self.held()
+            .named_over
+            .values()
+            .any(|kept| kept.iter().any(|kept| kept == machine))
     }
 
     fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {

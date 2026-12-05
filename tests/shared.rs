@@ -1,9 +1,15 @@
 //! A quest shared and waited for, as the harness's spawn runs it: the
 //! command prints one JSON line however the wait ends, and exits non-zero
 //! unless the machine holds the quest.
+//!
+//! Long because each test runs the command over a home of its own and
+//! reads the line it answers with, and one of a worker stands a node's
+//! socket up to answer it.
 
 use std::fs;
-use std::path::Path;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -617,4 +623,185 @@ fn a_read_that_couldnt_take_the_writing_back_is_told_of_no_other_giving_it() {
         !stderr.contains("gave it since") && !stderr.contains("takes it back"),
         "and nothing of another giving it, nor of a command that takes it back: {stderr}"
     );
+}
+
+// Council 000097: a worker given a quest only to read is sent nothing
+// of its scratch, so a share that named a folder for a machine it left
+// to read answered held, listing the folder, having sent none of it,
+// and only the node's log said so. The share says it on stderr, with
+// what sends the folder; one that leaves the machine writing says
+// nothing of it. Council 000098: the answer lists the folders the
+// quest's ledger holds, one named by an earlier share and its handover
+// among them, so the share says those, as it answers, by the mark as
+// it stands then; one refused says nothing; and it says what `--write`
+// gives besides the scratch.
+#[test]
+fn a_share_naming_a_folder_for_a_machine_left_to_read_says_a_worker_is_sent_none_of_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let scratch = scratch_with(home, &["notes", "drafts"]);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let ran = |more: &[&str]| {
+        let (ran, line) = share(home, &[&to_skiff[..], more].concat());
+        (String::from_utf8_lossy(&ran.stderr).into_owned(), line)
+    };
+    let said = |more: &[&str]| {
+        let (stderr, line) = ran(more);
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        stderr
+    };
+    let stays = "is sent nothing of its scratch unasked";
+    let listed = |folders: &str| format!("would stay on this machine: {folders}. --write");
+
+    let stderr = said(&[]);
+    assert!(
+        !stderr.contains(stays),
+        "a share of a quest with no scratch shared says nothing of it: {stderr}"
+    );
+    let stderr = said(&["--scratch", "notes"]);
+    let reads =
+        format!("skiff is given {QUEST} only to read, and whether it is a worker isn't known");
+    assert!(
+        stderr.contains(&reads) && stderr.contains(stays),
+        "one naming a folder says a worker left to read is sent none: {stderr}"
+    );
+    assert!(
+        stderr.contains(&listed("\"notes\"")),
+        "naming the folder the answer lists: {stderr}"
+    );
+    assert!(
+        stderr.contains("--write sends a worker the scratch, and takes home what it writes"),
+        "and what --write gives besides: {stderr}"
+    );
+    let stderr = said(&[]);
+    assert!(
+        stderr.contains(&listed("\"notes\"")),
+        "a later share that names none says the folder its answer lists: {stderr}"
+    );
+    let stderr = said(&["--scratch", "drafts"]);
+    assert!(
+        stderr.contains(&listed("\"drafts\", \"notes\"")),
+        "and each of two: {stderr}"
+    );
+
+    let (stderr, line) = ran(&["--scratch", "../out"]);
+    assert_eq!(
+        line["reason"], "refused",
+        "no folder of its scratch: {line}"
+    );
+    assert!(
+        !stderr.contains(stays),
+        "a share refused says none: {stderr}"
+    );
+    let (ran_to, line) = share(home, &["--to", "../tern", "--wait", "--scratch", "notes"]);
+    assert_eq!(line["reason"], "refused", "no machine's name: {line}");
+    let stderr = String::from_utf8_lossy(&ran_to.stderr);
+    assert!(!stderr.contains(stays), "nor one to no machine: {stderr}");
+
+    let stderr = said(&["--scratch", "notes", "--write"]);
+    assert!(
+        !stderr.contains(stays),
+        "one that gives the quest to write says nothing of it: {stderr}"
+    );
+    let stderr = said(&["--scratch", "notes"]);
+    assert!(
+        !stderr.contains(stays),
+        "nor does one that leaves the machine writing: {stderr}"
+    );
+    let stderr = said(&["--read"]);
+    assert!(
+        stderr.contains("only to read from now") && stderr.contains(stays),
+        "one that takes the writing back says both: {stderr}"
+    );
+
+    fs::create_dir_all(scratch.join("handover/kestrel")).expect("a handover made");
+    fs::write(scratch.join("handover/kestrel/one.md"), "one\n").expect("a carry written");
+    let stderr = said(&[]);
+    assert!(
+        stderr.contains(&listed("\"drafts\", \"handover\", \"notes\"")),
+        "the handover, shared unnamed, is said with them: {stderr}"
+    );
+}
+
+/// The quest's scratch under `home`, with each of `folders` in it
+/// holding a file.
+fn scratch_with(home: &Path, folders: &[&str]) -> PathBuf {
+    let scratch = home
+        .join("k/pi/agentic-harness.pi/quest-workspace")
+        .join(QUEST);
+    for folder in folders {
+        fs::create_dir_all(scratch.join(folder)).expect("a folder made");
+        fs::write(scratch.join(folder).join("plan.md"), "plan\n").expect("a file written");
+    }
+    scratch
+}
+
+/// Serves `socket` as kestrel's node would each ask of its machines:
+/// kestrel, and skiff as one a link reaches, as a `worker` or not.
+fn node_reaching_skiff(socket: &Path, worker: bool) {
+    use mycelium::facts::{self, Readiness, Sources};
+    let sources = Sources::here();
+    let mut skiff = facts::measure("skiff", &sources);
+    skiff.state = Readiness::Ready;
+    skiff.worker = worker;
+    let machines = vec![facts::measure("kestrel", &sources), skiff];
+    let reply: mycelium::wire::Reply = Ok(mycelium::wire::Response::Machines(machines));
+    let reply = serde_json::to_string(&reply).expect("a reply");
+    let listener = UnixListener::bind(socket).expect("the node listens");
+    // Left serving until the test's process ends.
+    thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            let mut asked = String::new();
+            // A client gone before its answer is no one to answer.
+            if BufReader::new(&client).read_line(&mut asked).is_ok() {
+                let _ = writeln!(&client, "{reply}");
+            }
+        }
+    });
+}
+
+// Council 000098: said of every machine, the line told a person whose
+// own machine is sent the scratch whole that it is left without, and
+// to give it the writing. The share's node knows which machines it
+// reached as workers, so a worker is said plainly to be sent none, and
+// of a machine a link reaches that is none nothing is said.
+#[test]
+fn a_share_says_a_worker_is_sent_no_scratch_and_nothing_of_a_machine_that_is_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    scratch_with(home, &["notes"]);
+    for (worker, name) in [(true, "worker.sock"), (false, "own.sock")] {
+        let socket = home.join(name);
+        node_reaching_skiff(&socket, worker);
+        let socket = socket.to_string_lossy();
+        let (ran, line) = share(
+            home,
+            &[
+                &["--socket", &socket, "--scratch", "notes"][..],
+                &["--to", "skiff", "--wait", "--within", "1"],
+            ]
+            .concat(),
+        );
+        assert_eq!(
+            line["reason"], "not-shared",
+            "a link reaches skiff, which says nothing of the quest: {line}"
+        );
+        let stderr = String::from_utf8_lossy(&ran.stderr);
+        let plainly = format!(
+            "skiff, a worker, is given {QUEST} only to read, so it is sent nothing of its \
+             scratch unasked, and what the answer lists as shared stays on this machine: \
+             \"notes\". --write"
+        );
+        assert_eq!(
+            stderr.contains(&plainly),
+            worker,
+            "a worker is said to be sent none, by name: {stderr}"
+        );
+        assert!(
+            !stderr.contains("isn't known") && (worker || !stderr.contains("of its scratch")),
+            "and one that is none, nothing of its scratch: {stderr}"
+        );
+    }
 }

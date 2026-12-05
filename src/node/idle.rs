@@ -46,7 +46,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
@@ -78,6 +78,80 @@ const LISTED_MOST: usize = 20;
 /// looked at, each was a plain file of a few hundred bytes, one line
 /// for each job out.
 const NOTE_MOST: u64 = 1 << 20;
+
+/// The most notes one read names unread in the log; past it, the rest
+/// are counted, and named at the reads after.
+const SAID_MOST: usize = 8;
+
+/// The notes, and the notes' folder, that the log was told are unread
+/// and that the last read still found so, each by its path, kept for
+/// the node's life so the log says each as it is first found unread
+/// and not at every read.
+#[derive(Debug, Default)]
+pub struct Unreads {
+    said: Mutex<HashSet<PathBuf>>,
+}
+
+impl Unreads {
+    /// The lines to say of `unread`, what a read of the folder
+    /// `running` just found unread ([`with_jobs`]): one for each not
+    /// said since it was last read, in the order of their paths,
+    /// [`SAID_MOST`] at most and then how many more, which the reads
+    /// after name. One read since and unread once more is said again.
+    /// A folder that can't be listed tells nothing of its notes, so
+    /// what was said of them stands. Two reads at once are taken in
+    /// the order they end, so the one begun first may forget what the
+    /// other said, which the read after then says once more, or say
+    /// a note mended since.
+    pub fn newly(&self, running: &Path, unread: &[(PathBuf, String)]) -> Vec<String> {
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let found: HashSet<&PathBuf> = unread.iter().map(|(path, _)| path).collect();
+        let listed = !found.iter().any(|path| *path == running);
+        said.retain(|path| found.contains(&path) || !listed);
+        let mut new: Vec<_> = unread
+            .iter()
+            .filter(|(path, _)| !said.contains(path))
+            .collect();
+        new.sort();
+        let mut lines = Vec::new();
+        for (path, line) in new.iter().take(SAID_MOST) {
+            said.insert(path.clone());
+            lines.push(line.clone());
+        }
+        if new.len() > SAID_MOST {
+            let more = new.len() - SAID_MOST;
+            lines.push(format!(
+                "and {more} more of the job notes in {} can't be read, to be named at the \
+                 reads after",
+                quoted(running)
+            ));
+        }
+        lines
+    }
+}
+
+/// `path` as a line of the log names it: within quotes, each quote,
+/// backslash and control in it escaped, since a note's name is its
+/// harness's to choose and mustn't read as the node's own words.
+fn quoted(path: &Path) -> String {
+    format!("\"{}\"", path.display().to_string().escape_debug())
+}
+
+/// Why the note at `path` wasn't read, as the log says it: looked at
+/// again once the read failed, which gives no reason. None where it
+/// is gone since the folder listed it, as the harness takes a note
+/// away when its session's jobs end, which is no fault to say.
+fn unread_why(path: &Path) -> Option<String> {
+    let why = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => return Some(format!("can't be looked at ({error})")),
+        Ok(found) if found.file_type().is_symlink() => "is a link",
+        Ok(found) if !found.is_file() => "is no plain file",
+        Ok(found) if found.len() > NOTE_MOST => "holds over a mebibyte",
+        Ok(_) => "can't be opened or read",
+    };
+    Some(why.to_owned())
+}
 
 /// A lane's idle stretch: its session and when its last turn ended.
 type Stretch = (String, jiff::Timestamp);
@@ -184,15 +258,28 @@ pub fn waiting(holdings: &[Value], now: jiff::Timestamp) -> HashSet<String> {
 /// never through a link and never waiting on a pipe's writer, since a
 /// session's harness writes the folder and no one note there may hold
 /// its reader or flood it: any other is unread. The notes are not
-/// counted, so a folder of very many still costs a read of each.
+/// counted, so a folder of very many still costs a read of each. Each
+/// note unread, and a folder that can't be listed, is added to `unread`
+/// by its path with the line the log says of it ([`Unreads`]), its
+/// path within quotes ([`quoted`]); but not a note gone since it was
+/// listed ([`unread_why`]).
 pub fn with_jobs(
     running: &Path,
     runs: impl Fn(i64, Option<i64>) -> bool,
+    unread: &mut Vec<(PathBuf, String)>,
 ) -> Option<HashSet<String>> {
     let folder = match fs::read_dir(running) {
         Ok(folder) => folder,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(HashSet::new()),
-        Err(_) => return None,
+        Err(error) => {
+            let said = format!(
+                "the job notes' folder {} can't be listed ({error}), so no lane is told idle \
+                 and no orphan still standing is ended",
+                quoted(running)
+            );
+            unread.push((running.to_owned(), said));
+            return None;
+        }
     };
     let mut waiting = HashSet::new();
     // An entry the folder can't list names no session to count.
@@ -204,10 +291,23 @@ pub fn with_jobs(
         let Some(session) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        let read = forage::read_at_most(&path, NOTE_MOST);
-        let Some(note) = read.and_then(|text| serde_json::from_slice::<Value>(&text).ok()) else {
-            waiting.insert(session.to_owned());
-            continue;
+        let note = match forage::read_at_most(&path, NOTE_MOST) {
+            Some(text) => {
+                serde_json::from_slice::<Value>(&text).map_err(|_| Some("isn't JSON".to_owned()))
+            }
+            None => Err(unread_why(&path)),
+        };
+        let note = match note {
+            Ok(note) => note,
+            Err(why) => {
+                waiting.insert(session.to_owned());
+                if let Some(why) = why {
+                    let follows = "so its session counts as waiting on a job";
+                    let said = format!("the job note {} {why}, {follows}", quoted(&path));
+                    unread.push((path, said));
+                }
+                continue;
+            }
         };
         let out = note["jobs"].as_array().is_some_and(|jobs| !jobs.is_empty());
         let owner = note["owner"].as_i64().filter(|owner| *owner > 0);
@@ -592,17 +692,18 @@ mod tests {
             _ => false,
         };
 
-        let waiting = with_jobs(running.path(), runs);
+        let unread = &mut Vec::new();
+        let waiting = with_jobs(running.path(), runs, unread);
 
         let both = HashSet::from(["s-wren".to_owned(), "s-torn".to_owned()]);
         assert_eq!(waiting, Some(both), "a note unread counts as waiting");
         assert_eq!(
-            with_jobs(&running.path().join("none"), runs),
+            with_jobs(&running.path().join("none"), runs, unread),
             Some(HashSet::new())
         );
         let file = running.path().join("s-wren.json");
         assert_eq!(
-            with_jobs(&file, runs),
+            with_jobs(&file, runs, unread),
             None,
             "a folder there but unread is none"
         );
@@ -649,7 +750,8 @@ mod tests {
 
         let (done, read) = std::sync::mpsc::channel();
         let folder = running.path().to_owned();
-        let reading = std::thread::spawn(move || done.send(with_jobs(&folder, |_, _| true)));
+        let reading =
+            std::thread::spawn(move || done.send(with_jobs(&folder, |_, _| true, &mut Vec::new())));
         let waiting = read.recv_timeout(std::time::Duration::from_secs(30));
         // A reader held on the pipe is let go by a writer come and gone.
         let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
@@ -667,6 +769,171 @@ mod tests {
             Some(HashSet::from(unread)),
             "each unread counts as waiting, and the plain ones are read"
         );
+    }
+
+    // Round -000012 on #738 (D): a note or a notes' folder unread was
+    // said nowhere, so nothing showed why a lane was never told idle.
+    #[test]
+    fn a_read_names_each_note_and_folder_it_cant_read_and_why() {
+        let running = tempfile::tempdir().expect("a folder");
+        let at = |name: &str| running.path().join(name);
+        let quiet = json!({"owner": 41, "started": 7, "jobs": []}).to_string();
+        fs::write(at("s-quiet.json"), &quiet).expect("a note");
+        fs::write(at("s-torn.json"), "{\"own").expect("a torn note");
+        // A name is the harness's to choose: it is said within quotes.
+        let odd = "s \"a\\\nb.json";
+        fs::write(at(odd), "{\"own").expect("a torn note oddly named");
+        std::os::unix::fs::symlink(at("s-quiet.json"), at("s-link.json")).expect("a link");
+        fs::create_dir(at("s-dir.json")).expect("a folder named as a note");
+        fs::write(at("s-long.json"), " ".repeat((1 << 20) + 1)).expect("a long note");
+        let named = |name: &str, why: &str| {
+            let note = at(name);
+            let shown = note.display().to_string();
+            let said = format!(
+                "the job note \"{}\" {why}, so its session counts as waiting on a job",
+                shown.escape_debug()
+            );
+            (note, said)
+        };
+
+        let mut unread = Vec::new();
+        let waiting = with_jobs(running.path(), |_, _| true, &mut unread);
+        assert_eq!(waiting.map(|waiting| waiting.len()), Some(5));
+        unread.sort();
+        let each = [
+            named(odd, "isn't JSON"),
+            named("s-dir.json", "is no plain file"),
+            named("s-link.json", "is a link"),
+            named("s-long.json", "holds over a mebibyte"),
+            named("s-torn.json", "isn't JSON"),
+        ];
+        assert_eq!(unread, each, "each unread by its path, saying why");
+        let odd = &unread[0].1;
+        assert!(
+            odd.contains("/s \\\"a\\\\\\nb.json\" isn't JSON") && !odd.contains('\n'),
+            "an odd name can't close its quotes or break the line: {odd}"
+        );
+        assert_eq!(unread_why(&at("gone.json")), None, "one gone is no fault");
+
+        // A folder that isn't there has nothing unread; one that can't
+        // be listed is named itself.
+        let mut unread = Vec::new();
+        with_jobs(&at("none"), |_, _| true, &mut unread);
+        assert_eq!(unread, Vec::new(), "a folder not there is no fault");
+        let file = at("s-quiet.json");
+        assert_eq!(with_jobs(&file, |_, _| true, &mut unread), None);
+        let [(folder, said)] = &unread[..] else {
+            panic!("the folder is named alone: {unread:?}")
+        };
+        let opens = format!(
+            "the job notes' folder \"{}\" can't be listed (",
+            file.display()
+        );
+        let closes = "), so no lane is told idle and no orphan still standing is ended";
+        assert!(
+            folder == &file && said.starts_with(&opens) && said.ends_with(closes),
+            "the folder by its path, saying why and what follows: {said}"
+        );
+    }
+
+    // The second council on this: the reasons left for a note the
+    // node's account may not open, or may not so much as look at.
+    #[test]
+    fn a_note_shut_to_the_node_is_said_so_and_one_it_cant_look_at_with_why() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let running = tempfile::tempdir().expect("a folder");
+        let shut = running.path().join("s-shut.json");
+        fs::write(&shut, "{}").expect("a note");
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o000)).expect("shut");
+        let note = format!("the job note \"{}\" can't be ", shut.display());
+
+        let mut unread = Vec::new();
+        with_jobs(running.path(), |_, _| true, &mut unread);
+        let opened = format!("{note}opened or read, so its session counts as waiting on a job");
+        // An account that opens any file reads it, and so has no such
+        // note to say.
+        assert!(
+            fs::read(&shut).is_ok() || unread == [(shut.clone(), opened)],
+            "a note shut to the node is said so: {unread:?}"
+        );
+
+        // A folder that lists its notes and lets none be looked at.
+        let folder = |mode| fs::set_permissions(running.path(), fs::Permissions::from_mode(mode));
+        folder(0o400).expect("it is listed, not searched");
+        let mut unread = Vec::new();
+        with_jobs(running.path(), |_, _| true, &mut unread);
+        folder(0o700).expect("it is searched again");
+        let looked = format!("{note}looked at (");
+        let closes = "), so its session counts as waiting on a job";
+        let said = |(path, said): &(PathBuf, String)| {
+            path == &shut && said.starts_with(&looked) && said.ends_with(closes)
+        };
+        assert!(
+            fs::read(&shut).is_ok() || unread.iter().any(said),
+            "one it can't look at is said with why: {unread:?}"
+        );
+    }
+
+    /// What a read found unread in the folder `r`: each of `names`.
+    fn found(names: &[&str]) -> Vec<(PathBuf, String)> {
+        let said = |name: &&str| (Path::new("r").join(name), format!("{name} is unread"));
+        names.iter().map(said).collect()
+    }
+
+    // The first council on this: said as each is first found unread,
+    // none marked said that was only counted.
+    #[test]
+    fn what_stays_unread_is_said_once_and_again_once_read_between() {
+        let (unreads, r) = (Unreads::default(), Path::new("r"));
+        assert_eq!(
+            unreads.newly(r, &found(&["b", "a"])),
+            ["a is unread", "b is unread"],
+            "each is said, in the order of their paths"
+        );
+        let none = Vec::<String>::new();
+        assert_eq!(unreads.newly(r, &found(&["a", "b"])), none, "unread still");
+        assert_eq!(
+            unreads.newly(r, &found(&["b"])),
+            none,
+            "one read, one still"
+        );
+        assert_eq!(
+            unreads.newly(r, &found(&["a", "b"])),
+            ["a is unread"],
+            "read between, it is said again, and the other still isn't"
+        );
+        // A folder that can't be listed tells nothing of its notes, so
+        // what was said of them stands, and the folder is said once.
+        let unlisted = [(r.to_owned(), "r can't be listed".to_owned())];
+        assert_eq!(unreads.newly(r, &unlisted), ["r can't be listed"]);
+        assert_eq!(unreads.newly(r, &unlisted), none, "unlisted still");
+        assert_eq!(unreads.newly(r, &found(&["a", "b"])), none, "as before");
+        assert_eq!(unreads.newly(r, &unlisted), ["r can't be listed"], "again");
+    }
+
+    #[test]
+    fn very_many_unread_are_named_eight_a_read_until_each_was() {
+        let r = Path::new("r");
+        let many: Vec<String> = (0..11).map(|note| format!("n{note:02}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        let unreads = Unreads::default();
+        let eight = unreads.newly(r, &found(&many[..8]));
+        assert_eq!(eight.len(), 8, "eight are each named, none counted");
+        assert_eq!(eight[7], "n07 is unread");
+
+        let unreads = Unreads::default();
+        let first = unreads.newly(r, &found(&many));
+        let more = "and 3 more of the job notes in \"r\" can't be read, to be named at the \
+                    reads after";
+        assert_eq!(first.len(), 9, "eight and how many more: {first:?}");
+        assert_eq!((&first[7][..], &first[8][..]), ("n07 is unread", more));
+        assert_eq!(
+            unreads.newly(r, &found(&many)),
+            ["n08 is unread", "n09 is unread", "n10 is unread"],
+            "those only counted are named at the next read"
+        );
+        let none = Vec::<String>::new();
+        assert_eq!(unreads.newly(r, &found(&many)), none, "and then none");
     }
 
     /// The notices for `sessions` on kestrel, each marked sent.

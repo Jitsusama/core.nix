@@ -1631,11 +1631,38 @@ Three seams shape a link:
   another way in keeps that name, since a machine new to its way in
   would else be let in as that one, to speak for its sessions and,
   as a worker, to take the place of stubs of them; so is a known
-  name said over a way that keeps another. Only a way in that
-  reached that machine before says its name again, by its program's
-  file name and its place, which a way named ahead keeps as well:
-  two of a node's ways by one program and place so reach one
-  machine, and the second gives way as above. A known name no way
+  name said over a way that keeps others and not it. Only a way in
+  that reached that machine before says its name again, by its
+  program's file name and its place, which a way named ahead keeps
+  as well: two of a node's ways by one program and place so reach
+  one machine, and the second gives way as above. A way keeps each
+  name first said over it, the eight said last: two programs of one
+  file name at one place, or a place given out again, so say each
+  of their machines' names again once the node has started again.
+  The names are kept by the way's words, so any of a node's ways by
+  that file name and place may say any of them, and of two such
+  programs each far end may say the other's machine's name.
+  Nothing takes a kept name away but its being the ninth said
+  longest ago, though its link may have stood since, so what a
+  place reaches later may say a name kept under it. A build that
+  kept one name reads a way's two or more as none. A way's names
+  are a file of the node's `claims` folder, named by a hash of the
+  way's words and ending `.way`, that holds one name or a list of
+  them, the one said last coming last. Where that file can't be
+  opened or read, a known name is refused over its way, the node's
+  log naming the file, and it is left for a hand to mend rather
+  than written over. While any way's file stands unread, a known
+  name no way is read to keep is refused over every way that
+  doesn't keep it, the log naming the file, since the unread one
+  may keep it. Where the `claims` folder itself can't be listed, a
+  name known by a session or a stub is refused so too, but a
+  machine known only by its own word there reads as new, and is
+  let in as it was before any name was kept. Taken away, a way's
+  file leaves the way keeping none, so the first
+  known name said over it is taken and each other it reached is
+  refused until the list is written back. One that reads and holds
+  neither a name nor a list is a way that keeps none, and is
+  written over. A known name no way
   keeps is pinned over a way that keeps none, and kept, which the
   node's log says the once: its machine may have linked last with a
   build that kept no names, so the first way to say it is taken for
@@ -1879,7 +1906,19 @@ a gate's or a lend's result, since its ask waits on it; a scratch
 file it asked for by `Name`; and one it has said it holds as this
 end does, as it does the request and the bundle of a gate it
 asked. So what stays home is what it is sent unasked, and no bound
-on what a worker given the quest may read. A file of over 16 MiB
+on what a worker given the quest may read. A share with `--to`
+whose answer lists a scratch folder as shared, named by it or by
+an earlier share, or the handover, and whose machine only reads
+the quest as it answers, says on stderr once the answer is printed
+what that machine is left without: of one this machine's node
+reached as a worker, that it is sent nothing of the scratch
+unasked and the folders listed stay here; of one a link reaches
+that is no worker, nothing, since it is sent the scratch whatever
+its mark; and where the node says neither or doesn't answer, what
+a worker would be left without. It says too that `--write` sends
+a worker the scratch and takes home what it writes of the record.
+A share refused, or of a quest stopped or ended, says none of it.
+A file of over 16 MiB
 that stays home so is judged by this rule alone, and the log says
 nothing of its size. The node's log says how many of a quest's files
 stay home and their bytes in all at the first look that leaves one
@@ -3959,7 +3998,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens"}}` | `"Carrying"`, then what it asks of `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae"}}` | `"Carrying"`, then what it asks of `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 
@@ -4013,9 +4052,14 @@ the node takes as `Hands` from that machine (Borrowing a Lend); a
 node that refuses it says why in its log, once for each reason.
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
-itself as `<machine>'s link here is too old to carry a reopening`. A
-run isn't carried, nor a take: each goes only where this machine
-dialled. It lasts
+itself as `<machine>'s link here is too old to carry a reopening`.
+A link says `hyphae` likewise, since one older can't read a `Hypha`,
+and to one that doesn't the node answers a quest's ask itself as
+`<machine>'s link here is too old to carry a quest's ask`. A link
+that can't read a line ends its connection, and every ask waiting on
+it hears the link dropped, so the node answers such an ask and writes
+the link nothing of it. A run isn't carried, nor a take: each goes
+only where this machine dialled. The connection lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
 dropped.
@@ -5795,7 +5839,12 @@ the node's own machine only. A note that can't be read counts its
 session as waiting on a job, whatever pi wrote it and for as long as
 it stays: one that can't be opened, isn't JSON, is a link or no plain
 file, or holds over a mebibyte; and while the notes' folder is there
-but can't be opened, no lane is told. Its cells are
+but can't be opened, no lane is told. The node's log names each such
+note, and such a folder, as a read first finds it so and not again
+while it stays so: eight notes a read, the rest counted and named at
+the reads after; a note gone since the folder listed it is not named.
+Where two reads overlap as a note changes, it may be named once more.
+A lane's cells are
 its `started_by` and its `owner`, each where it reads as an address.
 The node tells only a cell running as a session on its own machine,
 so a start relayed and booked on two machines is told once, and an
