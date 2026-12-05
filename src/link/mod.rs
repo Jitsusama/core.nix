@@ -10158,9 +10158,14 @@ mod tests {
         kestrel.start_here("walgit", json!({"session": "walgit"}), true);
 
         let (_near, far) = linked(&skiff, &kestrel, 1 << 16);
-        // A machine says what it is before its sessions, so once one is
-        // carried, so is what it said.
-        until(&skiff, |store| !store.presences().is_empty()).await;
+        // A machine says what it is before its sessions, but a presence
+        // waiting behind that word is heard ahead of it (`next_waiting`),
+        // so the word is waited for too: under load the presence was
+        // carried first and this read no machine (5 December 2026).
+        until(&skiff, |store| {
+            !store.presences().is_empty() && !store.machines().is_empty()
+        })
+        .await;
         let said = skiff.machines();
         assert_eq!(
             said.iter()
