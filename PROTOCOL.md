@@ -988,10 +988,14 @@ starts again, or once the worker asks for it by name. A worker's
 `Name` of a path in the scratch that the link carries, a file there
 or not, has that file said to it and sent whatever its size while the
 link stands, which the node's log says with the worker and the file.
-At most 16 paths a link are named so. One the link doesn't carry, one
-of a gate's that no worker is sent, and one past the 16 are refused
-in the log, 16 lines a link at most, and nothing is said back to the
-worker. No build sends a `Name` yet. Sharing a quest
+At most 16 paths a link are named so, and one named again is said
+again at the next look. One the link doesn't carry, one of a gate's
+that no worker is sent, one of a quest the worker wasn't given, and
+one past the 16 are refused in the log, 16 lines a link at most, and
+nothing is said back to the worker. The ask is the link's alone: a
+link made again withholds the file until it is named again, and a
+wait for the worker still names it `withheld` while it crosses. No
+build sends a `Name` yet. Sharing a quest
 shares each quest above it too, up its README's `parent` while each is
 on this machine, so a session on the other machine can tell what
 orchestrates it. One shared only so carries its `README.md` alone, none
@@ -1201,8 +1205,10 @@ hearing the other end is said at the next look:
   scratch file withheld from it for its size. The end serving the
   worker says the file to it at its next look and sends it for a
   `Want` from then, while the link stands. From an end that is no
-  worker, or of a quest not shared with the end, it is let go unsaid,
-  and an end on a build before it lets the frame go unread.
+  worker it is let go with nothing said. No hello says yet that an
+  end hears it, and no build sends it: an end on a build before it
+  skips the frame as a share it can't read, and so lets no machine
+  go on its `HandedOver` on that link after.
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end

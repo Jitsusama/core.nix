@@ -2604,18 +2604,36 @@ impl Exchange {
     /// It was given the quest, so the file is its to read; what kept it
     /// back was the uplink a stray would take, and a session that names
     /// a file needs it. One that is no scratch file this link carries,
-    /// or past [`NAMED_KEPT`] on this link, is refused, said in the log
-    /// that many times a link at most. An end that is no worker is
-    /// withheld nothing for its size, so its ask changes nothing.
+    /// of a quest it wasn't given, or past [`NAMED_KEPT`] on this link,
+    /// is refused, said in the log that many times a link at most. One
+    /// named already is said again at the next look and nothing more,
+    /// so a worker that never heard of it asks again. An end that is no
+    /// worker is withheld nothing for its size, so its ask changes
+    /// nothing.
     fn hear_name(&mut self, id: &str, key: &str) -> io::Result<()> {
-        if !self.worker || self.named.get(id).is_some_and(|named| named.contains(key)) {
+        if !self.worker {
             return Ok(());
         }
-        let ledger = self.places.ledgers().look(id)?;
-        let carried = shared_of(key)
-            .filter(|shared| shared.place == Place::Scratch && !gate::withheld(key))
-            .is_some_and(|shared| self.quest(id, &ledger).carries(&shared));
-        let refused = if !carried {
+        if self.named.get(id).is_some_and(|named| named.contains(key)) {
+            let unsaid = self.unsaid.entry(id.to_owned()).or_default();
+            unsaid.insert(key.to_owned());
+            return Ok(());
+        }
+        // Judged first: an id that is no quest's has no ledger to look at.
+        let served = self.serves(id);
+        // What a worker asks of a quest withheld from it is let be.
+        if served && self.withholds_quest(id)? {
+            return Ok(());
+        }
+        let carried = served && {
+            let ledger = self.places.ledgers().look(id)?;
+            shared_of(key)
+                .filter(|shared| shared.place == Place::Scratch && !gate::withheld(key))
+                .is_some_and(|shared| self.quest(id, &ledger).carries(&shared))
+        };
+        let refused = if !served {
+            Some("it wasn't given that quest".to_owned())
+        } else if !carried {
             Some("it is no file of its scratch this link carries".to_owned())
         } else if self.named.values().map(BTreeSet::len).sum::<usize>() >= NAMED_KEPT {
             Some(format!("it asked for {NAMED_KEPT} on this link already"))
@@ -2816,7 +2834,7 @@ impl Exchange {
             {
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } | Say::Name { quest, .. } if !self.serves(&quest) => {
+            Say::Want { quest, .. } if !self.serves(&quest) => {
                 said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
@@ -2844,11 +2862,7 @@ impl Exchange {
                 said!("{}", withheld_want(&self.other, &file, &quest));
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } | Say::Name { quest, .. }
-                if self.withholds_quest(&quest)? =>
-            {
-                Ok(Vec::new())
-            }
+            Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
             Say::Name { quest, file } => self.hear_name(&quest, &file).map(|()| Vec::new()),
             Say::Piece {
                 quest, file, len, ..
