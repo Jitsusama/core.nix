@@ -12,8 +12,8 @@ use std::io::{self, Write};
 use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use clap::{CommandFactory as _, Parser, Subcommand};
 use mycelium::awake::Awake;
@@ -1750,8 +1750,9 @@ enum Gift {
     Read,
 }
 
-/// A share's answer: what its wait found, and as `writing` what the share
-/// left of the machine's writing, where there is any to speak of.
+/// A share's answer: what its wait found, and as `writing` what stands
+/// of the machine's writing as the share answers, where there is any to
+/// speak of ([`writing_left`]).
 #[derive(serde::Serialize)]
 struct Shared<'a> {
     #[serde(flatten)]
@@ -5318,25 +5319,27 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// Shares `quest` with its `scratch` and gives it to the machine `to` as
 /// `gift` says. Writing `--read` takes back is taken back first, which
 /// needs no ledger, so a share refused or held up after has taken it
-/// back all the same: `taken` is set as it is, and one that can't take
-/// it back fails saying it stands. Writing taken back, or left by a
-/// share that named none, is said on stderr.
+/// back all the same: `took` is set as it is, to whether it could be,
+/// and one that can't take it back fails saying it stands. Writing
+/// taken back, or left by a share that named none, is said on stderr.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
     scratch: &[String],
-    (gift, taken): (Gift, &AtomicBool),
+    (gift, took): (Gift, &OnceLock<bool>),
 ) -> io::Result<()> {
     match gift {
         Gift::Read if writes_it(shares, to, quest) => {
-            shares.give(to, quest).map_err(|error| {
+            let back = shares.give(to, quest);
+            // Set here alone, and once a share.
+            let _ = took.set(back.is_ok());
+            back.map_err(|error| {
                 let why = format!(
                     "{quest} stays given to {to} to write, since its writing couldn't be \
                      taken back: {error}"
                 );
                 io::Error::new(error.kind(), why)
             })?;
-            taken.store(true, Ordering::Relaxed);
             tell!(
                 "mycelium: {quest} is given to {to} only to read from now, as --read asked: \
                  what it wrote of it that this machine hasn't taken, and what it writes \
@@ -5360,9 +5363,10 @@ fn given_as(
 /// says ([`given_as`]), and waits for it to hold them, all `within` its
 /// bound, answering what [`reached::reach`] found, and what stands of the
 /// machine's writing as it answers: `given` where its mark says then
-/// that it writes the quest, by this share, one before it or one since
-/// this took it back; `taken-back` where this share took it back and
-/// none gave it since; and nothing where it only reads it. Each of
+/// that it writes the quest, whoever gave it; `taken-back` where this
+/// share took it back and none gave it since; and nothing where it
+/// only reads it, with what stderr is told of a `--read` that leaves
+/// it writing ([`writing_left`]). Each of
 /// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
@@ -5383,11 +5387,13 @@ fn shared_within(
 ) -> (io::Result<Reached>, Option<&'static str>) {
     use std::sync::mpsc::RecvTimeoutError;
     let began = std::time::Instant::now();
-    // Whether the quest was offered and given, and its writing taken back.
-    let done = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
+    // Whether the quest was offered and given, and whether a writing
+    // that --read found could be taken back.
+    let done = Arc::new((AtomicBool::new(false), OnceLock::new()));
     let (tell, told) = std::sync::mpsc::channel();
     let run = (quest.clone(), to.clone(), Arc::clone(&done));
     let (marks, socket) = (shares.clone(), socket.to_owned());
+    let read = matches!(gift, Gift::Read);
     std::thread::spawn(move || {
         let (quest, to, done) = run;
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
@@ -5427,12 +5433,44 @@ fn shared_within(
                 ..Reached::refused(&quest, &to, why)
             })
         });
-    let writing = if writes_it(&marks, &to, &quest) {
-        Some("given")
-    } else {
-        done.1.load(Ordering::Relaxed).then_some("taken-back")
-    };
-    (reached, writing)
+    let took = done.1.get().copied();
+    (reached, writing_left(&marks, (&to, &quest), (read, took)))
+}
+
+/// What stands of the machine `to`'s writing of `quest` as a share
+/// answers, `read` saying whether that share asked `--read` and `took`
+/// whether a writing it found could be taken back, nothing where it
+/// found none: `given` where its mark says then that it writes the
+/// quest, `taken-back` where the share took it back and none gave it
+/// since, and nothing where it only reads it. A writing that stands as
+/// a `--read` answers, given since that share took it back or found
+/// none to take, as a carry waiting on the quest's ledger gives it, is
+/// said on stderr with the command that takes it back, so what the
+/// share was asked doesn't stand unmended and unsaid. Of one the share
+/// found and couldn't take back nothing is said here: its refusal says
+/// that it stands and why, no other gave it, and the command failed.
+fn writing_left(
+    marks: &Places,
+    (to, quest): (&str, &str),
+    (read, took): (bool, Option<bool>),
+) -> Option<&'static str> {
+    let taken = took == Some(true);
+    if !writes_it(marks, to, quest) {
+        return taken.then_some("taken-back");
+    }
+    if read && took != Some(false) {
+        let though = if taken {
+            "again, though this share took its writing back"
+        } else {
+            "as this share answers, though --read asked that it only read"
+        };
+        tell!(
+            "mycelium: {quest} is given to {to} to write {though}: another gave it \
+             since, as a carry of it does. `mycelium share {quest} --to {to} --wait \
+             --read` takes it back"
+        );
+    }
+    Some("given")
 }
 
 /// Stops sending a quest: to the one machine `--from` names, or to every
